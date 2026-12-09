@@ -1,7 +1,7 @@
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 
-import { credentialSource, getConversationBySessionId } from '../db'
+import { getConversationBySessionId } from '../db'
 import { credentialScopeCoversAll } from '../trigger-credential-access'
 import { agentTriggers } from '../trigger-db'
 
