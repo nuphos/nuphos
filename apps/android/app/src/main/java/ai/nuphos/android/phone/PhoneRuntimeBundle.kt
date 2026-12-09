@@ -56,8 +56,13 @@ class PhoneRuntimeBundle(context: Context) {
         const val CERTIFICATES = "roots.pem"
 
         /** Where the runtime keeps [account]'s state: its device id, agent sign-ins and workspace. */
-        fun accountDirectory(context: Context, account: PhoneAccount) =
-            File(context.applicationContext.noBackupFilesDir, "phone/${account.key}")
+        fun accountDirectory(context: Context, account: PhoneAccount) = accountDirectory(context, account.key)
+
+        private fun accountDirectory(context: Context, key: String) =
+            File(context.applicationContext.noBackupFilesDir, "phone/$key")
+
+        /** Where the runtime keeps the device id it registers with (`phone.ts`). */
+        fun deviceIdFile(context: Context, key: String) = File(accountDirectory(context, key), "device-id")
 
         /**
          * Unpacks [zip] into `base/stamp` and returns that directory, or returns it as it is when it already exists.
