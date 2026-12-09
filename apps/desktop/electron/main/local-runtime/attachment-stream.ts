@@ -106,9 +106,10 @@ export class LocalAttachmentStream implements SocketLike {
     })
     child.on('error', () => this.close())
     child.stdin.on('error', () => this.close())
-    child.on('close', (code) => {
+    child.on('close', () => {
       if (this.readyState !== 1) return
-      if (code === 0) this.emit('message', { data: output })
+      // A failed run still says why on stdout; only silence is a bare failure.
+      if (output) this.emit('message', { data: output })
       this.close()
     })
     child.stdin.end(JSON.stringify({ files }))

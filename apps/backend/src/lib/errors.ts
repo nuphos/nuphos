@@ -13,8 +13,9 @@ export class AppError extends Error {
     public code: string,
     message: string,
     public details?: unknown,
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
   }
 }
 

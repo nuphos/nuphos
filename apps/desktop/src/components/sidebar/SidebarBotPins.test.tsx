@@ -226,6 +226,41 @@ test('a bubble with both neighbours free still spans at most two columns', async
   }).finally(() => Reflect.deleteProperty(DomElement.prototype, 'clientWidth'))
 })
 
+test('adjacent bubbles each stay inside their own column, so one never covers the other', async () => {
+  const talker = (key: string): Item => ({
+    ...bot,
+    key,
+    label: key,
+    dot: 'unread',
+    preview: 'A long message '.repeat(8),
+  })
+  const element = createElement(SidebarBotPins, {
+    bots: [talker('a'), talker('b'), { ...bot, key: 'c', label: 'c' }],
+    pinned: () => true,
+    toggle: ignore,
+    onSelect: ignore,
+    onItemMenu: ignore,
+    teamId: 'team',
+    children: null,
+  })
+  const px = (value: string) => Math.round(Number.parseFloat(value))
+
+  // A 248px sidebar: three columns of 77.33px.
+  Object.defineProperty(DomElement.prototype, 'clientWidth', { configurable: true, get: () => 248 })
+  await withDom(element, (container) => {
+    const rooms = [...container.querySelectorAll<HTMLElement>('[data-bot-pin-key] span.absolute')]
+
+    assert.equal(rooms.length, 2)
+    // The left bubble's right neighbour is the other bubble: one column only.
+    assert.equal(px(rooms[0].style.width), 77)
+    for (const room of rooms) {
+      const body = room.querySelector<HTMLElement>(':scope > span')
+
+      assert.equal(px(body?.style.maxWidth ?? ''), px(room.style.width))
+    }
+  }).finally(() => Reflect.deleteProperty(DomElement.prototype, 'clientWidth'))
+})
+
 test('a pinned Bot whose chat types shows the typing dots in its bubble, as its row would', async () => {
   await withDom(
     pins({

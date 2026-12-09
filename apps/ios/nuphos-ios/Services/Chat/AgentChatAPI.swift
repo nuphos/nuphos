@@ -166,6 +166,15 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PATCH …/avatar` — a Bot's face and the tint it sits on; `none` clears the tint.
+    static func setAvatar(token: String, teamId: String, sessionId: String, avatar: String, background: String) async throws {
+        struct Body: Encodable { let avatar: String; let background: String }
+        _ = try await send(
+            "PATCH", "agent/conversations/\(sessionId)/avatar",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Body(avatar: avatar, background: background)
+        )
+    }
+
     /// `PATCH …/instructions` — the owner rewrites a Bot's standing instructions; returns them as saved.
     static func setBotInstructions(token: String, teamId: String, sessionId: String, instructions: String) async throws -> String {
         struct Body: Codable { let instructions: String }

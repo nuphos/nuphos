@@ -283,8 +283,7 @@ private fun BotColumn(context: Context, bot: BotWidgetSnapshot.Bot, face: Bitmap
             Box(GlanceModifier.size(56.dp), contentAlignment = Alignment.BottomEnd) {
                 face?.let { Image(ImageProvider(it), null, GlanceModifier.size(56.dp)) }
                 when (bot.state) {
-                    BotWidgetSnapshot.State.Waiting -> Image(ImageProvider(R.drawable.widget_dot_attention), null, GlanceModifier.size(10.dp))
-                    BotWidgetSnapshot.State.Unread -> Image(ImageProvider(R.drawable.widget_dot_unread), null, GlanceModifier.size(10.dp))
+                    BotWidgetSnapshot.State.Waiting, BotWidgetSnapshot.State.Unread -> Image(ImageProvider(R.drawable.widget_dot_unread), null, GlanceModifier.size(10.dp))
                     else -> Unit
                 }
             }
@@ -309,10 +308,6 @@ private fun Bubble(context: Context, bot: BotWidgetSnapshot.Bot, lines: Int) {
     Row(GlanceModifier.fillMaxWidth().cornerRadius(16.dp).background(R.color.widget_bubble)
         .padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.Top) {
-        if (bot.state == BotWidgetSnapshot.State.Waiting) {
-            Image(ImageProvider(R.drawable.widget_dot_waiting), null, GlanceModifier.size(6.dp))
-            Spacer(GlanceModifier.width(4.dp))
-        }
         Text(WidgetText.post(context, bot), style = TextStyle(color = color, fontSize = 13.5.sp, textAlign = TextAlign.Center),
             maxLines = lines)
     }

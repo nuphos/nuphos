@@ -66,6 +66,8 @@ class NuphosApplication : Application() {
         pushNotifications = ai.nuphos.android.notifications.PushNotifications(this)
         ai.nuphos.android.session.AiAccess.onRevoked = { pushNotifications.reset(clearPending = false); incomingShares.identityReset() }
         authSession.onIdentityReset = {
+            // The phone's own runtime never keeps serving the previous account (#6328).
+            ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()
             // An unfinished Archive Bot is the account's own business.
             ai.nuphos.android.session.BotArchiveIssues.clearAll()
@@ -80,5 +82,6 @@ class NuphosApplication : Application() {
         authSession.awaitIdentityCleanup = { incomingShares.awaitIdle() }
         authSession.beforeSessionEnd = { pushNotifications.awaitUnregistered() }
         registerActivityLifecycleCallbacks(pushNotifications)
+        ai.nuphos.android.phone.PhoneRuntime.install(this)
     }
 }
