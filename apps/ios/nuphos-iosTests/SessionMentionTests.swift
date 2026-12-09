@@ -53,13 +53,14 @@ enum SessionMentionTests {
         let mine = ["deploy", "notes"].map {
             try! JSONDecoder().decode(AgentConversation.self, from: Data(#"{"sessionId":"\#($0)","title":"\#($0.capitalized)"}"#.utf8))
         }
-        let agents = [ChannelAgent(sessionId: "scribe", title: "Pan's Scribe", ownerId: "u2"),
+        let agents = [ChannelAgent(sessionId: "scribe", title: "Pan's Scribe", ownerId: "u2", provider: "codex"),
                       ChannelAgent(sessionId: "deploy", title: "Deploy", ownerId: "u1"),
                       ChannelAgent(sessionId: "one", title: "One", ownerId: "u1")]
-        let offered = SessionMention.offered(agents, teamId: "t1", then: mine, excluding: "one") ?? []
+        let offered = SessionMention.offered(agents, then: mine, excluding: "one") ?? []
         #expect(offered.map(\.sessionId) == ["scribe", "deploy", "notes"])
         #expect(SessionMention.sessions(offered, matching: "scr").map(\.sessionId) == ["scribe"])
-        #expect(SessionMention.offered(agents, teamId: "t1", then: nil, excluding: nil) == nil)
+        #expect(offered.first.map { [$0.displayTitle, $0.agentRuntime] } == ["Pan's Scribe", "codex"], "the row reads the agent itself")
+        #expect(SessionMention.offered(agents, then: nil, excluding: nil) == nil)
     }
 
     /// A pick of the chat's own agent is sent as its `@Name`, any other Bot or Task as its link, as desktop (#6301).
