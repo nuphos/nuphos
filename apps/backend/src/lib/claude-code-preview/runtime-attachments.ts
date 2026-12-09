@@ -8,7 +8,7 @@ import { resolveDownloads } from '@/lib/file-transfer/service'
 import { controlRegistry } from './agent-chat-registry'
 import { attachmentFileUrl } from './attachment-path'
 import { resolveConversationChatRuntime } from './conversation-chat-route'
-import { localAttachments } from './local-attachments'
+import { attachmentFailure, localAttachments } from './local-attachments'
 import { ATTACHMENT_RUNNER } from './runtime-attachment-runner'
 
 import type { RuntimeAttachment } from './runtime-attachment-types'
@@ -123,11 +123,20 @@ export async function materializeRuntimeAttachments(
       125_000,
     )
 
-    if (result.timedOut || result.exitCode !== 0 || typeof result.stdout !== 'string')
-      throw new Error('Could not prepare attachments on the runtime. Retry this message.')
+    if (result.timedOut) throw attachmentFailure('the runtime took longer than 2 minutes')
+    // A failed run still prints its reason on stdout.
+    if (typeof result.stdout !== 'string') throw attachmentFailure()
     stdout = result.stdout
   }
-  const output = JSON.parse(stdout) as { paths?: unknown[] }
+  let output: { paths?: unknown[]; error?: unknown; file?: unknown } = {}
+
+  try {
+    output = JSON.parse(stdout)
+  } catch {}
+  if (typeof output.error === 'string')
+    throw attachmentFailure(
+      typeof output.file === 'string' ? `${output.file}: ${output.error}` : output.error,
+    )
 
   if (
     !Array.isArray(output.paths) ||
