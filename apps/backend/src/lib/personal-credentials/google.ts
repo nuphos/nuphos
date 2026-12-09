@@ -97,7 +97,7 @@ export function googleAuthorizeUrl(args: {
   return `${AUTHORIZE_URL}?${params.toString()}`
 }
 
-/** A token endpoint answer; 4xx means the grant itself was refused. */
+/** A token endpoint refusal; a 4xx flags the grant as needing the member to reconnect. */
 export class GoogleOAuthError extends Error {
   constructor(
     public status: number,

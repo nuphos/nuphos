@@ -23,6 +23,8 @@ val LocalAvatarForeground = androidx.compose.runtime.staticCompositionLocalOf { 
 /** iOS `Theme.muted`: secondary words and marks, a step softer than `Theme.body` (the scheme's secondary). */
 val LocalMuted = staticCompositionLocalOf { MutedLight }
 val LocalAvatarGradient = androidx.compose.runtime.staticCompositionLocalOf { AvatarGradientLight }
+/** Whether `NuphosTheme` is dark, for the few colours that differ by theme without a scheme role. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
 
 private val LightScheme = lightColorScheme(
     primary = BrandLight,
@@ -131,6 +133,7 @@ fun NuphosTheme(
             LocalAvatarGradient provides if (darkTheme) AvatarGradientDark else AvatarGradientLight,
             LocalAvatarForeground provides if (darkTheme) Color(0xFF1C1A17) else Color.White,
             LocalMuted provides if (darkTheme) MutedDark else MutedLight,
+            LocalDarkTheme provides darkTheme,
             content = content,
         ) },
     )

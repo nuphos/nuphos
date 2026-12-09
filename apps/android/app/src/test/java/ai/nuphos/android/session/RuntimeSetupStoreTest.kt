@@ -18,11 +18,95 @@ class RuntimeSetupStoreTest {
         var held: CompletableDeferred<Unit>? = null
         override suspend fun catalog(): List<AgentRuntime> { reads++; readError?.let { throw it }; return catalog }
         override suspend fun start(runtimeId: String): RuntimeLogin { starts++; held?.await(); error?.let { throw it }; return login }
-        override suspend fun login(runtimeId: String): RuntimeLogin { readError?.let { throw it }; return login }
+        var logins = 0; var loginHeld: CompletableDeferred<Unit>? = null
+        override suspend fun login(runtimeId: String): RuntimeLogin { logins++; loginHeld?.await(); readError?.let { throw it }; return login }
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin { codes++; codeError?.let { throw it }; return login }
         override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
+        var checks = 0; var wakes = 0; var onlineAfter = 0; var statusError: Exception? = null
+        override suspend fun online(runtimeId: String, wake: Boolean): Boolean {
+            checks++; if (wake) wakes++; statusError?.let { throw it }; return checks > onlineAfter
+        }
     }
     private fun fixture() = Fixture(runtime, attempt)
+    private fun TestScope.signInStore(api: Fixture): Pair<RuntimeSetupStore, RuntimeSelections.Selection> {
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        return RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 }) to selection
+    }
+    private val second = attempt.copy(attemptId = "00000000-0000-4000-8000-000000000002", state = "awaiting_authorization")
+    /** Signs in on [runtime] (A) with [first], then moves the sheet to a second runtime (B), as the runtimes page does. */
+    private fun TestScope.signInThenFocusOther(api: Fixture, first: RuntimeLogin, cancel: Boolean = false): Triple<RuntimeSetupStore, RuntimeSelections.Selection, AgentRuntime> {
+        val other = runtime.copy(id = "other", label = "Other"); api.catalog = listOf(runtime, other); api.login = first
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(api.catalog); selection.select(runtime.id)
+        val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
+        store.open(); advanceUntilIdle()
+        store.startLogin(); advanceUntilIdle(); assertEquals(runtime.id, selection.loginRuntimeId)
+        if (cancel) { store.cancelLogin(); advanceUntilIdle(); assertEquals("cancelled", store.state.attempt?.state) }
+        assertTrue(store.focusSignIn(other.id)); api.login = second
+        return Triple(store, selection, other)
+    }
+    private fun assertSignsInOnOther(api: Fixture, store: RuntimeSetupStore, selection: RuntimeSelections.Selection, other: AgentRuntime, scope: TestScope) {
+        store.startLogin(); scope.advanceUntilIdle()
+        assertEquals(2, api.starts); assertTrue(selection.loginReview); assertEquals(other.id, selection.loginRuntimeId)
+        assertEquals(second.attemptId, selection.loginAttemptId); assertEquals(second.attemptId, store.state.attempt?.attemptId)
+        store.close()
+    }
+    @Test fun aConnectedSignInDoesNotBlockAnotherRuntime() = runTest {
+        val api = fixture(); val (store, selection, other) = signInThenFocusOther(api, attempt.copy(state = "connected"))
+        assertSignsInOnOther(api, store, selection, other, this)
+    }
+    @Test fun aCancelledSignInDoesNotBlockAnotherRuntime() = runTest {
+        val api = fixture(); val (store, selection, other) = signInThenFocusOther(api, attempt.copy(state = "awaiting_authorization"), cancel = true)
+        assertEquals(1, api.cancels); assertSignsInOnOther(api, store, selection, other, this)
+    }
+    @Test fun aFailedSignInDoesNotBlockAnotherRuntime() = runTest {
+        val api = fixture(); val (store, selection, other) = signInThenFocusOther(api, attempt.copy(state = "failed"))
+        assertSignsInOnOther(api, store, selection, other, this)
+    }
+    @Test fun aPendingSignInDoesNotBlockAnotherRuntime() = runTest {
+        val api = fixture(); val (store, selection, other) = signInThenFocusOther(api, attempt.copy(state = "awaiting_authorization"))
+        assertSignsInOnOther(api, store, selection, other, this)
+    }
+    @Test fun returningToARuntimeAfterAnotherSignedInStartsItFresh() = runTest {
+        val api = fixture(); val (store, selection, other) = signInThenFocusOther(api, attempt.copy(state = "awaiting_authorization"))
+        store.startLogin(); advanceUntilIdle(); assertEquals(other.id, selection.loginRuntimeId)
+        // The first runtime's earlier attempt is no longer the one under review, so it is not read back.
+        val reads = api.logins
+        assertTrue(store.focusSignIn(runtime.id)); advanceUntilIdle()
+        assertEquals(reads, api.logins); assertNull(store.state.attempt)
+        api.login = attempt.copy(attemptId = "00000000-0000-4000-8000-000000000003", state = "awaiting_authorization")
+        store.startLogin(); advanceUntilIdle()
+        assertEquals(3, api.starts); assertEquals(runtime.id, selection.loginRuntimeId); assertEquals(api.login.attemptId, store.state.attempt?.attemptId)
+        store.close()
+    }
+    @Test fun tryAgainAfterAFinishedAttemptWaitsForTheRuntimeAndStartsANewOne() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "failed")
+        val (store, selection) = signInStore(api)
+        store.startLogin(); advanceUntilIdle()
+        assertEquals(1, api.starts); assertTrue(selection.loginReview); assertEquals("failed", store.state.attempt?.state)
+        val second = attempt.copy(attemptId = "00000000-0000-4000-8000-000000000002", state = "awaiting_authorization")
+        api.login = second; api.onlineAfter = api.checks + 1
+        store.retryLogin(); runCurrent()
+        assertEquals(1, api.starts); assertTrue(store.state.waking) // The wake check comes first.
+        advanceUntilIdle()
+        assertEquals(2, api.starts); assertEquals(second.attemptId, selection.loginAttemptId); assertEquals(second.attemptId, store.state.attempt?.attemptId)
+        store.close()
+    }
+    @Test fun tryAgainWithAPendingOrUnknownAttemptOnlyReadsItAgain() = runTest {
+        val pendingApi = fixture(); pendingApi.login = attempt.copy(state = "awaiting_authorization")
+        val (pending, _) = signInStore(pendingApi)
+        pending.startLogin(); advanceUntilIdle(); val reads = pendingApi.logins
+        pending.retryLogin(); advanceUntilIdle()
+        assertEquals(1, pendingApi.starts); assertEquals(reads + 1, pendingApi.logins)
+        pending.close()
+        // After a restart the saved review knows only the runtime, not the attempt.
+        val unknownApi = fixture(); unknownApi.login = attempt.copy(state = "awaiting_authorization")
+        val (unknown, selection) = signInStore(unknownApi)
+        selection.loginReview = true; selection.loginRuntimeId = runtime.id; selection.loginProvider = runtime.provider
+        assertNull(unknown.state.attempt)
+        unknown.retryLogin(); advanceUntilIdle()
+        assertEquals(0, unknownApi.starts); assertEquals(1, unknownApi.logins); assertEquals(attempt.attemptId, unknown.state.attempt?.attemptId)
+        unknown.close()
+    }
     @Test fun reopeningRequiresFreshCatalogAcknowledgmentAndRejectsRemovedRuntime() = runTest {
         val api = fixture()
         var gate: CompletableDeferred<Unit>? = null
@@ -119,20 +203,60 @@ class RuntimeSetupStoreTest {
         assertEquals(0, api.codes); assertEquals(0, api.cancels)
         store.close(); assertNull(store.state.attempt)
     }
+    private fun TestScope.selected(api: Fixture): RuntimeSetupStore {
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        return RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
+    }
+    @Test fun offlineRuntimeIsWokenAndAwaitedBeforeSignInStarts() = runTest {
+        val api = fixture(); api.onlineAfter = 3
+        val store = selected(api)
+        store.startLogin(); runCurrent()
+        assertTrue(store.state.waking); assertEquals(1, api.checks); assertEquals(0, api.starts)
+        advanceTimeBy(RuntimeSetupStore.WAKE_INTERVAL_MS); runCurrent(); assertEquals(2, api.checks); assertEquals(0, api.starts)
+        advanceUntilIdle()
+        assertEquals(4, api.checks); assertEquals(4, api.wakes); assertEquals(1, api.starts); assertFalse(store.state.waking)
+    }
+    @Test fun wakeWaitGivesUpAfterBoundAndStillStartsSignIn() = runTest {
+        val api = fixture(); api.onlineAfter = Int.MAX_VALUE
+        val store = selected(api)
+        store.startLogin(); advanceUntilIdle()
+        assertEquals(RuntimeSetupStore.WAKE_ATTEMPTS, api.checks); assertEquals(1, api.starts); assertFalse(store.state.waking)
+        assertEquals(RuntimeSetupStore.WAKE_ATTEMPTS * RuntimeSetupStore.WAKE_INTERVAL_MS, currentTime)
+    }
+    @Test fun closingDuringWakeWaitNeverStartsSignIn() = runTest {
+        val api = fixture(); api.onlineAfter = Int.MAX_VALUE
+        val store = selected(api)
+        store.startLogin(); runCurrent(); assertTrue(store.state.waking)
+        store.close(); advanceUntilIdle()
+        assertEquals(0, api.starts); assertFalse(store.state.waking); assertTrue(api.checks < RuntimeSetupStore.WAKE_ATTEMPTS)
+    }
+    @Test fun loginRequiredCountsAsReadyAndMissingRuntimeIsFatal() = runTest {
+        val api = fixture(); api.statusError = RuntimeHttpFailure(409, "runtime_login_required")
+        selected(api).also { it.startLogin(); advanceUntilIdle() }
+        assertEquals(1, api.checks); assertEquals(1, api.starts)
+        val missing = fixture(); missing.statusError = RuntimeHttpFailure(404, "runtime_not_found")
+        val store = selected(missing); store.startLogin(); advanceUntilIdle()
+        assertEquals(1, missing.checks); assertEquals(0, missing.starts); assertNotNull(store.state.error)
+        val flaky = fixture(); flaky.statusError = IOException(); selected(flaky).also { it.startLogin(); runCurrent() }
+        assertEquals(0, flaky.starts); flaky.statusError = null; advanceUntilIdle(); assertEquals(1, flaky.starts)
+    }
     @Test fun connectedRefreshesCatalogButDoesNotAssertReadiness() = runTest {
         val api = fixture(); api.login = attempt.copy(state = "connected")
         val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
         val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
         store.startLogin(); advanceUntilIdle(); assertEquals(1, api.reads); assertEquals("connected", store.state.attempt?.state)
     }
-    @Test fun selectionChangeCannotReplaceAnotherRuntimeUncertainty() = runTest {
+    @Test fun selectionChangeStartsTheOtherRuntimeAndLeavesTheFirstUnread() = runTest {
+        // Like iOS, a sign-in still running on one runtime does not hold another back; the server keeps one per runtime.
         val api = fixture(); val other = runtime.copy(id = "other")
         val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime, other)); selection.select(runtime.id)
         val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
-        store.startLogin(); advanceUntilIdle(); selection.select(other.id); store.startLogin(); advanceUntilIdle()
-        assertEquals(1, api.starts); assertEquals(runtime.id, selection.loginRuntimeId)
+        store.startLogin(); advanceUntilIdle(); selection.select(other.id); api.login = second; store.startLogin(); advanceUntilIdle()
+        assertEquals(2, api.starts); assertEquals(other.id, selection.loginRuntimeId); assertEquals(second.attemptId, selection.loginAttemptId)
+        // The first runtime's attempt is no longer under review, so a refresh there reads nothing.
+        val logins = api.logins
         selection.select(runtime.id); store.refreshLogin(); advanceUntilIdle()
-        assertEquals(attempt.attemptId, store.state.attempt?.attemptId)
+        assertEquals(logins, api.logins); assertEquals(other.id, selection.loginRuntimeId)
     }
     @Test fun overlappingRefreshCannotEraseAcceptedCatalogState() = runTest {
         val api = fixture(); val selection = RuntimeSelections().bind("a", "t")
@@ -166,6 +290,22 @@ class RuntimeSetupStoreTest {
         assertEquals("failed", store.state.attempt?.state); store.close(); advanceUntilIdle(); assertNull(store.state.attempt)
     }
 
+    @Test fun backgroundPollingKeepsTheAnswerFieldEditable() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "awaiting_authorization", authorizationUrl = "https://example.test/auth")
+        val (store, _) = signInStore(api)
+        store.startLogin(); runCurrent(); store.setForeground(true); runCurrent()
+        val reads = api.logins; val held = CompletableDeferred<Unit>(); api.loginHeld = held
+        advanceTimeBy(3_001)
+        // The poll is in flight, yet the sheet is not busy, so the field keeps its focus and keyboard.
+        assertEquals(reads + 1, api.logins); assertFalse(store.state.busy); assertTrue(store.state.loginReconciled)
+        api.loginHeld = null; held.complete(Unit); runCurrent(); assertFalse(store.state.busy)
+        advanceTimeBy(3_001); assertEquals(reads + 2, api.logins); assertFalse(store.state.busy)
+        // A changed attempt still goes through the regular path, which adopts the poll's read rather than reading again.
+        api.login = api.login.copy(state = "connected"); val before = api.logins; advanceTimeBy(3_001); runCurrent()
+        assertEquals("connected", store.state.attempt?.state); assertFalse(store.state.busy); assertEquals(before + 1, api.logins)
+        store.close()
+    }
+
     @Test fun sameIdProviderChangeCannotReusePendingAuthorization() = runTest {
         val api = fixture(); api.login = attempt.copy(state = "awaiting_authorization", authorizationUrl = "https://example.test/auth")
         val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
@@ -186,6 +326,22 @@ class RuntimeSetupStoreTest {
         assertEquals(1, api.codes); assertFalse(store.state.loginReconciled)
         api.login = api.login.copy(codeSubmitted = true); store.refreshLogin(); advanceUntilIdle()
         store.submitCode("code#state"); advanceUntilIdle(); assertEquals(1, api.codes)
+    }
+
+    @Test fun pollingKeepsTheShownAttemptUntilAReadFails() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "awaiting_authorization", step = RuntimeLoginStep("choose", options = listOf(RuntimeLoginOption("a", "A"))))
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
+        store.startLogin(); advanceUntilIdle(); assertTrue(store.state.loginReconciled)
+        // While a read is in flight, the steps on screen stay and every action waits.
+        api.loginHeld = CompletableDeferred(); store.refreshLogin(); runCurrent()
+        assertTrue(store.state.busy); assertTrue(store.state.loginReconciled); assertEquals("choose", store.state.attempt?.step?.kind)
+        store.submitCode("a"); assertEquals(0, api.codes)
+        api.loginHeld!!.complete(Unit); advanceUntilIdle(); assertTrue(store.state.loginReconciled)
+        // A failed read leaves the attempt unconfirmed, as before.
+        api.loginHeld = null; api.readError = IOException(); store.refreshLogin(); advanceUntilIdle()
+        assertFalse(store.state.loginReconciled); store.submitCode("a"); advanceUntilIdle(); assertEquals(0, api.codes)
+        store.close()
     }
 
 }

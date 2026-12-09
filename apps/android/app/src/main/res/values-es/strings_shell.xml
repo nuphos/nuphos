@@ -112,7 +112,9 @@
     <string name="shell_unlink_failed">No se pudo desvincular el agente. Inténtalo de nuevo.</string>
     <string name="shell_task_list_interrupted">Se interrumpió la actualización de la lista de tareas. Inténtalo de nuevo.</string>
     <string name="shell_inbox_empty_title">Estás al día</string>
-    <string name="shell_inbox_empty_body">Cuando un agente necesite que decidas algo, aparecerá aquí. Respóndelo y saldrá de la Bandeja de entrada.</string>
+    <string name="shell_inbox_empty_body">Cuando un Bot o una tarea necesita que decidas algo, aparece aquí. Respóndelo y saldrá de la bandeja de entrada.</string>
+    <string name="shell_inbox_no_team_body">La bandeja de entrada mostrará las solicitudes de tu equipo cuando te unas a un equipo.</string>
+    <string name="shell_inbox_no_team_title">Aún no hay equipo</string>
     <string name="shell_clear">Borrar</string>
     <string name="shell_technical_details">Detalles técnicos</string>
     <string name="shell_hide_technical_details">Ocultar detalles técnicos</string>

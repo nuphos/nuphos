@@ -5,6 +5,7 @@ import { logEvent } from '@/lib/observability'
 
 import { forgetAgentReset, recordAgentReset, retireAgentResets } from './agent-registry-store'
 import { deviceOwner } from './box-access'
+import { tooOldFor } from './local-runtime/first-host-version'
 import { resetLocalAgentInstance } from './local-runtime/instances'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { pendingActor } from './pending-removals'
@@ -62,10 +63,13 @@ export type AgentResetResult =
 
 /**
  * Whether a host ever resets this agent: an added one always, a default one only on a Box. On a
- * person's own computer it is their CLI login, and Antigravity's sign-in is the OS keyring.
+ * person's own computer it is their CLI login.
  */
-export const hostResets = (agent: RemovableAgent, box: boolean) =>
-  'instanceId' in agent || (box && agent.provider !== 'antigravity')
+export const hostResets = (agent: RemovableAgent, box: boolean) => 'instanceId' in agent || box
+
+/** An Antigravity reset a host older than its first sign-in in several accounts refuses. */
+const refusedBy = (agent: RemovableAgent, presence: Parameters<typeof tooOldFor>[0]) =>
+  'provider' in agent && agent.provider === 'antigravity' && tooOldFor(presence, 'antigravity')
 
 const unreachable = (error: unknown) =>
   error instanceof AppError &&
@@ -94,10 +98,11 @@ export async function requestAgentReset(
   deps: PendingResetDeps = defaultDeps,
 ): Promise<AgentResetResult> {
   const { userId, deviceId } = device
-  const status = (await deps.presence(userId, deviceId))?.status
+  const presence = await deps.presence(userId, deviceId)
+  const status = presence?.status
   let why: 'offline' | 'unsupported' = status ? 'unsupported' : 'offline'
 
-  if (status?.agentReset === true)
+  if (status?.agentReset === true && !(presence && refusedBy(agent, presence)))
     try {
       const asked = new Date()
 
@@ -163,6 +168,8 @@ export async function settlePendingResets(
           await deps.forget(userId, deviceId, reset.id)
           continue
         }
+        // It stays pending, without the host refusing it again, until the host updates.
+        if (refusedBy(reset.agent, { status })) continue
         const actorId = await pendingActor(reset, owner, deps)
 
         // A sign-in since retires it (#2434): read when the pass began, it would sign that out.

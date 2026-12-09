@@ -134,8 +134,8 @@ class RuntimeDetailFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Details for Design workspace").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Details for Design workspace").performClick()
         click("Sign In Again")
-        compose.onNodeWithText("Start provider sign-in").assertExists()
-        click("Start provider sign-in")
+        compose.onNodeWithTag("runtime-sign-in-start").assertExists()
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
         compose.waitUntil(5_000) { signIns == 1 }
         assertEquals(0, updates); assertEquals(0, removals)
         assertNull(selection.selectedId) // Managing sign-in must not choose a default for new chats.
