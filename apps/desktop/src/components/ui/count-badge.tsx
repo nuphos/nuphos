@@ -10,8 +10,8 @@ const sizeClasses: Record<CountBadgeSize, string> = {
 }
 
 /**
- * How many things wait on the person. It uses the attention pigment, the one
- * reserved for "needs you", so every such count reads the same across the app.
+ * A count of unread replies or work that needs the person. Attention keeps the
+ * needs-you pigment; unread replies use the neutral action pigment.
  */
 export function CountBadge({
   count,

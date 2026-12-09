@@ -2366,10 +2366,13 @@ html.platform-darwin:not(.window-fullscreen) .workspace-corner-titlebar {
   --resource-started: rgb(var(--color-status-warning));
   --resource-triage: rgb(var(--color-status-attention));
   --resource-open: rgb(var(--color-status-success));
-  --resource-merged: rgb(var(--color-text-secondary));
+  --resource-merged: #c4a2ff;
   --resource-closed: rgb(var(--color-status-danger));
   --resource-failing: rgb(var(--color-status-danger));
   --resource-pending: rgb(var(--color-status-warning));
+}
+html.light {
+  --resource-merged: #7541b1;
 }
 .session-resource-linear {
   color: var(--resource-linear);
@@ -2592,8 +2595,8 @@ html.light .workspace-desk {
   }
 }
 
-/* CSS beats SVG presentation attributes, keeping Lucide defaults and callers consistent. */
-.lucide {
+/* Normalize Lucide's default weight without flattening deliberate nondefault strokes. */
+.lucide[stroke-width='2'] {
   stroke-width: 1.8;
 }
 
