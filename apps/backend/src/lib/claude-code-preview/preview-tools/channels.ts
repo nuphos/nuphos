@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { agentFileParts, resolveChannelFiles } from '@/lib/agent/channel-attachments'
 import { postAsAgent } from '@/lib/agent/channel-chat'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
@@ -159,7 +160,12 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   })
   // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat.
   await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
-  for (const id of [speaker.sessionId, ...agents]) await addChannelAgent(sessionId, id, self.userId)
+  for (const id of [speaker.sessionId, ...agents]) {
+    const chat = await addChannelAgent(sessionId, id, self.userId)
+
+    // The agent opening the chat learns of it from this tool's answer.
+    if (chat && id !== ctx.sessionId) await steerMembershipNotice(id, ctx.teamId, chat, true)
+  }
   // The owner is already in their own channel.
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
 
