@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { composioToolProvider, microsoftEmail, onedriveOwnerEmail } from './composio'
-import { isMicrosoftProvider, microsoftToolProvider } from './microsoft'
+import { composioToolProvider } from './composio'
+import {
+  isMicrosoftProvider,
+  microsoftEmail,
+  microsoftToolProvider,
+  onedriveOwnerEmail,
+} from './microsoft'
 
 describe('microsoftToolProvider', () => {
   test('routes each tool to the connection that owns it', () => {

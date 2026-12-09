@@ -59,10 +59,6 @@ function GoogleClientHint({
   )
 }
 
-/**
- * The member's own accounts for one service, shown in its detail: each account has its own
- * Disconnect, and GitHub and Linear can connect another account beside the first.
- */
 function disconnectDescription(account: PersonalCredential | null): string | undefined {
   if (!account) return undefined
 
@@ -76,13 +72,17 @@ function disconnectDescription(account: PersonalCredential | null): string | und
       return t(
         'Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.',
       )
-    default:
+    case 'neutral':
       return t('{login} is disconnected. Bots and tasks that used it lose access.', {
         login: account.login,
       })
   }
 }
 
+/**
+ * The member's own accounts for one service, shown in its detail: each account has its own
+ * Disconnect, and GitHub and Linear can connect another account beside the first.
+ */
 export function PersonalAccountManager({
   teamId,
   provider,

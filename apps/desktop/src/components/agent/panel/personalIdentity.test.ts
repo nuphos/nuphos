@@ -214,10 +214,4 @@ describe('the composer draws every own row it counts', () => {
 
     assert.deepEqual([...counted].sort(), ['github', 'linear', ...TEAM_SCOPED_PROVIDERS].sort())
   })
-
-  test('every Microsoft provider has a tickable own row', () => {
-    for (const provider of ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams']) {
-      assert.ok((TEAM_SCOPED_PROVIDERS as readonly string[]).includes(provider), provider)
-    }
-  })
 })

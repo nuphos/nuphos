@@ -176,3 +176,33 @@ export function microsoftToolProvider(tool: string): MicrosoftProvider | null {
 
   return null
 }
+
+/** The tool that names a connected account, and where its email is in the answer. */
+export type ProfileTool = { toolkit: string; tool: string; email: (data: unknown) => unknown }
+
+// Composio answers the profile tools with Microsoft Graph's /me object under `data`: `mail`,
+// or only `userPrincipalName` for accounts without a mailbox address.
+export function microsoftEmail(data: unknown): unknown {
+  const profile = (data ?? {}) as { mail?: unknown; userPrincipalName?: unknown }
+
+  return profile.mail || profile.userPrincipalName
+}
+
+// OneDrive has no working profile tool, so the label is the owner of the member's own drive:
+// `value[0].owner.user.email` of the drives list, which is the Graph /me/drives collection.
+export function onedriveOwnerEmail(data: unknown): unknown {
+  const drives = (data as { value?: { owner?: { user?: { email?: unknown } } }[] } | null)?.value
+
+  return drives?.[0]?.owner?.user?.email
+}
+
+export const MICROSOFT_PROFILE: Record<MicrosoftProvider, ProfileTool> = {
+  outlook: { toolkit: 'outlook', tool: 'OUTLOOK_GET_PROFILE', email: microsoftEmail },
+  'outlook-calendar': { toolkit: 'outlook', tool: 'OUTLOOK_GET_PROFILE', email: microsoftEmail },
+  onedrive: { toolkit: 'one_drive', tool: 'ONE_DRIVE_LIST_DRIVES', email: onedriveOwnerEmail },
+  'microsoft-teams': {
+    toolkit: 'microsoft_teams',
+    tool: 'MICROSOFT_TEAMS_GET_MY_PROFILE',
+    email: microsoftEmail,
+  },
+}

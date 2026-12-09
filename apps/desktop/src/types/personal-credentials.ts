@@ -30,7 +30,7 @@ export const isGoogle = (provider: PersonalCredentialProvider) =>
 
 /** Google and Microsoft accounts belong to the team they were connected through. */
 export const isTeamScoped = (provider: PersonalCredentialProvider) =>
-  isGoogle(provider) || (MICROSOFT_PROVIDERS as readonly string[]).includes(provider)
+  TEAM_SCOPED_PROVIDERS.includes(provider)
 
 export type PersonalCredential = {
   /** The connection's own id: a member can connect several accounts of one provider. */

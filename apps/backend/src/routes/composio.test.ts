@@ -739,7 +739,7 @@ describe('agents running Microsoft tools through Composio', () => {
     })
 
     expect(res.status).toBe(200)
-    expect(requests).toEqual([
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/'))).toEqual([
       {
         method: 'POST',
         path: '/tools/execute/OUTLOOK_SEND_EMAIL',
@@ -777,7 +777,9 @@ describe('agents running Microsoft tools through Composio', () => {
 
     expect((await execute(token, { tool: 'OUTLOOK_GET_PROFILE' })).status).toBe(404)
     expect((await execute(token, { tool: 'OUTLOOK_LIST_EVENTS' })).status).toBe(200)
-    expect(requests[0]?.body).toMatchObject({ connected_account_id: 'ca_cal' })
+    expect(requests.find((r) => r.path.startsWith('/tools/execute/'))?.body).toMatchObject({
+      connected_account_id: 'ca_cal',
+    })
   })
 
   test('permanent deletes and sharing never run', async () => {

@@ -7,19 +7,16 @@ import { composioAuthConfigId, composioRequest as call } from '@/lib/composio'
 import { AppError } from '@/lib/errors'
 import { personalCredentialPendingOAuth } from '@/models'
 
-import { isMicrosoftProvider, microsoftToolProvider } from './microsoft'
+import { MICROSOFT_PROFILE, isMicrosoftProvider, microsoftToolProvider } from './microsoft'
 
 import type { GoogleProvider } from './google'
-import type { MicrosoftProvider } from './microsoft'
+import type { MicrosoftProvider, ProfileTool } from './microsoft'
 import type { PersonalCredentialPendingOAuth } from '@/models'
 
 /** A provider whose account runs through Composio: Google without a team client, and Microsoft. */
 export type ComposioProvider = GoogleProvider | MicrosoftProvider
 
-const PROFILE: Record<
-  ComposioProvider,
-  { toolkit: string; tool: string; email: (data: unknown) => unknown }
-> = {
+const PROFILE: Record<ComposioProvider, ProfileTool> = {
   gmail: {
     toolkit: 'gmail',
     tool: 'GMAIL_GET_PROFILE',
@@ -35,42 +32,7 @@ const PROFILE: Record<
     tool: 'GOOGLECALENDAR_GET_CURRENT_USER',
     email: (d) => (d as { email?: unknown }).email,
   },
-  outlook: {
-    toolkit: 'outlook',
-    tool: 'OUTLOOK_GET_PROFILE',
-    email: microsoftEmail,
-  },
-  'outlook-calendar': {
-    toolkit: 'outlook',
-    tool: 'OUTLOOK_GET_PROFILE',
-    email: microsoftEmail,
-  },
-  onedrive: {
-    toolkit: 'one_drive',
-    tool: 'ONE_DRIVE_LIST_DRIVES',
-    email: onedriveOwnerEmail,
-  },
-  'microsoft-teams': {
-    toolkit: 'microsoft_teams',
-    tool: 'MICROSOFT_TEAMS_GET_MY_PROFILE',
-    email: microsoftEmail,
-  },
-}
-
-// Composio answers the profile tools with Microsoft Graph's /me object under `data`: `mail`,
-// or only `userPrincipalName` for accounts without a mailbox address.
-export function microsoftEmail(data: unknown): unknown {
-  const profile = (data ?? {}) as { mail?: unknown; userPrincipalName?: unknown }
-
-  return profile.mail || profile.userPrincipalName
-}
-
-// OneDrive has no working profile tool, so the label is the owner of the member's own drive:
-// `value[0].owner.user.email` of the drives list, which is the Graph /me/drives collection.
-export function onedriveOwnerEmail(data: unknown): unknown {
-  const drives = (data as { value?: { owner?: { user?: { email?: unknown } } }[] } | null)?.value
-
-  return drives?.[0]?.owner?.user?.email
+  ...MICROSOFT_PROFILE,
 }
 
 // The managed Gmail config uses Composio's default scopes, which include full
