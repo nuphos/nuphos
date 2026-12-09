@@ -25,7 +25,7 @@ export function attachmentFailure(reason?: string): AppError {
     'attachment_failed',
     `Could not prepare the attached files: ${
       reason ??
-      'the computer closed the transfer without saying why (an older Nuphos Desktop cannot report a reason)'
+      'the computer closed the transfer without saying why (an older Nuphos Desktop may not be able to report one)'
     }. If sending again fails the same way, remove the attachment and send the message without it${
       reason ? '' : ', or update Nuphos Desktop'
     }.`,

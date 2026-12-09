@@ -15,7 +15,7 @@ let current
 const reason = (error) => {
   if (deadline.signal.aborted) return 'the download did not finish within 110 seconds'
   if (error?.code === 'ENOSPC') return 'the computer is out of disk space'
-  if (['EACCES', 'EPERM', 'EROFS', 'ENOENT', 'EMFILE'].includes(error?.code))
+  if (['EACCES', 'EPERM', 'EROFS', 'EMFILE'].includes(error?.code))
     return `the computer refused to save the file (${error.code})`
   if (error?.expected) return error.message
   return `the download could not be completed (${error?.cause?.code ?? error?.code ?? 'unknown error'})`

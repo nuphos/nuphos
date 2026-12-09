@@ -92,6 +92,7 @@ export async function materializeRuntimeAttachments(
 
   if (!sameRuntimeUrl(endpoint.url, runtime.url))
     throw new Error('Conversation runtime changed. Retry this message.')
+  let failed = false
   let stdout = await localAttachments(teamId, ownerUserId, runtime.runtimeId, files)
 
   if (stdout === null) {
@@ -124,26 +125,34 @@ export async function materializeRuntimeAttachments(
     )
 
     if (result.timedOut) throw attachmentFailure('the runtime took longer than 2 minutes')
-    // A failed run still prints its reason on stdout.
-    if (typeof result.stdout !== 'string') throw attachmentFailure()
-    stdout = result.stdout
+    // A failed run still prints its reason on stdout; a crashed one prints nothing usable.
+    stdout = typeof result.stdout === 'string' ? result.stdout : ''
+    failed = result.exitCode !== 0
   }
   let output: { paths?: unknown[]; error?: unknown; file?: unknown } = {}
 
   try {
     output = JSON.parse(stdout)
   } catch {}
-  if (typeof output.error === 'string')
+  // An older job prints this fixed string, which says nothing, so it counts as silence.
+  if (
+    typeof output.error === 'string' &&
+    output.error !== 'Could not prepare attachments on the runtime'
+  )
     throw attachmentFailure(
       typeof output.file === 'string' ? `${output.file}: ${output.error}` : output.error,
     )
-
   if (
+    failed ||
     !Array.isArray(output.paths) ||
     output.paths.length !== files.length ||
     !output.paths.every((path) => attachmentFileUrl(path) !== undefined)
   )
-    throw new Error('The runtime returned invalid attachment paths')
+    throw attachmentFailure(
+      !failed && Array.isArray(output.paths)
+        ? 'the runtime returned invalid attachment paths'
+        : undefined,
+    )
 
   return output.paths.map((path, index) => ({
     type: 'resource_link',
