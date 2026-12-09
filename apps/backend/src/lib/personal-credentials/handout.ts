@@ -30,6 +30,16 @@ function stillFresh(expiresAt: Date | null): boolean {
   return expiresAt === null || expiresAt.getTime() - 5 * 60_000 > Date.now()
 }
 
+/**
+ * The provider's token endpoint refused the grant (e.g. Google `invalid_grant`,
+ * a revoked token), as opposed to a network error, a 5xx, or a rate limit.
+ */
+function refused(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status
+
+  return typeof status === 'number' && status >= 400 && status < 500 && ![408, 429].includes(status)
+}
+
 async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
   if (!doc.encryptedRefreshToken) return null
   const refreshToken = open(doc.provider, doc.encryptedRefreshToken)
@@ -65,9 +75,15 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
         login: latest.login,
       }
     }
-    // Whatever the reason, the grant stays: a rejected refresh token may be one another replica
-    // just rotated, and only the member reconnecting can replace a revoked one.
     logError('personal_credential.refresh_failed', error, { provider: doc.provider })
+    // A refused grant is flagged, not deleted: nothing refreshes it again until the member
+    // reconnects. The updatedAt guard leaves a grant another replica just rotated alone.
+    if (refused(error)) {
+      await personalCredentials().updateOne(
+        { _id: doc._id, updatedAt: doc.updatedAt },
+        { $set: { reconnectRequiredAt: new Date() } },
+      )
+    }
 
     return null
   }
@@ -90,7 +106,7 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
 
 async function currentToken(doc: PersonalCredential): Promise<PersonalToken | null> {
   // A Composio connection keeps its Google grant at Composio: there is no token to hand out.
-  if (!doc.encryptedAccessToken) return null
+  if (!doc.encryptedAccessToken || doc.reconnectRequiredAt) return null
   if (stillFresh(doc.accessTokenExpiresAt)) {
     return {
       token: open(doc.provider, doc.encryptedAccessToken),
@@ -171,12 +187,17 @@ export async function personalOwnToken(
  */
 export async function ownPersonalCredentialOptions(userId: string, teamId: string) {
   const docs = await personalCredentials()
-    .find({ userId }, { projection: { provider: 1, login: 1, teamId: 1 } })
+    .find({ userId }, { projection: { provider: 1, login: 1, teamId: 1, reconnectRequiredAt: 1 } })
     .toArray()
 
   return docs
     .filter((doc) => !doc.teamId || doc.teamId === teamId)
-    .map((doc) => ({ id: doc._id.toHexString(), provider: doc.provider, login: doc.login }))
+    .map((doc) => ({
+      id: doc._id.toHexString(),
+      provider: doc.provider,
+      login: doc.login,
+      status: doc.reconnectRequiredAt ? ('reconnect_required' as const) : ('connected' as const),
+    }))
 }
 
 /** The sender's Linear token, when they connected the same workspace as this binding. */
