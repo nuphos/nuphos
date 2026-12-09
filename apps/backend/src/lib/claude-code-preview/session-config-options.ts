@@ -91,6 +91,16 @@ export const sessionConfigPickSchema = z
   .strict()
   .transform(({ model, ...settings }) => (model ? { ...settings, model } : settings))
 
+/**
+ * The choices a refusal lists. A value alone can mislead: Claude Code's `opus` is the
+ * newest Opus, while `claude-opus-5` is an older pinned one, so each shows its name too.
+ */
+export function choiceList(choices: SessionConfigOption['options']) {
+  return choices
+    .map(({ value, name }) => (name && name !== value ? `${value} (${name})` : value))
+    .join(', ')
+}
+
 /** The values a session confirmed, by kind, as the runtime takes them on creation. */
 export function pickOf(options: SessionConfigOption[]): RuntimeDefaults {
   return Object.fromEntries(options.map((option) => [option.kind, option.currentValue]))

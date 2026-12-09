@@ -159,7 +159,7 @@ test('an unstarted Task starts on its own pick', async () => {
 
 test('a model its agent does not offer is refused with the choices, and nothing is saved', async () => {
   await expect(queueOwnSessionConfig(running(), { model: 'retired' }, SELF_PICK)).rejects.toThrow(
-    'Choose one of: sol, astra',
+    'Choose one of: sol (Sol), astra (Astra)',
   )
   expect(writes).toEqual([])
 })
