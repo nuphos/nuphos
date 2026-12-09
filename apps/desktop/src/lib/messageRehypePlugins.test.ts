@@ -112,3 +112,17 @@ test('markdown, HTML and linked images all reach the img override with their siz
   )
   assert.match(html, /<a href="https:\/\/example\.com\/c\.gif"><button data-src/)
 })
+
+test('a local file:/// link points at its path, which opens in Files', () => {
+  const html = render('[a](file:///tmp/report.md) [b](file:///tmp/my%20notes.md:3) [c](file:///)')
+
+  assert.match(html, /href="\/tmp\/report\.md"/)
+  assert.match(html, /href="\/tmp\/my%20notes\.md:3"/)
+  assert.doesNotMatch(html, /file:/)
+})
+
+test('a file: link that is not a local path is still stripped', () => {
+  const html = render('[a](file://host/share/x.md) [b](file:///teams/t1/agent) [c](file:////x)')
+
+  assert.doesNotMatch(html, /href=/)
+})

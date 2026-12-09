@@ -65,23 +65,17 @@ const hermesEnv = (extra = {}) => ({
 })
 
 /**
- * Runs a Hermes command. `detached` starts it without a terminal, so the prompts that
- * would read one read stdin; `kill` reaches the whole group it starts. Windows has no
- * process groups, and a detached child there gets a console window of its own.
+ * Runs a Hermes command. OpenAB starts the sign-in in a session of its own, so Hermes has no
+ * terminal and the prompts that would read one read stdin; it stays in the group OpenAB
+ * kills on cancel.
  */
 export function runHermes(command, args, { env = hermesEnv(), onOutput } = {}) {
   const child = spawn(command, args, {
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
-    detached: !WINDOWS,
     windowsHide: true,
   })
-  const kill = () => {
-    try {
-      if (WINDOWS) child.kill()
-      else process.kill(-child.pid, 'SIGKILL')
-    } catch {}
-  }
+  const kill = () => child.kill('SIGKILL')
   process.once('exit', kill)
   // A Hermes that refuses can exit before it reads the key; `done` says why, not the pipe.
   child.stdin.on('error', () => {})

@@ -183,6 +183,9 @@ function createComponents(
         return <>{children}</>
       }
 
+      // The sanitizer drops hrefs it rejects; nothing is left to click.
+      if (!link) return <>{children}</>
+
       return (
         <ChatLink link={link} onLinkClick={onLinkClick}>
           {children}

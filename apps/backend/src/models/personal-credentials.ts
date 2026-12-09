@@ -36,6 +36,8 @@ export type PersonalCredential = {
   encryptedAccessToken?: EncryptedSecret
   encryptedRefreshToken: EncryptedSecret | null
   accessTokenExpiresAt: Date | null
+  /** Set when the provider refused the refresh token: only reconnecting replaces the grant. */
+  reconnectRequiredAt?: Date
   createdAt: Date
   updatedAt: Date
 }

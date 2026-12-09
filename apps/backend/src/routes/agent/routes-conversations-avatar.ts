@@ -6,6 +6,7 @@ import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/
 import { botInstructions } from '@/lib/agent/bot-instructions'
 import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
 import { createBot } from '@/lib/agent/bots'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { startConversationTurn } from '@/lib/agent/conversation-turn'
 import {
   claimBotAvatar,
@@ -85,15 +86,7 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions } = body.data
 
-  if (
-    !(await updateBotSelf(
-      sessionId,
-      userId,
-      teamId,
-      { instructions },
-      { via: 'instructions_route' },
-    ))
-  )
+  if (!(await updateBotSelf(sessionId, userId, teamId, { instructions })))
     throw new AppError(404, 'not_found', 'Bot not found')
 
   return c.json({ instructions })
@@ -109,8 +102,11 @@ agent.patch('/conversations/:sessionId/visibility', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
-  if (!(await setBotPublic(c.req.param('sessionId'), c.get('userId'), teamId, body.data.public)))
-    throw new AppError(404, 'not_found', 'Bot not found')
+  const sessionId = c.req.param('sessionId')
+  const left = await setBotPublic(sessionId, c.get('userId'), teamId, body.data.public)
+
+  if (!left) throw new AppError(404, 'not_found', 'Bot not found')
+  for (const chat of left) await steerMembershipNotice(sessionId, teamId, chat, false)
 
   return c.json({ public: body.data.public })
 })

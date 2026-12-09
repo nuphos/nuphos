@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { config } from '@/config'
-import { credentialSource, getConversationBySessionId } from '@/lib/agent/db'
+import { getConversationBySessionId } from '@/lib/agent/db'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
@@ -20,6 +20,7 @@ import {
 import { NAMES } from '@/lib/personal-credentials/exchange'
 import { isGoogleProvider, teamGoogleClient } from '@/lib/personal-credentials/google'
 import { zv } from '@/lib/validate'
+import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
 
 import type { PersonalCredentialProvider } from '@/models'
 
@@ -58,7 +59,7 @@ async function ownerClaims(authorization: string, provider: PersonalCredentialPr
     )
   }
   const conversation = await getConversationBySessionId(claims.sid)
-  const access = conversation && (await credentialSource(conversation)).credentialAccess
+  const access = conversation && (await effectiveCredentialAccess(conversation))
   const ids = access?.personalCredentialIds
 
   // As for connectors, a conversation with no list keeps its reach.
@@ -77,7 +78,7 @@ const notConnected = (name: string) =>
   new AppError(
     404,
     'personal_credential_not_connected',
-    `This member has not connected ${name}. Ask for it with request_user_decision \`credentials\`: the card lets them connect it.`,
+    `This member has not connected ${name}, or must reconnect it. Ask for it with request_user_decision \`credentials\`: the card lets them connect it.`,
   )
 
 const handedOut = (personal: { token: string; expiresAt: Date | null; login: string }) => ({

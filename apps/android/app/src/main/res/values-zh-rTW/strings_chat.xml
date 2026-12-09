@@ -176,16 +176,6 @@
     <string name="chat_work_duration">處理了 %1$s</string>
     <string name="chat_work">已處理</string>
     <string name="tool_card_open">打開</string>
-    <string name="settings_changed">設定已變更</string>
-    <string name="settings_changed_name">名稱</string>
-    <string name="settings_changed_avatar">頭像</string>
-    <string name="settings_changed_instructions">指示</string>
-    <string name="settings_changed_show">顯示變更</string>
-    <string name="settings_changed_hide">隱藏變更</string>
-    <string name="settings_changed_added">已新增</string>
-    <string name="settings_changed_removed">已移除</string>
-    <string name="settings_changed_custom">自訂</string>
-    <string name="settings_changed_empty">空白</string>
     <string name="tool_card_document">文件</string>
     <string name="tool_card_code">程式碼</string>
     <string name="chat_share_access_invited">僅限受邀者</string>

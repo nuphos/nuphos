@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { listChannelAgents } from '@/lib/agent/db/channel-agents'
 import { isChannel, ownsChannelAgent, removeChannelAgent } from '@/lib/agent/db/channels'
@@ -203,7 +204,11 @@ export function registerSlackMappingRoutes(
 
     if (!(await ownsChannelAgent(botSessionId, userId, teamId)))
       throw new AppError(403, 'forbidden', 'Only a Bot’s owner can take it out of a Slack channel')
+    const chat = await getConversationBySessionId(record)
+
     await removeChannelAgent(record, botSessionId)
+    if (chat?.agentSessionIds?.includes(botSessionId))
+      await steerMembershipNotice(botSessionId, teamId, chat, false)
 
     return c.json({ bots: await channelBots(record, userId, teamId) })
   })

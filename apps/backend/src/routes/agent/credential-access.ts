@@ -1,7 +1,9 @@
+import { credentialSource } from '@/lib/agent/db'
+
 import { getAgentCredentialOptions } from './credential-options'
 
 import type { AgentCredentialOptions } from './types'
-import type { AgentCredentialAccess } from '@/lib/agent/db'
+import type { AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
 
 export function allCredentialAccessFromOptions(
   options: AgentCredentialOptions,
@@ -109,6 +111,22 @@ export async function withAllExpanded(
   if (!access?.allCredentials && !access?.allDevices) return access
 
   return expandAllCredentialAccess(access, await getAgentCredentialOptions(teamId, userId))
+}
+
+/**
+ * The selection `conversation` runs with now: the one it stores (a Task under a
+ * Bot uses the Bot's), with "All" filled in as list_credentials shows it.
+ * Read this, not the stored selection, wherever a credential is checked.
+ */
+export async function effectiveCredentialAccess(
+  conversation: Pick<
+    AgentConversation,
+    'sessionId' | 'userId' | 'teamId' | 'parentSessionId' | 'credentialAccess'
+  >,
+) {
+  const { credentialAccess } = await credentialSource(conversation)
+
+  return withAllExpanded(credentialAccess, conversation.teamId ?? undefined, conversation.userId)
 }
 
 /**

@@ -157,9 +157,9 @@ test('anyone losing access ends every sign-in on the computer and resets its age
   }
 })
 
-test('a default agent is reset only on a Box, and never Antigravity', async () => {
+test('a default agent is reset only on a Box, Antigravity included', async () => {
   const added: AgentSignIn = { agent: 'i1', userId: 'lead', teamId: 'team', at }
-  const keyring: AgentSignIn = { agent: 'antigravity', userId: 'lead', teamId: 'team', at }
+  const antigravity: AgentSignIn = { agent: 'antigravity', userId: 'lead', teamId: 'team', at }
   const removed = entry(grant([], ['lead']), grant([], []))
 
   // A person's computer: its default agents are that person's own CLI logins.
@@ -169,9 +169,12 @@ test('a default agent is reset only on a Box, and never Antigravity', async () =
   expect(resets).toEqual([onBox({ instanceId: 'i1' }, 'owner')])
 
   fresh()
-  await endSignInsAfter(device({ signIns: [lead, keyring] }), removed, reset())
+  await endSignInsAfter(device({ signIns: [lead, antigravity] }), removed, reset())
   expect(ended()).toEqual(endedOnly('claude-code', 'antigravity'))
-  expect(resets).toEqual([onBox({ provider: 'claude-code' }, 'owner')])
+  expect(resets).toEqual([
+    onBox({ provider: 'claude-code' }, 'owner'),
+    onBox({ provider: 'antigravity' }, 'owner'),
+  ])
 })
 
 test('a sign-in recorded while access changed is neither ended nor reset', async () => {

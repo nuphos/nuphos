@@ -129,7 +129,7 @@ export function ChannelMessage({
     title: exactTime(at),
     // Desktop has no native menu to copy a selection from, so the post's menu offers it (#5107).
     onContextMenu: (event: ReactMouseEvent) => {
-      if (!onMenu) return
+      if (!onMenu || !event.currentTarget.contains(event.target as Node)) return
       event.preventDefault()
       onMenu(event, selectedIn(event.currentTarget))
     },

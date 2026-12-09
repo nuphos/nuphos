@@ -51,13 +51,6 @@ test('results a client renders a card from are stored', () => {
       toolName: 'send_message_to_thread',
       output: { threadId: 't', runtimeLabel: "Yuanlin's Box" },
     },
-    // A Bot's settings card shows what each field was and became, from its result.
-    {
-      type: 'tool',
-      toolCallId: 'u',
-      toolName: 'update_self',
-      output: { updated: ['title'], changes: { name: { from: 'A', to: 'B' } } },
-    },
     { type: 'text', text: 'done' },
     { type: 'data-steering', output: 'not a tool' },
   ]

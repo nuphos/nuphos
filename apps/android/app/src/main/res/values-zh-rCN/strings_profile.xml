@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">要退出此账号吗？</string>
     <string name="profile_accounts_sign_in_again">重新登录</string>
     <string name="profile_accounts_active">当前账号</string>
-    <string name="profile_workspace_back">返回账号</string>
     <string name="profile_workspace">团队</string>
     <string name="profile_workspace_none">没有可用的团队</string>
     <string name="profile_workspace_current">当前团队</string>

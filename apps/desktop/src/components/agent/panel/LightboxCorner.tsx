@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { Download, X } from 'lucide-react'
+import { Copy, Download, X } from 'lucide-react'
 
 import { t } from '../../../i18n'
 
@@ -10,12 +10,25 @@ const ROUND_BUTTON =
 export function LightboxCorner({
   index,
   onDownload,
+  onCopy,
 }: {
   index: number
   onDownload?: (index: number) => void
+  onCopy?: (index: number) => void
 }) {
   return (
     <div className="absolute right-4 top-4 flex items-center gap-2">
+      {onCopy && (
+        <button
+          type="button"
+          onClick={() => onCopy(index)}
+          className={ROUND_BUTTON}
+          aria-label={t('Copy image')}
+          title={t('Copy image')}
+        >
+          <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
+        </button>
+      )}
       {onDownload && (
         <button
           type="button"

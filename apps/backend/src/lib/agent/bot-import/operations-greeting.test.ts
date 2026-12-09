@@ -31,7 +31,7 @@ let pendingTriggers: { botSessionId: string; triggers: unknown[] } | undefined
 useAgentDb({
   getConversationBySessionId: (sessionId) =>
     Promise.resolve({ sessionId, userId: 'alice', teamId: TEAM, kind: 'channel' }),
-  updateBotSelf: () => Promise.resolve({}),
+  updateBotSelf: () => Promise.resolve(true),
   upsertConversationShell: () => Promise.resolve(),
   agentConversations: () => ({
     updateOne: (_filter: unknown, update: { $set?: { pendingCreatedTriggers?: never } }) => {
