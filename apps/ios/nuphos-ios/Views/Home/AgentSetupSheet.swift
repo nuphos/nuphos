@@ -22,6 +22,7 @@ struct AgentSetupView: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     let team: Team
     private let selectOnCompletion: Bool
     private let runtime: RuntimeInstance
@@ -70,6 +71,24 @@ struct AgentSetupView: View {
         if onThisIPhone { signInPage = SignInPage(url: url) } else { openURL(url) }
     }
 
+    /// Asks this iPhone's runtime itself whether it is signed in once an attempt ended without it:
+    /// iOS may have suspended the runtime mid sign-in, so Nuphos ended the attempt, and the runtime
+    /// finished signing in after the app came back. It reconnects first, so ask a few times.
+    private func recheckSignIn() {
+        guard onThisIPhone, let ended = login, !ended.pending, !connected, let token = auth.token else { return }
+        struct Status: Decodable { let authenticated: Bool? }
+        Task {
+            for _ in 0..<5 {
+                if let status: Status = try? await WorkspaceAPI.request(path(runtime) + "/status", token: token),
+                   status.authenticated == true {
+                    if login?.attemptId == ended.attemptId { login = ended.settled(runtimeSignedIn: true) }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
     var body: some View {
         Form {
             signIn(runtime)
@@ -91,7 +110,8 @@ struct AgentSetupView: View {
             }
         }
         .interactiveDismissDisabled(busy || login?.pending == true)
-        .sheet(item: $signInPage) { SafariView(url: $0.url).ignoresSafeArea() }
+        .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { recheckSignIn() } }
         .onDisappear { starting?.cancel() }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
@@ -101,6 +121,7 @@ struct AgentSetupView: View {
                     let value: WorkspaceAPI.Login = try await WorkspaceAPI.request(path(runtime) + "/login", token: token)
                     guard !Task.isCancelled else { return }
                     login = value
+                    if !value.pending { recheckSignIn() }
                 } catch is CancellationError { return }
                 catch {}
             }
@@ -388,6 +409,15 @@ struct ProviderIcon: View {
             .frame(width: size, height: size)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(Theme.hairline))
+    }
+}
+
+extension WorkspaceAPI.Login {
+    /// An attempt that ended without signing in, settled by what the runtime itself reports.
+    func settled(runtimeSignedIn: Bool?) -> Self {
+        guard !pending, state != "connected", runtimeSignedIn == true else { return self }
+        return Self(attemptId: attemptId, state: "connected", authorizationUrl: nil, verificationUri: nil,
+                    userCode: nil, error: nil, codeSubmitted: codeSubmitted)
     }
 }
 
