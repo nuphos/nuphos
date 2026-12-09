@@ -12,7 +12,7 @@ import {
   STREAM_DONE_NEEDLE,
   TAIL_BLOCK_MS,
 } from './shared'
-import { dropOrphanGuard, isQueuedStream } from './queued-orphan'
+import { isQueuedStream } from './queued-orphan'
 import { runStoreErrorFrame, traceRunStoreError, traceRunStoreEvent } from './trace'
 
 import type { ParsedEntry } from './shared'
@@ -121,7 +121,6 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
           error_code: 'stream_unresumable',
         },
       )
-      if (orphanConfirmed) await dropOrphanGuard(trace)
       emit(
         runStoreErrorFrame('stream_unresumable', 'Agent run stream is no longer available', trace, {
           reason: expired

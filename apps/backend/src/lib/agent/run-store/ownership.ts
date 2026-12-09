@@ -115,28 +115,28 @@ export function startAgentRunOwnership(
     if (state.released) return
     state.released = true
     clearInterval(timer)
-    const release = withRedis(async (c) => {
-      const current = await c.get(oKey)
-
-      if (current === replicaId) await c.del(oKey)
-      await c.del(cKey)
-      await c.eval(
+    // One script, so a release cut short never leaves the guard listed with its owner gone.
+    const release = withRedis((c) =>
+      c.eval(
         `
-          local current = redis.call('HGET', KEYS[1], ARGV[1])
-          if current == ARGV[2] then
-            redis.call('SREM', KEYS[2], ARGV[3])
-            return redis.call('DEL', KEYS[1])
+          if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) end
+          redis.call('DEL', KEYS[2])
+          if redis.call('HGET', KEYS[3], 'streamId') == ARGV[2] then
+            redis.call('SREM', KEYS[4], ARGV[3])
+            return redis.call('DEL', KEYS[3])
           end
           return 0
         `,
-        2,
+        4,
+        oKey,
+        cKey,
         aKey,
         ACTIVE_RUNS_KEY,
-        'streamId',
+        replicaId,
         streamId,
         member,
-      )
-    })
+      ),
+    )
 
     // finishAgentRun() calls this synchronously right after flipping run.done, so
     // the drainer always observes a terminating run's release as already in
@@ -213,13 +213,10 @@ async function guardIsAbandoned(
 /** Drop a guard whose owner is provably gone, so the next message in the thread
  *  opens a turn instead of being told the session is busy. Compare-and-delete on
  *  streamId: a newer run's hash must never be swept by a stale reader. */
-export async function sweepAbandonedGuard(
+async function sweepAbandonedGuard(
   userId: string,
   sessionId: string,
   streamId: string,
-  // A guard is normally swept once its TTL has decayed past the grace. A resume that has just
-  // proven the run was never registered passes the full TTL, so the sweep needs no waiting.
-  maxTtlMs = ACTIVE_RUN_TTL_SEC * 1_000 - ABANDONED_GUARD_GRACE_MS,
 ): Promise<boolean> {
   const aKey = activeRunKey(userId, sessionId)
 
@@ -249,7 +246,7 @@ export async function sweepAbandonedGuard(
         RUNTIME_HANDOFFS_KEY,
         ACTIVE_RUNS_KEY,
         streamId,
-        maxTtlMs,
+        ACTIVE_RUN_TTL_SEC * 1_000 - ABANDONED_GUARD_GRACE_MS,
         userId,
         sessionId,
         Date.now(),
