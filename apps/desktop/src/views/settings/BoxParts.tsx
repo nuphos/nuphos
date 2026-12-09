@@ -7,7 +7,6 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { relativeTimeFromNow } from '../../components/agent/panel/textUtils'
 import { Button } from '../../components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../components/ui/menu'
-import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 import { agentProvider } from '../../types/runtime'
 
@@ -148,17 +147,19 @@ export function NewAgentMenu({
   device,
   agents,
   busy,
+  here,
   onAdd,
 }: {
   device: AgentDevice
   agents: RuntimeInstance[]
   busy: boolean
+  /** This is the computer the app runs on. */
+  here: boolean
   onAdd: (provider: LocalAgentProvider) => void
 }) {
   const [customOpen, setCustomOpen] = useState(false)
-  // The custom runtime's program is saved on this computer only, so only its own Desktop sets it.
-  const here = useThisComputer()?.deviceId === device.deviceId
 
+  // The custom runtime's program is saved on this computer only, so only its own Desktop sets it.
   return (
     <>
       <Menu>
