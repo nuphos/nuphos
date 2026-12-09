@@ -51,6 +51,21 @@ own entry after the client's). **Railway's edge is not documented here to that
 level of certainty** — `forwarded:1` is what the template ships, and an operator
 should confirm it against the header their backend actually receives, as below.
 
+## Keep the backend out of everything's reach
+
+No value here makes a forwarding header trustworthy by itself; each only says
+which hop to read. Under `forwarded:<N>` — including the chart default,
+`forwarded:1` — any workload that can reach the backend directly, bypassing the
+ingress or proxy, can send `X-Forwarded-For` itself and choose its own address,
+and with it a fresh bucket per request. Under `cloudflare` the shape is the same:
+`CF-Connecting-IP` is Cloudflare's only because nothing else can reach the
+origin.
+
+So the value and the network have to agree. Admit only the ingress controller (or
+your proxy) to the backend's port — a `NetworkPolicy` in Kubernetes, a security
+group or firewall rule elsewhere — and otherwise treat the backend as private.
+Without that, `forwarded:<N>` is a documented bypass rather than a limit.
+
 ## Counting the hops for your setup
 
 Do not guess; look. Log one request's `X-Forwarded-For` at the backend — or have
