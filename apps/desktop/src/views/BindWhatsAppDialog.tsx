@@ -70,7 +70,7 @@ export function BindWhatsAppDialog({ teamId, onClose }: Props) {
     }
   }
 
-  const label = loadFailed ? t('Unknown') : statusLabel(status)
+  const label = status ? statusLabel(status) : loadFailed ? t('Unknown') : t('Checking…')
 
   return (
     <Modal open onClose={close} title={t('Connect {name}', { name: 'WhatsApp' })} width={500}>
@@ -121,8 +121,7 @@ export function BindWhatsAppDialog({ teamId, onClose }: Props) {
   )
 }
 
-function statusLabel(status: WhatsAppStatus | null): string {
-  if (!status) return t('Checking…')
+function statusLabel(status: WhatsAppStatus): string {
   if (status.invalid) return t('API key rejected. Paste a new key to reconnect.')
 
   return status.connected ? t('Connected') : t('Not connected')

@@ -160,8 +160,6 @@ export async function startStack(
 
     return () => rmSync(path)
   }
-  const offerDefaultStandIn = flag(standIn)
-  const holdSessionOpening = flag(holdOpening)
 
   writeFileSync(acpLog, '')
   // One OpenAB and isolated home per runtime; each fixture entry logs its agent.
@@ -284,8 +282,8 @@ export async function startStack(
     teamId,
     acpLog,
     signInCode,
-    holdSessionOpening,
-    offerDefaultStandIn,
+    holdSessionOpening: flag(holdOpening),
+    offerDefaultStandIn: flag(standIn),
     restartAgentHost,
     freezeAgentHost: (whileFrozen) => frozen(agentHosts.at(-1)!, whileFrozen),
     restartBackend: async () => {

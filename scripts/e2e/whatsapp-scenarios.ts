@@ -25,7 +25,7 @@ export const whatsappScenarios: Scenario[] = [
 
       await dialog.getByLabel('API key').fill('a-key-the-stub-refuses')
       await dialog.getByRole('button', { name: 'Connect', exact: true }).click()
-      await page.getByText('Could not connect WhatsApp').waitFor()
+      await page.getByRole('alert').getByText('Could not connect WhatsApp').waitFor()
       await status.getByText('Not connected', { exact: true }).waitFor()
       await page.screenshot({ path: `${artifacts}/whatsapp-key-rejected.png` })
 

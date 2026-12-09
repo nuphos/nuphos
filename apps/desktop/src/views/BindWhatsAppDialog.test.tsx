@@ -136,3 +136,12 @@ test('a failed status load says Unknown, not Not connected', async () => {
   await open({ connected: false, invalid: false }, false, true)
   assert.match(statusText() ?? '', /Unknown/)
 })
+
+test('after a failed load, a successful connect shows Connected', async () => {
+  await open({ connected: false, invalid: false }, false, true)
+  await type('wa_good_key')
+  await act(async () => {
+    button('Connect')?.click()
+  })
+  assert.match(statusText() ?? '', /Connected/)
+})
