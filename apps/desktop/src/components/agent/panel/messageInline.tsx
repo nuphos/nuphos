@@ -1,10 +1,11 @@
 import { Dialog } from '@base-ui/react/dialog'
 import clsx from 'clsx'
 import { Image as ImageIcon, ChevronLeft, ChevronRight, FileSearch, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { renderMentionChip } from '../../../lib/atlasLinkMention'
+import { ToastPortalTarget } from '../../ui/toastPortalTarget'
 import { UiIcon } from '../../ui/ui-icon'
 
 import { LightboxCorner } from './LightboxCorner'
@@ -64,6 +65,7 @@ export function ImageAttachmentThumb({
   size = 'sm',
   onError,
   badge,
+  transfer,
 }: {
   url?: string
   fileName: string
@@ -73,6 +75,7 @@ export function ImageAttachmentThumb({
   onOpen?: () => void
   /** `md` is the shared media preview box. */
   size?: keyof typeof THUMB_SIZE
+  transfer?: { groupId: string; id: string; contentType?: string | null }
   onError?: () => void
 }) {
   return (
@@ -83,6 +86,9 @@ export function ImageAttachmentThumb({
           <button
             type="button"
             onClick={onOpen}
+            data-transfer-group-id={transfer?.groupId}
+            data-transfer-file-id={transfer?.id}
+            data-transfer-content-type={transfer?.contentType ?? undefined}
             className="block h-full w-full cursor-zoom-in outline-none"
           >
             <img
@@ -149,14 +155,17 @@ export function ImageLightbox({
   index,
   onIndexChange,
   onDownload,
+  onCopy,
 }: {
   images: readonly LightboxImage[]
   index: number | null
   onIndexChange: (index: number | null) => void
   onDownload?: (index: number) => void
+  onCopy?: (index: number) => void
 }) {
   // Keep the last image on screen while the popup fades out.
   const [shown, setShown] = useState(0)
+  const setToastTarget = useContext(ToastPortalTarget)
 
   if (index !== null && index !== shown) setShown(index)
   const count = images.length
@@ -175,6 +184,7 @@ export function ImageLightbox({
         <Dialog.Backdrop className="fixed inset-0 z-lightbox bg-black/80 opacity-100 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <Dialog.Popup
           aria-label={image?.fileName}
+          ref={index === null ? undefined : setToastTarget}
           onKeyDown={(e) => {
             const delta = STEP_KEYS[e.key]
 
@@ -257,7 +267,11 @@ export function ImageLightbox({
               </div>
             </>
           )}
-          <LightboxCorner index={i} onDownload={onDownload} />
+          <LightboxCorner
+            index={i}
+            onDownload={onDownload}
+            onCopy={image && 'url' in image && !image.video && !image.audio ? onCopy : undefined}
+          />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

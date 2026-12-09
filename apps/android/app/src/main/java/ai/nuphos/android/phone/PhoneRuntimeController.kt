@@ -1,0 +1,269 @@
+package ai.nuphos.android.phone
+
+import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+/** Where this phone's own local runtime is in its lifecycle (#6328). */
+sealed interface PhoneRuntimeState {
+    /** Not running; [reason] says why. */
+    data class Stopped(val reason: StopReason) : PhoneRuntimeState
+
+    /** The runtime process is being started for the first time since the user enabled it or reopened Nuphos. */
+    data object Starting : PhoneRuntimeState
+
+    /** Running and connected to Nuphos, so turns can reach it. */
+    data object Ready : PhoneRuntimeState
+
+    /** Enabled but not connected: the connection dropped, or the process ended and is being started again. */
+    data object Reconnecting : PhoneRuntimeState
+}
+
+enum class StopReason {
+    /** The user has not enabled the runtime for this account, or the app just started. */
+    Off,
+
+    /** The user stopped it. */
+    User,
+
+    /** Nuphos left the screen. It starts again when Nuphos is opened, because the user left it enabled. */
+    Background,
+
+    /** Nuphos signed out or switched accounts. The other account does not inherit the runtime. */
+    AccountChanged,
+
+    /** This build carries no runtime executables (#6349). */
+    Unavailable,
+}
+
+/** The signed-in account the runtime serves. [key] identifies it without the token. */
+class PhoneAccount(val origin: String, val userId: String, val token: String) {
+    val key: String = MessageDigest.getInstance("SHA-256")
+        .digest("$origin\n$userId".toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+    override fun toString() = "PhoneAccount(key=${key.take(12)})"
+}
+
+/** Remembers which account the user enabled the runtime for, across app restarts. */
+interface PhoneRuntimeStore {
+    var enabledFor: String?
+}
+
+/**
+ * Starts, stops and reconnects the phone's local runtime while Nuphos is open.
+ *
+ * The runtime runs only after the user enables it, and only for the account they enabled it for. When Nuphos
+ * leaves the screen it is stopped after a short grace period, because Android freezes or ends a background
+ * process anyway and a clean stop lets the runtime end its child processes. Opening Nuphos again starts it.
+ * Keeping it running while the phone is locked is the foreground service's job, which is a separate change.
+ *
+ * All methods must be called on [scope]'s thread. Blocking process work runs on [io].
+ */
+class PhoneRuntimeController(
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher,
+    private val host: PhoneRuntimeHost,
+    private val store: PhoneRuntimeStore,
+    private val label: String,
+    private val account: () -> PhoneAccount?,
+) {
+    private val mutableState = MutableStateFlow<PhoneRuntimeState>(PhoneRuntimeState.Stopped(StopReason.Off))
+    val state: StateFlow<PhoneRuntimeState> = mutableState.asStateFlow()
+
+    private var foreground = false
+    private var serving: PhoneAccount? = null
+    private var process: PhoneRuntimeProcess? = null
+    private var generation = 0
+    private var retries = 0
+    private var timer: Job? = null
+
+    /** True while a process is starting or running. */
+    private val active get() = serving != null
+
+    /** The user left the runtime enabled for the current account. */
+    val enabled: Boolean
+        get() = account()?.let { store.enabledFor == it.key } == true
+
+    /** The user enabled the runtime. */
+    fun start() {
+        val current = account() ?: return
+        if (!host.available) {
+            mutableState.value = PhoneRuntimeState.Stopped(StopReason.Unavailable)
+            return
+        }
+        store.enabledFor = current.key
+        if (active && serving?.key == current.key) return
+        retries = 0
+        launch(current)
+    }
+
+    /** The user stopped the runtime. It stays stopped until they enable it again. */
+    fun stop() {
+        store.enabledFor = null
+        halt(StopReason.User)
+    }
+
+    /** Nuphos came to or left the screen. */
+    fun foregroundChanged(visible: Boolean) {
+        foreground = visible
+        timer?.cancel()
+        timer = null
+        if (visible) {
+            checkAccount()
+            resume()
+        } else if (active) {
+            timer = scope.launch {
+                delay(BACKGROUND_GRACE_MS)
+                halt(StopReason.Background)
+            }
+        }
+    }
+
+    /** Android reports a usable network again: reconnect now instead of waiting out the backoff. */
+    fun networkAvailable() {
+        if (process != null) {
+            if (state.value == PhoneRuntimeState.Reconnecting) send(buildJsonObject { put("cmd", "reconnect") }.toString())
+            return
+        }
+        if (!active && foreground && enabled) {
+            retries = 0
+            resume()
+        }
+    }
+
+    /**
+     * Nuphos is about to sign out, switch accounts or lose AI access: stop serving now. The user's choice is
+     * kept for that account, so it starts again the next time Nuphos opens signed in to it.
+     */
+    fun identityReset() {
+        if (active) halt(StopReason.AccountChanged)
+    }
+
+    /** Stops the runtime if the account it serves is no longer the signed-in one. */
+    fun checkAccount() {
+        val current = account()
+        val running = serving ?: return
+        if (current == null || current.key != running.key || current.token != running.token) halt(StopReason.AccountChanged)
+    }
+
+    private fun resume() {
+        if (active || !foreground) return
+        val current = account() ?: return
+        if (store.enabledFor != current.key || !host.available) return
+        launch(current)
+    }
+
+    private fun launch(target: PhoneAccount) {
+        stopProcess()
+        timer?.cancel()
+        timer = null
+        val run = ++generation
+        serving = target
+        mutableState.value = if (retries == 0) PhoneRuntimeState.Starting else PhoneRuntimeState.Reconnecting
+        scope.launch {
+            val started = try {
+                withContext(io) { host.launch() }
+            } catch (_: Exception) {
+                null
+            }
+            if (run != generation) {
+                started?.let { scope.launch(io) { it.stop(STOP_GRACE_MS) } }
+                return@launch
+            }
+            if (started == null) return@launch exited(run)
+            process = started
+            send(startMessage(target))
+            val lines = Channel<String>(Channel.UNLIMITED)
+            scope.launch(io) {
+                try {
+                    started.readLines { lines.send(it) }
+                } catch (_: Exception) {
+                } finally {
+                    lines.close()
+                }
+            }
+            for (line in lines) if (run == generation) receive(line)
+            if (run == generation) exited(run)
+        }
+    }
+
+    private fun receive(line: String) {
+        val message = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return
+        if ("state" !in message) return
+        val connected = message["connected"]?.jsonPrimitive?.booleanOrNull ?: false
+        if (connected) {
+            retries = 0
+            mutableState.value = PhoneRuntimeState.Ready
+        } else {
+            mutableState.value = PhoneRuntimeState.Reconnecting
+        }
+    }
+
+    // The process ended without Stop: start it again with backoff while Nuphos is open and the user left it on.
+    private fun exited(run: Int) {
+        if (run != generation) return
+        process = null
+        serving = null
+        if (!foreground || !enabled) {
+            mutableState.value = PhoneRuntimeState.Stopped(if (enabled) StopReason.Background else StopReason.Off)
+            return
+        }
+        mutableState.value = PhoneRuntimeState.Reconnecting
+        val wait = RETRY_MS[minOf(retries, RETRY_MS.size - 1)]
+        retries++
+        timer = scope.launch {
+            delay(wait)
+            timer = null
+            resume()
+        }
+    }
+
+    private fun halt(reason: StopReason) {
+        generation++
+        timer?.cancel()
+        timer = null
+        serving = null
+        retries = 0
+        stopProcess()
+        mutableState.value = PhoneRuntimeState.Stopped(reason)
+    }
+
+    private fun stopProcess() {
+        val old = process ?: return
+        process = null
+        scope.launch(io) { old.stop(STOP_GRACE_MS) }
+    }
+
+    private fun send(message: String) {
+        val target = process ?: return
+        scope.launch(io) { target.send(message) }
+    }
+
+    private fun startMessage(target: PhoneAccount) = buildJsonObject {
+        put("cmd", "start")
+        put("base", target.origin)
+        put("token", target.token)
+        put("label", label)
+    }.toString()
+
+    companion object {
+        const val BACKGROUND_GRACE_MS = 3_000L
+        const val STOP_GRACE_MS = 3_000L
+        val RETRY_MS = longArrayOf(2_000, 5_000, 10_000, 30_000)
+    }
+}
