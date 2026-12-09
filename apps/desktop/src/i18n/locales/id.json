@@ -4223,7 +4223,6 @@
   "Run a TraceQL search or open a trace ID.": "Jalankan pencarian TraceQL atau buka ID trace.",
   "Run a query to see results.": "Jalankan kueri untuk melihat hasil.",
   "Run a read-only pipeline": "Jalankan pipeline hanya-baca",
-  "Run any ACP-compatible program as a runtime on this computer.": "Jalankan program apa pun yang kompatibel dengan ACP sebagai Runtime di komputer ini.",
   "Run completed": "Eksekusi selesai",
   "Run completing": "Eksekusi hampir selesai",
   "Run every command without asking": "Jalankan semua perintah tanpa bertanya",

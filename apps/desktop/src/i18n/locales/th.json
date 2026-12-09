@@ -4223,7 +4223,6 @@
   "Run a TraceQL search or open a trace ID.": "รันการค้นหา TraceQL หรือเปิด Trace ID",
   "Run a query to see results.": "รันคิวรีเพื่อดูผลลัพธ์",
   "Run a read-only pipeline": "รันไปป์ไลน์แบบอ่านอย่างเดียว",
-  "Run any ACP-compatible program as a runtime on this computer.": "เรียกใช้โปรแกรมใดก็ได้ที่รองรับ ACP เป็น Runtime บนคอมพิวเตอร์เครื่องนี้",
   "Run completed": "รันเสร็จสิ้น",
   "Run completing": "กำลังจะรันเสร็จ",
   "Run every command without asking": "รันทุกคำสั่งโดยไม่ถาม",

@@ -39,28 +39,27 @@ const program = join(dir, 'echo-acp.js')
 
 export const customRuntimeScenarios: Scenario[] = [
   {
-    name: 'a program set in Settings… is saved and listed as the custom runtime',
+    name: 'a program set from the New runtime menu is saved and listed as the custom runtime',
     run: async (page, stack) => {
       mkdirSync(dir, { recursive: true })
       writeFileSync(program, PROGRAM, { mode: 0o755 })
       await openComputers(page)
-      await page.getByRole('button', { name: `Manage ${hostname()}` }).click()
-      await page.getByRole('menuitem', { name: 'Settings…' }).click()
       await page
-        .getByText('Run any ACP-compatible program as a runtime on this computer.')
-        .waitFor()
-      await page.getByRole('button', { name: 'Set up', exact: true }).click()
+        .getByRole('button', { name: /^New runtime on/ })
+        .first()
+        .click()
+      await page.getByRole('menuitem', { name: 'Custom runtime' }).waitFor()
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: join(artifacts, 'custom-runtime-0-menu.png') })
+      await page.getByRole('menuitem', { name: 'Custom runtime' }).click()
       await page.getByLabel('Command (absolute path)').fill(program)
-      // The form runs below the dialog's fold.
-      await page.getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded()
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-1-form.png') })
       await page.getByRole('button', { name: 'Save', exact: true }).click()
       await page.getByText('Custom runtime saved').first().waitFor()
-      await page.getByText(program, { exact: true }).waitFor()
+      await page.getByRole('button', { name: /^Open Custom runtime/ }).waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-2-saved.png') })
-      await page.getByRole('button', { name: 'Done' }).click()
       await page.getByText('Back to app', { exact: true }).click()
       await until('the custom runtime to be listed', () =>
         page.evaluate(

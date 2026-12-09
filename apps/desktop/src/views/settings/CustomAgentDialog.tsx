@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
+import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
 import { useLocalRuntimeState } from '../../hooks/useLocalRuntimeState'
@@ -34,29 +35,20 @@ const envText = (env: Record<string, string>) =>
  * It is signed in with its own tools, so Nuphos asks for no account and shows no usage. Only
  * this Desktop sets it; nothing of it is sent to the team.
  */
-export function CustomAgentSettings() {
+export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
   const saved = useLocalRuntimeState()?.customAgent
-  const [editing, setEditing] = useState(false)
-  const [command, setCommand] = useState('')
-  const [args, setArgs] = useState('')
-  const [env, setEnv] = useState('')
+  const [command, setCommand] = useState(saved?.command ?? '')
+  const [args, setArgs] = useState((saved?.args ?? []).join('\n'))
+  const [env, setEnv] = useState(envText(saved?.env ?? {}))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  function edit() {
-    setCommand(saved?.command ?? '')
-    setArgs((saved?.args ?? []).join('\n'))
-    setEnv(envText(saved?.env ?? {}))
-    setError(null)
-    setEditing(true)
-  }
 
   async function save(value: CustomAgentInput | null) {
     setSaving(true)
     setError(null)
     try {
       await api.localRuntimeSetCustomAgent(value)
-      setEditing(false)
+      onClose()
       toast.success(value ? t('Custom runtime saved') : t('Custom runtime removed'))
     } catch (cause) {
       setError(parseAtlasError(cause).message)
@@ -65,21 +57,22 @@ export function CustomAgentSettings() {
     }
   }
 
-  if (editing)
-    return (
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t('Custom runtime')}
+      description={t(
+        'Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.',
+      )}
+    >
       <form
-        className="space-y-3 rounded-lg border border-line-control/70 bg-surface px-4 py-3.5"
+        className="space-y-3 p-5"
         onSubmit={(event) => {
           event.preventDefault()
           void save({ command: command.trim(), args: lines(args), env: envOf(env) })
         }}
       >
-        <div className="text-[13px] text-main">{t('Custom runtime')}</div>
-        <p className="text-[12px] text-tertiary">
-          {t(
-            'Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.',
-          )}
-        </p>
         <label className="block space-y-1 text-[12px] text-secondary">
           {t('Command (absolute path)')}
           <input
@@ -113,7 +106,18 @@ export function CustomAgentSettings() {
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          {saved && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={saving}
+              onClick={() => void save(null)}
+            >
+              {t('Remove')}
+            </Button>
+          )}
+          <Button type="button" size="sm" variant="ghost" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button type="submit" size="sm" disabled={saving || !command.trim()}>
@@ -121,26 +125,6 @@ export function CustomAgentSettings() {
           </Button>
         </div>
       </form>
-    )
-
-  return (
-    <div className="flex items-start justify-between gap-4 rounded-lg border border-line-control/70 bg-surface px-4 py-3">
-      <div className="min-w-0">
-        <div className="text-[13px] text-main">{t('Custom runtime')}</div>
-        <div className="truncate text-[12px] text-tertiary" title={saved?.command}>
-          {saved?.command ?? t('Run any ACP-compatible program as a runtime on this computer.')}
-        </div>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        {saved && (
-          <Button size="sm" variant="ghost" disabled={saving} onClick={() => void save(null)}>
-            {t('Remove')}
-          </Button>
-        )}
-        <Button size="sm" variant="secondary" onClick={edit}>
-          {saved ? t('Edit') : t('Set up')}
-        </Button>
-      </div>
-    </div>
+    </Modal>
   )
 }

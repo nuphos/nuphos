@@ -4223,7 +4223,6 @@
   "Run a TraceQL search or open a trace ID.": "TraceQL 검색을 실행하거나 트레이스 ID를 여세요.",
   "Run a query to see results.": "쿼리를 실행하면 결과가 표시됩니다.",
   "Run a read-only pipeline": "읽기 전용 파이프라인 실행",
-  "Run any ACP-compatible program as a runtime on this computer.": "ACP 호환 프로그램을 이 컴퓨터의 Runtime으로 실행합니다.",
   "Run completed": "실행 완료",
   "Run completing": "실행 완료 처리 중",
   "Run every command without asking": "모든 명령을 묻지 않고 실행합니다",

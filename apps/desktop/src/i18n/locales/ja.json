@@ -4223,7 +4223,6 @@
   "Run a TraceQL search or open a trace ID.": "TraceQL で検索するか、トレース ID を開いてください。",
   "Run a query to see results.": "クエリを実行すると結果が表示されます。",
   "Run a read-only pipeline": "読み取り専用パイプラインを実行",
-  "Run any ACP-compatible program as a runtime on this computer.": "ACP 互換のプログラムを、このコンピューターの Runtime として実行します。",
   "Run completed": "実行完了",
   "Run completing": "実行完了処理中",
   "Run every command without asking": "すべてのコマンドを確認なしで実行",

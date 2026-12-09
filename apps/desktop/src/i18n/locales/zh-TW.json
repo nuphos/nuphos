@@ -4223,7 +4223,6 @@
   "Run a TraceQL search or open a trace ID.": "執行 TraceQL 搜尋，或開啟 Trace ID。",
   "Run a query to see results.": "執行查詢以查看結果。",
   "Run a read-only pipeline": "執行唯讀管線",
-  "Run any ACP-compatible program as a runtime on this computer.": "在這台電腦上，把任何相容 ACP 的程式當作 Runtime 執行。",
   "Run completed": "執行完成",
   "Run completing": "即將完成",
   "Run every command without asking": "直接執行所有指令，不另行詢問",
