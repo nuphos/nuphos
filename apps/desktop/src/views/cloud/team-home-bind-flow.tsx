@@ -214,11 +214,7 @@ export const TeamHomeBindFlow = forwardRef<
         bindMode={bindMode}
       />
       {bindWhatsAppOpen && (
-        <BindWhatsAppDialog
-          teamId={teamId}
-          onClose={() => setBindWhatsAppOpen(false)}
-          onChanged={onChanged}
-        />
+        <BindWhatsAppDialog teamId={teamId} onClose={() => setBindWhatsAppOpen(false)} />
       )}
       <BindTrelloDialog
         open={bindTrelloOpen}

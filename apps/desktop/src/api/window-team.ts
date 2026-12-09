@@ -49,6 +49,8 @@ import type {
 } from '../types/team.ts'
 import type { TeamUsageAnswer, TeamUsageQuery } from '../types/usage.ts'
 
+export type WhatsAppStatus = { connected: boolean; invalid: boolean }
+
 export type WindowTeamApi = {
   atlasExportTeam(teamId: string): Promise<boolean>
   atlasPreviewTeamImport(): Promise<TeamImportPreview | null>
@@ -266,7 +268,7 @@ export type WindowTeamApi = {
   atlasListLarkUserMappings(teamId: string): Promise<LarkUserMapping[]>
   atlasDeleteLarkUserMapping(teamId: string, openId: string): Promise<void>
   atlasCreateLarkPairCode(teamId: string): Promise<LarkPairCode>
-  atlasGetWhatsAppStatus(teamId: string): Promise<{ connected: boolean; invalid: boolean }>
+  atlasGetWhatsAppStatus(teamId: string): Promise<WhatsAppStatus>
   atlasConnectWhatsApp(teamId: string, apiKey: string): Promise<void>
   atlasDisconnectWhatsApp(teamId: string): Promise<void>
   atlasGetApiUrl(): Promise<string>

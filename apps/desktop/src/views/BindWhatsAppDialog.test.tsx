@@ -19,11 +19,11 @@ for (const [key, value] of Object.entries(browser))
 const { createRoot } = await import('react-dom/client')
 const { BindWhatsAppDialog } = await import('./BindWhatsAppDialog')
 
-type Status = { connected: boolean; invalid: boolean }
+type Status = import('../api/window-team').WhatsAppStatus
 
-async function open(status: Status) {
+async function open(status: Status, rejectConnect = false) {
   dom.document.body.innerHTML = ''
-  const calls = { connect: [] as string[], disconnect: 0, changed: 0 }
+  const calls = { connect: [] as string[], disconnect: 0 }
   let current = status
 
   Object.assign(globalThis.window, {
@@ -31,6 +31,7 @@ async function open(status: Status) {
       atlasGetWhatsAppStatus: async () => current,
       atlasConnectWhatsApp: async (_team: string, key: string) => {
         calls.connect.push(key)
+        if (rejectConnect) throw new Error('invalid_whatsapp_key')
         current = { connected: true, invalid: false }
       },
       atlasDisconnectWhatsApp: async () => {
@@ -44,7 +45,6 @@ async function open(status: Status) {
       createElement(BindWhatsAppDialog, {
         teamId: 'team',
         onClose: () => undefined,
-        onChanged: () => calls.changed++,
       }),
     )
   })
@@ -72,7 +72,6 @@ test('pasting a key connects, then the screen offers Reconnect and Disconnect', 
     button('Connect')?.click()
   })
   assert.deepEqual(calls.connect, ['wa_demo_key'])
-  assert.equal(calls.changed, 1)
   assert.match(statusText() ?? '', /Connected/)
   assert.ok(button('Reconnect'))
   assert.equal(input.value, '')
@@ -92,4 +91,39 @@ test('Disconnect removes the connection', async () => {
 test('a rejected key says so', async () => {
   await open({ connected: false, invalid: true })
   assert.match(statusText() ?? '', /rejected/)
+})
+
+async function type(value: string) {
+  const input = dom.document.querySelector('input') as unknown as HTMLInputElement
+  const set = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set
+
+  await act(async () => {
+    set?.call(input, value)
+    input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
+  })
+}
+
+test('a rejected key leaves the status unchanged and re-enables Connect', async () => {
+  const calls = await open({ connected: false, invalid: false }, true)
+
+  await type('wa_bad_key')
+  await act(async () => {
+    button('Connect')?.click()
+  })
+  assert.deepEqual(calls.connect, ['wa_bad_key'])
+  assert.match(statusText() ?? '', /Not connected/)
+  assert.equal((button('Connect') as unknown as HTMLButtonElement).disabled, false)
+})
+
+test('an empty or whitespace key is not sent', async () => {
+  const calls = await open({ connected: false, invalid: false })
+
+  await act(async () => {
+    button('Connect')?.click()
+  })
+  await type('   ')
+  await act(async () => {
+    button('Connect')?.click()
+  })
+  assert.deepEqual(calls.connect, [])
 })
