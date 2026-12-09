@@ -14,7 +14,8 @@ useRedis({
   getRedis: (() => client) as never,
 })
 
-const { startAgentRunOwnership, streamAgentRunFromRedis } = await import('../run-store')
+const { mirrorAgentRunFrame, startAgentRunOwnership, streamAgentRunFromRedis } =
+  await import('../run-store')
 const { getActiveAgentRunForSession } = await import('./ownership')
 const { ownerKey } = await import('./shared')
 
@@ -42,4 +43,37 @@ describe.skipIf(!client)('a run whose replica died before its first frame', () =
     // Clients attach to whatever the session lists, so a listed orphan is attached again.
     expect(await getActiveAgentRunForSession(userId, sessionId)).toBeNull()
   }, 15_000)
+})
+
+describe.skipIf(!client)('a send that waits in the session queue', () => {
+  test('is waited for, not declared an orphan, and attaches once its turn starts', async () => {
+    const { buildPendingUserMessage, enqueuePendingUserMessage } =
+      await import('../pending-messages')
+    const userId = `queued-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const item = {
+      ...buildPendingUserMessage({ renderedText: 'hi', source: 'app', actorUserId: userId }),
+      chat: { streamId },
+    } as never
+
+    await enqueuePendingUserMessage(userId, sessionId, item)
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+    const body = response?.text()
+
+    // Longer than the orphan probes take (6 x 500ms); the turn then starts and mirrors a frame.
+    await new Promise((resolve) => setTimeout(resolve, 4_000))
+    startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
+    mirrorAgentRunFrame(
+      userId,
+      streamId,
+      `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
+    )
+
+    expect(await body).not.toContain('stream_unresumable')
+  }, 20_000)
 })
