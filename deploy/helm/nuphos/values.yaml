@@ -96,7 +96,7 @@ runtime:
   enabled: true
   image:
     repository: ghcr.io/nuphos/runtime
-    tag: 0.1.98-claude-code
+    tag: 0.1.99-claude-code
     pullPolicy: IfNotPresent
   persistence:
     home:
