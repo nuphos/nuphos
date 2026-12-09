@@ -13,7 +13,7 @@ import { isDevicePresent, waitForPresence } from '@/lib/agent/devices/presence'
 import { getAgentDevice, listTeamBoxes } from '@/lib/agent/devices/store'
 import { parseObjectId } from '@/lib/objectid'
 import { teamByosBindings } from '@/models'
-import { withAllExpanded } from '@/routes/agent/credential-access'
+import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 
@@ -34,11 +34,8 @@ async function teamAccounts({ teamId, sessionId }: PreviewToolContext) {
     ),
     credentialSourceOf(sessionId),
   ])
-  // "All" covers what the owner can use now, as list_credentials shows it.
   const access =
-    conversation?.teamId === teamId
-      ? await withAllExpanded(conversation.credentialAccess, teamId, conversation.userId)
-      : undefined
+    conversation?.teamId === teamId ? await effectiveCredentialAccess(conversation) : undefined
   const selected = access?.instaboxAccountIds
 
   return (doc?.instaboxAccounts ?? [])
