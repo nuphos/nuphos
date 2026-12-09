@@ -11,8 +11,12 @@ export const whatsappScenarios: Scenario[] = [
   {
     name: 'a WhatsApp key is rejected, then connected, shown again on reopen, and disconnected',
     run: async (page) => {
+      const connectors = page.getByRole('dialog', { name: 'Connectors', exact: true })
       const open = async () => {
-        await page.getByRole('button', { name: 'Connectors' }).click()
+        // Closing the service dialog can leave the Connectors dialog open behind it.
+        if (!(await connectors.isVisible())) {
+          await page.getByRole('button', { name: 'Connectors' }).click()
+        }
         await page.getByRole('button', { name: 'Add WhatsApp', exact: true }).click()
 
         return page.getByRole('dialog', { name: 'Connect WhatsApp', exact: true })
@@ -47,6 +51,7 @@ export const whatsappScenarios: Scenario[] = [
         .getByText('Not connected', { exact: true })
         .waitFor()
       await reopened.getByLabel('Close modal').click()
+      if (await connectors.isVisible()) await connectors.getByLabel('Close modal').click()
 
       const seen = whatsappKeysSeen()
 
