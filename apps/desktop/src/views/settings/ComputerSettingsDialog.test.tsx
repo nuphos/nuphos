@@ -80,6 +80,11 @@ async function render(element: ReturnType<typeof createElement>) {
 
         return { enabled: args[2] }
       },
+      deviceSetMemoryProtection: async (...args: unknown[]) => {
+        calls.push(['memoryProtection', ...args])
+
+        return { enabled: args[2] }
+      },
       appGetLoginItem: async () => ({ supported: true, openAtLogin: false }),
       appSetLoginItem: async (openAtLogin: boolean) => {
         calls.push(['loginItem', openAtLogin])
@@ -296,6 +301,46 @@ test('another computer’s settings hold only what it reports to the team', asyn
     assert.equal(container.querySelectorAll('[role="switch"]').length, 1)
     assert.equal(container.querySelector('select'), null)
     assert.ok(!container.textContent?.includes('Workspace folder'))
+  } finally {
+    await unmount()
+  }
+})
+
+test('memory protection switch can be toggled online and appears even without autoInstall', async () => {
+  const { container: menu, unmount: unmountMenu } = await render(
+    createElement(ComputerSettingsMenuItem, {
+      device: device({ memoryProtection: true }),
+      onOpen: () => {},
+    }),
+  )
+
+  assert.equal(menu.querySelector('[role="menuitem"]')?.textContent ?? null, 'Settings…')
+  await unmountMenu()
+
+  let changed = 0
+  const { container, calls, unmount } = await render(
+    createElement(ComputerSettingsDialog, {
+      open: true,
+      device: device({ autoInstall: true, memoryProtection: true }),
+      teamId: 'team',
+      onClose: () => {},
+      onChanged: () => {
+        changed++
+      },
+    }),
+  )
+
+  try {
+    const toggle = container.querySelector(
+      '[role="switch"][aria-label="Protect against low memory"]',
+    ) as unknown as HTMLButtonElement
+
+    assert.ok(toggle)
+    assert.equal(toggle.getAttribute('aria-checked'), 'true')
+    await act(async () => toggle.click())
+    assert.deepEqual(calls, [['memoryProtection', 'd1', 'team', false]])
+    assert.equal(toggle.getAttribute('aria-checked'), 'false')
+    assert.equal(changed, 1)
   } finally {
     await unmount()
   }

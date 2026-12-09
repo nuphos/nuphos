@@ -14,11 +14,11 @@ export type RunningRuntime = {
   port: number
   authKey: string
   controlKey: string
+  pid?: number
+  scope?: string
 }
 
-export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & {
-  logDir: string
-}
+export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & { logDir: string }
 
 const READY_TIMEOUT_MS = 20_000
 const STOP_GRACE_MS = 5_000
@@ -125,18 +125,12 @@ async function capAgentMemory(): Promise<boolean> {
   agentSlice ??= new Promise((resolve) => {
     const env = systemdUserEnv()
 
-    if (!env) {
-      resolve(false)
-
-      return
-    }
+    if (!env) return resolve(false)
     execFile(
       '/usr/bin/systemctl',
       ['--user', 'set-property', '--runtime', AGENT_SLICE, 'MemoryMax=85%'],
       { timeout: 5_000, env },
-      (error) => {
-        resolve(!error)
-      },
+      (error) => resolve(!error),
     )
   })
   const capped = await agentSlice
@@ -264,7 +258,13 @@ export class OpenabProcess {
       throw error
     }
 
-    return { port, authKey, controlKey: deriveControlKey(authKey) }
+    return {
+      port,
+      authKey,
+      controlKey: deriveControlKey(authKey),
+      pid: child.pid,
+      scope: capped ? `${agentScope(configPath)}.scope` : undefined,
+    }
   }
 
   running(): boolean {
@@ -278,9 +278,7 @@ export class OpenabProcess {
     if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
 
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL')
-      }, STOP_GRACE_MS)
+      const timer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS)
 
       child.once('exit', () => {
         clearTimeout(timer)

@@ -121,14 +121,29 @@ export async function boxDesktops(
  * A Box is the same, also for whoever manages it, and its host updates itself. Everyone who sees a computer
  * is told when the Nuphos on it should be updated (host-minimum-version.ts).
  */
+function computerSwitches(
+  status: LocalRuntimeStatus | undefined,
+  recorded: { autoInstall?: boolean; memoryProtection?: boolean },
+) {
+  const autoInstall = status?.autoInstall ?? recorded.autoInstall
+  const memoryProtection = status?.memoryProtection ?? recorded.memoryProtection
+
+  return {
+    ...(typeof autoInstall === 'boolean' ? { autoInstall } : {}),
+    ...(typeof memoryProtection === 'boolean' ? { memoryProtection } : {}),
+  }
+}
+
 export async function ownComputer(
   {
     userId,
     deviceId,
     autoInstall: recorded,
+    memoryProtection: recordedMemoryProtection,
     managesBox,
   }: LocalRuntimeRef & {
     autoInstall?: boolean
+    memoryProtection?: boolean
     /** The viewer manages this Box, so its desktop opens for them too (runtime-desktop.ts). */
     managesBox?: boolean
   },
@@ -139,15 +154,17 @@ export async function ownComputer(
   app?: NonNullable<LocalRuntimeStatus['app']>
   outdated?: OutdatedHost
   autoInstall?: boolean
+  memoryProtection?: boolean
 }> {
   const present = await presence.get(userId, deviceId)
   const old = hostOutdated(present)
-  // Everyone sees whether it updates itself when idle; whoever manages it may change that.
-  // Offline, its card shows the switch as it last reported it, and cannot change it.
-  const autoInstall = present?.status?.autoInstall ?? recorded
+  // Offline, the card shows each switch as it was last reported and cannot change it.
   const outdated = {
     ...(old ? { outdated: old } : {}),
-    ...(typeof autoInstall === 'boolean' ? { autoInstall } : {}),
+    ...computerSwitches(present?.status, {
+      autoInstall: recorded,
+      memoryProtection: recordedMemoryProtection,
+    }),
   }
 
   if (userId !== viewerId && !managesBox) return outdated

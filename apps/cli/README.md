@@ -330,15 +330,15 @@ Keychain authorization. This requires two signed releases and a macOS login sess
 a Linux CI run cannot establish that behavior. Raw binaries cannot carry a stapled
 notarization ticket; macOS retrieves the ticket online.
 
-### Reclaim idle Claude workers on Linux
+### Automatic memory protection
 
-Set `NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT` in the computer agent service environment
-to an integer from 1 to 99 (for example, `80`). Restart the service to apply it.
-Every five seconds each Claude runtime checks the host's available memory.
-Above the configured usage percentage it suspends at most its oldest idle,
-resumable worker. The next prompt loads the conversation again. The regular
-one-hour idle timeout still applies, and pressure reclamation is off by default.
+Every computer running local runtimes monitors host memory every five seconds by default
+(toggleable in **Computer settings** under **Protect against low memory**):
 
-The threshold uses Linux host-wide `MemAvailable`. A container or service with its
-own memory limit can exhaust that allowance before the host crosses the threshold.
-Use this setting for host pressure only.
+- **Above 80% host memory**: suspends idle, resumable runtime workers across all providers.
+  Active turns, permission waits, relays, and running tools remain untouched; suspended
+  conversations resume on the next message. The regular one-hour idle timeout still applies.
+- **Above 90% host memory**: if memory stays above 90% after reclaiming idle workers, stops
+  non-core child and orphaned processes spawned by runtimes (keeping `openab`, agent cores,
+  adapters, and MCP helpers online) and, if still above 90%, runs `docker stop` on running
+  Docker containers to release memory.

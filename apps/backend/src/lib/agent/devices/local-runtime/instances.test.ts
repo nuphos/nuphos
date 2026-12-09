@@ -11,6 +11,7 @@ import {
   removeLocalAgentInstance,
   resetLocalAgentInstance,
   setLocalAutoInstall,
+  setLocalMemoryProtection,
 } from './instances'
 import { createMemoryPresenceStore } from './presence'
 import { holderChannel, localRuntimeStatusSchema, streamChannel } from './protocol'
@@ -284,7 +285,11 @@ test('the card’s switch reaches the computer, and its answer comes back throug
   const { deps, requests } = await answering((request) => ({ ok: true, enabled: request.enabled }))
 
   expect(await setLocalAutoInstall(target, false, { deps })).toEqual({ enabled: false })
-  expect(requests).toEqual([{ method: 'autoInstall', enabled: false }])
+  expect(await setLocalMemoryProtection(target, false, { deps })).toEqual({ enabled: false })
+  expect(requests).toEqual([
+    { method: 'autoInstall', enabled: false },
+    { method: 'memoryProtection', enabled: false },
+  ])
 })
 
 test('a computer that answers without the switch is an invalid answer', async () => {

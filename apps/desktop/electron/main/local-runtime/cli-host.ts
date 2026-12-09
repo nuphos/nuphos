@@ -31,16 +31,11 @@ import { signInClaude } from './cli-sign-in.ts'
 import { readBundle } from './config.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
-import {
-  enableDesktopPool,
-  desktopStatus,
-  openDesktop,
-  watchDesktops,
-  withDesktopRequests,
-} from './desktop-pool.ts'
+import * as desktopPools from './desktop-pool.ts'
 import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.ts'
+import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
 import { LOCAL_AGENT_NAMES as NAMES } from './providers.ts'
@@ -105,7 +100,7 @@ setTokenSource(() => Promise.resolve(currentToken())) // API calls go out with t
 // e2e stands a fake Mac screen host in here (scripts/e2e/fake-mac-screen-host.mjs), on any computer.
 const e2eMacScreenHost = process.env.NUPHOS_E2E_MAC_SCREEN_HOST
 // A Linux computer with Xvnc, XFCE and open-computer-use gives its sessions one desktop (see desktop-session.mjs).
-const desktopPool = e2eMacScreenHost ? null : enableDesktopPool(bundleRoot, dataDir)
+const desktopPool = e2eMacScreenHost ? null : desktopPools.enableDesktopPool(bundleRoot, dataDir)
 const desktopWrapper = path.join(bundleRoot, 'desktop-session.mjs')
 
 if (desktopPool) console.log('Sessions share this computer’s desktop.')
@@ -163,7 +158,8 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   createProcess: () => new OpenabProcess({ ownsMachine: ownsMachine(deviceCredential) }),
   probeModels: bundledModelProbe(bundle),
   createTunnel: withE2eStagedUpdate(stop, (runtime, runtimeStatus, onChange, runtimeInstances) => {
-    const [status, instances] = autoUpdate.wrap(runtimeStatus, runtimeInstances)
+    const [autoStatus, autoInstances] = autoUpdate.wrap(runtimeStatus, runtimeInstances)
+    const [status, instances] = memoryGuard.wrap(runtime, runtimeStatus, autoStatus, autoInstances)
 
     tunnel = new RuntimeTunnelClient({
       instances,
@@ -213,17 +209,19 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
 // The operator's own model provider, from this process's environment (host-provider.ts).
 const controller = new LocalRuntimeController(withHostProvider(process.env, deps))
 
-// A desktop appearing or going changes the status; the pool directory says when.
-if (desktopPool) watchDesktops(desktopPool, () => tunnel?.sendStatus())
+const sendStatus = () => tunnel?.sendStatus()
+
+if (desktopPool) desktopPools.watchDesktops(desktopPool, sendStatus)
 // A Mac, or Linux on X11 with no desktop pool, shows its own screen (mac-screen.ts).
 const macScreen = enableMacScreen(
   dataDir,
-  () => tunnel?.sendStatus(),
+  sendStatus,
   e2eMacScreenHost ? 'darwin' : process.platform,
 )
 const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 // Keeps this computer's Nuphos current when idle, as the Desktop does (cli-auto-update.ts).
-const autoUpdate = cliAutoUpdate(apiUrl, () => tunnel?.sendStatus())
+const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
+const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, log)
 
 /** The tunnel's desktops, whose holders ride along with the agents' status. */
 function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances) {
@@ -231,12 +229,12 @@ function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances)
   if (!desktopPool) return {}
 
   return {
-    instances: withDesktopRequests(
-      (sessionId) => openDesktop(desktopWrapper, desktopPool, sessionId),
+    instances: desktopPools.withDesktopRequests(
+      (sessionId) => desktopPools.openDesktop(desktopWrapper, desktopPool, sessionId),
       instances,
     ),
     connectVnc: () => new VncStream(desktopPool),
-    status: () => ({ ...status(), ...desktopStatus(desktopWrapper, desktopPool) }),
+    status: () => ({ ...status(), ...desktopPools.desktopStatus(desktopWrapper, desktopPool) }),
   }
 }
 
@@ -266,6 +264,7 @@ function report(): void {
 function stop(message = 'Stopping the local runtimes…'): void {
   if (stopping) process.exit(130)
   stopping = true
+  memoryGuard.stop()
   console.log(message)
   void controller.shutdown().then(() => process.exit(0))
 }
@@ -282,16 +281,15 @@ console.log(`Running this computer's agents for Nuphos as "${device.label}". Pre
 console.log(
   'Agents you move onto this computer can be continued by anyone in that team, and their messages run commands here.',
 )
+const signedOutFilter = (agent: {
+  online?: boolean
+  cli?: { installed?: boolean; loggedIn?: boolean | null } | null
+}) => Boolean(agent.online && agent.cli?.installed === true && !agent.cli.loggedIn)
+
 await controller.setUser(owner)
 setInterval(() => {
   const { agents, instances = [] } = controller.state()
-  const signedOut = LOCAL_AGENT_PROVIDERS.filter((p) => {
-    const { online, cli } = agents[p]
-
-    return online && cli?.installed === true && !cli.loggedIn
-  })
-
-  // Added agents follow their own provider's refresh, which also probes every instance.
+  const signedOut = LOCAL_AGENT_PROVIDERS.filter((p) => signedOutFilter(agents[p]))
   const instanceSignedOut = instances.some(({ cli }) => cli?.installed === true && !cli.loggedIn)
 
   if (!stopping && (signedOut.length || instanceSignedOut))

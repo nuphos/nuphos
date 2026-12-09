@@ -6,7 +6,11 @@
 // which the device list shows its owner (ownComputer in session-desktops.ts).
 
 import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
-import { setLocalAutoInstall, updateLocalApp } from '@/lib/agent/devices/local-runtime/instances'
+import {
+  setLocalAutoInstall,
+  setLocalMemoryProtection,
+  updateLocalApp,
+} from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { agentDevices, getAgentDevice } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
@@ -70,6 +74,14 @@ const autoInstallDeps: ComputerAutoInstallDeps = {
     agentDevices().updateOne({ userId, deviceId }, { $set: { autoInstall } }),
 }
 
+const memoryProtectionDeps: ComputerAutoInstallDeps = {
+  manage: autoInstallDeps.manage,
+  online: autoInstallDeps.online,
+  set: setLocalMemoryProtection,
+  remember: (userId, deviceId, memoryProtection) =>
+    agentDevices().updateOne({ userId, deviceId }, { $set: { memoryProtection } }),
+}
+
 /**
  * Whoever manages a computer turns its automatic updates on or off. The switch lives on the
  * computer, which updates itself when idle (cli-auto-update.ts, auto-update.ts on the Desktop).
@@ -95,4 +107,18 @@ export async function setComputerAutoInstall(
   await deps.remember(userId, deviceId, answer.enabled)
 
   return answer
+}
+
+/**
+ * Whoever manages a computer turns automatic memory protection on or off. The switch lives on
+ * the computer, which enforces the 80% / 90% reclamation rules (memory-protection.ts).
+ */
+export function setComputerMemoryProtection(
+  teamId: string,
+  actorId: string,
+  deviceId: string,
+  enabled: boolean,
+  deps = memoryProtectionDeps,
+): Promise<{ enabled: boolean }> {
+  return setComputerAutoInstall(teamId, actorId, deviceId, enabled, deps)
 }

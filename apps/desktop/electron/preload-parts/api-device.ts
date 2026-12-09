@@ -91,6 +91,8 @@ export const deviceApi = {
     ipcRenderer.invoke('box:clearCaches', deviceId, teamId),
   deviceSetAutoInstall: (deviceId: string, teamId: string, enabled: boolean) =>
     ipcRenderer.invoke('box:autoInstall', deviceId, teamId, enabled),
+  deviceSetMemoryProtection: (deviceId: string, teamId: string, enabled: boolean) =>
+    ipcRenderer.invoke('box:memoryProtection', deviceId, teamId, enabled),
   boxJoinToken: () => ipcRenderer.invoke('box:join-token'),
   sshHosts: () => ipcRenderer.invoke('ssh:hosts'),
   sshJoin: (id: string, target: string) => ipcRenderer.invoke('ssh:join', id, target),

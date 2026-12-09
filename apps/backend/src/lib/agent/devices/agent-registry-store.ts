@@ -23,6 +23,15 @@ import type { RequestOrigin } from '@/lib/request-origin'
  * listed after the computer goes offline (not one a Vault-shared token signs in, which lives
  * only while it is shared). Who added an agent is forgotten once it is gone.
  */
+function reportedToggles(status: LocalRuntimeStatus) {
+  return {
+    ...(typeof status.autoInstall === 'boolean' ? { autoInstall: status.autoInstall } : {}),
+    ...(typeof status.memoryProtection === 'boolean'
+      ? { memoryProtection: status.memoryProtection }
+      : {}),
+  }
+}
+
 export async function recordDeviceAgents(
   userId: string,
   deviceId: string,
@@ -53,8 +62,8 @@ export async function recordDeviceAgents(
       $set: {
         lastSeenAt: new Date(),
         ...(from ? { lastSeen: from } : {}),
-        // Kept so its card shows the switch while it is offline (computer-app-update).
-        ...(typeof status.autoInstall === 'boolean' ? { autoInstall: status.autoInstall } : {}),
+        // Kept so its card shows the switches while it is offline (computer-app-update).
+        ...reportedToggles(status),
         ...(next ? { agents: next } : {}),
       },
       ...(gone.length > 0 ? { $pull: { addedAgents: { instanceId: { $in: gone } } } } : {}),

@@ -93,6 +93,11 @@ export type WindowDeviceApi = {
     teamId: string,
     enabled: boolean,
   ): Promise<{ enabled: boolean }>
+  deviceSetMemoryProtection(
+    deviceId: string,
+    teamId: string,
+    enabled: boolean,
+  ): Promise<{ enabled: boolean }>
   boxCreateAgent(
     deviceId: string,
     teamId: string,
