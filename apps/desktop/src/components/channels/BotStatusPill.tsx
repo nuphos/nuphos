@@ -64,7 +64,7 @@ function pillWords(work: BotWork): { text: string; name: string } {
 
 function pillClass(asking: boolean, pressable: boolean): string {
   return clsx(
-    'titlebar-no-drag hidden h-[26px] max-w-[min(420px,100%)] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] leading-[18px] font-normal outline-none focus-visible:ring-2 focus-visible:ring-line-focus @[120px]:inline-flex',
+    'titlebar-no-drag hidden h-[26px] max-w-[min(420px,100%)] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] leading-[18px] font-normal outline-none focus-visible:ring-1 focus-visible:ring-line-focus @[120px]:inline-flex',
     asking ? 'bg-status-attention/[0.08] text-status-attention' : 'bg-state-hover text-tertiary',
     pressable && (asking ? 'hover:bg-status-attention/[0.12]' : 'hover:bg-state-selected'),
   )
