@@ -186,7 +186,7 @@ export async function postedSince(
 }
 
 /** A reminder's sender: its turn's end is checked again, so a Bot that stays silent is reminded until the cap. */
-const REMINDER_SENDER_PREFIX = 'channel-reminder:'
+const REMINDER_SENDER_PREFIX = 'nuphos:channel-reminder:'
 
 /** channelIdOf: channel-wake re-exports this module, so this cannot import it from there. */
 const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) => {
@@ -225,7 +225,9 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
   const claimed = await agentConversations().updateOne(
     {
       sessionId: channelId,
-      ...(last ? { [reminded]: last } : { [reminded]: { $exists: false } }),
+      ...(last
+        ? { [`${reminded}.index`]: last.index, [`${reminded}.count`]: last.count }
+        : { [reminded]: { $exists: false } }),
     },
     { $set: { [reminded]: { index: newest.index, count: count + 1 } } },
   )

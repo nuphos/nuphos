@@ -18,6 +18,7 @@ import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
+import { resourceInstructions } from './resource-instructions'
 import { MAX_REMINDERS, remindUnanswered } from './channel-unanswered'
 import { runTurn, startConversationTurn } from './conversation-turn'
 import { inviteToConversation, resolveMentions } from './mentions'
@@ -694,6 +695,56 @@ describe('a person’s post a turn ended without answering', () => {
     await say('Hello?')
     await settle()
     expect(turns).toHaveLength(2 * (1 + MAX_REMINDERS))
+  })
+
+  test('a reminder reaches the Bot as a Nuphos notice', async () => {
+    await oneToOne()
+    const senders: (string | undefined)[] = []
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ messages }) => {
+        senders.push(parseMessageMetadata(messages.at(-1)?.metadata)?.sender.id)
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+    await say('Is the deploy done?')
+    await settle()
+    expect(senders[1]).toBe('nuphos:channel-reminder:channel')
+    expect(resourceInstructions(senders[1]!)).toStartWith('Nuphos notice')
+  })
+
+  test('a Bot that answers its reminder is not reminded again', async () => {
+    await oneToOne()
+    answering.add('agent-a')
+    // Silent on its wake, answering from its first reminder on.
+    let wakes = 0
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId, messages }) => {
+        const part = messages.at(-1)?.parts[0]
+
+        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+        if (++wakes === 2) await postAsAgent('channel', { sessionId, title: 't' }, 'Done.')
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+    await say('Is the deploy done?')
+    await settle()
+    expect(turns).toHaveLength(2)
+  })
+
+  test('in a group without a lead, the rest stop once one Bot answers', async () => {
+    answering.add('agent-a')
+    await say('Anyone?')
+    await settle()
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1)
+    // agent-b's reminder finds the newest post is agent-a's answer.
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b').length).toBeLessThan(
+      1 + MAX_REMINDERS,
+    )
   })
 
   test('in a group with a lead, only its lead is woken again', async () => {
