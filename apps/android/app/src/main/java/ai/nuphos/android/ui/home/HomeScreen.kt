@@ -593,7 +593,12 @@ fun HomeScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
+            if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Inbox) {
+                // As iOS's Inbox: its own setup page, not the shared prompt.
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
+                }
+            } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
                 Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.shell_choose_workspace))

@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.sp
 /** iOS `Theme.Radius`, for the pages laid out as iOS lays them out. */
 object NuphosRadius {
     val button = RoundedCornerShape(10.dp)
-    val card = RoundedCornerShape(14.dp)
+    /** `Theme.Radius.card`, for a card drawn a row at a time. */
+    val cardCorner = 14.dp
+    val card = RoundedCornerShape(cardCorner)
 }
 
 /**
