@@ -141,14 +141,15 @@ backend:
   clientIpSource: forwarded:1
 ```
 
-| Setup                                                 | Value                               |
-| ----------------------------------------------------- | ----------------------------------- |
-| ingress-nginx with its default settings               | `forwarded:1` (the chart default)   |
-| another cloud load balancer in front of ingress-nginx | one per hop: commonly `forwarded:2` |
-| a Google Cloud HTTP(S) load balancer in front         | `forwarded:2`                       |
-| Cloudflare in front                                   | `cloudflare`                        |
-| reached directly, no proxy                            | `socket`                            |
-| Compose or Railway (other charts/templates)           | `forwarded:1` — see their READMEs   |
+| Setup                                                 | Value                                                                     |
+| ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| ingress-nginx with its default settings               | `forwarded:1` (the chart default)                                         |
+| another cloud load balancer in front of ingress-nginx | one per hop: commonly `forwarded:2`                                       |
+| a Google Cloud HTTP(S) load balancer in front         | `forwarded:2`                                                             |
+| Cloudflare in front                                   | `cloudflare`                                                              |
+| reached directly, no proxy                            | `socket`                                                                  |
+| Compose (published directly, no proxy)                | `socket` — its own default; `forwarded:<N>` once you add one              |
+| Railway                                               | `forwarded:1` — the template's assumption, **unverified**; see its README |
 
 `forwarded:<N>` counts from the right of `X-Forwarded-For`: each proxy appends
 the address of the connection it accepted, so N is the number of proxies between
