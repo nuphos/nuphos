@@ -2,7 +2,8 @@
 // by long poll (there is no webhook), replies by POST. The key goes in the
 // Authorization header only; it is never part of a URL, a log line or an error.
 
-const BASE_URL = 'https://api.whatsapp.com/agent/v1'
+// The e2e stack points this at a local stand-in; nothing else sets it.
+const BASE_URL = process.env.WHATSAPP_API_BASE_URL ?? 'https://api.whatsapp.com/agent/v1'
 const SEND_LIMIT = 12 // Messages per minute, per agent.
 const SEND_WINDOW_MS = 60_000
 const MAX_TEXT = 4096
