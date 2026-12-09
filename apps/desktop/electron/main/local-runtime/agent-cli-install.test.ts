@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { createServer } from 'node:http'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -169,3 +180,85 @@ test(
     }
   },
 )
+
+// The real npm, against a registry on this machine: nothing leaves it, and nothing is installed outside the
+// temporary directory. It is the install-then-look-up path the fake npm above only imitates.
+test(
+  "The real npm installs CodeBuddy where Desktop finds it, with npm's own prefix off PATH",
+  { skip: process.platform === 'win32' || !onPathCmd('npm') },
+  async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'npm-'))
+    const name = '@tencent-ai/codebuddy-code'
+    let registry: ReturnType<typeof createServer> | undefined
+
+    try {
+      const pkg = path.join(dir, 'package')
+
+      mkdirSync(path.join(pkg, 'bin'), { recursive: true })
+      writeFileSync(
+        path.join(pkg, 'package.json'),
+        JSON.stringify({ name, version: '1.0.0', bin: { codebuddy: 'bin/codebuddy' } }),
+      )
+      writeFileSync(path.join(pkg, 'bin', 'codebuddy'), '#!/bin/sh\necho 1.0.0\n')
+      chmodSync(path.join(pkg, 'bin', 'codebuddy'), 0o755)
+      execFileSync('tar', ['czf', 'pkg.tgz', 'package'], { cwd: dir })
+      const tarball = readFileSync(path.join(dir, 'pkg.tgz'))
+
+      registry = createServer((request, response) => {
+        const base = `http://127.0.0.1:${(registry?.address() as { port: number }).port}`
+
+        response.setHeader('content-type', 'application/json')
+        if (request.url?.endsWith('.tgz')) return response.end(tarball)
+        response.end(
+          JSON.stringify({
+            name,
+            'dist-tags': { latest: '1.0.0' },
+            versions: {
+              '1.0.0': {
+                name,
+                version: '1.0.0',
+                bin: { codebuddy: 'bin/codebuddy' },
+                dist: {
+                  tarball: `${base}/pkg.tgz`,
+                  integrity: `sha512-${createHash('sha512').update(tarball).digest('base64')}`,
+                },
+              },
+            },
+          }),
+        )
+      })
+      await new Promise<void>((resolve) => registry?.listen(0, '127.0.0.1', resolve))
+      const home = path.join(dir, 'home')
+      const bin = path.join(dir, 'bin')
+
+      mkdirSync(home)
+      mkdirSync(bin)
+      // Only symlinks to node and npm are on PATH, as with a version manager.
+      for (const tool of ['node', 'npm']) symlinkSync(onPathCmd(tool) ?? '', path.join(bin, tool))
+      const env = {
+        HOME: home,
+        PATH: `${bin}:/usr/bin:/bin`,
+        npm_config_registry: `http://127.0.0.1:${(registry.address() as { port: number }).port}`,
+        npm_config_cache: path.join(dir, 'cache'),
+        npm_config_userconfig: path.join(dir, 'npmrc'),
+        npm_config_globalconfig: path.join(dir, 'global-npmrc'),
+        // npm's own prefix: off PATH, and inside the temporary directory.
+        npm_config_prefix: path.join(dir, 'own-prefix'),
+        npm_config_update_notifier: 'false',
+      }
+
+      await installAgentCli('codebuddy', env)
+      assert.equal(findAgentCli('codebuddy', env), path.join(home, '.local', 'bin', 'codebuddy'))
+    } finally {
+      registry?.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+function onPathCmd(name: string): string | undefined {
+  return (process.env.PATH ?? '')
+    .split(path.delimiter)
+    .map((dir) => path.join(dir, name))
+    .find((file) => existsSync(file))
+}
