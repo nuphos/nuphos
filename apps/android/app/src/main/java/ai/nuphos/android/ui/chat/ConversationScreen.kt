@@ -39,6 +39,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.material.icons.outlined.AddReaction
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Error
@@ -611,8 +626,13 @@ private fun ChatRowView(
             UserAttachments(row.content, session)
         }
         is ChatRow.Answered -> AnsweredLine(row, onLink)
-        is ChatRow.User -> UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
-        is ChatRow.AssistantText -> MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
+        is ChatRow.User -> if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
+            UserMessageContent(row.sender, row.text, selectable = selecting) { UserAttachments(row, session) }
+        } else UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
+        // A reply's words are not selectable on Android, so its menu offers only a reaction.
+        is ChatRow.AssistantText -> if (row.reactable) MessageActions(row.messageId, session, selectable = false) {
+            MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
+        } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
         is ChatRow.Downloads -> {
             val agents = LocalAgentStore.current
             val auth = LocalAuthSession.current
@@ -720,8 +740,80 @@ private fun ChatRowView(
             }
         }
         is ChatRow.Failed -> FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
+        is ChatRow.Reactions -> MessageReactionsRow(row, session)
         ChatRow.Bottom -> Spacer(Modifier.height(1.dp))
     }
+}
+
+/**
+ * A message's reactions, under it on its side, as on Desktop: a row only once it has some, with the add
+ * button at its end. The first one comes from a long press on the message ([MessageActions]).
+ */
+@Composable
+private fun MessageReactionsRow(row: ChatRow.Reactions, session: ChatSession) {
+    val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
+    val canReact = session.canReact && viewer != null
+    val shown = session.reactionDrafts.shown(row.messageId, row.reactions)
+    var picking by remember(row.messageId) { mutableStateOf(false) }
+    val set = rememberReactionSetter { emoji, add -> viewer != null && session.react(row.messageId, emoji, viewer, add) }
+    ReactionChips(shown, viewer, if (canReact) set else null, if (canReact) ({ picking = true }) else null,
+        Modifier.fillMaxWidth(), alignEnd = row.mine)
+    if (picking && viewer != null) ReactionPicker(onPick = { emoji ->
+        picking = false
+        // Picking one the viewer already gave keeps it: the chip takes it back.
+        if (shown.none { it.emoji == emoji && it.reactedBy(viewer) }) set(emoji, true)
+    }, onDismiss = { picking = false })
+}
+
+/**
+ * A long press on a finished message opens its menu, as on a channel post: Add reaction, and Select Text on a person's
+ * message, whose words were selectable before. Select Text makes them selectable, so a long press there picks a passage
+ * instead of opening the menu.
+ */
+@Composable
+private fun MessageActions(messageId: String, session: ChatSession, selectable: Boolean, content: @Composable (selecting: Boolean) -> Unit) {
+    val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
+    val haptics = LocalHapticFeedback.current
+    var menu by remember(messageId) { mutableStateOf(false) }
+    var picking by remember(messageId) { mutableStateOf(false) }
+    var selecting by remember(messageId) { mutableStateOf(false) }
+    val set = rememberReactionSetter { emoji, add -> viewer != null && session.react(messageId, emoji, viewer, add) }
+    val add = stringResource(R.string.reactions_add)
+    val selectText = stringResource(R.string.chats_select_text)
+    Box(Modifier
+        .pointerInput(selecting) {
+            if (selecting) {
+                // While selecting, presses go to the words; a quick tap anywhere on the message ends it, as on a channel post.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
+                    if (up != null) selecting = false
+                }
+            } else detectTapGestures(onLongPress = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                menu = true
+            })
+        }
+        .semantics {
+            customActions = listOfNotNull(CustomAccessibilityAction(add) { picking = true; true },
+                if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null)
+        }
+        .testTag("message-actions:$messageId")) {
+        content(selecting)
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(add) },
+                leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
+                onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+            if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
+                onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
+        }
+    }
+    if (picking && viewer != null) ReactionPicker(onPick = { emoji ->
+        picking = false
+        val shown = session.reactionDrafts.shown(messageId, session.messages.firstOrNull { it.id == messageId }?.reactions.orEmpty())
+        // Picking one the viewer already gave keeps it: the chip takes it back.
+        if (shown.none { it.emoji == emoji && it.reactedBy(viewer) }) set(emoji, true)
+    }, onDismiss = { picking = false })
 }
 
 /** A message the server never took, in the transcript with the reason, as on iOS. */
@@ -792,11 +884,11 @@ private val COMPOSER_BOTTOM_FILL = 32.dp
 
 /** Sender, attachments and text, the same 6 dp apart as iOS. A part that isn't there takes no space. */
 @Composable
-internal fun UserMessageContent(sender: MessageAttribution?, text: String, attachments: @Composable () -> Unit) {
+internal fun UserMessageContent(sender: MessageAttribution?, text: String, selectable: Boolean = true, attachments: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
         sender?.let { MessageSenderLabel(it) }
         attachments()
-        if (text.isNotEmpty()) UserMessageBubble(text)
+        if (text.isNotEmpty()) UserMessageBubble(text, selectable)
     }
 }
 
@@ -1073,7 +1165,7 @@ internal fun TimestampLabel(date: java.time.Instant) {
 
 /** iOS `UserBubble` (ConversationView.swift:609-672): `Theme.bubble` (sunken), radius 18, 16 by 12 inside. */
 @Composable
-internal fun UserMessageBubble(text: String) {
+internal fun UserMessageBubble(text: String, selectable: Boolean = true) {
     var expanded by remember(text) { mutableStateOf(false) }
     val preview = remember(text) { MessagePreview.head(text) }
     val folded = preview != null && !expanded
@@ -1086,7 +1178,8 @@ internal fun UserMessageBubble(text: String) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Selection must never copy an abbreviated preview as the full message.
             if (folded) Text(preview.orEmpty(), color = MaterialTheme.colorScheme.onSurface)
-            else SelectionContainer { Text(text, color = MaterialTheme.colorScheme.onSurface) }
+            else if (selectable) SelectionContainer(Modifier.testTag("user-selectable")) { Text(text, color = MaterialTheme.colorScheme.onSurface) }
+            else Text(text, color = MaterialTheme.colorScheme.onSurface)
             // iOS: a plain button, footnote (13) medium in the muted colour, no larger than its words.
             if (preview != null) Text(
                 if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more),
