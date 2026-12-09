@@ -11,7 +11,7 @@ import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { whatsappRoutes } from '@/routes/whatsapp'
 
-import { renewLease, scan } from './poller'
+import { renewLease, saveProgress, scan } from './poller'
 import { whatsappAgents } from './store'
 
 import type { WhatsAppAgent } from './store'
@@ -124,6 +124,20 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('WhatsApp agents on a real databa
 
     await whatsappAgents().updateOne({ _id: agent._id }, { $set: { leaseOwner: 'other-instance' } })
     expect(await renewLease(agent)).toBe(false)
+  })
+
+  test('progress is written only while this instance holds the lease', async () => {
+    const agent = await insertAgent({ leaseOwner: 'me' })
+    const mine = new AbortController()
+
+    await saveProgress({ _id: agent._id, leaseOwner: 'me' }, mine, { offset: '7' })
+    expect(mine.signal.aborted).toBe(false)
+    expect((await whatsappAgents().findOne({ _id: agent._id }))?.offset).toBe('7')
+
+    await whatsappAgents().updateOne({ _id: agent._id }, { $set: { leaseOwner: 'other' } })
+    await saveProgress({ _id: agent._id, leaseOwner: 'me' }, mine, { offset: '9' })
+    expect(mine.signal.aborted).toBe(true)
+    expect((await whatsappAgents().findOne({ _id: agent._id }))?.offset).toBe('7')
   })
 
   test('a reconnect hands the agent over and stops the old loop', async () => {

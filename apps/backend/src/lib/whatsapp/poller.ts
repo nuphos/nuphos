@@ -10,6 +10,7 @@ import { handleWhatsAppMessage } from './turn'
 
 import type { WhatsAppClient, WhatsAppText } from './api'
 import type { WhatsAppAgent } from './store'
+import type { ObjectId } from 'mongodb'
 
 const LEASE_MS = 60_000
 const SCAN_MS = 10_000
@@ -110,6 +111,21 @@ export async function renewLease(agent: WhatsAppAgent): Promise<boolean> {
   return result.matchedCount > 0
 }
 
+/**
+ * Writes progress only while this instance holds the lease. A write that
+ * matches nothing means another instance took over and will redo from the last
+ * saved progress, so this loop stops admitting at once.
+ */
+export async function saveProgress(
+  owned: { _id: ObjectId; leaseOwner: string },
+  abort: AbortController,
+  patch: Progress,
+): Promise<void> {
+  const { matchedCount } = await whatsappAgents().updateOne(owned, { $set: patch })
+
+  if (matchedCount === 0) abort.abort()
+}
+
 async function run(agent: WhatsAppAgent): Promise<void> {
   const key = agent._id.toString()
   const abort = new AbortController()
@@ -131,9 +147,7 @@ async function run(agent: WhatsAppAgent): Promise<void> {
       signal: abort.signal,
       onMessage: (message) =>
         handleWhatsAppMessage({ agent, client, message, signal: abort.signal }),
-      save: async (patch) => {
-        await whatsappAgents().updateOne(owned, { $set: patch })
-      },
+      save: (patch) => saveProgress(owned, abort, patch),
     })
 
     if (outcome === 'invalid_token') {
