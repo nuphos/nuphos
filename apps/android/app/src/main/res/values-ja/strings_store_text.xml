@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">新しいタスクに使うランタイムを選択しました。登録されていても、プロバイダーの準備ができているとは限りません。</string>
     <string name="storetext_runtime_signin_maybe_started">サインインが開始された可能性があります。やり直す前に、保存された状態を確認してください。</string>
     <string name="storetext_runtime_signin_other_saved">別のサインインが保存されています。この試行からは送信もキャンセルもできません。</string>
-    <string name="storetext_runtime_signin_connected">プロバイダーのサインインが接続されました。保存済みのランタイム登録を更新しています。準備完了はまだ確認されていません。</string>
     <string name="storetext_runtime_signin_invalid_answer">現在のサインイン手順に有効な回答を入力してください。</string>
     <string name="storetext_runtime_signin_other_ignored">別のサインインの応答は無視されました。</string>
     <string name="storetext_runtime_signin_cancelled">サインインをキャンセルしました。登録済みのランタイムは保存されたままです。</string>

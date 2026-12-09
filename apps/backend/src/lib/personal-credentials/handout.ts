@@ -76,10 +76,14 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
       }
     }
     logError('personal_credential.refresh_failed', error, { provider: doc.provider })
-    // A timeout or 5xx keeps the grant for the next try. Only a refused grant
-    // (revoked or expired) is dropped, so the team token takes over.
-    if (!refused(error)) return null
-    await personalCredentials().deleteOne({ _id: doc._id, updatedAt: doc.updatedAt })
+    // A refused grant is flagged, not deleted: nothing refreshes it again until the member
+    // reconnects. The updatedAt guard leaves a grant another replica just rotated alone.
+    if (refused(error)) {
+      await personalCredentials().updateOne(
+        { _id: doc._id, updatedAt: doc.updatedAt },
+        { $set: { reconnectRequiredAt: new Date() } },
+      )
+    }
 
     return null
   }
@@ -102,7 +106,7 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
 
 async function currentToken(doc: PersonalCredential): Promise<PersonalToken | null> {
   // A Composio connection keeps its Google grant at Composio: there is no token to hand out.
-  if (!doc.encryptedAccessToken) return null
+  if (!doc.encryptedAccessToken || doc.reconnectRequiredAt) return null
   if (stillFresh(doc.accessTokenExpiresAt)) {
     return {
       token: open(doc.provider, doc.encryptedAccessToken),
@@ -183,12 +187,17 @@ export async function personalOwnToken(
  */
 export async function ownPersonalCredentialOptions(userId: string, teamId: string) {
   const docs = await personalCredentials()
-    .find({ userId }, { projection: { provider: 1, login: 1, teamId: 1 } })
+    .find({ userId }, { projection: { provider: 1, login: 1, teamId: 1, reconnectRequiredAt: 1 } })
     .toArray()
 
   return docs
     .filter((doc) => !doc.teamId || doc.teamId === teamId)
-    .map((doc) => ({ id: doc._id.toHexString(), provider: doc.provider, login: doc.login }))
+    .map((doc) => ({
+      id: doc._id.toHexString(),
+      provider: doc.provider,
+      login: doc.login,
+      status: doc.reconnectRequiredAt ? ('reconnect_required' as const) : ('connected' as const),
+    }))
 }
 
 /** The sender's Linear token, when they connected the same workspace as this binding. */

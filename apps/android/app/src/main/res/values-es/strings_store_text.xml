@@ -27,7 +27,6 @@
     <string name="storetext_runtime_selected">Entorno de ejecución seleccionado para nuevas tareas. El registro no confirma que el proveedor esté listo.</string>
     <string name="storetext_runtime_signin_maybe_started">Es posible que el inicio de sesión ya haya empezado. Consulta su estado guardado antes de reiniciarlo.</string>
     <string name="storetext_runtime_signin_other_saved">Hay otro inicio de sesión guardado. Este intento no puede enviarlo ni cancelarlo.</string>
-    <string name="storetext_runtime_signin_connected">Inicio de sesión del proveedor conectado. Actualizando el registro guardado del entorno de ejecución; aún no se ha confirmado que esté listo.</string>
     <string name="storetext_runtime_signin_invalid_answer">Introduce una respuesta válida para el paso actual del inicio de sesión.</string>
     <string name="storetext_runtime_signin_other_ignored">Se ignoró la respuesta de otro inicio de sesión.</string>
     <string name="storetext_runtime_signin_cancelled">Inicio de sesión cancelado. El entorno de ejecución registrado sigue guardado.</string>

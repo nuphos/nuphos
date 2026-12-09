@@ -112,7 +112,9 @@
     <string name="shell_unlink_failed">エージェントのリンクを解除できませんでした。もう一度お試しください。</string>
     <string name="shell_task_list_interrupted">タスク一覧の更新が中断されました。もう一度お試しください。</string>
     <string name="shell_inbox_empty_title">すべて完了です</string>
-    <string name="shell_inbox_empty_body">エージェントがあなたの判断を必要とすると、ここに表示されます。回答すると受信トレイから消えます。</string>
+    <string name="shell_inbox_empty_body">ボットやタスクがあなたの判断を必要とすると、ここに表示されます。回答すると受信トレイから消えます。</string>
+    <string name="shell_inbox_no_team_body">チームに参加すると、チームからのリクエストが受信トレイに表示されます。</string>
+    <string name="shell_inbox_no_team_title">チームがありません</string>
     <string name="shell_clear">クリア</string>
     <string name="shell_technical_details">技術的な詳細</string>
     <string name="shell_hide_technical_details">技術的な詳細を隠す</string>

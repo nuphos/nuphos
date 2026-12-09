@@ -111,6 +111,9 @@ class HomeNavigationFixtureDeviceTest {
             }
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
+                if (ChatsFixture.isListing(request) && askingBot) return@addInterceptor Response.Builder().request(request)
+                    .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(
+                        """{"conversations":[{"sessionId":"question-bot","teamId":"${a.id}","kind":"channel","title":"Release Lead","isOwner":true,"avatar":"05"}],"hasMore":false}""".toResponseBody(Http.jsonMedia)).build()
                 if (ChatsFixture.isListing(request)) return@addInterceptor ChatsFixture.empty(request)
                 requests += request
                 val path = request.url.encodedPath
@@ -175,7 +178,7 @@ class HomeNavigationFixtureDeviceTest {
                     history -> {
                         if (request.url.queryParameter("pendingDecision") == "true")
                             return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200)
-                                .message("fixture").body("""{"conversations":[{"sessionId":"question-fixture","teamId":"${a.id}","title":"Synthetic question","isOwner":true,"inputRequests":[{"id":"q1","category":"preference","question":"Choose a color","options":["Blue","Green"]}]}],"hasMore":false}""".toResponseBody(Http.jsonMedia)).build()
+                                .message("fixture").body("""{"conversations":[{"sessionId":"${if (askingBot) "question-bot" else "question-fixture"}","teamId":"${a.id}",${if (askingBot) "\"kind\":\"channel\"," else ""}"title":"${if (askingBot) "Release Lead" else "Synthetic question"}","isOwner":true,"inputRequests":[{"id":"q1","category":"preference","question":"Choose a color","options":["Blue","Green"]}]}],"hasMore":false}""".toResponseBody(Http.jsonMedia)).build()
 
                         // Archived chats are excluded from the list, matching iOS.
                         if (historyFailure) { code = 403; "{}" } else if (historyFamilies) {
@@ -233,6 +236,9 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitUntil(8_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
     private var accountConnectorFixture = false
+    /** The question comes from a Bot's chat (listed under Bots) instead of a Task. */
+    @Volatile private var askingBot = false
+    private var homeNav: androidx.navigation.NavHostController? = null
 
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
         memberships = teams
@@ -263,6 +269,7 @@ class HomeNavigationFixtureDeviceTest {
                             LaunchedEffect(agent.selectedTeam) { connectors.select(agent.selectedTeam) }
                         }
                         val nav = rememberNavController()
+                        homeNav = nav
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
                                 HomeScreen(NuphosUser.preview, nav, showComposer = true,
@@ -568,6 +575,68 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    /** The Inbox's question, open on its detail page. */
+    private fun openInboxQuestion() {
+        render(newTask = true)
+        select("inbox")
+        waitText("Choose a color")
+        compose.waitUntil(8_000) { agent.channelsLoaded }
+        compose.onNodeWithText("Choose a color").performClick()
+        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+    }
+
+    /** After a conversation opened from the Inbox: Back lands on [tab]'s list, with no question open. */
+    private fun assertBackLandsOnList(tab: String, other: String) {
+        // The list is behind the conversation on a phone: Back reveals it.
+        pressSystemBack()
+        compose.waitUntil(8_000) { runCatching { compose.onNodeWithTag("home-tab-$tab").assertIsSelected() }.isSuccess }
+        compose.onNodeWithTag("home-tab-$other").assertIsNotSelected()
+        compose.onNodeWithTag("home-tab-inbox").assertIsNotSelected()
+        compose.onNodeWithTag("home-tab-$tab").assertIsSelected()
+        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        // The question is not selected anymore: the Inbox lists it again, not its page.
+        select("inbox")
+        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        waitText("Choose a color")
+        noWrites()
+    }
+
+    @Test fun theDetailsArrowOpensABotsChatOverTheBotsList() {
+        askingBot = true
+        openInboxQuestion()
+        compose.onNodeWithTag("inbox-open").performClick()
+        waitText("Synthetic task destination")
+        assertBackLandsOnList("chats", "agent")
+    }
+
+    @Test fun theDetailsArrowOpensATaskOverTheTasksList() {
+        openInboxQuestion()
+        compose.onNodeWithTag("inbox-open").performClick()
+        waitText("Synthetic task destination")
+        assertBackLandsOnList("agent", "chats")
+    }
+
+    @Test fun aPushOpeningABotsChatLeavesTheInboxForBots() {
+        askingBot = true
+        render(newTask = true)
+        select("inbox")
+        waitText("Choose a color")
+        compose.waitUntil(8_000) { agent.channelsLoaded }
+        compose.runOnIdle { homeNav!!.navigate("channel/question-bot") }
+        waitText("Synthetic Bot chat")
+        assertBackLandsOnList("chats", "agent")
+    }
+
+    @Test fun aPushOpeningATaskLeavesTheInboxForTasks() {
+        render(newTask = true)
+        select("inbox")
+        waitText("Choose a color")
+        compose.waitUntil(8_000) { agent.channelsLoaded }
+        compose.runOnIdle { homeNav!!.navigate("conversation/question-fixture") }
+        waitText("Synthetic task destination")
+        assertBackLandsOnList("agent", "chats")
+    }
+
     @Test fun toolbarNewTaskOpensAndDismissesWithoutChangingTabs() {
         render()
         select("inbox")
@@ -731,6 +800,54 @@ class HomeNavigationFixtureDeviceTest {
             compose.onAllNodesWithText(label).assertCountEquals(1)
             shot("no-team-$route")
         }
+        noWrites()
+    }
+
+    /** `TeamSwitcherPopover`'s rows, avatar, divider and last row, read back from the layout. */
+    @Test fun teamSwitcherUsesTheIosMeasures() {
+        render(); waitText("Synthetic active conversation")
+        compose.onNodeWithTag("home-workspace-picker").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-switcher").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        val density = compose.density.density
+        fun dp(px: Float) = px / density
+        val list = compose.onNodeWithTag("team-switcher").fetchSemanticsNode().boundsInRoot
+        // No header of its own: the first row sits 26 under the list's top, 12 in from its sides.
+        compose.onNodeWithTag("workspace-picker-title").assertDoesNotExist()
+        val first = compose.onNodeWithTag("team-option-${a.id}").assertIsSelected().fetchSemanticsNode().boundsInRoot
+        assertEquals(26f, dp(first.top - list.top), 0.5f)
+        assertEquals(12f, dp(first.left - list.left), 0.5f)
+        assertEquals(12f, dp(list.right - first.right), 0.5f)
+        assertEquals(52f, dp(first.height), 0.5f)
+        compose.onNodeWithTag("team-option-${b.id}").assertIsNotSelected()
+        // The avatar: 28 square, 8 in, its initials on the placeholder.
+        val avatar = compose.onNodeWithTag("team-avatar:${a.id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(28f, dp(avatar.width), 0.5f)
+        assertEquals(28f, dp(avatar.height), 0.5f)
+        assertEquals(8f, dp(avatar.left - first.left), 0.5f)
+        assertEquals(first.center.y, avatar.center.y, density)
+        val name = compose.onNode(hasText(a.name) and hasAnyAncestor(hasTestTag("team-option-${a.id}")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(12f, dp(name.left - avatar.right), 0.5f)
+        // The check: 16, 8 from the row's end, only on the current team.
+        val check = compose.onNodeWithTag("team-current", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(16f, dp(check.width), 0.5f)
+        assertEquals(8f, dp(first.right - check.right), 0.5f)
+        compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
+        // One hairline under each team, 48 in from the row's start to its end.
+        val dividers = compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(2, dividers.size)
+        assertEquals(first.bottom, dividers[0].top, 1f)
+        assertEquals(48f, dp(dividers[0].left - first.left), 0.5f)
+        assertEquals(first.right, dividers[0].right, 1f)
+        assertTrue(dividers[0].height <= 1f)
+        // The last row: a 28 box holding a 16 plus, as tall as a team's row.
+        val setup = compose.onNodeWithTag("team-setup").assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(52f, dp(setup.height), 0.5f)
+        assertEquals(dividers[1].top, setup.top, 1f)
+        val mark = compose.onNodeWithTag("team-setup-mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(28f, dp(mark.width), 0.5f)
+        assertEquals(avatar.left, mark.left, 1f)
+        shot("team-switcher")
         noWrites()
     }
 

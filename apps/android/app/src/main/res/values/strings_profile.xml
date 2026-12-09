@@ -54,7 +54,6 @@
     <string name="profile_accounts_sign_out_confirm">Sign out of this account?</string>
     <string name="profile_accounts_sign_in_again">Sign in again</string>
     <string name="profile_accounts_active">Active account</string>
-    <string name="profile_workspace_back">Back to Account</string>
     <string name="profile_workspace">Team</string>
     <string name="profile_workspace_none">No teams available</string>
     <string name="profile_workspace_current">Current team</string>

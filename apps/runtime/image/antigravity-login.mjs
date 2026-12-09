@@ -46,7 +46,6 @@ export async function runAntigravityLogin({
       USERPROFILE: home,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
-    detached: process.platform !== 'win32',
   })
   let output = ''
   let announced = false
@@ -62,12 +61,7 @@ export async function runAntigravityLogin({
   }
   const stop = () => {
     cancelled = true
-    try {
-      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL')
-      else child.kill()
-    } catch {
-      /* Already gone. */
-    }
+    child.kill('SIGKILL')
   }
   const lines = createInterface({ input })
   lines.on('line', (line) => {

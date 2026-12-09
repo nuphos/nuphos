@@ -5,9 +5,9 @@ import { pipeline } from 'node:stream/promises'
 
 import { BrowserWindow, dialog } from 'electron'
 
-import { accountSignal, signedIn, stillCurrent } from '../account-request'
+import { accountSignal, signedIn, stillCurrent } from '../account-request.ts'
 
-import { buildAtlasError } from './error'
+import { buildAtlasError } from './error.ts'
 
 import type { IpcMainInvokeEvent } from 'electron'
 
@@ -49,7 +49,7 @@ export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string):
       try {
         stillCurrent(account)
         bytes += chunk.byteLength
-        if (bytes > 100 * 1024 * 1024) throw new Error('Team ZIP exceeds 100 MiB')
+        if (bytes > 100_000_000) throw new Error('Team ZIP exceeds 100 MB')
         callback(null, chunk)
       } catch (error) {
         callback(error as Error)

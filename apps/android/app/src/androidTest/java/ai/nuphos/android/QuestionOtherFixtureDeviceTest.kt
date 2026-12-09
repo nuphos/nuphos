@@ -115,13 +115,14 @@ class QuestionOtherFixtureDeviceTest {
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(3)
         compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
         capture("inbox-grouped")
-        compose.onNodeWithText(staging.request.question).performClick()
+        // A Bot's group follows the question with " · <Task title>", as on iOS.
+        compose.onNodeWithText(staging.request.question, substring = true).performClick()
         capture("inbox-detail")
         compose.onNodeWithTag("bot-question-answer").assertIsDisplayed().performTextInput("The arm64 pool")
         compose.onNodeWithTag("bot-question-send").performClick()
         compose.onNodeWithText("Ship it").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(staging.sessionId to staging.request.id), answers) }
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithTag("inbox-back").performClick()
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(2)
     }
 
@@ -142,7 +143,7 @@ class QuestionOtherFixtureDeviceTest {
         compose.onNodeWithTag("inbox-list").performScrollToIndex(28)
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed().performClick()
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithTag("inbox-back").performClick()
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed()
         compose.onNodeWithText("Synthetic question 1").assertIsNotDisplayed()
     }

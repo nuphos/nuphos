@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">Runtime dipilih untuk tugas baru. Pendaftaran tidak memastikan penyedia sudah siap.</string>
     <string name="storetext_runtime_signin_maybe_started">Proses masuk mungkin sudah dimulai. Baca status tersimpannya sebelum memulai ulang.</string>
     <string name="storetext_runtime_signin_other_saved">Proses masuk lain sudah tersimpan. Percobaan ini tidak dapat mengirim atau membatalkannya.</string>
-    <string name="storetext_runtime_signin_connected">Proses masuk penyedia terhubung. Memuat ulang pendaftaran runtime tersimpan; kesiapan belum dipastikan.</string>
     <string name="storetext_runtime_signin_invalid_answer">Masukkan jawaban yang valid untuk langkah masuk saat ini.</string>
     <string name="storetext_runtime_signin_other_ignored">Respons dari proses masuk lain diabaikan.</string>
     <string name="storetext_runtime_signin_cancelled">Proses masuk dibatalkan. Runtime yang terdaftar tetap tersimpan.</string>

@@ -510,25 +510,60 @@ describe('waking a channel’s agents', () => {
     expect(requeued.renderedText).toContain('second')
   })
 
-  test('posts with files are delivered as words, and channel_read still places the files', async () => {
-    const upload = { type: 'transfer-upload', groupId: 'g1', status: 'ready', files: [] }
-
-    await say('before the picture')
-    await postChannelMessage(await channel(), {
-      id: 'pic',
+  const upload = { type: 'transfer-upload', groupId: 'g1', status: 'ready', files: [] }
+  const postPicture = async (id = 'pic') =>
+    postChannelMessage(await channel(), {
+      id,
       text: 'the picture',
       metadata: person,
       files: [upload],
     })
+
+  test('a post with files is read once shown, and channel_read can still place its files', async () => {
+    await say('before the picture')
+    await postPicture()
+    await say('after the picture')
     const { messages, markRead } = await deliver('agent-b', [firstNotice()])
 
     expect(messages[0]!.renderedText).toContain('the picture')
-    expect(messages[0]!.renderedText).toContain('Call channel_read to get the files')
+    expect(messages[0]!.renderedText).toContain('after the picture')
+    expect(messages[0]!.renderedText).toContain('call channel_read with before')
     await markRead()
-    // The cursor stops before the post with files, so channel_read returns it with them.
+    // Nothing is held back: the cursor is past the picture, and what is left to read is empty.
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
+    ).toEqual([])
+    // Its files are placed by naming the post, as history does.
+    expect(
+      (
+        await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner', false, {
+          before: 2,
+          limit: 1,
+        })
+      ).messages,
     ).toMatchObject([{ uploads: ['g1'] }])
+  })
+
+  test('a post with files at the head of the page does not freeze the cursor (#6460)', async () => {
+    await postPicture()
+    await say('newer')
+    const first = await deliver('agent-b', [firstNotice()])
+
+    await first.markRead()
+    await say('newest')
+    const second = await deliver('agent-b', [firstNotice()])
+
+    expect(second.messages[0]!.renderedText).not.toContain('the picture')
+    expect(second.messages[0]!.renderedText).toContain('newest')
+  })
+
+  test('a post with files alone on the page is read once shown', async () => {
+    await postPicture()
+    const { messages, markRead } = await deliver('agent-b', [firstNotice()])
+
+    expect(messages[0]!.renderedText).toContain('the picture')
+    await markRead()
+    expect((await deliver('agent-b', [firstNotice()])).messages).toEqual([])
   })
 
   test('channel_read names each post for message_react, and shows no reactions or rating', async () => {

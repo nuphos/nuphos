@@ -112,6 +112,14 @@ describe('resolveTriggerCredentialSelection', () => {
     })
   })
 
+  test('an All session stored before a credential was connected still expresses no narrowing', async () => {
+    sessionScope = access({ allCredentials: true, awsRoleIds: [], githubInstallationIds: [] })
+
+    expect(await resolveTriggerCredentialSelection({ ...context, sessionId: 's1' })).toEqual({
+      credentialMode: 'all',
+    })
+  })
+
   test('a session the caller does not share is refused instead of widening to all', async () => {
     sessionScope = access({ awsRoleIds: ['prod'] })
 
