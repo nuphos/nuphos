@@ -1239,6 +1239,11 @@ private struct ClaimFlow: View {
     @State private var peel = 0.0
     @State private var leaving = false
     @State private var picking: Task<Void, Never>?
+    /// This iPhone as the computer instead (#6335): turning it on, then its Codex sign-in.
+    @State private var phoneStarting = false
+    @State private var phoneError: String?
+    @State private var phoneSignIn: PhoneSignIn?
+    @State private var phoneTask: Task<Void, Never>?
     @FocusState private var typing: Bool
 
     private static let side: CGFloat = 160
@@ -1319,8 +1324,18 @@ private struct ClaimFlow: View {
                         .frame(maxWidth: .infinity)
                 }
                 primaryButton(buttonTitle, action: primaryAction)
-                    .disabled(creating
+                    .disabled(creating || phoneStarting
                               || (claimError != nil && !naming && !created))
+                // A third exit on an iPhone that can be the computer itself; the other two stay as they are.
+                if offersThisIPhone {
+                    Button(phoneTitle, action: useThisIPhone)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.muted)
+                        .frame(minHeight: 44)
+                        .opacity(showSkip ? 1 : 0)
+                        .disabled(!showSkip || phoneStarting)
+                        .accessibilityIdentifier("onboarding.thisIPhone")
+                }
                 Button("I’ll use my own computer", action: leave)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.muted)
@@ -1345,7 +1360,13 @@ private struct ClaimFlow: View {
             }
             if startClaimed { claim() }
         }
-        .onDisappear { provisionTask?.cancel() }
+        .onDisappear {
+            provisionTask?.cancel()
+            phoneTask?.cancel()
+        }
+        .sheet(item: $phoneSignIn, onDismiss: phoneSignInEnded) { item in
+            AgentSetupSheet(team: item.team, runtime: item.runtime).environment(item.store)
+        }
         // A Box can stay listed as starting for good, which never fails the claim: a minute in,
         // Continue goes into the app instead of leaving the screen waiting on it.
         .task(id: starting) {
@@ -1375,6 +1396,7 @@ private struct ClaimFlow: View {
     /// Shown with the buttons when the status line is not on screen.
     private var actionError: String? {
         if let createError { return createError }
+        if let phoneError { return phoneError }
         if !starting, let claimError, !ready { return claimError }
         return nil
     }
@@ -1702,6 +1724,103 @@ private struct ClaimFlow: View {
                 createError = error.localizedDescription
             }
         }
+    }
+
+    // MARK: This iPhone
+
+    /// Only on an iPhone whose build has the runtime, which App Store builds do not (#6335).
+    private var offersThisIPhone: Bool {
+        #if !NUPHOS_SHARE_EXTENSION
+        #if DEBUG
+        // `-cloudTourThisIPhone YES` shows the exit without the runtime, for screenshots of the offline tour.
+        if UserDefaults.standard.bool(forKey: "cloudTourThisIPhone") { return true }
+        #endif
+        return ThisIPhone.available && UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        return false
+        #endif
+    }
+
+    private var phoneTitle: LocalizedStringKey { phoneStarting ? "Starting this iPhone…" : "Use this iPhone" }
+
+    /// The workspace Claim would use, this iPhone turned on as on the Runtimes page, then the same
+    /// Codex sign-in sheet a runtime gets there. Signed in, the tour is done.
+    private func useThisIPhone() {
+        #if !NUPHOS_SHARE_EXTENSION
+        guard !phoneStarting, let token = session?.token else { return }
+        phoneStarting = true
+        phoneError = nil
+        phoneTask = Task {
+            defer { phoneStarting = false }
+            do {
+                let team = try await resolveTeam(token: token)
+                try Task.checkCancellation()
+                ThisIPhone.shared.enable()
+                let runtime = try await waitForThisIPhone(token: token, teamId: team.id)
+                if runtime.local?.signedIn == true { onFinish(); return }
+                let store = AgentStore(token: token, loadsHistory: false)
+                await store.loadTeams()
+                try Task.checkCancellation()
+                phoneSignIn = PhoneSignIn(team: team, runtime: runtime, store: store)
+            } catch is CancellationError {
+                return
+            } catch let url as URLError where url.code == .cancelled {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                phoneError = error.localizedDescription
+            }
+        }
+        #endif
+    }
+
+    #if !NUPHOS_SHARE_EXTENSION
+    /// This iPhone's Codex runtime, once Nuphos lists it. A runtime that stops, or a minute
+    /// without it, ends the wait with a reason.
+    private func waitForThisIPhone(token: String, teamId: String) async throws -> RuntimeInstance {
+        let started = Date()
+        while Date().timeIntervalSince(started) < 60 {
+            try Task.checkCancellation()
+            let iphone = ThisIPhone.shared
+            if iphone.phase == .off { throw PhoneFailure(message: iphone.state.message) }
+            if let deviceId = iphone.state.deviceId,
+               let runtimes = try? await NuphosAPI.runtimeInstances(token: token, teamId: teamId),
+               let match = ThisIPhoneClaim.runtime(in: runtimes, deviceId: deviceId) {
+                return match
+            }
+            try await Task.sleep(for: .seconds(2))
+        }
+        throw PhoneFailure(message: nil)
+    }
+    #endif
+
+    /// The sheet closed: signed in goes on into the app; otherwise all three exits are there again.
+    private func phoneSignInEnded() {
+        #if !NUPHOS_SHARE_EXTENSION
+        if ThisIPhone.shared.state.codexSignedIn == true { onFinish() }
+        #endif
+    }
+}
+
+/// The Codex sign-in for this iPhone's runtime, as the Runtimes page shows it.
+private struct PhoneSignIn: Identifiable {
+    let team: Team
+    let runtime: RuntimeInstance
+    let store: AgentStore
+    var id: String { runtime.id }
+}
+
+private struct PhoneFailure: LocalizedError {
+    let message: String?
+    var errorDescription: String? {
+        message ?? String(localized: "This iPhone didn’t connect. Try again, or choose another way.")
+    }
+}
+
+/// Which listed runtime is this iPhone's Codex.
+enum ThisIPhoneClaim {
+    static func runtime(in runtimes: [RuntimeInstance], deviceId: String) -> RuntimeInstance? {
+        runtimes.first { $0.local?.deviceId == deviceId && $0.provider == .codex }
     }
 }
 
