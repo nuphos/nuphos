@@ -1,0 +1,1594 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nuphos iOS runtime <noreply@nuphos.invalid>
+Date: Tue, 8 Dec 2026 14:27:12 +0800
+Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
+
+---
+ codex-rs/code-mode-runtime/Cargo.toml         |  10 +-
+ codex-rs/code-mode-runtime/build.rs           |   9 +
+ .../code-mode-runtime/src/cell_actor/mod.rs   |   4 +-
+ codex-rs/code-mode-runtime/src/lib.rs         |   9 +
+ .../code-mode-runtime/src/runtime/jsc/ffi.rs  | 156 ++++
+ .../code-mode-runtime/src/runtime/jsc/mod.rs  | 857 ++++++++++++++++++
+ .../src/runtime/jsc/prelude.js                | 239 +++++
+ .../src/runtime/mcp_result.rs                 |   3 +
+ codex-rs/code-mode-runtime/src/runtime/mod.rs |  35 +
+ codex-rs/code-mode-runtime/src/v8_init.rs     |   1 +
+ codex-rs/code-mode-runtime/src/v8_stub.rs     |  21 +
+ .../code-mode-runtime/tests/array_sort.rs     |   1 +
+ codex-rs/code-mode-runtime/tests/jit.rs       |   1 +
+ 13 files changed, 1342 insertions(+), 4 deletions(-)
+ create mode 100644 codex-rs/code-mode-runtime/build.rs
+ create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
+ create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
+ create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js
+ create mode 100644 codex-rs/code-mode-runtime/src/v8_stub.rs
+
+diff --git a/codex-rs/code-mode-runtime/Cargo.toml b/codex-rs/code-mode-runtime/Cargo.toml
+index f1fed308ac..06731c9d67 100644
+--- a/codex-rs/code-mode-runtime/Cargo.toml
++++ b/codex-rs/code-mode-runtime/Cargo.toml
+@@ -20,7 +20,6 @@ codex-protocol = { workspace = true }
+ codex-utils-audio = { workspace = true }
+ codex-utils-output-truncation = { workspace = true }
+ codex-utils-string = { workspace = true }
+-deno_core_icudata = { workspace = true }
+ futures = { workspace = true, features = ["executor", "std"] }
+ opentelemetry = { workspace = true }
+ serde = { workspace = true, features = ["derive"] }
+@@ -29,7 +28,14 @@ serde_with = { workspace = true, features = ["macros"] }
+ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+ tokio-util = { workspace = true, features = ["codec", "compat", "rt"] }
+ tracing = { workspace = true }
+-v8 = { workspace = true, features = ["v8_enable_sandbox"] }
++
++[target.'cfg(not(target_os = "ios"))'.dependencies]
++deno_core_icudata = { workspace = true }
++v8 = { workspace = true }  # iOS: no ptrcomp prebuilt for ios
++
++[features]
++# Use JavaScriptCore instead of V8 (always on for iOS). Lets macOS run the suite on JSC.
++jsc = []
+ 
+ [dev-dependencies]
+ pretty_assertions = { workspace = true }
+diff --git a/codex-rs/code-mode-runtime/build.rs b/codex-rs/code-mode-runtime/build.rs
+new file mode 100644
+index 0000000000..b3371d42d4
+--- /dev/null
++++ b/codex-rs/code-mode-runtime/build.rs
+@@ -0,0 +1,9 @@
++// Selects the JavaScript engine: JavaScriptCore on iOS (V8 cannot run there) or with the
++// `jsc` feature, V8 everywhere else.
++fn main() {
++    println!("cargo::rustc-check-cfg=cfg(jsc_backend)");
++    let ios = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios");
++    if ios || std::env::var_os("CARGO_FEATURE_JSC").is_some() {
++        println!("cargo::rustc-cfg=jsc_backend");
++    }
++}
+diff --git a/codex-rs/code-mode-runtime/src/cell_actor/mod.rs b/codex-rs/code-mode-runtime/src/cell_actor/mod.rs
+index 85b9ce24ae..cab7f4f02f 100644
+--- a/codex-rs/code-mode-runtime/src/cell_actor/mod.rs
++++ b/codex-rs/code-mode-runtime/src/cell_actor/mod.rs
+@@ -99,7 +99,7 @@ impl CellActor {
+ struct CellContext {
+     runtime_tx: std::sync::mpsc::Sender<RuntimeCommand>,
+     runtime_control_tx: std::sync::mpsc::Sender<RuntimeControlCommand>,
+-    runtime_terminate_handle: v8::IsolateHandle,
++    runtime_terminate_handle: crate::runtime::TerminateHandle,
+     cell_state: Arc<CellState>,
+     output: OutputCollector,
+ }
+@@ -575,7 +575,7 @@ fn resume_for_observation(
+ fn begin_termination(
+     runtime_tx: &std::sync::mpsc::Sender<RuntimeCommand>,
+     runtime_control_tx: &std::sync::mpsc::Sender<RuntimeControlCommand>,
+-    runtime_terminate_handle: &v8::IsolateHandle,
++    runtime_terminate_handle: &crate::runtime::TerminateHandle,
+     cancellation_token: &CancellationToken,
+ ) {
+     cancellation_token.cancel();
+diff --git a/codex-rs/code-mode-runtime/src/lib.rs b/codex-rs/code-mode-runtime/src/lib.rs
+index b97819b8fe..b9e17a04ac 100644
+--- a/codex-rs/code-mode-runtime/src/lib.rs
++++ b/codex-rs/code-mode-runtime/src/lib.rs
+@@ -3,14 +3,23 @@ mod output;
+ mod runtime;
+ mod service;
+ mod session_runtime;
++#[cfg(not(target_os = "ios"))]
+ mod ui;
++#[cfg(not(target_os = "ios"))]
+ mod v8_init;
++#[cfg(target_os = "ios")]
++mod v8_stub;
+ 
+ pub(crate) type TaskFailureHandler = std::sync::Arc<dyn Fn(String) + Send + Sync>;
+ 
+ pub use codex_code_mode_protocol::*;
+ pub use service::InProcessCodeModeSession;
+ pub use service::ToolPreload;
++#[cfg(not(target_os = "ios"))]
+ pub use ui::run as run_ui_sandbox;
++#[cfg(not(target_os = "ios"))]
+ pub use v8_init::V8JitMode;
++#[cfg(not(target_os = "ios"))]
+ pub use v8_init::initialize_v8;
++#[cfg(target_os = "ios")]
++pub use v8_stub::{V8JitMode, initialize_v8, run_ui_sandbox};
+diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
+new file mode 100644
+index 0000000000..31a48799b3
+--- /dev/null
++++ b/codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
+@@ -0,0 +1,156 @@
++//! Minimal bindings to the JavaScriptCore C API (system framework on iOS and macOS).
++#![allow(non_camel_case_types, dead_code)]
++
++use std::ffi::c_void;
++
++pub type JSContextRef = *const c_void;
++pub type JSGlobalContextRef = *mut c_void;
++pub type JSContextGroupRef = *const c_void;
++pub type JSStringRef = *mut c_void;
++pub type JSValueRef = *const c_void;
++pub type JSObjectRef = *mut c_void;
++pub type JSClassRef = *mut c_void;
++pub type JSChar = u16;
++
++pub type JSObjectCallAsFunctionCallback = unsafe extern "C" fn(
++    ctx: JSContextRef,
++    function: JSObjectRef,
++    this_object: JSObjectRef,
++    argument_count: usize,
++    arguments: *const JSValueRef,
++    exception: *mut JSValueRef,
++) -> JSValueRef;
++
++pub type JSShouldTerminateCallback =
++    unsafe extern "C" fn(ctx: JSContextRef, context: *mut c_void) -> bool;
++
++#[link(name = "JavaScriptCore", kind = "framework")]
++unsafe extern "C" {
++    pub fn JSGlobalContextCreate(global_object_class: JSClassRef) -> JSGlobalContextRef;
++    pub fn JSGlobalContextRelease(ctx: JSGlobalContextRef);
++    pub fn JSContextGetGlobalObject(ctx: JSContextRef) -> JSObjectRef;
++    pub fn JSContextGetGroup(ctx: JSContextRef) -> JSContextGroupRef;
++
++    pub fn JSStringCreateWithCharacters(chars: *const JSChar, num_chars: usize) -> JSStringRef;
++    pub fn JSStringRelease(string: JSStringRef);
++    pub fn JSStringGetLength(string: JSStringRef) -> usize;
++    pub fn JSStringGetCharactersPtr(string: JSStringRef) -> *const JSChar;
++
++    pub fn JSEvaluateScript(
++        ctx: JSContextRef,
++        script: JSStringRef,
++        this_object: JSObjectRef,
++        source_url: JSStringRef,
++        starting_line_number: i32,
++        exception: *mut JSValueRef,
++    ) -> JSValueRef;
++
++    pub fn JSCheckScriptSyntax(
++        ctx: JSContextRef,
++        script: JSStringRef,
++        source_url: JSStringRef,
++        starting_line_number: i32,
++        exception: *mut JSValueRef,
++    ) -> bool;
++
++    pub fn JSObjectMakeFunctionWithCallback(
++        ctx: JSContextRef,
++        name: JSStringRef,
++        call_as_function: JSObjectCallAsFunctionCallback,
++    ) -> JSObjectRef;
++    pub fn JSObjectSetProperty(
++        ctx: JSContextRef,
++        object: JSObjectRef,
++        property_name: JSStringRef,
++        value: JSValueRef,
++        attributes: u32,
++        exception: *mut JSValueRef,
++    );
++    pub fn JSObjectGetProperty(
++        ctx: JSContextRef,
++        object: JSObjectRef,
++        property_name: JSStringRef,
++        exception: *mut JSValueRef,
++    ) -> JSValueRef;
++    pub fn JSObjectCallAsFunction(
++        ctx: JSContextRef,
++        object: JSObjectRef,
++        this_object: JSObjectRef,
++        argument_count: usize,
++        arguments: *const JSValueRef,
++        exception: *mut JSValueRef,
++    ) -> JSValueRef;
++
++    pub fn JSValueMakeUndefined(ctx: JSContextRef) -> JSValueRef;
++    pub fn JSValueMakeString(ctx: JSContextRef, string: JSStringRef) -> JSValueRef;
++    pub fn JSValueMakeBoolean(ctx: JSContextRef, boolean: bool) -> JSValueRef;
++    pub fn JSValueIsUndefined(ctx: JSContextRef, value: JSValueRef) -> bool;
++    pub fn JSValueIsObject(ctx: JSContextRef, value: JSValueRef) -> bool;
++    pub fn JSValueToStringCopy(
++        ctx: JSContextRef,
++        value: JSValueRef,
++        exception: *mut JSValueRef,
++    ) -> JSStringRef;
++    pub fn JSValueToObject(
++        ctx: JSContextRef,
++        value: JSValueRef,
++        exception: *mut JSValueRef,
++    ) -> JSObjectRef;
++    pub fn JSValueProtect(ctx: JSContextRef, value: JSValueRef);
++    pub fn JSValueUnprotect(ctx: JSContextRef, value: JSValueRef);
++
++    // Exported by JavaScriptCore (JSContextRefPrivate.h); used for cancellation and exit().
++    pub fn JSContextGroupSetExecutionTimeLimit(
++        group: JSContextGroupRef,
++        limit: f64,
++        callback: Option<JSShouldTerminateCallback>,
++        context: *mut c_void,
++    );
++}
++
++/// Owned JS string created from Rust text.
++pub struct JsString(pub JSStringRef);
++
++impl JsString {
++    pub fn new(text: &str) -> Self {
++        let units: Vec<u16> = text.encode_utf16().collect();
++        Self(unsafe { JSStringCreateWithCharacters(units.as_ptr(), units.len()) })
++    }
++}
++
++impl Drop for JsString {
++    fn drop(&mut self) {
++        unsafe { JSStringRelease(self.0) }
++    }
++}
++
++/// Converts a JS string to Rust and releases it.
++pub unsafe fn take_string(string: JSStringRef) -> String {
++    if string.is_null() {
++        return String::new();
++    }
++    let len = unsafe { JSStringGetLength(string) };
++    let ptr = unsafe { JSStringGetCharactersPtr(string) };
++    let text = if len == 0 || ptr.is_null() {
++        String::new()
++    } else {
++        String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(ptr, len) })
++    };
++    unsafe { JSStringRelease(string) };
++    text
++}
++
++/// `String(value)` without running further JavaScript when conversion throws.
++pub unsafe fn value_to_string(ctx: JSContextRef, value: JSValueRef) -> Option<String> {
++    let mut exception: JSValueRef = std::ptr::null();
++    let string = unsafe { JSValueToStringCopy(ctx, value, &mut exception) };
++    if !exception.is_null() || string.is_null() {
++        return None;
++    }
++    Some(unsafe { take_string(string) })
++}
++
++pub unsafe fn make_string(ctx: JSContextRef, text: &str) -> JSValueRef {
++    let string = JsString::new(text);
++    unsafe { JSValueMakeString(ctx, string.0) }
++}
+diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
+new file mode 100644
+index 0000000000..e16296aa90
+--- /dev/null
++++ b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
+@@ -0,0 +1,857 @@
++//! Code-mode cells on JavaScriptCore, for platforms where V8 cannot run (iOS: no JIT, no
++//! process spawning). Same events and commands as the V8 runtime; the JS-facing globals live
++//! in `prelude.js` and reach Rust through one native `host` function.
++
++mod ffi;
++
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::collections::HashSet;
++use std::ffi::c_void;
++use std::panic::AssertUnwindSafe;
++use std::panic::catch_unwind;
++use std::sync::Arc;
++use std::sync::atomic::AtomicBool;
++use std::sync::atomic::Ordering;
++use std::sync::mpsc as std_mpsc;
++use std::time::Duration;
++
++use codex_code_mode_protocol::CodeModeToolResult;
++use codex_code_mode_protocol::DEFAULT_IMAGE_DETAIL;
++use codex_code_mode_protocol::ImageDetail;
++use codex_protocol::models::AudioReference;
++use codex_protocol::models::FunctionCallOutputContentItem;
++use codex_protocol::models::ImageReference;
++use serde::Deserialize;
++use serde_json::Value as JsonValue;
++use tokio_util::task::AbortOnDropHandle;
++
++use super::CompletionState;
++use super::PendingRuntimeMode;
++use super::RuntimeCommand;
++use super::RuntimeControlCommand;
++use super::RuntimeEvent;
++use super::RuntimeEventSender;
++use super::next_runtime_command;
++use crate::TaskFailureHandler;
++use crate::ToolPreload;
++use crate::session_runtime::CreateCellRequest;
++use crate::session_runtime::OutputItem;
++use crate::session_runtime::ToolCatalog;
++use ffi::*;
++
++const MAX_PRELOAD_BINDING_CHARS: usize = 96;
++const WATCHDOG_SECONDS: f64 = 0.05;
++const TERMINATED: &str = "JavaScript execution terminated";
++const CONTENT_HELPER_EXPECTS_MESSAGE: &str = "content expects one MCP ContentBlock";
++const IMAGE_HELPER_EXPECTS_MESSAGE: &str = "image expects a non-empty image URL string, an object with image_url and optional detail, or a raw MCP image block";
++const AUDIO_HELPER_EXPECTS_MESSAGE: &str = "audio expects a non-empty audio URL string, an object with audio_url, or a raw MCP audio block";
++const REMOTE_IMAGE_URL_ERROR: &str = "Tool call failed: remote image URLs are not supported in tool outputs. Pass a base64 data URI instead";
++const INVALID_IMAGE_URL_ERROR: &str =
++    "Tool call failed: invalid image output. Pass a base64 data URI instead";
++const INVALID_AUDIO_URL_ERROR: &str =
++    "Tool call failed: invalid audio output. Pass a base64 data URI instead";
++
++/// Stops a running cell: checked by the JavaScriptCore watchdog during execution.
++#[derive(Clone, Debug)]
++pub(crate) struct TerminateHandle(Arc<AtomicBool>);
++
++impl TerminateHandle {
++    pub(crate) fn terminate_execution(&self) -> bool {
++        self.0.store(true, Ordering::SeqCst);
++        true
++    }
++}
++
++struct State {
++    event_tx: RuntimeEventSender,
++    pending_tool_calls: HashSet<String>,
++    pending_timeouts: HashMap<u64, AbortOnDropHandle<()>>,
++    stored_values: HashMap<String, Arc<JsonValue>>,
++    stored_value_writes: HashMap<String, Arc<JsonValue>>,
++    enabled_tools: ToolCatalog,
++    next_tool_call_id: u64,
++    next_timeout_id: u64,
++    tool_call_id: String,
++    runtime_command_tx: std_mpsc::Sender<RuntimeCommand>,
++    exit_requested: bool,
++    completion: Option<Option<String>>,
++    terminate: Arc<AtomicBool>,
++}
++
++thread_local! {
++    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
++}
++
++fn with_state<T>(f: impl FnOnce(&mut State) -> T) -> Option<T> {
++    STATE.with(|state| state.borrow_mut().as_mut().map(f))
++}
++
++pub(crate) fn spawn_runtime(
++    stored_values: HashMap<String, Arc<JsonValue>>,
++    request: CreateCellRequest,
++    event_tx: impl Into<RuntimeEventSender>,
++    pending_mode: PendingRuntimeMode,
++    task_failure_handler: Option<TaskFailureHandler>,
++) -> Result<
++    (
++        std_mpsc::Sender<RuntimeCommand>,
++        std_mpsc::Sender<RuntimeControlCommand>,
++        TerminateHandle,
++    ),
++    String,
++> {
++    let event_tx = event_tx.into();
++    let (command_tx, command_rx) = std_mpsc::channel();
++    let (control_tx, control_rx) = std_mpsc::channel();
++    let terminate = Arc::new(AtomicBool::new(false));
++    let state = State {
++        event_tx: event_tx.clone(),
++        pending_tool_calls: HashSet::new(),
++        pending_timeouts: HashMap::new(),
++        stored_values,
++        stored_value_writes: HashMap::new(),
++        enabled_tools: request.enabled_tools,
++        next_tool_call_id: 1,
++        next_timeout_id: 1,
++        tool_call_id: request.tool_call_id,
++        runtime_command_tx: command_tx.clone(),
++        exit_requested: false,
++        completion: None,
++        terminate: Arc::clone(&terminate),
++    };
++    let preloads = request.tool_preloads;
++    let source = request.source;
++    let runtime_handle = tokio::runtime::Handle::current();
++    super::spawn_supervised_runtime_thread(event_tx.clone(), task_failure_handler, move || {
++        let _guard = runtime_handle.enter();
++        run_runtime(state, preloads, &source, &event_tx, &command_rx, &control_rx, pending_mode);
++        STATE.with(|state| state.borrow_mut().take());
++    });
++    Ok((command_tx, control_tx, TerminateHandle(terminate)))
++}
++
++/// JavaScriptCore calls this once per time limit and does not re-arm after `false`, so
++/// re-arm here (as WebKit's own API tests do) to keep checking for the whole cell.
++unsafe extern "C" fn should_terminate(ctx: JSContextRef, flag: *mut c_void) -> bool {
++    if unsafe { (*(flag as *const AtomicBool)).load(Ordering::SeqCst) } {
++        return true;
++    }
++    unsafe {
++        JSContextGroupSetExecutionTimeLimit(
++            JSContextGetGroup(ctx),
++            WATCHDOG_SECONDS,
++            Some(should_terminate),
++            flag,
++        );
++    }
++    false
++}
++
++struct Context {
++    ctx: JSGlobalContextRef,
++    internals: JSObjectRef,
++    terminate: Arc<AtomicBool>,
++}
++
++impl Drop for Context {
++    fn drop(&mut self) {
++        unsafe {
++            if !self.internals.is_null() {
++                JSValueUnprotect(self.ctx, self.internals as JSValueRef);
++            }
++            JSContextGroupSetExecutionTimeLimit(
++                JSContextGetGroup(self.ctx),
++                f64::INFINITY,
++                None,
++                std::ptr::null_mut(),
++            );
++            JSGlobalContextRelease(self.ctx);
++        }
++    }
++}
++
++impl Context {
++    fn new(terminate: Arc<AtomicBool>) -> Result<Self, String> {
++        let ctx = unsafe { JSGlobalContextCreate(std::ptr::null_mut()) };
++        if ctx.is_null() {
++            return Err("failed to create JavaScriptCore context".to_string());
++        }
++        unsafe {
++            JSContextGroupSetExecutionTimeLimit(
++                JSContextGetGroup(ctx),
++                WATCHDOG_SECONDS,
++                Some(should_terminate),
++                Arc::as_ptr(&terminate) as *mut c_void,
++            );
++        }
++        let mut this = Self { ctx, internals: std::ptr::null_mut(), terminate };
++        let factory = this.evaluate(include_str!("prelude.js"), "code-mode-prelude.js")?;
++        let host_name = JsString::new("host");
++        let host = unsafe { JSObjectMakeFunctionWithCallback(ctx, host_name.0, host_callback) };
++        let factory = this.to_object(factory)?;
++        let internals = this.call(factory, &[host as JSValueRef])?;
++        let internals = this.to_object(internals)?;
++        unsafe { JSValueProtect(ctx, internals as JSValueRef) };
++        this.internals = internals;
++        Ok(this)
++    }
++
++    fn terminated(&self) -> bool {
++        self.terminate.load(Ordering::SeqCst)
++    }
++
++    fn evaluate(&self, source: &str, url: &str) -> Result<JSValueRef, String> {
++        let script = JsString::new(source);
++        let url = JsString::new(url);
++        let mut exception: JSValueRef = std::ptr::null();
++        let value = unsafe {
++            JSEvaluateScript(self.ctx, script.0, std::ptr::null_mut(), url.0, 1, &mut exception)
++        };
++        self.check(value, exception)
++    }
++
++    fn compiles(&self, source: &str, url: &str) -> bool {
++        let script = JsString::new(source);
++        let url = JsString::new(url);
++        let mut exception: JSValueRef = std::ptr::null();
++        unsafe { JSCheckScriptSyntax(self.ctx, script.0, url.0, 1, &mut exception) }
++    }
++
++    fn to_object(&self, value: JSValueRef) -> Result<JSObjectRef, String> {
++        let mut exception: JSValueRef = std::ptr::null();
++        let object = unsafe { JSValueToObject(self.ctx, value, &mut exception) };
++        if object.is_null() || !exception.is_null() {
++            return Err("unexpected JavaScriptCore value".to_string());
++        }
++        Ok(object)
++    }
++
++    fn call(&self, function: JSObjectRef, args: &[JSValueRef]) -> Result<JSValueRef, String> {
++        let mut exception: JSValueRef = std::ptr::null();
++        let value = unsafe {
++            JSObjectCallAsFunction(
++                self.ctx,
++                function,
++                std::ptr::null_mut(),
++                args.len(),
++                args.as_ptr(),
++                &mut exception,
++            )
++        };
++        self.check(value, exception)
++    }
++
++    fn call_internal(&self, name: &str, args: &[&str]) -> Result<(), String> {
++        let key = JsString::new(name);
++        let mut exception: JSValueRef = std::ptr::null();
++        let function =
++            unsafe { JSObjectGetProperty(self.ctx, self.internals, key.0, &mut exception) };
++        let function = self.to_object(self.check(function, exception)?)?;
++        let args: Vec<JSValueRef> =
++            args.iter().map(|arg| unsafe { make_string(self.ctx, arg) }).collect();
++        self.call(function, &args).map(|_| ())
++    }
++
++    fn check(&self, value: JSValueRef, exception: JSValueRef) -> Result<JSValueRef, String> {
++        if exception.is_null() && !value.is_null() {
++            return Ok(value);
++        }
++        if self.terminated() || exception.is_null() {
++            return Err(TERMINATED.to_string());
++        }
++        Err(self.error_text(exception))
++    }
++
++    /// Renders a thrown value like the V8 runtime: message plus stack when available.
++    fn error_text(&self, exception: JSValueRef) -> String {
++        if self.internals.is_null() {
++            return unsafe { value_to_string(self.ctx, exception) }
++                .unwrap_or_else(|| "unknown code mode exception".to_string());
++        }
++        let key = JsString::new("errorText");
++        let mut thrown: JSValueRef = std::ptr::null();
++        let function =
++            unsafe { JSObjectGetProperty(self.ctx, self.internals, key.0, &mut thrown) };
++        let Ok(function) = self.to_object(function) else {
++            return "unknown code mode exception".to_string();
++        };
++        let mut thrown: JSValueRef = std::ptr::null();
++        let args = [exception];
++        let text = unsafe {
++            JSObjectCallAsFunction(self.ctx, function, std::ptr::null_mut(), 1, args.as_ptr(), &mut thrown)
++        };
++        if text.is_null() || !thrown.is_null() {
++            return "unknown code mode exception".to_string();
++        }
++        unsafe { value_to_string(self.ctx, text) }
++            .unwrap_or_else(|| "unknown code mode exception".to_string())
++    }
++}
++
++fn run_runtime(
++    state: State,
++    preloads: &'static [ToolPreload],
++    source: &str,
++    event_tx: &RuntimeEventSender,
++    command_rx: &std_mpsc::Receiver<RuntimeCommand>,
++    control_rx: &std_mpsc::Receiver<RuntimeControlCommand>,
++    pending_mode: PendingRuntimeMode,
++) {
++    let terminate = Arc::clone(&state.terminate);
++    let enabled_tools = Arc::clone(&state.enabled_tools);
++    STATE.with(|slot| *slot.borrow_mut() = Some(state));
++
++    let context = match Context::new(terminate) {
++        Ok(context) => context,
++        Err(error_text) => return send_result(event_tx, Some(error_text)),
++    };
++    let helpers = concat!(include_str!("../settled.js"), "\n", include_str!("../content.js"));
++    if let Err(error_text) = context.evaluate(helpers, "code-mode-helpers.js") {
++        return send_result(event_tx, Some(error_text));
++    }
++    for (index, preload) in preloads.iter().enumerate() {
++        let binding: String = preload.tool.chars().take(MAX_PRELOAD_BINDING_CHARS).collect();
++        let label = format!("tool preload #{} for `{binding}`", index + 1);
++        let mut matches = enabled_tools.iter().filter(|tool| tool.global_name == preload.tool);
++        let candidate = matches.next();
++        if matches.next().is_some() {
++            return send_result(event_tx, Some(format!("ambiguous binding: {label}")));
++        }
++        let enabled = candidate.is_some_and(|tool| {
++            tool.tool_name.name == preload.tool_name
++                && tool.tool_name.namespace.as_deref() == preload.tool_namespace
++        });
++        if !enabled {
++            continue;
++        }
++        if !context.compiles(preload.source, &label) {
++            return send_result(event_tx, Some(format!("failed to compile {label}")));
++        }
++        if context.evaluate(preload.source, &label).is_err() {
++            return send_result(event_tx, Some(format!("failed to execute {label}")));
++        }
++    }
++
++    let _ = event_tx.blocking_send(RuntimeEvent::Started);
++    if let Err(error_text) = context.call_internal("run", &[source]) {
++        return send_result(event_tx, Some(error_text));
++    }
++    if let CompletionState::Completed { error_text } = completion_state() {
++        return send_result(event_tx, error_text);
++    }
++
++    while let Some(command) = next_runtime_command(event_tx, command_rx, control_rx, pending_mode) {
++        let step = match command {
++            RuntimeCommand::Terminate => break,
++            RuntimeCommand::ToolResponse { id, result } => {
++                resolve_tool(&context, &id, Ok(result))
++            }
++            RuntimeCommand::ToolError { id, error_text } => {
++                resolve_tool(&context, &id, Err(error_text))
++            }
++            RuntimeCommand::TimeoutFired { id } => {
++                let scheduled = with_state(|state| state.pending_timeouts.remove(&id)).flatten();
++                match scheduled {
++                    Some(_) => context.call_internal("fireTimer", &[&id.to_string()]),
++                    None => Ok(()),
++                }
++            }
++            RuntimeCommand::ObservePendingFrontier => Ok(()),
++        };
++        if let Err(error_text) = step {
++            return send_result(event_tx, Some(error_text));
++        }
++        if let CompletionState::Completed { error_text } = completion_state() {
++            return send_result(event_tx, error_text);
++        }
++    }
++}
++
++fn resolve_tool(
++    context: &Context,
++    id: &str,
++    response: Result<CodeModeToolResult, String>,
++) -> Result<(), String> {
++    if !with_state(|state| state.pending_tool_calls.remove(id)).unwrap_or(false) {
++        return Err(format!("unknown tool call `{id}`"));
++    }
++    match response {
++        Ok(result) => {
++            let is_mcp = matches!(result, CodeModeToolResult::McpCallToolResult(_));
++            let json = serde_json::to_string(&result.into_json())
++                .map_err(|_| "failed to serialize tool response".to_string())?;
++            context.call_internal("resolve", &[id, &json, if is_mcp { "1" } else { "0" }])
++        }
++        Err(error_text) => context.call_internal("reject", &[id, &error_text]),
++    }
++}
++
++fn completion_state() -> CompletionState {
++    with_state(|state| {
++        if state.exit_requested {
++            CompletionState::Completed { error_text: None }
++        } else {
++            match &state.completion {
++                Some(error_text) => CompletionState::Completed { error_text: error_text.clone() },
++                None => CompletionState::Pending,
++            }
++        }
++    })
++    .unwrap_or(CompletionState::Completed { error_text: None })
++}
++
++fn send_result(event_tx: &RuntimeEventSender, error_text: Option<String>) {
++    let (writes, exited) = with_state(|state| (state.stored_value_writes.clone(), state.exit_requested))
++        .unwrap_or_default();
++    let _ = event_tx.blocking_send(RuntimeEvent::Result {
++        stored_value_writes: writes,
++        error_text: error_text.filter(|_| !exited),
++    });
++}
++
++enum Reply {
++    Value(String),
++    Undefined,
++    Error(String),
++}
++
++unsafe extern "C" fn host_callback(
++    ctx: JSContextRef,
++    _function: JSObjectRef,
++    _this: JSObjectRef,
++    argc: usize,
++    argv: *const JSValueRef,
++    _exception: *mut JSValueRef,
++) -> JSValueRef {
++    let args: &[JSValueRef] =
++        if argc == 0 { &[] } else { unsafe { std::slice::from_raw_parts(argv, argc) } };
++    let arg = |index: usize| -> Option<String> {
++        let value = *args.get(index)?;
++        if unsafe { JSValueIsUndefined(ctx, value) } {
++            None
++        } else {
++            unsafe { value_to_string(ctx, value) }
++        }
++    };
++    let op = arg(0).unwrap_or_default();
++    // Once termination is requested, stop producing events so a flooding loop never
++    // blocks on a full channel and reaches the watchdog's next check.
++    if with_state(|state| state.terminate.load(Ordering::SeqCst)).unwrap_or(true)
++        && !matches!(op.as_str(), "done" | "fail")
++    {
++        return unsafe { make_string(ctx, "U") };
++    }
++    let reply = catch_unwind(AssertUnwindSafe(|| dispatch(&op, arg(1), arg(2))))
++        .unwrap_or_else(|_| Reply::Error("code mode host panicked".to_string()));
++    let text = match reply {
++        Reply::Value(value) => format!("O:{value}"),
++        Reply::Undefined => "U".to_string(),
++        Reply::Error(message) => format!("E:{message}"),
++    };
++    unsafe { make_string(ctx, &text) }
++}
++
++fn dispatch(op: &str, a: Option<String>, b: Option<String>) -> Reply {
++    match op {
++        "done" => {
++            with_state(|state| { state.completion.get_or_insert(None); });
++            Reply::Undefined
++        }
++        "fail" => {
++            with_state(|state| { state.completion.get_or_insert(Some(a.unwrap_or_default())); });
++            Reply::Undefined
++        }
++        "catalog" => {
++            let tools = with_state(|state| Arc::clone(&state.enabled_tools));
++            let Some(tools) = tools else { return Reply::Error("code-mode catalog is unavailable".into()) };
++            let items: Vec<JsonValue> = tools
++                .iter()
++                .map(|tool| {
++                    let mut item = serde_json::json!({"name": tool.global_name, "description": tool.description});
++                    if let Some(signature) = &tool.signature {
++                        item["signature"] = JsonValue::String(signature.clone());
++                    }
++                    item
++                })
++                .collect();
++            Reply::Value(JsonValue::Array(items).to_string())
++        }
++        "tool" => tool_call(a, b),
++        "text" => {
++            let text = a.unwrap_or_default();
++            let text = if b.is_some() {
++                super::mcp_result::without_fallback(&text).unwrap_or(text)
++            } else {
++                text
++            };
++            emit(OutputItem::InputText { text });
++            Reply::Undefined
++        }
++        "notify" => {
++            let text = a.unwrap_or_default();
++            if text.trim().is_empty() {
++                return Reply::Error("notify expects non-empty text".into());
++            }
++            with_state(|state| {
++                if !state.exit_requested {
++                    let _ = state.event_tx.blocking_send(RuntimeEvent::Notify {
++                        call_id: state.tool_call_id.clone(),
++                        text,
++                    });
++                }
++            });
++            Reply::Undefined
++        }
++        "content" => match parse_json(a)
++            .and_then(|block| block.filter(JsonValue::is_object).ok_or_else(|| CONTENT_HELPER_EXPECTS_MESSAGE.to_string()))
++            .and_then(|block| mcp_output_item(&block))
++        {
++            Ok(item) => {
++                emit(item);
++                Reply::Undefined
++            }
++            Err(message) => Reply::Error(message),
++        },
++        "image" => match media(a).and_then(normalize_image) {
++            Ok(item) => {
++                emit(item);
++                Reply::Undefined
++            }
++            Err(message) => Reply::Error(message),
++        },
++        "generatedImage" => match media(a).and_then(normalize_image) {
++            Ok(item) => {
++                emit(item);
++                if let Some(text) = b {
++                    emit(OutputItem::InputText { text });
++                }
++                Reply::Undefined
++            }
++            Err(message) => Reply::Error(message),
++        },
++        "audio" => match media(a).and_then(normalize_audio) {
++            Ok(item) => {
++                emit(item);
++                Reply::Undefined
++            }
++            Err(message) => Reply::Error(message),
++        },
++        "store" => {
++            let key = a.unwrap_or_default();
++            let value = match parse_json(b) {
++                Ok(Some(value)) => value,
++                Ok(None) => {
++                    return Reply::Error(format!(
++                        "Unable to store {key:?}. Only plain serializable objects can be stored."
++                    ));
++                }
++                Err(message) => return Reply::Error(message),
++            };
++            with_state(|state| {
++                if !state.exit_requested {
++                    let value = Arc::new(value);
++                    state.stored_values.insert(key.clone(), Arc::clone(&value));
++                    state.stored_value_writes.insert(key, value);
++                }
++            });
++            Reply::Undefined
++        }
++        "load" => {
++            let key = a.unwrap_or_default();
++            match with_state(|state| state.stored_values.get(&key).cloned()).flatten() {
++                Some(value) => Reply::Value(value.to_string()),
++                None => Reply::Undefined,
++            }
++        }
++        "yield_control" => {
++            with_state(|state| {
++                if !state.exit_requested {
++                    let _ = state.event_tx.blocking_send(RuntimeEvent::YieldRequested);
++                }
++            });
++            Reply::Undefined
++        }
++        "exit" => {
++            with_state(|state| {
++                state.exit_requested = true;
++                state.terminate.store(true, Ordering::SeqCst);
++            });
++            Reply::Undefined
++        }
++        "setTimeout" => {
++            let delay = a.and_then(|delay| delay.parse::<f64>().ok()).unwrap_or(0.0);
++            let delay = if !delay.is_finite() || delay <= 0.0 { 0 } else { delay.trunc().min(u64::MAX as f64) as u64 };
++            let id = with_state(|state| {
++                if state.exit_requested {
++                    return None;
++                }
++                let id = state.next_timeout_id;
++                state.next_timeout_id = state.next_timeout_id.saturating_add(1);
++                let tx = state.runtime_command_tx.clone();
++                let task = tokio::spawn(async move {
++                    tokio::time::sleep(Duration::from_millis(delay)).await;
++                    let _ = tx.send(RuntimeCommand::TimeoutFired { id });
++                });
++                state.pending_timeouts.insert(id, AbortOnDropHandle::new(task));
++                Some(id)
++            })
++            .flatten();
++            match id {
++                Some(id) => Reply::Value(id.to_string()),
++                None => Reply::Undefined,
++            }
++        }
++        "clearTimeout" => {
++            if let Some(id) = a.and_then(|id| id.parse::<u64>().ok()) {
++                with_state(|state| {
++                    if !state.exit_requested {
++                        state.pending_timeouts.remove(&id);
++                    }
++                });
++            }
++            Reply::Undefined
++        }
++        other => Reply::Error(format!("unknown code mode host operation `{other}`")),
++    }
++}
++
++fn tool_call(index: Option<String>, input: Option<String>) -> Reply {
++    let Some(index) = index.and_then(|index| index.parse::<usize>().ok()) else {
++        return Reply::Error("invalid tool callback data".into());
++    };
++    let input = match parse_json(input) {
++        Ok(input) => input,
++        Err(message) => return Reply::Error(message),
++    };
++    with_state(|state| {
++        if state.exit_requested {
++            return Reply::Undefined;
++        }
++        let Some(tool) = state.enabled_tools.get(index) else {
++            return Reply::Error("tool callback data is out of range".into());
++        };
++        let (name, kind) = (tool.tool_name.clone(), tool.kind);
++        let id = format!("tool-{}", state.next_tool_call_id);
++        state.next_tool_call_id = state.next_tool_call_id.saturating_add(1);
++        state.pending_tool_calls.insert(id.clone());
++        let _ = state.event_tx.blocking_send(RuntimeEvent::ToolCall {
++            id: id.clone(),
++            name,
++            kind,
++            input,
++        });
++        Reply::Value(id)
++    })
++    .unwrap_or_else(|| Reply::Error("runtime state unavailable".into()))
++}
++
++fn emit(item: OutputItem) {
++    with_state(|state| {
++        if !state.exit_requested {
++            let _ = state.event_tx.blocking_send(RuntimeEvent::ContentItem(item));
++        }
++    });
++}
++
++/// JSON text from `JSON.stringify`; `None` when JavaScript produced no JSON.
++fn parse_json(json: Option<String>) -> Result<Option<JsonValue>, String> {
++    let Some(json) = json else { return Ok(None) };
++    // Same guard as the V8 runtime: keep Serde from reinterpreting private keys.
++    if [
++        r#"{"$serde_json::private::RawValue":"#,
++        r#","$serde_json::private::RawValue":"#,
++        r#"{"$serde_json::private::Number":"#,
++        r#","$serde_json::private::Number":"#,
++    ]
++    .into_iter()
++    .any(|key| json.contains(key))
++    {
++        return Err("failed to serialize JavaScript value: reserved JSON object key".to_string());
++    }
++    serde_json::from_str(&json)
++        .map(Some)
++        .map_err(|err| format!("failed to serialize JavaScript value: {err}"))
++}
++
++#[derive(Deserialize)]
++struct Detail {
++    s: Option<String>,
++}
++
++#[derive(Deserialize)]
++struct Media {
++    kind: String,
++    url: Option<String>,
++    json: Option<String>,
++    detail: Option<Detail>,
++    #[serde(rename = "override")]
++    detail_override: Option<Detail>,
++}
++
++fn media(described: Option<String>) -> Result<Media, String> {
++    serde_json::from_str(&described.unwrap_or_default())
++        .map_err(|_| IMAGE_HELPER_EXPECTS_MESSAGE.to_string())
++}
++
++fn detail_value(detail: Option<Detail>) -> Result<Option<String>, String> {
++    match detail {
++        None => Ok(None),
++        Some(Detail { s: Some(value) }) => Ok(Some(value)),
++        Some(Detail { s: None }) => Err("image detail must be a string when provided".to_string()),
++    }
++}
++
++fn normalize_image(media: Media) -> Result<OutputItem, String> {
++    let mut explicit_detail = detail_value(media.detail_override)?;
++    let (image_url, mcp_detail) = match media.kind.as_str() {
++        "url" => {
++            explicit_detail = explicit_detail.or(detail_value(media.detail)?);
++            (media.url.unwrap_or_default(), None)
++        }
++        "mcp" => {
++            let OutputItem::InputImage { image_url, detail } =
++                parse_mcp_media_block(media.json, "image", IMAGE_HELPER_EXPECTS_MESSAGE)?
++            else {
++                return Err(IMAGE_HELPER_EXPECTS_MESSAGE.to_string());
++            };
++            (image_url, detail)
++        }
++        _ => return Err(IMAGE_HELPER_EXPECTS_MESSAGE.to_string()),
++    };
++    if image_url.is_empty() {
++        return Err(IMAGE_HELPER_EXPECTS_MESSAGE.to_string());
++    }
++    let Some((scheme, _)) = image_url.split_once(':') else {
++        return Err(INVALID_IMAGE_URL_ERROR.to_string());
++    };
++    if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
++        return Err(REMOTE_IMAGE_URL_ERROR.to_string());
++    }
++    if !scheme.eq_ignore_ascii_case("data") {
++        return Err(INVALID_IMAGE_URL_ERROR.to_string());
++    }
++    let detail = if let Some(mut detail) = explicit_detail {
++        detail.make_ascii_lowercase();
++        serde_json::from_value::<ImageDetail>(JsonValue::String(detail))
++            .map_err(|_| "image detail must be one of: auto, low, high, original".to_string())?
++    } else {
++        mcp_detail.unwrap_or(DEFAULT_IMAGE_DETAIL)
++    };
++    Ok(OutputItem::InputImage { image_url, detail: Some(detail) })
++}
++
++fn normalize_audio(media: Media) -> Result<OutputItem, String> {
++    let audio_url = match media.kind.as_str() {
++        "url" => media.url.unwrap_or_default(),
++        "mcp" => return parse_mcp_media_block(media.json, "audio", AUDIO_HELPER_EXPECTS_MESSAGE),
++        _ => return Err(AUDIO_HELPER_EXPECTS_MESSAGE.to_string()),
++    };
++    if audio_url.is_empty() {
++        return Err(AUDIO_HELPER_EXPECTS_MESSAGE.to_string());
++    }
++    let Some((scheme, _)) = audio_url.split_once(':') else {
++        return Err(INVALID_AUDIO_URL_ERROR.to_string());
++    };
++    if !scheme.eq_ignore_ascii_case("data") {
++        return Err(INVALID_AUDIO_URL_ERROR.to_string());
++    }
++    Ok(output_audio_item(audio_url))
++}
++
++fn parse_mcp_media_block(
++    json: Option<String>,
++    expected_type: &str,
++    expects_message: &str,
++) -> Result<OutputItem, String> {
++    let Some(JsonValue::Object(mut block)) = parse_json(json)? else {
++        return Err(expects_message.to_string());
++    };
++    let Some(item_type) = block.get("type").and_then(JsonValue::as_str) else {
++        return Err(expects_message.to_string());
++    };
++    if item_type != expected_type {
++        return Err(format!(
++            "{expected_type} only accepts MCP {expected_type} blocks, got \"{item_type}\""
++        ));
++    }
++    if block.get("data").and_then(JsonValue::as_str).is_none_or(str::is_empty) {
++        return Err(format!("{expected_type} expected MCP {expected_type} data"));
++    }
++    if let Some(alias) = block.remove("mime_type") {
++        block.entry("mimeType").or_insert(alias);
++    }
++    if block.get("mimeType").is_some_and(|mime| mime.as_str().is_none_or(str::is_empty)) {
++        block.remove("mimeType");
++    }
++    mcp_output_item(&JsonValue::Object(block))
++}
++
++fn mcp_output_item(block: &JsonValue) -> Result<OutputItem, String> {
++    let item = FunctionCallOutputContentItem::from_mcp_content_block(block)
++        .map_err(|_| CONTENT_HELPER_EXPECTS_MESSAGE.to_string())?;
++    match item {
++        FunctionCallOutputContentItem::InputText { text } => Ok(OutputItem::InputText { text }),
++        FunctionCallOutputContentItem::InputImage {
++            image: ImageReference::Inline { image_url },
++            detail,
++        } => Ok(OutputItem::InputImage { image_url, detail }),
++        FunctionCallOutputContentItem::InputAudio { audio: AudioReference::Inline { audio_url } } => {
++            Ok(output_audio_item(audio_url))
++        }
++        FunctionCallOutputContentItem::InputAudio { audio: AudioReference::File { .. } } => {
++            Err("content expects inline MCP audio data".to_string())
++        }
++        FunctionCallOutputContentItem::EncryptedContent { .. } => {
++            Err("content cannot emit encrypted MCP text".to_string())
++        }
++        FunctionCallOutputContentItem::InputImage { image: ImageReference::File { .. }, .. } => {
++            Err("content expects inline MCP image data".to_string())
++        }
++    }
++}
++
++fn output_audio_item(audio_url: String) -> OutputItem {
++    if super::audio::wav_duration_seconds(&audio_url).is_some_and(|duration| duration < 0.025) {
++        OutputItem::InputText {
++            text: "Audio output omitted because the clip is shorter than 25 ms; use a longer clip."
++                .to_string(),
++        }
++    } else {
++        OutputItem::InputAudio { audio_url }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use pretty_assertions::assert_eq;
++    use tokio::sync::mpsc;
++
++    /// The watchdog must keep checking after its first `false`, or later termination hangs.
++    #[tokio::test(flavor = "multi_thread")]
++    async fn terminates_a_long_running_cell() {
++        let request = CreateCellRequest {
++            tool_call_id: "call_1".to_string(),
++            enabled_tools: Default::default(),
++            tool_preloads: &[],
++            source: r#"notify("started"); while (true) {}"#.to_string(),
++            output_truncation: codex_code_mode_protocol::CodeModeOutputTruncation::Client,
++        };
++        let (event_tx, mut event_rx) = mpsc::unbounded_channel();
++        let (_commands, _control, handle) =
++            spawn_runtime(HashMap::new(), request, event_tx, PendingRuntimeMode::Continue, None)
++                .unwrap();
++        let mut next = async || {
++            tokio::time::timeout(Duration::from_secs(2), event_rx.recv()).await.unwrap().unwrap()
++        };
++        assert!(matches!(next().await, RuntimeEvent::Started));
++        assert!(matches!(next().await, RuntimeEvent::Notify { .. }));
++        tokio::time::sleep(Duration::from_millis(4 * (WATCHDOG_SECONDS * 1000.0) as u64)).await;
++        assert!(handle.terminate_execution());
++        let RuntimeEvent::Result { error_text, .. } = next().await else {
++            panic!("expected a result after termination");
++        };
++        assert_eq!(error_text.as_deref(), Some(TERMINATED));
++    }
++}
+diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js b/codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js
+new file mode 100644
+index 0000000000..8643d3a1c1
+--- /dev/null
++++ b/codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js
+@@ -0,0 +1,239 @@
++// JavaScriptCore code-mode globals. The single native entry point `host(op, a, b)`
++// answers "O:<payload>", "U" (undefined) or "E:<TypeError message>". Values cross
++// the boundary as JSON text, matching the V8 runtime's JSON round trips.
++(function (host) {
++  "use strict";
++  const g = globalThis;
++  const pending = new Map();
++  const timers = new Map();
++  const mcpResults = new WeakSet();
++  const AsyncFunction = (async function () {}).constructor;
++  const exitSignal = Object.freeze({ toString: () => "exit" });
++
++  function call(op, a, b) {
++    const reply = host(op, a, b);
++    if (reply === "U") return undefined;
++    // V8 host callbacks throw the bare message string, not an Error object.
++    if (reply.startsWith("E:")) throw reply.slice(2);
++    return reply.slice(2);
++  }
++
++  // JSON.stringify with V8's wording for cycles, which models may already recognize.
++  function stringify(value) {
++    try {
++      return JSON.stringify(value);
++    } catch (error) {
++      if (error instanceof TypeError && /cyclic/.test(error.message)) {
++        throw new TypeError("Converting circular structure to JSON");
++      }
++      throw error;
++    }
++  }
++
++  function toJson(value) {
++    if (value === undefined) return undefined;
++    return stringify(value);
++  }
++
++  function safeString(value) {
++    try {
++      return String(value);
++    } catch (_) {
++      return "";
++    }
++  }
++
++  function outputText(value) {
++    const t = typeof value;
++    if (value === undefined || value === null || t === "boolean" || t === "number" || t === "bigint" || t === "string") {
++      return String(value);
++    }
++    const json = stringify(value);
++    return json === undefined ? safeString(value) : json;
++  }
++
++  function errorText(error) {
++    try {
++      if (error === exitSignal) return "";
++      if (error !== null && typeof error === "object" && typeof error.stack === "string") {
++        const head = safeString(error);
++        const frames = error.stack
++          .split("\n")
++          .filter((line) => line.length > 0)
++          .map((line) => "    at " + line);
++        return frames.length > 0 ? head + "\n" + frames.join("\n") : head;
++      }
++      return safeString(error);
++    } catch (_) {
++      return "unknown code mode exception";
++    }
++  }
++
++  // Mirrors the V8 private marker: only unmodified MCP results without toJSON hooks.
++  function canOmitFallback(value) {
++    if (value === null || typeof value !== "object" || !mcpResults.has(value)) return false;
++    let object = value;
++    while (object !== null) {
++      if (Object.prototype.hasOwnProperty.call(object, "toJSON")) return false;
++      object = Object.getPrototypeOf(object);
++    }
++    return true;
++  }
++
++  function detail(value) {
++    if (typeof value === "string") return { s: value };
++    if (value === null || value === undefined) return null;
++    return { bad: true };
++  }
++
++  function media(value, urlKey, detailKey) {
++    if (typeof value === "string") return { kind: "url", url: value };
++    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
++      const url = value[urlKey];
++      if (url === undefined) return { kind: "mcp", json: toJson(value) };
++      if (typeof url !== "string") return { kind: "bad" };
++      const described = { kind: "url", url };
++      if (detailKey) described.detail = detail(value[detailKey]);
++      return described;
++    }
++    return { kind: "bad" };
++  }
++
++  function define(name, fn) {
++    Object.defineProperty(g, name, { value: fn, writable: true, enumerable: true, configurable: true });
++  }
++
++  function toolFunction(index) {
++    return function (input) {
++      const json = arguments.length === 0 ? undefined : toJson(input);
++      const id = call("tool", String(index), json);
++      if (id === undefined) return undefined;
++      return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
++    };
++  }
++
++  // V8 installs these as lazy data properties materialized on first read.
++  function lazy(name, build) {
++    Object.defineProperty(g, name, {
++      configurable: true,
++      enumerable: true,
++      get() {
++        const value = build();
++        Object.defineProperty(g, name, { value, writable: true, enumerable: true, configurable: true });
++        return value;
++      },
++      set(value) {
++        Object.defineProperty(g, name, { value, writable: true, enumerable: true, configurable: true });
++      },
++    });
++  }
++
++  for (const name of ["console", "Atomics", "SharedArrayBuffer", "WebAssembly"]) {
++    delete g[name];
++  }
++
++  const catalog = () => JSON.parse(call("catalog"));
++  lazy("tools", () => {
++    const tools = {};
++    catalog().forEach((tool, index) => {
++      // Define, not assign: inherited setters must not intercept tool bindings.
++      Object.defineProperty(tools, tool.name, { value: toolFunction(index), writable: true, enumerable: true, configurable: true });
++    });
++    return tools;
++  });
++  lazy("ALL_TOOLS", () => catalog());
++
++  define("text", function text(value) {
++    const omit = canOmitFallback(value);
++    call("text", outputText(value), omit ? "1" : undefined);
++  });
++  define("notify", function notify(value) {
++    call("notify", outputText(value));
++  });
++  define("content", function content(value) {
++    call("content", toJson(value));
++  });
++  define("image", function image(value, detailOverride) {
++    const described = media(value, "image_url", "detail");
++    described.override = arguments.length > 1 ? detail(detailOverride) : null;
++    call("image", JSON.stringify(described));
++  });
++  define("audio", function audio(value) {
++    call("audio", JSON.stringify(media(value, "audio_url", null)));
++  });
++  define("generatedImage", function generatedImage(value) {
++    if (value === null || typeof value !== "object") {
++      throw new TypeError("generatedImage expects an image generation result object");
++    }
++    const hint = value.output_hint;
++    if (hint !== undefined && typeof hint !== "string") {
++      throw new TypeError("generatedImage output_hint must be a string when provided");
++    }
++    const described = media(value, "image_url", "detail");
++    described.override = null;
++    call("generatedImage", JSON.stringify(described), hint);
++  });
++  define("store", function store(key, value) {
++    call("store", String(key), toJson(value));
++  });
++  define("load", function load(key) {
++    const json = call("load", String(key));
++    return json === undefined ? undefined : JSON.parse(json);
++  });
++  define("yield_control", function yield_control() {
++    call("yield_control");
++  });
++  define("exit", function exit() {
++    call("exit");
++    // JavaScriptCore has no uncatchable termination from a native call; the host
++    // stops this cell at the next watchdog check and drops any later output.
++    throw exitSignal;
++  });
++  define("setTimeout", function setTimeout(callback, delay) {
++    if (typeof callback !== "function") {
++      throw new TypeError("setTimeout expects a function callback");
++    }
++    const id = Number(call("setTimeout", String(Number(delay))));
++    if (Number.isNaN(id)) return undefined;
++    timers.set(id, callback);
++    return id;
++  });
++  define("clearTimeout", function clearTimeout(id) {
++    if (id === null || id === undefined) return undefined;
++    const value = Number(id);
++    if (!Number.isFinite(value) || value <= 0) return undefined;
++    const key = Math.trunc(value);
++    timers.delete(key);
++    call("clearTimeout", String(key));
++    return undefined;
++  });
++
++  return {
++    run(source) {
++      // Cells are modules with top-level await; imports are unsupported in V8 too.
++      const main = new AsyncFunction('"use strict";' + source);
++      main().then(
++        () => host("done"),
++        (error) => host("fail", errorText(error)),
++      );
++    },
++    resolve(id, json, isMcp) {
++      const entry = pending.get(id);
++      pending.delete(id);
++      const value = JSON.parse(json);
++      if (isMcp === "1" && value !== null && typeof value === "object") mcpResults.add(value);
++      entry.resolve(value);
++    },
++    reject(id, message) {
++      const entry = pending.get(id);
++      pending.delete(id);
++      entry.reject(message);
++    },
++    fireTimer(id) {
++      const callback = timers.get(Number(id));
++      timers.delete(Number(id));
++      if (callback) callback();
++    },
++    errorText,
++  };
++})
+diff --git a/codex-rs/code-mode-runtime/src/runtime/mcp_result.rs b/codex-rs/code-mode-runtime/src/runtime/mcp_result.rs
+index 0aadad0e5d..4d97fdc395 100644
+--- a/codex-rs/code-mode-runtime/src/runtime/mcp_result.rs
++++ b/codex-rs/code-mode-runtime/src/runtime/mcp_result.rs
+@@ -7,11 +7,13 @@ use serde_json::value::RawValue;
+ use serde_with::Map;
+ use serde_with::serde_as;
+ 
++#[cfg(not(jsc_backend))]
+ fn marker<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Private> {
+     let name = v8::String::new(scope, "codex.mcp_result");
+     v8::Private::for_api(scope, name)
+ }
+ 
++#[cfg(not(jsc_backend))]
+ pub(super) fn mark(scope: &mut v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Value>) {
+     if let Ok(object) = v8::Local::<v8::Object>::try_from(value) {
+         let key = marker(scope);
+@@ -20,6 +22,7 @@ pub(super) fn mark(scope: &mut v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Va
+     }
+ }
+ 
++#[cfg(not(jsc_backend))]
+ /// Check before serialization, since a `toJSON` hook can delete itself and return a replacement.
+ /// Look for the property without invoking getters or proxy traps.
+ pub(super) fn can_omit_fallback(
+diff --git a/codex-rs/code-mode-runtime/src/runtime/mod.rs b/codex-rs/code-mode-runtime/src/runtime/mod.rs
+index 48332c06b3..a12c1a1b58 100644
+--- a/codex-rs/code-mode-runtime/src/runtime/mod.rs
++++ b/codex-rs/code-mode-runtime/src/runtime/mod.rs
+@@ -1,13 +1,28 @@
+ mod audio;
++#[cfg(not(jsc_backend))]
+ mod callbacks;
+ mod event_channel;
++#[cfg(not(jsc_backend))]
+ mod globals;
++#[cfg(jsc_backend)]
++mod jsc;
+ mod json_equality;
+ mod mcp_result;
++#[cfg(not(jsc_backend))]
+ mod module_loader;
++#[cfg(not(jsc_backend))]
+ mod timers;
++#[cfg(not(jsc_backend))]
+ mod value;
+ 
++/// Interrupts a running cell from another thread.
++#[cfg(not(jsc_backend))]
++pub(crate) type TerminateHandle = v8::IsolateHandle;
++#[cfg(jsc_backend)]
++pub(crate) use jsc::TerminateHandle;
++#[cfg(jsc_backend)]
++pub(crate) use jsc::spawn_runtime;
++
+ use std::collections::HashMap;
+ use std::panic::AssertUnwindSafe;
+ use std::panic::catch_unwind;
+@@ -16,10 +31,14 @@ use std::sync::mpsc as std_mpsc;
+ use std::thread;
+ 
+ use crate::TaskFailureHandler;
++#[cfg(not(jsc_backend))]
+ use crate::ToolPreload;
++#[cfg(any(test, not(jsc_backend)))]
+ use crate::session_runtime::CreateCellRequest;
+ use crate::session_runtime::OutputItem;
++#[cfg(not(jsc_backend))]
+ use crate::session_runtime::ToolCatalog;
++#[cfg(not(jsc_backend))]
+ use crate::v8_init::ensure_v8_initialized;
+ use codex_code_mode_protocol::CodeModeToolKind;
+ use codex_code_mode_protocol::CodeModeToolResult;
+@@ -83,6 +102,7 @@ pub(crate) enum RuntimeEvent {
+     ThreadPanicked,
+ }
+ 
++#[cfg(not(jsc_backend))]
+ pub(crate) fn spawn_runtime(
+     stored_values: HashMap<String, Arc<JsonValue>>,
+     request: CreateCellRequest,
+@@ -148,6 +168,7 @@ fn spawn_supervised_runtime_thread(
+     });
+ }
+ 
++#[cfg(not(jsc_backend))]
+ #[derive(Clone)]
+ struct RuntimeConfig {
+     tool_call_id: String,
+@@ -157,6 +178,7 @@ struct RuntimeConfig {
+     stored_values: HashMap<String, Arc<JsonValue>>,
+ }
+ 
++#[cfg(not(jsc_backend))]
+ pub(super) struct RuntimeState {
+     event_tx: RuntimeEventSender,
+     pending_tool_calls: HashMap<String, v8::Global<v8::PromiseResolver>>,
+@@ -176,6 +198,7 @@ pub(super) enum CompletionState {
+     Completed { error_text: Option<String> },
+ }
+ 
++#[cfg(not(jsc_backend))]
+ fn run_runtime(
+     config: RuntimeConfig,
+     event_tx: RuntimeEventSender,
+@@ -308,6 +331,7 @@ fn next_runtime_command(
+     }
+ }
+ 
++#[cfg(not(jsc_backend))]
+ fn send_scope_result(
+     scope: &mut v8::PinScope<'_, '_>,
+     event_tx: &RuntimeEventSender,
+@@ -323,6 +347,7 @@ fn send_scope_result(
+     send_result(event_tx, stored_value_writes, error_text);
+ }
+ 
++#[cfg(not(jsc_backend))]
+ fn send_result(
+     event_tx: &RuntimeEventSender,
+     stored_value_writes: HashMap<String, Arc<JsonValue>>,
+@@ -361,6 +386,7 @@ mod tests {
+         }
+     }
+ 
++    #[cfg(not(jsc_backend))]
+     #[test]
+     fn linked_v8_has_sandbox_enabled() {
+         unsafe extern "C" {
+@@ -412,7 +438,16 @@ mod tests {
+     async fn terminate_execution_stops_javascript() {
+         for source in [
+             r#"notify("started"); while (true) {}"#,
++            // JavaScriptCore reads helper arguments once (no JSON fallback re-read); a
++            // surrounding catch must still not swallow termination.
++            #[cfg(jsc_backend)]
++            r#"
++const value = { get image_url() { notify("started"); while (true) {} } };
++try { image(value); } catch {}
++text("continued after cancellation");
++"#,
+             // The failed first read enters JSON fallback, whose TryCatch must preserve termination.
++            #[cfg(not(jsc_backend))]
+             r#"
+ let reads = 0;
+ const value = {
+diff --git a/codex-rs/code-mode-runtime/src/v8_init.rs b/codex-rs/code-mode-runtime/src/v8_init.rs
+index 769ab262dd..dddae3bc88 100644
+--- a/codex-rs/code-mode-runtime/src/v8_init.rs
++++ b/codex-rs/code-mode-runtime/src/v8_init.rs
+@@ -32,6 +32,7 @@ pub fn initialize_v8(jit_mode: V8JitMode) -> Result<(), String> {
+     }
+ }
+ 
++#[cfg_attr(jsc_backend, allow(dead_code))]
+ pub(crate) fn ensure_v8_initialized() -> Result<(), String> {
+     match V8_INITIALIZATION.get_or_init(|| initialize_v8_with_mode(V8JitMode::Enabled)) {
+         Ok(_) => Ok(()),
+diff --git a/codex-rs/code-mode-runtime/src/v8_stub.rs b/codex-rs/code-mode-runtime/src/v8_stub.rs
+new file mode 100644
+index 0000000000..3fd0695fac
+--- /dev/null
++++ b/codex-rs/code-mode-runtime/src/v8_stub.rs
+@@ -0,0 +1,21 @@
++//! iOS has no V8: cells run on JavaScriptCore, which needs no process-wide setup.
++
++/// Kept for API compatibility with V8 builds; JavaScriptCore on iOS never JITs.
++#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
++pub enum V8JitMode {
++    #[default]
++    Enabled,
++    Disabled,
++}
++
++pub fn initialize_v8(_jit_mode: V8JitMode) -> Result<(), String> {
++    Ok(())
++}
++
++/// The UI sandbox renders through V8 and is unavailable on iOS.
++pub fn run_ui_sandbox() -> std::io::Result<()> {
++    Err(std::io::Error::new(
++        std::io::ErrorKind::Unsupported,
++        "the code-mode UI sandbox is not available on iOS",
++    ))
++}
+diff --git a/codex-rs/code-mode-runtime/tests/array_sort.rs b/codex-rs/code-mode-runtime/tests/array_sort.rs
+index 4a9782cabe..fcb6107522 100644
+--- a/codex-rs/code-mode-runtime/tests/array_sort.rs
++++ b/codex-rs/code-mode-runtime/tests/array_sort.rs
+@@ -1,4 +1,5 @@
+ //! Checks array element kinds when a sort comparator mutates its receiver.
++#![cfg(not(feature = "jsc"))] // V8-specific: natives syntax and JIT flags.
+ 
+ use codex_code_mode_runtime::ExecuteRequest;
+ use codex_code_mode_runtime::FunctionCallOutputContentItem;
+diff --git a/codex-rs/code-mode-runtime/tests/jit.rs b/codex-rs/code-mode-runtime/tests/jit.rs
+index 2c235e86e1..dca5c75a31 100644
+--- a/codex-rs/code-mode-runtime/tests/jit.rs
++++ b/codex-rs/code-mode-runtime/tests/jit.rs
+@@ -1,3 +1,4 @@
++#![cfg(not(feature = "jsc"))] // V8-specific: natives syntax and JIT flags.
+ use codex_code_mode_protocol::NoopCodeModeSessionDelegate;
+ use codex_code_mode_runtime::ExecuteRequest;
+ use codex_code_mode_runtime::InProcessCodeModeSession;
