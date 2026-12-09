@@ -90,6 +90,21 @@ export const customRuntimeScenarios: Scenario[] = [
     run: async (page) => {
       await page.evaluate(() => window.api.localRuntimeSetCustomAgent(null))
       rmSync(dir, { recursive: true, force: true })
+      // Removing the program leaves the instance listed, so a later scenario would see its tile.
+      await page.evaluate(async (teamId) => {
+        for (const instance of await window.api.atlasListRuntimeInstances(teamId))
+          if (instance.provider === 'custom')
+            await window.api.atlasRemoveRuntimeInstance(teamId, instance.id)
+      }, stack.teamId)
+      await until('the custom runtime to be gone', () =>
+        page.evaluate(
+          async (teamId) =>
+            !(await window.api.atlasListRuntimeInstances(teamId)).some(
+              (instance) => instance.provider === 'custom',
+            ),
+          stack.teamId,
+        ),
+      )
     },
   },
 ]
