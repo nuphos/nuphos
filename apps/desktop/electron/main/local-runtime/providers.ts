@@ -21,6 +21,7 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
   pi: 'Pi',
   cursor: 'Cursor',
   codebuddy: 'CodeBuddy',
+  custom: 'Custom ACP',
 }
 
 /**
@@ -91,6 +92,7 @@ export const AGENT_HOME_UNAVAILABLE: Record<LocalAgentProvider, string> = {
   pi: 'Nuphos could not prepare a separate Pi home on this computer.',
   cursor: 'Nuphos could not prepare a separate Cursor home on this computer.',
   codebuddy: 'Nuphos could not prepare a separate CodeBuddy home on this computer.',
+  custom: 'Nuphos could not prepare a separate home for the custom agent on this computer.',
 }
 
 export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
@@ -108,4 +110,5 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
     'Install the Cursor CLI with `curl https://cursor.com/install -fsS | bash` to run it as a local runtime.',
   codebuddy:
     'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
+  custom: "Choose Custom ACP in the + menu on this computer's tile to set its command.",
 }

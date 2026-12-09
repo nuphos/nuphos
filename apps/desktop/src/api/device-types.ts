@@ -1,7 +1,6 @@
 import type { BoxStatus } from './box-types.ts'
-import type { LocalAgentProvider } from './local-agent-providers.ts'
-
-export type { LocalAgentProvider }
+import type { CustomAgentInput, LocalAgentProvider } from './local-agent-providers.ts'
+export type { CustomAgentInput, LocalAgentProvider }
 
 export type DeviceIdentity = {
   deviceId: string
@@ -119,6 +118,7 @@ export type LocalRuntimeState = {
   /** This computer's own connection to Nuphos, while someone is signed in. */
   connection?: 'online' | 'reconnecting' | 'superseded' | 'revoked'
   customProviders?: Partial<Record<CustomProviderAgent, CustomProviderSaved>>
+  customAgent?: CustomAgentInput
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string

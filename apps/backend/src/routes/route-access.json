@@ -817,7 +817,6 @@
   "POST /teams/:teamId/agent-runtimes/:runtimeId/update": "admin",
   "POST /teams/:teamId/agent-runtimes/external": "admin",
   "POST /teams/:teamId/agent-runtimes/pair": "admin",
-  "POST /teams/:teamId/agent-runtimes/probe-provider": "admin",
   "POST /teams/:teamId/agent-reminders": "member",
   "POST /teams/:teamId/agent-reminders/:reminderId/ack": "member",
   "POST /teams/:teamId/agent-triggers": "member",

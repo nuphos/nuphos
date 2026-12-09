@@ -4,6 +4,7 @@
 import path from 'node:path'
 
 import { userDir } from './controller-types.ts'
+import { readCustomAgent, saveCustomAgent } from './custom-agent.ts'
 import {
   checkCustomProvider,
   customProviderLaunch,
@@ -51,7 +52,19 @@ export function localProviders(
         if (saved) instanceProviders[instanceId] = saved
       }
 
-      return { customProviders: readCustomProviders(ownDir(userId)), instanceProviders }
+      return {
+        customProviders: readCustomProviders(ownDir(userId)),
+        customAgent: readCustomAgent(ownDir(userId)) ?? undefined,
+        instanceProviders,
+      }
+    },
+    /** Saves the custom agent, or with null removes it, then restarts it. */
+    async setAgent(value: unknown): Promise<void> {
+      const { userId } = controller().state()
+
+      if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
+      saveCustomAgent(ownDir(userId), value)
+      await controller().refresh(true, ['custom'])
     },
     /** Saves a provider, or with null removes it, then restarts the agent it is for. */
     async set(provider: unknown, value: unknown, instanceId?: unknown): Promise<void> {

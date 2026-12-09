@@ -200,11 +200,11 @@ struct BotTaskRow: View {
             RuntimeMark(runtime: task.agentRuntime, size: 22).frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.displayTitle).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
-                Text(label).font(.caption).foregroundStyle(state == .waiting ? Theme.attention : Theme.muted).lineLimit(1)
+                Text(label).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
             if state == .waiting {
-                Circle().fill(Theme.attention).frame(width: 7, height: 7)
+                Circle().fill(Theme.unread).frame(width: 7, height: 7)
             } else if state.isRunning {
                 ProgressView().controlSize(.small).tint(Theme.muted)
             }

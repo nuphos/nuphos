@@ -126,6 +126,20 @@ async function signIn(answers, { ready = true, home } = {}) {
   return { frames, calls, result }
 }
 
+test('each provider in the list says whether it takes an API key or an account', async () => {
+  const { frames, result } = await signIn([])
+  await result.catch(() => {})
+  const hints = Object.fromEntries(frames[0].options.map(({ value, hint }) => [value, hint]))
+  assert.equal(hints.deepseek, 'API key')
+  assert.equal(hints['nuphos-custom'], 'API key')
+  // Windows has no account sign-in to list.
+  if (process.platform !== 'win32') {
+    assert.equal(hints['anthropic-account'], 'Account')
+    assert.equal(hints['github-copilot'], 'Account')
+  }
+  assert.ok(frames[0].options.every(({ hint }) => hint === 'API key' || hint === 'Account'))
+})
+
 test("Pi signs in with an API key and starts on Pi's default model for the provider", async () => {
   const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
   try {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy), and for Pi behind the pi-acp
-// adapter. Claude Code and Codex get this layer by patching their Node adapters;
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, and the custom agent a
+// computer's owner names), and for Pi behind the pi-acp adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
 //
@@ -56,6 +56,15 @@ const SESSION_ENV = new Set([
   'GITHUB_TOKEN',
 ])
 
+function customArgs(json) {
+  try {
+    const args = JSON.parse(json ?? '[]')
+    return Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 export const PROVIDERS = {
   grok: {
     name: 'Grok Build',
@@ -72,6 +81,8 @@ export const PROVIDERS = {
     // (also on a load whose servers changed) and then that they have all settled.
     mcpConnecting: '_x.ai/mcp/init_progress',
     mcpReady: '_x.ai/mcp_initialized',
+    // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
+    autonomousTurns: true,
   },
   antigravity: {
     name: 'Antigravity',
@@ -160,6 +171,14 @@ export const PROVIDERS = {
         'auth',
       ),
     ],
+    instruct: null,
+    serialPrompts: true,
+  },
+  custom: {
+    name: 'Custom agent',
+    // The program the computer's owner named (NUPHOS_AGENT_EXECUTABLE) and its arguments, a JSON array.
+    command: (env) => ['custom-agent', ...customArgs(env.NUPHOS_AGENT_ARGS)],
+    home: () => ({}),
     instruct: null,
     serialPrompts: true,
   },
@@ -538,6 +557,13 @@ export function runShim({
         refused.get(message.id) ??
         (message.result && spec.turnError?.(agentEnvironment, promptSession))
       refused.delete(message.id)
+      const next = queued.get(promptSession)?.shift()
+      if (!next) {
+        queued.delete(promptSession)
+        // Signal idle before answering the prompt so OpenAB settles out of active
+        // atomically when the prompt request resolves.
+        if (!prompting(promptSession)) write(sessionState(promptSession, 'idle'))
+      }
       // A failed turn answers as Claude Code's does, so every client shows why it failed.
       forward(
         failure
@@ -551,10 +577,7 @@ export function runShim({
             }
           : message,
       )
-      const next = queued.get(promptSession)?.shift()
       if (next) sendPrompt(next)
-      else queued.delete(promptSession)
-      if (!prompting(promptSession)) write(sessionState(promptSession, 'idle'))
       const later = held.get(promptSession)
       if (later)
         setTimeout(() => {
@@ -606,22 +629,24 @@ export function runShim({
         `tool_call ${String(toolCallId)} kind=${String(tool.kind)} ${status} after ${String(Date.now() - tool.started)}ms`,
       )
     }
-    if (kind === 'turn_completed' && autonomous.delete(sessionId)) {
-      write(message)
-      return write(sessionState(sessionId, 'idle'))
-    }
-    if (kind === 'turn_completed' && prompting(sessionId)) held.set(sessionId, [])
-    // Output no prompt asked for opens a turn the agent started on its own: a
-    // wakeup's reminder, its first thought or text, or a new tool. A tool update
-    // alone is a background command reporting, not a turn.
-    if (
-      TURN_OPENERS.has(kind) &&
-      !opening.has(sessionId) &&
-      !prompting(sessionId) &&
-      !autonomous.has(sessionId)
-    ) {
-      autonomous.add(sessionId)
-      write(sessionState(sessionId, 'active'))
+    if (spec.autonomousTurns) {
+      if (kind === 'turn_completed' && autonomous.delete(sessionId)) {
+        write(message)
+        return write(sessionState(sessionId, 'idle'))
+      }
+      if (kind === 'turn_completed' && prompting(sessionId)) held.set(sessionId, [])
+      // Output no prompt asked for opens a turn the agent started on its own: a
+      // wakeup's reminder, its first thought or text, or a new tool. A tool update
+      // alone is a background command reporting, not a turn.
+      if (
+        TURN_OPENERS.has(kind) &&
+        !opening.has(sessionId) &&
+        !prompting(sessionId) &&
+        !autonomous.has(sessionId)
+      ) {
+        autonomous.add(sessionId)
+        write(sessionState(sessionId, 'active'))
+      }
     }
     forward(message)
   }
