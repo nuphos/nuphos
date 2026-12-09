@@ -9,6 +9,8 @@ enum VaultAPI {
         let name: String
         let publicKey: String
         let state: State
+        /// A computer a Bot or agent runs on holds this key. Older backends do not say.
+        let computer: Bool?
     }
 
     struct Key: Codable, Equatable {

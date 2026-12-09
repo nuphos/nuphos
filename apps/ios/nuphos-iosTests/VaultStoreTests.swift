@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import nuphos_ios
 
-/// A new item is shared with this phone alone, an edit with who already had it, and what the phone
+/// A new item is shared with the devices that are not computers, an edit with who already had it, and what the phone
 /// sends opens with the key it kept. The backend is a stand-in; the Keychain is the simulator's.
 enum VaultStoreTests {
     private final class Backend: URLProtocol, @unchecked Sendable {
@@ -44,17 +44,18 @@ enum VaultStoreTests {
         let other = Curve25519.KeyAgreement.PrivateKey()
         try VaultDeviceKey.save(phone, deviceId: "phone", for: userId)
         defer { VaultDeviceKey.delete(for: userId) }
-        func device(_ id: String, _ key: Curve25519.KeyAgreement.PrivateKey, _ state: String) -> String {
-            #"{"id":"\#(id)","name":"\#(id)","publicKey":"\#(key.publicKey.rawRepresentation.base64EncodedString())","state":"\#(state)"}"#
+        func device(_ id: String, _ key: Curve25519.KeyAgreement.PrivateKey, _ state: String, computer: Bool? = false) -> String {
+            let flag = computer.map { #","computer":\#($0)"# } ?? ""
+            return #"{"id":"\#(id)","name":"\#(id)","publicKey":"\#(key.publicKey.rawRepresentation.base64EncodedString())","state":"\#(state)"\#(flag)}"#
         }
-        Backend.devices = #"{"devices":[\#(device("phone", phone, "enrolled")),\#(device("mac", other, "enrolled")),\#(device("new", other, "pending"))]}"#
+        Backend.devices = #"{"devices":[\#(device("phone", phone, "enrolled")),\#(device("mac", other, "enrolled")),\#(device("box", other, "enrolled", computer: true)),\#(device("new", other, "pending"))]}"#
         let store = VaultStore(token: "test", userId: userId)
         await store.load()
 
         func sentTo() -> [String] { ((Backend.put?["keys"] as? [[String: String]]) ?? []).compactMap { $0["deviceId"] }.sorted() }
 
-        try await store.save("github-token", value: "ghp_example", sharedWith: ["phone"], seen: nil)
-        #expect(sentTo() == ["phone"])
+        try await store.save("github-token", value: "ghp_example", sharedWith: nil, seen: nil)
+        #expect(sentTo() == ["mac", "phone"])
         #expect(Backend.put?["updatedAt"] is NSNull)
         let mine = try #require((Backend.put?["keys"] as? [[String: String]])?.first?["wrapped"])
         let itemKey = try VaultFormat.unwrap(mine, name: "github-token", with: phone)
@@ -67,6 +68,14 @@ enum VaultStoreTests {
         #expect(Backend.put?["updatedAt"] as? String == "2026-12-09T00:00:00.000Z")
         try await store.save("github-token", value: "ghp_new", sharedWith: ["mac"], seen: "x")
         #expect(sentTo() == ["mac"])
+
+        // A backend that does not say which devices are computers: a new item is refused, an edit is not.
+        Backend.devices = #"{"devices":[\#(device("phone", phone, "enrolled", computer: nil)),\#(device("box", other, "enrolled", computer: nil))]}"#
+        Backend.put = nil
+        await #expect(throws: VaultStore.Failure.self) { try await store.save("new-item", value: "x", sharedWith: nil, seen: nil) }
+        #expect(Backend.put == nil)
+        try await store.save("github-token", value: "x", sharedWith: ["phone"], seen: "x")
+        #expect(sentTo() == ["phone"])
 
         #expect(throws: VaultStore.Failure.self) { try store.checked("-bad") }
         print("Vault store passed")

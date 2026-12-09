@@ -105,14 +105,14 @@ struct VaultItemEditor: View {
     let name: String?
     @State var value: String
     let seen: String?
-    let sharedWith: [String]
+    let sharedWith: [String]?
 
     @Environment(\.dismiss) private var dismiss
     @State private var newName = ""
     @State private var busy = false
     @State private var error: String?
 
-    init(store: VaultStore, name: String?, value: String, seen: String?, sharedWith: [String]) {
+    init(store: VaultStore, name: String?, value: String, seen: String?, sharedWith: [String]?) {
         self.store = store
         self.name = name
         self.seen = seen
@@ -162,7 +162,7 @@ struct VaultItemEditor: View {
         busy = true
         defer { busy = false }
         do {
-            try await store.save(name ?? newName, value: value, sharedWith: name == nil ? [store.mine?.deviceId ?? ""] : sharedWith, seen: seen)
+            try await store.save(name ?? newName, value: value, sharedWith: sharedWith, seen: seen)
             dismiss()
         } catch {
             self.error = error.localizedDescription

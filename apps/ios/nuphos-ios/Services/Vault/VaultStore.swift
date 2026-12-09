@@ -121,9 +121,10 @@ final class VaultStore {
         return (String(decoding: try VaultFormat.open(item.ciphertext, name: name, with: itemKey), as: UTF8.self), item.updatedAt)
     }
 
-    /// Saves under a new item key wrapped for `sharedWith` (this device alone for a new item, the
-    /// item's current devices for an edit); `seen` is nil for a new item.
-    func save(_ name: String, value: String, sharedWith: [String], seen: String?) async throws {
+    /// Saves under a new item key. An edit passes the devices the item is already shared with and
+    /// keeps them; a new item (`sharedWith` nil) goes to every enrolled device that is not a computer
+    /// (#5088). `seen` is nil for a new item.
+    func save(_ name: String, value: String, sharedWith: [String]?, seen: String?) async throws {
         try checked(name)
         guard canOpenItems else { throw Failure(String(localized: "Approve this device from a device already in your Vault first.")) }
         let plain = Data(value.utf8)
@@ -131,7 +132,14 @@ final class VaultStore {
             throw Failure(String(localized: "A Vault item holds at most 64 KiB."))
         }
         let itemKey = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
-        let keys = try await VaultAPI.devices(token: token).filter { $0.state == .enrolled && sharedWith.contains($0.id) }.map {
+        let devices = try await VaultAPI.devices(token: token)
+        // Without the field a computer cannot be told from a phone: share with no one rather than guess.
+        guard sharedWith != nil || devices.contains(where: { $0.computer != nil }) else {
+            throw Failure(String(localized: "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates."))
+        }
+        let keys = try devices.filter {
+            $0.state == .enrolled && (sharedWith?.contains($0.id) ?? ($0.computer != true))
+        }.map {
             VaultAPI.Key(deviceId: $0.id, wrapped: try VaultFormat.wrap(itemKey, name: name, to: Data(base64Encoded: $0.publicKey) ?? Data()))
         }
         try await VaultAPI.put(token: token, name: name, ciphertext: VaultFormat.seal(plain, name: name, with: itemKey), keys: keys, seen: seen)

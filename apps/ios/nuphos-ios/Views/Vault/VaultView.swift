@@ -48,7 +48,7 @@ struct VaultView: View {
         }
         .task { await store.load() }
         .refreshable { await store.load() }
-        .sheet(isPresented: $adding) { VaultItemEditor(store: store, name: nil, value: "", seen: nil, sharedWith: []) }
+        .sheet(isPresented: $adding) { VaultItemEditor(store: store, name: nil, value: "", seen: nil, sharedWith: nil) }
         .alert(approveTitle, isPresented: shown($approving), presenting: approving) { device in
             Button("Approve") { run { try await store.approve(device, confirmed: store.fingerprint(of: device)) } }
             Button("Cancel", role: .cancel) {}
