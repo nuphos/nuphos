@@ -213,10 +213,13 @@ async function guardIsAbandoned(
 /** Drop a guard whose owner is provably gone, so the next message in the thread
  *  opens a turn instead of being told the session is busy. Compare-and-delete on
  *  streamId: a newer run's hash must never be swept by a stale reader. */
-async function sweepAbandonedGuard(
+export async function sweepAbandonedGuard(
   userId: string,
   sessionId: string,
   streamId: string,
+  // A guard is normally swept once its TTL has decayed past the grace. A resume that has just
+  // proven the run was never registered passes the full TTL, so the sweep needs no waiting.
+  maxTtlMs = ACTIVE_RUN_TTL_SEC * 1_000 - ABANDONED_GUARD_GRACE_MS,
 ): Promise<boolean> {
   const aKey = activeRunKey(userId, sessionId)
 
@@ -246,7 +249,7 @@ async function sweepAbandonedGuard(
         RUNTIME_HANDOFFS_KEY,
         ACTIVE_RUNS_KEY,
         streamId,
-        ACTIVE_RUN_TTL_SEC * 1_000 - ABANDONED_GUARD_GRACE_MS,
+        maxTtlMs,
         userId,
         sessionId,
         Date.now(),
