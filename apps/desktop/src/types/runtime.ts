@@ -30,7 +30,7 @@ export const AGENT_PROVIDER: Record<
   pi: { label: 'Pi', account: 'a model provider', preview: true },
   cursor: { label: 'Cursor', account: 'Cursor', preview: true },
   codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
-  custom: { label: 'Custom agent', account: 'its own tools', preview: true },
+  custom: { label: 'Custom runtime', account: 'its own tools', preview: true },
 }
 
 /**
