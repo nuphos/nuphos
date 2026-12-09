@@ -67,3 +67,12 @@ bash apps/ios/runtime/scripts/test-macos.sh                   # host tests of th
 - `nuphos-runtime.xcconfig`: links the runtime into the app target only.
 
 After editing `src/`, rerun `scripts/build-rust.sh` and `scripts/package.sh`.
+
+`scripts/build-app.sh` builds the app with the runtime linked in, copies the shell into the
+app bundle and signs it again. The app's project is not changed, so a normal build stays
+without the runtime:
+
+```sh
+bash apps/ios/runtime/scripts/build-app.sh simulator
+bash apps/ios/runtime/scripts/build-app.sh device DEVELOPMENT_TEAM=<team id>
+```
