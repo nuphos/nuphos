@@ -142,14 +142,20 @@ fn session_cfg(params: &Value, previous: Option<&SessionCfg>) -> SessionCfg {
     cfg
 }
 
-/// The model a session runs: its choice while the account still lists it, else the list's
-/// default. Signing in can shrink the list (a ChatGPT account rejects API-only models), and
-/// the picker already shows the default then, so turns must not send the stale choice.
+/// The model a session sends: its choice while the account still lists it, else none, so Codex
+/// runs its own default the way the desktop adapter skips a value the agent no longer offers.
+/// Signing in can shrink the list (a ChatGPT account rejects API-only models).
 fn pick_model(chosen: Option<&str>, models: &[Value]) -> Option<String> {
-    if models.is_empty() || chosen.is_some_and(|c| models.iter().any(|m| m["id"].as_str() == Some(c))) {
-        return chosen.map(str::to_string);
-    }
-    models.iter().find(|m| m["isDefault"] == true).or(models.first()).and_then(|m| m["id"].as_str().map(str::to_string))
+    chosen.filter(|c| models.is_empty() || models.iter().any(|m| m["id"].as_str() == Some(*c))).map(str::to_string)
+}
+
+/// The model the picker shows: the one sent, or the list's default that Codex runs when none is.
+fn shown_model(chosen: Option<&str>, models: &[Value]) -> String {
+    pick_model(chosen, models)
+        .or_else(|| {
+            models.iter().find(|m| m["isDefault"] == true).or(models.first()).and_then(|m| m["id"].as_str().map(str::to_string))
+        })
+        .unwrap_or_default()
 }
 
 /// The session's model controls in ACP `configOptions` form, from Codex's `model/list`.
@@ -158,7 +164,7 @@ fn config_options(cfg: &SessionCfg) -> Value {
     if models.is_empty() {
         return json!([]);
     }
-    let current = pick_model(cfg.model.as_deref(), &models).unwrap_or_default();
+    let current = shown_model(cfg.model.as_deref(), &models);
     let choices: Vec<Value> = models
         .iter()
         .map(|m| {
@@ -325,7 +331,7 @@ impl Agent {
             "session/new" => {
                 let sid = format!("sess_{}", uuid::Uuid::new_v4());
                 let cfg = session_cfg(params, None);
-                crate::ensure_models().await;
+                crate::reload_models().await;
                 let options = config_options(&cfg);
                 self.sessions.lock().unwrap().insert(sid.clone(), Session { cfg, ..Default::default() });
                 emit(json!({"acp": {"sessionNew": sid}}));
@@ -650,15 +656,18 @@ impl Agent {
 
 #[cfg(test)]
 mod tests {
-    use super::pick_model;
+    use super::{pick_model, shown_model};
     use serde_json::json;
 
     #[test]
     fn drops_a_model_the_account_no_longer_lists() {
         let models = vec![json!({"id": "a"}), json!({"id": "b", "isDefault": true})];
         assert_eq!(pick_model(Some("a"), &models).as_deref(), Some("a"));
-        assert_eq!(pick_model(Some("gone"), &models).as_deref(), Some("b"));
-        assert_eq!(pick_model(None, &models).as_deref(), Some("b"));
+        assert_eq!(pick_model(Some("gone"), &models), None);
+        assert_eq!(pick_model(None, &models), None);
         assert_eq!(pick_model(Some("gone"), &[]).as_deref(), Some("gone"));
+        assert_eq!(shown_model(Some("a"), &models), "a");
+        assert_eq!(shown_model(Some("gone"), &models), "b");
+        assert_eq!(shown_model(None, &models), "b");
     }
 }
