@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, afterEach, before, mock, test } from 'node:test'
 
+import { decideErrorToast } from '../../src/api/errors.ts'
+
 import type { IpcMainInvokeEvent } from 'electron'
 
 let previewTeamImport: typeof import('./team-import.ts').previewTeamImport
@@ -72,6 +74,30 @@ test('a picked team ZIP over 100 MB is refused, and one of exactly 100 MB is sen
   await assert.rejects(() => previewTeamImport(event), /Team ZIP exceeds 100 MB/u)
   await truncate(picked, 100_000_000)
   await assert.rejects(() => previewTeamImport(event), /sent/u)
+})
+
+test('a picked team ZIP over 100 MB reports an error the toast shows', async () => {
+  await writeFile(picked, '')
+  await truncate(picked, 100_000_001)
+  const error = await previewTeamImport(event).catch((e: unknown) => e)
+
+  assert.deepEqual(decideErrorToast(error), {
+    action: 'show',
+    description: 'Team ZIP exceeds 100 MB',
+  })
+})
+
+test('a team ZIP upload that times out reports an error the toast shows', async () => {
+  await writeFile(picked, 'zip')
+  mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError')),
+  )
+  const error = await previewTeamImport(event).catch((e: unknown) => e)
+
+  assert.deepEqual(decideErrorToast(error), {
+    action: 'show',
+    description: 'The upload timed out after 2 minutes',
+  })
 })
 
 test('an exported team ZIP over 100 MB is not saved, and one of exactly 100 MB is', async () => {
