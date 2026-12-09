@@ -58,11 +58,6 @@ useModels({
 
         return Promise.resolve({})
       },
-      deleteOne: (filter: Record<string, unknown>) => {
-        rows = rows.filter((row) => !matches(row, filter))
-
-        return Promise.resolve({})
-      },
     }) as never,
 })
 const fakeSeal = (plaintext: string) => ({ plaintext }) as unknown as EncryptedSecret
@@ -132,21 +127,14 @@ describe('personalGithubToken', () => {
     expect(rows[0]?.encryptedRefreshToken).toEqual(sealed('ghr_new'))
   })
 
-  test('drops a grant the provider refuses so the team token takes over', async () => {
-    rows = [credential({ userId: 'user-4', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
-    refreshResult = () => Promise.reject(new GithubApiError(400, 'bad_refresh_token'))
-
-    expect(await personalGithubToken('user-4', 7)).toBeNull()
-    expect(rows).toHaveLength(0)
-  })
-
-  test('keeps the grant through a network or server error', async () => {
+  test('keeps the grant when a refresh fails, even if the provider refuses it', async () => {
     rows = [credential({ userId: 'user-5', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
 
     for (const error of [
       new Error('fetch failed'),
       new GithubApiError(503, 'unavailable'),
       new GithubApiError(429, 'rate limited'),
+      new GithubApiError(400, 'bad_refresh_token'),
     ]) {
       refreshResult = () => Promise.reject(error)
       expect(await personalGithubToken('user-5', 7)).toBeNull()
@@ -239,12 +227,12 @@ describe('personalGoogleToken', () => {
     expect(rows[0]?.encryptedRefreshToken).toEqual(sealed('ghr_refresh'))
   })
 
-  test('drops the grant when Google answers invalid_grant', async () => {
+  test('keeps the grant when Google answers invalid_grant', async () => {
     rows = [expired('g-1')]
     answer = () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))
 
     expect(await personalGoogleToken('g-1', 'gmail', TEAM)).toBeNull()
-    expect(rows).toHaveLength(0)
+    expect(rows).toHaveLength(1)
   })
 
   test('keeps the grant through a network error, a 5xx, a rate limit and a missing client', async () => {
