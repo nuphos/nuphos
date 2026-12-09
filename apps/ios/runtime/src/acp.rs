@@ -142,18 +142,23 @@ fn session_cfg(params: &Value, previous: Option<&SessionCfg>) -> SessionCfg {
     cfg
 }
 
+/// The model a session runs: its choice while the account still lists it, else the list's
+/// default. Signing in can shrink the list (a ChatGPT account rejects API-only models), and
+/// the picker already shows the default then, so turns must not send the stale choice.
+fn pick_model(chosen: Option<&str>, models: &[Value]) -> Option<String> {
+    if models.is_empty() || chosen.is_some_and(|c| models.iter().any(|m| m["id"].as_str() == Some(c))) {
+        return chosen.map(str::to_string);
+    }
+    models.iter().find(|m| m["isDefault"] == true).or(models.first()).and_then(|m| m["id"].as_str().map(str::to_string))
+}
+
 /// The session's model controls in ACP `configOptions` form, from Codex's `model/list`.
 fn config_options(cfg: &SessionCfg) -> Value {
     let models = crate::models();
     if models.is_empty() {
         return json!([]);
     }
-    let current = cfg
-        .model
-        .clone()
-        .filter(|m| models.iter().any(|x| x["id"].as_str() == Some(m.as_str())))
-        .or_else(crate::default_model)
-        .unwrap_or_default();
+    let current = pick_model(cfg.model.as_deref(), &models).unwrap_or_default();
     let choices: Vec<Value> = models
         .iter()
         .map(|m| {
@@ -441,7 +446,7 @@ impl Agent {
             "config": {"mcp_servers": mcp_config(&cfg.mcp_servers)},
             "developerInstructions": cfg.developer_instructions,
         });
-        if let Some(model) = &cfg.model {
+        if let Some(model) = pick_model(cfg.model.as_deref(), &crate::models()) {
             params["model"] = json!(model);
         }
         let thread_id = match (thread, resume) {
@@ -525,7 +530,7 @@ impl Agent {
         {
             let sessions = self.sessions.lock().unwrap();
             if let Some(cfg) = sessions.get(sid).map(|s| &s.cfg) {
-                if let Some(model) = &cfg.model {
+                if let Some(model) = pick_model(cfg.model.as_deref(), &crate::models()) {
                     turn["model"] = json!(model);
                 }
                 if let Some(effort) = &cfg.effort {
@@ -640,5 +645,20 @@ impl Agent {
         };
         close_tool_calls(out, sid, &mut open);
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pick_model;
+    use serde_json::json;
+
+    #[test]
+    fn drops_a_model_the_account_no_longer_lists() {
+        let models = vec![json!({"id": "a"}), json!({"id": "b", "isDefault": true})];
+        assert_eq!(pick_model(Some("a"), &models).as_deref(), Some("a"));
+        assert_eq!(pick_model(Some("gone"), &models).as_deref(), Some("b"));
+        assert_eq!(pick_model(None, &models).as_deref(), Some("b"));
+        assert_eq!(pick_model(Some("gone"), &[]).as_deref(), Some("gone"));
     }
 }
