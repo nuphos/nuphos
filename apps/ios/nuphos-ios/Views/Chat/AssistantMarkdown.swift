@@ -7,6 +7,12 @@ import SwiftUI
 import UIKit
 #endif
 
+extension EnvironmentValues {
+    /// Set where a message's text can take a reaction: its selection menu offers
+    /// Add reaction, which calls this. Nil where it cannot.
+    @Entry var addReaction: (() -> Void)?
+}
+
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
 /// `MarkdownTextView` directly (its SwiftUI `MarkdownView` wires no link
@@ -188,7 +194,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     let onLink: ((URL) -> Void)?
 
     func makeUIView(context: Context) -> MarkdownTextView {
-        let view = MarkdownTextView()
+        let view = ReactionMenuMarkdownTextView()
         view.theme = theme
         view.setContentHuggingPriority(.required, for: .vertical)
         view.setContentCompressionResistancePriority(.required, for: .vertical)
@@ -209,6 +215,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.onLink = onLink
         context.coordinator.plain = plain
         context.coordinator.keepsLineBreaks = keepsLineBreaks
+        (view as? ReactionMenuMarkdownTextView)?.addReaction = context.environment.addReaction
         view.textLabelView.isSelectable = selectable
         context.coordinator.setTextThrottled(text, theme: theme, on: view)
         context.coordinator.selectText(request: selectionRequest, in: view)
@@ -355,6 +362,24 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             }
             return result
         }
+    }
+}
+
+/// Offers Add reaction first in the selection menu where the message can take
+/// one, as a channel post's menu offers it.
+private final class ReactionMenuMarkdownTextView: MarkdownTextView {
+    var addReaction: (() -> Void)?
+
+    override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
+                                suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard addReaction != nil else {
+            return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
+        }
+        let add = UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
+            textLabelView?.selectionRange = nil
+            self?.addReaction?()
+        }
+        return UIMenu(children: [add] + suggestedActions)
     }
 }
 #else
