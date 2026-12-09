@@ -21,12 +21,14 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +48,8 @@ import org.junit.runner.RunWith
 
 /**
  * The Inbox list and its empty pages, laid out with iOS `InboxPage.swift`'s numbers: one card per Bot or
- * Task, one line per question, the header's face and name, and `PageEmptyState` / `SetupEmptyState`.
+ * Task, one line per question, the header's face and name, the Snoozed section's inset, and `PageEmptyState` /
+ * `SetupEmptyState`.
  * Synthetic questions only; no account, network or preference. `-e darkTheme true` runs the dark theme.
  */
 @RunWith(AndroidJUnit4::class)
@@ -173,6 +176,19 @@ class InboxListParityFixtureDeviceTest {
         // Picking a row still opens its question.
         compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+    }
+
+    @Test fun theSnoozedSectionKeepsItsInset() {
+        val later = java.time.Instant.now().plus(java.time.Duration.ofDays(1)).toString()
+        show(asked + AgentConversation(sessionId = "task-2", title = "Tag the release", isOwner = true, agentRuntime = "codex",
+            inputRequests = listOf(question("q-later", "Tag the release now?", "2026-11-17T09:10:00Z").copy(snoozedUntil = later))))
+        val page = compose.onNodeWithTag("inbox").bounds()
+        compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("inbox-snoozed"))
+        val snoozed = compose.onNodeWithTag("inbox-snoozed").bounds()
+        assertEquals("16 from the leading edge", px(16.dp), snoozed.left - page.left, 1f)
+        assertEquals("16 from the trailing edge", px(16.dp), page.right - snoozed.right, 1f)
+        compose.onNodeWithText("Tag the release now?").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-unsnooze").assertIsDisplayed()
     }
 
     @Test fun anEmptyInboxIsThePageEmptyState() {

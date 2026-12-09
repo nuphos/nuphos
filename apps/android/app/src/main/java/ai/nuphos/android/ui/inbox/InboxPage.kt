@@ -177,9 +177,9 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         }
                     }
                     if (inbox.snoozed.isNotEmpty()) item(key = "snoozed") {
-                        Snoozed(inbox.snoozed.asReversed(), inbox.failures, onUnsnooze = {
-                            if (allowed()) inbox.snooze(it, null, scope)
-                        })
+                        // The Snoozed section keeps the list's old 16 dp inset; the groups above carry their own.
+                        Snoozed(inbox.snoozed.asReversed(), inbox.failures, Modifier.padding(horizontal = InboxMetrics.margin),
+                            onUnsnooze = { if (allowed()) inbox.snooze(it, null, scope) })
                     }
                 }
             }
@@ -284,8 +284,13 @@ fun InboxNoTeam(onSetup: () -> Unit) {
 
 /** The questions snoozed out of the Inbox, below its list: each with when it comes back, and Unsnooze, and why it failed. */
 @Composable
-private fun Snoozed(questions: List<BotQuestion>, failures: Map<String, String>, onUnsnooze: (BotQuestion) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("inbox-snoozed")) {
+private fun Snoozed(
+    questions: List<BotQuestion>,
+    failures: Map<String, String>,
+    modifier: Modifier = Modifier,
+    onUnsnooze: (BotQuestion) -> Unit,
+) {
+    Column(modifier.fillMaxWidth().padding(top = 8.dp).testTag("inbox-snoozed")) {
         Text(stringResource(R.string.shell_inbox_snoozed), style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         questions.forEach { question ->
