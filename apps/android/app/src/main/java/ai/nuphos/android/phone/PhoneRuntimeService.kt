@@ -82,15 +82,18 @@ class PhoneRuntimeService : Service() {
 
         private var commands: PhoneRuntimeServiceCommands? = null
 
-        /** Shows the notification while the runtime runs and removes it once it stops; safe to call repeatedly. */
-        fun runtimeStateChanged(context: Context, running: Boolean) {
+        /**
+         * Shows the notification while the runtime runs and removes it once it stops; safe to call repeatedly.
+         * False when the runtime runs but Android refused to start the service, so it has no notification.
+         */
+        fun runtimeStateChanged(context: Context, running: Boolean): Boolean {
             val app = context.applicationContext
             val current = commands ?: PhoneRuntimeServiceCommands(
                 object : PhoneRuntimeServiceLauncher {
                     override fun startForeground(stop: Boolean): Boolean {
                         val intent = Intent(app, PhoneRuntimeService::class.java)
                         if (stop) intent.setAction(PhoneRuntimeServiceCommands.ACTION_STOP_SERVICE)
-                        // Android refuses it from some background states; the next state change retries.
+                        // Android refuses it from background states; the caller stops a runtime left without it.
                         return runCatching { app.startForegroundService(intent) }.isSuccess
                     }
 
@@ -99,7 +102,7 @@ class PhoneRuntimeService : Service() {
                     }
                 },
             ).also { commands = it }
-            current.runtimeStateChanged(running)
+            return current.runtimeStateChanged(running)
         }
     }
 }

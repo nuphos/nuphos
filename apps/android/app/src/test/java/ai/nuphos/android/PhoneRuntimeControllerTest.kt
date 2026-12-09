@@ -377,4 +377,45 @@ class PhoneRuntimeControllerTest {
         assertEquals(1, h.host.launched.size)
         assertEquals(PhoneRuntimeState.Stopped(StopReason.User), h.state)
     }
+
+    @Test
+    fun withBackgroundModeAProcessStartedInTheBackgroundDoesNotStartTheRuntime() = runTest {
+        // The user enabled it earlier; a widget update or a push now brings the process up with no activity.
+        val h = harness(alice, visible = false, background = true)
+        h.store.enabledFor = alice.key
+        h.controller.networkAvailable()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Off), h.state)
+
+        // Opening Nuphos starts it as usual.
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+    }
+
+    @Test
+    fun aRefusedForegroundServiceStopsTheRuntimeAndOpeningNuphosStartsItAgain() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.controller.foregroundServiceRefused()
+        runCurrent()
+        assertTrue(h.last.stopped)
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Background), h.state)
+        assertEquals(alice.key, h.store.enabledFor)
+
+        // Nothing restarts it from the background.
+        h.controller.foregroundChanged(false)
+        h.controller.networkAvailable()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+    }
 }
