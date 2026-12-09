@@ -46,6 +46,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val CLIPBOARD_SECONDS = 45L
+private const val CLIP_LABEL = "nuphos-vault"
 
 /** A value shown on screen, with the `updatedAt` it was read at. */
 private data class Revealed(val name: String, val value: String, val seen: String)
@@ -67,7 +68,7 @@ private sealed interface Ask {
  * app stops. The page is excluded from screenshots and the recents thumbnail.
  */
 @Composable
-fun VaultPage(onDismiss: () -> Unit) {
+fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(it) }) {
     val auth = LocalAuthSession.current
     val token = auth.token ?: return
     val user = auth.user ?: return
@@ -75,7 +76,7 @@ fun VaultPage(onDismiss: () -> Unit) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val keys = remember(user.id) { VaultKeys(context, user.id) }
-    val api = remember(token) { VaultApi(token) }
+    val api = remember(token) { newApi(token) }
     var snapshot by remember(token) { mutableStateOf<Snapshot?>(null) }
     var me by remember(token) { mutableStateOf(keys.device()) }
     var failed by remember(token) { mutableStateOf(false) }
@@ -189,7 +190,7 @@ fun VaultPage(onDismiss: () -> Unit) {
     ask?.let { pending ->
         val (title, body, confirm) = when (pending) {
             is Ask.Approve -> Triple(stringResource(R.string.vault_approve_title, pending.device.name),
-                stringResource(R.string.vault_approve_body, fingerprintOf(pending.device)), stringResource(R.string.vault_approve))
+                stringResource(R.string.vault_approve_body, fingerprintOf(pending.device.publicKey)), stringResource(R.string.vault_approve))
             is Ask.Remove -> Triple(stringResource(R.string.vault_remove_title, pending.device.name),
                 stringResource(R.string.vault_remove_body), stringResource(R.string.vault_remove))
             is Ask.Delete -> Triple(stringResource(R.string.vault_delete_title, pending.name),
@@ -234,7 +235,7 @@ fun VaultPage(onDismiss: () -> Unit) {
                 run {
                     // A new item is for this phone alone, as on Desktop; an edit keeps who already had it.
                     val existing = snapshot?.items?.firstOrNull { it.name == current.name }?.deviceIds.orEmpty()
-                    val targets = api.devices().filter { it.enrolled && (if (current.seen == null) it.id == me?.deviceId else it.id in existing) }
+                    val targets = vaultTargets(api.devices(), me?.deviceId, current.seen == null, existing)
                     val (ciphertext, wrapped) = VaultCrypto.sealFor(
                         current.name, current.value.encodeToByteArray(), targets.associate { it.id to VaultCrypto.fromB64(it.publicKey) })
                     api.put(current.name, ciphertext, wrapped.map { VaultKey(it.key, it.value) }, current.seen)
@@ -256,16 +257,20 @@ private fun SecureWindow() {
     }
 }
 
-private fun fingerprintOf(device: VaultDevice) = VaultCrypto.fingerprint(VaultCrypto.fromB64(device.publicKey))
+/** The enrolled devices an item is wrapped for: this phone alone when it is new, else who already had it. */
+internal fun vaultTargets(devices: List<VaultDevice>, meId: String?, isNew: Boolean, existing: List<String>) =
+    devices.filter { it.enrolled && (if (isNew) it.id == meId else it.id in existing) }
+
+private fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
 
 private fun copySensitive(context: Context, value: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
-    val clip = ClipData.newPlainText("", value)
+    val clip = ClipData.newPlainText(CLIP_LABEL, value)
     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     clipboard.setPrimaryClip(clip)
     Handler(Looper.getMainLooper()).postDelayed({
-        // Only this copy: leave anything the person copied since.
-        if (clipboard.primaryClip?.getItemAt(0)?.text?.toString() == value) clipboard.clearPrimaryClip()
+        // Only this copy (the description is readable in the background, the text is not): leave anything copied since.
+        if (clipboard.primaryClipDescription?.label == CLIP_LABEL) clipboard.clearPrimaryClip()
     }, CLIPBOARD_SECONDS * 1000)
 }
 
@@ -314,7 +319,7 @@ private fun VaultContent(
                     Card {
                         snapshot.devices.forEachIndexed { index, device ->
                             if (index > 0) HorizontalDivider()
-                            DeviceRow(device, mine = device.id == me?.deviceId, canApprove = mine?.enrolled == true, enabled = !busy,
+                            DeviceRow(device, publicKey = if (device.id == me?.deviceId) me.publicKey else device.publicKey, mine = device.id == me?.deviceId, canApprove = mine?.enrolled == true, enabled = !busy,
                                 onApprove = { onApprove(device) }, onRemove = { onRemove(device) })
                         }
                     }
@@ -353,14 +358,14 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun DeviceRow(device: VaultDevice, mine: Boolean, canApprove: Boolean, enabled: Boolean, onApprove: () -> Unit, onRemove: () -> Unit) {
+private fun DeviceRow(device: VaultDevice, publicKey: String, mine: Boolean, canApprove: Boolean, enabled: Boolean, onApprove: () -> Unit, onRemove: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 if (mine) stringResource(R.string.vault_this_device, device.name) else device.name,
                 style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(fingerprintOf(device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(fingerprintOf(publicKey), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!device.enrolled) Text(stringResource(R.string.vault_waiting), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         if (!device.enrolled && canApprove && !mine) TextButton(onClick = onApprove, enabled = enabled) { Text(stringResource(R.string.vault_approve)) }
