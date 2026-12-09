@@ -12,7 +12,25 @@ nonisolated enum VaultDeviceKey {
         let publicKey: Data
     }
 
-    enum Failure: Error { case unhandled(OSStatus) }
+    enum Failure: LocalizedError {
+        case cancelled, noPasscode, unhandled(OSStatus)
+
+        var errorDescription: String? {
+            switch self {
+            case .cancelled: nil
+            case .noPasscode: String(localized: "Set a passcode on this iPhone to keep Vault keys on it.")
+            case .unhandled: String(localized: "The Vault key could not be used.")
+            }
+        }
+
+        init(_ status: OSStatus) {
+            switch status {
+            case errSecUserCanceled: self = .cancelled
+            case errSecNotAvailable, errSecParam: self = .noPasscode
+            default: self = .unhandled(status)
+            }
+        }
+    }
 
     private static let service = "ai.nuphos.ios.vault"
 
@@ -40,7 +58,7 @@ nonisolated enum VaultDeviceKey {
             kSecValueData as String: key.rawRepresentation,
             kSecAttrAccessControl as String: access,
         ]) { $1 } as CFDictionary, nil)
-        guard add == errSecSuccess else { throw Failure.unhandled(add) }
+        guard add == errSecSuccess else { throw Failure(add) }
         let meta = Meta(deviceId: deviceId, publicKey: key.publicKey.rawRepresentation)
         try Keychain.write(String(decoding: JSONEncoder().encode(meta), as: UTF8.self), for: metaKey(userId))
     }
@@ -54,7 +72,7 @@ nonisolated enum VaultDeviceKey {
             kSecReturnData as String: true,
             kSecUseAuthenticationContext as String: context,
         ]) { $1 } as CFDictionary, &item)
-        guard status == errSecSuccess, let data = item as? Data else { throw Failure.unhandled(status) }
+        guard status == errSecSuccess, let data = item as? Data else { throw Failure(status) }
         return try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data)
     }
 

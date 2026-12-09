@@ -121,8 +121,9 @@ final class VaultStore {
         return (String(decoding: try VaultFormat.open(item.ciphertext, name: name, with: itemKey), as: UTF8.self), item.updatedAt)
     }
 
-    /// Saves under a new item key, wrapped for every enrolled device; `seen` is nil for a new item.
-    func save(_ name: String, value: String, seen: String?) async throws {
+    /// Saves under a new item key wrapped for `sharedWith` (this device alone for a new item, the
+    /// item's current devices for an edit); `seen` is nil for a new item.
+    func save(_ name: String, value: String, sharedWith: [String], seen: String?) async throws {
         try checked(name)
         guard canOpenItems else { throw Failure(String(localized: "Approve this device from a device already in your Vault first.")) }
         let plain = Data(value.utf8)
@@ -130,7 +131,7 @@ final class VaultStore {
             throw Failure(String(localized: "A Vault item holds at most 64 KiB."))
         }
         let itemKey = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
-        let keys = try await VaultAPI.devices(token: token).filter { $0.state == .enrolled }.map {
+        let keys = try await VaultAPI.devices(token: token).filter { $0.state == .enrolled && sharedWith.contains($0.id) }.map {
             VaultAPI.Key(deviceId: $0.id, wrapped: try VaultFormat.wrap(itemKey, name: name, to: Data(base64Encoded: $0.publicKey) ?? Data()))
         }
         try await VaultAPI.put(token: token, name: name, ciphertext: VaultFormat.seal(plain, name: name, with: itemKey), keys: keys, seen: seen)

@@ -48,7 +48,7 @@ struct VaultView: View {
         }
         .task { await store.load() }
         .refreshable { await store.load() }
-        .sheet(isPresented: $adding) { VaultItemEditor(store: store, name: nil, value: "", seen: nil) }
+        .sheet(isPresented: $adding) { VaultItemEditor(store: store, name: nil, value: "", seen: nil, sharedWith: []) }
         .alert(approveTitle, isPresented: shown($approving), presenting: approving) { device in
             Button("Approve") { run { try await store.approve(device, confirmed: store.fingerprint(of: device)) } }
             Button("Cancel", role: .cancel) {}
@@ -116,7 +116,7 @@ struct VaultView: View {
             }
             ForEach(store.items) { item in
                 NavigationLink {
-                    VaultItemView(store: store, item: item)
+                    VaultItemView(store: store, name: item.name)
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
@@ -150,7 +150,7 @@ struct VaultView: View {
         actionError = nil
         Task {
             defer { busy = false }
-            do { try await work() } catch { actionError = error.localizedDescription }
+            do { try await work() } catch VaultDeviceKey.Failure.cancelled {} catch { actionError = error.localizedDescription }
         }
     }
 }

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// this view's state and goes with it when the app leaves the foreground.
 struct VaultItemView: View {
     let store: VaultStore
-    let item: VaultAPI.Summary
+    let name: String
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -14,6 +14,10 @@ struct VaultItemView: View {
     @State private var editing = false
     @State private var deleting = false
     @State private var error: String?
+    @State private var actionError: String?
+
+    /// The list's latest entry: an edit changes who it is shared with only on the server.
+    private var item: VaultAPI.Summary? { store.items.first { $0.name == name } }
 
     var body: some View {
         List {
@@ -25,7 +29,7 @@ struct VaultItemView: View {
                     Button(revealed ? "Hide" : "Reveal") { revealed.toggle() }
                     Button("Copy") { copy(read.value) }
                 } else if let error {
-                    Text(error).foregroundStyle(.red)
+                    if !error.isEmpty { Text(error).foregroundStyle(.red) }
                     Button("Try again") { Task { await open() } }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -35,17 +39,19 @@ struct VaultItemView: View {
             }
             .listRowBackground(Theme.surface)
             Section("Shared with") {
-                Text(store.deviceNames(item.deviceIds)).foregroundStyle(Theme.body)
+                Text(store.deviceNames(item?.deviceIds ?? [])).foregroundStyle(Theme.body)
             }
             .listRowBackground(Theme.surface)
             Section {
                 Button("Delete item", role: .destructive) { deleting = true }
+            } footer: {
+                if let actionError { Text(actionError).foregroundStyle(.red) }
             }
             .listRowBackground(Theme.surface)
         }
         .scrollContentBackground(.hidden)
         .background(Theme.canvas)
-        .navigationTitle(item.name)
+        .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if read != nil {
@@ -54,15 +60,18 @@ struct VaultItemView: View {
         }
         .task { await open() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { read = nil; revealed = false; if !editing { dismiss() } }
+            // Face ID makes the scene inactive while it asks, so only the background closes the item.
+            if phase == .background { read = nil; revealed = false; if !editing { dismiss() } }
         }
-        .sheet(isPresented: $editing) {
-            VaultItemEditor(store: store, name: item.name, value: read?.value ?? "", seen: read?.seen)
+        .sheet(isPresented: $editing, onDismiss: reopen) {
+            VaultItemEditor(
+                store: store, name: name, value: read?.value ?? "", seen: read?.seen, sharedWith: item?.deviceIds ?? []
+            )
         }
         .confirmationDialog("Delete this item?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 Task {
-                    do { try await store.delete(item.name); dismiss() } catch { self.error = error.localizedDescription }
+                    do { try await store.delete(name); dismiss() } catch { actionError = error.localizedDescription }
                 }
             }
             Button("Cancel", role: .cancel) {}
@@ -70,9 +79,16 @@ struct VaultItemView: View {
         .vaultPrivacyCover()
     }
 
+    /// The editor saved a new value and `updatedAt`: read them again rather than show the old ones.
+    private func reopen() {
+        read = nil
+        revealed = false
+        Task { await open() }
+    }
+
     private func open() async {
         error = nil
-        do { read = try await store.read(item.name) } catch { self.error = error.localizedDescription }
+        do { read = try await store.read(name) } catch VaultDeviceKey.Failure.cancelled { error = "" } catch { self.error = error.localizedDescription }
     }
 
     private func copy(_ value: String) {
@@ -89,16 +105,18 @@ struct VaultItemEditor: View {
     let name: String?
     @State var value: String
     let seen: String?
+    let sharedWith: [String]
 
     @Environment(\.dismiss) private var dismiss
     @State private var newName = ""
     @State private var busy = false
     @State private var error: String?
 
-    init(store: VaultStore, name: String?, value: String, seen: String?) {
+    init(store: VaultStore, name: String?, value: String, seen: String?, sharedWith: [String]) {
         self.store = store
         self.name = name
         self.seen = seen
+        self.sharedWith = sharedWith
         _value = State(initialValue: value)
     }
 
@@ -107,7 +125,7 @@ struct VaultItemEditor: View {
             Form {
                 if name == nil {
                     Section("Name") {
-                        TextField("github-token", text: $newName)
+                        TextField(text: $newName) { Text(verbatim: "github-token") }
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     }
@@ -144,7 +162,7 @@ struct VaultItemEditor: View {
         busy = true
         defer { busy = false }
         do {
-            try await store.save(name ?? newName, value: value, seen: seen)
+            try await store.save(name ?? newName, value: value, sharedWith: name == nil ? [store.mine?.deviceId ?? ""] : sharedWith, seen: seen)
             dismiss()
         } catch {
             self.error = error.localizedDescription
