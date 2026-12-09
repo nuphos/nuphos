@@ -48,6 +48,66 @@
           }
         }
       }
+    },
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Legal text",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nuphos asks for Face ID or your passcode before it opens a Vault item."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos pide Face ID o tu código antes de abrir un elemento de la bóveda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos demande Face ID ou votre code avant d’ouvrir un élément du coffre-fort."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos meminta Face ID atau kode sandi Anda sebelum membuka item Vault."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault の項目を開く前に、Nuphos は Face ID またはパスコードを求めます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos는 Vault 항목을 열기 전에 Face ID 또는 암호를 요청합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos จะขอ Face ID หรือรหัสผ่านก่อนเปิดรายการใน Vault"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开保险库项目前，Nuphos 会要求使用 Face ID 或你的密码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟保險庫項目前，Nuphos 會要求使用 Face ID 或你的密碼。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
