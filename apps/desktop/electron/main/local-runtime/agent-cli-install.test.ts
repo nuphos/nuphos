@@ -8,6 +8,9 @@ import { promisify } from 'node:util'
 
 import { installAgentCli, installCommand } from './agent-cli-install.ts'
 
+const GIVES_UP =
+  'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl'
+
 test(
   'Pi installs with npm, the way its docs give it',
   { skip: process.platform === 'win32' },
@@ -53,14 +56,14 @@ test(
   () => {
     assert.deepEqual(installCommand('grok', { PATH: '' }), {
       file: '/bin/bash',
-      args: ['-c', 'curl -fsSL https://x.ai/cli/install.sh | bash'],
+      args: ['-c', `${GIVES_UP}; curl -fsSL https://x.ai/cli/install.sh | bash`],
     })
     // Its setup asks for a provider in a terminal, which an install from Nuphos has none of.
     assert.deepEqual(installCommand('hermes', { PATH: '' }), {
       file: '/bin/bash',
       args: [
         '-c',
-        'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
+        `${GIVES_UP}; curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive`,
       ],
     })
   },
@@ -72,45 +75,43 @@ test(
   () => {
     assert.deepEqual(installCommand('antigravity', { PATH: '' }), {
       file: '/bin/bash',
-      args: [
-        '-c',
-        'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl; curl -fsSL https://antigravity.google/cli/install.sh | bash',
-      ],
+      args: ['-c', `${GIVES_UP}; curl -fsSL https://antigravity.google/cli/install.sh | bash`],
     })
   },
 )
 
-test(
-  "Antigravity's installer inherits curl timeouts, so a dead download fails instead of hanging",
-  { skip: process.platform === 'win32' },
-  async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'agy-curl-'))
+for (const provider of ['claude-code', 'grok', 'antigravity', 'hermes', 'cursor'] as const)
+  test(
+    `${provider}'s installer inherits curl timeouts, so a dead download fails instead of hanging`,
+    { skip: process.platform === 'win32' },
+    async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'agent-curl-'))
 
-    try {
-      const seen = path.join(dir, 'seen')
-      // Stands in for curl: fetching the script returns one that calls curl as the vendor's does.
-      const curl = path.join(dir, 'curl')
+      try {
+        const seen = path.join(dir, 'seen')
+        // Stands in for curl: fetching the script returns one that calls curl as the vendor's does.
+        const curl = path.join(dir, 'curl')
 
-      writeFileSync(
-        curl,
-        `#!/bin/sh\ncase "$*" in *install.sh*) echo 'curl -fsSL -o /dev/null https://example.invalid/agy';; *) echo "$*" > '${seen}';; esac\n`,
-      )
-      chmodSync(curl, 0o755)
-      const command = installCommand('antigravity', { PATH: `${dir}:/usr/bin:/bin` })
+        writeFileSync(
+          curl,
+          `#!/bin/sh\ncase "$*" in *example.invalid*) echo "$*" > '${seen}';; *) echo 'curl -fsSL -o /dev/null https://example.invalid/cli';; esac\n`,
+        )
+        chmodSync(curl, 0o755)
+        const command = installCommand(provider, { PATH: `${dir}:/usr/bin:/bin` })
 
-      assert.ok(command)
-      await promisify(execFile)(command.file, command.args, {
-        env: { PATH: `${dir}:/usr/bin:/bin` },
-      })
-      const args = readFileSync(seen, 'utf8')
+        assert.ok(command)
+        await promisify(execFile)(command.file, command.args, {
+          env: { PATH: `${dir}:/usr/bin:/bin` },
+        })
+        const args = readFileSync(seen, 'utf8')
 
-      assert.match(args, /--connect-timeout 20 --speed-limit 1024 --speed-time 60/u)
-      assert.match(args, /-fsSL -o \/dev\/null https:\/\/example\.invalid\/agy/u)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  },
-)
+        assert.match(args, /--connect-timeout 20 --speed-limit 1024 --speed-time 60/u)
+        assert.match(args, /-fsSL -o \/dev\/null https:\/\/example\.invalid\/cli/u)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
 
 test(
   'Without Node.js, CodeBuddy asks for Node.js outside Windows',

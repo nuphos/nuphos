@@ -860,7 +860,7 @@
   .message-response
     [data-streamdown='code-block']
     > div:has(> [data-streamdown='code-block-actions']) {
-    @apply -mt-7 h-7;
+    @apply top-0 h-7;
   }
 
   .message-response [data-streamdown='code-block-body'] {

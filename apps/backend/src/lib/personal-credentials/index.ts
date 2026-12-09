@@ -38,6 +38,7 @@ export type PersonalCredentialSummary = {
   /** Gmail / Google Drive: the team whose OAuth client issued the grant. */
   teamId: string | null
   connectedAt: string
+  status: 'connected' | 'reconnect_required'
 }
 
 export async function listPersonalCredentials(
@@ -46,7 +47,16 @@ export async function listPersonalCredentials(
   const docs = await personalCredentials()
     .find(
       { userId },
-      { projection: { provider: 1, login: 1, workspaceName: 1, teamId: 1, createdAt: 1 } },
+      {
+        projection: {
+          provider: 1,
+          login: 1,
+          workspaceName: 1,
+          teamId: 1,
+          createdAt: 1,
+          reconnectRequiredAt: 1,
+        },
+      },
     )
     .toArray()
 
@@ -57,6 +67,7 @@ export async function listPersonalCredentials(
     workspaceName: doc.workspaceName ?? null,
     teamId: doc.teamId ?? null,
     connectedAt: doc.createdAt.toISOString(),
+    status: doc.reconnectRequiredAt ? 'reconnect_required' : 'connected',
   }))
 }
 
@@ -201,10 +212,11 @@ export async function claimPersonalCredential(
     throw new AppError(404, 'oauth_not_ready', 'No approved connection is waiting for this request')
   }
   const now = new Date()
-  // Switching between a team-client grant and a Composio connection drops the other's fields.
-  const other: Record<string, ''> = ready.staged.composioAccountId
-    ? { encryptedAccessToken: '' }
-    : { composioAccountId: '' }
+  // Switching between a team-client grant and a Composio connection drops the other's fields, and a reconnect clears the flag.
+  const other: Record<string, ''> = {
+    reconnectRequiredAt: '',
+    ...(ready.staged.composioAccountId ? { encryptedAccessToken: '' } : { composioAccountId: '' }),
+  }
   // Reconnecting replaces only the same account: its provider id, or for Composio (whose
   // connected-account id is new each time) its login. Another account of the member is kept.
   const same = ready.staged.composioAccountId
@@ -241,6 +253,7 @@ export async function claimPersonalCredential(
     workspaceName: ready.staged.workspaceName ?? null,
     teamId: ready.staged.teamId ?? null,
     connectedAt: (previous?.createdAt ?? now).toISOString(),
+    status: 'connected',
   }
 }
 
