@@ -13,6 +13,7 @@ import { rollBackend, startRedis } from './replicas.ts'
 import { startSlackStub } from './slack-stub.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'
+import { startWhatsAppStub } from './whatsapp-stub.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const FIXTURE = join(import.meta.dirname, 'acp-fixture.mjs')
@@ -144,6 +145,7 @@ export async function startStack(
     ...(await startInstaboxStub()),
     ...(await startSlackStub()),
     ...(await startDiscordStub()),
+    ...(await startWhatsAppStub()),
     ...(await startWebhookReceiver()),
   }
 

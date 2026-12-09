@@ -21,14 +21,18 @@ const { BindWhatsAppDialog } = await import('./BindWhatsAppDialog')
 
 type Status = import('../api/window-team').WhatsAppStatus
 
-async function open(status: Status, rejectConnect = false) {
+async function open(status: Status, rejectConnect = false, failLoad = false) {
   dom.document.body.innerHTML = ''
   const calls = { connect: [] as string[], disconnect: 0 }
   let current = status
 
   Object.assign(globalThis.window, {
     api: {
-      atlasGetWhatsAppStatus: async () => current,
+      atlasGetWhatsAppStatus: async () => {
+        if (failLoad) throw new Error('offline')
+
+        return current
+      },
       atlasConnectWhatsApp: async (_team: string, key: string) => {
         calls.connect.push(key)
         if (rejectConnect) throw new Error('invalid_whatsapp_key')
@@ -126,4 +130,9 @@ test('an empty or whitespace key is not sent', async () => {
     button('Connect')?.click()
   })
   assert.deepEqual(calls.connect, [])
+})
+
+test('a failed status load says Unknown, not Not connected', async () => {
+  await open({ connected: false, invalid: false }, false, true)
+  assert.match(statusText() ?? '', /Unknown/)
 })

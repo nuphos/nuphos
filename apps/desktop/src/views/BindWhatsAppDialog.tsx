@@ -16,6 +16,7 @@ type Props = {
 export function BindWhatsAppDialog({ teamId, onClose }: Props) {
   const [status, setStatus] = useState<WhatsAppStatus | null>(null)
   const [apiKey, setApiKey] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -24,11 +25,11 @@ export function BindWhatsAppDialog({ teamId, onClose }: Props) {
     api
       .atlasGetWhatsAppStatus(teamId)
       .then((next) => !cancelled && setStatus(next))
-      .catch(
-        (cause: unknown) =>
-          !cancelled &&
-          toast.apiError(t('Could not load {name} setup details', { name: 'WhatsApp' }), cause),
-      )
+      .catch((cause: unknown) => {
+        if (cancelled) return
+        setLoadFailed(true)
+        toast.apiError(t('Could not load {name} setup details', { name: 'WhatsApp' }), cause)
+      })
 
     return () => {
       cancelled = true
@@ -69,7 +70,7 @@ export function BindWhatsAppDialog({ teamId, onClose }: Props) {
     }
   }
 
-  const label = statusLabel(status)
+  const label = loadFailed ? t('Unknown') : statusLabel(status)
 
   return (
     <Modal open onClose={close} title={t('Connect {name}', { name: 'WhatsApp' })} width={500}>
