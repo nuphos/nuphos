@@ -11,10 +11,11 @@ class VaultTargetsTest {
         VaultDevice("tablet", "Tablet", "k2", "enrolled", computer = false),
         VaultDevice("mac", "Mac", "k3", "enrolled", computer = true),
         VaultDevice("new", "Laptop", "k4", "pending", computer = false),
+        VaultDevice("old", "Watch", "k5", "enrolled"),
     )
 
-    @Test fun `a new item goes to the enrolled personal devices only`() {
-        assertEquals(listOf("me", "tablet"), vaultTargets(devices, isNew = true, existing = emptyList()).map { it.id })
+    @Test fun `a new item goes to the enrolled devices that are not computers`() {
+        assertEquals(listOf("me", "tablet", "old"), vaultTargets(devices, isNew = true, existing = emptyList()).map { it.id })
     }
 
     @Test fun `an edit keeps the enrolled devices the item had`() {

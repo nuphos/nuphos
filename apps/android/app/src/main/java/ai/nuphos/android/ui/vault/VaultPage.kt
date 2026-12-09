@@ -263,9 +263,9 @@ private fun SecureWindow() {
     }
 }
 
-/** The enrolled devices an item is wrapped for: the personal ones (no computer) when it is new, else who already had it. */
+/** The enrolled devices an item is wrapped for: everything but computers when it is new, else who already had it. */
 internal fun vaultTargets(devices: List<VaultDevice>, isNew: Boolean, existing: List<String>) =
-    devices.filter { it.enrolled && (if (isNew) it.computer == false else it.id in existing) }
+    devices.filter { it.enrolled && (if (isNew) it.computer != true else it.id in existing) }
 
 private fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
 
