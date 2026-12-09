@@ -54,6 +54,7 @@ export const RUNTIME_SOURCES = [
   'pi-acp/package-lock.json',
   'cursor-login.mjs',
   'codebuddy-login.mjs',
+  'minimax-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',

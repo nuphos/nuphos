@@ -29,6 +29,7 @@ export const INSTALLABLE = [
   'dsh',
   'cursor',
   'codebuddy',
+  'minimax',
 ] as const
 
 type Installable = (typeof INSTALLABLE)[number]
@@ -41,6 +42,7 @@ const NPM_PACKAGE = {
   // Every release so far is a prerelease, which a bare name never matches.
   dsh: '@deepseek-ai/dsh@latest',
   codebuddy: '@tencent-ai/codebuddy-code',
+  minimax: '@minimax-ai/code',
 }
 
 /**

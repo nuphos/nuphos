@@ -32,6 +32,7 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   pi: 'Sign-in did not complete. Start again and check the API key you entered.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
   codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
+  minimax: 'Sign-in did not complete. Start again and approve the sign-in on the MiniMax page.',
 }
 
 async function controlEndpoint(teamId: string, runtimeId: string, userId?: string) {
@@ -252,7 +253,7 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy'].includes(provider),
+    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
   )
 }
 
