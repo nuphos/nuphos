@@ -167,6 +167,40 @@ test('a host too old to reset queues it, and runs it once it reports in updated'
   expect(stored).toEqual([])
 })
 
+// Before desktop 0.157.1 / CLI 0.37.3 a host refuses an Antigravity reset (OS keyring sign-in).
+const oldHost: LocalRuntimeStatus = { ...online, app: { version: '0.157.0' } } as LocalRuntimeStatus
+const newHost: LocalRuntimeStatus = { ...online, app: { version: '0.157.1' } } as LocalRuntimeStatus
+
+test('a host older than the first that resets Antigravity queues it, and runs it once updated', async () => {
+  const refused = new AppError(409, 'agent_instance_failed', 'Antigravity cannot be reset')
+  const { injected, calls, stored, retries } = deps({
+    status: oldHost,
+    fail: { antigravity: refused },
+  })
+
+  expect(await requestAgentReset(device, { provider: 'antigravity' }, by, injected)).toEqual({
+    state: 'queued',
+    why: 'unsupported',
+  })
+  expect(calls).toEqual([{ recorded: { provider: 'antigravity' } }])
+  // Each report leaves it pending without asking the host to refuse again.
+  await settlePendingResets('owner', 'box', oldHost, injected)
+  expect(calls).toEqual([{ recorded: { provider: 'antigravity' } }])
+  expect(stored).toHaveLength(1)
+  expect(retries).toEqual([])
+
+  const id = stored[0]?.id
+
+  await settlePendingResets('owner', 'box', newHost, {
+    ...injected,
+    reset: async (to, agent) => {
+      calls.push({ reset: [to, agent] })
+    },
+  })
+  expect(calls.slice(1)).toEqual([{ reset: [target, { provider: 'antigravity' }] }, { forgot: id }])
+  expect(stored).toEqual([])
+})
+
 test('a second reset of an agent already pending adds nothing', async () => {
   const { injected, stored } = deps()
 
