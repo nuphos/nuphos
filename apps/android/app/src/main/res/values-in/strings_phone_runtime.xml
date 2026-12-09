@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">Runtime ponsel ini</string>
+    <string name="phone_runtime_notification_title">Nuphos sedang berjalan di ponsel ini</string>
+    <string name="phone_runtime_notification_text">Agen tetap dapat bekerja saat Nuphos berada di latar belakang.</string>
+</resources>
