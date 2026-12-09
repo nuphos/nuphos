@@ -456,42 +456,35 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["Unread posts"].exists, "Something still reads as unread")
     }
 
-    /// Of two adjacent bubbles, one drops over the lower half of its face, as iMessage
-    /// staggers them: a question waiting on you, else the newest post, stays on top and
-    /// the rest alternate outward. A lone bubble, or bubbles apart, stay on top, and the
-    /// shelf keeps its height either way.
-    func testAdjacentPinBubblesStagger() throws {
+    /// Adjacent pinned Bots each say their newest post above their own face. A bubble
+    /// never drops over a face, its own or a neighbour's, and two bubbles never overlap.
+    func testAdjacentPinBubblesStayAboveTheirOwnFace() throws {
         let desk = "Ready to tag v2.4 when CI is green.", atlas = "Prices updated on all three plans."
         let scout = "Found 3 competitor launches this week.", herald = "Weekly digest sent to 12 subscribers."
-        let order = ["atlas", "desk", "scout", "herald"]
-        let cases: [(name: String, states: [String: (state: String, text: String)], newest: [String], below: Set<String>)] = [
-            ("pin-stagger-single", ["atlas": ("unread", atlas)], order, []),
-            ("pin-stagger-apart", ["desk": ("unread", desk), "scout": ("unread", scout)], order, []),
-            ("pin-stagger-adjacent", ["desk": ("unread", desk), "atlas": ("unread", atlas)], order, ["desk"]),
-            ("pin-stagger-edges", ["scout": ("unread", scout), "herald": ("unread", herald)], order, ["herald"]),
-            ("pin-stagger-full-row", ["desk": ("unread", desk), "atlas": ("unread", atlas), "scout": ("unread", scout),
-                                      "herald": ("unread", "")], order, ["desk", "scout"]),
-            // Release Desk posted last, but Atlas asks a question; Scout at work lends its column.
-            ("pin-stagger-waiting-running", ["desk": ("unread", desk), "atlas": ("waiting", "Approve the v2.4 release notes?"),
-                                             "scout": ("running", "Still checking the pricing pages.")],
-             ["desk", "atlas", "scout", "herald"], ["desk"]),
-            ("pin-stagger-attachment", ["scout": ("unread", scout), "herald": ("unread", "")], order, ["herald"]),
+        let cases: [(name: String, states: [String: (state: String, text: String)])] = [
+            ("pin-adjacent-two", ["desk": ("unread", desk), "atlas": ("unread", atlas)]),
+            ("pin-adjacent-edges", ["scout": ("unread", scout), "herald": ("unread", herald)]),
+            ("pin-adjacent-full-row", ["desk": ("unread", desk), "atlas": ("unread", atlas), "scout": ("unread", scout),
+                                       "herald": ("unread", herald)]),
+            ("pin-adjacent-waiting", ["desk": ("unread", desk), "atlas": ("waiting", "Approve the v2.4 release notes?")]),
         ]
         var height: CGFloat?
-        for (name, states, newest, below) in cases {
-            let app = try launchPins(states, newest: newest)
+        for (name, states) in cases {
+            let app = try launchPins(states)
             let shelf = app.scrollViews["PinnedBotsShelf"]
             XCTAssertTrue(shelf.waitForExistence(timeout: 15))
-            for (id, state) in states where state.state != "running" {
-                // An attachment-only post with room says the word in place of text.
-                let text = app.staticTexts[state.text.isEmpty ? "Attachment" : state.text].firstMatch
+            var bubbles: [(id: String, frame: CGRect)] = []
+            for (id, state) in states {
+                let text = app.staticTexts[state.text].firstMatch
                 XCTAssertTrue(text.waitForExistence(timeout: 5), "\(name): \(id) has no bubble")
-                // A top bubble ends above the face's top 21pt; a lower one starts below it.
+                // A face starts 22pt into its tile; a bubble ends above the face's top 21pt.
                 let line = app.buttons["PinnedBot-\(id)"].frame.minY + 43
-                if below.contains(id) {
-                    XCTAssertGreaterThan(text.frame.minY, line, "\(name): \(id) should sit over the lower half of its face")
-                } else {
-                    XCTAssertLessThan(text.frame.maxY, line, "\(name): \(id) should sit above its face")
+                XCTAssertLessThan(text.frame.maxY, line, "\(name): \(id) should sit above its face")
+                bubbles.append((id, text.frame))
+            }
+            for (i, one) in bubbles.enumerated() {
+                for two in bubbles[(i + 1)...] {
+                    XCTAssertFalse(one.frame.intersects(two.frame), "\(name): \(one.id) and \(two.id) overlap")
                 }
             }
             height = height ?? shelf.frame.height
