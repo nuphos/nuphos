@@ -1,4 +1,4 @@
-import { isTeamScoped } from '../../types/personal-credentials.ts'
+import { isGoogle, isTeamScoped } from '../../types/personal-credentials.ts'
 
 import type { PersonalCredential, PersonalCredentialProvider } from '../../types'
 
@@ -25,4 +25,16 @@ export const PERSONAL_CATEGORY: Record<string, string> = {
   onedrive: 'document',
   'google-calendar': 'project-management',
   'outlook-calendar': 'project-management',
+}
+
+/**
+ * Which confirmation text a disconnect shows: GitHub and Linear name the account, Google
+ * explains its shared grant, and every other provider gets the neutral sentence.
+ */
+export function disconnectCopy(
+  provider: PersonalCredentialProvider,
+): 'account' | 'google' | 'neutral' {
+  if (provider === 'github' || provider === 'linear') return 'account'
+
+  return isGoogle(provider) ? 'google' : 'neutral'
 }

@@ -6156,6 +6156,7 @@
   "{list} checks": "{list} チェック",
   "{list}.": "{list}。",
   "{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.": "{login} の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。{login} を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。",
+  "{login} is disconnected. Bots and tasks that used it lose access.": "{login} の接続を解除します。これを使用していたボットとタスクはアクセスできなくなります。",
   "{members} tab → Assign access to {principal} → {selectMembers}. The panel shows nothing until you type — search {app} to bring up the app you registered in step 1, pick it → {select} → {next}": "{members} タブ → Assign access to {principal} → {selectMembers}。入力するまでパネルには何も表示されません。{app} を検索してステップ 1 で登録したアプリを表示し、選択して → {select} → {next}",
   "{message}. Choose the projects Nuphos may query.": "{message}。Nuphos がクエリできるプロジェクトを選択してください。",
   "{minutes}m": "{minutes}分",

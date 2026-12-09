@@ -6156,6 +6156,7 @@
   "{list} checks": "검사 {list}",
   "{list}.": "{list}.",
   "{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.": "{login} 연결을 해제하고 제공업체에서 권한을 취소합니다. 다른 계정은 계속 연결됩니다. {login}을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다.",
+  "{login} is disconnected. Bots and tasks that used it lose access.": "{login} 연결이 해제됩니다. 이를 사용하던 봇과 작업은 더 이상 액세스할 수 없습니다.",
   "{members} tab → Assign access to {principal} → {selectMembers}. The panel shows nothing until you type — search {app} to bring up the app you registered in step 1, pick it → {select} → {next}": "{members} 탭 → Assign access to {principal} → {selectMembers}. 입력하기 전까지 패널에는 아무것도 표시되지 않습니다. {app}을(를) 검색해 1단계에서 등록한 앱을 찾아 선택한 후 → {select} → {next}",
   "{message}. Choose the projects Nuphos may query.": "{message}. Nuphos가 쿼리할 수 있는 프로젝트를 선택하세요.",
   "{minutes}m": "{minutes}분",

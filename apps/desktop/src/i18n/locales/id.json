@@ -6156,6 +6156,7 @@
   "{list} checks": "Pemeriksaan {list}",
   "{list}.": "{list}.",
   "{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.": "{login} diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai {login} mungkin perlu memilih akun lain.",
+  "{login} is disconnected. Bots and tasks that used it lose access.": "{login} akan diputus. Bot dan tugas yang menggunakannya kehilangan akses.",
   "{members} tab → Assign access to {principal} → {selectMembers}. The panel shows nothing until you type — search {app} to bring up the app you registered in step 1, pick it → {select} → {next}": "Tab {members} → Assign access to {principal} → {selectMembers}. Panel tidak menampilkan apa pun sampai Anda mengetik — cari {app} untuk memunculkan aplikasi yang Anda daftarkan di langkah 1, pilih → {select} → {next}",
   "{message}. Choose the projects Nuphos may query.": "{message}. Pilih proyek yang boleh dikueri Nuphos.",
   "{minutes}m": "{minutes} mnt",

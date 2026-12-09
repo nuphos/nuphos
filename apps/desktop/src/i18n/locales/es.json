@@ -6156,6 +6156,7 @@
   "{list} checks": "Comprobaciones de {list}",
   "{list}.": "{list}.",
   "{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.": "{login} se desconecta y su autorización se revoca en el proveedor. Tus otras cuentas siguen conectadas. Los Bots y las tareas que usaban {login} quizá deban elegir otra cuenta.",
+  "{login} is disconnected. Bots and tasks that used it lose access.": "{login} se desconectará. Los Bots y tareas que lo usaban perderán el acceso.",
   "{members} tab → Assign access to {principal} → {selectMembers}. The panel shows nothing until you type — search {app} to bring up the app you registered in step 1, pick it → {select} → {next}": "Pestaña {members} → Assign access to {principal} → {selectMembers}. El panel no muestra nada hasta que escribes: busca {app} para que aparezca la app que registraste en el paso 1, selecciónala → {select} → {next}",
   "{message}. Choose the projects Nuphos may query.": "{message}. Elige los proyectos que Nuphos puede consultar.",
   "{minutes}m": "{minutes} min",

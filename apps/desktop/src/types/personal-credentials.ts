@@ -19,6 +19,12 @@ export const PERSONAL_CREDENTIAL_PROVIDERS = [
 
 export type PersonalCredentialProvider = (typeof PERSONAL_CREDENTIAL_PROVIDERS)[number]
 
+/** Providers with an own row of their own in the composer: GitHub and Linear are drawn with their team binding. */
+export const TEAM_SCOPED_PROVIDERS: readonly PersonalCredentialProvider[] = [
+  ...GOOGLE_PROVIDERS,
+  ...MICROSOFT_PROVIDERS,
+]
+
 export const isGoogle = (provider: PersonalCredentialProvider) =>
   (GOOGLE_PROVIDERS as readonly string[]).includes(provider)
 

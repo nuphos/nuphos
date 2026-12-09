@@ -6156,6 +6156,7 @@
   "{list} checks": "{list} 項檢查",
   "{list}.": "{list}。",
   "{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.": "{login} 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 {login} 的 Bot 與任務可能需要改選其他帳號。",
+  "{login} is disconnected. Bots and tasks that used it lose access.": "{login} 將被中斷連接。使用它的 Bot 與任務將無法再存取。",
   "{members} tab → Assign access to {principal} → {selectMembers}. The panel shows nothing until you type — search {app} to bring up the app you registered in step 1, pick it → {select} → {next}": "{members} 分頁 → Assign access to {principal} → {selectMembers}。在你輸入文字之前，面板不會顯示任何內容；搜尋 {app} 找出你在步驟 1 註冊的應用程式，選取後 → {select} → {next}",
   "{message}. Choose the projects Nuphos may query.": "{message}。請選擇 Nuphos 可查詢的專案。",
   "{minutes}m": "{minutes} 分",

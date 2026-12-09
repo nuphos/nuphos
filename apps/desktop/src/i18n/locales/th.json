@@ -6156,6 +6156,7 @@
   "{list} checks": "การตรวจสอบ {list}",
   "{list}.": "{list}",
   "{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.": "{login} จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการ บัญชีอื่นของคุณยังเชื่อมต่ออยู่ Bot และงานที่ใช้ {login} อาจต้องเลือกบัญชีอื่น",
+  "{login} is disconnected. Bots and tasks that used it lose access.": "{login} จะถูกตัดการเชื่อมต่อ บอทและงานที่ใช้บัญชีนี้จะไม่มีสิทธิ์เข้าถึงอีกต่อไป",
   "{members} tab → Assign access to {principal} → {selectMembers}. The panel shows nothing until you type — search {app} to bring up the app you registered in step 1, pick it → {select} → {next}": "แท็บ {members} → Assign access to {principal} → {selectMembers} แผงจะไม่แสดงอะไรจนกว่าคุณจะพิมพ์ — ค้นหา {app} เพื่อแสดงแอปที่คุณลงทะเบียนในขั้นตอนที่ 1 เลือกแอปนั้น → {select} → {next}",
   "{message}. Choose the projects Nuphos may query.": "{message} เลือกโปรเจกต์ที่ Nuphos คิวรีได้",
   "{minutes}m": "{minutes} นาที",

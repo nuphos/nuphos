@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { isTeamScoped } from '../../types/personal-credentials.ts'
+import { MICROSOFT_PROVIDERS, isTeamScoped } from '../../types/personal-credentials.ts'
 
-import { MULTI_ACCOUNT_PROVIDERS, PERSONAL_CATEGORY, credentialsFor } from './personalAccounts.ts'
+import {
+  MULTI_ACCOUNT_PROVIDERS,
+  PERSONAL_CATEGORY,
+  credentialsFor,
+  disconnectCopy,
+} from './personalAccounts.ts'
 
 import type { PersonalCredentialProvider } from '../../types/personal-credentials.ts'
 
@@ -65,4 +70,15 @@ test('the Microsoft connectors sit in the same catalog categories as their Googl
   assert.equal(PERSONAL_CATEGORY['microsoft-teams'], PERSONAL_CATEGORY.gmail)
   assert.equal(PERSONAL_CATEGORY.onedrive, PERSONAL_CATEGORY['google-drive'])
   assert.equal(PERSONAL_CATEGORY['outlook-calendar'], PERSONAL_CATEGORY['google-calendar'])
+})
+
+test('the Google disconnect sentence is only for Google; Microsoft gets the neutral one', () => {
+  for (const provider of ['gmail', 'google-drive', 'google-calendar'] as const) {
+    assert.equal(disconnectCopy(provider), 'google')
+  }
+  for (const provider of MICROSOFT_PROVIDERS) {
+    assert.equal(disconnectCopy(provider), 'neutral')
+  }
+  assert.equal(disconnectCopy('github'), 'account')
+  assert.equal(disconnectCopy('linear'), 'account')
 })

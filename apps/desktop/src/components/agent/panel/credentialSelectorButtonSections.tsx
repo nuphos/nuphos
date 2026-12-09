@@ -2,7 +2,7 @@ import { CloudLogo } from '../../CloudLogo'
 import { MenuCheckboxItem } from '../../ui/menu'
 
 import { CredentialSectionGroup } from './CredentialSectionGroup'
-import { GOOGLE_PROVIDERS } from '../../../types'
+import { TEAM_SCOPED_PROVIDERS } from '../../../types'
 
 import { OwnAccountLabel } from './OwnAccountLabel'
 import { PersonalIdentityItem } from './PersonalIdentityItem'
@@ -284,7 +284,7 @@ export function CredentialSelectorSectionList({
         newIds={unseen?.mcpServerIds}
         onChangeIds={(ids) => onChange({ ...value, mcpServerIds: ids })}
       />
-      {GOOGLE_PROVIDERS.map(ownRow)}
+      {TEAM_SCOPED_PROVIDERS.map(ownRow)}
     </>
   )
 }
