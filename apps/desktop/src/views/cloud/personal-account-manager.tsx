@@ -114,6 +114,7 @@ export function PersonalAccountManager({
           busy={busy}
           canAddMore={MULTI_ACCOUNT_PROVIDERS.includes(provider)}
           onDisconnect={setDisconnecting}
+          onReconnect={() => void connect()}
           onConnectAnother={() => void connect()}
         />
       )}

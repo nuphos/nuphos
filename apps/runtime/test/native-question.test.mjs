@@ -161,8 +161,8 @@ test('decision arguments stay within request_user_decision limits', () => {
     },
   ])
 
-  // One line in the card; the whole question in its body.
-  assert.equal(args.question.length, 120)
+  // A short title in the card; the whole question in its body.
+  assert.equal(args.question.length, 32)
   assert.ok(args.question.endsWith('…'))
   assert.equal(args.body, 'q'.repeat(2000))
   assert.equal(args.label.length, 80)

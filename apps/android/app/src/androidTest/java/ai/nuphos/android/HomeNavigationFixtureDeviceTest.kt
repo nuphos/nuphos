@@ -111,6 +111,9 @@ class HomeNavigationFixtureDeviceTest {
             }
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
+                if (ChatsFixture.isListing(request) && askingBot) return@addInterceptor Response.Builder().request(request)
+                    .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(
+                        """{"conversations":[{"sessionId":"question-bot","teamId":"${a.id}","kind":"channel","title":"Release Lead","isOwner":true,"avatar":"05"}],"hasMore":false}""".toResponseBody(Http.jsonMedia)).build()
                 if (ChatsFixture.isListing(request)) return@addInterceptor ChatsFixture.empty(request)
                 requests += request
                 val path = request.url.encodedPath
@@ -175,7 +178,7 @@ class HomeNavigationFixtureDeviceTest {
                     history -> {
                         if (request.url.queryParameter("pendingDecision") == "true")
                             return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200)
-                                .message("fixture").body("""{"conversations":[{"sessionId":"question-fixture","teamId":"${a.id}","title":"Synthetic question","isOwner":true,"inputRequests":[{"id":"q1","category":"preference","question":"Choose a color","options":["Blue","Green"]}]}],"hasMore":false}""".toResponseBody(Http.jsonMedia)).build()
+                                .message("fixture").body("""{"conversations":[{"sessionId":"${if (askingBot) "question-bot" else "question-fixture"}","teamId":"${a.id}",${if (askingBot) "\"kind\":\"channel\"," else ""}"title":"${if (askingBot) "Release Lead" else "Synthetic question"}","isOwner":true,"inputRequests":[{"id":"q1","category":"preference","question":"Choose a color","options":["Blue","Green"]}]}],"hasMore":false}""".toResponseBody(Http.jsonMedia)).build()
 
                         // Archived chats are excluded from the list, matching iOS.
                         if (historyFailure) { code = 403; "{}" } else if (historyFamilies) {
@@ -233,6 +236,9 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitUntil(8_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
     private var accountConnectorFixture = false
+    /** The question comes from a Bot's chat (listed under Bots) instead of a Task. */
+    @Volatile private var askingBot = false
+    private var homeNav: androidx.navigation.NavHostController? = null
 
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
         memberships = teams
@@ -263,6 +269,7 @@ class HomeNavigationFixtureDeviceTest {
                             LaunchedEffect(agent.selectedTeam) { connectors.select(agent.selectedTeam) }
                         }
                         val nav = rememberNavController()
+                        homeNav = nav
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
                                 HomeScreen(NuphosUser.preview, nav, showComposer = true,
@@ -566,6 +573,68 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithText(app.getString(R.string.home_toolbar_new_bot)).assertIsEnabled().performClick()
         reach("New Bot did not open") { compose.onAllNodesWithText(app.getString(R.string.chats_new_bot_name)) }
         noWrites()
+    }
+
+    /** The Inbox's question, open on its detail page. */
+    private fun openInboxQuestion() {
+        render(newTask = true)
+        select("inbox")
+        waitText("Choose a color")
+        compose.waitUntil(8_000) { agent.channelsLoaded }
+        compose.onNodeWithText("Choose a color").performClick()
+        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+    }
+
+    /** After a conversation opened from the Inbox: Back lands on [tab]'s list, with no question open. */
+    private fun assertBackLandsOnList(tab: String, other: String) {
+        // The list is behind the conversation on a phone: Back reveals it.
+        pressSystemBack()
+        compose.waitUntil(8_000) { runCatching { compose.onNodeWithTag("home-tab-$tab").assertIsSelected() }.isSuccess }
+        compose.onNodeWithTag("home-tab-$other").assertIsNotSelected()
+        compose.onNodeWithTag("home-tab-inbox").assertIsNotSelected()
+        compose.onNodeWithTag("home-tab-$tab").assertIsSelected()
+        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        // The question is not selected anymore: the Inbox lists it again, not its page.
+        select("inbox")
+        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        waitText("Choose a color")
+        noWrites()
+    }
+
+    @Test fun theDetailsArrowOpensABotsChatOverTheBotsList() {
+        askingBot = true
+        openInboxQuestion()
+        compose.onNodeWithTag("inbox-open").performClick()
+        waitText("Synthetic task destination")
+        assertBackLandsOnList("chats", "agent")
+    }
+
+    @Test fun theDetailsArrowOpensATaskOverTheTasksList() {
+        openInboxQuestion()
+        compose.onNodeWithTag("inbox-open").performClick()
+        waitText("Synthetic task destination")
+        assertBackLandsOnList("agent", "chats")
+    }
+
+    @Test fun aPushOpeningABotsChatLeavesTheInboxForBots() {
+        askingBot = true
+        render(newTask = true)
+        select("inbox")
+        waitText("Choose a color")
+        compose.waitUntil(8_000) { agent.channelsLoaded }
+        compose.runOnIdle { homeNav!!.navigate("channel/question-bot") }
+        waitText("Synthetic Bot chat")
+        assertBackLandsOnList("chats", "agent")
+    }
+
+    @Test fun aPushOpeningATaskLeavesTheInboxForTasks() {
+        render(newTask = true)
+        select("inbox")
+        waitText("Choose a color")
+        compose.waitUntil(8_000) { agent.channelsLoaded }
+        compose.runOnIdle { homeNav!!.navigate("conversation/question-fixture") }
+        waitText("Synthetic task destination")
+        assertBackLandsOnList("agent", "chats")
     }
 
     @Test fun toolbarNewTaskOpensAndDismissesWithoutChangingTabs() {

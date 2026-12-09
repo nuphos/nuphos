@@ -107,7 +107,7 @@ export function AnswerField({
         }}
         aria-label={label}
         placeholder={optional ? label : undefined}
-        className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-surface-raised px-3 text-[13.5px] text-main shadow-[0_0_0_1px_rgb(var(--color-line-control))] outline-none placeholder:text-tertiary focus:shadow-[0_0_0_1px_rgb(var(--color-line-focus)),0_0_0_4px_rgba(28,26,23,0.05)]"
+        className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-surface-raised px-3 text-[13.5px] text-main shadow-[0_0_0_1px_rgb(var(--color-line-control))] outline-none placeholder:text-tertiary focus:ring-2 focus:ring-line-focus"
       />
       {voice.available && <ComposerVoiceButton hero={false} onStart={() => void voice.start()} />}
       {action !== null && (
