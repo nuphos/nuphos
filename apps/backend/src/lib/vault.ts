@@ -95,6 +95,7 @@ function deviceView(doc: VaultDeviceDoc) {
     name: doc.name,
     publicKey: doc.publicKey,
     state: doc.state,
+    computer: !!doc.computer,
     createdAt: doc.createdAt.toISOString(),
     ...(doc.enrolledAt ? { enrolledAt: doc.enrolledAt.toISOString() } : {}),
   }
