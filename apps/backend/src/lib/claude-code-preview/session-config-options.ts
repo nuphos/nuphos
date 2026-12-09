@@ -93,11 +93,16 @@ export const sessionConfigPickSchema = z
 
 /**
  * The choices a refusal lists. A value alone can mislead: Claude Code's `opus` is the
- * newest Opus, while `claude-opus-5` is an older pinned one, so each shows its name too.
+ * newest Opus, while `claude-opus-5` is an older pinned one. So each shows its name and
+ * the start of its description, where some agents put the version their alias stands for.
  */
 export function choiceList(choices: SessionConfigOption['options']) {
   return choices
-    .map(({ value, name }) => (name && name !== value ? `${value} (${name})` : value))
+    .map(({ value, name, description }) => {
+      const detail = [name, description?.split(' · ')[0]].filter((text) => text && text !== value)
+
+      return detail.length ? `${value} (${detail.join(' — ')})` : value
+    })
     .join(', ')
 }
 
