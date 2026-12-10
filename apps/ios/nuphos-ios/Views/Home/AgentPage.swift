@@ -77,8 +77,8 @@ struct AgentPage: View {
                     openChat = OpenChat(session: store.session(for: row))
                 }
             }
-            .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
-            .sheet(isPresented: $showInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
+            .sheet(isPresented: $showWorkspaceSetup, onDismiss: reloadInvitations) { WorkspaceSetupSheet() }
+            .sheet(isPresented: $showInvitations, onDismiss: reloadInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
             .sheet(isPresented: $showNewBot) {
                 NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }) { title, avatar in
                     guard let bot = try await store.createBot(title: title, avatar: avatar) else { return }
@@ -262,6 +262,9 @@ struct AgentPage: View {
             .onAppear { titleCollapsed = false }
         }
     }
+
+    /// Each sheet that answers invitations keeps its own list, so this one is read again behind it.
+    private func reloadInvitations() { Task { await loadInvitations() } }
 
     /// A read that fails keeps what is listed: a bar that came and went with the network would flicker.
     private func loadInvitations() async {

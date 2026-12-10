@@ -7,8 +7,8 @@ private func check(_ condition: Bool, _ message: String) {
 /// What the backend was asked, as "METHOD /path".
 nonisolated(unsafe) private var requests: [String] = []
 
-/// An account with three invitations (one pending, one accepted, one rejected). The one named
-/// `gone` was answered meanwhile.
+/// An account with four invitations: one pending, one accepted, one rejected, and one pending to a
+/// team that is gone (it has no `team`). Answering the one named `gone` finds it answered meanwhile.
 private final class InvitationsBackend: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -22,7 +22,8 @@ private final class InvitationsBackend: URLProtocol, @unchecked Sendable {
                 {"invitations":[
                   {"id":"i1","teamId":"t1","team":{"id":"t1","name":"Pied Piper","avatarUrl":null},"role":"EDITOR","invitedAt":"2026-12-01T09:00:00.000Z"},
                   {"id":"i2","teamId":"t2","team":{"id":"t2","name":"Hooli"},"role":"VIEWER","acceptedAt":"2026-12-02T09:00:00.000Z"},
-                  {"id":"i3","teamId":"t3","role":"EDITOR","rejectedAt":"2026-12-03T09:00:00.000Z"}]}
+                  {"id":"i3","teamId":"t3","role":"EDITOR","rejectedAt":"2026-12-03T09:00:00.000Z"},
+                  {"id":"i4","teamId":"t4","role":"EDITOR","invitedAt":"2026-12-04T09:00:00.000Z"}]}
                 """#
         } else if url.path.contains("/gone/") {
             status = 404
@@ -45,7 +46,7 @@ enum TeamInvitationTests {
         URLProtocol.registerClass(InvitationsBackend.self)
         do {
             let pending = try await NuphosAPI.pendingInvitations(token: "token")
-            check(pending.map(\.id) == ["i1"], "Only the unanswered invitation is pending: \(pending.map(\.id))")
+            check(pending.map(\.id) == ["i1"], "Only the unanswered invitation to a team that exists is pending: \(pending.map(\.id))")
             check(pending.first?.teamName == "Pied Piper" && pending.first?.asTeam.id == "t1", "The team's name and id come with it")
             check(pending.first?.asTeam.avatarUrl == nil, "A null avatar stays none")
 

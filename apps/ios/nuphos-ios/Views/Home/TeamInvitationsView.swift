@@ -52,8 +52,13 @@ struct TeamInvitationsList: View {
             }
             guard accept else { return onAnswered(invitation, nil) }
             await store.loadTeams()
-            let team = store.teams.first { $0.id == invitation.teamId }
-            if let team { store.select(team: team) }
+            // A reload that failed, or joined one begun before the accept, leaves the team out. Keep the
+            // row: accepting it again answers 404, which drops it and reads the teams once more.
+            guard let team = store.teams.first(where: { $0.id == invitation.teamId }) else {
+                error = String(localized: "Couldn't refresh your teams. Try again.")
+                return
+            }
+            store.select(team: team)
             onAnswered(invitation, team)
         }
     }
@@ -78,6 +83,8 @@ struct TeamInvitationsBanner: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Team invitations")
+        .accessibilityValue("\(count)")
     }
 }
 

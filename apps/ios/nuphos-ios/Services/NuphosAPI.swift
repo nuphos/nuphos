@@ -18,11 +18,12 @@ extension NuphosAPI {
         return envelope.teams
     }
 
-    /// `GET /invitations`: the invitations to this account's email that nobody has answered yet.
+    /// `GET /invitations`: the invitations to this account's email that nobody has answered yet. One
+    /// to a team that is gone comes back without it and can never be accepted, so it is left out.
     static func pendingInvitations(token: String, timeout: TimeInterval = 20) async throws -> [TeamInvitation] {
         struct Envelope: Decodable { let invitations: [TeamInvitation]? }
         let envelope: Envelope = try await get("invitations", token: token, timeout: timeout)
-        return (envelope.invitations ?? []).filter(\.isPending)
+        return (envelope.invitations ?? []).filter { $0.isPending && $0.team != nil }
     }
 
     /// `POST /invitations/:id/accept` joins the team; `.../reject` declines. A 404 `invitation_not_found`
