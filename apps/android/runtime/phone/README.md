@@ -5,7 +5,7 @@ The Android app can run Codex on the phone itself, so the phone shows up in Nuph
 - reuses the desktop runtime's tunnel client and openab config (`apps/desktop/electron/main/local-runtime`), so the backend sees the same tunnel protocol as from a desktop;
 - runs Codex behind openab, with loopback proxies that give the musl Codex binary Android's DNS and CA bundle;
 - starts a gateway for each other agent CLI that the build bundles (Claude Code, Grok, Antigravity, OpenCode, DeepSeek Harness, Pi, Cursor, CodeBuddy), through the glibc or musl loader that the build ships;
-- links the bundled tools (node, rg, git, curl, ssh and others) into a PATH directory and writes an `AGENTS.md` that describes the phone to the agent;
+- links the bundled tools (node, rg, git, curl and busybox) into a PATH directory and writes an `AGENTS.md` that describes the phone to the agent;
 - talks to the app over stdin and stdout (one JSON object per line).
 
 `phone-lib.ts` holds the parts that do not need Android, and `test/` covers them.
