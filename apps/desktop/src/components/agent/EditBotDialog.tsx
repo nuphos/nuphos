@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 
 import { api } from '../../api'
+import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
 import {
   agentAvatarBackground,
@@ -14,6 +15,7 @@ import { botAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile, botAvatarName } from '../../lib/botAvatars'
 import { announceChatTitle } from '../../lib/chatTitleEvents'
 import { queryClient } from '../../lib/query/client'
+import { queryKeys } from '../../lib/query/keys'
 import { saveBotIdentity } from '../../lib/saveBotIdentity'
 import { SubHeader } from '../../views/settings/shared'
 import { listedConversation } from '../channels/channelShared'
@@ -23,6 +25,7 @@ import { Button } from '../ui/button'
 import { toast } from '../ui/toast'
 
 import { AdvancedPage, GeneralPage } from './EditBotPages'
+import { useTeamDirectory } from './useTeamDirectory'
 
 const PAGES = [
   { id: 'general', label: () => t('General') },
@@ -109,6 +112,14 @@ export function EditBotDialog({
     () => listedConversation(teamId, sessionId)?.instructions ?? '',
   )
   const [instructions, setInstructions] = useState(savedInstructions)
+  // Whether teammates may add this Bot to their chats, as the team directory has it for its owner.
+  const viewerId = useCurrentUser()?.id
+  const directory = useTeamDirectory(teamId)
+  const savedPublic = directory
+    ?.find((member) => member.id === viewerId)
+    ?.bots.find((bot) => bot.sessionId === sessionId)?.public
+  const [publicDraft, setPublicDraft] = useState<boolean | undefined>()
+  const isPublic = publicDraft ?? savedPublic
   const [saving, setSaving] = useState(false)
   const inFlight = useRef(false)
 
@@ -144,6 +155,10 @@ export function EditBotDialog({
         const saved = await api.agentSetBotInstructions(sessionId, instructions, teamId)
 
         await setChatInstructions(queryClient, teamId, sessionId, saved.instructions)
+      }
+      if (isPublic !== undefined && isPublic !== savedPublic) {
+        await api.agentSetBotPublic(sessionId, teamId, isPublic)
+        await queryClient.invalidateQueries({ queryKey: queryKeys.teamDirectory(teamId) })
       }
       onClose()
     } catch (error) {
@@ -198,6 +213,8 @@ export function EditBotDialog({
                 background={background}
                 onBackgroundChange={setBackground}
                 photo={photo}
+                isPublic={isPublic}
+                onPublicChange={setPublicDraft}
               />
             ) : (
               <AdvancedPage
