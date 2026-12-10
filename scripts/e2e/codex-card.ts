@@ -6,8 +6,12 @@ export async function openCodexCard(page: Page, tile: string | RegExp, button: s
   const card = page.getByRole('complementary', { name: /Codex/ })
   const offered = (): Locator => card.getByRole('button', { name: button, exact: true })
 
+  await tiles.first().waitFor()
   for (let at = (await tiles.count()) - 1; at >= 0; at--) {
-    await tiles.nth(at).click()
+    await tiles
+      .nth(at)
+      .click({ timeout: 5_000 })
+      .catch(() => undefined)
     if (
       await offered()
         .waitFor({ timeout: 3_000 })
