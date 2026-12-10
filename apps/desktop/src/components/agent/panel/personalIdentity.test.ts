@@ -13,6 +13,11 @@ import {
 import { EMPTY_CREDENTIAL_OPTIONS } from './constants.ts'
 import { defaultCredentialAccess } from './credentialAccess.ts'
 
+import {
+  PERSONAL_CREDENTIAL_PROVIDERS,
+  TEAM_SCOPED_PROVIDERS,
+} from '../../../types/personal-credentials.ts'
+
 import type { AgentCredentialOptions } from '../../../api'
 
 import type { AgentCredentialSelection } from '../../../api'
@@ -191,5 +196,22 @@ describe('own credential without a team binding', () => {
       personalCredentialIds: ['linear'],
     })
     assert.deepEqual(teamIdentityOf({ personalCredentialIds: [] }), { personalCredentialIds: [] })
+  })
+})
+
+describe('the composer draws every own row it counts', () => {
+  const all = {
+    personalCredentials: PERSONAL_CREDENTIAL_PROVIDERS.map((provider) => ({
+      provider,
+      login: 'fong@example.com',
+    })),
+    githubInstallations: [],
+    linearWorkspaces: [],
+  } as unknown as AgentCredentialOptions
+
+  test('GitHub and Linear own rows plus the team-scoped list match personalRows()', () => {
+    const counted = personalRows(all, emptyCredentialAccess()).map((r) => r.provider)
+
+    assert.deepEqual([...counted].sort(), ['github', 'linear', ...TEAM_SCOPED_PROVIDERS].sort())
   })
 })
