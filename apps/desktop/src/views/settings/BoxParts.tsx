@@ -2,18 +2,15 @@ import clsx from 'clsx'
 import { Loader2, Play, Plus } from 'lucide-react'
 import { useState } from 'react'
 
-import { api } from '../../api'
 import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { relativeTimeFromNow } from '../../components/agent/panel/textUtils'
 import { Button } from '../../components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../components/ui/menu'
-import { toast } from '../../components/ui/toast'
-import { useLocalRuntimeState } from '../../hooks/useLocalRuntimeState'
 import { t } from '../../i18n'
 import { agentProvider } from '../../types/runtime'
 
-import { agentName, agentOffline, newAgentAction, ownSignIn } from './agentPresentation'
+import { agentName, agentOffline, newAgentAction } from './agentPresentation'
 import { accessHint, machineLine, seenFrom } from './boxPresentation'
 import { CustomAgentDialog } from './CustomAgentDialog'
 import { PreviewTag } from './PreviewTag'
@@ -145,16 +142,7 @@ export function MachineLine({
   )
 }
 
-/** Lists this computer's agent of a provider again, with the sign-in its own CLI has. */
-const linkOwnSignIn = (provider: LocalAgentProvider) =>
-  api
-    .localRuntimeAdopt(provider)
-    .catch((error) => toast.apiError(t("Could not use this computer's sign-in"), error))
-
-/**
- * Add an agent to a machine or sign in one it already has. On this computer, an agent its own
- * signed-in CLI could run is listed again with that sign-in instead (#6501).
- */
+/** Add an agent to a machine, or sign in one it already has. */
 export function NewAgentMenu({
   device,
   agents,
@@ -170,7 +158,6 @@ export function NewAgentMenu({
   onAdd: (provider: LocalAgentProvider) => void
 }) {
   const [customOpen, setCustomOpen] = useState(false)
-  const local = useLocalRuntimeState()
 
   // The custom ACP program is saved on this computer only, so only its own Desktop sets it.
   return (
@@ -185,8 +172,7 @@ export function NewAgentMenu({
         </MenuTrigger>
         <MenuContent align="start">
           {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {
-            const create = 'create' in newAgentAction(agents, provider)
-            const relink = create && here && ownSignIn(local, provider)
+            const action = newAgentAction(agents, provider)
             const { label, preview } = agentProvider(provider)
 
             return (
@@ -194,9 +180,9 @@ export function NewAgentMenu({
                 key={provider}
                 disabled={busy}
                 icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
-                onClick={() => (relink ? void linkOwnSignIn(provider) : onAdd(provider))}
+                onClick={() => onAdd(provider)}
               >
-                {create ? label : t('Sign in to {provider}', { provider: label })}
+                {'create' in action ? label : t('Sign in to {provider}', { provider: label })}
                 {preview && <PreviewTag />}
               </MenuItem>
             )
