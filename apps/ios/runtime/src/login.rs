@@ -75,9 +75,9 @@ pub(crate) async fn start(params: &Value, out: &Out) -> Result<Value> {
             match events.recv().await {
                 Ok(ev) if ev["method"] == "account/login/completed"
                     && ev["params"]["loginId"].as_str().is_none_or(|id| id == login) => break ev["params"].clone(),
-                Ok(_) => continue,
+                Ok(ev) if ev["method"] != crate::codex::CLOSED => continue,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(_) => break json!({"success": false}),
+                Ok(_) | Err(_) => break json!({"success": false}),
             }
         };
         attempts().lock().unwrap().remove(&attempt);

@@ -42,6 +42,10 @@ static EVENTS: OnceLock<(Mutex<VecDeque<String>>, Condvar)> = OnceLock::new();
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static STATE: OnceLock<tokio::sync::Mutex<State>> = OnceLock::new();
+/// Lifecycle commands, run one after another in the order Swift sent them.
+static ORDERED: OnceLock<tokio::sync::mpsc::UnboundedSender<Value>> = OnceLock::new();
+/// How long a ChatGPT device-code sign-in waits for its completion (the code expires sooner).
+const LOGIN_WAIT: Duration = Duration::from_secs(20 * 60);
 /// Codex's visible models from `model/list`, read after sign-in; empty while unknown.
 static MODELS: Mutex<Vec<Value>> = Mutex::new(Vec::new());
 
@@ -105,6 +109,10 @@ fn to_c(s: String) -> *mut c_char {
 /// `root` must be a valid NUL-terminated path.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn nr_init(root: *const c_char) -> i32 {
+    // Once per process: a second call would change CODEX_HOME under running threads.
+    if RUNTIME.get().is_some() {
+        return 0;
+    }
     let root = PathBuf::from(unsafe { read_c(root) });
     let _ = std::fs::create_dir_all(root.join("codex"));
     let _ = std::fs::create_dir_all(root.join("workspace"));
@@ -128,6 +136,13 @@ pub unsafe extern "C" fn nr_init(root: *const c_char) -> i32 {
         .build();
     match built {
         Ok(rt) => {
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+            rt.spawn(async move {
+                while let Some(cmd) = rx.recv().await {
+                    run(cmd).await;
+                }
+            });
+            let _ = ORDERED.set(tx);
             let _ = RUNTIME.set(rt);
             emit(json!({"ready": {"pid": std::process::id(), "workspace": workspace()}}));
             0
@@ -145,13 +160,27 @@ pub unsafe extern "C" fn nr_command(command: *const c_char) -> i32 {
     let text = unsafe { read_c(command) };
     let Some(rt) = RUNTIME.get() else { return -1 };
     let Ok(cmd) = serde_json::from_str::<Value>(&text) else { return -2 };
-    rt.spawn(async move {
-        let name = cmd["cmd"].as_str().unwrap_or_default().to_string();
-        if let Err(err) = dispatch(&name, &cmd).await {
-            emit(json!({"error": {"cmd": name, "message": format!("{err:#}")}}));
+    // Turning on and off, going to the background and back depend on order: a `stop` sent after
+    // a `start` must not run before it. They share one queue. Other commands (a sign-in waits
+    // for minutes) run on their own.
+    if ordered(cmd["cmd"].as_str().unwrap_or_default()) {
+        if let Some(queue) = ORDERED.get() {
+            return if queue.send(cmd).is_ok() { 0 } else { -1 };
         }
-    });
+    }
+    rt.spawn(run(cmd));
     0
+}
+
+fn ordered(name: &str) -> bool {
+    matches!(name, "start" | "stop" | "cleanup" | "foreground" | "background" | "suspend")
+}
+
+async fn run(cmd: Value) {
+    let name = cmd["cmd"].as_str().unwrap_or_default().to_string();
+    if let Err(err) = dispatch(&name, &cmd).await {
+        emit(json!({"error": {"cmd": name, "message": format!("{err:#}")}}));
+    }
 }
 
 /// Waits up to `timeout_ms` for the next event; returns NULL when none arrived.
@@ -490,12 +519,23 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
             let mut events = codex.events.subscribe();
             let r = codex.request("account/login/start", json!({"type": "chatgptDeviceCode"})).await?;
             emit(json!({"chatgptCode": {"userCode": r["userCode"], "uri": r["verificationUrl"]}}));
-            loop {
-                let Ok(ev) = events.recv().await else { break };
-                if ev["method"] == "account/login/completed" {
-                    emit(json!({"chatgptLogin": {"success": ev["params"]["success"], "error": ev["params"]["error"]}}));
-                    break;
+            let completed = tokio::time::timeout(LOGIN_WAIT, async {
+                loop {
+                    match events.recv().await {
+                        Ok(ev) if ev["method"] == "account/login/completed" => return Some(ev),
+                        Ok(ev) if ev["method"] != crate::codex::CLOSED => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Ok(_) | Err(_) => return None,
+                    }
                 }
+            })
+            .await;
+            match completed {
+                Ok(Some(ev)) => {
+                    emit(json!({"chatgptLogin": {"success": ev["params"]["success"], "error": ev["params"]["error"]}}))
+                }
+                Ok(None) => emit(json!({"chatgptLogin": {"success": false, "error": "app-server closed"}})),
+                Err(_) => emit(json!({"chatgptLogin": {"success": false, "error": "sign-in timed out"}})),
             }
             let logged_in = chatgpt_logged_in(&codex).await;
             publish_login(&codex, logged_in).await;
@@ -511,9 +551,13 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
             let connected = tunnel.as_ref().map(|t| t.connected.load(Ordering::SeqCst));
             emit(json!({"lifecycle": {"foreground": true, "tunnelConnected": connected}, "health": health}));
             if let Some(t) = tunnel {
-                t.sleeping.store(false, Ordering::SeqCst);
-                t.parked.store(false, Ordering::SeqCst);
-                t.kick.notify_one();
+                let slept = t.sleeping.swap(false, Ordering::SeqCst);
+                let parked = t.parked.swap(false, Ordering::SeqCst);
+                // A live connection is left alone: Notify keeps a permit, so an unneeded kick
+                // would close it the next time the tunnel waits.
+                if parked || slept || !t.connected.load(Ordering::SeqCst) {
+                    t.kick.notify_one();
+                }
             }
         }
         "health" => {

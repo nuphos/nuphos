@@ -97,6 +97,34 @@ struct ThisIPhoneState: Equatable {
     }
 }
 
+/// When to try `start` again after it failed, e.g. because the app opened without a network.
+struct StartRetry: Equatable {
+    /// Seconds to wait after the first, second, … failure; the last one repeats.
+    static let delays: [TimeInterval] = [5, 15, 60, 300]
+
+    private(set) var failures = 0
+    private(set) var notBefore: Date?
+
+    var delay: TimeInterval { Self.delays[min(max(failures - 1, 0), Self.delays.count - 1)] }
+
+    mutating func failed(at now: Date) {
+        failures += 1
+        notBefore = now.addingTimeInterval(delay)
+    }
+
+    mutating func succeeded() {
+        failures = 0
+        notBefore = nil
+    }
+
+    func due(at now: Date) -> Bool { notBefore.map { now >= $0 } ?? false }
+
+    /// Only a runtime its owner left on, now off, for the account signed in, is started again.
+    static func wanted(phase: ThisIPhoneState.Phase, enabledFor: String?, account: String?) -> Bool {
+        phase == .off && account != nil && enabledFor == account
+    }
+}
+
 /// This iPhone as a Nuphos computer: Codex and its tools run inside this app's process, so it is
 /// reachable from Nuphos only while the app is open. It signs in with the app's own Nuphos session,
 /// which stays in the app's Keychain item; the runtime only holds it in memory. Turning it on is
@@ -110,6 +138,12 @@ final class ThisIPhone {
     /// is false in the App Store app.
     static var available: Bool { RuntimeLibrary.functions != nil }
 
+    /// Whether the Runtimes page offers this iPhone. A UI test asks for it in a preview build
+    /// without the runtime (`-preview-this-iphone`), where it shows Off and can never turn on.
+    static var offered: Bool {
+        available || (PreviewIsolation.isActive && CommandLine.arguments.contains("-preview-this-iphone"))
+    }
+
     private(set) var state = ThisIPhoneState()
     var phase: ThisIPhoneState.Phase { state.phase }
     var active: Bool { state.active }
@@ -117,13 +151,15 @@ final class ThisIPhone {
 
     let label = "Nuphos · \(UIDevice.current.model)"
 
-    private static let enabledForKey = "nuphos.thisIPhone.enabledFor"
+    static let enabledForKey = "nuphos.thisIPhone.enabledFor"
     private var account: (key: String, token: String, origin: String)?
     /// nr_init runs once per process, for one account's folder.
     private var initializedFor: String?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var suspendTimer: Timer?
     private var suspendSent = false
+    private var retry = StartRetry()
+    private var retryTask: Task<Void, Never>?
 
     private init() {
         let center = NotificationCenter.default
@@ -198,6 +234,7 @@ final class ThisIPhone {
 
     private func stop(remember: Bool) {
         if !remember { UserDefaults.standard.removeObject(forKey: Self.enabledForKey) }
+        cancelRetry()
         guard active else { return }
         send(["cmd": "stop"])
         state.phase = .off
@@ -218,6 +255,11 @@ final class ThisIPhone {
         endBackgroundTask()
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "This iPhone") { [weak self] in
             MainActor.assumeIsolated { self?.suspendRunningTurns(thenEnd: true) }
+        }
+        // No background time at all: end running turns now, before iOS suspends the app.
+        guard backgroundTask != .invalid else {
+            suspendRunningTurns(thenEnd: false)
+            return
         }
         suspendTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -245,8 +287,36 @@ final class ThisIPhone {
     /// restarts it when not) and redial at once instead of waiting for the reconnect backoff.
     private func becameActive() {
         endBackgroundTask()
+        if retry.due(at: .now) { retryStart() }
         guard phase == .running else { return }
         send(["cmd": "foreground"])
+    }
+
+    /// `start` failed (no network, Nuphos unreachable): try again after a growing delay while the
+    /// app is on screen, and on the next return to it, as long as its owner still wants it on.
+    private func scheduleRetry() {
+        retry.failed(at: .now)
+        retryTask?.cancel()
+        let delay = retry.delay
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+            self?.retryStart()
+        }
+    }
+
+    private func retryStart() {
+        retryTask?.cancel()
+        retryTask = nil
+        let enabledFor = UserDefaults.standard.string(forKey: Self.enabledForKey)
+        guard StartRetry.wanted(phase: phase, enabledFor: enabledFor, account: account?.key) else { return cancelRetry() }
+        enable()
+    }
+
+    private func cancelRetry() {
+        retryTask?.cancel()
+        retryTask = nil
+        retry.succeeded()
     }
 
     private func endBackgroundTask() {
@@ -282,8 +352,16 @@ final class ThisIPhone {
 
     private struct UncheckedEvent: @unchecked Sendable { let value: [String: Any] }
 
-    private func handle(_ event: [String: Any]) {
+    func handle(_ event: [String: Any]) {
         state.apply(event)
+        if (event["tunnel"] as? [String: Any])?["state"] as? String == "revoked" {
+            // Removed from Nuphos (or its sign-in revoked): it must not register itself again at
+            // the next launch. The owner turns it on again if they want it back.
+            UserDefaults.standard.removeObject(forKey: Self.enabledForKey)
+            cancelRetry()
+        }
+        if event["registered"] != nil || event["started"] != nil { cancelRetry() }
+        if (event["error"] as? [String: Any])?["cmd"] as? String == "start" { scheduleRetry() }
         if !state.active { endBackgroundTask() }
     }
 

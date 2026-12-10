@@ -111,7 +111,7 @@ struct RuntimesPage: View {
     /// This build has the in-app runtime, so this iPhone can be used as a computer (#6335).
     private var thisIPhoneAvailable: Bool {
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
-        ThisIPhone.available
+        ThisIPhone.offered
         #else
         false
         #endif
@@ -135,7 +135,7 @@ struct RuntimesPage: View {
         List {
             #if os(iOS) && !NUPHOS_SHARE_EXTENSION
             // Until Nuphos lists this iPhone as a computer, its rows stand under a heading of their own.
-            if ThisIPhone.available, thisIPhoneBox == nil {
+            if ThisIPhone.offered, thisIPhoneBox == nil {
                 Section {
                     ThisIPhoneHeader().listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
                     ThisIPhoneRows()
@@ -143,10 +143,6 @@ struct RuntimesPage: View {
                 .listRowBackground(Theme.surface)
             }
             #endif
-            if boxes.isEmpty, !thisIPhoneAvailable {
-                ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to connect it and add a runtime."))
-                    .listRowBackground(Color.clear)
-            }
             ForEach(orderedBoxes) { box in
                 Section {
                     SelectorBoxHeader(box: box, current: false, expanded: true, metricsUnavailable: store.agentDevicesError, showsChevron: false)
@@ -230,7 +226,7 @@ struct RuntimesPage: View {
     /// This iPhone's computer, once Nuphos lists it.
     private var thisIPhoneBox: SelectorBox? {
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
-        guard ThisIPhone.available, let deviceId = ThisIPhone.shared.state.deviceId else { return nil }
+        guard ThisIPhone.offered, let deviceId = ThisIPhone.shared.state.deviceId else { return nil }
         return boxes.first { $0.device?.deviceId == deviceId }
         #else
         nil
