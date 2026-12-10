@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import nuphos_ios
@@ -37,5 +38,18 @@ enum GroupPhotoTests {
         #expect(ChatIcon.photo(nil) == nil)
         #expect(ChatIcon.photo("AAAA") == nil)
         print("Group photo decoding and icon passed")
+    }
+
+    /// Long-pressing a group chat's row previews it with the same photo the row shows.
+    @MainActor @Test static func preview() {
+        func render(_ conversation: AgentConversation) -> Data? {
+            let renderer = ImageRenderer(content: BotConversationPreview(conversation: conversation, title: "Launch plan").frame(width: 320))
+            renderer.scale = 2
+            return renderer.uiImage?.pngData()
+        }
+        let withPhoto = render(row(#","groupPhoto":"\#(webp)""#))
+        #expect(withPhoto != nil)
+        #expect(withPhoto != render(row("")))
+        print("Group photo preview passed")
     }
 }
