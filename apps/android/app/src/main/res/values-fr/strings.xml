@@ -18,7 +18,7 @@
     <string name="stop">Arrêter</string>
     <string name="coming_soon">Bientôt disponible dans l’app Nuphos.</string>
     <string name="no_chats">Aucune tâche pour l’instant</string>
-    <string name="no_chats_body">Lancez une tâche depuis la barre ci-dessous.</string>
+    <string name="no_chats_body">Les tâches que vous lancez, et celles que lancent vos Bots, s’affichent ici. Touchez + pour en lancer une.</string>
     <string name="couldnt_load_chats">Impossible de charger les tâches</string>
     <string name="couldnt_load_plans">Impossible de charger les plans</string>
     <string name="couldnt_load_teams">Impossible de charger les équipes</string>
