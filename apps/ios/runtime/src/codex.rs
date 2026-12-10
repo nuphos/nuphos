@@ -220,7 +220,7 @@ fn close(closed: &AtomicBool, pending: &Pending) {
 }
 
 impl AppClient {
-    async fn connect(url: &str, token: &str) -> Result<Arc<Self>> {
+    pub(crate) async fn connect(url: &str, token: &str) -> Result<Arc<Self>> {
         let mut request = url.into_client_request()?;
         request
             .headers_mut()

@@ -14,7 +14,7 @@ for sdk in $sdks; do
     *) die "unknown sdk: $sdk";;
   esac
   log "cargo build: $target"
-  (cd "$CODEX/codex-rs" && IPHONEOS_DEPLOYMENT_TARGET=$IOS_MIN cargo build -p nuphos-ios-runtime --release --target "$target" \
+  (cd "$CODEX/codex-rs" && IPHONEOS_DEPLOYMENT_TARGET=$IOS_MIN cargo build --locked -p nuphos-ios-runtime --release --target "$target" \
     --config profile.release.lto=false --config profile.release.codegen-units=16 --config profile.release.debug=0)
   lib=$CODEX/codex-rs/target/$target/release/libnuphos_ios_runtime.a
   exports=$(nm -gU "$lib" 2>/dev/null || true)   # nm exits 1 for archive members without symbols
