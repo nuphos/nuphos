@@ -286,7 +286,7 @@ fun ChannelScreen(
                     // A Bot's chat opens its details; a group chat, its Members, once it has loaded.
                     val group = botFace == null
                     // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
-                    ChatTitleCapsule(session.faces, session.title, ChannelWake.stateWord(session, pausedBox != null),
+                    ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
                         enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry") {
                         if (group) showMembers = true else detailsOpen = true
                     }
@@ -392,12 +392,12 @@ private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
 
 /** The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name. */
 @Composable
-private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, title: String, state: String?,
+private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, groupPhoto: String?, title: String, state: String?,
                              enabled: Boolean, tag: String, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = Modifier.height(44.dp).testTag(tag), shape = CircleShape,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
         Row(Modifier.padding(start = 6.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChatIcon(faces, title, 32.dp)
+            ChatIcon(faces, title, 32.dp, groupPhoto)
             Column {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary)
