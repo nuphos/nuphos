@@ -110,6 +110,10 @@ export const settingsHistoryScenarios: Scenario[] = [
         await send(page, 'Next, fast mode E2E_DELIVERY:retune-fast')
         await page.getByText('ACK E2E_DELIVERY:retune-fast', { exact: true }).waitFor()
         await openChip(page)
+        // A new Task starts on the fast mode the latest Task left on, so it may already be on.
+        const off = page.getByRole('button', { name: 'Turn off fast mode' })
+
+        if (await off.isVisible()) await off.click()
         await page.getByRole('button', { name: 'Turn on fast mode' }).click()
         await page.keyboard.press('Escape')
         await line(page, /turned fast mode on/).waitFor()
