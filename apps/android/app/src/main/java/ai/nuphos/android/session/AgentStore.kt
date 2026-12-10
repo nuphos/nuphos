@@ -1159,6 +1159,8 @@ class AgentStore(
                 unlinkError = null
                 selectedTeam = null
                 resetHistory()
+                savedLists = null
+                launchLists.forget(token)
                 credentials = credentials.reset()
             } else {
                 if (refreshed != old) {
