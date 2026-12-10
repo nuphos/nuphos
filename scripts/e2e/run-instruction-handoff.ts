@@ -12,7 +12,6 @@ import { startStack } from './stack.ts'
 let failed = false
 
 // As in the runtime image and on Desktop: text streams, so a resumed connection receives it.
-process.env.OPENAB_ACP_STREAMING = 'true'
 
 try {
   console.log(`Artifacts: ${artifacts}`)

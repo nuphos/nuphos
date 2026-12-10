@@ -7,7 +7,7 @@ import { logPath } from './processes.ts'
 // unregistered, a typo, another's personal dashboard, a panel this stack cannot run, and a
 // member setting a fallback they do not manage (#3184).
 const EXPECTED_FAILURE =
-  /"path":"\/auth\/social\/login"|Social sign-in is not configured|"error_code":"(gitlab_binding_access_denied|binding_private|sonarqube_integration_access_denied|device_held|device_not_found|invalid_email|dashboard_not_found)"|"event":"dashboard\.panel\.exec_failed"|"path":"\/teams\/[^"]+\/runtime-fallbacks\/[^"]+","status":403/
+  /"path":"\/auth\/social\/login"|Social sign-in is not configured|"error_code":"(gitlab_binding_access_denied|binding_private|sonarqube_integration_access_denied|device_held|device_not_found|invalid_email|dashboard_not_found)"|"event":"dashboard\.panel\.exec_failed".*"kind":"runtime_outdated"|"path":"\/teams\/[^"]+\/runtime-fallbacks\/[^"]+","status":403/
 
 // The fixture agent refuses prompts as too long, in DeepSeek's words (#3160, #6296) and after a
 // failed compaction in Claude's, and as unable to reach its API (#3401) on purpose too.
@@ -73,4 +73,14 @@ export async function fixtureRuntimeId(
   if (!id) throw new Error(`No agent on ${computer}, got ${response.status}`)
 
   return id
+}
+
+/** Whether any agent's usage reads as offline, as it does once its last reading has expired. */
+export async function usageOffline(stack: { apiUrl: string; teamId: string; token: string }) {
+  const response = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/agent-runtimes/quota`, {
+    headers: { authorization: `Bearer ${stack.token}` },
+  })
+  const { quotas } = (await response.json()) as { quotas: { offline?: true }[] }
+
+  return quotas.some((quota) => quota.offline)
 }

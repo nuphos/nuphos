@@ -17,7 +17,6 @@ const WORK_AFTER_PAUSE_MS = 8_000
 let failed = false
 
 // As in the runtime image and on Desktop: text streams, so a resumed connection receives it.
-process.env.OPENAB_ACP_STREAMING = 'true'
 
 const check = (label: string, ok: boolean, detail = '') => {
   console.log([ok ? 'PASS' : 'FAIL', label, detail].filter(Boolean).join(' '))

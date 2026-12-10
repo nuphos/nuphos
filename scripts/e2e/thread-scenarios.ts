@@ -121,6 +121,8 @@ export const threadScenarios: Scenario[] = [
         await chip()
         await page.getByRole('button', { name: 'Turn off fast mode' }).click()
         await page.keyboard.press('Escape')
+        // The same wait: the next scenario's message must not overtake this pick either (#4394).
+        await until("the parent's session to turn fast mode off", async () => took('fast=off'))
       } finally {
         await stopOffering()
       }
