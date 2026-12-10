@@ -108,8 +108,18 @@ export const threadScenarios: Scenario[] = [
           `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
         )
       }
-      // Fast mode stays this person's pick for new Tasks; later scenarios start with it off,
-      // which the agent accepts only while it offers fast mode.
+      // The thread's result comes back to the parent as a turn of its own, which a host restart would fail.
+      const parent = agentLog(stack).find(
+        (entry) => entry.marker === 'E2E_DELIVERY:inherit-parent',
+      )?.sessionId
+
+      await until(
+        'the parent to answer the thread’s result',
+        async () =>
+          agentLog(stack).filter((entry) => entry.sessionId === parent && entry.event === 'finish')
+            .length >= 3,
+      )
+      // Fast mode goes back off, as later scenarios expect, while the agent still offers it.
       const stopAgain = await stack.offerDefaultStandIn()
 
       try {

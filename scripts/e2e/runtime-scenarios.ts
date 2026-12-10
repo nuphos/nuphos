@@ -22,6 +22,7 @@ async function sendWhileAway(
   away: (during: () => Promise<void>) => Promise<void>,
 ) {
   await newTask(page)
+  await pickAgent(page, 'E2E fixture agent')
   await send(page, `Before it is away E2E_DELIVERY:${marker}-before`)
   await page.getByText(`ACK E2E_DELIVERY:${marker}-before`).waitFor()
   await away(async () => {
@@ -43,6 +44,7 @@ export const runtimeScenarios: Scenario[] = [
     name: 'the agent host restarts between two messages and the conversation carries on',
     run: async (page, stack) => {
       await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Before the restart E2E_DELIVERY:before')
       await page.getByText('ACK E2E_DELIVERY:before').waitFor()
       await stack.restartAgentHost(async () => {
