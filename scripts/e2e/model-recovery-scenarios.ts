@@ -111,7 +111,7 @@ export const modelRecoveryScenarios: Scenario[] = [
 
       try {
         await row(LABEL).waitFor({ timeout: 60_000 })
-        await pickInRow(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+        await pickInRow(page, 'E2E fixture agent', /^Claude Code/)
         await send(page, 'Before the move E2E_DELIVERY:model-recovery')
         await page.getByText('ACK E2E_DELIVERY:model-recovery').waitFor({ timeout: 60_000 })
         // The move a person makes: the computer's row in the runtime menu, then its Codex.

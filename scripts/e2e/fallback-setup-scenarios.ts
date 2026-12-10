@@ -14,7 +14,7 @@ const SECOND = 'E2E second agent'
 async function choose(page: Page, trigger: Locator, label: string) {
   await trigger.click()
   // The computer's row opens a submenu of its runtimes.
-  await pickInRow(page, label, new RegExp(`^${label}.*Claude Code`))
+  await pickInRow(page, label, /^Claude Code/)
 }
 
 async function call(

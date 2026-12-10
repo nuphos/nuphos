@@ -68,7 +68,7 @@ export const settingsHistoryScenarios: Scenario[] = [
     name: "a thread's model changed by update_thread, the picker and a move is recorded in the API and the conversation",
     run: async (page, stack) => {
       // The first agent offers effort levels.
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
       const theme = await page.evaluate(() => document.documentElement.className)
 
       try {
@@ -186,7 +186,7 @@ export const settingsHistoryScenarios: Scenario[] = [
         await newTask(page)
         await pickAgent(page, 'E2E fixture agent')
       } finally {
-        stopOffering()
+        await stopOffering()
         await page.evaluate((previous) => {
           document.documentElement.className = previous
         }, theme)

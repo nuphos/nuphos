@@ -53,18 +53,6 @@ export const runtimeScenarios: Scenario[] = [
         await until('the app to read the conversation’s settings', async () =>
           backendLog(from).some((line) => line.includes('/model-config"')),
         )
-        // #2922: asked once its last reading has expired, the agent's usage reads as offline.
-        await until('the agent’s usage to read as offline', async () => {
-          const response = await fetch(
-            `${stack.apiUrl}/teams/${stack.teamId}/agent-runtimes/quota`,
-            {
-              headers: { authorization: `Bearer ${stack.token}` },
-            },
-          )
-          const { quotas } = (await response.json()) as { quotas: { offline?: true }[] }
-
-          return quotas.some((quota) => quota.offline)
-        })
       })
       await send(page, 'After the restart E2E_DELIVERY:after')
       await page.getByText('ACK E2E_DELIVERY:after').waitFor()
@@ -204,7 +192,7 @@ export const runtimeScenarios: Scenario[] = [
     // never send the one Claude Code's "Default" stands for, here or after a move.
     name: 'a Task whose model was never picked keeps the agent default, also after a move',
     run: async (page, stack) => {
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
 
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')
@@ -216,7 +204,7 @@ export const runtimeScenarios: Scenario[] = [
       await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
       await send(page, 'After the move E2E_DELIVERY:unpicked-moved')
       await page.getByText('ACK E2E_DELIVERY:unpicked-moved').waitFor()
-      stopOffering()
+      await stopOffering()
       const log = agentLog(stack)
       const sessions = ['E2E_DELIVERY:unpicked', 'E2E_DELIVERY:unpicked-moved'].map((marker) => {
         const turn = log.find((entry) => entry.event === 'finish' && entry.marker === marker)

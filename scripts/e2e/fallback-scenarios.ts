@@ -120,7 +120,7 @@ export const fallbackScenarios: Scenario[] = [
         (await call<{ runtimes: Runtime[] }>('GET', `${team}/agent-runtimes`)).runtimes
       const listed = await runtimes(owner)
       const idOf = (label: string) => {
-        const id = listed.find((runtime) => runtime.label === label)?.id
+        const id = listed.find((runtime) => runtime.label === label || runtime.label.endsWith(` in ${label}`))?.id
 
         if (!id) throw new Error(`${label} is not listed`)
 
@@ -229,7 +229,7 @@ function movesDown(name: string, prompt: string, expected?: RegExp): Scenario {
       const team = `/teams/${stack.teamId}`
       const { runtimes } = await owner<{ runtimes: Runtime[] }>('GET', `${team}/agent-runtimes`)
       const [first, second] = ['E2E fixture agent', 'E2E second agent'].map(
-        (label) => runtimes.find((runtime) => runtime.label === label)!.id,
+        (label) => runtimes.find((runtime) => runtime.label.endsWith(` in ${label}`))!.id,
       )
       const fallBackTo = (fallbackRuntimeId: string | null) =>
         owner('PUT', `${team}/runtime-fallbacks/${first}`, { fallbackRuntimeId })

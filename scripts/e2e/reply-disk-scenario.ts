@@ -1,6 +1,7 @@
 // A reply preview and a runtime warning must occupy separate space in a real Desktop chat.
 import { join } from 'node:path'
 
+import { fixtureRuntimeId } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { laptopOnline, LAPTOP } from './laptop-fixture.ts'
 import { artifacts } from './processes.ts'
@@ -16,6 +17,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
     title: 'Reply Preview Bot',
     avatar: '07-ada',
     agentRuntime: 'claude-code',
+    runtimeId: await fixtureRuntimeId(stack),
   })
 
   must(created.status === 201, `fixture Bot creation returned ${created.status}`)
@@ -117,7 +119,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
       await page.getByRole('menu').getByText('E2E fixture agent').first().click()
       await pickInSubmenu(
         page,
-        page.getByRole('menuitem', { name: /^E2E fixture agent.*Claude Code/ }).last(),
+        page.getByRole('menuitem', { name: /^Claude Code/ }).last(),
       )
     }
     online()

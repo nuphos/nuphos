@@ -60,7 +60,7 @@ export const threadScenarios: Scenario[] = [
       const chip = () => page.getByRole('button', { name: /^Model settings/ }).click()
       // The parent picks an effort while its agent offers effort levels; the thread's session
       // then has none, as a model without effort levels does. The rest still carries over.
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
       const took = (detail: string) => {
         const parent = agentLog(stack).find(
           (entry) => entry.marker === 'E2E_DELIVERY:inherit-parent',
@@ -92,7 +92,7 @@ export const threadScenarios: Scenario[] = [
           ['model=fixture-small', 'fast=on'].every(took),
         )
       } finally {
-        stopOffering()
+        await stopOffering()
       }
       await send(page, 'Start a thread E2E_INHERIT E2E_DELIVERY:inherit')
       await until('the thread with no pick to finish', async () =>

@@ -41,7 +41,7 @@ export const providerMoveScenarios: Scenario[] = [
   {
     name: 'a Task moved to Codex and back names its model and effort, and its sessions start on them',
     run: async (page, stack) => {
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
       const theme = await page.evaluate(() => {
         const previous = document.documentElement.className
 
@@ -111,7 +111,7 @@ export const providerMoveScenarios: Scenario[] = [
         if (!back.effort)
           throw new Error(`The session after moving back has no effort: ${JSON.stringify(back)}`)
       } finally {
-        stopOffering()
+        await stopOffering()
         await page.evaluate((previous) => {
           document.documentElement.className = previous
         }, theme)

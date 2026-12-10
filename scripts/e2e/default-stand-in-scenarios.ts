@@ -10,7 +10,7 @@ export const defaultStandInScenarios: Scenario[] = [
   {
     name: 'pick the model the agent default stands for, move the Task, and it stays on that model',
     run: async (page, stack) => {
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
 
       try {
         await newTask(page)
@@ -31,7 +31,7 @@ export const defaultStandInScenarios: Scenario[] = [
         await send(page, 'After the move E2E_DELIVERY:stand-in-moved')
         await page.getByText('ACK E2E_DELIVERY:stand-in-moved').waitFor()
       } finally {
-        stopOffering()
+        await stopOffering()
       }
       const log = agentLog(stack)
       const turn = log.find(

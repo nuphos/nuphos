@@ -34,7 +34,7 @@ export const offlineScenarios: Scenario[] = [
       await banner.waitFor()
       await page.screenshot({ path: join(artifacts, 'offline-banner.png') })
       await banner.getByRole('button', { name: 'Switch runtime' }).click()
-      await pickInRow(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickInRow(page, 'E2E fixture agent', /^Claude Code/)
       await until('the banner to leave', async () => (await banner.count()) === 0)
       await send(page, 'After the laptop E2E_DELIVERY:after-offline')
       await page.getByText('ACK E2E_DELIVERY:after-offline').waitFor()
