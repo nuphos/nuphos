@@ -172,6 +172,17 @@ describe('Bot identity', () => {
     expect(plain).not.toContain('Delegate work by default')
   })
 
+  // #6535: a Bot that works for minutes before its first post looks stuck.
+  test('a Bot says what it will do before it delegates, and answers a quick question alone', () => {
+    const bot = renderInstructionsBlock([], [], { name: 'Release Helper' }) ?? ''
+    const ack = bot.indexOf('first tell them in one short line what you will do')
+
+    expect(ack).toBeGreaterThan(-1)
+    expect(bot.slice(ack)).toContain('`channel_post`')
+    expect(ack).toBeLessThan(bot.indexOf('`create_thread`'))
+    expect(bot).toContain('Answer quick questions and lookups yourself, with only the answer')
+  })
+
   test('a Bot without instructions is told to ask for them', () => {
     expect(renderInstructionsBlock([], [], { name: 'New Bot' })).toContain(
       'You have no instructions yet',
