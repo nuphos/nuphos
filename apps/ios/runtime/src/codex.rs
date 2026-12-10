@@ -213,6 +213,9 @@ pub struct AppClient {
     token: String,
 }
 
+/// The event a client's subscribers get once its socket is gone.
+pub const CLOSED: &str = "nuphos/appServerClosed";
+
 /// Marks the client dead and fails every waiting request at once (dropping its sender).
 fn close(closed: &AtomicBool, pending: &Pending) {
     closed.store(true, Ordering::SeqCst);
@@ -281,6 +284,9 @@ impl AppClient {
                 }
             }
             close(&closed, &pending);
+            // The client keeps a sender of its own, so subscribers would never see the channel
+            // close: tell them the socket is gone.
+            let _ = events.send(json!({"method": CLOSED}));
             emit(json!({"notice": "app-server connection closed"}));
         });
         Ok(client)

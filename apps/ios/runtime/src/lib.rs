@@ -523,8 +523,9 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
                 loop {
                     match events.recv().await {
                         Ok(ev) if ev["method"] == "account/login/completed" => return Some(ev),
-                        Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                        Err(_) => return None,
+                        Ok(ev) if ev["method"] != crate::codex::CLOSED => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Ok(_) | Err(_) => return None,
                     }
                 }
             })
