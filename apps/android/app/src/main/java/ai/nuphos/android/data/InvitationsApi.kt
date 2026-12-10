@@ -2,7 +2,6 @@ package ai.nuphos.android.data
 
 import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.model.TeamInvitationsEnvelope
-import java.net.URLEncoder
 
 private typealias Send = suspend (String, String, String, List<Pair<String, String>>, JsonValue?) -> String
 
@@ -31,6 +30,6 @@ class InvitationsApi(
     override suspend fun reject(id: String) = answer(id, "reject")
 
     private suspend fun answer(id: String, verb: String) {
-        send("POST", "invitations/${URLEncoder.encode(id, "UTF-8")}/$verb", token, emptyList(), null)
+        send("POST", "invitations/$id/$verb", token, emptyList(), null)
     }
 }

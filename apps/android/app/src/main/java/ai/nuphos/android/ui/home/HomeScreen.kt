@@ -456,14 +456,12 @@ fun HomeScreen(
         val accountGeneration = auth.generation
         val token = auth.token.orEmpty()
         val access = AiAccess.bind(token)
-        var workspaceRevision = store.workspaceRevision
-        val current = { auth.generation == accountGeneration && auth.token == token && auth.user?.id == user.id &&
-            access() && store.workspaceRevision == workspaceRevision }
+        // Invitations belong to the account, so a team created or joined from the setup sheet must not end them.
+        val current = { auth.generation == accountGeneration && auth.token == token && auth.user?.id == user.id && access() }
         InvitationsStore(InvitationsApi(token), WorkspaceApi(token), setupScope, current,
             { saved, selected ->
                 if (!current()) false else {
                     val accepted = store.acceptMemberships(saved, selected?.id)
-                    if (accepted) workspaceRevision = store.workspaceRevision
                     if (accepted && selected != null) { showInvitations = false; showSetup = false }
                     accepted
                 }

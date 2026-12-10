@@ -4,11 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ai.nuphos.android.R
-import ai.nuphos.android.data.AgentChatApi
 import ai.nuphos.android.data.InvitationsTransport
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.WorkspaceTransport
 import ai.nuphos.android.data.serverCode
+import ai.nuphos.android.data.serverStatus
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamInvitation
 import kotlinx.coroutines.CancellationException
@@ -115,7 +115,7 @@ class InvitationsStore(
 
     private fun errorText(e: Exception): String = when {
         e.serverCode() == "team_not_found" -> text(R.string.invitations_team_gone)
-        e is AgentChatApi.Conflict.Other && e.status == 403 -> text(R.string.invitations_forbidden)
+        e.serverStatus() == 403 -> text(R.string.invitations_forbidden)
         else -> text(R.string.invitations_failed)
     }
 }
