@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">Entorno de este teléfono</string>
+    <string name="phone_runtime_notification_title">Nuphos se está ejecutando en este teléfono</string>
+    <string name="phone_runtime_notification_text">Los agentes pueden seguir trabajando mientras Nuphos está en segundo plano.</string>
+</resources>

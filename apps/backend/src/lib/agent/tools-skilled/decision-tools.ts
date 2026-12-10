@@ -12,10 +12,12 @@ import {
   questionField,
   questionsField,
   requestIdField,
+  writtenQuestions,
 } from './decision-fields'
 import { secretFieldsProblem, secretInstruction, secretSchema } from './decision-secrets'
 import { labelField, withLabel } from './labeling'
 
+import type { WrittenQuestion } from './decision-fields'
 import type { ExplicitUserDecision } from './types'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { SelectionKey } from '@/lib/claude-code-preview/credential-lister'
@@ -84,6 +86,21 @@ const PROVIDER_NAMES = Object.keys(CONNECTABLE_PROVIDERS) as [
   ...ConnectableProvider[],
 ]
 
+/** `gcp` is the one name a model mistakes for the member's own Google account, so it carries its own description. */
+const PROVIDER_ITEM = z.union([
+  z
+    .literal('gcp')
+    .describe(
+      "A Google Cloud project (GKE, Compute Engine, IAM). Never the member's Gmail, Google Drive, Google Calendar or Google account: ask for those with `credentials`.",
+    ),
+  z.enum(
+    PROVIDER_NAMES.filter((name) => name !== 'gcp') as [
+      Exclude<ConnectableProvider, 'gcp'>,
+      ...Exclude<ConnectableProvider, 'gcp'>[],
+    ],
+  ),
+])
+
 export function isConnectableProvider(name: unknown): name is ConnectableProvider {
   return typeof name === 'string' && Object.hasOwn(CONNECTABLE_PROVIDERS, name)
 }
@@ -99,7 +116,7 @@ export function integrationTargetProblem(input: {
 }): string | null {
   if (input.credentials === undefined) return null
   if (!Array.isArray(input.credentials) || !input.credentials.every(isPersonalCredentialRef)) {
-    return "`credentials` names only the member's own credential, {provider: 'personal', id} with id one of github, linear, gmail, google-drive, google-calendar; ask for team access with `providers`."
+    return "`credentials` names only the member's own credential, {provider: 'personal', id} with id one of github, linear, gmail, google-drive, google-calendar, outlook, outlook-calendar, onedrive, microsoft-teams; ask for team access with `providers`."
   }
   if (input.providers !== undefined) {
     return "Pass either `providers` (any access of that kind, a team binding included) or `credentials` (only the member's own), not both: ask one question per target."
@@ -111,27 +128,6 @@ export function integrationTargetProblem(input: {
 /** Why a request's Connect or secure input card cannot be asked as its input names it. */
 export function cardProblem(input: Record<string, unknown>): string | null {
   return integrationTargetProblem(input) ?? secretFieldsProblem(input)
-}
-
-type WrittenQuestion = { question: string; options?: string[]; multiSelect?: boolean }
-
-/**
- * A card's questions written out as markdown after a `---` separator, for
- * clients that draw only `question` and `body`. Each question and option is
- * one line. Desktop and iOS build the same text to find and drop it.
- */
-export function writtenQuestions(questions: readonly WrittenQuestion[]): string {
-  const line = (text: string) => text.replace(/\s+/g, ' ').trim()
-  const list = questions
-    .map(({ question, options, multiSelect }, index) =>
-      [
-        `**${String(index + 1)}. ${line(question)}**${multiSelect ? ' (any number)' : ''}`,
-        ...(options ?? []).map((option) => `- ${line(option)}`),
-      ].join('\n'),
-    )
-    .join('\n\n')
-
-  return `\n\n---\n\n${list}`
 }
 
 /** A card's body with its `questions` written out after it. */
@@ -172,7 +168,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'Whenever you would stop and wait for the user to choose or approve something, even a small choice or an offer of a next step, open a card: options written only in chat text never reach their Inbox. ' +
         "First search memory_get for the question's concrete terms: it may be answered already. " +
         'For an integration or cloud account the task needs that is not connected, or not selected for this conversation, use category `integration` with `providers`: the Desktop app shows a Connect card. ' +
-        "`providers` asks for any access of that kind: a team binding answers it too. For the member's own account (their own Gmail, Google Drive, Google Calendar, GitHub or Linear), pass it in `credentials` as a (provider, id) pair instead, e.g. {provider: 'personal', id: 'gmail'}, whether or not they have connected it yet: only selecting it answers the question. Never ask for their mail, files or calendar with `providers`: `gcp` is a Google Cloud project, not their Google account. Ask for it only when the task needs the member's own token, not to act as them on a team binding. " +
+        "`providers` asks for any access of that kind: a team binding answers it too. For the member's own account (their own Gmail, Google Drive, Google Calendar, Outlook, Outlook Calendar, OneDrive, Microsoft Teams, GitHub or Linear), pass it in `credentials` as a (provider, id) pair instead, e.g. {provider: 'personal', id: 'gmail'}, whether or not they have connected it yet: only selecting it answers the question. Never ask for their mail, files or calendar with `providers`: `gcp` is a Google Cloud project, not their Google account. Ask for it only when the task needs the member's own token, not to act as them on a team binding. " +
         'Never ask in a free-text question to tick a credential in the picker: only a question with `providers` resolves itself, and resumes you, once that credential is selected, by the user or by a parent agent. ' +
         'Name only providers the task actually needs. Do not use `providers` when the credential is already selected and a call fails with AccessDenied or 403 (connecting another account does not fix missing permissions), or for MCP servers. ' +
         'For an API key, password or other secret only the user can type, use category `credential` with `secretName`: in the Desktop app the user then gets a masked input that writes the value to a file on this runtime, never into the conversation. Never ask the user to paste a secret into chat. ' +
@@ -205,7 +201,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
           multiSelect: multiSelectField.optional(),
           questions: questionsField.optional(),
           providers: z
-            .array(z.enum(PROVIDER_NAMES))
+            .array(PROVIDER_ITEM)
             .min(1)
             .max(6)
             .optional()

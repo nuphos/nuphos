@@ -83,3 +83,16 @@ test("a row's gutter shows its own dot, else a folded child's, and only on conve
   assert.equal(gutterDot(row, []), null)
   assert.equal(gutterDot({ key: 'agents', dot: 'unread' }, []), undefined)
 })
+
+const snoozed = (snoozedUntil: string) => ({
+  inputRequests: [{ ...request('open'), snoozedUntil }],
+})
+
+test('a question snoozed to a time still to come does not make a sub-agent wait until then', () => {
+  assert.equal(subAgentState(snoozed('2999-01-01T09:00:00Z'), turn), 'running')
+  assert.equal(
+    rowDot({ parentSessionId: 'parent', ...snoozed('2999-01-01T09:00:00Z') }, idle, false),
+    null,
+  )
+  assert.equal(subAgentState(snoozed('2026-01-01T09:00:00Z'), idle), 'waiting')
+})

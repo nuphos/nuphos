@@ -1,1 +1,1 @@
-Fix: typing @ in a group chat now offers that chat's own Bots first, and a group chat's own agents appear without placeholder rows. Pinned Bot faces no longer use the attention red.
+Feature: show and add emoji reactions on messages, paste from and copy to your phone in the remote desktop view, and open integration questions as cards in the chat.

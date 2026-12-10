@@ -18,6 +18,13 @@ import type { AgentAddition, PendingRemoval, PendingReset, RegisteredAgent } fro
 import type { LocalRuntimeStatus, RemovableAgent } from './local-runtime/protocol'
 import type { RequestOrigin } from '@/lib/request-origin'
 
+function reportedToggles(status: LocalRuntimeStatus) {
+  return {
+    ...(typeof status.autoInstall === 'boolean' ? { autoInstall: status.autoInstall } : {}),
+    ...(status.memoryProtection ? { memoryProtection: status.memoryProtection } : {}),
+  }
+}
+
 /**
  * Notes that the host reported in, and keeps the agents a status report shows signed in
  * listed after the computer goes offline (not one a Vault-shared token signs in, which lives
@@ -53,8 +60,8 @@ export async function recordDeviceAgents(
       $set: {
         lastSeenAt: new Date(),
         ...(from ? { lastSeen: from } : {}),
-        // Kept so its card shows the switch while it is offline (computer-app-update).
-        ...(typeof status.autoInstall === 'boolean' ? { autoInstall: status.autoInstall } : {}),
+        // Kept so its card shows the switches while it is offline (computer-app-update).
+        ...reportedToggles(status),
         ...(next ? { agents: next } : {}),
       },
       ...(gone.length > 0 ? { $pull: { addedAgents: { instanceId: { $in: gone } } } } : {}),

@@ -455,6 +455,19 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PUT` (add) or `DELETE` (take back) `…/messages/:id/reactions/:emoji`:
+    /// the viewer's own reaction. `appending(path:)` percent-encodes the emoji.
+    static func react(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Bool) async throws {
+        _ = try await send(
+            add ? "PUT" : "DELETE", reactionPath(sessionId: sessionId, messageId: messageId, emoji: emoji),
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Optional<Int>.none
+        )
+    }
+
+    static func reactionPath(sessionId: String, messageId: String, emoji: String) -> String {
+        "agent/conversations/\(sessionId)/messages/\(messageId)/reactions/\(emoji)"
+    }
+
     // MARK: Auto Mode
 
     /// `GET /agent/auto-mode/bypass?sessionId=` → whether this conversation

@@ -25,6 +25,8 @@ export type ReplyQuestion = {
   credentials?: AgentInputRequest['credentials']
   /** The desktop a `computer` request hands over. */
   desktop?: AgentInputRequest['desktop']
+  /** When its owner snoozed it out of their Inbox until. */
+  snoozedUntil?: string
 }
 
 /** A question card as the transcript shows it. */
@@ -53,6 +55,7 @@ export function requestQuestion({
   providers,
   credentials,
   desktop,
+  snoozedUntil,
 }: Pick<
   AgentInputRequest,
   | 'id'
@@ -68,6 +71,7 @@ export function requestQuestion({
   | 'providers'
   | 'credentials'
   | 'desktop'
+  | 'snoozedUntil'
 >): ReplyQuestion {
   return {
     id,
@@ -82,6 +86,7 @@ export function requestQuestion({
     ...(category === 'integration' && providers?.length && { providers }),
     ...(category === 'integration' && credentials?.length && { credentials }),
     ...(category === 'computer' && desktop && { desktop }),
+    ...(snoozedUntil && { snoozedUntil }),
   }
 }
 

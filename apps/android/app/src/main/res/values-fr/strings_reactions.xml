@@ -1,0 +1,14 @@
+<resources>
+    <string name="reactions_add">Ajouter une réaction</string>
+    <string name="reactions_save_failed">Impossible d’enregistrer la réaction</string>
+    <string name="reactions_search">Rechercher un emoji</string>
+    <string name="reactions_empty">Aucun emoji trouvé</string>
+    <string name="reactions_you">Vous</string>
+    <string name="reactions_by">Réaction avec %2$s : %1$s</string>
+    <string name="reactions_names_two">%1$s et %2$s</string>
+    <plurals name="reactions_names_more">
+        <item quantity="one">%1$s, %2$s et %3$d autre personne</item>
+        <item quantity="many">%1$s, %2$s et %3$d autres personnes</item>
+        <item quantity="other">%1$s, %2$s et %3$d autres personnes</item>
+    </plurals>
+</resources>
