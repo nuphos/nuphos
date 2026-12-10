@@ -29,9 +29,9 @@ class NewRuntimeStoreTest {
         assertTrue(NewRuntime.action(listOf(runtime(signedIn = false)), "codex") is NewRuntime.Action.SignIn)
         // Each Antigravity has a home and an account of its own, so one already signed in
         // leaves room for another, as with every other provider.
-        assertEquals("A computer without Antigravity cannot add it", NewRuntime.Action.Create, NewRuntime.action(emptyList(), "antigravity"))
+        assertEquals("A computer without Antigravity can add it", NewRuntime.Action.Create, NewRuntime.action(emptyList(), "antigravity"))
         assertEquals(NewRuntime.Action.Create, NewRuntime.action(listOf(runtime()), "antigravity"))
-        assertEquals("A computer with a signed-in Antigravity cannot add a second one",
+        assertEquals("A computer with a signed-in Antigravity can add a second one",
             NewRuntime.Action.Create, NewRuntime.action(listOf(runtime(provider = "antigravity")), "antigravity"))
         assertTrue(NewRuntime.action(listOf(runtime(provider = "antigravity", signedIn = false)), "antigravity") is NewRuntime.Action.SignIn)
         assertEquals("Codex 3", NewRuntime.defaultName(listOf(runtime(), runtime("codex 2")), "codex"))
