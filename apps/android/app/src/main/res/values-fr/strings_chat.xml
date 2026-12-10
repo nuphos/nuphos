@@ -209,8 +209,6 @@
     <string name="chat_summary_no_triggers">Demandez ici de planifier un travail récurrent.</string>
     <string name="chat_summary_idle">Inactif</string>
     <string name="chat_bot_details_title">Détails du Bot</string>
-    <string name="chat_bot_state_waiting">%1$d en attente de réponse</string>
-    <string name="chat_bot_state_running">%1$d en cours</string>
     <string name="chat_summary_idle_since">Inactif · %1$s</string>
     <string name="chat_bot_details_no_triggers">Demandez ici de planifier un travail récurrent.</string>
     <string name="chat_summary_paused">En pause</string>

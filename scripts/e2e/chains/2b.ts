@@ -22,6 +22,7 @@ import { skillScenarios } from '../skill-scenarios.ts'
 import { terminalScenarios } from '../terminal-scenarios.ts'
 import { threadModeScenario } from '../thread-scenarios.ts'
 import { tunnelScenarios } from '../tunnel-scenarios.ts'
+import { whatsappScenarios } from '../whatsapp-scenarios.ts'
 
 chain('2b', [
   ...signInScenarios,
@@ -48,6 +49,7 @@ chain('2b', [
   ...botImportRuntimeScenarios,
   // Imports a Bot of its own and makes another with "+".
   ...botImportModeScenarios,
+  ...whatsappScenarios,
   // Last: this computer has Claude Code from then on.
   ...installScenarios,
   formScenario,

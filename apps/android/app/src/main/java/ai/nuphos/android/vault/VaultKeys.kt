@@ -1,0 +1,90 @@
+package ai.nuphos.android.vault
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlin.coroutines.resume
+
+/** This device's Vault identity: the id the backend gave it and its public key, which are not secret. */
+class VaultDeviceId(val deviceId: String, val publicKey: String)
+
+/**
+ * Keeps this device's X25519 private key. The key is sealed under an AES key that lives in the Android
+ * Keystore (this device only, never backed up, usable only after the person's biometric or device
+ * credential), and the sealed bytes sit in the no-backup directory. There is no fallback: without a
+ * secure lock screen and a Keystore, [available] is false and the Vault stays off.
+ */
+class VaultKeys(private val context: Context, userId: String) {
+    private val alias = "nuphos.vault.$userId"
+    private val file = File(context.noBackupFilesDir, "vault-device-${userId.filter { it.isLetterOrDigit() || it == '-' }}")
+
+    fun available() = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+
+    fun device(): VaultDeviceId? = runCatching { file.readLines().let { VaultDeviceId(it[0], it[1]) } }.getOrNull()
+
+    /** Seals [privateKey] without storing it, so a failure comes before anything is added to the backend. */
+    fun seal(privateKey: ByteArray): ByteArray {
+        val key = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER).apply {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setUserAuthenticationRequired(true)
+                .setUserAuthenticationParameters(UNLOCK_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                .build())
+        }.generateKey()
+        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key) }
+        return cipher.iv + cipher.doFinal(privateKey)
+    }
+
+    fun store(deviceId: String, publicKey: String, sealed: ByteArray) {
+        file.writeText("$deviceId\n$publicKey\n${VaultCrypto.b64(sealed)}\n")
+    }
+
+    /** The private key, after [authenticate] within the last [UNLOCK_SECONDS]; throws if that has lapsed. */
+    fun privateKey(): ByteArray {
+        val sealed = VaultCrypto.fromB64(file.readLines()[2])
+        val cipher = Cipher.getInstance(CIPHER).apply {
+            init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, sealed, 0, IV_BYTES))
+        }
+        return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+    }
+
+    fun forget() {
+        file.delete()
+        runCatching { KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(alias) }
+    }
+
+    private fun secretKey() = KeyStore.getInstance(PROVIDER).apply { load(null) }.getKey(alias, null) as SecretKey
+
+    companion object {
+        private const val PROVIDER = "AndroidKeyStore"
+        private const val CIPHER = "AES/GCM/NoPadding"
+        private const val IV_BYTES = 12
+        private const val UNLOCK_SECONDS = 30
+        private const val ALLOWED = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+        /** Asks for the biometric or device credential; true once the person has passed it. */
+        suspend fun authenticate(context: Context, title: String): Boolean = suspendCancellableCoroutine { done ->
+            val signal = CancellationSignal()
+            val callback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { done.resume(true) }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { done.resume(false) }
+            }
+            BiometricPrompt.Builder(context).setTitle(title).setAllowedAuthenticators(ALLOWED).build()
+                .authenticate(signal, context.mainExecutor, callback)
+            done.invokeOnCancellation { signal.cancel() }
+        }
+    }
+}
