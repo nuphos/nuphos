@@ -175,9 +175,10 @@ export const Sidebar = memo(function Sidebar({
         className={clsx('flex-shrink-0', !dragging && 't-resize')}
         style={{ width: collapsed ? 0 : width }}
       />
+      {/* Below the titlebar, so heading for the traffic lights or the expand toggle doesn't peek. */}
       {collapsed && (
         <div
-          className="absolute left-0 top-0 bottom-0 z-30 w-2.5"
+          className="absolute left-0 top-[55px] bottom-0 z-30 w-2.5"
           onMouseEnter={() => setPeek(true)}
         />
       )}
@@ -186,16 +187,14 @@ export const Sidebar = memo(function Sidebar({
           width,
           transform: showSidebar ? 'translateX(0)' : 'translateX(-100%)',
         }}
-        // Only the edge strip opens a peek. Leaving can only end one, and only past
-        // the trailing edge: collapsing under a still pointer also fires a leave.
-        onMouseLeave={collapsed ? (event) => event.clientX >= width && setPeek(false) : undefined}
+        // Only the edge strip opens a peek; leaving, any way, ends it.
+        onMouseLeave={collapsed ? () => setPeek(false) : undefined}
         data-focus-region={showSidebar ? 'sidebar' : undefined}
         className={clsx(
           'sidebar-surface absolute left-0 top-0 bottom-0 z-40 flex flex-col',
           'transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
           showSidebar ? 'pointer-events-auto' : 'pointer-events-none',
-          // Lift the panel off the content while it floats; docked it sits flush.
-          collapsed && peek && 'is-floating shadow-2xl rounded-r-xl',
+          collapsed && peek && 'is-floating',
         )}
       >
         {!collapsed && (

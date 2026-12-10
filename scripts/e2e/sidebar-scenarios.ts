@@ -41,37 +41,38 @@ export const sidebarScenarios: Scenario[] = [
     name: 'a collapsed sidebar stays hidden until the pointer reaches the left edge',
     run: async (page) => {
       await page.getByRole('tab', { name: 'Tasks' }).click()
-      const sidebarRight = () =>
-        page.evaluate(
+      const at = async (x: number, y: number, peeking: boolean, what: string) => {
+        await page.mouse.move(x, y, { steps: 10 })
+        await page.waitForTimeout(700)
+        const right = await page.evaluate(
           () => document.querySelector('aside.sidebar-surface')!.getBoundingClientRect().right,
         )
-      const settle = () => page.waitForTimeout(700)
+
+        must(right > 0 === peeking, `${what}, got the sidebar's right edge at ${right}`)
+      }
+      const shoot = async (name: string) => {
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme })
+          // Let the theme's color transitions finish.
+          await page.waitForTimeout(400)
+          await page.screenshot({ path: `${artifacts}/sidebar-${name}-${colorScheme}.png` })
+        }
+        await page.emulateMedia({ colorScheme: null })
+      }
       const hide = (await page.getByRole('button', { name: 'Hide sidebar' }).boundingBox())!
       const x = hide.x + hide.width / 2
       const y = hide.y + hide.height / 2
 
       await page.mouse.move(x, y)
       await page.mouse.click(x, y)
-      await page.mouse.move(x + 1, y)
-      await page.mouse.move(x + 2, y + 1)
-      await settle()
-      await page.screenshot({ path: `${artifacts}/sidebar-collapsed.png` })
-      const collapsed = await sidebarRight()
-
-      must(
-        collapsed <= 0,
-        `the sidebar to stay hidden after collapsing, got its right edge at ${collapsed}`,
-      )
-      // The window's left edge is what peeks it, and leaving past its trailing edge hides it again.
-      await page.mouse.move(2, 300, { steps: 10 })
-      await settle()
-      await page.screenshot({ path: `${artifacts}/sidebar-peek.png` })
-      must((await sidebarRight()) > 0, 'the left edge to peek the collapsed sidebar')
-      await page.mouse.move(700, 300, { steps: 10 })
-      await settle()
-      const left = await sidebarRight()
-
-      must(left <= 0, `the peek to hide past its trailing edge, got its right edge at ${left}`)
+      await at(x + 2, y + 1, false, 'the sidebar to stay hidden after collapsing')
+      await shoot('collapsed')
+      await at(2, 20, false, 'the titlebar corner not to peek the sidebar')
+      await at(2, 300, true, 'the left edge to peek the sidebar')
+      await shoot('peek')
+      await at(120, -1, false, 'leaving through the top to end the peek')
+      await at(2, 300, true, 'the left edge to peek the sidebar again')
+      await at(700, 300, false, 'leaving past the trailing edge to end the peek')
       // The hidden sidebar keeps its own toggle off screen; expand from the content's.
       await page
         .locator('button[aria-label="Show sidebar"]:not(aside *)')

@@ -1248,10 +1248,13 @@
   }
   /* Docked in light mode, the partial alpha lets the window's vibrancy through.
      Floating over the content while collapsed there is no vibrancy behind it —
-     only the page, which then ghosts through the panel. Keep that state opaque. */
+     only the page, which then ghosts through the panel. Keep that state opaque,
+     and lift it off the content with an edge and a shadow that still show in
+     dark mode, where the panel and the chat share one background. */
   .sidebar-surface.is-floating,
   html.light .sidebar-surface.is-floating {
     background-color: rgb(var(--color-appBg));
+    @apply rounded-r-xl border-r border-line-control shadow-2xl shadow-black/50;
   }
 
   /*
