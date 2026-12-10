@@ -125,13 +125,9 @@ async function signInWithVault(instances: InstanceControllers, body: Body, userI
   const { entry } = agent
 
   if (!entry) {
-    const { refreshDefault, agents } = instances.defaults
+    const signedIn = await instances.own?.signedIn('claude-code', true)
 
-    await refreshDefault?.('claude-code', true)
-    const cli = agents?.['claude-code'].cli
-
-    if (chosen && !(cli?.installed && cli.loggedIn))
-      throw new Error('The runtime is not signed in yet')
+    if (chosen && !signedIn) throw new Error('The runtime is not signed in yet')
 
     return {}
   }

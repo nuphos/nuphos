@@ -10,8 +10,9 @@ import {
   teamIdentityOf,
 } from './personalIdentity.ts'
 
+import { setAll } from './allSelection.ts'
 import { EMPTY_CREDENTIAL_OPTIONS } from './constants.ts'
-import { defaultCredentialAccess } from './credentialAccess.ts'
+import { defaultCredentialAccess, pruneCredentialAccessToOptions } from './credentialAccess.ts'
 
 import {
   PERSONAL_CREDENTIAL_PROVIDERS,
@@ -177,6 +178,35 @@ describe('own credential without a team binding', () => {
       'linear',
       'gmail',
     ])
+  })
+
+  // #6511: a refused account is still the member's choice; it is asked to reconnect, not dropped.
+  test('an own credential that needs reconnecting stays picked', () => {
+    const loaded = {
+      ...EMPTY_CREDENTIAL_OPTIONS,
+      personalCredentials: [
+        ...own,
+        {
+          provider: 'gmail' as const,
+          login: 'fong@example.com',
+          status: 'reconnect_required' as const,
+        },
+      ],
+    } as AgentCredentialOptions
+    const picked = { ...emptyCredentialAccess(), personalCredentialIds: ['gmail'] }
+
+    assert.deepEqual(pruneCredentialAccessToOptions(picked, loaded).personalCredentialIds, [
+      'gmail',
+    ])
+    // Turning All off keeps what it covered, the refused Gmail included.
+    const off = setAll(
+      { ...emptyCredentialAccess(), allCredentials: true },
+      loaded,
+      'allCredentials',
+      false,
+    )
+
+    assert.deepEqual(off.personalCredentialIds, ['github', 'linear', 'gmail'])
   })
 
   test('ticking adds the provider and unticking removes only it', () => {

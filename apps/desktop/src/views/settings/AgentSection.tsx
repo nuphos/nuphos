@@ -13,7 +13,6 @@ import { t } from '../../i18n'
 
 import { AddAgentDialog } from './AddAgentDialog'
 import { AgentList } from './AgentList'
-import { visibleAgent } from './agentPresentation'
 import { BoxSection } from './BoxSection'
 import { ReorderableSections } from './ReorderableSections'
 import { RuntimeInstanceCard } from './RuntimeInstanceCard'
@@ -49,14 +48,14 @@ export function AgentSection({
   const aside = usePageAside()
   const catalog = useRuntimeInstances(teamId, refreshKey)
   // A computer holding several accounts for one provider tells its agents apart by account.
-  const visible = useAccountLabelledInstances(catalog.instances).filter(visibleAgent)
+  const listed = useAccountLabelledInstances(catalog.instances)
   const quotas = useRuntimeQuotas(teamId)
   const sectionOrder = useSectionOrder(teamId, AGENT_SECTION_IDS)
-  const instances = visible.filter((instance) =>
+  const instances = listed.filter((instance) =>
     instance.label.toLowerCase().includes(filter.trim().toLowerCase()),
   )
   // Search does not close the panel, but a provider signing out removes it.
-  const selected = visible.find((instance) => instance.id === selectedId)
+  const selected = listed.find((instance) => instance.id === selectedId)
   // The control that opened the panel gets focus back when it closes.
   const opener = useRef<HTMLElement | null>(null)
   const close = () => {

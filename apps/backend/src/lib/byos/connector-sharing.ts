@@ -33,6 +33,7 @@ const PROVIDERS: Record<string, string> = {
   figmaIntegrations: 'figma',
   supabaseIntegrations: 'supabase',
   vercelIntegrations: 'vercel',
+  canvaIntegrations: 'canva',
   instaboxAccounts: 'instabox',
   tencentAccounts: 'tencent',
   aliyunAccounts: 'aliyun',

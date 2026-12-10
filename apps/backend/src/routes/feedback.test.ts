@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
 import * as outbound from '@/lib/net/safe-outbound'
+import { peerEnv } from '@/lib/test/client-peer'
 import { createFeedbackRoutes } from '@/routes/feedback'
 
 import type { FeedbackRateLimitResult, FeedbackReport } from '@/lib/feedback'
@@ -36,12 +37,18 @@ function setup(limit: FeedbackRateLimitResult = 'allowed') {
     }),
   )
 
-  const post = (body: unknown, headers: Record<string, string> = {}) =>
-    app.request('/feedback', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-    })
+  // `peer` is the connection the backend would see; the default source reads it
+  // (and only it), so it is what a test passes to stand in for a real client.
+  const post = (body: unknown, headers: Record<string, string> = {}, peer?: string) =>
+    app.request(
+      '/feedback',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      },
+      peer ? peerEnv(peer) : {},
+    )
 
   return { post, saved, clients }
 }
@@ -59,7 +66,7 @@ afterEach(() => {
 describe('feedback route', () => {
   test('records a valid report for triage', async () => {
     const { post, saved, clients } = setup()
-    const response = await post(REPORT, { 'X-Forwarded-For': '1.1.1.1, 203.0.113.7' })
+    const response = await post(REPORT, {}, '203.0.113.7')
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ id: 'report-1' })
@@ -67,12 +74,17 @@ describe('feedback route', () => {
     expect(clients).toEqual(['203.0.113.7'])
   })
 
-  test('prefers the Cloudflare client address', async () => {
+  test('a forwarding header cannot move the report off the connection it came from', async () => {
     const { post, saved } = setup()
 
-    await post(REPORT, { 'CF-Connecting-IP': '198.51.100.4', 'X-Forwarded-For': '192.0.2.1' })
+    // Both headers are the caller's to write; the connection is not.
+    await post(
+      REPORT,
+      { 'CF-Connecting-IP': '198.51.100.4', 'X-Forwarded-For': '192.0.2.1' },
+      '203.0.113.7',
+    )
 
-    expect(saved.map(({ ip }) => ip)).toEqual(['198.51.100.4'])
+    expect(saved.map(({ ip }) => ip)).toEqual(['203.0.113.7'])
   })
 
   test('rejects invalid reports without consuming quota', async () => {

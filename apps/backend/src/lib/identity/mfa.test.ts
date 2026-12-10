@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
+import { withCloudflareClientIp } from '@/lib/test/client-peer'
 import { useDb } from '@/lib/test/doubles/db'
 import { useEmailOtp } from '@/lib/test/doubles/email-otp'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -304,15 +305,19 @@ describe('sign-in', () => {
     ).errors
 
     expect(error!.extensions.code).toBe('mfa_required')
-    const verify = await app().request('/auth/mfa/verify', {
-      method: 'POST',
-      // The website's own server answers, so its address is not the visitor's.
-      headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
-      body: JSON.stringify({
-        mfaToken: error!.extensions.details.mfaToken,
-        code: codeAt(secret, step(1)),
+    // Hosted runs behind Cloudflare, so this is an address the backend would
+    // otherwise trust; the website's own server answers here, and that is what
+    // must not be recorded as the visitor's.
+    const verify = await withCloudflareClientIp(() =>
+      app().request('/auth/mfa/verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
+        body: JSON.stringify({
+          mfaToken: error!.extensions.details.mfaToken,
+          code: codeAt(secret, step(1)),
+        }),
       }),
-    })
+    )
 
     expect(verify.status).toBe(200)
     expect(sessionsStarted).toEqual([USER_ID])

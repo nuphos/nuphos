@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import nuphos_ios
 
@@ -27,5 +28,18 @@ enum LiveActivityCardTests {
         // The island's headline and tint count shown approvals apart from running.
         #expect(card([.approval, .running, .approval]).needsYou == 2)
         #expect(card([.running, .done]).needsYou == 0)
+    }
+
+    /// A finished row shows its own check, so the header adds none: a card
+    /// with one row done drew one check in the header and one on the row (#6539).
+    @MainActor @Test static func headerRepeatsNoCheck() {
+        func drawn(_ phases: [TurnActivityAttributes.Phase]) -> CGFloat {
+            let sessions = phases.map { TurnActivityAttributes.Session(id: "s", teamId: "t", title: "", phase: $0) }
+            let card = TurnActivityAttributes.ContentState(sessions: sessions, more: 0, active: phases.filter(\.isActive).count)
+            return ImageRenderer(content: TurnCardStatus(card: card)).uiImage?.size.width ?? 0
+        }
+        #expect(drawn([.running]) > 0)
+        #expect(drawn([.done]) == 0)
+        #expect(drawn([.done, .stopped]) == 0)
     }
 }

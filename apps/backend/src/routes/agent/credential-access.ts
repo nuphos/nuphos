@@ -43,6 +43,7 @@ export function allCredentialAccessFromOptions(
       (entry) => entry.integrationId,
     ),
     vercelIntegrationIds: (options.vercelIntegrations ?? []).map((entry) => entry.integrationId),
+    canvaIntegrationIds: (options.canvaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
     // Offline and long-gone registrations are listed too; a default takes only usable ones.
     deviceIds: options.devices
@@ -200,6 +201,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       (options.figmaIntegrations?.length ?? 0) +
       (options.supabaseIntegrations?.length ?? 0) +
       (options.vercelIntegrations?.length ?? 0) +
+      (options.canvaIntegrations?.length ?? 0) +
       options.githubInstallations.length +
       options.gitlabBindings.length +
       options.grafanaInstances.length +
@@ -246,6 +248,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.figmaIntegrationIds?.length ?? 0) +
       (access.supabaseIntegrationIds?.length ?? 0) +
       (access.vercelIntegrationIds?.length ?? 0) +
+      (access.canvaIntegrationIds?.length ?? 0) +
       (access.githubInstallationIds?.length ?? 0) +
       (access.gitlabBindingIds?.length ?? 0) +
       (access.grafanaInstanceIds?.length ?? 0) +
@@ -271,6 +274,7 @@ export function credentialAccessResponse(access: AgentCredentialAccess) {
     figmaIntegrationIds: access.figmaIntegrationIds ?? [],
     supabaseIntegrationIds: access.supabaseIntegrationIds ?? [],
     vercelIntegrationIds: access.vercelIntegrationIds ?? [],
+    canvaIntegrationIds: access.canvaIntegrationIds ?? [],
     plaudAccountIds: access.plaudAccountIds ?? [],
     deviceIds: access.deviceIds ?? [],
     mcpServerIds: access.mcpServerIds ?? [],

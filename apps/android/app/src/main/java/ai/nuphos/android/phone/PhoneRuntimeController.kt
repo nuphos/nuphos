@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -48,6 +49,13 @@ enum class StopReason {
 
     /** This build carries no runtime executables (#6349). */
     Unavailable,
+
+    /**
+     * The runtime process kept exiting before it reported any state, for example when an executable cannot run on
+     * this phone. A runtime that cannot reach Nuphos says so before it exits, so a network problem never ends here.
+     * Starting it again, or reopening Nuphos while it is left on, tries again with the full number of attempts.
+     */
+    Failed,
 }
 
 /** The signed-in account the runtime serves. [key] identifies it without the token. */
@@ -58,6 +66,16 @@ class PhoneAccount(val origin: String, val userId: String, val token: String) {
 
     override fun toString() = "PhoneAccount(key=${key.take(12)})"
 }
+
+/**
+ * Codex on this phone, as the runtime reports it. Codex signs in and out from the runtime's sign-in sheet
+ * on the Runtimes page, as on a computer; the runtime notices and reports the new state.
+ */
+data class PhoneCodexState(
+    /** The runtime has reported Codex's state since it started. */
+    val known: Boolean = false,
+    val signedIn: Boolean = false,
+)
 
 /** Remembers which account the user enabled the runtime for, across app restarts. */
 interface PhoneRuntimeStore {
@@ -82,6 +100,8 @@ class PhoneRuntimeController(
     private val host: PhoneRuntimeHost,
     private val store: PhoneRuntimeStore,
     private val label: String,
+    /** The x-atlas-client header of the app's own requests; the runtime sends it with its requests too. */
+    private val client: String? = null,
     private val keepsRunningInBackground: Boolean = false,
     private val account: () -> PhoneAccount?,
 ) {
@@ -93,13 +113,22 @@ class PhoneRuntimeController(
     private var process: PhoneRuntimeProcess? = null
     private var generation = 0
     private var retries = 0
+    /** Runs in a row that ended before the runtime reported any state. */
+    private var startFailures = 0
     private var timer: Job? = null
+
+    private val mutableCodex = MutableStateFlow(PhoneCodexState())
+    val codex: StateFlow<PhoneCodexState> = mutableCodex.asStateFlow()
 
     /** True while a process is starting or running. */
     private val active get() = serving != null
 
     /** The runtime may run now: Nuphos is on screen, or a foreground service keeps it alive. */
     private val allowed get() = foreground || keepsRunningInBackground
+
+    /** Identifies the signed-in account's runtime files without the token, or null when signed out. */
+    val accountKey: String?
+        get() = account()?.key
 
     /** The user left the runtime enabled for the current account. */
     val enabled: Boolean
@@ -115,6 +144,7 @@ class PhoneRuntimeController(
         store.enabledFor = current.key
         if (active && serving?.key == current.key) return
         retries = 0
+        startFailures = 0
         launch(current)
     }
 
@@ -157,7 +187,8 @@ class PhoneRuntimeController(
             if (state.value == PhoneRuntimeState.Reconnecting) send(buildJsonObject { put("cmd", "reconnect") }.toString())
             return
         }
-        if (!active && allowed && enabled) {
+        // A runtime that cannot start waits for the user or for Nuphos to open again, not for the network.
+        if (!active && allowed && enabled && state.value != PhoneRuntimeState.Stopped(StopReason.Failed)) {
             retries = 0
             resume()
         }
@@ -179,6 +210,20 @@ class PhoneRuntimeController(
     }
 
     /**
+     * The signed-in account may have changed or finished loading, for example after the app started or the user signed in.
+     * Stops serving another account, and starts the runtime if the user left it enabled for this one and Nuphos is
+     * on screen.
+     */
+    fun accountChanged() {
+        checkAccount()
+        // A pending restart keeps its backoff: every auth state update, a token refresh too, lands here.
+        if (!active && allowed && timer == null) {
+            retries = 0
+            resume()
+        }
+    }
+
+    /**
      * Android refused the foreground service for a runtime that had none yet. Stop it rather than leave it
      * running with no notification and no Stop; the user's choice is kept, so opening Nuphos starts it again.
      */
@@ -194,6 +239,7 @@ class PhoneRuntimeController(
         if (!foreground && state.value != PhoneRuntimeState.Reconnecting) return
         val current = account() ?: return
         if (store.enabledFor != current.key || !host.available) return
+        if (state.value == PhoneRuntimeState.Stopped(StopReason.Failed)) startFailures = 0
         launch(current)
     }
 
@@ -206,7 +252,7 @@ class PhoneRuntimeController(
         mutableState.value = if (retries == 0) PhoneRuntimeState.Starting else PhoneRuntimeState.Reconnecting
         scope.launch {
             val started = try {
-                withContext(io) { host.launch() }
+                withContext(io) { host.launch(target) }
             } catch (_: Exception) {
                 null
             }
@@ -214,7 +260,7 @@ class PhoneRuntimeController(
                 started?.let { scope.launch(io) { it.stop(STOP_GRACE_MS) } }
                 return@launch
             }
-            if (started == null) return@launch exited(run)
+            if (started == null) return@launch exited(run, reported = false)
             process = started
             send(startMessage(target))
             val lines = Channel<String>(Channel.UNLIMITED)
@@ -226,14 +272,20 @@ class PhoneRuntimeController(
                     lines.close()
                 }
             }
-            for (line in lines) if (run == generation) receive(line)
-            if (run == generation) exited(run)
+            var reported = false
+            for (line in lines) if (run == generation && receive(line)) reported = true
+            if (run == generation) exited(run, reported)
         }
     }
 
-    private fun receive(line: String) {
-        val message = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return
-        if ("state" !in message) return
+    /** Returns true when [line] reported the runtime's state, or that it cannot reach Nuphos. */
+    private fun receive(line: String): Boolean {
+        val message = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return false
+        // The runtime could not reach Nuphos to register (no network, a captive portal, a backend outage) and stops
+        // next. That is no sign that it cannot run on this phone, so the exit is retried like any other.
+        if (message["unreachable"]?.jsonPrimitive?.booleanOrNull == true) return true
+        codexMessage(message)
+        if ("state" !in message) return false
         val connected = message["connected"]?.jsonPrimitive?.booleanOrNull ?: false
         if (connected) {
             retries = 0
@@ -241,17 +293,29 @@ class PhoneRuntimeController(
         } else {
             mutableState.value = PhoneRuntimeState.Reconnecting
         }
+        return true
+    }
+
+    private fun codexMessage(message: JsonObject) {
+        if ("state" !in message) return
+        mutableCodex.value = PhoneCodexState(known = true, signedIn = message["authenticated"]?.jsonPrimitive?.booleanOrNull ?: false)
     }
 
     // The process ended without Stop: start it again with backoff while it may run and the user left it on.
-    private fun exited(run: Int) {
+    // [reported] is false when it ended before reporting any state or a network problem, so a restart would most likely
+    // end the same way.
+    private fun exited(run: Int, reported: Boolean) {
         if (run != generation) return
         process = null
         serving = null
+        resetCodex()
         if (!allowed || !enabled) {
             mutableState.value = PhoneRuntimeState.Stopped(if (enabled) StopReason.Background else StopReason.Off)
             return
         }
+        startFailures = if (reported) 0 else startFailures + 1
+        // Retrying forever would leave the screen on Connecting with no sign that the runtime cannot start.
+        if (startFailures >= MAX_START_FAILURES) return halt(StopReason.Failed)
         mutableState.value = PhoneRuntimeState.Reconnecting
         val wait = RETRY_MS[minOf(retries, RETRY_MS.size - 1)]
         retries++
@@ -269,7 +333,12 @@ class PhoneRuntimeController(
         serving = null
         retries = 0
         stopProcess()
+        resetCodex()
         mutableState.value = PhoneRuntimeState.Stopped(reason)
+    }
+
+    private fun resetCodex() {
+        mutableCodex.value = PhoneCodexState()
     }
 
     private fun stopProcess() {
@@ -288,11 +357,15 @@ class PhoneRuntimeController(
         put("base", target.origin)
         put("token", target.token)
         put("label", label)
+        client?.let { put("client", it) }
     }.toString()
 
     companion object {
         const val BACKGROUND_GRACE_MS = 3_000L
         const val STOP_GRACE_MS = 3_000L
         val RETRY_MS = longArrayOf(2_000, 5_000, 10_000, 30_000)
+
+        /** Runs in a row that may end before reporting any state before the runtime stops with [StopReason.Failed]. */
+        const val MAX_START_FAILURES = 3
     }
 }

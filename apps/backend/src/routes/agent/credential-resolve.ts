@@ -156,6 +156,11 @@ function selectedCredentialAccess(
       options.vercelIntegrations ?? [],
       byIntegrationId,
     ),
+    canvaIntegrationIds: keep(
+      selection.canvaIntegrationIds,
+      options.canvaIntegrations ?? [],
+      byIntegrationId,
+    ),
     resendIntegrationIds: keep(
       selection.resendIntegrationIds,
       options.resendIntegrations,
