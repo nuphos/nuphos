@@ -57,9 +57,12 @@ enum ThisIPhoneTests {
                                          deviceId: "phone") == nil)
         // The sheet's completion, not a separate local event, decides that sign-in finished.
         let phone = runtimes[4]
-        #expect(ThisIPhoneClaim.signedIn(phone, selected: "phone"))
-        #expect(!ThisIPhoneClaim.signedIn(phone, selected: nil))
-        #expect(!ThisIPhoneClaim.signedIn(phone, selected: "box"))
+        #expect(ThisIPhoneClaim.signedIn(phone, before: nil, after: "phone"))
+        #expect(ThisIPhoneClaim.signedIn(phone, before: "box", after: "phone"))
+        #expect(!ThisIPhoneClaim.signedIn(phone, before: nil, after: nil))
+        #expect(!ThisIPhoneClaim.signedIn(phone, before: "box", after: "box"))
+        // A runtime id remembered for the workspace is not a sign-in made in the sheet.
+        #expect(!ThisIPhoneClaim.signedIn(phone, before: "phone", after: "phone"))
     }
 
     private static func runsOnceRegistered() {
