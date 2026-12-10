@@ -45,6 +45,9 @@ struct RuntimesPage: View {
                 ProgressView().tint(Theme.muted)
             } else if boxes.isEmpty, !thisIPhoneAvailable {
                 SetupEmptyState(title: "Connect your first runtime", message: "Connect a computer so your Bots and tasks have a place to work.", actionTitle: "Set up a computer") { showSetup = true }
+                    // Home shows the same empty state underneath; this one is the page's own.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("runtimes-empty")
             } else { list }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

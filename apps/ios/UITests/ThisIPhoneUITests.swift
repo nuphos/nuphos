@@ -23,7 +23,7 @@ final class ThisIPhoneUITests: XCTestCase {
         let app = try launch(offered: true, computers: false)
         XCTAssertTrue(app.descendants(matching: .any)["this-iphone"].waitForExistence(timeout: 10), "No This iPhone heading")
         XCTAssertTrue(app.buttons["this-iphone-enable"].exists, "No Use this iPhone")
-        XCTAssertFalse(app.staticTexts["Connect your first runtime"].exists, "The empty state shows beside This iPhone")
+        XCTAssertFalse(app.descendants(matching: .any)["runtimes-empty"].exists, "The empty state shows beside This iPhone")
     }
 
     func testABuildWithoutTheRuntimeShowsNoCard() throws {
@@ -35,7 +35,7 @@ final class ThisIPhoneUITests: XCTestCase {
 
     func testABuildWithoutTheRuntimeKeepsTheEmptyState() throws {
         let app = try launch(offered: false, computers: false)
-        XCTAssertTrue(app.staticTexts["Connect your first runtime"].waitForExistence(timeout: 10), "No empty state")
+        XCTAssertTrue(app.descendants(matching: .any)["runtimes-empty"].waitForExistence(timeout: 10), "No empty state")
         XCTAssertFalse(app.descendants(matching: .any)["this-iphone"].exists, "This iPhone shows without the runtime")
     }
 
