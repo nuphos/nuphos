@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::sync::Condvar;
 use std::sync::Mutex;
 use std::sync::OnceLock;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -44,6 +45,10 @@ static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static STATE: OnceLock<tokio::sync::Mutex<State>> = OnceLock::new();
 /// Lifecycle commands, run one after another in the order Swift sent them.
 static ORDERED: OnceLock<tokio::sync::mpsc::UnboundedSender<Value>> = OnceLock::new();
+/// Set while a `start` runs on the ordered queue.
+static STARTING: AtomicBool = AtomicBool::new(false);
+/// A `suspend` came while `start` was running: the tunnel that `start` brings up begins parked.
+static SUSPEND_DURING_START: AtomicBool = AtomicBool::new(false);
 /// How long a ChatGPT device-code sign-in waits for its completion (the code expires sooner).
 const LOGIN_WAIT: Duration = Duration::from_secs(20 * 60);
 /// Codex's visible models from `model/list`, read after sign-in; empty while unknown.
@@ -163,7 +168,12 @@ pub unsafe extern "C" fn nr_command(command: *const c_char) -> i32 {
     // Turning on and off, going to the background and back depend on order: a `stop` sent after
     // a `start` must not run before it. They share one queue. Other commands (a sign-in waits
     // for minutes) run on their own.
-    if ordered(cmd["cmd"].as_str().unwrap_or_default()) {
+    let name = cmd["cmd"].as_str().unwrap_or_default();
+    let starting = STARTING.load(Ordering::SeqCst);
+    if name == "suspend" && starting {
+        SUSPEND_DURING_START.store(true, Ordering::SeqCst);
+    }
+    if queued(name, starting) {
         if let Some(queue) = ORDERED.get() {
             return if queue.send(cmd).is_ok() { 0 } else { -1 };
         }
@@ -176,10 +186,36 @@ fn ordered(name: &str) -> bool {
     matches!(name, "start" | "stop" | "cleanup" | "foreground" | "background" | "suspend")
 }
 
+/// Whether a command waits its turn on the ordered queue. A `suspend` that arrives while `start`
+/// is still running (a slow network, Codex starting) runs at once instead: iOS freezes the app
+/// soon after, so it cannot wait for `start`. That `start` then brings its tunnel up parked, and
+/// the next `foreground` reconnects it.
+fn queued(name: &str, starting: bool) -> bool {
+    ordered(name) && !(name == "suspend" && starting)
+}
+
+/// Clears `STARTING` however `start` ends.
+struct Starting;
+
+impl Starting {
+    fn begin() -> Self {
+        SUSPEND_DURING_START.store(false, Ordering::SeqCst);
+        STARTING.store(true, Ordering::SeqCst);
+        Starting
+    }
+}
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        STARTING.store(false, Ordering::SeqCst);
+    }
+}
+
 async fn run(cmd: Value) {
     let name = cmd["cmd"].as_str().unwrap_or_default().to_string();
     if let Err(err) = dispatch(&name, &cmd).await {
-        emit(json!({"error": {"cmd": name, "message": format!("{err:#}")}}));
+        let auth = err.downcast_ref::<nuphos::SignInRejected>().is_some();
+        emit(json!({"error": {"cmd": name, "message": format!("{err:#}"), "auth": auth}}));
     }
 }
 
@@ -481,16 +517,16 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
             let token = s(cmd, "token")?.to_string();
             let label = cmd["label"].as_str().unwrap_or("iPhone").to_string();
             let model = cmd["model"].as_str().unwrap_or("iPhone").to_string();
+            let _starting = Starting::begin();
             if let Some(t) = &state().lock().await.tunnel {
                 if t.running.load(Ordering::SeqCst) {
                     emit(json!({"started": {"already": true, "tunnelConnected": t.connected.load(Ordering::SeqCst)}}));
                     return Ok(());
                 }
             }
-            let me = nuphos::me(&api, &token).await?;
-            let user_id = me["user"]["id"].as_str().or(me["id"].as_str()).unwrap_or_default().to_string();
             let device = device_id()?;
-            nuphos::register(&api, &token, &device, &label, &model).await?;
+            let me = nuphos::sign_in_device(&api, &token, &device, &label, &model, nuphos::SIGN_IN_LIMIT).await?;
+            let user_id = me["user"]["id"].as_str().or(me["id"].as_str()).unwrap_or_default().to_string();
             let runtime_id = format!("local_{user_id}_{device}_codex");
             emit(json!({"registered": {"deviceId": device, "runtimeId": runtime_id, "label": label}}));
             let codex = ensure_codex().await?;
@@ -501,6 +537,12 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
             tun.logged_in.store(logged_in, Ordering::SeqCst);
             {
                 let mut st = state().lock().await;
+                // Checked under the lock a concurrent `suspend` reads the tunnel with: either it
+                // finds this tunnel and parks it, or this sees its flag.
+                if SUSPEND_DURING_START.swap(false, Ordering::SeqCst) {
+                    tun.sleeping.store(true, Ordering::SeqCst);
+                    tun.parked.store(true, Ordering::SeqCst);
+                }
                 st.agent = Some(agent.clone());
                 st.tunnel = Some(tun.clone());
                 st.device_id = Some(device.clone());
@@ -647,4 +689,31 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
         other => return Err(anyhow!("unknown command {other}")),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+
+    #[test]
+    fn a_suspend_during_a_start_does_not_wait_for_it() {
+        assert!(queued("suspend", false));
+        assert!(!queued("suspend", true));
+        for name in ["start", "stop", "cleanup", "foreground", "background"] {
+            assert!(queued(name, true), "{name}");
+            assert!(queued(name, false), "{name}");
+        }
+        assert!(!queued("chatgptLogin", false));
+    }
+
+    #[test]
+    fn a_start_forgets_an_old_suspend_and_always_clears_starting() {
+        SUSPEND_DURING_START.store(true, Ordering::SeqCst);
+        {
+            let _starting = Starting::begin();
+            assert!(STARTING.load(Ordering::SeqCst));
+            assert!(!SUSPEND_DURING_START.load(Ordering::SeqCst));
+        }
+        assert!(!STARTING.load(Ordering::SeqCst));
+    }
 }
