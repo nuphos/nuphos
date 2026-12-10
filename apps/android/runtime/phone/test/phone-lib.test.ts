@@ -6,14 +6,12 @@ import { test } from 'node:test'
 
 import { agentLoginEnv } from '../../../../desktop/electron/main/local-runtime/config.ts'
 import {
+  TOOL_LIBRARIES,
   agentsStatus,
+  clientHeader,
   codexAuthWatcher,
   codexBundle,
   currentUid,
-  extraCatalog,
-  extraSignedIn,
-  installedExtras,
-  openProxyDecision,
   tlsEnv,
 } from '../phone-lib.ts'
 
@@ -53,6 +51,7 @@ test('the Codex gateway gets a sign-in command from the bundle rt/ directory', (
     env: { HOME: path.join(asset, 'codex') },
   }
   const env = agentLoginEnv(launch as Parameters<typeof agentLoginEnv>[0])
+  assert.ok(env.OPENAB_RUNTIME_LOGIN_COMMAND, 'openab gets no OPENAB_RUNTIME_LOGIN_COMMAND')
   const argv = JSON.parse(env.OPENAB_RUNTIME_LOGIN_COMMAND ?? '[]') as string[]
 
   assert.ok(
@@ -83,72 +82,25 @@ test('an empty Codex auth.json does not count as signed in', (t) => {
   assert.equal(changed(), false)
 })
 
-test('only extra CLIs with both a program and an adapter are started', (t) => {
-  const dir = tempDir(t)
-  const bin = path.join(dir, 'native')
-  const clis = path.join(dir, 'clis')
-  const rt = path.join(dir, 'rt')
-  mkdirSync(bin)
-  mkdirSync(path.join(clis, 'pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle'), {
-    recursive: true,
+test('the status lists Codex with its sign-in', () => {
+  assert.deepEqual(agentsStatus({ authenticated: true, apiKey: false, version: '0.173.0' }), {
+    codex: { cli: { installed: true, loggedIn: true, apiKey: false }, version: '0.173.0' },
   })
-  writeFileSync(path.join(bin, 'libgrok.so'), '')
-  writeFileSync(
-    path.join(clis, 'pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
-    '',
-  )
-  writeFileSync(path.join(clis, 'opencode'), '')
-  mkdirSync(path.join(rt, 'adapters', 'grok'), { recursive: true })
-  mkdirSync(path.join(rt, 'adapters', 'pi'), { recursive: true })
-
-  const found = installedExtras(extraCatalog(bin, clis), rt).map((e) => e.provider)
-  // opencode has its program but no adapter; the others have neither.
-  assert.deepEqual(found, ['grok', 'pi'])
 })
 
-test('a musl CLI runs through the bundled musl loader', () => {
-  const opencode = extraCatalog('/native', '/clis').find((e) => e.provider === 'opencode')
-  assert.deepEqual(opencode?.argv, [
-    path.join('/native', 'libldmusl.so'),
-    '--library-path',
-    path.join('/clis', 'musl'),
-    path.join('/clis', 'opencode'),
-  ])
-})
-
-test('the status lists Codex and each running extra CLI with its sign-in', (t) => {
-  const home = tempDir(t)
-  mkdirSync(path.join(home, '.grok'))
-  writeFileSync(path.join(home, '.grok', 'auth.json'), '{"token":1}')
-  const [grok, opencode, cursor] = ['grok', 'opencode', 'cursor'].map((p) =>
-    extraCatalog('/native', '/clis').find((e) => e.provider === p)!,
-  )
-  const running = [
-    { extra: grok, port: 1, authKey: 'a', home },
-    { extra: opencode, port: 2, authKey: 'b', home },
-    { extra: cursor, port: 3, authKey: 'c', home },
-  ]
-
-  assert.equal(extraSignedIn(running[0]), true)
+test('only the tools the build ships are linked onto PATH', () => {
   assert.deepEqual(
-    agentsStatus({ authenticated: true, apiKey: false, version: '0.173.0' }, running),
-    {
-      codex: { cli: { installed: true, loggedIn: true, apiKey: false }, version: '0.173.0' },
-      grok: { cli: { installed: true, loggedIn: true }, version: grok.version },
-      // opencode needs no sign-in; cursor has no credentials file yet.
-      opencode: { cli: { installed: true, loggedIn: true }, version: opencode.version },
-      cursor: { cli: { installed: true, loggedIn: false }, version: cursor.version },
-    },
+    TOOL_LIBRARIES.map(([name]) => name),
+    ['node', 'rg', 'git', 'busybox', 'curl', 'git-remote-http', 'git-remote-https'],
   )
 })
 
-test('the open proxy challenges first, then only lets the key through to port 443', () => {
-  const key = 'Basic abc'
-  assert.deepEqual(openProxyDecision('example.com:443', undefined, key), { status: 407 })
-  assert.deepEqual(openProxyDecision('example.com:443', 'Basic wrong', key), { status: 403 })
-  assert.deepEqual(openProxyDecision('example.com:22', key, key), { status: 403 })
-  assert.deepEqual(openProxyDecision('example.com:22', undefined, key), { status: 403 })
-  assert.deepEqual(openProxyDecision('example.com:443', key, key), { host: 'example.com' })
+test("the runtime's requests carry the app's client header, or a fixed one", () => {
+  assert.equal(clientHeader('nuphos-android/1.42.0'), 'nuphos-android/1.42.0')
+  assert.equal(clientHeader('nuphos-android/1.42.0-debug'), 'nuphos-android/1.42.0-debug')
+  assert.equal(clientHeader(undefined), 'nuphos-android/unknown')
+  assert.equal(clientHeader('nuphos-android/1\r\nx: y'), 'nuphos-android/unknown')
+  assert.equal(clientHeader('nuphos-web/1.0'), 'nuphos-android/unknown')
 })
 
 test('git and curl use the phone CA bundle only when there is one', () => {

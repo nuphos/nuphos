@@ -1,6 +1,5 @@
 // The runtime the Android app starts on the phone. It reuses the desktop runtime's tunnel client and
-// openab config, and runs Codex (and any other bundled agent CLI) behind openab. stdin is private IPC
-// with the app.
+// openab config, and runs Codex behind openab. stdin is private IPC with the app.
 import fs from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
@@ -21,17 +20,11 @@ import {
 import {
   TOOL_LIBRARIES,
   agentsStatus,
+  clientHeader,
   codexAuthWatcher,
   codexBundle,
   currentUid,
-  extraCatalog,
-  extraSignedIn,
-  glibcLoader,
-  installedExtras,
-  openProxyDecision,
   tlsEnv,
-  type Extra,
-  type RunningExtra,
 } from './phone-lib.ts'
 
 const root = process.cwd()
@@ -51,7 +44,6 @@ let starting = false
 let stopping = false
 let proxyUrl = ''
 let h2ProxyUrl = ''
-let openProxyUrl = ''
 let hostSession: http2.ClientHttp2Session | undefined
 const version = '0.173.0'
 for (const dir of [home, workspace, gatewayHome])
@@ -293,144 +285,6 @@ async function startProxy() {
   h2.on('stream', (stream, headers) => forwardToHost(stream, headers, basic))
   proxyUrl = 'http://codex:' + key + '@127.0.0.1:' + (await listen(server))
   h2ProxyUrl = 'http://codex:' + key + '@127.0.0.1:' + (await listen(h2))
-  // A second CONNECT proxy for the other agent CLIs: any host on port 443, with its own key. Clients that
-  // only send credentials after a challenge get a 407 first.
-  const openKey = randomBytes(32).toString('hex')
-  const openBasic = 'Basic ' + Buffer.from('agent:' + openKey).toString('base64')
-  const open = http.createServer((_req, res) => {
-    res.writeHead(405)
-    res.end()
-  })
-  open.on('connect', (req, client, head) => {
-    client.on('error', () => client.destroy())
-    const decision = openProxyDecision(req.url, req.headers['proxy-authorization'], openBasic)
-    if ('status' in decision) {
-      client.end(
-        decision.status === 407
-          ? 'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="nuphos"\r\nContent-Length: 0\r\n\r\n'
-          : 'HTTP/1.1 403 Forbidden\r\n\r\n',
-      )
-      return
-    }
-    const upstream = net.connect(443, decision.host)
-    upstream.on('error', () => client.destroy())
-    client.on('close', () => upstream.destroy())
-    upstream.on('connect', () => {
-      client.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-      if (head.length) upstream.write(head)
-      upstream.pipe(client)
-      client.pipe(upstream)
-    })
-  })
-  openProxyUrl = 'http://agent:' + openKey + '@127.0.0.1:' + (await listen(open))
-}
-// Other agent CLIs ship outside the APK's native library directory (bundle/../../clis).
-const clis = path.join(asset, '..', '..', 'clis')
-const node = process.execPath
-const extras = () => installedExtras(extraCatalog(bin, clis), path.join(asset, 'rt'))
-const running = new Map<string, RunningExtra>()
-// Each extra CLI gets its own openab gateway, HOME and port. The spawn shim maps the CLI path to its
-// loader argv, since Android cannot exec files outside the native library directory directly.
-async function startExtra(extra: Extra) {
-  const rt = path.join(asset, 'rt')
-  const dir = path.join(rt, 'adapters', extra.provider)
-  const manifest = JSON.parse(fs.readFileSync(path.join(rt, 'manifest.json'), 'utf8'))
-  const adapter = {
-    entry: path.join(dir, manifest.adapters[extra.provider].entry),
-    bridge: path.join(dir, 'mcp-http-bridge.mjs'),
-    version: manifest.adapters[extra.provider].version,
-  }
-  const agentHome = path.join(root, 'homes', extra.provider)
-  const openabHome = path.join(root, 'gateways', extra.provider)
-  for (const d of [agentHome, openabHome]) fs.mkdirSync(d, { recursive: true, mode: 0o700 })
-  const authKey = randomBytes(32).toString('hex')
-  const reservation = net.createServer()
-  const port = await listen(reservation)
-  await new Promise<void>((resolve) => reservation.close(() => resolve()))
-  const map = extra.argv ? { [extra.cli]: extra.argv } : {}
-  const env = {
-    ...withoutProxy(process.env),
-    PATH: '/system/bin:' + tools,
-    SHELL: '/system/bin/sh',
-    HOME: agentHome,
-    TERM: 'dumb',
-    GIT_EXEC_PATH: tools,
-    GIT_TEMPLATE_DIR: path.join(tools, '.git-templates'),
-    GIT_PAGER: 'cat',
-    ...tlsEnv(process.env.SSL_CERT_FILE),
-    PAGER: 'cat',
-  }
-  const launch = {
-    provider: extra.provider as any,
-    bundle: {
-      root: rt,
-      openab: path.join(bin, 'libopenab.so'),
-      adapters: { [extra.provider]: adapter },
-    },
-    adapter,
-    nodeExecPath: node,
-    cliPath: extra.cli,
-    agentHome,
-    workspace,
-    openabHome,
-    port,
-    authKey,
-    env,
-    secretEnv: {
-      HTTPS_PROXY: openProxyUrl,
-      https_proxy: openProxyUrl,
-      NO_PROXY: 'localhost,127.0.0.1',
-      no_proxy: 'localhost,127.0.0.1',
-      LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH!,
-      TMPDIR: process.env.TMPDIR!,
-      SSL_CERT_FILE: process.env.SSL_CERT_FILE!,
-      ...tlsEnv(process.env.SSL_CERT_FILE),
-      GIT_EXEC_PATH: tools,
-      GIT_TEMPLATE_DIR: path.join(tools, '.git-templates'),
-      NODE_EXTRA_CA_CERTS: process.env.SSL_CERT_FILE!,
-      NODE_OPTIONS: '--require ' + path.join(rt, 'spawn-shim.cjs'),
-      NUPHOS_NODE: node,
-      NUPHOS_EXEC_MAP: JSON.stringify(map),
-      NUPHOS_GLIBC_NODE: JSON.stringify([
-        ...glibcLoader(bin, clis),
-        path.join(clis, 'glibc', 'node'),
-      ]),
-      AGENT_CLI_CREDENTIAL_STORE: 'file',
-      GROK_DISABLE_AUTOUPDATER: '1',
-      DISABLE_AUTOUPDATER: '1',
-    },
-  }
-  const cfg = path.join(openabHome, 'config.toml')
-  fs.writeFileSync(cfg, openabConfigToml(launch), { mode: 0o600 })
-  const gatewayEnv = openabEnv(launch)
-  delete gatewayEnv.OPENAB_RUNTIME_TERMINAL_CWD
-  delete gatewayEnv.OPENAB_RUNTIME_TERMINAL_HOME
-  const gateway = track(
-    spawn(launch.bundle.openab, ['run', '-c', cfg], {
-      env: gatewayEnv,
-      cwd: workspace,
-      detached: true,
-      stdio: 'ignore',
-    }),
-  )
-  gateway.on('error', () => emit({ notice: extra.provider + ' gateway failed to start.' }))
-  gateway.on('exit', () => {
-    running.delete(extra.provider)
-    if (!stopping) {
-      emit({ notice: extra.provider + ' gateway stopped.' })
-      tunnel?.sendStatus()
-    }
-  })
-  for (let i = 0; i < 60; i++) {
-    try {
-      await fetch('http://127.0.0.1:' + port + '/')
-      running.set(extra.provider, { extra, port, authKey, home: agentHome })
-      return
-    } catch {
-      await new Promise((r) => setTimeout(r, 100))
-    }
-  }
-  emit({ notice: extra.provider + ' gateway did not start.' })
 }
 // The code-mode host has no authentication of its own and only listens on stdio or TCP, and Codex
 // 0.173 reaches a separate host only through an http(s) URL without credentials. Codex therefore
@@ -615,7 +469,36 @@ function quiet(socket: Ws): SocketLike {
   socket.on('error', () => {})
   return socket as unknown as SocketLike
 }
-async function start(msg: { base: string; token: string; label: string }) {
+// Registration is the first request to Nuphos. When it cannot get through (no network, a captive portal,
+// a backend outage), the runtime says so before it stops, so the app retries with backoff and on the next
+// network change instead of treating it as a runtime that cannot start on this phone.
+async function register(msg: { base: string; label: string }, headers: Record<string, string>, id: string) {
+  let response: Response
+  try {
+    response = await fetch(msg.base + '/agent/devices', {
+      method: 'PUT',
+      redirect: 'error',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        deviceId: id,
+        label: msg.label,
+        platform: 'android',
+        model: msg.label,
+        allowLocalExec: false,
+      }),
+      signal: AbortSignal.timeout(15000),
+    })
+  } catch (e) {
+    emit({ unreachable: true })
+    throw e
+  }
+  if (!response.ok) {
+    emit({ unreachable: true })
+    throw Error('Registration returned HTTP ' + response.status)
+  }
+  await response.arrayBuffer()
+}
+async function start(msg: { base: string; token: string; label: string; client?: unknown }) {
   const swept = sweepOrphans()
   prepareTools()
   writeEnvironmentFiles()
@@ -624,22 +507,8 @@ async function start(msg: { base: string; token: string; label: string }) {
   const idFile = path.join(root, 'device-id')
   if (!fs.existsSync(idFile)) fs.writeFileSync(idFile, 'android-' + randomUUID(), { mode: 0o600 })
   const id = fs.readFileSync(idFile, 'utf8')
-  const headers = { authorization: 'Bearer ' + msg.token, 'x-atlas-client': 'nuphos-android/debug' }
-  const response = await fetch(msg.base + '/agent/devices', {
-    method: 'PUT',
-    redirect: 'error',
-    headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      deviceId: id,
-      label: msg.label,
-      platform: 'android',
-      model: msg.label,
-      allowLocalExec: false,
-    }),
-    signal: AbortSignal.timeout(15000),
-  })
-  if (!response.ok) throw Error('Registration returned HTTP ' + response.status)
-  await response.arrayBuffer()
+  const headers = { authorization: 'Bearer ' + msg.token, 'x-atlas-client': clientHeader(msg.client) }
+  await register(msg, headers, id)
   const authKey = randomBytes(32).toString('hex')
   const reservation = net.createServer()
   const port = await listen(reservation)
@@ -707,11 +576,6 @@ async function start(msg: { base: string; token: string; label: string }) {
     }
   }
   if (!ready) throw Error('Gateway did not start')
-  for (const extra of extras())
-    await startExtra(extra).catch((e) =>
-      emit({ notice: extra.provider + ': ' + String(e?.message).slice(0, 120) }),
-    )
-  if (running.size) emit({ notice: 'Other agents: ' + [...running.keys()].join(', ') })
   tunnel = new RuntimeTunnelClient({
     connectBackend(reclaim) {
       return quiet(
@@ -726,18 +590,15 @@ async function start(msg: { base: string; token: string; label: string }) {
       )
     },
     connectRuntime(purpose, provider) {
-      const r = provider && provider !== 'codex' ? running.get(provider) : undefined
-      if (provider && provider !== 'codex' && !r) return null
-      const p = r ? r.port : port,
-        k = r ? r.authKey : authKey
+      if (provider && provider !== 'codex') return null
       return quiet(
-        new Ws('ws://127.0.0.1:' + p + '/acp', [
-          'openab.bearer.' + (purpose === 'control' ? deriveControlKey(k) : k),
+        new Ws('ws://127.0.0.1:' + port + '/acp', [
+          'openab.bearer.' + (purpose === 'control' ? deriveControlKey(authKey) : authKey),
           'acp.v1',
         ]),
       )
     },
-    status: () => ({ agents: agentsStatus({ authenticated, apiKey, version }, running.values()) }),
+    status: () => ({ agents: agentsStatus({ authenticated, apiKey, version }) }),
     onChange(up, _superseded, revoked) {
       connected = up
       state()
@@ -746,26 +607,26 @@ async function start(msg: { base: string; token: string; label: string }) {
   })
   status()
   tunnel.start()
-  // Sign-ins happen behind this process (the runtime's sign-in sheet, the CLIs' own terminals),
-  // so poll the credential files.
+  // Sign-ins happen behind this process (the runtime's sign-in sheet), so poll Codex's credential file.
   const codexAuthChanged = codexAuthWatcher(home)
-  let lastLogins = ''
   setInterval(() => {
     if (codexAuthChanged()) status()
-    const now = JSON.stringify([...running.values()].map(extraSignedIn))
-    if (now !== lastLogins) {
-      lastLogins = now
-      tunnel?.sendStatus()
-    }
   }, 5000).unref()
 }
 const input = readline.createInterface({ input: process.stdin })
 input.on('close', stop)
 process.on('SIGTERM', stop)
+// The crash log keeps only its most recent part, so an error that repeats cannot fill the app's storage.
+const CRASH_LOG_LIMIT = 256 * 1024
 function crashed(kind: string, error: any) {
+  const file = path.join(process.env.HOME ?? '.', 'phone-crash.log')
+  try {
+    if (fs.statSync(file).size > CRASH_LOG_LIMIT)
+      fs.writeFileSync(file, fs.readFileSync(file).subarray(-CRASH_LOG_LIMIT / 4))
+  } catch {}
   try {
     fs.appendFileSync(
-      path.join(process.env.HOME ?? '.', 'phone-crash.log'),
+      file,
       new Date().toISOString() +
         ' ' +
         kind +
