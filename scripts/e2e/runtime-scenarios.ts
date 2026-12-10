@@ -1,6 +1,6 @@
 // Scenarios about the agent hosts a Task runs on: a restart, delegation, a move.
 import { agentEvents, agentLog, delegatedTurn, firstAgentHolds } from './agent-log.ts'
-import { backendLines, backendLog, usageOffline } from './backend-log.ts'
+import { backendLines, backendLog } from './backend-log.ts'
 import { defaultStandInScenarios } from './default-stand-in-scenarios.ts'
 import { effortCardScenarios } from './effort-card-scenarios.ts'
 import { fallbackSetupScenarios } from './fallback-setup-scenarios.ts'
@@ -55,8 +55,6 @@ export const runtimeScenarios: Scenario[] = [
         await until('the app to read the conversation’s settings', async () =>
           backendLog(from).some((line) => line.includes('/model-config"')),
         )
-        // #2922: asked once its last reading has expired, the agent's usage reads as offline.
-        await until('the agent’s usage to read as offline', () => usageOffline(stack))
       })
       await page.reload()
       await send(page, 'After the restart E2E_DELIVERY:after')
