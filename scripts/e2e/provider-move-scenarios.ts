@@ -72,7 +72,9 @@ export const providerMoveScenarios: Scenario[] = [
         // Claude Code → Codex: the Codex agent's own effort, named, never a blank "Default".
         await pickAgent(page, 'E2E Codex agent', 'Codex')
         await page
-          .getByText('moved this task from E2E fixture agent to E2E Codex agent')
+          .getByText(
+            'moved this task from Claude Code in E2E fixture agent to Codex in E2E Codex agent',
+          )
           .filter({ visible: true })
           .waitFor()
         await namedSettings(page, 'provider-move-codex', /Low/)
@@ -100,7 +102,9 @@ export const providerMoveScenarios: Scenario[] = [
         // Codex → Claude Code: Claude Code's effort, named, and stored for its next session.
         await pickAgent(page, 'E2E fixture agent')
         await page
-          .getByText('moved this task from E2E Codex agent to E2E fixture agent')
+          .getByText(
+            'moved this task from Codex in E2E Codex agent to Claude Code in E2E fixture agent',
+          )
           .filter({ visible: true })
           .waitFor()
         await namedSettings(page, 'provider-move-back', /Low/)

@@ -220,7 +220,7 @@ function movesDown(name: string, prompt: string, expected?: RegExp): Scenario {
         })
         const move = moved(await settled())[0]
 
-        if (move?.reason !== 'failure' || move.to?.label !== 'E2E second agent')
+        if (move?.reason !== 'failure' || move.to?.label !== 'Claude Code in E2E second agent')
           throw new Error(`The move does not say a failed turn moved it: ${JSON.stringify(move)}`)
         // The owner's interrupted turn goes on by itself on the agent it moved to.
         await until('the turn to go on on E2E second agent', async () => onSecond() > before)

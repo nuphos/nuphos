@@ -25,7 +25,7 @@ export const offlineScenarios: Scenario[] = [
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await pickInRow(page, LAPTOP, /Claude Code/)
       await page
-        .getByText(`moved this task from E2E fixture agent to`)
+        .getByText(`moved this task from Claude Code in E2E fixture agent to`)
         .filter({ visible: true })
         .waitFor()
       goOffline()
@@ -64,7 +64,7 @@ export const offlineScenarios: Scenario[] = [
         await page.getByRole('button', { name: /^Runtime:/ }).click()
         await pickInRow(page, LAPTOP, /Claude Code/)
         await page
-          .getByText(`moved this task from E2E fixture agent to`)
+          .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .waitFor()
         const banner = page
@@ -159,7 +159,7 @@ export const offlineScenarios: Scenario[] = [
         // A teammate's computer asks first: its owner can see the work.
         await page.getByRole('button', { name: 'Move', exact: true }).click()
         await page
-          .getByText(`moved this task from E2E fixture agent to`)
+          .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .waitFor()
         // The device list is read once the runtime is picked; give it time to say anything.

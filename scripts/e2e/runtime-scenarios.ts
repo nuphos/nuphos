@@ -127,7 +127,10 @@ export const runtimeScenarios: Scenario[] = [
         firstAgentHolds(stack, 'E2E_DELIVERY:before-move', 'fixture-large'),
       )
       await pickAgent(page, 'E2E second agent')
-      await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
+      await shown(
+        page,
+        'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+      ).waitFor()
       // #3709: the Task starts a new session there with no model picked, so its list,
       // once read from that agent, checks the model that session runs: its default.
       await page.getByRole('button', { name: /^Model settings/ }).click()
@@ -169,7 +172,10 @@ export const runtimeScenarios: Scenario[] = [
         firstAgentHolds(stack, 'E2E_DELIVERY:before-kept', 'fixture-small'),
       )
       await pickAgent(page, 'E2E second agent')
-      await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
+      await shown(
+        page,
+        'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+      ).waitFor()
       await send(page, 'After the move E2E_DELIVERY:after-kept')
       await page.getByText('ACK E2E_DELIVERY:after-kept').waitFor()
       const log = agentLog(stack)
@@ -201,7 +207,10 @@ export const runtimeScenarios: Scenario[] = [
       await send(page, 'Still not picked E2E_DELIVERY:unpicked-again')
       await page.getByText('ACK E2E_DELIVERY:unpicked-again').waitFor()
       await pickAgent(page, 'E2E second agent')
-      await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
+      await shown(
+        page,
+        'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+      ).waitFor()
       await send(page, 'After the move E2E_DELIVERY:unpicked-moved')
       await page.getByText('ACK E2E_DELIVERY:unpicked-moved').waitFor()
       await stopOffering()

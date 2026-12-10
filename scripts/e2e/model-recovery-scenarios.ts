@@ -117,7 +117,7 @@ export const modelRecoveryScenarios: Scenario[] = [
         // The move a person makes: the computer's row in the runtime menu, then its Codex.
         await page.getByRole('button', { name: /^Runtime:/ }).click()
         await pickInRow(page, LABEL, /^Codex\b/)
-        await page.getByText('moved this task from E2E fixture agent to').waitFor({
+        await page.getByText('moved this task from Claude Code in E2E fixture agent to').waitFor({
           timeout: 60_000,
         })
 
