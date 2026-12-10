@@ -26,13 +26,6 @@ export const TOOL_LIBRARIES: readonly (readonly [string, string])[] = [
   ['curl', 'libcurlcli.so'],
   ['git-remote-http', 'libgitremotehttp.so'],
   ['git-remote-https', 'libgitremotehttp.so'],
-  ['jq', 'libjq.so'],
-  ['ssh', 'libssh.so'],
-  ['scp', 'libscp.so'],
-  ['sftp', 'libsftp.so'],
-  ['ssh-keygen', 'libsshkeygen.so'],
-  ['ssh-keyscan', 'libsshkeyscan.so'],
-  ['openssl', 'libopensslcli.so'],
 ]
 
 /** git and curl trust Android's CA bundle; git offers only Basic auth to the loopback proxy. */
@@ -93,138 +86,26 @@ export function codexAuthWatcher(home: string) {
   }
 }
 
-/** Another agent CLI. `login` is its credentials file under HOME; '' means no sign-in. */
-export type Extra = {
-  provider: string
-  cli: string
-  argv?: string[]
+/** The agents section of the tunnel status. The phone runs only Codex. */
+export function agentsStatus(codex: {
+  authenticated: boolean
+  apiKey: boolean
   version: string
-  login: string
-}
-
-/** Where the other agent CLIs live: glibc and musl builds run through their own loader. */
-export function extraCatalog(bin: string, clis: string): Extra[] {
-  const c = (p: string) => path.join(clis, p)
-  const glibc = glibcLoader(bin, clis)
-  const musl = (file: string) => [
-    path.join(bin, 'libldmusl.so'),
-    '--library-path',
-    path.join(clis, 'musl'),
-    file,
-  ]
-  return [
-    {
-      provider: 'claude-code',
-      cli: c('claude'),
-      argv: musl(c('claude')),
-      version: '2.1.336',
-      login: '.credentials.json',
-    },
-    {
-      provider: 'grok',
-      cli: path.join(bin, 'libgrok.so'),
-      version: '1.0.100',
-      login: '.grok/auth.json',
-    },
-    {
-      provider: 'antigravity',
-      cli: path.join(bin, 'libagy.so'),
-      version: '1.5.24',
-      login: '.gemini/oauth_creds.json',
-    },
-    {
-      provider: 'opencode',
-      cli: c('opencode'),
-      argv: musl(c('opencode')),
-      version: '1.19.6',
-      login: '',
-    },
-    {
-      provider: 'dsh',
-      cli: c('dsh/bin'),
-      argv: [...glibc, c('glibc/node'), c('dsh/node_modules/@deepseek-ai/dsh/lib/bin.js')],
-      version: '0.2.2-rc.5',
-      login: '.dsh/.credentials.yaml',
-    },
-    {
-      provider: 'pi',
-      cli: c('pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
-      version: '1.8.0',
-      login: '.pi/agent/auth.json',
-    },
-    {
-      provider: 'cursor',
-      cli: c('cursor/bin'),
-      argv: [...glibc, c('glibc/node'), c('cursor/dist-package/index.js')],
-      version: '2026.12.02-8b70b6c',
-      login: '.config/cursor/auth.json',
-    },
-    {
-      provider: 'codebuddy',
-      cli: c('codebuddy/node_modules/@tencent-ai/codebuddy-code/bin/codebuddy'),
-      version: '2.189.0',
-      login: '.local/share/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info',
-    },
-  ]
-}
-
-/** The glibc loader, which also preloads the handler for syscalls Android's seccomp blocks. */
-export function glibcLoader(bin: string, clis: string): string[] {
-  return [
-    path.join(bin, 'libldglibc.so'),
-    '--library-path',
-    path.join(clis, 'glibc'),
-    '--preload',
-    path.join(bin, 'libsigsys.so'),
-  ]
-}
-
-/** The CLIs this install has: the program and the bundle's adapter both have to be there. */
-export function installedExtras(catalog: Extra[], rt: string): Extra[] {
-  return catalog.filter(
-    (e) =>
-      fs.existsSync((e.argv ?? [e.cli]).at(-1)!) &&
-      fs.existsSync(path.join(rt, 'adapters', e.provider)),
-  )
-}
-
-export type RunningExtra = { extra: Extra; port: number; authKey: string; home: string }
-
-export function extraSignedIn(r: RunningExtra): boolean {
-  return r.extra.login === '' || credentialsPresent(path.join(r.home, r.extra.login))
-}
-
-/** The agents section of the tunnel status: Codex, then every running extra CLI. */
-export function agentsStatus(
-  codex: { authenticated: boolean; apiKey: boolean; version: string },
-  running: Iterable<RunningExtra>,
-): Record<string, unknown> {
-  const agents: Record<string, unknown> = {
+}): Record<string, unknown> {
+  return {
     codex: {
       cli: { installed: true, loggedIn: codex.authenticated, apiKey: codex.apiKey },
       version: codex.version,
     },
   }
-  for (const r of running) {
-    agents[r.extra.provider] = {
-      cli: { installed: true, loggedIn: extraSignedIn(r) },
-      version: r.extra.version,
-    }
-  }
-  return agents
 }
 
 /**
- * What the open CONNECT proxy for the extra CLIs answers: any host on port 443 with the key.
- * Clients that send credentials only after a challenge get a 407 first.
+ * The x-atlas-client header for the runtime's requests: the one the app's own requests send
+ * (nuphos-android/<version>), passed in the start message, so the backend logs the app's version.
  */
-export function openProxyDecision(
-  url: string | undefined,
-  authorization: string | undefined,
-  expected: string,
-): { status: 407 | 403 } | { host: string } {
-  const target = /^([a-zA-Z0-9.-]+):443$/.exec(url ?? '')
-  if (!authorization && target) return { status: 407 }
-  if (authorization !== expected || !target) return { status: 403 }
-  return { host: target[1] }
+export function clientHeader(value: unknown): string {
+  return typeof value === 'string' && /^nuphos-android\/[\w.+-]+$/.test(value)
+    ? value
+    : 'nuphos-android/unknown'
 }

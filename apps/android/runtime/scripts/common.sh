@@ -33,13 +33,11 @@ fetch() {
   echo "$f"
 }
 
-# in_container <image> <platform> <script> [env ...]: runs scripts/container/<script> with the
+# in_container <image> <platform> <script>: runs scripts/container/<script> with the
 # runtime directory read-only at /runtime, the openab source read-only at /openab and $WORK at /work.
 in_container() {
-  local image=$1 platform=$2 script=$3; shift 3
-  local envs=() e
-  for e in "$@"; do envs+=(-e "$e"); done
-  docker run --rm --platform "$platform" ${envs[@]+"${envs[@]}"} \
+  local image=$1 platform=$2 script=$3
+  docker run --rm --platform "$platform" \
     -e JOBS="$JOBS" -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
     -v "$RT:/runtime:ro" -v "$OPENAB_SRC:/openab:ro" -v "$WORK:/work" \
     "$image" sh "/runtime/scripts/container/$script"

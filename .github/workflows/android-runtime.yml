@@ -62,7 +62,7 @@ jobs:
             pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|OPENAB_|ZLIB_|OPENSSL_|NGHTTP2_|LIBSSH2_|CURL_|EXPAT_|GIT_)'
             inputs: scripts/common.sh scripts/build-all.sh scripts/container/ndk.sh
             openab: true
-          # Node.js takes about 1.5 hours on the four cores of a standard runner, so it has a job and a
+          # Node.js takes 2 to 2.7 hours on the four cores of a standard runner, so it has a job and a
           # cache key of its own: only its scripts and the NDK, zlib, OpenSSL and Node pins rebuild it.
           - name: node
             parts: node

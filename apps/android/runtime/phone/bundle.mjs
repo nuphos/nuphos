@@ -3,7 +3,7 @@
 //   phone.cjs          this directory's phone.ts, bundled by bun
 //   rt/                the desktop Local runtime for linux-arm64 (adapters, sign-in wrappers, manifest.json)
 //                      without openab, which the app ships as libopenab.so, plus the phone's patches
-//                      (bundle-patches.mjs) and spawn-shim.cjs
+//                      (bundle-patches.mjs)
 //   tools/             busybox-applets.txt, licences and SOURCES.txt for the executables in executables.json
 //
 //   node bundle.mjs --out bundle.zip [--executables-out <dir>] [--phone <phone.cjs>]
@@ -71,7 +71,6 @@ export function patchRuntime(rt) {
   }
   if (bridged < 2)
     throw new Error(`Phone bundle patch: MCP bridge env found in only ${bridged} files`)
-  cpSync(join(here, 'spawn-shim.cjs'), join(rt, 'spawn-shim.cjs'))
 }
 
 /** Licences, the BusyBox applet list and the sources of every packaged executable. */
