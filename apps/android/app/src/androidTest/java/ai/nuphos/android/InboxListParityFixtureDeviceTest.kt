@@ -178,15 +178,14 @@ class InboxListParityFixtureDeviceTest {
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
     }
 
-    @Test fun theSnoozedSectionKeepsItsInset() {
+    @Test fun theSnoozedSectionSitsInTheSameCards() {
         val later = java.time.Instant.now().plus(java.time.Duration.ofDays(1)).toString()
         show(asked + AgentConversation(sessionId = "task-2", title = "Tag the release", isOwner = true, agentRuntime = "codex",
             inputRequests = listOf(question("q-later", "Tag the release now?", "2026-11-17T09:10:00Z").copy(snoozedUntil = later))))
         val page = compose.onNodeWithTag("inbox").bounds()
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("inbox-snoozed"))
-        val snoozed = compose.onNodeWithTag("inbox-snoozed").bounds()
-        assertEquals("16 from the leading edge", px(16.dp), snoozed.left - page.left, 1f)
-        assertEquals("16 from the trailing edge", px(16.dp), page.right - snoozed.right, 1f)
+        val row = compose.onNodeWithTag("inbox-snoozed-question").bounds()
+        assertEquals("14 inside a card 16 from the edge", px(30.dp), row.left - page.left, 1f)
         compose.onNodeWithText("Tag the release now?").assertIsDisplayed()
         compose.onNodeWithTag("inbox-unsnooze").assertIsDisplayed()
     }

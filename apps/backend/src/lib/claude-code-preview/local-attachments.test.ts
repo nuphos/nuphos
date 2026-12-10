@@ -220,7 +220,7 @@ test('the tunnel holder refuses attachment delivery after team membership is rev
   try {
     await expect(
       localAttachments('team', 'owner', 'local_owner_device', [], { bus, presence }),
-    ).rejects.toThrow('Could not prepare attachments')
+    ).rejects.toThrow('Could not prepare the attached files')
     expect(opened).toBe(false)
   } finally {
     tunnel.closed()

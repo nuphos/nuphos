@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">已選擇此執行環境用於新任務。註冊不代表提供者已就緒。</string>
     <string name="storetext_runtime_signin_maybe_started">登入可能已開始。重新開始前，請先讀取已儲存的狀態。</string>
     <string name="storetext_runtime_signin_other_saved">已儲存另一個登入。此次嘗試無法提交或取消它。</string>
-    <string name="storetext_runtime_signin_connected">提供者登入已連線。正在重新整理已儲存的執行環境註冊；尚未確認是否就緒。</string>
     <string name="storetext_runtime_signin_invalid_answer">請為目前的登入步驟輸入有效的回覆。</string>
     <string name="storetext_runtime_signin_other_ignored">已忽略另一個登入的回應。</string>
     <string name="storetext_runtime_signin_cancelled">已取消登入。已註冊的執行環境仍會保留。</string>

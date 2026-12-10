@@ -1,0 +1,12 @@
+<resources>
+    <string name="reactions_add">เพิ่มรีแอคชัน</string>
+    <string name="reactions_save_failed">บันทึกรีแอคชันไม่ได้</string>
+    <string name="reactions_search">ค้นหาอีโมจิ</string>
+    <string name="reactions_empty">ไม่พบอีโมจิ</string>
+    <string name="reactions_you">คุณ</string>
+    <string name="reactions_by">%1$s รีแอคชันด้วย %2$s</string>
+    <string name="reactions_names_two">%1$s และ %2$s</string>
+    <plurals name="reactions_names_more">
+        <item quantity="other">%1$s, %2$s และอีก %3$d คน</item>
+    </plurals>
+</resources>

@@ -24,13 +24,14 @@ class RuntimeInventoryDestinationDeviceTest {
     private val box=AgentRuntime("box","opencode","Synthetic Box runtime","active","local",local=RuntimeHost("host","Synthetic Box",true))
     private var creates=0;private var starts=0;private var answers=0;private var cancels=0;private var closes=0
         private var lastStart="";private var lastAnswerRuntime="";private var lastAnswer="";private var lastAttempt=""
+    private var slowReads=false
     private var step=RuntimeLoginStep("choose",message="Choose a method",options=listOf(RuntimeLoginOption("fixture","Synthetic method")))
     private lateinit var store:RuntimeSetupStore
     private lateinit var selection:RuntimeSelections.Selection
     private val api=object:RuntimeTransport {
         override suspend fun catalog()=listOf(cloud,box)
         override suspend fun start(runtimeId:String):RuntimeLogin {starts++;lastStart=runtimeId;return login()}
-        override suspend fun login(runtimeId:String)=login()
+        override suspend fun login(runtimeId:String):RuntimeLogin {if(slowReads)kotlinx.coroutines.delay(1000);return login()}
         private fun login()=RuntimeLogin("00000000-0000-4000-8000-000000000001","awaiting_authorization",4102444800000L,step=step)
         override suspend fun code(runtimeId:String,attemptId:String,code:String):RuntimeLogin {answers++;lastAnswerRuntime=runtimeId;lastAttempt=attemptId;lastAnswer=code;return login().copy(codeSubmitted=true)}
         override suspend fun cancel(runtimeId:String,attemptId:String){cancels++}
@@ -51,19 +52,35 @@ class RuntimeInventoryDestinationDeviceTest {
         render(true)
         compose.waitUntil(5000) {store.signInRuntime?.id==box.id}
         compose.onNodeWithText("Create runtime").assertDoesNotExist()
-        compose.onNodeWithText("Start provider sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
         compose.onNodeWithText("Synthetic method").assertExists()
-        compose.onNodeWithText("Cancel sign-in").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
         compose.waitUntil(5000) {cancels==1}
         assertEquals(box.id,lastStart);assertEquals(0,creates);assertEquals(cloud.id,selection.selectedId)
+    }
+    @Test fun longSignInChoicesKeepTheirScrollWhileTheAttemptPolls() {
+        // Real status reads take a moment; the steps must stay put while one is in flight (#6289).
+        slowReads=true
+        step=RuntimeLoginStep("choose",message="Choose a method",options=(1..14).map{RuntimeLoginOption("m$it","Synthetic method $it")})
+        render(true);compose.waitUntil(5000){store.signInRuntime?.id==box.id}
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
+        compose.waitUntil(5000){compose.onAllNodesWithText("Synthetic method 14").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Cancel").assertIsNotDisplayed()
+        repeat(4){ compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Synthetic method 1"))).performTouchInput{ swipeUp(startY=bottom*0.9f,endY=top+bottom*0.1f,durationMillis=600) }; compose.waitForIdle() }
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        // Polls run every 3 s; watch through two of them, including the time each read is in flight.
+        // The list must neither vanish nor jump back to the top.
+        repeat(16){ Thread.sleep(500); compose.onNodeWithText("Synthetic method 14").assertIsDisplayed(); compose.onNodeWithText("Synthetic method 1").assertIsNotDisplayed() }
     }
     @Test fun secretInputIsStepBoundAndClearedAfterSubmit() {
         step=RuntimeLoginStep("input",message="Synthetic secret",secret=true)
         render(true);compose.waitUntil(5000){store.signInRuntime?.id==box.id}
-        compose.onNodeWithText("Start provider sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
         compose.runOnIdle { blockRuntimeFixtureAutofillWindows() }
         // Exercise the field's real accessibility edit action without offering a fake secret to the device password manager.
-        compose.onNodeWithText("Synthetic secret").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
+        compose.onNodeWithText("Synthetic secret").assertExists()
+        // The prompt is the heading above the field, so find the field by its edit action.
+        compose.onNode(hasSetTextAction()).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
             assertTrue(it(androidx.compose.ui.text.AnnotatedString("synthetic-value")))
         }
         compose.onNodeWithText("Continue").performScrollTo().performClick()

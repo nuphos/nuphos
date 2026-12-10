@@ -1,7 +1,7 @@
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 
-import { credentialSource, getConversationBySessionId } from '../db'
+import { getConversationBySessionId } from '../db'
 import { credentialScopeCoversAll } from '../trigger-credential-access'
 import { agentTriggers } from '../trigger-db'
 
@@ -40,10 +40,11 @@ export async function resolveTriggerCredentialSelection(
   if (!conversation || (conversation.teamId ?? undefined) !== context.teamId) {
     throw new AppError(403, 'forbidden', 'The Trigger source conversation is not in this scope')
   }
-  const approved = (await credentialSource(conversation)).credentialAccess
+  const { effectiveCredentialAccess, resolveTriggerCredentialAccess } =
+    await import('@/routes/agent/credential-access')
+  const approved = await effectiveCredentialAccess(conversation)
 
   if (!approved) return { credentialMode: 'all' }
-  const { resolveTriggerCredentialAccess } = await import('@/routes/agent')
   const current = await resolveTriggerCredentialAccess(context.teamId, context.userId)
 
   return credentialScopeCoversAll(approved, current)

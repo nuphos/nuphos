@@ -36,7 +36,7 @@ const memory = spyOn(memorySlots, 'getMemoryProvider').mockImplementation(
 useAgentDb({
   getConversationBySessionId: (sessionId) =>
     Promise.resolve({ sessionId, userId: 'alice', teamId: TEAM, kind: 'channel' }),
-  updateBotSelf: () => Promise.resolve({}),
+  updateBotSelf: () => Promise.resolve(true),
   upsertConversationShell: () => Promise.resolve(),
   agentConversations: () => ({ updateOne: () => Promise.resolve({ matchedCount: 1 }) }),
 })

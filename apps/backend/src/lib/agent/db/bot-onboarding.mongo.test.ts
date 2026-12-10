@@ -70,17 +70,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('persisted Bot onboarding', () =>
 
   test('completion atomically saves responsibilities only after setup questions close', async () => {
     await seed('complete', { botOnboarding: 'active', inputRequests: [question('confirm')] })
-    const by = { via: 'update_self' } as const
     const update = { instructions: 'Review release notes.', botOnboarding: 'completed' as const }
 
-    expect(await updateBotSelf('complete', userId, teamId, update, by)).toBeNull()
+    expect(await updateBotSelf('complete', userId, teamId, update)).toBe(false)
     expect(await resolveInputRequest('complete', userId, 'confirm')).toBe(true)
-    expect(await updateBotSelf('complete', 'someone-else', teamId, update, by)).toBeNull()
-    expect(await updateBotSelf('complete', userId, 'another-team', update, by)).toBeNull()
-    expect(
-      await updateBotSelf('complete', userId, teamId, { botOnboarding: 'completed' }, by),
-    ).toBeNull()
-    expect(await updateBotSelf('complete', userId, teamId, update, by)).not.toBeNull()
+    expect(await updateBotSelf('complete', 'someone-else', teamId, update)).toBe(false)
+    expect(await updateBotSelf('complete', userId, 'another-team', update)).toBe(false)
+    expect(await updateBotSelf('complete', userId, teamId, { botOnboarding: 'completed' })).toBe(
+      false,
+    )
+    expect(await updateBotSelf('complete', userId, teamId, update)).toBe(true)
     expect(await agentConversations().findOne({ sessionId: 'complete', teamId })).toMatchObject(
       update,
     )
@@ -93,29 +92,5 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('persisted Bot onboarding', () =>
     expect(inbox.find((row) => row.sessionId === 'complete')?.inputRequests?.[0]?.id).toBe(
       'next-work',
     )
-  })
-
-  test('a Bot editing itself gets what changed back and on its record, and a no-op writes nothing', async () => {
-    await seed('edit', { title: 'Old', instructions: 'Be brief.' })
-    const by = { via: 'update_self' } as const
-    const events = async () =>
-      (await agentConversations().findOne({ sessionId: 'edit', teamId }))?.timelineEvents ?? []
-
-    expect(
-      await updateBotSelf('edit', userId, teamId, { title: 'New', instructions: 'Be kind.' }, by),
-    ).toEqual({
-      name: { from: 'Old', to: 'New' },
-      instructions: { from: 'Be brief.', to: 'Be kind.' },
-    })
-    expect(await events()).toMatchObject([
-      {
-        kind: 'bot_changed',
-        actorId: userId,
-        via: 'update_self',
-        changes: { name: { from: 'Old' }, instructions: { from: 'Be brief.' } },
-      },
-    ])
-    expect(await updateBotSelf('edit', userId, teamId, { title: 'New' }, by)).toEqual({})
-    expect(await events()).toHaveLength(1)
   })
 })

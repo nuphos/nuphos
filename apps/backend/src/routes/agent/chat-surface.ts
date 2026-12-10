@@ -9,4 +9,5 @@ export const CHAT_SURFACES: Record<string, string> = {
   'discord.agent': 'a Discord thread',
   'slack.agent': 'a Slack thread',
   'lark.agent': 'a Lark chat',
+  'whatsapp.agent': 'a WhatsApp chat',
 }
