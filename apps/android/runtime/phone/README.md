@@ -20,14 +20,14 @@ bun run test
 `bundle.mjs` assembles `bundle.zip`, which the app unpacks on the phone:
 
 - `phone.cjs`, built from `phone.ts`;
-- `rt/`, the desktop Local runtime for `linux-arm64` (`apps/desktop/local-runtime/prepare.mjs`, without openab, which the app ships as an executable), with the small patches in `bundle-patches.mjs`;
-- `tools/`, the licences and sources of the executables (`../executables.json`), and BusyBox's applet list.
+- `rt/`, the Codex part of the desktop Local runtime for `linux-arm64` (`apps/desktop/local-runtime/prepare.mjs`, without openab, which the app ships as an executable): `adapters/codex`, its sign-in wrapper `codex-login.mjs` and a `manifest.json` that lists only Codex, with the small patches in `bundle-patches.mjs`. The other adapters, their sign-in wrappers and the desktop's jobs stay out;
+- `tools/`, the licences and sources of the executables (`../executables.json`), BusyBox's applet list, and under `licenses/npm/` the licence of every npm package in the Codex adapter.
 
 ```sh
 bun run bundle -- --executables-out ../.build/out --out dist/bundle.zip
 ```
 
-`--executables-out` is the output of `../scripts/build.sh` (or the `android-runtime-*` artifacts of the Android runtime workflow, which runs this script and keeps the zip as a short-lived artifact). Each patch fails the build when the code it patches has moved, so a desktop change cannot silently drop one.
+`--executables-out` is the output of `../scripts/build-all.sh` (or the `android-runtime-*` artifacts of the Android runtime workflow, which runs this script and keeps the zip as a short-lived artifact). Every entry in the zip is mode 0644: the JavaScript runs through the bundled `node` and the executables ship as native libraries, so nothing in it needs the executable bit. Each patch fails the build when the code it patches has moved, so a desktop change cannot silently drop one.
 
 To package it, build the app with `-PnuphosRuntimeExecutables=true` and `NUPHOS_PHONE_BUNDLE` set to the zip; it lands in the APK's assets as `phone/bundle.zip`. The app code that starts it is not here yet.
 

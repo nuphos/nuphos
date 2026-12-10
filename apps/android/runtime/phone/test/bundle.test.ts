@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 import { patchDesktopBridge } from '../../../../desktop/local-runtime/adapter-patches.mjs'
-import { stageTools } from '../bundle.mjs'
+import { patchRuntime, stageNpmLicenses, stageRuntime, stageTools } from '../bundle.mjs'
 import { patchBridgeEntry, patchBridgeEnv, patchCodexAppServer } from '../bundle-patches.mjs'
 import { runtimeAdapter } from '../phone-lib.ts'
 
@@ -116,4 +124,123 @@ test('tools/ collects every build part licences, the applet list and the pinned 
   )
   assert.match(sources, /^libbusybox\.so\t.*built from pinned sources/m)
   assert.match(readFileSync(path.join(tools, 'NOTICE'), 'utf8'), /BusyBox/)
+})
+
+/** A desktop runtime with Codex and the other adapters, sign-in wrappers and jobs. */
+function desktopRuntime(dir: string) {
+  const adapters = ['claude-code', 'codex', 'pi', 'cursor', 'grok']
+  const put = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    writeFileSync(path.join(dir, file), text)
+  }
+  for (const name of adapters) put(`adapters/${name}/mcp-http-bridge.mjs`, name)
+  put(
+    'adapters/codex/node_modules/@agentclientprotocol/codex-acp/package.json',
+    JSON.stringify({ name: '@agentclientprotocol/codex-acp', version: '1.1.4', license: 'Apache-2.0' }),
+  )
+  put('adapters/codex/node_modules/@agentclientprotocol/codex-acp/LICENSE', 'apache')
+  put(
+    'adapters/codex/node_modules/zod/package.json',
+    JSON.stringify({ name: 'zod', version: '4.5.4', license: 'MIT' }),
+  )
+  put('adapters/codex/node_modules/zod/LICENSE', 'mit')
+  put(
+    'adapters/codex/node_modules/@openai/codex/package.json',
+    JSON.stringify({ name: '@openai/codex', version: '0.175.0', license: 'Apache-2.0' }),
+  )
+  put(
+    'adapters/codex/node_modules/zod/locales/package.json',
+    JSON.stringify({ type: 'module' }),
+  )
+  for (const file of [
+    'codex-login.mjs',
+    'claude-login.mjs',
+    'pi-login.mjs',
+    'attachment-job.mjs',
+    'desktop-session.mjs',
+    'runtime-guard.sh',
+  ])
+    put(file, file)
+  put(
+    'manifest.json',
+    JSON.stringify({
+      stamp: 'x',
+      adapters: Object.fromEntries(
+        adapters.map((name) => [name, { entry: 'index.js', version: `${name}@1` }]),
+      ),
+      openab: null,
+    }),
+  )
+}
+
+test('rt/ holds only the Codex adapter, its sign-in wrapper and a Codex-only manifest', (t) => {
+  const src = tempDir(t)
+  desktopRuntime(src)
+  const rt = path.join(tempDir(t), 'rt')
+  stageRuntime(src, rt)
+  assert.deepEqual(readdirSync(rt).sort(), ['adapters', 'codex-login.mjs', 'manifest.json'])
+  assert.deepEqual(readdirSync(path.join(rt, 'adapters')), ['codex'])
+  const manifest = JSON.parse(readFileSync(path.join(rt, 'manifest.json'), 'utf8'))
+  assert.deepEqual(Object.keys(manifest.adapters), ['codex'])
+  assert.equal(runtimeAdapter(rt, 'codex').version, 'codex@1')
+  assert.throws(() => runtimeAdapter(rt, 'claude-code'), /no claude-code adapter/)
+})
+
+test('rt/ cannot be staged from a desktop runtime without Codex', (t) => {
+  const src = tempDir(t)
+  writeFileSync(path.join(src, 'manifest.json'), JSON.stringify({ adapters: { pi: {} } }))
+  assert.throws(() => stageRuntime(src, path.join(tempDir(t), 'rt')), /no codex adapter/)
+})
+
+test('the bundle patch fails when the Codex adapter has no MCP bridge env to patch', (t) => {
+  const src = tempDir(t)
+  desktopRuntime(src)
+  const index = 'adapters/codex/node_modules/@agentclientprotocol/codex-acp/dist/index.js'
+  mkdirSync(path.dirname(path.join(src, index)), { recursive: true })
+  writeFileSync(path.join(src, index), 'codex = spawn(codexPath, ["app-server"], { env: spawnEnv });')
+  writeFileSync(
+    path.join(src, 'adapters/codex/mcp-http-bridge.mjs'),
+    readFileSync(path.join(image, 'mcp-http-bridge.mjs')),
+  )
+  const rt = path.join(tempDir(t), 'rt')
+  stageRuntime(src, rt)
+  assert.throws(() => patchRuntime(rt), /no MCP bridge env/)
+})
+
+test('tools/ carries the licence of every npm package in the Codex adapter', (t) => {
+  const src = tempDir(t)
+  desktopRuntime(src)
+  const tools = path.join(tempDir(t), 'tools')
+  stageNpmLicenses(path.join(src, 'adapters', 'codex'), tools)
+  const npm = path.join(tools, 'licenses', 'npm')
+  assert.equal(readFileSync(path.join(npm, 'zod@4.5.4/LICENSE'), 'utf8'), 'mit')
+  assert.equal(
+    readFileSync(path.join(npm, '@agentclientprotocol/codex-acp@1.1.4/LICENSE'), 'utf8'),
+    'apache',
+  )
+  const codex = readFileSync(path.join(npm, '@openai/codex@0.175.0/LICENSE'), 'utf8')
+  assert.match(codex, /^\s*Apache License\n/)
+  assert.match(codex, /END OF TERMS AND CONDITIONS\n$/)
+  assert.equal(
+    readFileSync(path.join(npm, 'PACKAGES.txt'), 'utf8'),
+    [
+      '@agentclientprotocol/codex-acp@1.1.4\tApache-2.0\tLICENSE',
+      '@openai/codex@0.175.0\tApache-2.0\tLICENSE (Apache-2.0 terms)',
+      'zod@4.5.4\tMIT\tLICENSE',
+      '',
+    ].join('\n'),
+  )
+})
+
+test('an npm package with neither a licence file nor Apache-2.0 fails the bundle', (t) => {
+  const adapter = tempDir(t)
+  mkdirSync(path.join(adapter, 'node_modules/x'), { recursive: true })
+  writeFileSync(
+    path.join(adapter, 'node_modules/x/package.json'),
+    JSON.stringify({ name: 'x', version: '1.0.0', license: 'MIT' }),
+  )
+  assert.throws(
+    () => stageNpmLicenses(adapter, path.join(tempDir(t), 'tools')),
+    /x@1\.0\.0 ships no licence text/,
+  )
 })

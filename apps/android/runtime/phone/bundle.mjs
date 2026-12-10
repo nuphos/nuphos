@@ -1,15 +1,18 @@
 // Assembles bundle.zip, the JavaScript half of the phone runtime the Android app extracts at first start:
 //
 //   phone.cjs          this directory's phone.ts, bundled by bun
-//   rt/                the desktop Local runtime for linux-arm64 (adapters, sign-in wrappers, manifest.json)
-//                      without openab, which the app ships as libopenab.so, plus the phone's patches
-//                      (bundle-patches.mjs)
-//   tools/             busybox-applets.txt, licences and SOURCES.txt for the executables in executables.json
+//   rt/                the Codex part of the desktop Local runtime for linux-arm64 (adapters/codex,
+//                      codex-login.mjs and a manifest.json listing only Codex), without openab, which
+//                      the app ships as libopenab.so, plus the phone's patches (bundle-patches.mjs)
+//   tools/             busybox-applets.txt, licences and SOURCES.txt for the executables in executables.json,
+//                      and the licences of the Codex adapter's npm packages (licenses/npm/)
 //
 //   node bundle.mjs --out bundle.zip [--executables-out <dir>] [--phone <phone.cjs>]
 //
 // --executables-out is the output of ../scripts/build-all.sh (or the CI artifacts holding it). The zip
-// is reproducible: sorted entries, one fixed timestamp, no extra attributes.
+// is reproducible: sorted entries, one fixed timestamp, no extra attributes. Every entry is 0644: the
+// app runs nothing in it directly (the JavaScript runs through the bundled node, the executables ship
+// as native libraries), so no file needs the executable bit.
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
@@ -50,27 +53,85 @@ function patchFile(file, transform) {
   writeFileSync(file, transform(readFileSync(file, 'utf8'), file))
 }
 
-/** Applies the phone's changes to a staged desktop runtime. */
+/**
+ * The parts of the desktop runtime (`src`) the phone runs, copied to `rt`: Codex's adapter, its
+ * sign-in wrapper and a manifest.json that lists only Codex. The other adapters, their sign-in
+ * wrappers and the desktop's jobs and shell guard stay out: the phone runs no other agent, has no
+ * /usr/bin/env for the jobs and no bash to source the guard.
+ */
+export const RUNTIME_FILES = ['codex-login.mjs']
+
+export function stageRuntime(src, rt) {
+  const manifest = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8'))
+  const codex = manifest.adapters?.codex
+  if (!codex) throw new Error('Phone bundle: the desktop runtime has no codex adapter')
+  mkdirSync(join(rt, 'adapters'), { recursive: true })
+  cpSync(join(src, 'adapters', 'codex'), join(rt, 'adapters', 'codex'), {
+    recursive: true,
+    dereference: true,
+  })
+  for (const file of RUNTIME_FILES) cpSync(join(src, file), join(rt, file))
+  writeFileSync(
+    join(rt, 'manifest.json'),
+    `${JSON.stringify({ ...manifest, adapters: { codex } }, null, 2)}\n`,
+  )
+}
+
+/** Applies the phone's changes to the staged Codex adapter. */
 export function patchRuntime(rt) {
-  const adapters = join(rt, 'adapters')
+  const codex = join(rt, 'adapters', 'codex')
   patchFile(
-    join(adapters, 'codex/node_modules/@agentclientprotocol/codex-acp/dist/index.js'),
+    join(codex, 'node_modules/@agentclientprotocol/codex-acp/dist/index.js'),
     patchCodexAppServer,
   )
+  patchFile(join(codex, 'mcp-http-bridge.mjs'), patchBridgeEntry)
   let bridged = 0
-  for (const provider of readdirSync(adapters)) {
-    const dir = join(adapters, provider)
-    patchFile(join(dir, 'mcp-http-bridge.mjs'), patchBridgeEntry)
-    for (const file of walk(dir)) {
-      if (!/\.(m|c)?js$/.test(file)) continue
-      const source = readFileSync(file, 'utf8')
-      if (!hasBridgeEnv(source)) continue
-      writeFileSync(file, patchBridgeEnv(source, file))
-      bridged++
-    }
+  for (const file of walk(codex)) {
+    if (!/\.(m|c)?js$/.test(file)) continue
+    const source = readFileSync(file, 'utf8')
+    if (!hasBridgeEnv(source)) continue
+    writeFileSync(file, patchBridgeEnv(source, file))
+    bridged++
   }
-  if (bridged < 2)
-    throw new Error(`Phone bundle patch: MCP bridge env found in only ${bridged} files`)
+  if (bridged === 0) throw new Error('Phone bundle patch: no MCP bridge env in the Codex adapter')
+}
+
+/** The Apache-2.0 terms from the repository LICENSE, without its copyright appendix. */
+function apacheTerms() {
+  const text = readFileSync(join(repo, 'LICENSE'), 'utf8')
+  const end = text.indexOf('END OF TERMS AND CONDITIONS')
+  if (end < 0) throw new Error('Phone bundle: LICENSE has no Apache-2.0 terms')
+  return `${text.slice(0, end + 'END OF TERMS AND CONDITIONS'.length)}\n`
+}
+
+/**
+ * The licence of every npm package in the Codex adapter, under tools/licenses/npm/<name>@<version>/,
+ * and a list of them with their declared licences in tools/licenses/npm/PACKAGES.txt. A package
+ * that ships no licence file gets the Apache-2.0 terms when it declares Apache-2.0 (@openai/codex
+ * does), and fails the build otherwise.
+ */
+export function stageNpmLicenses(adapter, tools) {
+  const dest = join(tools, 'licenses', 'npm')
+  mkdirSync(dest, { recursive: true })
+  const lines = []
+  for (const file of walk(adapter)) {
+    if (!/(^|\/)node_modules\/(@[^/]+\/)?[^@/][^/]*\/package\.json$/.test(file)) continue
+    const pkg = JSON.parse(readFileSync(file, 'utf8'))
+    if (!pkg.name || !pkg.version) continue
+    const id = `${pkg.name}@${pkg.version}`
+    const license = pkg.license ?? pkg.licenses?.map((l) => l.type).join(' OR ')
+    if (!license) throw new Error(`Phone bundle: ${id} declares no licence`)
+    const dir = dirname(file)
+    const texts = readdirSync(dir).filter((name) => /^(licen[cs]e|copying|notice)/i.test(name))
+    mkdirSync(join(dest, id), { recursive: true })
+    for (const name of texts) cpSync(join(dir, name), join(dest, id, name), { recursive: true })
+    if (texts.length === 0) {
+      if (license !== 'Apache-2.0') throw new Error(`Phone bundle: ${id} ships no licence text`)
+      writeFileSync(join(dest, id, 'LICENSE'), apacheTerms())
+    }
+    lines.push(`${id}\t${license}\t${texts.length ? texts.join(' ') : 'LICENSE (Apache-2.0 terms)'}`)
+  }
+  writeFileSync(join(dest, 'PACKAGES.txt'), `${[...new Set(lines)].sort().join('\n')}\n`)
 }
 
 /** Licences, the BusyBox applet list and the sources of every packaged executable. */
@@ -139,12 +200,10 @@ export function assemble({ out, executablesOut, phone }) {
       { cwd: desktop, stdio: 'inherit' },
     )
     const rt = join(stage, 'rt')
-    cpSync(join(desktop, 'build', 'local-runtime', 'linux-arm64'), rt, {
-      recursive: true,
-      dereference: true,
-    })
+    stageRuntime(join(desktop, 'build', 'local-runtime', 'linux-arm64'), rt)
     patchRuntime(rt)
     stageTools(join(stage, 'tools'), executablesOut)
+    stageNpmLicenses(join(rt, 'adapters', 'codex'), join(stage, 'tools'))
     const epoch = /^SOURCE_DATE_EPOCH=(\d+)$/m.exec(
       readFileSync(join(runtimeDir, 'upstream.env'), 'utf8'),
     )?.[1]
