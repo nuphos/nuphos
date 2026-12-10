@@ -17,7 +17,7 @@ on:
         type: boolean
         default: true
       runtime:
-        description: Include the on-device runtime ("This iPhone") and ship to internal TestFlight testers only; needs review off and no build number
+        description: Include the on-device runtime ("This iPhone") and ship to internal TestFlight testers only; needs review off, no build number, and a tag whose version is not yet approved for the App Store
         type: boolean
         default: false
 
@@ -246,6 +246,54 @@ jobs:
             || { echo '::error::nuphos-runtime.xcconfig does not keep the runtime symbols exported'; exit 1; }
           echo "xcconfig=$RT/nuphos-runtime.xcconfig" >> "$GITHUB_OUTPUT"
 
+      - name: Install asc
+        env:
+          KEY_PATH: ${{ steps.restore_key.outputs.key_path }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          ASC_VERSION: 5.14.3
+          ASC_SHA256: 8445a2110c4472e926bac69cf90ebcec91a28e4eb142b6d2c81fc4addb16aaae
+        run: |
+          set -euo pipefail
+          # Pinned: the steps below use subcommands and flags that older asc
+          # builds lack, and Homebrew on the runner does not always give the
+          # newest one.
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/asc" \
+            "https://github.com/rudrankriyam/App-Store-Connect-CLI/releases/download/$ASC_VERSION/asc_${ASC_VERSION}_macOS_arm64"
+          echo "$ASC_SHA256  $RUNNER_TEMP/bin/asc" | shasum -a 256 -c - >/dev/null
+          chmod +x "$RUNNER_TEMP/bin/asc"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          asc auth login --bypass-keychain --skip-validation --name ci \
+            --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
+
+      # Before the archive, so a runtime run that cannot ship fails in minutes:
+      # the internal group must exist, and App Store Connect takes no new builds
+      # for a version once it is approved for the App Store (its train closes).
+      - name: Check a runtime build can ship
+        if: inputs.runtime
+        env:
+          APP_ID: '6812533633'
+          INTERNAL_GROUP: Runtime Internal
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          INTERNAL="$(asc testflight groups list --app "$APP_ID" --name "$INTERNAL_GROUP" --output json \
+            | jq -r '[(.data // .)[] | .attributes.isInternalGroup] | if length == 1 then .[0] else "missing" end')"
+          if [[ "$INTERNAL" != "true" ]]; then
+            echo "::error::$INTERNAL_GROUP must be one internal TestFlight group (found: $INTERNAL); create it in App Store Connect"
+            exit 1
+          fi
+          STATE="$(asc versions list --app "$APP_ID" --platform IOS --version "$VERSION" --output json \
+            | jq -r '(.data // .)[0].attributes | (.appVersionState // .appStoreState) // ""')"
+          case "$STATE" in
+            ACCEPTED|PENDING_APPLE_RELEASE|PENDING_DEVELOPER_RELEASE|PROCESSING_FOR_APP_STORE|PROCESSING_FOR_DISTRIBUTION|READY_FOR_DISTRIBUTION|READY_FOR_SALE|REPLACED_WITH_NEW_VERSION|REMOVED_FROM_SALE|DEVELOPER_REMOVED_FROM_SALE)
+              echo "::error::Version $VERSION is already approved ($STATE), so App Store Connect takes no new builds for it; run this on the tag of the next version"
+              exit 1 ;;
+          esac
+          echo "Version $VERSION is open for new builds (${STATE:-no App Store version yet}); $INTERNAL_GROUP is internal." >> "$GITHUB_STEP_SUMMARY"
+
       # Signing settings live in the app target's Release configuration, not
       # here: a setting passed on the command line reaches every target in the
       # build, and the SPM package targets reject a provisioning profile.
@@ -281,7 +329,10 @@ jobs:
           mkdir -p "$APP/Frameworks"
           cp -R "$BUNDLE"/Frameworks/*.framework "$APP/Frameworks/"
           cp "$BUNDLE/commandDictionary.plist" "$APP/"
-          dyld_info -exports "$APP/nuphos-ios" | grep -q '_nr_init$' \
+          # Read whole first: grep -q stops at the first match, and the writer's SIGPIPE
+          # would fail the pipeline under pipefail.
+          EXPORTS="$(dyld_info -exports "$APP/nuphos-ios")"
+          grep -q '_nr_init$' <<<"$EXPORTS" \
             || { echo '::error::The app does not export the runtime; This iPhone would not appear'; exit 1; }
           echo "Runtime embedded: $(find "$BUNDLE/Frameworks" -maxdepth 1 -name '*.framework' | wc -l | tr -d ' ') frameworks, app $(du -sh "$APP" | cut -f1)." >> "$GITHUB_STEP_SUMMARY"
 
@@ -324,22 +375,8 @@ jobs:
           APP_ID: '6812533633'
           GROUP: External Beta
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
-          ASC_VERSION: 5.14.3
-          ASC_SHA256: 8445a2110c4472e926bac69cf90ebcec91a28e4eb142b6d2c81fc4addb16aaae
         run: |
           set -euo pipefail
-          # Pinned: the steps below use subcommands and flags that older asc
-          # builds lack, and Homebrew on the runner does not always give the
-          # newest one.
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/asc" \
-            "https://github.com/rudrankriyam/App-Store-Connect-CLI/releases/download/$ASC_VERSION/asc_${ASC_VERSION}_macOS_arm64"
-          echo "$ASC_SHA256  $RUNNER_TEMP/bin/asc" | shasum -a 256 -c - >/dev/null
-          chmod +x "$RUNNER_TEMP/bin/asc"
-          export PATH="$RUNNER_TEMP/bin:$PATH"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          asc auth login --bypass-keychain --skip-validation --name ci \
-            --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
           STATE=''
           for _ in $(seq 1 60); do
             BUILD="$(asc builds list --app "$APP_ID" --platform IOS --build-number "$BUILD_NUMBER" --output json \
@@ -352,7 +389,9 @@ jobs:
             esac
           done
           if [[ "$STATE" != "VALID" ]]; then
-            echo "::warning::Build $BUILD_NUMBER is still processing after 30 minutes; attach it to $GROUP by hand."
+            TARGET="$GROUP"
+            if [[ "$RUNTIME" == "true" ]]; then TARGET="$INTERNAL_GROUP (internal only, never an external group)"; fi
+            echo "::warning::Build $BUILD_NUMBER is still processing after 30 minutes; attach it to $TARGET by hand."
             exit 0
           fi
           if [[ "$RUNTIME" == "true" ]]; then
