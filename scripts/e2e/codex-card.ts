@@ -1,9 +1,6 @@
 import type { Locator, Page } from 'playwright-core'
 
-/**
- * Opens the Codex details that offer `button`: the computers the fixtures join have a Codex of
- * their own, and which one is this computer's depends on how the page orders them.
- */
+/** Opens the Codex details that offer `button`: which tile is this computer's depends on the order. */
 export async function openCodexCard(page: Page, tile: string | RegExp, button: string) {
   const tiles = page.getByRole('button', { name: tile })
   const card = page.getByRole('complementary', { name: /Codex/ })
