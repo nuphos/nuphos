@@ -262,7 +262,7 @@ async function answer(request) {
       )
       log({ sessionId: request.params.sessionId, event: 'loaded', ...opening(request.params) })
 
-      return {}
+      return { configOptions: applySetting(request.params.sessionId) }
     case '_session/steering':
       return steer(log, request.params)
     case 'session/set_mode':

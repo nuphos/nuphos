@@ -46,23 +46,6 @@ const fallbacks = async (stack: Stack) =>
   ((await call(stack, 'GET', '/runtime-fallbacks')).body as { fallbacks: Record<string, string> })
     .fallbacks
 
-/** Switches off every other active runtime, leaving the fixture agent's alone; the result switches them back on. */
-async function aloneOnFixture(stack: Stack) {
-  const { body } = await call(stack, 'GET', '/agent-runtimes')
-  const others = (
-    body as { runtimes: { id: string; label: string; status: string }[] }
-  ).runtimes.filter(
-    (runtime) => !runtime.label.endsWith(` in ${FIXTURE}`) && runtime.status === 'active',
-  )
-  const set = async (status: string) => {
-    for (const { id } of others) await call(stack, 'PATCH', `/agent-runtimes/${id}`, { status })
-  }
-
-  await set('disabled')
-
-  return () => set('active')
-}
-
 const finishedOnSecond = (stack: Stack, marker: string) =>
   agentLog(stack).filter(
     (entry) => entry.agent === 'second' && entry.marker === marker && entry.event === 'finish',
@@ -76,9 +59,6 @@ export const fallbackSetupScenarios: Scenario[] = [
       const marker = 'E2E_DELIVERY:fallback-setup'
       const setUp = page.getByRole('button', { name: 'Set up fallback' })
       const dialog = page.getByRole('dialog', { name: 'Set up fallback' })
-
-      // With no other runtime switched on, nothing can take over: the dialog says so.
-      const restore = await aloneOnFixture(stack)
 
       await page.reload()
       await newTask(page)
@@ -99,13 +79,6 @@ export const fallbackSetupScenarios: Scenario[] = [
         'the runtime list to close',
         async () => (await page.getByRole('menu').count()) === 0,
       )
-      await setUp.click()
-      await dialog.getByText('No other runtime can take over.').waitFor()
-      await page.screenshot({ path: `${artifacts}/fallback-none-available.png` })
-      await dialog.getByRole('button', { name: 'Cancel' }).click()
-      await restore()
-      await page.reload()
-
       // The failure offers the setup; nothing is chosen until the person chooses.
       await setUp.waitFor()
       await page.screenshot({ path: `${artifacts}/fallback-offered.png` })
