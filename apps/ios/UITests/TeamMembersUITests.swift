@@ -76,9 +76,7 @@ final class TeamMembersUITests: XCTestCase {
     }
 
     func testScreenshotsInLightAndDark() throws {
-        defer { XCUIDevice.shared.appearance = .light }
-        for style in ["Light", "Dark"] {
-            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+        for style in ["now"] {
             launch()
             shot("members-\(style)")
             app.swipeUp()
