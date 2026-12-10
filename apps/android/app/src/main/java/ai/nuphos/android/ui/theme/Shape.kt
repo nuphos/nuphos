@@ -11,8 +11,7 @@ import androidx.compose.ui.unit.dp
  * [NuphosRadius] when a caller needs the raw `Dp` value (such as segmented list-row corners).
  */
 object NuphosRadius {
-    val buttonCorner = 10.dp
-    val button = RoundedCornerShape(buttonCorner)
+    val button = RoundedCornerShape(10.dp)
     /** `Theme.Radius.card`, for cards and grouped rows drawn a row at a time. */
     val cardCorner = 14.dp
     val card = RoundedCornerShape(cardCorner)
