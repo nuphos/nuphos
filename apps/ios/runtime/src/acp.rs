@@ -56,6 +56,8 @@ struct Session {
     provider_error: bool,
     /// The app is about to be suspended in the background: the interrupted turn ends normally.
     suspending: bool,
+    /// A turn was interrupted by suspension: this note goes to Codex ahead of the next prompt.
+    interrupted: Option<String>,
     cfg: SessionCfg,
 }
 
@@ -69,6 +71,138 @@ pub struct Agent {
 type Out = mpsc::UnboundedSender<String>;
 
 const SUSPEND_NOTICE: &str = "\n\nNuphos on this iPhone went to the background and iOS is about to pause it, so this turn stops here. Open Nuphos on the iPhone and send a message to continue.\n";
+
+/// At most this many items, each cut to this many characters, go into an interruption note.
+const NOTE_MAX_ITEMS: usize = 20;
+const NOTE_MAX_ITEM_CHARS: usize = 160;
+
+/// What a turn started: commands, tool calls and file changes, in order, by item id. Only their
+/// names and command lines are kept, never their output.
+#[derive(Default)]
+struct TurnLog {
+    items: Vec<(String, String, bool)>,
+}
+
+impl TurnLog {
+    fn started(&mut self, item: &Value) {
+        let (Some(id), Some(what)) = (item["id"].as_str(), describe_item(item)) else { return };
+        if !self.items.iter().any(|(i, _, _)| i == id) {
+            self.items.push((id.to_string(), what, false));
+        }
+    }
+
+    fn completed(&mut self, item: &Value) {
+        let Some(id) = item["id"].as_str() else { return };
+        match self.items.iter_mut().find(|(i, _, _)| i == id) {
+            Some(entry) => entry.2 = true,
+            None => {
+                if let Some(what) = describe_item(item) {
+                    self.items.push((id.to_string(), what, true));
+                }
+            }
+        }
+    }
+
+    /// The note for the next turn after this one was interrupted by suspension.
+    fn interruption_note(&self) -> String {
+        let mut note = String::from(
+            "[Nuphos iOS runtime] Your previous turn in this conversation was interrupted because iOS suspended the app, so it may have partly run. ",
+        );
+        if self.items.is_empty() {
+            note.push_str("No command or tool call had started.\n");
+        } else {
+            note.push_str("These had already started; do not run them again unless the person asks for it or you have checked that they did not take effect:\n");
+            for (_, what, done) in self.items.iter().take(NOTE_MAX_ITEMS) {
+                let state = if *done { "finished" } else { "started, may not have finished" };
+                note.push_str(&format!("- {what} ({state})\n"));
+            }
+            if self.items.len() > NOTE_MAX_ITEMS {
+                note.push_str(&format!("- and {} more\n", self.items.len() - NOTE_MAX_ITEMS));
+            }
+        }
+        note.push_str("In your reply, briefly mention that the previous turn was interrupted when the app went to the background.");
+        note
+    }
+}
+
+/// One line for a command, tool call or file change; None for messages and reasoning.
+fn describe_item(item: &Value) -> Option<String> {
+    let text = match item["type"].as_str()? {
+        "agentMessage" | "userMessage" | "reasoning" | "plan" | "hookPrompt" => return None,
+        "commandExecution" => format!("command `{}`", redact(item["command"].as_str().unwrap_or_default())),
+        "mcpToolCall" => format!("tool {}.{}", item["server"].as_str().unwrap_or("?"), item["tool"].as_str().unwrap_or("?")),
+        "dynamicToolCall" => format!("tool {}", item["tool"].as_str().unwrap_or("?")),
+        "fileChange" => {
+            let paths: Vec<&str> = item["changes"].as_array().into_iter().flatten().filter_map(|c| c["path"].as_str()).collect();
+            format!("file change {}", paths.join(", "))
+        }
+        other => other.to_string(),
+    };
+    Some(clip(&text, NOTE_MAX_ITEM_CHARS))
+}
+
+fn clip(text: &str, max: usize) -> String {
+    let one_line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one_line.chars().count() <= max {
+        return one_line;
+    }
+    let mut cut: String = one_line.chars().take(max - 1).collect();
+    cut.push('…');
+    cut
+}
+
+/// Masks values that look like secrets in a command line: the word after "Bearer", the value of
+/// a token, key, secret or password assignment or flag, and long opaque strings.
+fn redact(command: &str) -> String {
+    const NAMES: [&str; 5] = ["token", "key", "secret", "password", "passwd"];
+    let secret_name = |s: &str| {
+        let s = s.trim_start_matches('-').to_ascii_lowercase();
+        NAMES.iter().any(|n| s.ends_with(n))
+    };
+    let opaque = |s: &str| {
+        let s = s.trim_matches(|c| c == '"' || c == '\'');
+        s.len() >= 32 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '+' | '=' | '.'))
+            && s.chars().any(|c| c.is_ascii_digit())
+    };
+    let mut out = Vec::new();
+    let mut hide_next = false;
+    for word in command.split_whitespace() {
+        if hide_next {
+            out.push("***".to_string());
+            hide_next = false;
+            continue;
+        }
+        let lower = word.to_ascii_lowercase();
+        if let Some((name, _)) = word.split_once('=').filter(|(name, _)| secret_name(name)) {
+            out.push(format!("{name}=***"));
+        } else if lower.trim_matches(|c| c == '"' || c == '\'').ends_with("bearer") || (word.starts_with('-') && secret_name(word)) {
+            out.push(word.to_string());
+            hide_next = true;
+        } else if opaque(word) {
+            out.push("***".to_string());
+        } else {
+            out.push(word.to_string());
+        }
+    }
+    out.join(" ")
+}
+
+/// Codex input for a prompt, after the interruption note when the previous turn was interrupted.
+fn turn_input(prompt: &Value, note: Option<&str>) -> Vec<Value> {
+    let mut input = Vec::new();
+    if let Some(note) = note {
+        input.push(json!({"type": "text", "text": note, "text_elements": []}));
+    }
+    for block in prompt.as_array().into_iter().flatten() {
+        match block["type"].as_str() {
+            Some("text") => input.push(json!({"type": "text", "text": block["text"], "text_elements": []})),
+            Some("resource_link") => input.push(json!({"type": "text", "text": format!("[attachment {} {}]", block["name"].as_str().unwrap_or(""), block["uri"].as_str().unwrap_or("")), "text_elements": []})),
+            Some("resource") => input.push(json!({"type": "text", "text": block["resource"]["text"].as_str().unwrap_or(""), "text_elements": []})),
+            _ => {}
+        }
+    }
+    input
+}
 
 /// How long a resume waits for a replaced app-server to release the thread's writer.
 const WRITER_WAIT_SECS: u32 = 15;
@@ -521,15 +655,9 @@ impl Agent {
     }
 
     async fn run_turn(&self, sid: &str, params: &Value, out: &Out) -> Result<&'static str> {
-        let mut input = Vec::new();
-        for block in params["prompt"].as_array().into_iter().flatten() {
-            match block["type"].as_str() {
-                Some("text") => input.push(json!({"type": "text", "text": block["text"], "text_elements": []})),
-                Some("resource_link") => input.push(json!({"type": "text", "text": format!("[attachment {} {}]", block["name"].as_str().unwrap_or(""), block["uri"].as_str().unwrap_or("")), "text_elements": []})),
-                Some("resource") => input.push(json!({"type": "text", "text": block["resource"]["text"].as_str().unwrap_or(""), "text_elements": []})),
-                _ => {}
-            }
-        }
+        // The note stays pending until a turn has started with it.
+        let note = self.sessions.lock().unwrap().get(sid).and_then(|s| s.interrupted.clone());
+        let input = turn_input(&params["prompt"], note.as_deref());
         // Nothing has run yet, so a dead socket here is retried once on a reconnected app-server.
         let mut attempt = 0;
         let mut turn = json!({"input": input});
@@ -567,8 +695,12 @@ impl Agent {
         let turn_id = started["turn"]["id"].as_str().unwrap_or_default().to_string();
         if let Some(s) = self.sessions.lock().unwrap().get_mut(sid) {
             s.turn_id = Some(turn_id.clone());
+            if note.is_some() {
+                s.interrupted = None;
+            }
         }
-        emit(json!({"codex": {"turnStarted": turn_id, "threadId": thread}}));
+        emit(json!({"codex": {"turnStarted": turn_id, "threadId": thread, "interruptionNote": note.is_some()}}));
+        let mut log = TurnLog::default();
         let mut streamed: HashSet<String> = HashSet::new();
         // Tool calls shown as running. A turn that ends early (interrupted before iOS suspends
         // the app, or a lost app-server) gets no item/completed for them, and the app's timer on
@@ -604,6 +736,7 @@ impl Agent {
                         if let Some(id) = item["id"].as_str() {
                             open.insert(id.to_string());
                         }
+                        log.started(item);
                         update(out, sid, json!({"sessionUpdate": "tool_call", "toolCallId": item["id"], "title": title, "kind": "other", "status": "in_progress"}));
                     }
                 }
@@ -620,6 +753,7 @@ impl Agent {
                         evidence.truncate(1200);
                         emit(json!({"codexItem": {"type": kind, "item": evidence}}));
                         open.remove(item_id);
+                        log.completed(item);
                         let failed = item["status"].as_str() == Some("failed") || item["error"].is_object();
                         update(out, sid, json!({"sessionUpdate": "tool_call_update", "toolCallId": item["id"], "status": if failed { "failed" } else { "completed" }}));
                     }
@@ -634,8 +768,15 @@ impl Agent {
                     let status = p["turn"]["status"].as_str().unwrap_or("completed");
                     emit(json!({"codex": {"turnCompleted": turn_id, "status": status}}));
                     let suspended = status == "interrupted"
-                        && self.sessions.lock().unwrap().get_mut(sid).is_some_and(|s| std::mem::take(&mut s.suspending));
+                        && self.sessions.lock().unwrap().get_mut(sid).is_some_and(|s| {
+                            let suspended = std::mem::take(&mut s.suspending);
+                            if suspended {
+                                s.interrupted = Some(log.interruption_note());
+                            }
+                            suspended
+                        });
                     if suspended {
+                        emit(json!({"codex": {"interruptionNote": log.items.len()}}));
                         close_tool_calls(out, sid, &mut open);
                         text_chunk(out, sid, SUSPEND_NOTICE, None);
                         break Ok("end_turn");
@@ -656,8 +797,80 @@ impl Agent {
 
 #[cfg(test)]
 mod tests {
-    use super::{pick_model, shown_model};
+    use super::{NOTE_MAX_ITEM_CHARS, NOTE_MAX_ITEMS, TurnLog, pick_model, redact, shown_model, turn_input};
     use serde_json::json;
+
+    fn command(id: &str, cmd: &str, output: &str) -> serde_json::Value {
+        json!({"type": "commandExecution", "id": id, "command": cmd, "aggregatedOutput": output, "status": "completed"})
+    }
+
+    #[test]
+    fn the_turn_after_an_interruption_carries_the_note() {
+        let mut log = TurnLog::default();
+        log.started(&json!({"type": "agentMessage", "id": "m1", "text": "On it"}));
+        log.started(&command("c1", "sleep 30", ""));
+        log.completed(&command("c1", "sleep 30", "OUTPUT-NOT-FOR-THE-NOTE"));
+        log.started(&json!({"type": "mcpToolCall", "id": "t1", "server": "nuphos", "tool": "channel_post", "arguments": {"text": "ARGS-NOT-FOR-THE-NOTE"}}));
+        log.started(&command("c2", "touch done.txt", ""));
+        let note = log.interruption_note();
+        assert!(note.contains("interrupted because iOS suspended the app"));
+        assert!(note.contains("- command `sleep 30` (finished)"));
+        assert!(note.contains("- tool nuphos.channel_post (started, may not have finished)"));
+        assert!(note.contains("- command `touch done.txt` (started, may not have finished)"));
+        assert!(note.contains("mention that the previous turn was interrupted"));
+        assert!(!note.contains("On it"));
+        assert!(!note.contains("OUTPUT-NOT-FOR-THE-NOTE"));
+        assert!(!note.contains("ARGS-NOT-FOR-THE-NOTE"));
+
+        let prompt = json!([{"type": "text", "text": "Answer it now."}]);
+        let input = turn_input(&prompt, Some(&note));
+        assert_eq!(input.len(), 2);
+        assert_eq!(input[0]["text"], json!(note));
+        assert_eq!(input[1]["text"], "Answer it now.");
+    }
+
+    #[test]
+    fn a_turn_without_an_interruption_has_no_note() {
+        let prompt = json!([{"type": "text", "text": "Hello"}]);
+        let input = turn_input(&prompt, None);
+        assert_eq!(input.len(), 1);
+        assert_eq!(input[0]["text"], "Hello");
+    }
+
+    #[test]
+    fn an_interruption_before_any_command_says_so() {
+        let note = TurnLog::default().interruption_note();
+        assert!(note.contains("No command or tool call had started."));
+    }
+
+    #[test]
+    fn the_note_is_bounded() {
+        let mut log = TurnLog::default();
+        let long = format!("echo {}", "x ".repeat(500));
+        for i in 0..NOTE_MAX_ITEMS + 5 {
+            log.started(&command(&format!("c{i}"), &long, ""));
+        }
+        let note = log.interruption_note();
+        assert_eq!(note.matches("- command").count(), NOTE_MAX_ITEMS);
+        assert!(note.contains("- and 5 more"));
+        for line in note.lines().filter(|l| l.starts_with("- command")) {
+            assert!(line.chars().count() <= NOTE_MAX_ITEM_CHARS + 50, "{line}");
+        }
+        assert!(note.chars().count() < 5000);
+    }
+
+    #[test]
+    fn redacts_secrets_in_command_lines() {
+        let out = redact("curl -H 'Authorization: Bearer sk-abc' --token abc123 https://x.test/a?b=1 API_KEY=hunter2 password=pw");
+        assert!(!out.contains("sk-abc"), "{out}");
+        assert!(!out.contains("abc123"), "{out}");
+        assert!(!out.contains("hunter2"), "{out}");
+        assert!(!out.contains("=pw"), "{out}");
+        assert!(out.contains("https://x.test/a?b=1"), "{out}");
+        assert_eq!(redact("echo ghp_0123456789abcdefghijABCDEFGHIJ0123"), "echo ***");
+        assert_eq!(redact("sleep 30"), "sleep 30");
+        assert_eq!(redact("git commit -m 'fix the build'"), "git commit -m 'fix the build'");
+    }
 
     #[test]
     fn drops_a_model_the_account_no_longer_lists() {
