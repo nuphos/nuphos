@@ -29,20 +29,21 @@ class NewRuntimeApiTest {
         status = 409; body = """{"error":{"code":"agent_instances_unavailable","message":"Update this host."}}"""
         try { api.create("a/b", "codex", id, "Codex"); fail() } catch (e: RuntimeHttpFailure) { assertEquals("Update this host.", e.serverMessage) }
     }
-    @Test fun antigravityAnswersTheComputersOwnRuntimeWithoutAnInstance() = runTest {
+    @Test fun antigravityAnswersItsInstanceLikeEveryProvider() = runTest {
         val id = "00000000-0000-4000-8000-000000000002"
-        // The backend's 201 for Antigravity (routes-device-agents.test.ts): it installs the computer's own.
-        var body = """{"provider":"antigravity","label":"Antigravity","runtimeId":"local_owner_box_antigravity"}"""
+        var body = """{"instanceId":"$id","provider":"antigravity","label":"Work","runtimeId":"local_owner_box_antigravity_2"}"""
         val api = AgentRuntimeApi("synthetic", "507f1f77bcf86cd799439011", OkHttpClient.Builder().addInterceptor {
             Response.Builder().request(it.request()).protocol(Protocol.HTTP_1_1).code(201).message("fixture")
                 .body(body.toResponseBody(Http.jsonMedia)).build()
         }.build())
-        val made = api.create("box", "antigravity", id, "Antigravity")
-        assertNull(made.instanceId)
-        assertEquals("local_owner_box_antigravity", made.runtimeId)
-        assertEquals("Antigravity", made.label)
-        // Any other runtime is an added one and must answer its instance.
-        body = """{"provider":"codex","label":"Codex","runtimeId":"created"}"""
-        try { api.create("box", "codex", id, "Codex"); fail() } catch (_: NuphosApi.Failure.InvalidResponse) {}
+        val made = api.create("box", "antigravity", id, "Work")
+        assertEquals(id, made.instanceId)
+        assertEquals("local_owner_box_antigravity_2", made.runtimeId)
+        assertEquals("Work", made.label)
+        // Without its instance, a new Antigravity could not be removed when its sign-in is left.
+        for (provider in listOf("antigravity", "codex")) {
+            body = """{"provider":"$provider","label":"Work","runtimeId":"created"}"""
+            try { api.create("box", provider, id, "Work"); fail("$provider answered no instance") } catch (_: NuphosApi.Failure.InvalidResponse) {}
+        }
     }
 }
