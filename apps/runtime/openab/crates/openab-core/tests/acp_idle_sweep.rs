@@ -150,18 +150,14 @@ async fn verify_cleanup() {
         protected_workers.push((key, worker(&pool, key).await.unwrap()));
     }
 
-    for available in [21, 20] {
-        let sample = format!("MemTotal: 100 kB\nMemAvailable: {available} kB");
-        pool.reclaim_under_host_memory_pressure(&sample, 80).await;
-        assert_eq!(worker(&pool, "acp:idle").await.as_ref(), Some(&original));
-    }
-    let high = "MemTotal: 100 kB\nMemAvailable: 19 kB";
-    pool.reclaim_under_host_memory_pressure(high, 80).await;
+    assert!(!pool.reclaim_idle_session(60).await);
+    assert_eq!(worker(&pool, "acp:idle").await.as_ref(), Some(&original));
+    assert!(pool.reclaim_idle_session(0).await);
     assert!(worker(&pool, "acp:idle").await.is_none());
     assert!(worker(&pool, "acp:newer").await.is_some());
-    pool.reclaim_under_host_memory_pressure(high, 80).await;
+    assert!(pool.reclaim_idle_session(0).await);
     assert!(worker(&pool, "acp:newer").await.is_none());
-    pool.reclaim_under_host_memory_pressure(high, 80).await;
+    assert!(!pool.reclaim_idle_session(0).await);
     for (key, expected) in protected_workers {
         assert_eq!(worker(&pool, key).await.as_ref(), Some(&expected), "{key}");
     }

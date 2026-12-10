@@ -13,6 +13,7 @@ import { rollBackend, startRedis } from './replicas.ts'
 import { startSlackStub } from './slack-stub.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'
+import { startWhatsAppStub } from './whatsapp-stub.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const FIXTURE = join(import.meta.dirname, 'acp-fixture.mjs')
@@ -144,6 +145,7 @@ export async function startStack(
     ...(await startInstaboxStub()),
     ...(await startSlackStub()),
     ...(await startDiscordStub()),
+    ...(await startWhatsAppStub()),
     ...(await startWebhookReceiver()),
   }
 
@@ -158,8 +160,6 @@ export async function startStack(
 
     return () => rmSync(path)
   }
-  const offerDefaultStandIn = flag(standIn)
-  const holdSessionOpening = flag(holdOpening)
 
   writeFileSync(acpLog, '')
   // One OpenAB and isolated home per runtime; each fixture entry logs its agent.
@@ -282,8 +282,8 @@ export async function startStack(
     teamId,
     acpLog,
     signInCode,
-    holdSessionOpening,
-    offerDefaultStandIn,
+    holdSessionOpening: flag(holdOpening),
+    offerDefaultStandIn: flag(standIn),
     restartAgentHost,
     freezeAgentHost: (whileFrozen) => frozen(agentHosts.at(-1)!, whileFrozen),
     restartBackend: async () => {

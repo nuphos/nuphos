@@ -18,8 +18,7 @@ export function createFeedbackRoutes(dependencies: Dependencies) {
   const routes = new Hono()
 
   routes.post('/', zv('json', feedbackRequestSchema), async (c) => {
-    const ip =
-      clientIp(c.req.header('CF-Connecting-IP'), c.req.header('X-Forwarded-For')) ?? 'unknown'
+    const ip = clientIp(c) ?? 'unknown'
     const result = await dependencies.consume(ip)
 
     if (result === 'limited') return c.json({ error: 'rate_limited' }, 429)

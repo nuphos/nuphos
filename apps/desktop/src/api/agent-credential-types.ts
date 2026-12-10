@@ -225,6 +225,8 @@ export type AgentCredentialOptions = {
   personalCredentials: {
     provider: PersonalCredentialProvider
     login: string
+    // Older backends omit it.
+    status?: 'connected' | 'reconnect_required'
   }[]
   devices: {
     deviceId: string

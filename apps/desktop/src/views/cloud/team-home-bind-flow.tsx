@@ -7,6 +7,7 @@ import { BindVercelDialog } from '../BindVercelDialog'
 import { BindCanvaDialog } from '../BindCanvaDialog'
 import { BindPlaudDialog } from '../BindPlaudDialog'
 import { BindTrelloDialog } from '../BindTrelloDialog'
+import { BindWhatsAppDialog } from '../BindWhatsAppDialog'
 import { useResetOnKey } from '../useResetOnKey'
 
 import { isBindDialogKey } from './team-home-bind'
@@ -71,6 +72,7 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindSlackOpen, setBindSlackOpen] = useState(slackBindRequested ?? false)
   const [bindDiscordOpen, setBindDiscordOpen] = useState(false)
   const [bindLarkOpen, setBindLarkOpen] = useState(false)
+  const [bindWhatsAppOpen, setBindWhatsAppOpen] = useState(false)
   const [bindMode, setBindMode] = useState<BindMode>('install')
 
   // Deep entry points (the sidebar Slack promo) request the Slack bind dialog
@@ -160,6 +162,9 @@ export const TeamHomeBindFlow = forwardRef<
       case 'lark':
         setBindLarkOpen(true)
         break
+      case 'whatsapp':
+        setBindWhatsAppOpen(true)
+        break
       case 'mongodb':
         setBindDatabaseOpen(true)
         break
@@ -213,6 +218,9 @@ export const TeamHomeBindFlow = forwardRef<
         setBindLarkOpen={setBindLarkOpen}
         bindMode={bindMode}
       />
+      {bindWhatsAppOpen && (
+        <BindWhatsAppDialog teamId={teamId} onClose={() => setBindWhatsAppOpen(false)} />
+      )}
       <BindTrelloDialog
         open={bindTrelloOpen}
         teamId={teamId}

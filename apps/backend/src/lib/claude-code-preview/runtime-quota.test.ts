@@ -370,7 +370,7 @@ test('a computer that reported no usage says why, and disabled agents are never 
 
   expect(
     (await fetchRuntimeQuota('t', onOwnComputer(undefined, false), Date.now, deps)).reason,
-  ).toBe('Sign in to Claude Code on that computer')
+  ).toBe('Sign in to Claude Code from the Runtimes page')
   expect((await fetchRuntimeQuota('t', onOwnComputer(), Date.now, deps)).reason).toBe(
     'That computer has not reported usage yet',
   )

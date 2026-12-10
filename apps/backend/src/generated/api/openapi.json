@@ -1027,7 +1027,11 @@
                             "linear",
                             "gmail",
                             "google-drive",
-                            "google-calendar"
+                            "google-calendar",
+                            "outlook",
+                            "outlook-calendar",
+                            "onedrive",
+                            "microsoft-teams"
                           ]
                         }
                       },
@@ -1305,7 +1309,11 @@
                               "linear",
                               "gmail",
                               "google-drive",
-                              "google-calendar"
+                              "google-calendar",
+                              "outlook",
+                              "outlook-calendar",
+                              "onedrive",
+                              "microsoft-teams"
                             ]
                           }
                         },
@@ -17045,13 +17053,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17195,13 +17204,14 @@
                               "unconfirmed",
                               "cancelled"
                             ],
-                            "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                            "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                           },
                           "kind": {
                             "type": "string",
                             "enum": [
                               "text",
-                              "task"
+                              "task",
+                              "alarm"
                             ]
                           },
                           "dispatchedAt": {
@@ -17327,13 +17337,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17450,13 +17461,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17601,13 +17613,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {

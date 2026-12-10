@@ -180,16 +180,6 @@
     <string name="chat_work_duration">Trabajó durante %1$s</string>
     <string name="chat_work">Trabajó</string>
     <string name="tool_card_open">Abrir</string>
-    <string name="settings_changed">Ajustes cambiados</string>
-    <string name="settings_changed_name">Nombre</string>
-    <string name="settings_changed_avatar">Avatar</string>
-    <string name="settings_changed_instructions">Instrucciones</string>
-    <string name="settings_changed_show">Mostrar cambios</string>
-    <string name="settings_changed_hide">Ocultar cambios</string>
-    <string name="settings_changed_added">Añadido</string>
-    <string name="settings_changed_removed">Eliminado</string>
-    <string name="settings_changed_custom">Personalizado</string>
-    <string name="settings_changed_empty">Vacío</string>
     <string name="tool_card_document">Documento</string>
     <string name="tool_card_code">Código</string>
     <string name="chat_share_access_invited">Solo las personas invitadas</string>
@@ -217,8 +207,6 @@
     <string name="chat_summary_no_triggers">Pide aquí que se programen trabajos recurrentes.</string>
     <string name="chat_summary_idle">Inactivo</string>
     <string name="chat_bot_details_title">Detalles del bot</string>
-    <string name="chat_bot_state_waiting">%1$d necesita tu respuesta</string>
-    <string name="chat_bot_state_running">%1$d en ejecución</string>
     <string name="chat_summary_idle_since">Inactivo · %1$s</string>
     <string name="chat_bot_details_no_triggers">Pide aquí que se programen trabajos recurrentes.</string>
     <string name="chat_summary_paused">En pausa</string>

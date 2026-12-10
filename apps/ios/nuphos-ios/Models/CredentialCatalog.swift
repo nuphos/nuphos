@@ -1,7 +1,9 @@
 import Foundation
 
-enum CredentialScope {
+enum CredentialScope: Identifiable {
     case credentials, devices
+
+    var id: Self { self }
 
     func includes(_ selectionKey: String) -> Bool {
         (selectionKey == "deviceIds") == (self == .devices)
@@ -357,8 +359,8 @@ enum PermissionMode: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .auto: "Auto Mode"
-        case .bypass: "Full Access"
+        case .auto: String(localized: "Auto Mode")
+        case .bypass: String(localized: "Full Access")
         }
     }
 

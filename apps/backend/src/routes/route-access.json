@@ -821,7 +821,6 @@
   "POST /teams/:teamId/agent-runtimes/:runtimeId/update": "admin",
   "POST /teams/:teamId/agent-runtimes/external": "admin",
   "POST /teams/:teamId/agent-runtimes/pair": "admin",
-  "POST /teams/:teamId/agent-runtimes/probe-provider": "admin",
   "POST /teams/:teamId/agent-reminders": "member",
   "POST /teams/:teamId/agent-reminders/:reminderId/ack": "member",
   "POST /teams/:teamId/agent-triggers": "member",
@@ -996,6 +995,7 @@
   "PUT /teams/:teamId/cloudflare-accounts/:accountId/zones/:zoneId/dns-records/:recordId": "admin",
   "PUT /teams/:teamId/codex-runtimes/:runtimeId/keys": "admin",
   "PUT /teams/:teamId/computers/:deviceId/auto-install": "member",
+  "PUT /teams/:teamId/computers/:deviceId/memory-protection": "member",
   "PUT /teams/:teamId/cost-dashboards/:dashboardId": "member",
   "PUT /teams/:teamId/cost-dashboards/:dashboardId/panels/:panelId": "member",
   "PUT /teams/:teamId/cost-dashboards/:dashboardId/panels/:panelId/alert": "member",
@@ -1096,5 +1096,8 @@
   "GET /agent/conversations/:sessionId/guest-chats": "user",
   "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
   "GET /agent/team-directory": "user",
-  "PATCH /agent/conversations/:sessionId/visibility": "user"
+  "PATCH /agent/conversations/:sessionId/visibility": "user",
+  "PUT /whatsapp": "user",
+  "DELETE /whatsapp": "user",
+  "GET /whatsapp": "user"
 }

@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
-import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-
 import { controlRegistry } from './agent-chat-registry'
-import { reportedLocalAgent } from './local-runtime-catalog'
 import { OpenAbConnectError } from './openab-acp-connect'
 import { OpenAbConnectionLostError } from './openab-acp-errors'
 import { GROK_BILLING } from './runtime-quota-grok-billing'
@@ -224,29 +220,6 @@ export function parseQuotaReading(stdout: string): RuntimeQuotaReading {
   }
 }
 
-/**
- * A runtime that joined as a device reports its agent's account with its presence, read
- * with the agent's own environment, as a local runtime does; nothing is run on it to ask.
- */
-export async function reportedQuota(
-  tunnelUrl: string,
-  getPresence = (userId: string, deviceId: string) => runtimePresenceStore().get(userId, deviceId),
-): Promise<RuntimeQuotaReading> {
-  const ref = parseLocalRuntimeUrl(tunnelUrl)
-  const agent =
-    ref && reportedLocalAgent((await getPresence(ref.userId, ref.deviceId))?.status, ref)
-
-  if (!agent) return { error: 'Agent is offline', offline: true }
-  if (agent.cli.loggedIn === false) return { error: 'Sign in required', asked: true }
-  if (agent.usage === undefined) return { error: 'The agent has not reported usage yet' }
-
-  return {
-    usage: agent.usage,
-    ...(agent.usageAt ? { readAt: agent.usageAt } : {}),
-    ...(agent.accountKey ? { accountKey: agent.accountKey } : {}),
-  }
-}
-
 /** Asks the agent that holds the credential; the same path for self-hosted and
  *  Nuphos-hosted agents, because they are the same runtime. */
 export async function probeRuntimeQuota(
@@ -257,7 +230,6 @@ export async function probeRuntimeQuota(
   const endpoint = endpoints.find((candidate) => candidate.runtimeId === instance.id)
 
   if (!endpoint) return { error: 'Agent is offline', offline: true }
-  if (endpoint.tunnelUrl) return reportedQuota(endpoint.tunnelUrl)
   try {
     const client = await controlRegistry.acquire(teamId, endpoint)
 

@@ -151,3 +151,32 @@ test('Antigravity forwards the official CLI Google authorization URL', () => {
   read(`${JSON.stringify({ type: 'authorize', url })}\n`)
   expect(frames).toEqual([{ type: 'authorize', url }])
 })
+
+test('a sign-in that ran out of time says so, and a plain failure keeps the general advice', () => {
+  const messages: string[] = []
+  const read = loginFrameReader(
+    (frame) => frame.type === 'error' && messages.push(frame.message),
+    'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
+  )
+
+  read(`${JSON.stringify({ type: 'error', reason: 'timeout' })}\n`)
+  // A runtime from before this code only ever sends `failed`.
+  read(`${JSON.stringify({ type: 'error', reason: 'failed' })}\n`)
+  expect(messages[0]).toBe(
+    'Sign-in was not finished within 15 minutes. Start again and complete it on the provider page.',
+  )
+  expect(messages[1]).toBe(
+    'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
+  )
+})
+
+test('a reason this backend does not know shows the provider own advice, not another provider', () => {
+  const messages: string[] = []
+  const read = loginFrameReader(
+    (frame) => frame.type === 'error' && messages.push(frame.message),
+    'Pi advice.',
+  )
+
+  read(`${JSON.stringify({ type: 'error', reason: 'from-a-newer-runtime' })}\n`)
+  expect(messages).toEqual(['Pi advice.'])
+})

@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
-import { addableAgents } from '../agent/channelPeople'
+import { addableAgents, teammateBots } from '../agent/channelPeople'
 import { TeammatePicker } from '../agent/TeammatePicker'
+import { useTeamDirectory } from '../agent/useTeamDirectory'
+import { openChatWithBot } from '../channels/botChannel'
 import { markChannel } from '../channels/channelKind'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
@@ -16,6 +18,7 @@ import type { Pickable } from '../agent/PersonFace'
 /**
  * "New Group Chat": a name and who is in it, and nothing exists until Create.
  * An empty name leaves the chat called by its members, as the backend names it.
+ * One Bot and no one else, unnamed, is a 1:1 chat with that Bot instead (#5683).
  */
 export function NewGroupChatDialog({
   teamId,
@@ -39,11 +42,17 @@ export function NewGroupChatDialog({
       .catch((err: unknown) => toast.apiError(t('Failed to load team members'), err))
   }, [teamId])
 
-  // The viewer is in every chat they make; their own Bots may join it too.
+  const directory = useTeamDirectory(teamId)
+  const teammates = teammateBots(directory, viewerId, [])
+  // The viewer is in every chat they make; their own Bots and teammates' public ones may join it too.
   const invitable = [
     ...(members ?? []).filter((member) => member.id !== viewerId),
     ...addableAgents(teamId, viewerId, []),
+    ...teammates,
   ]
+  const only = picked.length === 1 ? picked[0] : undefined
+  const directBot = only?.agent && !name.trim() ? only : undefined
+  const teammateBot = teammates.some((bot) => bot.id === directBot?.id)
 
   const toggle = (member: Pickable) =>
     setPicked((current) =>
@@ -55,6 +64,13 @@ export function NewGroupChatDialog({
   async function create() {
     setBusy(true)
     try {
+      if (directBot) {
+        const sessionId = await openChatWithBot(teamId, directBot.id)
+
+        onCreated(sessionId)
+
+        return
+      }
       const { sessionId } = await api.agentCreateChannel(teamId, true, name.trim())
       const people = picked.filter((member) => !member.agent).map((member) => member.id)
 
@@ -105,13 +121,18 @@ export function NewGroupChatDialog({
           disabled={busy}
           onToggle={toggle}
         />
+        {teammateBot && (
+          <p className="px-1 text-[12px] text-tertiary">
+            {t('The Bot’s owner can view this chat.')}
+          </p>
+        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" data-cancel onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button type="submit" variant="neutral" size="sm" disabled={busy}>
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {t('Create')}
+            {directBot ? t('Open chat') : t('Create')}
           </Button>
         </div>
       </form>

@@ -21,6 +21,7 @@ import { localTerminalApi } from './preload-parts/api-local-terminal'
 import { figmaApi } from './preload-parts/api-figma'
 import { mcpServersApi } from './preload-parts/api-mcp-servers'
 import { supabaseApi } from './preload-parts/api-supabase'
+import { whatsappApi } from './preload-parts/api-whatsapp'
 import { vercelApi } from './preload-parts/api-vercel'
 import { canvaApi } from './preload-parts/api-canva'
 import { plaudApi } from './preload-parts/api-plaud'
@@ -55,6 +56,7 @@ const api = {
   ...plaudApi,
   ...figmaApi,
   ...supabaseApi,
+  ...whatsappApi,
   ...vercelApi,
   ...canvaApi,
   ...vpsApi,

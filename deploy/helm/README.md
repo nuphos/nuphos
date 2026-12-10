@@ -129,6 +129,50 @@ as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
 variables and never calls a secrets manager itself.
 
+## Client IP
+
+Every per-IP rate limit (sign-in, device sign-in, email codes, password
+attempts, feedback, crash reports) keys on the address `CLIENT_IP_SOURCE` says a
+request came from. The chart sets it to `forwarded:1`, which is right for
+ingress-nginx with its default settings:
+
+```yaml
+backend:
+  clientIpSource: forwarded:1
+```
+
+| Setup                                                 | Value                                                                     |
+| ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| ingress-nginx with its default settings               | `forwarded:1` (the chart default)                                         |
+| another cloud load balancer in front of ingress-nginx | one per hop: commonly `forwarded:2`                                       |
+| a Google Cloud HTTP(S) load balancer in front         | `forwarded:2`                                                             |
+| Cloudflare in front                                   | `cloudflare`                                                              |
+| reached directly, no proxy                            | `socket`                                                                  |
+| Compose (published directly, no proxy)                | `socket` — its own default; `forwarded:<N>` once you add one              |
+| Railway                                               | `forwarded:1` — the template's assumption, **unverified**; see its README |
+
+`forwarded:<N>` counts from the right of `X-Forwarded-For`: each proxy appends
+the address of the connection it accepted, so N is the number of proxies between
+the client and the backend, and anything a caller prepended sits to the left of
+the entry that is read. Too few hops and every user shares one bucket — 20
+sign-ins an hour for the whole installation; too many and a caller picks its own
+address. [docs/client-ip.md](../docs/client-ip.md) has how to count them for
+your setup. Whatever the value, admit only the ingress controller to the backend
+Service — a `NetworkPolicy` that selects it — since anything that can reach it
+directly can write its own `X-Forwarded-For` and pick its bucket.
+
+**Upgrading an existing release.** Before this chart version the backend
+preferred `CF-Connecting-IP` and then the right-most `X-Forwarded-For`, both of
+which a caller could forge. It now reads what it is told to. The chart's default
+is correct for ingress-nginx with default settings; if a load balancer sits in
+front of the ingress, or the ingress is configured with
+`use-forwarded-headers: true`, set `backend.clientIpSource` in the same upgrade.
+Leaving it wrong raises no error — the limits simply apply to everyone at once.
+
+`backend.extraEnv` still works, and a `CLIENT_IP_SOURCE` entry there wins over
+`backend.clientIpSource` (the chart then does not render its own). An
+unrecognised value stops the backend at startup rather than falling back.
+
 ## Upgrading a console-paired runtime
 
 The runtime no longer serves a console or takes a pairing code, and
