@@ -186,7 +186,7 @@ export function newAgentAction(
 /** The CLIs whose own sign-in on a person's computer an agent links to, never copies (#6501). */
 export const LINKED_LOGIN: ReadonlySet<string> = new Set(['claude-code', 'codex'])
 
-/** Whether New runtime offers this computer's own sign-in: its CLI is signed in, no agent uses it. */
+/** Whether New runtime lists this computer's own agent again: its CLI is signed in, no agent uses it. */
 export function ownSignIn(state: LocalRuntimeState | null, provider: LocalAgentProvider): boolean {
   const agent = state?.agents[provider]
 

@@ -6354,7 +6354,6 @@
   "{picked} of {total} selected": "{picked} de {total} seleccionadas",
   "{provider} integration not found.": "No se encontró la integración de {provider}.",
   "{provider} test": "Prueba de {provider}",
-  "{provider} with this computer's sign-in": "{provider} con la sesión de esta computadora",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: inaccesible",
   "{ready} application containers ready": "{ready} contenedores de la aplicación listos",
   "{ready} ready / {available} available / {desired} desired": "{ready} listos / {available} disponibles / {desired} deseados",

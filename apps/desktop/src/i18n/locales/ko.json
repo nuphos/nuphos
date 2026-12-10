@@ -6354,7 +6354,6 @@
   "{picked} of {total} selected": "{total}대 중 {picked}대 선택됨",
   "{provider} integration not found.": "{provider} 연동을 찾을 수 없습니다.",
   "{provider} test": "{provider} 테스트",
-  "{provider} with this computer's sign-in": "이 컴퓨터의 로그인으로 {provider} 사용",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: 연결할 수 없음",
   "{ready} application containers ready": "애플리케이션 컨테이너 {ready}개 준비됨",
   "{ready} ready / {available} available / {desired} desired": "준비 {ready} / 사용 가능 {available} / 목표 {desired}",

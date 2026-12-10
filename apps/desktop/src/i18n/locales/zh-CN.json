@@ -6354,7 +6354,6 @@
   "{picked} of {total} selected": "已选 {picked} / {total} 台",
   "{provider} integration not found.": "找不到 {provider} 集成。",
   "{provider} test": "{provider} 测试",
-  "{provider} with this computer's sign-in": "使用本机登录的 {provider}",
   "{provider} · {integration}: unreachable": "{provider} · {integration}：无法访问",
   "{ready} application containers ready": "{ready} 个应用容器已就绪",
   "{ready} ready / {available} available / {desired} desired": "{ready} 就绪 / {available} 可用 / {desired} 期望",

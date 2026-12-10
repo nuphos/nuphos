@@ -6354,7 +6354,6 @@
   "{picked} of {total} selected": "{total} 台中 {picked} 台を選択",
   "{provider} integration not found.": "{provider} 連携が見つかりません。",
   "{provider} test": "{provider} テスト",
-  "{provider} with this computer's sign-in": "このコンピュータのサインインで {provider} を使う",
   "{provider} · {integration}: unreachable": "{provider} · {integration}：到達不可",
   "{ready} application containers ready": "{ready} 個のアプリケーションコンテナが準備完了",
   "{ready} ready / {available} available / {desired} desired": "準備完了 {ready} / 利用可能 {available} / 希望 {desired}",

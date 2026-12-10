@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Loader2, Play, Plus } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../../api'
 import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
@@ -151,7 +151,10 @@ const linkOwnSignIn = (provider: LocalAgentProvider) =>
     .localRuntimeAdopt(provider)
     .catch((error) => toast.apiError(t("Could not use this computer's sign-in"), error))
 
-/** Add an agent to a machine, sign in one it already has, or use this computer's own sign-in. */
+/**
+ * Add an agent to a machine or sign in one it already has. On this computer, an agent its own
+ * signed-in CLI could run is listed again with that sign-in instead (#6501).
+ */
 export function NewAgentMenu({
   device,
   agents,
@@ -182,27 +185,20 @@ export function NewAgentMenu({
         </MenuTrigger>
         <MenuContent align="start">
           {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {
-            const action = newAgentAction(agents, provider)
+            const create = 'create' in newAgentAction(agents, provider)
+            const relink = create && here && ownSignIn(local, provider)
             const { label, preview } = agentProvider(provider)
 
-            const icon = <AgentProviderIcon provider={provider} className="h-4 w-4" />
-
             return (
-              <Fragment key={provider}>
-                <MenuItem disabled={busy} icon={icon} onClick={() => onAdd(provider)}>
-                  {'create' in action ? label : t('Sign in to {provider}', { provider: label })}
-                  {preview && <PreviewTag />}
-                </MenuItem>
-                {here && ownSignIn(local, provider) && (
-                  <MenuItem
-                    disabled={busy}
-                    icon={icon}
-                    onClick={() => void linkOwnSignIn(provider)}
-                  >
-                    {t("{provider} with this computer's sign-in", { provider: label })}
-                  </MenuItem>
-                )}
-              </Fragment>
+              <MenuItem
+                key={provider}
+                disabled={busy}
+                icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
+                onClick={() => (relink ? void linkOwnSignIn(provider) : onAdd(provider))}
+              >
+                {create ? label : t('Sign in to {provider}', { provider: label })}
+                {preview && <PreviewTag />}
+              </MenuItem>
             )
           })}
           {here && (

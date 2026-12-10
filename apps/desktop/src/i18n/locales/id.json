@@ -6354,7 +6354,6 @@
   "{picked} of {total} selected": "{picked} dari {total} dipilih",
   "{provider} integration not found.": "Integrasi {provider} tidak ditemukan.",
   "{provider} test": "Uji {provider}",
-  "{provider} with this computer's sign-in": "{provider} dengan login komputer ini",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: tidak terjangkau",
   "{ready} application containers ready": "{ready} kontainer aplikasi siap",
   "{ready} ready / {available} available / {desired} desired": "{ready} siap / {available} tersedia / {desired} diinginkan",

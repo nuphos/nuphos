@@ -8,13 +8,29 @@ import type { AgentDevice, LocalRuntimeState } from '../../api'
 import type { RuntimeInstance } from '../../types/runtime'
 import type { ReactNode } from 'react'
 
+// Each rendered item's click, in menu order.
+let clicks: (() => void)[] = []
+
 mock.module('../../components/ui/menu', () => ({
   Menu: ({ children }: { children: ReactNode }) => createElement('div', null, children),
   MenuTrigger: ({ children }: { children: ReactNode }) => createElement('button', null, children),
   MenuContent: ({ children }: { children: ReactNode }) => createElement('ul', null, children),
-  MenuItem: ({ children, disabled }: { children: ReactNode; disabled?: boolean }) =>
-    createElement('li', { 'aria-disabled': disabled ? 'true' : undefined }, children),
+  MenuItem: ({
+    children,
+    disabled,
+    onClick,
+  }: {
+    children: ReactNode
+    disabled?: boolean
+    onClick: () => void
+  }) => {
+    clicks.push(onClick)
+
+    return createElement('li', { 'aria-disabled': disabled ? 'true' : undefined }, children)
+  },
 }))
+
+const calls: string[] = []
 
 let local: LocalRuntimeState | null = null
 
@@ -26,18 +42,19 @@ const agent = (provider: RuntimeInstance['provider'], signedIn: boolean) =>
   ({ id: provider, provider, local: { signedIn } }) as RuntimeInstance
 
 function items(agents: RuntimeInstance[], here = false) {
+  clicks = []
   const html = renderToStaticMarkup(
     createElement(NewAgentMenu, {
       device: { label: 'Studio' } as AgentDevice,
       agents,
       busy: false,
       here,
-      onAdd: () => {},
+      onAdd: (provider) => calls.push(`add ${provider}`),
     }),
   )
 
   return [...html.matchAll(/<li( aria-disabled="true")?>(.*?)<\/li>/g)].map(
-    ([, disabled, row]) => ({
+    ([, disabled, row], at) => ({
       // Text only: every other piece of a row split on tag brackets is markup.
       text: row!
         .split(/[<>]/)
@@ -45,9 +62,13 @@ function items(agents: RuntimeInstance[], here = false) {
         .join('')
         .replaceAll('&#x27;', "'"),
       disabled: Boolean(disabled),
+      click: clicks[at],
     }),
   )
 }
+
+const shown = (rows: ReturnType<typeof items>) =>
+  rows.map(({ text, disabled }) => ({ text, disabled }))
 
 test('a computer without Antigravity offers to install it', () => {
   const rows = items([agent('codex', true)])
@@ -65,7 +86,7 @@ test('a signed-in Antigravity can still be added again, for another account', ()
   const rows = items([agent('antigravity', true)])
 
   assert.deepEqual(
-    rows.find((row) => row.text.includes('Antigravity')),
+    shown(rows).find((row) => row.text.includes('Antigravity')),
     { text: 'Antigravity', disabled: false },
   )
 })
@@ -74,7 +95,7 @@ test('a signed-out Antigravity is offered to sign in', () => {
   const rows = items([agent('antigravity', false)])
 
   assert.deepEqual(
-    rows.find((row) => row.text.includes('Antigravity')),
+    shown(rows).find((row) => row.text.includes('Antigravity')),
     { text: 'Sign in to Antigravity', disabled: false },
   )
 })
@@ -84,18 +105,39 @@ test('the custom ACP item is offered on this computer only', () => {
   assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
 })
 
-test("this computer's signed-in CLI that no agent uses is offered with its own sign-in (#6501)", () => {
+test("this computer's signed-in CLI that no agent uses is listed again from its one item (#6501)", () => {
   const cli = { installed: true, loggedIn: true }
 
   local = {
     agents: { 'claude-code': { adopted: false, cli }, codex: { adopted: true, cli } },
   } as unknown as LocalRuntimeState
-  const offered = (here: boolean) =>
-    items([agent('codex', true)], here)
-      .map((row) => row.text)
-      .filter((text) => text.includes("this computer's sign-in"))
+  // The Desktop bridge behind the app's api, set once the modules have loaded.
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
 
-  assert.deepEqual(offered(true), ["Claude Code with this computer's sign-in"])
-  assert.deepEqual(offered(false), [], 'another computer offers no sign-in of this one')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      api: {
+        localRuntimeAdopt: async (provider: string) => {
+          calls.push(`adopt ${provider}`)
+        },
+      },
+    },
+  })
+  const pick = (name: string, here: boolean) => {
+    const rows = items([agent('codex', true)], here)
+
+    assert.equal(rows.filter((row) => row.text.includes(name)).length, 1, `one ${name} item`)
+    calls.length = 0
+    rows.find((row) => row.text === name)?.click?.()
+
+    return [...calls]
+  }
+
+  assert.deepEqual(pick('Claude Code', true), ['adopt claude-code'])
+  assert.deepEqual(pick('Codex', true), ['add codex'], 'a Codex in use is added as another one')
+  assert.deepEqual(pick('Claude Code', false), ['add claude-code'], 'another computer adds one')
   local = null
+  if (before) Object.defineProperty(globalThis, 'window', before)
+  else Reflect.deleteProperty(globalThis, 'window')
 })

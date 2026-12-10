@@ -6354,7 +6354,6 @@
   "{picked} of {total} selected": "เลือกแล้ว {picked} จาก {total}",
   "{provider} integration not found.": "ไม่พบการผสานรวม {provider}",
   "{provider} test": "การทดสอบ {provider}",
-  "{provider} with this computer's sign-in": "{provider} ด้วยการลงชื่อเข้าใช้ของคอมพิวเตอร์เครื่องนี้",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: เข้าถึงไม่ได้",
   "{ready} application containers ready": "คอนเทนเนอร์แอปพร้อม {ready} รายการ",
   "{ready} ready / {available} available / {desired} desired": "พร้อม {ready} / ใช้ได้ {available} / ต้องการ {desired}",
