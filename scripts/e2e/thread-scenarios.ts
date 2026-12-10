@@ -123,6 +123,8 @@ export const threadScenarios: Scenario[] = [
 
       try {
         await chip()
+        // The slider is back once the backend has heard what the agent offers again.
+        await page.getByRole('slider').waitFor()
         await page.getByRole('button', { name: 'Turn off fast mode' }).click()
         await page.keyboard.press('Escape')
       } finally {
