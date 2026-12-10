@@ -3,6 +3,7 @@
 // a Task deletes its Triggers, so no Trigger here can run in one.)
 import { join } from 'node:path'
 
+import { fixtureRuntimeId } from './backend-log.ts'
 import { artifacts } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
@@ -68,6 +69,7 @@ export const triggerLinkScenarios: Scenario[] = [
         title: 'Metrics Bot',
         avatar: '07-ada',
         agentRuntime: 'claude-code',
+        runtimeId: await fixtureRuntimeId(stack),
       })
       const forBot = await trigger(stack, 'Bot digest', bot.sessionId)
 
