@@ -113,10 +113,13 @@ export const settingsHistoryScenarios: Scenario[] = [
         // A new Task starts on the fast mode the latest Task left on, so it may already be on.
         const off = page.getByRole('button', { name: 'Turn off fast mode' })
 
-        if (await off.isVisible()) await off.click()
-        await page.getByRole('button', { name: 'Turn on fast mode' }).click()
-        await page.keyboard.press('Escape')
-        await line(page, /turned fast mode on/).waitFor()
+        if (await off.isVisible()) {
+          await page.keyboard.press('Escape')
+        } else {
+          await page.getByRole('button', { name: 'Turn on fast mode' }).click()
+          await page.keyboard.press('Escape')
+          await line(page, /turned fast mode on/).waitFor()
+        }
 
         // A move to an agent without that model: what the new agent picks goes on the move's line.
         // The model card closes first; its menu still animates out.

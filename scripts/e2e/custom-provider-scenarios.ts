@@ -57,7 +57,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         )
         // Its custom provider is at the top of the runtime's details.
         await openComputers(page)
-        await page.getByRole('button', { name: 'Open Codex details' }).first().click()
+        await page.getByRole('button', { name: 'Open Codex details' }).last().click()
         const card = page.getByRole('complementary', { name: /Codex/ })
         const save = async (baseUrl: string) => {
           await card.getByLabel('Base URL').fill(baseUrl)
