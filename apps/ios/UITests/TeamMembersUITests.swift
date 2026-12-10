@@ -11,8 +11,9 @@ final class TeamMembersUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        let fixture = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
+        let root = ProcessInfo.processInfo.environment["FIXTURE_ROOT"].map { URL(filePath: $0) }
+            ?? URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let fixture = root
             .appending(path: "tests/fixtures/team-members-responses.json")
         live = fixture.deletingLastPathComponent().appending(path: "team-members-live-\(UUID().uuidString).json")
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
