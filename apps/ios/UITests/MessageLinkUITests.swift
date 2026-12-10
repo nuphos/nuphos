@@ -30,9 +30,10 @@ final class MessageLinkUITests: XCTestCase {
     }
 
     /// Taps the start of the message ending in `ending`, where its link is, and
-    /// expects Safari to open it.
+    /// expects Safari to open it. The label ends in a line break, so it is
+    /// matched with CONTAINS.
     private func tapStart(of ending: String) throws {
-        let message = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ending)).firstMatch
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", ending)).firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 30), "\(ending) did not load")
         shot(app, ending)
         message.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 24, dy: 10)).tap()
