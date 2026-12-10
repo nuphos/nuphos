@@ -26,9 +26,16 @@ struct TeamMembersSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             List {
-                if let error { Section { Text(error).font(.footnote).foregroundStyle(Theme.attention) }.listRowBackground(Theme.surface) }
-                if let notice { Section { Text(notice).font(.footnote).foregroundStyle(Theme.body) }.listRowBackground(Theme.surface) }
+                // The result of a change shows at the top, so scroll back to it from the invite form below.
+                if error != nil || notice != nil {
+                    Section {
+                        if let error { Text(error).font(.footnote).foregroundStyle(Theme.attention) }
+                        if let notice { Text(notice).font(.footnote).foregroundStyle(Theme.body) }
+                    }
+                    .listRowBackground(Theme.surface).id("status")
+                }
                 Section {
                     ForEach(members.filter { !$0.isRemoved }) { member in memberRow(member) }
                 } header: { Text("Members") }
@@ -62,6 +69,9 @@ struct TeamMembersSheet: View {
                     .listRowBackground(Theme.surface)
                 }
             }
+            .onChange(of: error ?? notice) { _, message in
+                if message != nil { withAnimation { proxy.scrollTo("status", anchor: .top) } }
+            }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
             .navigationTitle("Team members")
@@ -84,6 +94,7 @@ struct TeamMembersSheet: View {
                 Button("Leave team", role: .destructive) { run { try await leave() } }
             } message: {
                 Text("You lose access to its Bots and runtimes until someone invites you again.")
+            }
             }
         }
     }

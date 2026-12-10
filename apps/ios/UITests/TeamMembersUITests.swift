@@ -70,7 +70,8 @@ final class TeamMembersUITests: XCTestCase {
         launch()
         try respond("GET /teams", ["teams": []])
         app.buttons["leave-team"].tap()
-        app.buttons["Leave team"].firstMatch.tap()
+        // The row is behind the dialog's own button, which is the last one with this name.
+        app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         XCTAssertTrue(waitForNo(app.navigationBars["Team members"]), "The sheet stayed after leaving")
     }
 
