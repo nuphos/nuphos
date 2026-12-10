@@ -106,6 +106,11 @@ enum ThisIPhoneTests {
         // A tunnel event after it is off does not bring it back online.
         state.apply(["tunnel": ["state": "connected"]])
         #expect(!state.tunnelOnline)
+        // Removed while the app was closed: the start that would have registered it again ends off.
+        var starting = ThisIPhoneState(phase: .starting)
+        starting.apply(["tunnel": ["state": "revoked", "reason": "removed"]])
+        #expect(starting.phase == .off)
+        #expect(starting.message != nil)
     }
 
     private static func goesOffWhenStartFails() {
@@ -155,6 +160,10 @@ enum ThisIPhoneTests {
         ThisIPhone.shared.handle(["tunnel": ["state": "revoked"]])
         #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == nil)
         #expect(ThisIPhone.shared.phase == .off)
+        // The same when the runtime finds it removed before registering it again.
+        defaults.set("k", forKey: ThisIPhone.enabledForKey)
+        ThisIPhone.shared.handle(["tunnel": ["state": "revoked", "reason": "removed"]])
+        #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == nil)
     }
 
     /// Nuphos turned the sign-in down (HTTP 401/403): no retry. Other start failures still retry.

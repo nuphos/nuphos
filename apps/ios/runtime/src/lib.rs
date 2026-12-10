@@ -525,7 +525,17 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
                 }
             }
             let device = device_id()?;
-            let me = nuphos::sign_in_device(&api, &token, &device, &label, &model, nuphos::SIGN_IN_LIMIT).await?;
+            // Written once this device registers. A `resume` (the app turning it back on by itself,
+            // not its owner's tap) of a device registered before first checks it was not removed
+            // while the app was closed, rather than registering it again.
+            let registered = root().join("registered");
+            let known = cmd["resume"].as_bool() == Some(true) && registered.exists();
+            let Some(me) = nuphos::sign_in_device(&api, &token, &device, &label, &model, known, nuphos::SIGN_IN_LIMIT).await? else {
+                let _ = std::fs::remove_file(&registered);
+                emit(json!({"tunnel": {"state": "revoked", "reason": "removed"}}));
+                return Ok(());
+            };
+            let _ = std::fs::write(&registered, &device);
             let user_id = me["user"]["id"].as_str().or(me["id"].as_str()).unwrap_or_default().to_string();
             let runtime_id = format!("local_{user_id}_{device}_codex");
             emit(json!({"registered": {"deviceId": device, "runtimeId": runtime_id, "label": label}}));
