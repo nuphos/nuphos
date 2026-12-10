@@ -118,6 +118,58 @@
         }
       }
     },
+    "%@ (you)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (tú)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (vous)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (Anda)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(あなた)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (나)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (คุณ)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(你)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(你)"
+          }
+        }
+      }
+    },
     "%@ Nothing was created; your name and picks are kept, so you can try again." : {
       "localizations" : {
         "es" : {
@@ -801,6 +853,58 @@
         }
       }
     },
+    "%@ loses access to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ pierde el acceso a %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ perd l'accès à %2$@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kehilangan akses ke %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%2$@にアクセスできなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@에 접근할 수 없게 됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ จะเข้าถึง %2$@ ไม่ได้อีก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@将无法再访问 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@將無法再存取 %2$@。"
+          }
+        }
+      }
+    },
     "%@ on %@" : {
       "localizations" : {
         "en" : {
@@ -1069,6 +1173,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 使用量"
+          }
+        }
+      }
+    },
+    "%@ will no longer be able to join with it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no podrá unirse con ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne pourra plus rejoindre avec celle-ci."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tidak akan bisa bergabung dengannya lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はこの招待で参加できなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님은 더 이상 이 초대로 참여할 수 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ จะใช้คำเชิญนี้เข้าร่วมไม่ได้อีก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@将无法再通过它加入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@將無法再透過它加入。"
           }
         }
       }
@@ -2937,162 +3093,6 @@
     "9:41" : {
       "shouldTranslate" : false
     },
-    "%@ loses access to %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ pierde el acceso a %2$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ perd l'accès à %2$@."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ kehilangan akses ke %2$@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@は%2$@にアクセスできなくなります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 님이 %2$@에 접근할 수 없게 됩니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ จะเข้าถึง %2$@ ไม่ได้อีก"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@将无法再访问 %2$@。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@將無法再存取 %2$@。"
-          }
-        }
-      }
-    },
-    "%@ will no longer be able to join with it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ya no podrá unirse con ella."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne pourra plus rejoindre avec celle-ci."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ tidak akan bisa bergabung dengannya lagi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はこの招待で参加できなくなります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 님은 더 이상 이 초대로 참여할 수 없습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ จะใช้คำเชิญนี้เข้าร่วมไม่ได้อีก"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@将无法再通过它加入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@將無法再透過它加入。"
-          }
-        }
-      }
-    },
-    "%@ (you)" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (tú)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (vous)"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Anda)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@(あなた)"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (나)"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (คุณ)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@(你)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@(你)"
-          }
-        }
-      }
-    },
     "A" : {
       "shouldTranslate" : false
     },
@@ -3720,58 +3720,6 @@
         }
       }
     },
-    "Administrator" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Administrador"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Administrateur"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Administrator"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理者"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "관리자"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ผู้ดูแล"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理員"
-          }
-        }
-      }
-    },
     "AI data sharing is off. Close Account to read the notice." : {
       "localizations" : {
         "es" : {
@@ -3820,58 +3768,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 資料分享已關閉。關閉「帳號」以閱讀告知事項。"
-          }
-        }
-      }
-    },
-    "Allow Photos access in Settings." : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在「設定」中允許存取照片。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在“设置”中允许访问照片。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「設定」で写真へのアクセスを許可してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정에서 사진 접근을 허용해 주세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อนุญาตการเข้าถึงรูปภาพในการตั้งค่า"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Izinkan akses Foto di Pengaturan."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permite el acceso a Fotos en Ajustes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorisez l'accès à Photos dans Réglages."
           }
         }
       }
@@ -4916,6 +4812,58 @@
         }
       }
     },
+    "Administrator" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrateur"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผู้ดูแล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理員"
+          }
+        }
+      }
+    },
     "Administrators rent computers from Nuphos." : {
       "localizations" : {
         "es" : {
@@ -5380,6 +5328,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在分配你的電腦"
+          }
+        }
+      }
+    },
+    "Allow Photos access in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite el acceso a Fotos en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez l'accès à Photos dans Réglages."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izinkan akses Foto di Pengaturan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定」で写真へのアクセスを許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 사진 접근을 허용해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อนุญาตการเข้าถึงรูปภาพในการตั้งค่า"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“设置”中允许访问照片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「設定」中允許存取照片。"
           }
         }
       }
@@ -9636,6 +9636,58 @@
         }
       }
     },
+    "Choose Sign in for this runtime on the Runtimes page, here or in Nuphos on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Iniciar sesión para este entorno en la página Entornos de ejecución, aquí o en Nuphos en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez Se connecter pour cet environnement d’exécution sur la page Environnements d’exécution, ici ou dans Nuphos sur %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih Masuk untuk runtime ini di halaman Runtime, di sini atau di Nuphos pada %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここか %@ の Nuphos で、ランタイムのページからこのランタイムのサインインを選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기나 %@의 Nuphos에서 런타임 페이지로 이동해 이 런타임의 로그인을 선택하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้ในหน้ารันไทม์ ที่นี่หรือใน Nuphos บน %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这里或 %@ 上的 Nuphos，前往“运行环境”页面，为这个运行环境选择登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這裡或 %@ 上的 Nuphos，前往「執行環境」頁面，為這個執行環境選擇登入。"
+          }
+        }
+      }
+    },
     "Choose a computer plan" : {
       "localizations" : {
         "es" : {
@@ -10784,16 +10836,22 @@
     },
     "Clipboard" : {
       "localizations" : {
-        "zh-Hant" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "剪貼簿"
+            "value" : "Portapapeles"
           }
         },
-        "zh-Hans" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "剪贴板"
+            "value" : "Presse-papiers"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papan klip"
           }
         },
         "ja" : {
@@ -10814,22 +10872,16 @@
             "value" : "คลิปบอร์ด"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Papan klip"
+            "value" : "剪贴板"
           }
         },
-        "es" : {
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Portapapeles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Presse-papiers"
+            "value" : "剪貼簿"
           }
         }
       }
@@ -14431,16 +14483,22 @@
     },
     "Copy to phone" : {
       "localizations" : {
-        "zh-Hant" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複製到手機"
+            "value" : "Copiar al teléfono"
           }
         },
-        "zh-Hans" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "复制到手机"
+            "value" : "Copier vers le téléphone"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salin ke ponsel"
           }
         },
         "ja" : {
@@ -14461,22 +14519,16 @@
             "value" : "คัดลอกไปยังโทรศัพท์"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salin ke ponsel"
+            "value" : "复制到手机"
           }
         },
-        "es" : {
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copiar al teléfono"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier vers le téléphone"
+            "value" : "複製到手機"
           }
         }
       }
@@ -16147,16 +16199,22 @@
     },
     "Couldn't save. Try again." : {
       "localizations" : {
-        "zh-Hant" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法儲存。請再試一次。"
+            "value" : "No se pudo guardar. Inténtalo de nuevo."
           }
         },
-        "zh-Hans" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法保存。请重试。"
+            "value" : "Impossible d'enregistrer. Réessayez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gagal menyimpan. Coba lagi."
           }
         },
         "ja" : {
@@ -16177,22 +16235,16 @@
             "value" : "บันทึกไม่ได้ ลองอีกครั้ง"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gagal menyimpan. Coba lagi."
+            "value" : "无法保存。请重试。"
           }
         },
-        "es" : {
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo guardar. Inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d'enregistrer. Réessayez."
+            "value" : "無法儲存。請再試一次。"
           }
         }
       }
@@ -30678,58 +30730,6 @@
         }
       }
     },
-    "Choose Sign in for this runtime on the Runtimes page, here or in Nuphos on %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige Iniciar sesión para este entorno en la página Entornos de ejecución, aquí o en Nuphos en %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez Se connecter pour cet environnement d’exécution sur la page Environnements d’exécution, ici ou dans Nuphos sur %@."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pilih Masuk untuk runtime ini di halaman Runtime, di sini atau di Nuphos pada %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここか %@ の Nuphos で、ランタイムのページからこのランタイムのサインインを選んでください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "여기나 %@의 Nuphos에서 런타임 페이지로 이동해 이 런타임의 로그인을 선택하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้ในหน้ารันไทม์ ที่นี่หรือใน Nuphos บน %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在这里或 %@ 上的 Nuphos，前往“运行环境”页面，为这个运行环境选择登录。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這裡或 %@ 上的 Nuphos，前往「執行環境」頁面，為這個執行環境選擇登入。"
-          }
-        }
-      }
-    },
     "On %@. You sign it in next." : {
       "localizations" : {
         "es" : {
@@ -33091,16 +33091,22 @@
     },
     "Paste from phone" : {
       "localizations" : {
-        "zh-Hant" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從手機貼上"
+            "value" : "Pegar desde el teléfono"
           }
         },
-        "zh-Hans" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从手机粘贴"
+            "value" : "Coller depuis le téléphone"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempel dari ponsel"
           }
         },
         "ja" : {
@@ -33121,22 +33127,16 @@
             "value" : "วางจากโทรศัพท์"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tempel dari ponsel"
+            "value" : "从手机粘贴"
           }
         },
-        "es" : {
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pegar desde el teléfono"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coller depuis le téléphone"
+            "value" : "從手機貼上"
           }
         }
       }
@@ -35811,58 +35811,6 @@
         }
       }
     },
-    "Remove from team" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer de l'équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hapus dari tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームから削除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀에서 제거"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ลบออกจากทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从团队移除"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從團隊移除"
-          }
-        }
-      }
-    },
     "Remove Runtime" : {
       "localizations" : {
         "es" : {
@@ -35911,6 +35859,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除執行環境"
+          }
+        }
+      }
+    },
+    "Remove from team" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de l'équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus dari tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームから削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀에서 제거"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบออกจากทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从团队移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從團隊移除"
           }
         }
       }

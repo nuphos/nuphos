@@ -102,7 +102,7 @@ struct TeamMembersSheet: View {
     private func memberRow(_ member: TeamMember) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(member.id == me ? "\(member.displayName) (you)" : member.displayName)
+                Text(member.id == me ? String(localized: "\(member.displayName) (you)") : member.displayName)
                     .font(.callout).foregroundStyle(Theme.heading).lineLimit(1)
                 if !member.email.isEmpty, member.email != member.displayName {
                     Text(member.email).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
