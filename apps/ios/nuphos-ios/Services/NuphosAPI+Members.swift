@@ -3,6 +3,12 @@ import Foundation
 /// A team's people: who is in it, who it has invited, and the changes an administrator makes to
 /// either. A refusal comes back as `AgentChatAPI.Conflict.other` with the backend's code.
 extension NuphosAPI {
+    /// A successful invitation call still says whether the email was delivered (`emailSent`); a missing field counts as delivered.
+    private struct EmailDelivery: Decodable {
+        let emailSent: Bool?
+        var delivered: Bool { emailSent ?? true }
+    }
+
     /// `GET /teams/:id/invitations`: the invitations still waiting for an answer, newest first.
     static func sentInvitations(token: String, teamId: String) async throws -> [SentInvitation] {
         struct Envelope: Decodable { let invitations: [SentInvitation]? }
@@ -11,18 +17,23 @@ extension NuphosAPI {
     }
 
     /// `POST /teams/:id/invitations`. 409 `invitation_already_exists` when that email is already invited.
-    static func invite(token: String, teamId: String, email: String, role: TeamRole) async throws {
-        let _: JSONValue = try await WorkspaceAPI.request(
+    /// Returns whether the email went out: the invitation exists either way.
+    @discardableResult
+    static func invite(token: String, teamId: String, email: String, role: TeamRole) async throws -> Bool {
+        let sent: EmailDelivery = try await WorkspaceAPI.request(
             "teams/\(teamId)/invitations", token: token, method: "POST",
             body: .object(["inviteeEmail": .string(email), "role": .string(role.rawValue)])
         )
+        return sent.delivered
     }
 
     /// `POST /teams/:id/invitations/:id/resend`. 429 `resend_too_soon` within five minutes of the last email.
-    static func resendInvitation(token: String, teamId: String, id: String) async throws {
-        let _: JSONValue = try await WorkspaceAPI.request(
+    @discardableResult
+    static func resendInvitation(token: String, teamId: String, id: String) async throws -> Bool {
+        let sent: EmailDelivery = try await WorkspaceAPI.request(
             "teams/\(teamId)/invitations/\(id)/resend", token: token, method: "POST", body: .object([:])
         )
+        return sent.delivered
     }
 
     /// `DELETE /teams/:id/invitations/:id` withdraws a pending invitation.

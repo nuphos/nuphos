@@ -38,6 +38,8 @@ private final class MembersBackend: URLProtocol, @unchecked Sendable {
                   {"id":"v2","inviteeEmail":"b@example.com","role":"VIEWER","rejectedAt":"2026-12-02T09:00:00.000Z"},
                   {"id":"v3","inviteeEmail":"c@example.com","role":"VIEWER"}]}
                 """#
+        } else if url.path.hasSuffix("/invitations"), method == "POST" {
+            json = #"{"invitation":{"id":"v4"},"emailSent":false}"#
         } else if url.path.contains("/refused") {
             status = 409
             json = #"{"error":{"code":"cannot_remove_last_admin","message":"Last admin"}}"#
@@ -65,8 +67,10 @@ enum TeamMembersTests {
             let sent = try await NuphosAPI.sentInvitations(token: "token", teamId: "t1")
             check(sent.map(\.id) == ["v1", "v3"], "Only unanswered invitations are listed: \(sent.map(\.id))")
 
-            try await NuphosAPI.invite(token: "token", teamId: "t1", email: "d@example.com", role: .viewer)
-            try await NuphosAPI.resendInvitation(token: "token", teamId: "t1", id: "v1")
+            let delivered = try await NuphosAPI.invite(token: "token", teamId: "t1", email: "d@example.com", role: .viewer)
+            check(!delivered, "An invitation whose email was not sent said it was")
+            let resent = try await NuphosAPI.resendInvitation(token: "token", teamId: "t1", id: "v1")
+            check(resent, "A response without emailSent counts as delivered")
             try await NuphosAPI.cancelInvitation(token: "token", teamId: "t1", id: "v1")
             try await NuphosAPI.setRole(token: "token", teamId: "t1", memberId: "m2", role: .administrator)
             try await NuphosAPI.removeMember(token: "token", teamId: "t1", memberId: "m2")

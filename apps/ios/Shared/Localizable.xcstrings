@@ -46592,6 +46592,58 @@
         }
       }
     },
+    "The invitation for %@ was created, but its email could not be sent. Tell them to join from the Nuphos app." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La invitación para %@ se creó, pero no se pudo enviar el correo. Dile que se una desde la app de Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'invitation pour %@ a été créée, mais son e-mail n'a pas pu être envoyé. Dites-lui de la rejoindre depuis l'app Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undangan untuk %@ sudah dibuat, tetapi emailnya tidak dapat dikirim. Minta mereka bergabung lewat aplikasi Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@への招待は作成されましたが、メールを送信できませんでした。Nuphosアプリから参加するよう伝えてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 대한 초대를 만들었지만 이메일을 보내지 못했습니다. Nuphos 앱에서 참여하라고 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างคำเชิญสำหรับ %@ แล้ว แต่ส่งอีเมลไม่สำเร็จ โปรดบอกให้เข้าร่วมจากแอป Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %@ 创建邀请,但邮件未能发送。请告知对方从 Nuphos 应用中加入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %@ 建立邀請,但郵件未能傳送。請告知對方從 Nuphos App 加入。"
+          }
+        }
+      }
+    },
     "The owner can't be removed from the team." : {
       "localizations" : {
         "es" : {

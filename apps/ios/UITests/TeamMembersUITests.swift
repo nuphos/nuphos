@@ -57,6 +57,13 @@ final class TeamMembersUITests: XCTestCase {
         field.typeText("barbara@gordon.example")
         app.buttons["send-invitation"].tap()
         XCTAssertTrue(app.staticTexts["Invitation sent to barbara@gordon.example."].waitForExistence(timeout: 5))
+
+        // An invitation whose email did not go out says so instead.
+        try respond("POST /teams/\(team)/invitations", ["invitation": ["id": "v5"], "emailSent": false])
+        field.tap()
+        field.typeText("oracle@gordon.example")
+        app.buttons["send-invitation"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'could not be sent'")).firstMatch.waitForExistence(timeout: 5))
     }
 
     func testLeavingTheTeamClosesTheSheet() throws {

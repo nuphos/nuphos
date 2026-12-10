@@ -165,15 +165,20 @@ struct TeamMembersSheet: View {
     }
 
     private func invite() async throws {
-        try await NuphosAPI.invite(token: store.token, teamId: team.id, email: trimmedEmail, role: inviteRole)
-        notice = String(localized: "Invitation sent to \(trimmedEmail).")
+        let delivered = try await NuphosAPI.invite(token: store.token, teamId: team.id, email: trimmedEmail, role: inviteRole)
+        notice = delivered ? String(localized: "Invitation sent to \(trimmedEmail).") : undelivered(trimmedEmail)
         email = ""
         await load()
     }
 
     private func resend(_ invitation: SentInvitation) async throws {
-        try await NuphosAPI.resendInvitation(token: store.token, teamId: team.id, id: invitation.id)
-        notice = String(localized: "Invitation sent again to \(invitation.inviteeEmail).")
+        let delivered = try await NuphosAPI.resendInvitation(token: store.token, teamId: team.id, id: invitation.id)
+        notice = delivered ? String(localized: "Invitation sent again to \(invitation.inviteeEmail).") : undelivered(invitation.inviteeEmail)
+    }
+
+    /// The invitation exists but no email went out, so the invitee has to be told another way.
+    private func undelivered(_ address: String) -> String {
+        String(localized: "The invitation for \(address) was created, but its email could not be sent. Tell them to join from the Nuphos app.")
     }
 
     private func cancel(_ invitation: SentInvitation) async throws {
