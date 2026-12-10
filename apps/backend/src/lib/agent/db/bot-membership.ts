@@ -75,8 +75,9 @@ export async function removeChannelAgent(
 /**
  * Only its owner changes whether a Bot is public; false when it is not their Bot.
  * Made private, it leaves the group chats teammates brought it into without its
- * owner. Their direct chats keep it, silent there. Its owner can still read what was
- * posted in either while it was there.
+ * owner, and returns them so the caller can tell a running turn. Their direct
+ * chats keep it, silent there. Its owner can still read what was posted in
+ * either while it was there.
  */
 export async function setBotPublic(
   sessionId: string,
@@ -90,6 +91,8 @@ export async function setBotPublic(
   )
 
   if (!result.matchedCount) return false
+  const left: AgentConversation[] = []
+
   if (!value) {
     const chats = await agentConversations()
       .find({
@@ -101,11 +104,13 @@ export async function setBotPublic(
       })
       .toArray()
 
-    for (const chat of chats.filter((one) => guestOf(one, sessionId, userId)))
+    for (const chat of chats.filter((one) => guestOf(one, sessionId, userId))) {
       await leaveChat(chat, sessionId)
+      left.push(chat)
+    }
   }
 
-  return true
+  return left
 }
 
 /** Takes an agent out of one chat it is in. */

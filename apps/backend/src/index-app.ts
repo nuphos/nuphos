@@ -36,6 +36,7 @@ import { invitationsRoutes } from '@/routes/invitations'
 import { inviteLandingRoutes } from '@/routes/invite-landing'
 import { jiraAppRoutes } from '@/routes/jira-app'
 import { larkRoutes } from '@/routes/lark'
+import { whatsappRoutes } from '@/routes/whatsapp'
 import { linearAppRoutes } from '@/routes/linear-app'
 import { meetingsRoutes } from '@/routes/meetings'
 import { mcp } from '@/routes/mcp'
@@ -151,6 +152,7 @@ app.route('/discord-app', discordAppRoutes)
 app.route('/discord', discordRoutes)
 app.route('/slack', slackRoutes)
 app.route('/lark', larkRoutes)
+app.route('/whatsapp', whatsappRoutes)
 app.route('/admin', adminRoutes)
 
 app.notFound(notFoundHandler)

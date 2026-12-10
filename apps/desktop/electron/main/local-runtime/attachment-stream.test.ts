@@ -61,6 +61,38 @@ test('the fixed downloader handles spaces and Unicode paths without a shell or c
   }
 })
 
+test('a download that fails says why and which file, instead of closing without a word', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'attachment-failure-'))
+  const server = createServer((request, response) => {
+    response.statusCode = request.url === '/expired' ? 404 : 200
+    response.end('abc')
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+
+  assert.ok(address && typeof address !== 'string')
+  const origin = `http://127.0.0.1:${address.port}`
+
+  try {
+    for (const [path, size, error] of [
+      ['/expired', 3, 'the download link answered HTTP 404'],
+      ['/short', 9, 'only 3 of 9 bytes arrived'],
+      ['/long', 1, 'the file is larger than the 1 bytes it was uploaded with'],
+    ] as const)
+      assert.deepEqual(
+        await request(new LocalAttachmentStream(workspace, program), {
+          files: [{ name: 'book.pdf', url: origin + path, size }],
+        }),
+        { error, file: 'book.pdf' },
+      )
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await rm(workspace, { recursive: true, force: true })
+  }
+})
+
 test('invalid requests are closed without running a downloader', async () => {
   for (const input of [
     { files: [{ name: 'x', url: 'file:///private', size: 1 }] },
@@ -153,7 +185,7 @@ test('a symlinked attachment root cannot redirect downloads or stale cleanup', a
       files: [{ name: 'image.png', url: 'https://example.test/image', size: 3 }],
     })
 
-    assert.equal(result, null)
+    assert.deepEqual(result, { error: 'the attachment folder is a link, not a plain folder' })
     assert.equal(await readFile(join(expired, 'keep.txt'), 'utf8'), 'keep')
     assert.deepEqual(await (await import('node:fs/promises')).readdir(outside), [
       'nuphos-attachments-expired',

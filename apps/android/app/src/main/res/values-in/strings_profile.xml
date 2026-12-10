@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">Keluar dari akun ini?</string>
     <string name="profile_accounts_sign_in_again">Masuk lagi</string>
     <string name="profile_accounts_active">Akun aktif</string>
-    <string name="profile_workspace_back">Kembali ke Akun</string>
     <string name="profile_workspace">Tim</string>
     <string name="profile_workspace_none">Tidak ada tim yang tersedia</string>
     <string name="profile_workspace_current">Tim saat ini</string>

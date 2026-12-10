@@ -254,11 +254,21 @@ export const agentApi = {
   /** Pushes `agent:changes` for the team's conversations until the app quits. */
   agentFollowChanges: (teamId: string) => ipcRenderer.invoke('agent:followChanges', teamId),
   onAgentChanges: (
-    cb: (change: { teamId: string; sessionId: string | null; connected?: boolean }) => void,
+    cb: (change: {
+      teamId: string
+      sessionId: string | null
+      connected?: boolean
+      groupPhotoChanged?: boolean
+    }) => void,
   ) => {
     const handler = (
       _e: unknown,
-      change: { teamId: string; sessionId: string | null; connected?: boolean },
+      change: {
+        teamId: string
+        sessionId: string | null
+        connected?: boolean
+        groupPhotoChanged?: boolean
+      },
     ) => cb(change)
 
     ipcRenderer.on('agent:changes', handler)

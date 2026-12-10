@@ -1882,6 +1882,60 @@ impl SessionPool {
         }
     }
 
+    /// Suspend the oldest idle, resumable worker idle at least `min_idle_secs` seconds.
+    pub async fn reclaim_idle_session(&self, min_idle_secs: u64) -> bool {
+        let min_idle = std::time::Duration::from_secs(min_idle_secs);
+        let mut state = self.state.write().await;
+        let mut oldest = None;
+        for (key, handle) in &state.active {
+            // A caller may already hold a handle or be restoring this thread.
+            if Arc::strong_count(handle) != 1
+                || state
+                    .creating
+                    .get(key)
+                    .is_some_and(|gate| gate.try_lock().is_err())
+            {
+                continue;
+            }
+            let Ok(conn) = handle.try_lock() else {
+                continue;
+            };
+            let Some(activity) = state.activity.get(key) else {
+                continue;
+            };
+            if !conn.supports_load_session
+                || conn.last_active.elapsed() < min_idle
+                || activity.in_flight()
+                || activity.prompt_permission_wait_age().is_some()
+                || activity.agent_permission_wait_age().is_some()
+                || candidate_relaying(
+                    Some(activity),
+                    std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS),
+                )
+                || !activity.execution.idle_for_reclaim()
+            {
+                continue;
+            }
+            if let Some(sid) = &conn.acp_session_id {
+                if better_candidate(oldest.as_ref().map(|(_, _, t)| *t), conn.last_active) {
+                    oldest = Some((key.clone(), sid.clone(), conn.last_active));
+                }
+            }
+        }
+        let Some((key, sid, _)) = oldest else {
+            return false;
+        };
+        state.active.remove(&key);
+        state.admission_permits.remove(&key);
+        revoke_facade_token_for_key(&mut state, &key, self.session_registrar.as_ref());
+        suspend_entry(&mut state, &key, &sid);
+        let mapping = self.snapshot_mapping(&state.persisted);
+        drop(state);
+        self.save_mapping(mapping).await;
+        info!(thread_id = %crate::redact::redact_session_ids(&key), "suspended idle session under host memory pressure");
+        true
+    }
+
     pub async fn cleanup_idle(&self, ttl_secs: u64) {
         let cutoff = Instant::now() - std::time::Duration::from_secs(ttl_secs);
         let hung_threshold = std::time::Duration::from_secs(self.hung_threshold_secs);
@@ -2110,8 +2164,8 @@ mod tests {
 
     use super::{
         better_candidate, candidate_awaiting_permission, candidate_in_flight, candidate_relaying,
-        classify_hung, classify_idle, env_changed, get_or_insert_gate, mcp_declaration_changed,
-        meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
+        classify_hung, classify_idle, env_changed, get_or_insert_gate,
+        mcp_declaration_changed, meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
         kill_pgid_after_grace, PoolState, AGENT_RELAY_GRACE_SECS,
     };
     use crate::acp::connection::SessionActivity;

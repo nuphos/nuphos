@@ -23,6 +23,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let pi = Self(rawValue: "pi")
         static let cursor = Self(rawValue: "cursor")
         static let codebuddy = Self(rawValue: "codebuddy")
+        static let minimax = Self(rawValue: "minimax")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -83,15 +84,6 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 
     var providerName: String { Provider.name(provider.rawValue) }
 
-    var subtitle: String? {
-        let hint: String? =
-            if local?.signedIn == false { String(localized: "Signed out · sign in to \(providerName) on that computer") }
-            else if status == .disabled { tier == .myComputers ? String(localized: "Offline · open Nuphos on that computer") : String(localized: "Disabled") }
-            else { nil }
-        guard tier == .myComputers else { return hint }
-        return [providerName, hint].compactMap(\.self).joined(separator: " · ")
-    }
-
     /// Picker sections in display order; empty ones are left out.
     static func grouped(_ runtimes: [RuntimeInstance]) -> [(tier: Tier, runtimes: [RuntimeInstance])] {
         Tier.allCases.compactMap { tier in
@@ -131,6 +123,8 @@ extension RuntimeInstance.Provider {
         case "pi": "Pi"
         case "cursor": "Cursor"
         case "codebuddy": "CodeBuddy"
+        case "minimax": "MiniMax Code"
+        case "custom": "Custom ACP"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }
@@ -147,6 +141,10 @@ struct RuntimeQuota: Decodable, Sendable {
 
         /// What is left of the window, floored so it never promises more than there is.
         var leftPercent: Int { min(100, max(0, Int((100 - usedPercent).rounded(.down)))) }
+
+        /// Used up, at the threshold Desktop uses: under 100% used still has some left,
+        /// even when `leftPercent` floors it to 0.
+        var isExhausted: Bool { usedPercent >= 100 }
     }
 
     /// "resets in 2d 5h", "resets in 3h 20m" or "resets in 12m"; nil when the reset is

@@ -108,7 +108,7 @@ enum Command {
         /// Create a Bot named NAME.
         #[arg(long, requires = "name")]
         create: bool,
-        /// Mint a token a script can read and post with as Bot NAME, in its channels only. Shown once.
+        /// Mint a token a script can use as Bot NAME: it reads and posts in its channels and drives its Tasks over MCP, until the Bot is archived. Shown once.
         #[arg(long, requires = "name", conflicts_with = "create")]
         token: bool,
         /// The new Bot's face, such as 01-vermeer-girl (the desktop's Bot picker shows them).

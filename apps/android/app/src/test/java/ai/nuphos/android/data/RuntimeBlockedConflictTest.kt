@@ -13,6 +13,14 @@ class RuntimeBlockedConflictTest {
         }
     }
 
+    @Test fun aSignedOutRuntimeIsSignedInFromTheRuntimesPageNotOnlyOnItsComputer() {
+        // Those who manage a computer sign its runtime in from the phone's Runtimes page too (#5878).
+        val conflict = AgentChatApi.conflict(409, """{"error":{"code":"runtime_login_required","message":"Signed out."}}""")
+        val text = conflict.message!!
+        assertTrue(text, text.contains("Runtimes page"))
+        assertFalse(text, text.contains("on the computer"))
+    }
+
     @Test fun onlyASignedOutAgentOffersAnAsk() {
         val conflict = AgentChatApi.conflict(409, """{"error":{"code":"runtime_login_required","message":"Signed out."}}""")
         assertTrue((conflict as AgentChatApi.Conflict.RuntimeBlocked).signedOut)

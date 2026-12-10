@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { homeLogin, LOGIN_FILE } from './providers.ts'
+
+test('MiniMax Code counts as signed in only once mcode stored a login, not while it waits', async () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'minimax-home-'))
+  const file = path.join(home, LOGIN_FILE.minimax ?? '')
+
+  try {
+    assert.equal(await homeLogin('minimax', home), false)
+    mkdirSync(path.dirname(file), { recursive: true })
+    // What `mcode login` writes while it waits, and leaves behind when cancelled or timed out.
+    writeFileSync(file, '{"status":"authorizing"}')
+    assert.equal(await homeLogin('minimax', home), false)
+    writeFileSync(file, '{"status":"authenticated"}')
+    assert.equal(await homeLogin('minimax', home), true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('nothing the CLI host bundles imports a login wrapper, which starts a login when it is run', () => {
+  const dir = path.dirname(fileURLToPath(import.meta.url))
+
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.includes('.test.')))
+    assert.doesNotMatch(
+      readFileSync(path.join(dir, file), 'utf8'),
+      /image\/[\w-]+-login\.mjs/u,
+      file,
+    )
+})

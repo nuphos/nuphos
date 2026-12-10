@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">Impossible d’actualiser les fichiers de l’agent.</string>
     <string name="convtext_attachment_access_unavailable">Accès aux pièces jointes indisponible</string>
     <string name="convtext_move_wait">Attendez la fin de l’envoi du message ou du téléversement, puis changez d’environnement d’exécution.</string>
     <string name="convtext_move_choose_runtime">Choisissez un environnement d’exécution disponible.</string>
@@ -54,7 +53,7 @@
     <string name="convtext_conflict_not_resumable">La réponse précédente ne peut plus être reprise.</string>
     <string name="convtext_conflict_stream">Ce flux appartient à une autre tâche.</string>
     <string name="convtext_conflict_busy">Cette tâche est occupée par une autre réponse.</string>
-    <string name="convtext_runtime_signed_out">Cet environnement d’exécution est déconnecté. Connectez-le depuis Nuphos sur l’ordinateur où il tourne, ou passez à un autre environnement d’exécution.</string>
+    <string name="convtext_runtime_signed_out">Cet environnement d’exécution est déconnecté. Connectez-le depuis la page Environnements d’exécution, ou passez à un autre environnement d’exécution.</string>
     <string name="convtext_runtime_disabled">L’environnement d’exécution de cette tâche est désactivé. Passez à un autre environnement d’exécution pour continuer.</string>
     <string name="convtext_runtime_not_found">Cet environnement d’exécution n’est plus disponible dans cette équipe. Passez à un autre environnement d’exécution pour continuer.</string>
     <string name="convtext_runtime_offline">L’ordinateur qui exécute cet environnement d’exécution est hors ligne. Ouvrez Nuphos dessus, ou passez à un autre environnement d’exécution.</string>

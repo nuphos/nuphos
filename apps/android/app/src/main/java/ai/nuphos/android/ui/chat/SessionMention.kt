@@ -1,12 +1,15 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChannelAgent
 import androidx.compose.ui.text.input.TextFieldValue
 
 /** Session links only: mentioning a conversation never changes credentials. */
 data class SessionMentionSource(
     val teamId: String,
     val excludedSessionId: String? = null,
+    /** A chat's own agents: picked by name, as a person is, so the agent knows it was addressed (#6301). */
+    val chatAgentIds: Set<String> = emptySet(),
     /** Every Bot and Task it may offer, listed before an `@` so typing only filters them. */
     val list: suspend () -> List<AgentConversation>,
 )
@@ -36,6 +39,18 @@ object SessionMention {
                 it.isOwner != false && !it.isArchived &&
                 it.sessionId.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,127}"))
         }.distinctBy { it.sessionId }.take(5)
+
+    /** A chat's own agents first, whoever's they are: they are not all in the viewer's chats.
+     *  Then the viewer's other Bots and Tasks, without the agents again (#6301). */
+    fun chatFirst(agents: List<ChannelAgent>, mine: List<AgentConversation>): List<AgentConversation> {
+        val ids = agents.mapTo(mutableSetOf()) { it.sessionId }
+        return agents.map { AgentConversation(it.sessionId, title = it.title, agentRuntime = it.provider) } +
+            mine.filterNot { it.sessionId in ids }
+    }
+
+    /** What a pick is sent as: a chat's own agent as its `@Name`, any other Bot or Task as its link. */
+    fun pickedLink(source: SessionMentionSource, sessionId: String): String? =
+        if (sessionId in source.chatAgentIds) null else link(source.teamId, sessionId)
 
     fun link(teamId: String, sessionId: String): String = ai.nuphos.android.session.ConversationLink(teamId, sessionId).url
 

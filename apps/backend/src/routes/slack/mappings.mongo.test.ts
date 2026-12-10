@@ -5,8 +5,10 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { useSlackInstallations } from '@/lib/test/doubles/slack-installations'
 
 import type { AuthVariables } from '@/middleware/auth'
@@ -33,6 +35,24 @@ useIdentity({
       { id: ADMIN, name: 'Ada', email: 'ada@example.com' },
       { id: MEMBER, name: 'Mei', email: 'mei@example.com' },
     ] as never,
+})
+// Every Bot's turn is running; what was steered into it.
+let steers: { sessionId: string; text: string }[] = []
+
+useAgentRunStore({
+  getActiveAgentRunForSession: async (userId) => ({
+    streamId: 's',
+    startedAt: null,
+    actorUserId: userId,
+    runtimeOwned: false,
+  }),
+})
+useSessionExecutionState({
+  steerConversationRuntime: async (conversation, steer) => {
+    steers.push({ sessionId: conversation.sessionId, text: steer.text })
+
+    return steer.text
+  },
 })
 // The workspace is this team's own installation, so the channel side needs nothing more.
 useSlackInstallations({
@@ -110,6 +130,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
     beforeEach(async () => {
       await cleanUp()
       viewer = ADMIN
+      steers = []
       channel = `C${new ObjectId().toHexString().toUpperCase()}`
       await seedBot('admin-bot', ADMIN)
       await seedBot('member-bot', MEMBER)
@@ -252,6 +273,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         200,
       )
       expect((await record())?.agentSessionIds).toEqual([])
+      // Its running turn is told the channel is gone, once: taking it out again changes nothing.
+      const chatId = (await record())?.sessionId ?? ''
+
+      expect((await send('DELETE', `/mappings/T1/${channel}/bots/${TEAM}-member-bot`)).status).toBe(
+        200,
+      )
+      expect(steers).toEqual([
+        {
+          sessionId: `${TEAM}-member-bot`,
+          text: `You were removed from a Slack channel (channelId ${chatId}). You can no longer read or post there.`,
+        },
+      ])
     })
 
     test('disconnecting deletes the hidden record and its messages; connecting again starts afresh', async () => {

@@ -17,7 +17,7 @@ import { releaseAllPorts } from './dev-ports.ts'
 import { stopStorageTunnel } from './dev-quick-tunnel.ts'
 import { OPEN_MENU, menuKey, quitPlan, quitSummary, quitMenuView } from './dev-quit.ts'
 import { acquireResetLock, resetInProgress, resetMessage, runReset } from './dev-reset.ts'
-import { copyRuntimePassword, startLocalRuntime } from './dev-runtime.ts'
+import { startLocalRuntime } from './dev-runtime.ts'
 import { backend, localAgent, services } from './dev-services.ts'
 import { isQuitting, markQuitting, stopAllTrees, stopTree } from './dev-shutdown.ts'
 import { compose, startStack, stopStack } from './dev-stack.ts'
@@ -122,7 +122,7 @@ async function startAll() {
 
   if (!local) return
   await startBackend(local)
-  void startLocalRuntime(local)
+  void startLocalRuntime()
   await claimDesktopPorts()
   await startDesktop()
 }
@@ -150,8 +150,7 @@ function bindKeys() {
       quitMenuView.menu = next.menu
       markDirty()
       if (next.quit) void quit(0, next.quit)
-    } else if (copyRuntimePassword(key)) markDirty()
-    else if (key === 'q') {
+    } else if (key === 'q') {
       quitMenuView.menu = OPEN_MENU
       markDirty()
     } else if (key === 'r') void restartAll()

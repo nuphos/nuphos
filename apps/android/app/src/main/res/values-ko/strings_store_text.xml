@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">새 작업에 사용할 런타임을 선택했습니다. 등록되었다고 해서 공급자가 준비된 것은 아닙니다.</string>
     <string name="storetext_runtime_signin_maybe_started">로그인이 시작되었을 수 있습니다. 다시 시작하기 전에 저장된 상태를 확인하세요.</string>
     <string name="storetext_runtime_signin_other_saved">다른 로그인이 저장되어 있습니다. 이 시도로는 제출하거나 취소할 수 없습니다.</string>
-    <string name="storetext_runtime_signin_connected">공급자 로그인이 연결되었습니다. 저장된 런타임 등록을 새로 고치는 중이며, 준비 여부는 아직 확인되지 않았습니다.</string>
     <string name="storetext_runtime_signin_invalid_answer">현재 로그인 단계에 맞는 올바른 답을 입력하세요.</string>
     <string name="storetext_runtime_signin_other_ignored">다른 로그인의 응답은 무시되었습니다.</string>
     <string name="storetext_runtime_signin_cancelled">로그인이 취소되었습니다. 등록된 런타임은 그대로 저장되어 있습니다.</string>

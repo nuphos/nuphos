@@ -209,13 +209,6 @@ impl Api {
         self.call(Method::PUT, &format!("/teams/{team}/favorites"), &[], Some(&body)).await
     }
 
-    /// Connects a self-hosted agent with the pairing code its console shows;
-    /// administrators only.
-    pub async fn pair_runtime(&self, team: &str, url: &str, code: &str) -> Result<Value, ApiError> {
-        let body = json!({ "url": url, "code": code });
-        self.call(Method::POST, &format!("/teams/{team}/agent-runtimes/pair"), &[], Some(&body)).await
-    }
-
     pub async fn archive(&self, team: &str, session: &str) -> Result<Value, ApiError> {
         let body = json!({ "archived": true, "teamId": team });
         self.call(Method::PATCH, &format!("/agent/conversations/{session}/archive"), &[("teamId", team)], Some(&body))

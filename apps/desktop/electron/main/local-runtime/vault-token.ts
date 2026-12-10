@@ -136,10 +136,9 @@ export function withVaultToken(
     // Signed in while the chosen token is shared with this computer; the adapter reads it too.
     probeCli: async (provider, env, home) => {
       const cli = await deps.probeCli(provider, withToken(provider, env), home)
+      const chosen = provider === 'claude-code' && cli.installed ? ref() : undefined
 
-      return provider === 'claude-code' && cli.installed && ref()
-        ? { ...cli, loggedIn: (await read()) !== null }
-        : cli
+      return chosen ? { ...cli, loggedIn: await claudeSignedIn(vault, chosen) } : cli
     },
     createProcess: () => {
       const process = deps.createProcess()
@@ -164,6 +163,9 @@ export type ComputerVault = {
   read: (ref: VaultRef) => Promise<string>
 }
 
+/** What `nuphos vault get` says when the item is gone or no longer shared with this computer. */
+export class VaultItemGone extends Error {}
+
 /** How Claude Code's OAuth token, the one `claude setup-token` prints, begins. */
 const CLAUDE_TOKEN_PREFIX = 'sk-ant-oat01-'
 
@@ -173,6 +175,23 @@ export const readClaudeToken = (vault: ComputerVault, ref: VaultRef) =>
     .read(ref)
     .then((value) => (value.trim().startsWith(CLAUDE_TOKEN_PREFIX) ? value.trim() : null))
     .catch(() => null)
+
+/**
+ * Whether `ref` is a Claude Code token shared with this computer. A read that fails for another
+ * reason (a timeout, no network) cannot tell, so it is null: a busy moment is not a sign-out.
+ */
+export const claudeSignedIn = (vault: ComputerVault, ref: VaultRef) =>
+  vault.read(ref).then(
+    (value) => value.trim().startsWith(CLAUDE_TOKEN_PREFIX),
+    (error: unknown) => {
+      if (error instanceof VaultItemGone) return false
+      const reason = (error as { killed?: boolean }).killed ? 'timed out' : String(error)
+
+      console.warn('[local-runtime] could not read the Vault token:', reason.replace(/\s+/gu, ' '))
+
+      return null
+    },
+  )
 
 /**
  * The Claude Code tokens shared with this computer, never their values: each item is opened
@@ -216,11 +235,23 @@ export const cliVault = (
 
     return (await response.json()) as Awaited<ReturnType<ComputerVault['list']>>
   },
-  read: async ({ owner, item }) =>
-    (
-      await promisify(execFile)(cli, ['vault', 'get', item, '--computer', '--user', owner], {
-        encoding: 'utf8',
-        timeout: 5000,
-      })
-    ).stdout.trim(),
+  read: async ({ owner, item }) => {
+    try {
+      const { stdout } = await promisify(execFile)(
+        cli,
+        ['vault', 'get', item, '--computer', '--user', owner],
+        { encoding: 'utf8', timeout: 5000 },
+      )
+
+      return stdout.trim()
+    } catch (error) {
+      // The backend's 404 (`vault-computer.ts`) or a computer with no vault key, which the CLI
+      // prints and exits 1 on, as opposed to a timeout or a crash.
+      const stderr = (error as { stderr?: string }).stderr ?? ''
+
+      if (stderr.includes('not shared with this computer') || stderr.includes('no vault key'))
+        throw new VaultItemGone()
+      throw error
+    }
+  },
 })

@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -82,9 +83,6 @@ import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.PlaylistAdd
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -180,6 +178,12 @@ fun ChatComposer(
     onSend: (ComposerSubmission) -> Boolean,
     canSubmit: Boolean = true,
     sendQueues: Boolean = false,
+    /** A native runtime's turn is running. iOS folds this into `isStreaming`; here that stays the transport's stream. */
+    runtimeTurnActive: Boolean = false,
+    /** The running turn takes a message as it is, as iOS `sendsDuringTurn`: a native runtime that isn't queueing. */
+    sendsDuringTurn: Boolean = false,
+    /** The running turn takes messages mid-flight, as iOS `canSteer`. */
+    canSteer: Boolean = false,
     recalledFiles: List<ComposerAttachment> = emptyList(),
     onRecalledFilesRestored: () -> Unit = {},
     draft: ai.nuphos.android.session.ComposerDrafts.Lease? = null,
@@ -232,7 +236,9 @@ fun ChatComposer(
     // Reading the projection revision makes restored/committed text observable without any disk access.
     @Suppress("UNUSED_VARIABLE") val observedShareRevision = shareRevision
     val effectiveDraftingEnabled = draftingEnabled && shareReady && (draft == null || incomingShares.isBound(draft.key.accountId))
-    val offersQueue = effectiveDraftingEnabled && (isStreaming || sendQueues)
+    // A turn is ahead of what is typed: one is running, or the send would wait in the queue.
+    val turnAhead = effectiveDraftingEnabled && (isStreaming || runtimeTurnActive || sendQueues)
+    val prompt = ComposerPrompt.current(turnAhead, sendsDuringTurn)
     var savingSend by remember { mutableStateOf(false) }
     val latestSendAllowed by rememberUpdatedState(effectiveDraftingEnabled && canSubmit)
     val latestDraftingEnabled by rememberUpdatedState(effectiveDraftingEnabled)
@@ -648,7 +654,10 @@ fun ChatComposer(
         it.isNotBlank() && it.length <= ai.nuphos.android.data.IncomingShareIntents.MAX_TEXT && canFillPrompt()
     }
     val suggestedNextLabel = stringResource(R.string.composer_suggested_next)
-    val fieldLabel = if (offersQueue) stringResource(R.string.composer_queue_a_message) else placeholder ?: stringResource(R.string.composer_ask_nuphos)
+    // What the corner does with a draft; Stop keeps its own button beside it, as on iOS.
+    val sendAction = ComposerAction.current(isStreaming = turnAhead, hasPayload = hasPayload,
+        canSteer = canSteer && canSubmit, sendsDuringTurn = sendsDuringTurn, canStop = false)
+    val fieldLabel = if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.label) else stringResource(prompt.label)
     Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (suggestion != null) {
@@ -703,7 +712,8 @@ fun ChatComposer(
                             // Recheck the current draft; never insert a result from a replaced query.
                             if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
                                 val name = "@" + row.displayTitle
-                                mentionLinks[name] = SessionMention.link(mentions.teamId, row.sessionId)
+                                val link = SessionMention.pickedLink(mentions, row.sessionId)
+                                if (link == null) mentionLinks.remove(name) else mentionLinks[name] = link
                                 updateText(SessionMention.insert(text, name))
                             }
                         }) { AgentAvatar(row.sessionId, row.agentRuntime, 20.dp) }
@@ -826,7 +836,7 @@ fun ChatComposer(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (text.isEmpty()) {
                                 Text(
-                                    if (offersQueue) stringResource(R.string.queue_message) else placeholder ?: stringResource(R.string.ask_nuphos),
+                                    if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.hint) else stringResource(prompt.hint),
                                     style = IosText.body,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -840,7 +850,7 @@ fun ChatComposer(
                 if (!expanded) {
                     VoiceMic(enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     TrailingButton(isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                        onStop = onStop, onSend = ::send, sendQueues = sendQueues && effectiveDraftingEnabled, offersQueue = offersQueue)
+                        onStop = onStop, onSend = ::send, action = sendAction)
                 }
             }
 
@@ -909,8 +919,7 @@ fun ChatComposer(
                         hasPayload = hasPayload && canSubmit && !picking && !voice.active,
                         onStop = if (hasPayload) null else onStop,
                         onSend = ::send,
-                        sendQueues = sendQueues && effectiveDraftingEnabled,
-                        offersQueue = offersQueue,
+                        action = sendAction,
                     )
             }
         }
@@ -1033,8 +1042,7 @@ private fun TrailingButton(
     hasPayload: Boolean,
     onStop: (() -> Unit)?,
     onSend: () -> Unit,
-    sendQueues: Boolean = false,
-    offersQueue: Boolean = false,
+    action: ComposerAction = ComposerAction.Send,
     secondary: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -1056,10 +1064,9 @@ private fun TrailingButton(
             disabledContainerColor = container, disabledContentColor = content,
         ),
     ) {
-        if (stop) Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), modifier = Modifier.size(16.dp))
-        else Icon(if (sendQueues) Icons.Outlined.PlaylistAdd else Icons.Rounded.ArrowUpward,
-            contentDescription = if (offersQueue) stringResource(R.string.composer_queue_message) else stringResource(R.string.send),
-            modifier = Modifier.size(18.dp))
+        // iOS draws every action with a 16pt Lucide glyph (`LucideIcon`, ChatComposerBar.swift:584, 602).
+        val shown = if (stop) ComposerAction.Stop else action
+        Icon(painterResource(shown.icon), contentDescription = stringResource(shown.label), modifier = Modifier.size(16.dp))
     }
 }
 

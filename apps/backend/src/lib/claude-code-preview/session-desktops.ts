@@ -113,6 +113,21 @@ export async function boxDesktops(
     .sort((a, b) => a.display - b.display)
 }
 
+type MemoryProtectionSetting = { enabled: boolean; stopDocker: boolean }
+
+function computerSwitches(
+  status: LocalRuntimeStatus | undefined,
+  recorded: { autoInstall?: boolean; memoryProtection?: MemoryProtectionSetting },
+) {
+  const autoInstall = status?.autoInstall ?? recorded.autoInstall
+  const memoryProtection = status?.memoryProtection ?? recorded.memoryProtection
+
+  return {
+    ...(typeof autoInstall === 'boolean' ? { autoInstall } : {}),
+    ...(memoryProtection ? { memoryProtection } : {}),
+  }
+}
+
 /**
  * What the device list tells the person whose computer it is: the runtime id it opens its
  * desktop by (runtime-desktop.ts), when its host opens one on request, and the Nuphos Desktop
@@ -126,9 +141,11 @@ export async function ownComputer(
     userId,
     deviceId,
     autoInstall: recorded,
+    memoryProtection: recordedMemoryProtection,
     managesBox,
   }: LocalRuntimeRef & {
     autoInstall?: boolean
+    memoryProtection?: MemoryProtectionSetting
     /** The viewer manages this Box, so its desktop opens for them too (runtime-desktop.ts). */
     managesBox?: boolean
   },
@@ -139,15 +156,17 @@ export async function ownComputer(
   app?: NonNullable<LocalRuntimeStatus['app']>
   outdated?: OutdatedHost
   autoInstall?: boolean
+  memoryProtection?: MemoryProtectionSetting
 }> {
   const present = await presence.get(userId, deviceId)
   const old = hostOutdated(present)
-  // Everyone sees whether it updates itself when idle; whoever manages it may change that.
-  // Offline, its card shows the switch as it last reported it, and cannot change it.
-  const autoInstall = present?.status?.autoInstall ?? recorded
+  // Offline, the card shows each switch as it was last reported and cannot change it.
   const outdated = {
     ...(old ? { outdated: old } : {}),
-    ...(typeof autoInstall === 'boolean' ? { autoInstall } : {}),
+    ...computerSwitches(present?.status, {
+      autoInstall: recorded,
+      memoryProtection: recordedMemoryProtection,
+    }),
   }
 
   if (userId !== viewerId && !managesBox) return outdated

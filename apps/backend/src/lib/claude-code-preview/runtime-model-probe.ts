@@ -49,7 +49,6 @@ child.stdout.on('data', chunk => {
         sessionId = result.sessionId;
         models = (Array.isArray(option?.options) ? option.options : []).filter(o => typeof o?.value === 'string' && o.value.length > 0 && o.value.length <= 500 && typeof o.name === 'string' && o.name.length > 0 && o.name.length <= 200)
           .map(o => ({ id: o.value, name: o.name, ...(typeof o.description === 'string' ? { description: o.description.slice(0, 1000) } : {}) }));
-        if (models.length > 500) process.exit(1);
         if (requestedModel && option && requestedModel !== option.currentValue) {
           if (!models.some(o => o.id === requestedModel)) process.exit(1);
           send(3, 'session/set_config_option', { sessionId, configId: option.id, value: requestedModel });

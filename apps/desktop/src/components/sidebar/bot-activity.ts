@@ -1,4 +1,4 @@
-import { attentionInputRequests, botIsOnboarding } from '../../lib/agentInputRequests.ts'
+import { botIsOnboarding, waitingInputRequests } from '../../lib/agentInputRequests.ts'
 import { chatRowIndicator, runtimeTurnActive } from '../../lib/runtimeExecution.ts'
 import { subAgentState } from '../../lib/subAgentState.ts'
 
@@ -19,7 +19,7 @@ export type Activity =
 export function activityOf(bot: Run | undefined, kids: Run[]): Activity {
   const runs = [...(bot ? [bot] : []), ...kids]
 
-  if (runs.some((run) => attentionInputRequests(run.conversation).length > 0))
+  if (runs.some((run) => waitingInputRequests(run.conversation).length > 0))
     return { kind: 'asking' }
   if (bot && runtimeTurnActive(bot.runtimeState)) return { kind: 'working', run: bot }
   const busy = kids.find((kid) => runtimeTurnActive(kid.runtimeState))

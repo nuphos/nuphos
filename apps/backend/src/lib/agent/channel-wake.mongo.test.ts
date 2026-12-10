@@ -1,0 +1,111 @@
+// The channel wake against a real MongoDB: a post with files at the head of a Bot's
+// unread page must not freeze its cursor (#6460). Runs when TEST_MONGODB_URI is set.
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
+
+import { closeDb, connectDb } from '@/lib/db'
+
+import { channelNoticeSender, withChannelPosts } from './channel-wake'
+import { channelNotice } from './db/channel-notes'
+import { readChannelMessages } from './db/channels'
+import { agentConversations, agentMessages } from './db/shared'
+
+const run = new ObjectId().toHexString()
+const channelId = `chan-${run}`
+const bot = `bot-${run}`
+const owner = `owner-${run}`
+const sender = { type: 'user', id: 'person', displayName: 'Person' }
+const upload = { type: 'transfer-upload', groupId: 'screenshot', status: 'ready', files: [] }
+
+let count = 0
+
+async function post(text: string, withFile = false) {
+  await agentMessages().insertOne({
+    sessionId: channelId,
+    userId: owner,
+    index: count,
+    messageId: `m${String(count)}`,
+    role: 'user',
+    parts: [{ type: 'text', text }, ...(withFile ? [upload] : [])],
+    metadata: { version: 1, sender, source: 'nuphos', sentAt: new Date().toISOString() },
+  } as never)
+  count++
+  await agentConversations().updateOne({ sessionId: channelId }, { $set: { messageCount: count } })
+}
+
+// One wake: the notice is built, its posts are shown, and the turn is handed over.
+async function wake() {
+  const channel = (await agentConversations().findOne({ sessionId: channelId }))!
+  const notice = {
+    source: 'agent.resource',
+    metadata: channelNoticeSender('team', channel, 'chan'),
+    renderedText: channelNotice(channel),
+  }
+  const { messages, markRead } = await withChannelPosts(bot, owner, [notice])
+
+  await markRead()
+
+  return messages[0]?.renderedText ?? ''
+}
+
+describe.skipIf(!process.env.TEST_MONGODB_URI)(
+  'a channel wake with a file at the head of the page',
+  () => {
+    beforeAll(async () => {
+      await connectDb()
+      await agentConversations().insertMany(
+        [channelId, bot].map((sessionId) => ({
+          sessionId,
+          userId: owner,
+          teamId: 'team',
+          title: sessionId,
+          firstMessage: '',
+          messageCount: 0,
+          createdAt: new Date(),
+          lastActiveAt: new Date(),
+          ...(sessionId === channelId
+            ? { kind: 'channel', agentSessionIds: [bot], agentReadIndex: { [bot]: -1 } }
+            : {}),
+        })) as never,
+      )
+    })
+
+    afterAll(async () => {
+      await agentMessages().deleteMany({ sessionId: channelId })
+      await agentConversations().deleteMany({ sessionId: { $in: [channelId, bot] } })
+      await closeDb()
+    })
+
+    test('every wake shows only what is new, and the Bot reaches the newest post', async () => {
+      await post('older')
+      expect(await wake()).toContain('older')
+      // The screenshot is the oldest unread post, as in #6460.
+      await post('screenshot', true)
+      await post('first after')
+
+      for (let round = 0; round < 3; round++) {
+        const shown = await wake()
+
+        expect(shown).toContain(round === 0 ? 'screenshot' : `new ${String(round)}`)
+        await post(`new ${String(round + 1)}`)
+      }
+      // More than a page was posted behind the screenshot while the Bot was away.
+      await post('screenshot again', true)
+      for (let i = 0; i < 60; i++) await post(`burst ${String(i)}`)
+      const seen: string[] = []
+
+      for (let round = 0; round < 3 && !seen.includes('burst 59'); round++)
+        seen.push(...((await wake()).match(/burst \d+/g) ?? []))
+      expect(seen).toContain('burst 59')
+      expect(new Set(seen).size).toBe(seen.length)
+      // Nothing is left unread, and the files of a shown post are still reachable.
+      const channel = (await agentConversations().findOne({ sessionId: channelId }))!
+
+      expect(channel.agentReadIndex?.[bot]).toBe(count - 1)
+      expect(await wake()).toBe('')
+      expect(
+        (await readChannelMessages(channel, bot, owner, false, { before: 2, limit: 1 })).messages,
+      ).toMatchObject([{ uploads: ['screenshot'] }])
+    })
+  },
+)

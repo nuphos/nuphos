@@ -543,6 +543,62 @@ test('channel_invite adds teammates and public Bots to a chat the agent is in', 
   ).toMatchObject({ isError: true })
 })
 
+// The running turns steered, as `steerMembershipNotice` reaches them.
+async function steered(act: () => unknown) {
+  const steers: { sessionId: string; text: string }[] = []
+  const steer = spyOn(executionState, 'steerConversationRuntime').mockImplementation(
+    async (conversation, { text }) => {
+      steers.push({ sessionId: conversation.sessionId, text })
+
+      return text
+    },
+  )
+
+  try {
+    return { result: await act(), steers }
+  } finally {
+    steer.mockRestore()
+  }
+}
+
+test('channel_invite tells a running Bot it joined, and no one already there', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const { steers } = await steered(() =>
+    tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL,
+      agents: ['alice-public', 'agent-b'],
+    }),
+  )
+
+  expect(steers).toEqual([
+    {
+      sessionId: 'alice-public',
+      text: `You were added to a Nuphos channel (channelId ${CHANNEL}). channel_post now reaches the people there.`,
+    },
+  ])
+})
+
+test('channel_create tells the running Bots it brings in, not the agent opening it', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const { result, steers } = await steered(() =>
+    tools('agent-a').channel_create?.({
+      label: 'x',
+      name: 'Agent A and Alice’s Bot',
+      agents: ['alice-public'],
+    }),
+  )
+  const { channelId } = content(result) as { channelId: string }
+
+  // agent-a learns of the chat from the tool's answer.
+  expect(steers).toEqual([
+    {
+      sessionId: 'alice-public',
+      text: `You were added to a Nuphos channel (channelId ${channelId}). channel_post now reaches the people there.`,
+    },
+  ])
+})
+
 test('answering a teammate’s chat, an agent names no private Bot and brings no one in (#5683)', async () => {
   await agentConversations().updateOne({ sessionId: 'agent-b' }, { $set: { public: true } })
   await seed(ALICE_DM, {
@@ -622,4 +678,45 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   expect((await agentConversations().findOne({ sessionId: ALICE_DM }))?.agentSessionIds).toEqual([
     'agent-a',
   ])
+})
+
+test('a read leaves nothing to read again, but history re-reads earlier posts without moving the place', async () => {
+  const chat = '00000000-0000-4000-8000-000000000010'
+
+  await seed(chat, { kind: 'channel', agentSessionIds: ['agent-a'], messageCount: 6 })
+  for (const [index, text] of ['one', 'two', 'three', 'four', 'five', 'six'].entries())
+    await agentMessages().insertOne({
+      sessionId: chat,
+      userId: 'owner',
+      index,
+      messageId: `h${String(index)}`,
+      role: 'user',
+      parts: [{ type: 'text', text }],
+      metadata: {
+        version: 1,
+        sender: { type: 'user', id: 'mei', displayName: 'Mei' },
+        source: 'nuphos',
+        sentAt: new Date().toISOString(),
+      },
+    } as never)
+  const read = (extra: object = {}) =>
+    tools('agent-a').channel_read?.({ label: 'x', channelId: chat, ...extra }) as Promise<{
+      structuredContent: { messages: { index: number }[]; more: boolean }
+    }>
+  const indexes = async (extra?: object) => {
+    const result = await read(extra)
+
+    expect(result).not.toHaveProperty('isError')
+
+    return result.structuredContent.messages.map((m) => m.index)
+  }
+
+  expect(await indexes()).toEqual([0, 1, 2, 3, 4, 5])
+  expect(await indexes()).toEqual([])
+  // The latest N, then a page further back; reading history leaves the place where it was.
+  expect(await indexes({ limit: 2 })).toEqual([4, 5])
+  expect(await indexes({ before: 4, limit: 2 })).toEqual([2, 3])
+  expect((await read({ before: 2, limit: 1 })).structuredContent.more).toBe(true)
+  expect((await read({ before: 1, limit: 1 })).structuredContent.more).toBe(false)
+  expect(await indexes()).toEqual([])
 })

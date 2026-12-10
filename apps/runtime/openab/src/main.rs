@@ -1210,6 +1210,11 @@ async fn main() -> anyhow::Result<()> {
                     let pool = suspend_pool.clone();
                     tokio::spawn(async move { pool.cleanup_idle(0).await });
                 }));
+                let reclaim_pool = pool.clone();
+                gw_state_inner.acp_reclaim_idle = Some(Arc::new(move |min_idle_secs: u64| {
+                    let pool = reclaim_pool.clone();
+                    Box::pin(async move { pool.reclaim_idle_session(min_idle_secs).await })
+                }));
                 let steer_pool = pool.clone();
                 gw_state_inner.acp_session_steer = Some(Arc::new(
                     move |channel: String, prompt: serde_json::Value| {

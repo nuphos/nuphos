@@ -9,12 +9,14 @@ enum LocalAgentTests {
         groupsOwnComputersApartFromCloud()
         listsAnOfflineComputerLastAsOneRow()
         describesAComputersAgent()
+        saysWhereToSignInBeyondTheComputer()
         detectsALocalAgentWhileItsComputerIsOffline()
         asksWhoeverCanSignIn()
         defaultsToAUsableCloudAgent()
         namesCloudOnlyProviders()
         modelSettingsRemainAvailable()
         measuresWhatIsLeft()
+        marksAWindowUsedUpOnlyAtTheLimit()
         saysWhenUsageResets()
         print("Local agents passed")
     }
@@ -99,6 +101,12 @@ enum LocalAgentTests {
         #expect(left == [100, 100, 62, 0, 0])
     }
 
+    // The same threshold as Desktop: 99.5% used floors to 0% left but is not used up yet.
+    private static func marksAWindowUsedUpOnlyAtTheLimit() {
+        let used = [0, 99, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
+        #expect(used == [false, false, false, false, true, true])
+    }
+
     private static func saysWhenUsageResets() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func reset(_ minutes: Double) -> String? { RuntimeQuota.resetsIn(now.addingTimeInterval(minutes * 60), now: now) }
@@ -147,9 +155,19 @@ enum LocalAgentTests {
     }
 
     private static func describesAComputersAgent() {
-        #expect(macbook.subtitle == "Claude Code" && cloud.subtitle == nil)
         #expect(!signedOut.isSelectable)
-        #expect(signedOut.subtitle == "Codex · Signed out · sign in to Codex on that computer")
+    }
+
+    /// Those who manage a computer sign its runtime in from the Runtimes page in this app too (#5854).
+    private static func saysWhereToSignInBeyondTheComputer() {
+        let texts = [AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription ?? "",
+                     AgentSignInInstructions(runtime: signedOut).steps,
+                     AgentSignInInstructions(runtime: signedOut, teammate: true).steps,
+                     AgentSignInInstructions(runtime: cloud).steps]
+        for text in texts {
+            #expect(text.contains("Runtimes page"), "\(text)")
+            #expect(!text.contains("on the computer") && !text.contains("on their computer") && !text.contains("open Nuphos"), "\(text)")
+        }
     }
 
     private static func defaultsToAUsableCloudAgent() {

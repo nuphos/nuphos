@@ -178,7 +178,7 @@ class NewRuntimeFixtureDeviceTest {
         compose.waitForIdle()
         shot("new-runtime-sign-in.png")
         compose.runOnIdle { assertEquals(1, creates) }
-        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.agent_close)).performClick()
+        compose.onNodeWithContentDescription(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.agent_close_runtime_picker)).performClick()
         compose.waitUntil { finished }
         compose.runOnIdle { assertEquals(1, deletes) }
     }

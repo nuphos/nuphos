@@ -20,6 +20,8 @@ import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.model.Plan
+import ai.nuphos.android.model.ReactionDrafts
+import ai.nuphos.android.model.Reactor
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.R
 import kotlinx.coroutines.CancellationException
@@ -119,24 +121,21 @@ class ChatSession(
     val canReadAttachments get() = hasAiAccess
     var downloads by mutableStateOf<List<ai.nuphos.android.data.TransferDownloadGroup>>(emptyList())
         private set
-    var downloadsError by mutableStateOf<String?>(null)
-        private set
     var timelineEvents by mutableStateOf<List<AgentConversationDetail.TimelineEvent>>(emptyList())
         private set
     /** What each answered question still waits for, by request id, already phrased by the backend. */
     var waitingAnswers by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    val canReadDownloads get() = hasAiAccess && loaded && loadError == null && isOwner
+    val canReadDownloads get() = hasAiAccess && loaded && loadError == null
     suspend fun refreshDownloads() {
-        if (!canReadDownloads) { downloads = emptyList(); downloadsError = null; return }
+        if (!canReadDownloads) { downloads = emptyList(); return }
         val generation = detailLoadGeneration
         try {
             val result = ai.nuphos.android.data.TransferDownloads.list(token, teamId, sessionId)
-            if (canReadDownloads && generation == detailLoadGeneration) { downloads = result; downloadsError = null }
+            if (canReadDownloads && generation == detailLoadGeneration) downloads = result
         } catch (error: CancellationException) { throw error }
-        catch (_: Exception) {
-            if (canReadDownloads && generation == detailLoadGeneration) downloadsError = Words(R.string.convtext_downloads_refresh_failed)
-        }
+        // A failed read keeps the last list, as iOS does. The next pull or poll reads again.
+        catch (_: Exception) {}
     }
 
     suspend fun transferGroup(groupId: String): ai.nuphos.android.data.TransferDownloadGroup {
@@ -558,8 +557,7 @@ class ChatSession(
         return reply.parts.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }
     }
     /** A chat posts through its own route; this session never sends to `/agent/chat` for it. */
-    var isChannel by mutableStateOf(false)
-        private set
+    private var isChannel by mutableStateOf(false)
     var isBot by mutableStateOf(false)
         private set
     /** The conversation is known to exist from its list row, though its own read has not landed. */
@@ -716,6 +714,10 @@ class ChatSession(
         return rejected
     }
 
+    /** Whether a queued message can still be taken back: the first one may already be on its way into the turn. */
+    fun canTakeQueued(index: Int) = permissions.writable && index in queued.indices &&
+        !(index == 0 && (steeringPending || steeringUnconfirmed))
+
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
         if (index in queued.indices) queued = queued.toMutableList().also { it.removeAt(index) }
@@ -822,6 +824,21 @@ class ChatSession(
 
     fun requestPlanChanges(reason: String) {
         send(Words(R.string.convtext_plan_changes_requested, reason))
+    }
+
+    /** Whoever may send here may react to any message, as on Desktop; a read-only viewer only sees reactions. */
+    val canReact get() = permissions.writable
+
+    /** The viewer's reactions not yet in the server's copy of the transcript. */
+    val reactionDrafts = ReactionDrafts()
+
+    /** Adds or removes [viewer]'s [emoji] on a message; false when it could not be saved and was taken back. */
+    suspend fun react(messageId: String, emoji: String, viewer: Reactor, add: Boolean): Boolean {
+        if (!canReact) return false
+        val server = messages.firstOrNull { it.id == messageId }?.reactions ?: return false
+        return reactionDrafts.set(messageId, server, emoji, viewer, add) {
+            AgentChatApi.setReaction(token, teamId, sessionId, messageId, emoji, add)
+        }
     }
 
     suspend fun rate(messageId: String, rating: String?) {
@@ -1051,7 +1068,7 @@ class ChatSession(
         timelineEvents = detail.timelineEvents
         waitingAnswers = detail.waitingAnswers.associate { it.requestId to it.note }
         isOwner = detail.isOwner ?: false
-        if (!isOwner) { downloads = emptyList(); downloadsError = null }
+        if (!isOwner) downloads = emptyList()
         manages = detail.canManage ?: isOwner
         archives = detail.canArchive ?: manages
         hasActiveRun = detail.activeRun != null
@@ -1215,6 +1232,16 @@ class ChatSession(
         reconcileSteeringReceipts()
     }
 
+    /**
+     * A reaction changes no message but `transcriptUpdatedAt`, so a read that brings nothing newer
+     * still brings who reacted with what; the messages themselves stay as they are here.
+     */
+    private fun adoptReactions(server: List<ChatMessage>) {
+        val byId = server.associate { it.id to it.reactions }
+        if (messages.none { m -> byId[m.id]?.let { it != m.reactions } == true }) return
+        messages = messages.map { m -> byId[m.id]?.takeIf { it != m.reactions }?.let { m.copy(reactions = it) } ?: m }
+    }
+
     private fun reconcileAdmission(detail: AgentConversationDetail) {
         if (!runtimeRecoveryRequired) return
         val userId = pendingUserMessage?.id ?: return
@@ -1244,6 +1271,7 @@ class ChatSession(
         if (isStreaming) { recallRows = emptySet(); readTranscript = null; return }
         val serverTotal = (detail.messagesFirstIndex ?: 0) + detail.messages.size
         if (isNative || serverTotal >= baseIndex + messages.size) { adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0); keep(detail) }
+        else adoptReactions(detail.messages)
         recordReadTranscript(detail)
         lastSyncedSignature = signature()
     }
@@ -1280,6 +1308,7 @@ class ChatSession(
                     startTurn(follow)
                     continue
                 }
+                if (!isStreaming) adoptReactions(detail.messages)
                 if (!isStreaming && (isNative || (detail.messagesFirstIndex ?: 0) + detail.messages.size > baseIndex + messages.size)) {
                     adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
                     recordReadTranscript(detail)
@@ -1769,7 +1798,6 @@ class ChatSession(
         currentLocalSender = { null }
         deactivateQueue()
         downloads = emptyList()
-        downloadsError = null
         timelineEvents = emptyList()
         waitingAnswers = emptyMap()
         modelScopeActive = false

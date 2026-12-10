@@ -79,3 +79,56 @@ test("a Bot's Task asking for its computer is named once above the card", async 
   assert.equal(sources.length, 1)
   await act(() => root.unmount())
 })
+
+test("a question snoozed out of the Inbox is unsnoozed from its card in the Bot's chat", async () => {
+  const dom = setUpDom()
+  const unsnoozed: unknown[][] = []
+  const answers: unknown[] = []
+
+  Object.assign(dom, {
+    api: {
+      agentSnoozeDecision: (...args: unknown[]) => {
+        unsnoozed.push(args)
+
+        return Promise.resolve({ ok: true, snoozedUntil: null })
+      },
+    },
+  })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(BotChatQuestion, {
+        request: {
+          sessionId: 'bot-1',
+          title: 'Release Bot',
+          inputRequest: {
+            id: 'call-2',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            askedAt: '2026-11-30T09:00:00Z',
+            status: 'open',
+            snoozedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+          },
+        },
+        teamId: 'team',
+        dismissible: true,
+        onAnswer: (answer) => void answers.push(answer),
+      }),
+    ),
+  )
+  const unsnooze = [...container.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Unsnooze',
+  )
+
+  assert.match(container.textContent ?? '', /Snoozed until /)
+  await act(async () => unsnooze?.click())
+  assert.deepEqual(unsnoozed, [['bot-1', 'call-2', 'team', null]])
+  assert.deepEqual(answers, [])
+  await act(() => root.unmount())
+})

@@ -81,7 +81,7 @@ nuphos agents NAME --login                   # sign an existing runtime in
 nuphos bots                                  # list your Bots in the team
 nuphos bots NAME --create [--avatar A]       # create a Bot; it runs with Full Access
 nuphos bots NAME --create --agent RUNTIME    # ... on a chosen runtime
-nuphos bots NAME --token                     # a token a script reads and posts with as NAME, in its channels only
+nuphos bots NAME --token                     # a token that is NAME in its channels and its Tasks over MCP, until NAME is archived
 nuphos model                                 # list the runtime's models
 nuphos model [VALUE] [--effort E] --session ID
 nuphos stop --session ID
@@ -243,22 +243,22 @@ and where the token is. `NUPHOS_API_URL` and `NUPHOS_TEAM` override the endpoint
 
 In the composer:
 
-| Key                    | Action                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `enter`                | send                                                                                                    |
-| `alt+enter` / `ctrl+j` | new line                                                                                                |
-| `esc`                  | stop the reply, or back to the latest                                                                   |
-| `↑` / `↓`, mouse wheel | scroll the conversation                                                                                 |
-| `pgup` / `pgdn`        | scroll a page                                                                                           |
-| `ctrl+\`               | agents: switch to another agent                                                                         |
-| `y` / `n`              | answer a command waiting for approval                                                                   |
-| `/model`               | model and reasoning effort                                                                              |
-| `/full-access`         | switch Full Access: allow the agent's actions without asking; new agents start in the last pick         |
-| `/agents`              | the runtimes this team runs on: choose one, add a Nuphos-managed or self-hosted one, `l` to sign one in |
-| `/team`                | switch team                                                                                             |
-| `/new`, `/resume`      | start or continue an agent                                                                              |
-| `/archive`             | archive this agent, start a new one                                                                     |
-| `/logout`, `/quit`     | sign out, exit                                                                                          |
+| Key                    | Action                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `enter`                | send                                                                                            |
+| `alt+enter` / `ctrl+j` | new line                                                                                        |
+| `esc`                  | stop the reply, or back to the latest                                                           |
+| `↑` / `↓`, mouse wheel | scroll the conversation                                                                         |
+| `pgup` / `pgdn`        | scroll a page                                                                                   |
+| `ctrl+\`               | agents: switch to another agent                                                                 |
+| `y` / `n`              | answer a command waiting for approval                                                           |
+| `/model`               | model and reasoning effort                                                                      |
+| `/full-access`         | switch Full Access: allow the agent's actions without asking; new agents start in the last pick |
+| `/agents`              | the runtimes this team runs on: choose one, `l` to sign one in                                  |
+| `/team`                | switch team                                                                                     |
+| `/new`, `/resume`      | start or continue an agent                                                                      |
+| `/archive`             | archive this agent, start a new one                                                             |
+| `/logout`, `/quit`     | sign out, exit                                                                                  |
 
 The wheel scrolls through the terminal's alternate scroll mode, so the mouse is
 left alone and selecting text to copy works as usual. Scrolled up, the view
@@ -329,3 +329,22 @@ release, read the session, install a second signed release at the same path with
 Keychain authorization. This requires two signed releases and a macOS login session;
 a Linux CI run cannot establish that behavior. Raw binaries cannot carry a stapled
 notarization ticket; macOS retrieves the ticket online.
+
+### Automatic memory protection
+
+Every computer running local runtimes monitors host memory every five seconds by default
+(toggleable in **Computer settings** under **Protect against low memory**):
+
+- **Above 80% host memory**: suspends idle, resumable runtime workers (idle at least 60 seconds)
+  across all providers until memory drops or no measurable memory is freed. Active turns,
+  permission waits, relays, and running tools remain untouched; suspended conversations resume
+  on the next message. The regular one-hour idle timeout still applies.
+- **Above 90% host memory**: if memory stays above 90%, stops non-core child and orphaned
+  processes spawned by runtimes largest RSS first (verifying PID identity before `SIGTERM` and
+  `SIGKILL`, and keeping `openab`, agent cores, adapters, and MCP servers online). If the
+  separate **Also stop all Docker containers above 90%** switch is enabled (on by default on
+  Nuphos Boxes, off by default on personal computers) and memory stays above 90%, runs
+  `docker stop --time 5` on every running Docker container on the computer.
+- **Above 95% host memory**: if memory still stays above 95%, sends `SIGTERM` (then `SIGKILL`
+  after a 5-second grace) to all `openab` runtimes so they save session state and restart clean
+  with exponential backoff.

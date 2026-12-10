@@ -16,6 +16,7 @@
     <string name="chat_task_actions">Actions de la tâche</string>
     <string name="chat_share">Partager</string>
     <string name="chat_menu_desktop">Desktop</string>
+    <string name="chat_menu_work_tools">Outils de travail</string>
     <string name="chat_menu_unwatch">Ne plus suivre</string>
     <string name="chat_menu_watch">Surveiller</string>
     <string name="chat_menu_rename">Renommer</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">Renommer la tâche</string>
     <string name="chat_rename_title_label">Titre</string>
     <string name="chat_save">Enregistrer</string>
-    <string name="chat_restore_task_title">Restaurer la tâche ?</string>
-    <string name="chat_archive_task_title">Archiver la tâche ?</string>
-    <string name="chat_restore_task_body">Cette tâche sera déplacée vers Actif.</string>
-    <string name="chat_archive_task_body">Elle quitte la liste Tâches. Rouvrez-la pour la restaurer.</string>
-    <string name="chat_action_failed_title">Échec de l’action</string>
+    <string name="chat_update_task_failed">Impossible de mettre à jour la tâche</string>
     <string name="chat_ok">OK</string>
     <string name="chat_triggers_load_failed">Impossible de charger les déclencheurs</string>
     <string name="chat_triggers_update_failed">Impossible de mettre à jour le déclencheur</string>
@@ -81,19 +78,13 @@
     <string name="chat_video_ready">Prête à être lue</string>
     <string name="chat_video_loading">Chargement de la vidéo</string>
     <string name="chat_video_load_failed">Impossible de charger la vidéo. Réessayez.</string>
-    <string name="chat_resources_loading">Chargement des ressources associées</string>
-    <string name="chat_resources_unavailable">Ressources associées indisponibles</string>
     <string name="chat_retry">Réessayer</string>
-    <string name="chat_resources_refresh">Actualiser les ressources associées</string>
-    <string name="chat_resource_open_failed">Impossible d’ouvrir ce lien.</string>
-    <string name="chat_resource_description_link_unavailable">%1$s, %2$s, %3$s, lien indisponible</string>
-    <string name="chat_resource_link_unavailable">Lien indisponible</string>
-    <string name="chat_resources_hide_finished">%1$s, masquer les liens terminés</string>
-    <string name="chat_resources_show_finished">%1$s, afficher les liens terminés</string>
     <string name="chat_share_clip_label">Lien de la tâche</string>
     <string name="chat_share_task">Partager la tâche</string>
     <string name="chat_share_copied">Copié</string>
     <string name="chat_share_copy_link">Copier le lien</string>
+    <string name="chat_menu_copy_task_id">Copier l’ID de la tâche</string>
+    <string name="chat_menu_copy_bot_id">Copier l’ID du Bot</string>
     <string name="chat_share_link">Partager le lien</string>
     <string name="chat_share_retry">Réessayer le partage</string>
     <string name="chat_share_general_access">Accès général</string>
@@ -123,8 +114,6 @@
     <string name="chat_show_task_triggers">Afficher les déclencheurs de la tâche</string>
     <string name="chat_runtime_description">Runtime : %1$s</string>
     <string name="chat_back">Retour</string>
-    <string name="chat_archived_task">Tâche archivée</string>
-    <string name="chat_retry_files">Réessayer les fichiers</string>
     <string name="chat_delivery_check_needed">La remise du message doit être vérifiée avant un nouvel envoi.</string>
     <string name="chat_check_delivery">Vérifier la remise</string>
     <string name="chat_steering_rejected">La réorientation a été refusée. Votre texte non envoyé est conservé.</string>
@@ -144,7 +133,6 @@
     <string name="chat_upload_cancel">Annuler l’envoi</string>
     <string name="chat_upload_retry">Réessayer le message avec pièces jointes</string>
     <string name="chat_upload_remove">Retirer le message avec pièces jointes</string>
-    <string name="chat_read_only_task">Tâche en lecture seule</string>
     <string name="chat_computers_and_runtimes">Ordinateurs et runtimes</string>
     <string name="chat_agent_fallback_title">Tâche</string>
     <string name="chat_memory_updated">Mémoire mise à jour</string>
@@ -167,6 +155,7 @@
     <string name="chat_tool_auto_rule">Autorisé automatiquement par la règle : %1$s</string>
     <string name="chat_tool_auto_judge">Autorisé automatiquement : %1$s</string>
     <string name="chat_tool_judged_safe">jugé sûr</string>
+    <string name="chat_load_failed_title">Impossible de charger cette tâche</string>
     <string name="chat_show_less">Afficher moins</string>
     <string name="chat_show_more">Afficher plus</string>
     <string name="chat_collapse">Réduire</string>
@@ -206,7 +195,9 @@
     <string name="chat_summary_close_question">Fermer la question</string>
     <string name="chat_summary_needs_input">En attente de votre réponse</string>
     <string name="chat_summary_no_questions">Aucune question en attente de votre réponse.</string>
-    <string name="chat_summary_background">Travail en arrière-plan</string>
+    <string name="chat_summary_background">Tâches en arrière-plan</string>
+    <string name="chat_summary_empty_title">Rien ici pour l’instant</string>
+    <string name="chat_summary_empty_body">Les questions, modifications, sous-tâches et fichiers de cette tâche apparaissent ici au fil du travail.</string>
     <string name="chat_summary_command">Commande</string>
     <string name="chat_summary_running">En cours</string>
     <string name="chat_summary_open">Résumé de la tâche</string>
@@ -218,8 +209,6 @@
     <string name="chat_summary_no_triggers">Demandez ici de planifier un travail récurrent.</string>
     <string name="chat_summary_idle">Inactif</string>
     <string name="chat_bot_details_title">Détails du Bot</string>
-    <string name="chat_bot_state_waiting">%1$d en attente de réponse</string>
-    <string name="chat_bot_state_running">%1$d en cours</string>
     <string name="chat_summary_idle_since">Inactif · %1$s</string>
     <string name="chat_bot_details_no_triggers">Demandez ici de planifier un travail récurrent.</string>
     <string name="chat_summary_paused">En pause</string>

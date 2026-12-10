@@ -1,6 +1,6 @@
 import { pendingToolApprovals } from '../../components/channels/toolApprovals.ts'
-import { attentionInputRequests } from '../../lib/agentInputRequests.ts'
 import { t } from '../../i18n/index.ts'
+import { attentionInputRequests, isSnoozed } from '../../lib/agentInputRequests.ts'
 import { nearestBot } from '../../lib/nearestBot.ts'
 
 import type { AgentConversation, AgentInputRequest } from '../../api/agent-types'
@@ -75,10 +75,6 @@ export function botAbove(
 
 /** Who a row is listed under: its Bot, else the conversation that asked. */
 export const inboxSource = (row: InboxQuestion): AgentConversation => row.bot ?? row.conversation
-
-/** Its owner set it aside until a time still to come. */
-export const isSnoozed = (request: AgentInputRequest, now: number) =>
-  Boolean(request.snoozedUntil && Date.parse(request.snoozedUntil) > now)
 
 /**
  * The Inbox's rows: every open question waiting on the viewer as its

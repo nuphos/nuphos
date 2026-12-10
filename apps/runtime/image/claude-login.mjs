@@ -226,7 +226,6 @@ export async function runClaudeLogin({
   const child = spawn(run.command, run.args, {
     env: longLived ? { ...env, TERM: 'xterm' } : env,
     stdio: ['pipe', 'pipe', 'ignore'],
-    detached: process.platform !== 'win32',
   })
   const lines = createInterface({ input })
   let output = ''
@@ -236,12 +235,7 @@ export async function runClaudeLogin({
 
   const stop = (reason) => {
     failure ??= new LoginError(reason)
-    if (!child.pid) return
-    try {
-      process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      /* Already gone. */
-    }
+    child.kill('SIGKILL')
   }
 
   child.stdin.on('error', () => stop('failed'))
@@ -262,14 +256,8 @@ export async function runClaudeLogin({
 
     // A terminal submits on carriage return.
     if (isAuthorizationCode(code)) child.stdin.write(`${code}${longLived ? '\r' : '\n'}`)
-    else if (!choice && (choice = loginChoice(code) ?? undefined)) {
-      // A key or a sign-out replaces the account sign-in that is waiting.
-      try {
-        process.kill(-child.pid, 'SIGKILL')
-      } catch {
-        /* Already gone. */
-      }
-    }
+    // A key or a sign-out replaces the account sign-in that is waiting.
+    else if (!choice && (choice = loginChoice(code) ?? undefined)) child.kill('SIGKILL')
   })
   // A gateway that cannot relay input hands this process /dev/null, which ends at once;
   // the code the user pastes could then never arrive.

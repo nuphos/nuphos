@@ -1,4 +1,4 @@
-import { chatName } from './db/archive'
+import { chatName, isBotChat } from './db/archive'
 import { listChannelAgents } from './db/channel-agents'
 import { conversationParticipantIds } from './db/participants'
 import { agentMessages } from './db/shared'
@@ -79,10 +79,10 @@ export async function channelMembers(
  */
 export async function channelFacesField(
   conversation: Parameters<typeof channelMembers>[0] &
-    Pick<AgentConversation, 'kind' | 'group'> & { title?: string },
+    Pick<AgentConversation, 'kind' | 'group' | 'groupPhoto'> & { title?: string },
   viewerId: string,
   people: Map<string, Person>,
-): Promise<{ faces?: ChannelFace[]; title?: string }> {
+): Promise<{ faces?: ChannelFace[]; title?: string; groupPhoto?: string }> {
   if (conversation.kind !== 'channel') return {}
   const members = await channelMembers(conversation, viewerId, people)
 
@@ -93,6 +93,11 @@ export async function channelFacesField(
 
   return {
     faces: faces.slice(0, FACES),
+    ...(!isBotChat(conversation) &&
+      conversation.groupPhoto &&
+      conversationParticipantIds(conversation).includes(viewerId) && {
+        groupPhoto: conversation.groupPhoto,
+      }),
     ...(chatName(conversation)
       ? {}
       : {
