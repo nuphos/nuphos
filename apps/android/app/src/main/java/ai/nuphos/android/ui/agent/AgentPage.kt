@@ -102,10 +102,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AgentPage(
     nav: NavHostController,
-    // Kept for source compatibility with HomeScreen; the Tasks list no longer renders a bottom New Task button.
-    @Suppress("UNUSED_PARAMETER") showComposer: Boolean = true,
     selectedSessionId: String? = null,
-    @Suppress("UNUSED_PARAMETER") newChatComposer: @Composable () -> Unit = { NewChatComposer(nav) },
 ) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
@@ -131,9 +128,6 @@ fun AgentPage(
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) rowInteractions.dismiss() }
     var archiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
     var renameTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
-    var botArchiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<String?>(null) }
-    botArchiveTarget?.let { ArchiveBotDialog(store, it) { botArchiveTarget = null } }
-    BotArchiveIssueDialog(store)
     if (archiveTarget == null && renameTarget == null) RowActionErrorDialog(store)
     archiveTarget?.takeIf { store.canArchive(it) }?.let { target ->
         val busy = store.rowActionSessionId != null
@@ -193,6 +187,26 @@ fun AgentPage(
 
     var foldedIds by rememberSaveable(account, team?.id) { mutableStateOf(store.foldedThreadIds(account, team?.id).toList()) }
     val showInitialLoading = store.phase == AgentStore.Phase.Loading || store.phase == AgentStore.Phase.Idle
+    // When page 1 contains only hidden Bots/Bot-dispatched threads (#6551), keep loading pages while
+    // `hasMore` is true so human Tasks on later pages are not hidden behind a false empty state.
+    var autoLoadAttemptedCount by remember(store, team?.id, revision) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(store.isRefreshing) {
+        if (store.isRefreshing) autoLoadAttemptedCount = null
+    }
+    val needsMoreForEmptyList =
+        store.phase == AgentStore.Phase.Loaded &&
+            listedConversations.isEmpty() &&
+            store.hasMore
+    val autoLoadingMore =
+        needsMoreForEmptyList &&
+            !store.isRefreshing &&
+            (store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
+    LaunchedEffect(store, team?.id, revision, needsMoreForEmptyList, store.isRefreshing, store.conversations.size) {
+        if (needsMoreForEmptyList && !store.isRefreshing && autoLoadAttemptedCount != store.conversations.size) {
+            autoLoadAttemptedCount = store.conversations.size
+            store.loadMore()
+        }
+    }
     val noProject = stringResource(R.string.agent_no_project)
     val tree = remember(listedConversations, foldedIds, account, noProject) {
         ConversationNesting.nest(
@@ -234,7 +248,7 @@ fun AgentPage(
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("chat-history-refresh"),
         ) {
             when {
-                showInitialLoading -> {
+                showInitialLoading || autoLoadingMore -> {
                     RefreshableHistoryState {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = LocalMuted.current)
@@ -282,6 +296,27 @@ fun AgentPage(
                             ) {
                                 Text(stringResource(R.string.try_again), style = IosText.callout, fontWeight = FontWeight.Medium)
                             }
+                        }
+                    }
+                }
+                // More pages remain after filtering out Bots/Bot-dispatched rows, and auto-loading stopped (e.g. error):
+                // offer a manual Load more action instead of showing a false empty state.
+                needsMoreForEmptyList -> {
+                    RefreshableHistoryState {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    autoLoadAttemptedCount = null
+                                    scope.launch { store.loadMore() }
+                                },
+                                modifier = Modifier.testTag("tasks-load-more-empty"),
+                            ) {
+                                Text(stringResource(R.string.agent_load_more_tasks))
+                            }
+                            if (showsArchived) ArchivedRow(openArchived, centered = true)
                         }
                     }
                 }
@@ -343,13 +378,11 @@ fun AgentPage(
                                     onUnlink = if (store.canUnlink(row.conversation)) ({ store.clearUnlinkError(); unlinkTarget = row.conversation }) else null,
                                     unlinking = store.unlinkingSessionId == row.conversation.sessionId,
                                     interactions = rowInteractions,
-                                    // A Bot goes with its chats, as on Desktop.
-                                    onArchive = if (store.canArchiveBot(row.conversation.sessionId)) ({ store.clearRowActionError(); botArchiveTarget = row.conversation.sessionId })
-                                        else if (store.canArchive(row.conversation)) ({ store.clearRowActionError(); archiveTarget = row.conversation }) else null,
+                                    onArchive = if (store.canArchive(row.conversation)) ({ store.clearRowActionError(); archiveTarget = row.conversation }) else null,
                                     onSetBot = if (store.canSetBot(row.conversation)) ({
                                         val target = row.conversation
                                         scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
-                                            val chat = store.setBot(target, !target.isBot) ?: return@launch
+                                            val chat = store.setBot(target, true) ?: return@launch
                                             nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
                                         }
                                     }) else null,

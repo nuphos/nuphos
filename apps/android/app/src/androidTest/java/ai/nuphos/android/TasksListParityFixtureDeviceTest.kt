@@ -87,12 +87,15 @@ class TasksListParityFixtureDeviceTest {
     private val originals = mutableMapOf<String, OkHttpClient>()
 
     @Volatile private var onlyBotThreads = false
+    @Volatile private var pagedBotFirstPage = false
+    @Volatile private var failPage2 = false
+    private val requestedCursors = java.util.Collections.synchronizedList(mutableListOf<String?>())
 
     @Suppress("UNCHECKED_CAST")
     private fun state(target: Any, name: String, delegated: Boolean = true) =
         target.javaClass.getDeclaredField(name + if (delegated) "\$delegate" else "").also { it.isAccessible = true }.get(target) as MutableState<Any?>
 
-    private fun conversationsJson(): String {
+    private fun conversationsResponse(cursor: String?): Pair<Int, String> {
         val now = Instant.now()
         val tWait = now.minus(18, ChronoUnit.MINUTES).toString()
         val tUnread = now.minus(45, ChronoUnit.MINUTES).toString()
@@ -105,7 +108,21 @@ class TasksListParityFixtureDeviceTest {
             """{"sessionId":"bot-child-1","teamId":"${team.id}","parentSessionId":"bot-trip","title":"Search Lisbon flights","isOwner":true,"agentRuntime":"claude-code","runtimeLabel":"Claude Code","lastActiveAt":"$tUnread","unread":true,"activitySeq":4,"readSeq":1}""",
             """{"sessionId":"bot-grandchild-1","teamId":"${team.id}","parentSessionId":"bot-child-1","title":"Compare hotel rates","isOwner":true,"agentRuntime":"codex","runtimeLabel":"Codex","lastActiveAt":"$tUnread","unread":true,"activitySeq":3,"readSeq":1}""",
         )
-        if (onlyBotThreads) return """{"conversations":[${botRows.joinToString(",")}],"hasMore":false}"""
+        if (pagedBotFirstPage) {
+            requestedCursors += cursor
+            if (cursor == null) {
+                return 200 to """{"conversations":[${botRows.joinToString(",")}],"hasMore":true,"nextCursor":"page-2"}"""
+            }
+            if (cursor == "page-2") {
+                if (failPage2) {
+                    return 500 to """{"error":"temporary page 2 failure"}"""
+                }
+                val page2Task = """{"sessionId":"task-page-2","teamId":"${team.id}","title":"Page 2 human task","isOwner":true,"agentRuntime":"claude-code","runtimeLabel":"Claude Code","lastActiveAt":"$tParent","unread":false,"activitySeq":2,"readSeq":2}"""
+                return 200 to """{"conversations":[$page2Task],"hasMore":false}"""
+            }
+            return 200 to """{"conversations":[],"hasMore":false}"""
+        }
+        if (onlyBotThreads) return 200 to """{"conversations":[${botRows.joinToString(",")}],"hasMore":false}"""
         val taskRows = listOf(
             """{"sessionId":"task-waiting","teamId":"${team.id}","title":"Ship mobile release 1.38","isOwner":true,"agentRuntime":"claude-code","runtimeLabel":"Claude Code","lastActiveAt":"$tWait","unread":false,"activitySeq":4,"readSeq":4,"inputRequests":[{"id":"q-ship","category":"approval","question":"Deploy to staging?","options":["Deploy","Hold"],"createdAt":"$tWait"}]}""",
             """{"sessionId":"task-unread","teamId":"${team.id}","title":"Audit push notification tokens","isOwner":true,"agentRuntime":"codex","runtimeLabel":"Codex","lastActiveAt":"$tUnread","unread":true,"activitySeq":5,"readSeq":2}""",
@@ -114,7 +131,7 @@ class TasksListParityFixtureDeviceTest {
             """{"sessionId":"task-child-2","teamId":"${team.id}","parentSessionId":"task-parent","title":"Sync localized empty state","isOwner":true,"agentRuntime":"claude-code","runtimeLabel":"Claude Code","lastActiveAt":"$tChild2","unread":false,"activitySeq":2,"readSeq":2}""",
             """{"sessionId":"task-paused","teamId":"${team.id}","title":"Benchmark cold start latency","isOwner":true,"agentRuntime":"claude-code","runtimeLabel":"Claude Code","lastActiveAt":"$tPaused","unread":false,"activitySeq":2,"readSeq":2,"runtimeState":{"schemaVersion":2,"state":"active","phase":"resume_disconnected","epoch":"e1","revision":2}}""",
         )
-        return """{"conversations":[${(taskRows + botRows).joinToString(",")}],"hasMore":false}"""
+        return 200 to """{"conversations":[${(taskRows + botRows).joinToString(",")}],"hasMore":false}"""
     }
 
     private val network = object : ExternalResource() {
@@ -137,26 +154,26 @@ class TasksListParityFixtureDeviceTest {
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
                 val path = request.url.encodedPath
-                val body = when {
+                val (code, body) = when {
                     path == "/teams/${team.id}/agent-runtimes" ->
-                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"managed"}]}"""
-                    path == "/teams/${team.id}/agent-runtimes/quota" -> """{"quotas":[]}"""
-                    path == "/agent/devices" -> """{"devices":[]}"""
-                    path == "/teams/${team.id}/favorites" -> """{"entries":[],"revision":0}"""
-                    path == "/agent/credential-options" -> "{}"
+                        200 to """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"managed"}]}"""
+                    path == "/teams/${team.id}/agent-runtimes/quota" -> 200 to """{"quotas":[]}"""
+                    path == "/agent/devices" -> 200 to """{"devices":[]}"""
+                    path == "/teams/${team.id}/favorites" -> 200 to """{"entries":[],"revision":0}"""
+                    path == "/agent/credential-options" -> 200 to "{}"
                     path == "/agent/conversations" && request.url.queryParameter("kind") == "channel" ->
-                        """{"conversations":[],"hasMore":false}"""
+                        200 to """{"conversations":[],"hasMore":false}"""
                     path == "/agent/conversations" && request.url.queryParameter("bots") == "true" ->
-                        """{"conversations":[{"sessionId":"bot-trip","teamId":"${team.id}","title":"Trip planner","isOwner":true,"avatar":"05","agentRuntime":"claude-code"}],"hasMore":false}"""
+                        200 to """{"conversations":[{"sessionId":"bot-trip","teamId":"${team.id}","title":"Trip planner","isOwner":true,"avatar":"05","agentRuntime":"claude-code"}],"hasMore":false}"""
                     path == "/agent/conversations" && request.url.queryParameter("pendingDecision") == "true" ->
-                        if (onlyBotThreads) """{"conversations":[],"hasMore":false}"""
-                        else """{"conversations":[{"sessionId":"task-waiting","teamId":"${team.id}","title":"Ship mobile release 1.38","isOwner":true,"agentRuntime":"claude-code","inputRequests":[{"id":"q-ship","category":"approval","question":"Deploy to staging?","options":["Deploy","Hold"],"createdAt":"2026-12-10T15:00:00Z"}]}],"hasMore":false}"""
+                        200 to (if (onlyBotThreads || pagedBotFirstPage) """{"conversations":[],"hasMore":false}"""
+                        else """{"conversations":[{"sessionId":"task-waiting","teamId":"${team.id}","title":"Ship mobile release 1.38","isOwner":true,"agentRuntime":"claude-code","inputRequests":[{"id":"q-ship","category":"approval","question":"Deploy to staging?","options":["Deploy","Hold"],"createdAt":"2026-12-10T15:00:00Z"}]}],"hasMore":false}""")
                     path == "/agent/conversations" && request.url.queryParameter("sort") == "archived" ->
-                        """{"conversations":[{"sessionId":"arch-1","teamId":"${team.id}","title":"Old archived task","archivedAt":"2026-12-01T10:00:00Z"}],"hasMore":false}"""
-                    path == "/agent/conversations" -> conversationsJson()
-                    else -> "{}"
+                        200 to """{"conversations":[{"sessionId":"arch-1","teamId":"${team.id}","title":"Old archived task","archivedAt":"2026-12-01T10:00:00Z"}],"hasMore":false}"""
+                    path == "/agent/conversations" -> conversationsResponse(request.url.queryParameter("cursor"))
+                    else -> 200 to "{}"
                 }
-                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
                     .body(body.toResponseBody(Http.jsonMedia)).build()
             }.build()
             for (name in listOf("client", "chatClient")) {
@@ -246,6 +263,9 @@ class TasksListParityFixtureDeviceTest {
 
     @Test fun tasksListMatchesIosMeasuresHierarchyAndFiltersBotThreads() {
         onlyBotThreads = false
+        pagedBotFirstPage = false
+        failPage2 = false
+        requestedCursors.clear()
         mount()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-waiting").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("tasks-archived").fetchSemanticsNodes().isNotEmpty() }
@@ -332,6 +352,9 @@ class TasksListParityFixtureDeviceTest {
 
     @Test fun botDispatchedOnlyHistoryShowsIosEmptyState() {
         onlyBotThreads = true
+        pagedBotFirstPage = false
+        failPage2 = false
+        requestedCursors.clear()
         mount()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("tasks.empty").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("tasks-archived").fetchSemanticsNodes().isNotEmpty() }
@@ -356,5 +379,44 @@ class TasksListParityFixtureDeviceTest {
         }
 
         capture("tasks-empty")
+    }
+
+    @Test fun botOnlyFirstPageLoadsNextPageUntilTasksAppear() {
+        onlyBotThreads = false
+        pagedBotFirstPage = true
+        failPage2 = false
+        requestedCursors.clear()
+        mount()
+
+        // Page 1 contains only Bots/Bot-dispatched threads with hasMore=true; AgentPage must keep
+        // loading page 2 automatically rather than getting stuck on "No tasks yet".
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-page-2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("conversation-row:task-page-2").assertIsDisplayed()
+        compose.onNodeWithText("Page 2 human task", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("tasks.empty").assertDoesNotExist()
+        compose.onNodeWithTag("conversation-row:bot-trip").assertDoesNotExist()
+        compose.onNodeWithTag("conversation-row:bot-child-1").assertDoesNotExist()
+        compose.onNodeWithTag("conversation-row:bot-grandchild-1").assertDoesNotExist()
+        assertTrue("Expected page 2 cursor to be fetched, saw $requestedCursors", "page-2" in requestedCursors)
+    }
+
+    @Test fun botOnlyPagedErrorShowsManualLoadMoreAndRecovers() {
+        onlyBotThreads = false
+        pagedBotFirstPage = true
+        failPage2 = true
+        requestedCursors.clear()
+        mount()
+
+        // When auto-loading page 2 fails while hasMore is still true, stop retrying automatically
+        // and show a manual Load more fallback instead of a false "No tasks yet" empty state.
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("tasks-load-more-empty").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tasks.empty").assertDoesNotExist()
+        failPage2 = false
+        compose.onNodeWithTag("tasks-load-more-empty").performClick()
+
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-page-2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("conversation-row:task-page-2").assertIsDisplayed()
+        compose.onNodeWithTag("tasks-load-more-empty").assertDoesNotExist()
+        compose.onNodeWithTag("conversation-row:bot-child-1").assertDoesNotExist()
     }
 }

@@ -197,7 +197,7 @@ class BotActionsFixtureDeviceTest {
     }
 
     private fun render(page: @Composable (NavHostController) -> Unit = { nav ->
-        AgentPage(nav = nav, newChatComposer = { Text("Synthetic composer") })
+        AgentPage(nav = nav)
     }) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
         val session = AuthSession(app, app.tokenStore).also { auth = it }
