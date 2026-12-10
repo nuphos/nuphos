@@ -402,7 +402,7 @@ internal fun ConversationRow(conversation: AgentConversation, status: String?, t
             ) {
                 // As on iOS: the status sits in a gutter before the runtime mark, never a face.
                 Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
-                    if (status == "Running") {
+                    if (status == ai.nuphos.android.model.Words(R.string.convtext_status_running)) {
                         CircularProgressIndicator(Modifier.size(10.dp).semantics { stateDescription = status }, strokeWidth = 1.5.dp)
                     } else if (status != null && status != "Unread") {
                         Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape).semantics { stateDescription = status })
