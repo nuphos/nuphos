@@ -119,6 +119,12 @@ struct StartRetry: Equatable {
 
     func due(at now: Date) -> Bool { notBefore.map { now >= $0 } ?? false }
 
+    /// A failed `start` is tried again unless Nuphos turned the sign-in down (`auth`): the same
+    /// session would be refused again every few minutes for as long as the app stays open.
+    static func retries(after error: [String: Any]) -> Bool {
+        error["cmd"] as? String == "start" && error["auth"] as? Bool != true
+    }
+
     /// Only a runtime its owner left on, now off, for the account signed in, is started again.
     static func wanted(phase: ThisIPhoneState.Phase, enabledFor: String?, account: String?) -> Bool {
         phase == .off && account != nil && enabledFor == account
@@ -152,7 +158,7 @@ final class ThisIPhone {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var suspendTimer: Timer?
     private var suspendSent = false
-    private var retry = StartRetry()
+    private(set) var retry = StartRetry()
     private var retryTask: Task<Void, Never>?
 
     private init() {
@@ -355,7 +361,9 @@ final class ThisIPhone {
             cancelRetry()
         }
         if event["registered"] != nil || event["started"] != nil { cancelRetry() }
-        if (event["error"] as? [String: Any])?["cmd"] as? String == "start" { scheduleRetry() }
+        if let error = event["error"] as? [String: Any], error["cmd"] as? String == "start" {
+            if StartRetry.retries(after: error) { scheduleRetry() } else { cancelRetry() }
+        }
         if !state.active { endBackgroundTask() }
     }
 
