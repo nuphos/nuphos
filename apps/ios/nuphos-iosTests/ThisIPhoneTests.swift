@@ -14,6 +14,7 @@ enum ThisIPhoneTests {
         goesOffWhenStartFails()
         retriesAStartThatFailed()
         forgetsAnIPhoneNuphosSignedOut()
+        stopsRetryingARejectedSignIn()
         try movesThreadPathsWithTheDataFolder()
         findsItsCodexForTheTour()
         print("This iPhone passed")
@@ -151,6 +152,22 @@ enum ThisIPhoneTests {
         ThisIPhone.shared.handle(["tunnel": ["state": "revoked"]])
         #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == nil)
         #expect(ThisIPhone.shared.phase == .off)
+    }
+
+    /// Nuphos turned the sign-in down (HTTP 401/403): no retry. Other start failures still retry.
+    @MainActor private static func stopsRetryingARejectedSignIn() {
+        #expect(StartRetry.retries(after: ["cmd": "start", "message": "offline", "auth": false]))
+        #expect(StartRetry.retries(after: ["cmd": "start", "message": "offline"]))
+        #expect(!StartRetry.retries(after: ["cmd": "start", "message": "rejected", "auth": true]))
+        #expect(!StartRetry.retries(after: ["cmd": "stop", "message": "x"]))
+
+        let phone = ThisIPhone.shared
+        phone.handle(["registered": ["deviceId": "d"]])
+        phone.handle(["error": ["cmd": "start", "message": "Nuphos did not answer within 8 s", "auth": false]])
+        #expect(phone.retry.failures == 1)
+        phone.handle(["error": ["cmd": "start", "message": "Nuphos rejected the sign-in (HTTP 401)", "auth": true]])
+        #expect(phone.retry.failures == 0)
+        #expect(!phone.retry.due(at: .distantFuture))
     }
 
     /// A reinstall moves the data folder; Codex's thread database keeps absolute paths.
