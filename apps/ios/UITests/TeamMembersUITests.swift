@@ -85,6 +85,7 @@ final class TeamMembersUITests: XCTestCase {
             shot("members-scrolled-\(style)")
             app.terminate()
         }
+        XCTFail("throwaway: keep the result bundle for its screenshots")
     }
 
     /// Opens the members from the switcher.
