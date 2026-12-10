@@ -95,6 +95,13 @@ pub async fn run(tunnel: Arc<Tunnel>, api: String, token: String, device_id: Str
                     attempt = 0;
                 }
             }
+            Outcome::Removed => {
+                // Removed while this connection was down (a redial, a suspend, a lost network),
+                // so the close that tells an open connection never reached it.
+                tunnel.running.store(false, Ordering::SeqCst);
+                emit(json!({"tunnel": {"state": "revoked", "reason": "removed"}}));
+                return;
+            }
             Outcome::Idle => emit(json!({"tunnel": {"state": "idle-timeout"}})),
             Outcome::Parked => {
                 emit(json!({"tunnel": {"state": "parked"}}));
@@ -120,6 +127,8 @@ pub async fn run(tunnel: Arc<Tunnel>, api: String, token: String, device_id: Str
 
 enum Outcome {
     Closed(Option<u16>),
+    /// Nuphos no longer has this device.
+    Removed,
     Idle,
     Kicked,
     Parked,
@@ -142,6 +151,16 @@ fn status(tunnel: &Tunnel) -> Value {
     }})
 }
 
+/// The handshake was refused because Nuphos does not have this device.
+fn removed(err: &tokio_tungstenite::tungstenite::Error) -> bool {
+    match err {
+        tokio_tungstenite::tungstenite::Error::Http(response) => {
+            response.status() == 404 && response.body().as_deref().is_some_and(crate::nuphos::device_not_found)
+        }
+        _ => false,
+    }
+}
+
 async fn session(tunnel: &Arc<Tunnel>, url: &str, token: &str, agent: &Arc<Agent>) -> Outcome {
     let mut request = match url.into_client_request() {
         Ok(r) => r,
@@ -152,6 +171,7 @@ async fn session(tunnel: &Arc<Tunnel>, url: &str, token: &str, agent: &Arc<Agent
     request.headers_mut().insert("x-atlas-client", "nuphos-ios/runtime".parse().unwrap());
     let socket = match tokio::time::timeout(Duration::from_secs(15), tokio_tungstenite::connect_async(request)).await {
         Ok(Ok((socket, _))) => socket,
+        Ok(Err(err)) if removed(&err) => return Outcome::Removed,
         Ok(Err(err)) => return Outcome::Failed(err.to_string()),
         Err(_) => return Outcome::Failed("connect timed out".into()),
     };
@@ -252,5 +272,26 @@ async fn session(tunnel: &Arc<Tunnel>, url: &str, token: &str, agent: &Arc<Agent
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio_tungstenite::tungstenite::Error;
+    use tokio_tungstenite::tungstenite::http::Response;
+
+    use super::*;
+
+    fn refused(status: u16, body: &str) -> Error {
+        Error::Http(Response::builder().status(status).body(Some(body.as_bytes().to_vec())).unwrap().into())
+    }
+
+    #[test]
+    fn only_a_device_nuphos_does_not_have_counts_as_removed() {
+        assert!(removed(&refused(404, r#"{"error":{"code":"device_not_found"}}"#)));
+        assert!(!removed(&refused(404, r#"{"error":{"code":"not_found"}}"#)));
+        assert!(!removed(&refused(404, "")));
+        assert!(!removed(&refused(503, r#"{"error":{"code":"device_not_found"}}"#)));
+        assert!(!removed(&Error::ConnectionClosed));
     }
 }
