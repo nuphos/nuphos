@@ -588,6 +588,31 @@
                         "additionalProperties": false
                       }
                     },
+                    "canvaIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -919,6 +944,14 @@
                         },
                         "default": []
                       },
+                      "canvaIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -1188,6 +1221,13 @@
                           }
                         },
                         "vercelIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "canvaIntegrationIds": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -1836,6 +1876,31 @@
                           }
                         },
                         "vercelIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "canvaIntegrations": {
                           "type": "array",
                           "items": {
                             "type": "object",

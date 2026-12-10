@@ -36,6 +36,7 @@ import type {
   FigmaIntegrationBinding,
   SupabaseIntegrationBinding,
   VercelIntegrationBinding,
+  CanvaIntegrationBinding,
   TrelloIntegrationBinding,
   SecureframeIntegrationBinding,
   SlackWorkspaceBinding,
@@ -106,11 +107,9 @@ export type TeamByosBindings = {
   // Optional because bindings created before the SonarQube connector are not
   // backfilled; readers always normalize missing to an empty list.
   sonarqubeIntegrations?: SonarqubeIntegrationBinding[]
-  // Optional: existing team docs predate this field, so every reader uses
-  // `doc.notionIntegrations ?? []`.
+  // Optional: existing team docs predate this field; readers use `doc.notionIntegrations ?? []`.
   notionIntegrations?: NotionIntegrationBinding[]
-  // Optional: existing team docs predate this field, so every reader uses
-  // `doc.upstashAccounts ?? []`.
+  // Optional: existing team docs predate this field; readers use `doc.upstashAccounts ?? []`.
   upstashAccounts?: UpstashAccountBinding[]
   // Optional for the same reason; readers use `doc.resendIntegrations ?? []`.
   resendIntegrations?: ResendIntegrationBinding[]
@@ -118,6 +117,7 @@ export type TeamByosBindings = {
   figmaIntegrations?: FigmaIntegrationBinding[]
   supabaseIntegrations?: SupabaseIntegrationBinding[]
   vercelIntegrations?: VercelIntegrationBinding[]
+  canvaIntegrations?: CanvaIntegrationBinding[]
   posthogIntegrations?: PosthogIntegrationBinding[]
   plaudAccounts?: PlaudAccountBinding[]
   instaboxAccounts?: InstaboxAccountBinding[]

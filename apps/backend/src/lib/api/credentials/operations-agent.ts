@@ -1,15 +1,15 @@
+import { agentCredentialOptionsSchema } from './agent-schemas'
 import {
   agentConversationCredentialsBodySchema,
   agentConversationCredentialsPathSchema,
   agentConversationCredentialsResponseSchema,
   agentCredentialOptionsQuerySchema,
-  agentCredentialOptionsSchema,
   agentSessionIdentitySchema,
   awsCredentialsSchema,
   cloudflareCredentialsSchema,
   gcpCredentialsSchema,
   tailscaleCredentialsSchema,
-} from './agent-schemas'
+} from './agent-session-schemas'
 import {
   agentSessionAwsAccountPathSchema,
   agentSessionCloudflareAccountPathSchema,

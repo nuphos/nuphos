@@ -25,6 +25,7 @@ import { monitoringApi } from './api/monitoring-api.ts'
 import { figmaApi } from './api/figma-api.ts'
 import { supabaseApi } from './api/supabase-api.ts'
 import { vercelApi } from './api/vercel-api.ts'
+import { canvaApi } from './api/canva-api.ts'
 import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
@@ -56,6 +57,7 @@ import type { WindowMonitoringApi } from './api/window-monitoring.ts'
 import type { WindowFigmaApi } from './api/window-figma.ts'
 import type { WindowSupabaseApi } from './api/window-supabase.ts'
 import type { WindowVercelApi } from './api/window-vercel.ts'
+import type { WindowCanvaApi } from './api/window-canva.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
 import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
@@ -94,6 +96,7 @@ declare global {
       WindowFigmaApi &
       WindowSupabaseApi &
       WindowVercelApi &
+      WindowCanvaApi &
       WindowBindingAccessApi &
       WindowSessionAccessApi &
       WindowChannelsApi &
@@ -126,6 +129,7 @@ const rawApi = {
   ...figmaApi,
   ...supabaseApi,
   ...vercelApi,
+  ...canvaApi,
   ...bindingAccessApi,
   ...awsApi,
   ...gcpClustersApi,
