@@ -1,5 +1,7 @@
 // The E2E Bot and the chain of scenarios in its chat, which CI runs as a part of its own.
 import { agentEvents } from './agent-log.ts'
+import { fixtureRuntimeId } from './backend-log.ts'
+import { client, must } from './binding-access-scenarios.ts'
 import { botUnreadScenarios } from './bot-unread-scenarios.ts'
 import { botWorkingDotsScenarios } from './bot-working-dots-scenarios.ts'
 import { channelAwayScenarios } from './channel-away-scenarios.ts'
@@ -18,9 +20,18 @@ import type { Scenario } from './ui.ts'
 export const createBotScenario: Scenario = {
   name: 'create a Bot, talk to it in its chat, and answer its question there',
   run: async (page, stack) => {
-    await page.getByRole('button', { name: 'New Bot', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Bot name' }).fill('E2E Bot')
-    await page.getByRole('button', { name: 'Create', exact: true }).click()
+    // Made on the fixture agent: the second one stays unused until the runtime scenarios.
+    const made = await client(stack.apiUrl, stack.token)('POST', '/agent/bots', {
+      teamId: stack.teamId,
+      title: 'E2E Bot',
+      avatar: '07-ada',
+      agentRuntime: 'claude-code',
+      runtimeId: await fixtureRuntimeId(stack),
+    })
+
+    must(made.status === 201, `the Bot, got ${made.status} ${made.text}`)
+    await page.getByRole('tab', { name: /^Bots/ }).click()
+    await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
     // No user prompt precedes this reply: creating/opening the Bot starts its introduction.
     // The fixture's missing marker proves the turn did not originate from a delivery prompt.
     await transcriptPost(page, 'POSTED E2E_DELIVERY:missing').waitFor()

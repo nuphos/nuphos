@@ -102,13 +102,14 @@ export const threadScenarios: Scenario[] = [
             `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
           )
         }
-        // The thread's result comes back to the parent as a turn of its own; the host stays up for it.
-        await until(
-          'the parent to answer the thread’s result',
-          async () =>
-            agentLog(stack).filter(
-              (entry) => entry.sessionId === parent() && entry.event === 'finish',
-            ).length >= 3,
+        // The thread's own turns end before anything is restarted under them.
+        await until('the thread to finish its turns', async () =>
+          agentLog(stack).some(
+            (entry) =>
+              entry.sessionId === turn?.sessionId &&
+              entry.marker === 'E2E_DELIVERY:missing' &&
+              entry.event === 'finish',
+          ),
         )
         // Fast mode goes back off, as later scenarios expect.
         await chip()
