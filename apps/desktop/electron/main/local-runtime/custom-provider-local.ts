@@ -58,13 +58,16 @@ export function localProviders(
         instanceProviders,
       }
     },
-    /** Saves the custom agent, or with null removes it, then restarts it. */
+    /** Saves the custom agent and lists it, or with null removes it and its runtime. */
     async setAgent(value: unknown): Promise<void> {
       const { userId } = controller().state()
 
       if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
       saveCustomAgent(ownDir(userId), value)
-      await controller().refresh(true, ['custom'])
+      await controller().instanceRequest({
+        method: value === null ? 'remove' : 'adopt',
+        provider: 'custom',
+      })
     },
     /** Saves a provider, or with null removes it, then restarts the agent it is for. */
     async set(provider: unknown, value: unknown, instanceId?: unknown): Promise<void> {

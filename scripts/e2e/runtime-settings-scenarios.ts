@@ -73,13 +73,23 @@ export const runtimeSettingsScenarios: Scenario[] = [
       closed.close()
       const bin = join(home, '.local', 'bin')
       const codex = join(bin, 'codex')
+      // The computer's own Codex login, which its agent links to.
+      const login = join(home, '.codex', 'auth.json')
       let saved: string | undefined
+      let deviceId: string | undefined
 
       mkdirSync(bin, { recursive: true })
       writeFileSync(codex, CODEX, { mode: 0o755, flag: 'wx' })
+      mkdirSync(join(home, '.codex'), { recursive: true })
+      writeFileSync(login, '{"OPENAI_API_KEY":"sk-e2e-own"}', { flag: 'wx' })
       try {
-        const { userId, deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh())
+        const { userId, ...state } = await page.evaluate(() => window.api.localRuntimeRefresh())
 
+        deviceId = state.deviceId
+        // Linked with the computer's own sign-in (#6501), which then lapses.
+        await page.evaluate(() => window.api.localRuntimeAdopt('codex'))
+        rmSync(login)
+        await page.evaluate(() => window.api.localRuntimeRefresh())
         await until('this computer’s Codex runtime to be listed', () =>
           page.evaluate(
             async ({ teamId, deviceId }) =>
@@ -165,6 +175,13 @@ export const runtimeSettingsScenarios: Scenario[] = [
         provider.close()
         if (saved) rmSync(saved, { force: true })
         await page.evaluate(() => window.api.localRuntimeApplyApiKey('codex', null)).catch(() => {})
+        await page
+          .evaluate(
+            ({ teamId, deviceId }) => window.api.boxRemoveAgent(deviceId, teamId, 'codex'),
+            { teamId: stack.teamId, deviceId: deviceId ?? '' },
+          )
+          .catch(() => {})
+        rmSync(login, { force: true })
         rmSync(codex, { force: true })
         await page.evaluate(() => window.api.localRuntimeRefresh())
       }
