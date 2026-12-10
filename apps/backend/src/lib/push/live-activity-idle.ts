@@ -73,9 +73,11 @@ async function endCard(
     deviceToken: token.token,
     environment: token.environment,
     pushType: 'liveactivity',
-    priority: 5,
+    priority: 10,
     payload: {
-      aps: { timestamp: now, event: 'end', 'content-state': content, 'dismissal-date': now },
+      // A dismissal date in the past removes the card at once; one equal to now
+      // can leave it on the lock screen. Low priority may be held back too.
+      aps: { timestamp: now, event: 'end', 'content-state': content, 'dismissal-date': now - 60 },
     },
   })
 

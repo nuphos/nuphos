@@ -244,7 +244,7 @@ describe('Live Activity pushes', () => {
       timestamp: 100,
       event: 'end',
       'content-state': card([['session-1', 'One', 'done']], 0),
-      'dismissal-date': 100,
+      'dismissal-date': 40,
     })
     expect(tokensOf('session-1')).toEqual([])
     expect(tokensOf('session-2')).toEqual(['la-other'])
@@ -265,7 +265,7 @@ describe('Live Activity pushes', () => {
     ])
     expect(contentOf('la-1')).toMatchObject({
       event: 'end',
-      'dismissal-date': LIVE_ACTIVITY_IDLE_S + 10,
+      'dismissal-date': LIVE_ACTIVITY_IDLE_S + 10 - 60,
     })
     expect(tokensOf('session-1')).toEqual([])
     expect(tokensOf('session-2')).toEqual(['la-other'])
