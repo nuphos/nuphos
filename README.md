@@ -88,6 +88,7 @@ produce Patch or Minor versions — a Major needs an explicit manual `X.0.0`.
 
 [![Railway deployment guide](https://railway.com/button.svg)](deploy/railway/README.md)
 [![Docker Compose setup](https://img.shields.io/badge/Docker%20Compose-Setup-2496ED?logo=docker&logoColor=white)](deploy/compose/README.md)
+[![Floo deployment guide](https://img.shields.io/badge/Floo-Deploy-6C47FF)](deploy/floo/README.md)
 
 Railway currently uses the CLI deployment guide rather than a published
 one-click template.
@@ -97,6 +98,8 @@ one-click template.
 runtime. Start at [`deploy/compose/README.md`](deploy/compose/README.md).
 
 [Railway project templates](deploy/railway/README.md) are also available.
+The [Floo deployment guide](deploy/floo/README.md) runs just the backend on
+Floo, with external MongoDB and S3-compatible storage.
 For Kubernetes, install the [Helm chart](deploy/helm/README.md).
 
 What to know before you plan around it:
