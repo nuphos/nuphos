@@ -120,7 +120,9 @@ export const fallbackScenarios: Scenario[] = [
         (await call<{ runtimes: Runtime[] }>('GET', `${team}/agent-runtimes`)).runtimes
       const listed = await runtimes(owner)
       const idOf = (label: string) => {
-        const id = listed.find((runtime) => runtime.label === label || runtime.label.endsWith(` in ${label}`))?.id
+        const id = listed.find(
+          (runtime) => runtime.label === label || runtime.label.endsWith(` in ${label}`),
+        )?.id
 
         if (!id) throw new Error(`${label} is not listed`)
 

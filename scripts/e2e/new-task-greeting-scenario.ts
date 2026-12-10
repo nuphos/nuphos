@@ -34,10 +34,7 @@ export const newTaskGreetingScenario: Scenario = {
       }
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await page.getByRole('menu').getByText('E2E fixture agent').click()
-      await pickInSubmenu(
-        page,
-        page.getByRole('menuitem', { name: /^Claude Code/ }),
-      )
+      await pickInSubmenu(page, page.getByRole('menuitem', { name: /^Claude Code/ }))
     } finally {
       if (size) await page.setViewportSize(size)
       goOffline()

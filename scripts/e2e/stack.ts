@@ -9,7 +9,12 @@ import { startDiscordStub } from './discord-stub.ts'
 import { startInstaboxStub } from './instabox-stub.ts'
 import { artifacts, freePorts, frozen, signInCode, spawn, stop, until } from './processes.ts'
 import { rollBackend, startRedis } from './replicas.ts'
-import { agentOnline, fixtureBundle, signedInAgent, startSecondComputer } from './second-computer.ts'
+import {
+  agentOnline,
+  fixtureBundle,
+  signedInAgent,
+  startSecondComputer,
+} from './second-computer.ts'
 import { startSlackStub } from './slack-stub.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'

@@ -177,7 +177,13 @@ export const computerScenarios: Scenario[] = [
       const second = `<p>${randomUUID()}</p>`
       const save = async (marker: string, content: string, overwrite?: boolean) => {
         const groupId = await pushed(stack, 'deck.html', content)
-        const args = JSON.stringify({ label: 'Save the file', groupId, path, overwrite, device: appDeviceId(stack) })
+        const args = JSON.stringify({
+          label: 'Save the file',
+          groupId,
+          path,
+          overwrite,
+          device: appDeviceId(stack),
+        })
         const before = agentLog(stack).length
 
         await send(page, `Save it E2E_CALL local_download ${args} E2E_DELIVERY:${marker}`)

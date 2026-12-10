@@ -123,10 +123,8 @@ export async function startSecondComputer(
   }
 }
 
-/**
- * The app's local-runtime bundle with the fixture agent as the computer's own `provider`;
- * E2E_WAIT_RELEASE waits for `release`. `env` is what the fixture reads beyond its defaults.
- */
+/** The app's local-runtime bundle with the fixture agent as the computer's own `provider`;
+ *  E2E_WAIT_RELEASE waits for `release`; `env` is what the fixture reads beyond its defaults. */
 export function fixtureBundle(
   stack: Stack,
   name = 'tunnel',
@@ -181,11 +179,8 @@ export function fixtureBundle(
   return root
 }
 
-/**
- * Claude Code installed and signed in as `ownerId` on the computer, as fixture-claude.mjs's
- * sign-in leaves it, or the computer's own `codex`, which never is a vendor's CLI. For
- * startSecondComputer's `prepare` and `env`.
- */
+/** Claude Code installed and signed in as `ownerId` on the computer, as fixture-claude.mjs's
+ *  sign-in leaves it, or the computer's own `codex`. For startSecondComputer's `prepare` and `env`. */
 export function signedInAgent(ownerId: string, provider: 'claude-code' | 'codex' = 'claude-code') {
   return {
     prepare: (home: string, agentHome: string) => {

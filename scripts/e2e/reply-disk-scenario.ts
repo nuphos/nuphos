@@ -117,10 +117,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
     if (switched) {
       await (await settingButton(page, /^Runtime:/)).click()
       await page.getByRole('menu').getByText('E2E fixture agent').first().click()
-      await pickInSubmenu(
-        page,
-        page.getByRole('menuitem', { name: /^Claude Code/ }).last(),
-      )
+      await pickInSubmenu(page, page.getByRole('menuitem', { name: /^Claude Code/ }).last())
     }
     online()
     const deleted = await fetch(`${stack.apiUrl}/agent/devices/e2e-laptop`, {
