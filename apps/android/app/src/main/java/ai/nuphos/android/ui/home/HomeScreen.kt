@@ -497,7 +497,9 @@ fun HomeScreen(
     }
 
     fun selectPage(destination: HomePage) {
-        if (destination == current) return
+        // Read `page` state rather than the captured `current` val: HomeNavigationBar can retain
+        // a click handler across recompositions where `current` would be stale.
+        if (destination == HomePage.fromRoute(page)) return
         pagePicked = true
         page = destination.route
     }
