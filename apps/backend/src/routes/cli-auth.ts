@@ -55,10 +55,6 @@ const decisionSchema = z.discriminatedUnion('decision', [
   z.object({ userCode: z.string(), decision: z.literal('agent'), ...agentFields }),
 ])
 
-function ipOf(c: Context): string | undefined {
-  return clientIp(c.req.header('CF-Connecting-IP'), c.req.header('X-Forwarded-For'))
-}
-
 function hashed(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, 32)
 }
@@ -72,7 +68,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
   routes.post('/device', async (c) => {
-    const ip = ipOf(c)
+    const ip = clientIp(c)
 
     if (!(await quota(`device-login:ip:${hashed(ip ?? 'unknown')}`, 20, 3600))) {
       throw new AppError(429, 'rate_limited', 'Too many sign-in requests; try again later')
@@ -152,7 +148,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
       ...(input.botSessionId ? { botSessionId: input.botSessionId } : {}),
       name: input.name,
       ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
-      createdIp: ipOf(c),
+      createdIp: clientIp(c),
     })
 
     return c.json({ token, cliToken: principal }, 201)

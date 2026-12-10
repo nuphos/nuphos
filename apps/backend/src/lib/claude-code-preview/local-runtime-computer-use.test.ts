@@ -77,6 +77,8 @@ beforeEach(async () => {
     label: 'MacBook',
     platform: 'darwin',
     allowLocalExec: false,
+    // Its agent was signed in, as one a conversation runs on has been.
+    agents: [{ provider: 'claude-code', signedIn: true }],
     createdAt: new Date(0),
     updatedAt: new Date(0),
   }

@@ -204,18 +204,20 @@ export function createDeviceAgentRoutes(
   }
 
   /**
-   * A computer that is offline cannot delete its agent now, so the agent leaves the workspace
-   * at once and the computer deletes it when it next reports in (see pending-removals).
-   * Undefined when the computer is connected: an agent missing from its report is removed
-   * from it directly, as without `force`.
+   * A computer that cannot delete its agent now: offline (with `force`), or a person's own
+   * computer from before agents could be removed for good, for its own agent (#6501). The agent
+   * leaves the workspace at once and the computer deletes it once it reports in and can (see
+   * pending-removals). Undefined when the computer can remove it directly.
    */
-  const removeWhileOffline = async (
-    c: Context<{ Variables: AuthVariables }>,
-    agent: RemovableAgent,
-  ) => {
-    const { userId, deviceId, teamId, device } = await authorized(c, 'manage')
+  const queuedRemoval = async (c: Context<{ Variables: AuthVariables }>, agent: RemovableAgent) => {
+    const force = c.req.query('force') === 'true'
 
-    if (await deps.getPresence(device.userId, deviceId)) return undefined
+    if (!force && 'instanceId' in agent) return undefined
+    const { userId, deviceId, teamId, device } = await authorized(c, 'manage')
+    const presence = await deps.getPresence(device.userId, deviceId)
+    const removesOwn = 'instanceId' in agent || device.box || presence?.status?.agentInventory
+
+    if (removesOwn && (!force || presence)) return undefined
     // Marked first: a report that lands between the two writes cannot register it again.
     await deps.recordRemoval(device.userId, deviceId, {
       id: randomUUID(),
@@ -242,18 +244,7 @@ export function createDeviceAgentRoutes(
         : undefined
 
     if (!agent) throw new AppError(400, 'agent_not_removable', 'This agent cannot be removed.')
-    if ('provider' in agent) {
-      const { device, deviceId } = await authorized(c, 'manage')
-
-      // A person's own computer's default agent is their CLI login: Nuphos only forgets it,
-      // online or not, and it is listed again while that CLI is signed in.
-      if (!device.box) {
-        await deps.forgetAgent(device.userId, deviceId, agent, { forgetOnly: true })
-
-        return c.body(null, 204)
-      }
-    }
-    const queued = c.req.query('force') === 'true' && (await removeWhileOffline(c, agent))
+    const queued = await queuedRemoval(c, agent)
 
     if (queued) return queued
     const { target } = await removableBy(c, agent)

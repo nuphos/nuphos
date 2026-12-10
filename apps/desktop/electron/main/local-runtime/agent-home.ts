@@ -6,7 +6,6 @@ import {
   readFileSync,
   readlinkSync,
   renameSync,
-  rmSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -18,7 +17,7 @@ import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
-import { agentHomeName, prepareShimHome } from './providers.ts'
+import { prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -194,19 +193,6 @@ export function prepareClaudeHome(userDir: string, workspace: string): string | 
   } catch {
     return undefined
   }
-}
-
-/**
- * Deletes a default agent's home, and for Codex the login that home links to, so the next
- * launch finds nothing to link. Only for a Box, whose whole computer is Nuphos's.
- */
-export function deleteDefaultLogin(
-  provider: LocalAgentProvider,
-  userDir: string,
-  env: NodeJS.ProcessEnv,
-): void {
-  rmSync(path.join(userDir, agentHomeName(provider)), { recursive: true, force: true })
-  if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
 }
 
 /** A plain home, which for OpenCode also carries the provider saved beside it. */

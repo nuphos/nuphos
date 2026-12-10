@@ -86,17 +86,10 @@ export const customRuntimeScenarios: Scenario[] = [
     },
   },
   {
-    name: 'clearing the program and forgetting the custom agent takes the custom runtime away',
+    name: 'clearing the program takes the custom runtime away',
     run: async (page, stack) => {
       await page.evaluate(() => window.api.localRuntimeSetCustomAgent(null))
       rmSync(dir, { recursive: true, force: true })
-      // Clearing the program leaves the computer's custom agent listed, so forget it too.
-      await page.evaluate(async (teamId) => {
-        const { deviceId } = await window.api.localRuntimeRefresh()
-
-        if (!deviceId) throw new Error('This computer has no device id yet')
-        await window.api.boxRemoveAgent(deviceId, teamId, 'custom')
-      }, stack.teamId)
       await until('the custom runtime to be gone', () =>
         page.evaluate(
           async (teamId) =>

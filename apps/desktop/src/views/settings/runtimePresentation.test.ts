@@ -38,22 +38,22 @@ test('removing an online computer’s agent keeps the immediate wording', () => 
   }
 })
 
-test("removing a person's own default agent says only Nuphos forgets it", () => {
-  const own: RuntimeInstance = {
-    ...added(false),
-    id: 'local_owner_box_codex',
-    label: 'Codex',
-    local: {
-      deviceId: 'box',
-      deviceLabel: 'MacBook Air',
-      ownerUserId: 'owner',
-      signedIn: false,
-      online: false,
-    },
-  }
+test("removing a person's own agent keeps the computer's CLI sign-in only where it uses it", () => {
+  const own = (provider: RuntimeInstance['provider']): RuntimeInstance => ({
+    ...added(true),
+    id: `local_owner_box_${provider}`,
+    provider,
+    label: provider === 'codex' ? 'Codex' : 'Grok Build',
+    local: { deviceId: 'box', deviceLabel: 'MacBook Air', ownerUserId: 'owner', signedIn: true },
+  })
 
   assert.equal(
-    runtimeRemovalDescription(own),
-    'This removes Codex from Nuphos. Its CLI sign-in on MacBook Air is yours and stays; while it is signed in there, Codex is listed again.',
+    runtimeRemovalDescription(own('codex')),
+    'This removes Codex and its settings from MacBook Air. The CLI sign-in on MacBook Air is yours and stays.',
+  )
+  // Grok Build keeps its sign-in in its own home, which goes with it.
+  assert.equal(
+    runtimeRemovalDescription(own('grok')),
+    'This removes the runtime and its sign-in from MacBook Air. Your conversation history stays in Nuphos.',
   )
 })

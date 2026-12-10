@@ -666,7 +666,7 @@ private fun ChatRowView(
         }
         is ChatRow.ToolRun -> ToolRunGroup(row, session, onOpenTool)
         is ChatRow.Work -> WorkGroup(row) { child -> ChatRowView(child, session, onLink, onOpenTool, onSwitchRuntime, onOpenChannel, onEditRejected) }
-        is ChatRow.Memory -> Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+        is ChatRow.Memory -> Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Memory, contentDescription = null, modifier = Modifier.size(14.dp))
                 Text(stringResource(R.string.chat_memory_updated), modifier = Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
@@ -871,12 +871,11 @@ internal fun ActivityText(
         })
 }
 
-/** iOS system tints (`.blue`, `.orange`, `.green`, `.red`) in light and dark. */
+/** iOS system tints (`.blue`, `.orange`, `.green`) in light and dark. */
 private val dark @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 private val IosBlue @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFF0A84FF else 0xFF007AFF)
 private val IosOrange @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFFFF9F0A else 0xFFFF9500)
 private val IosGreen @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFF30D158 else 0xFF34C759)
-private val IosRed @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFFFF453A else 0xFFFF3B30)
 
 /** The empty space above the composer's rounded card: the transcript can show through it. */
 private val COMPOSER_TOP_MARGIN = 8.dp
@@ -1054,7 +1053,7 @@ private fun ToolCallRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSe
         ChatPart.Tool.State.InputStreaming, ChatPart.Tool.State.InputAvailable, ChatPart.Tool.State.ApprovalResponded -> IosBlue
         ChatPart.Tool.State.ApprovalRequested -> IosOrange
         ChatPart.Tool.State.OutputAvailable -> IosGreen
-        ChatPart.Tool.State.OutputError -> IosRed
+        ChatPart.Tool.State.OutputError -> MaterialTheme.colorScheme.error
         ChatPart.Tool.State.OutputDenied -> LocalMuted.current
     }
     val shape = RoundedCornerShape(12.dp)
