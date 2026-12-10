@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">รันไทม์ของโทรศัพท์เครื่องนี้</string>
+    <string name="phone_runtime_notification_title">Nuphos กำลังทำงานบนโทรศัพท์เครื่องนี้</string>
+    <string name="phone_runtime_notification_text">เอเจนต์ยังทำงานต่อได้ขณะที่ Nuphos อยู่เบื้องหลัง</string>
+</resources>

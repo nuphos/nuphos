@@ -7,7 +7,8 @@ enum MarkdownImagesTests {
         leavesTextWithoutImagesWhole()
         splitsAroundImageLines()
         splitsLabelledImageLines()
-        keepsInlineAndFencedImages()
+        splitsHtmlTablesAndMidLineImages()
+        keepsFencedImages()
         recognisesCitedReplyFiles()
         print("Markdown images passed")
     }
@@ -44,12 +45,29 @@ enum MarkdownImagesTests {
         ], "got \(segments)")
     }
 
-    private static func keepsInlineAndFencedImages() {
+    /// Agents also write `<img>` tags, images in a table, and images with text on both sides.
+    private static func splitsHtmlTablesAndMidLineImages() {
+        let u = shot.absoluteString
+        #expect(MarkdownImages.segments(of: "<img src=\"\(u)\" width=\"260\" alt=\"a\">") == [.image(shot, alt: "a")])
+        #expect(MarkdownImages.segments(of: "[![l](\(u))](https://example.com)") == [.image(shot, alt: "l")])
+        #expect(MarkdownImages.segments(of: "See ![x](\(u)) here.") == [.markdown("See"), .image(shot, alt: "x"), .markdown("here.")])
+        let table = "| A | B |\n|---|---|\n| ![a](\(u)) | <img src=\"\(u)\"> |\n\nDone."
+        let segments = MarkdownImages.segments(of: table)
+        #expect(segments == [
+            .markdown("| A | B |\n|---|---|\n| a |  |"),
+            .image(shot, alt: "a"),
+            .image(shot, alt: ""),
+            .markdown("\nDone."),
+        ], "got \(segments)")
+    }
+
+    private static func keepsFencedImages() {
         for text in [
-            "See ![x](\(shot.absoluteString)) here.",
             "```md\n![x](\(shot.absoluteString))\n```",
             "    ![x](\(shot.absoluteString))",
             "![x](http://example.com/a.png)",
+            "<img src=\"http://example.com/a.png\">",
+            "Use `![x](\(shot.absoluteString))` to embed.",
         ] {
             #expect(MarkdownImages.segments(of: text) == [.markdown(text)], Comment(rawValue: text))
         }

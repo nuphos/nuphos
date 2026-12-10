@@ -24,16 +24,16 @@ struct ConversationRow<Accessory: View>: View {
         ListRow(title: conversation.displayTitle, time: conversation.lastActiveAt, depth: depth) {
             switch shownIndicator {
             case .waiting:
-                ListRowMetrics.dot(Theme.attention).accessibilityLabel("Needs your input")
+                ListRowMetrics.dot().accessibilityLabel("Needs your input")
             case .turn:
                 ProgressView()
                     .controlSize(.mini)
                     .tint(Theme.muted)
                     .accessibilityLabel("Running")
             case .background:
-                ListRowMetrics.dot(Theme.warning).accessibilityLabel("Background task running")
+                ListRowMetrics.dot().accessibilityLabel("Background task running")
             case .unread:
-                ListRowMetrics.dot(Theme.unread).accessibilityLabel("Unread reply")
+                ListRowMetrics.dot().accessibilityLabel("Unread reply")
             case .none:
                 if conversation.isNativeRuntime, observation?.unavailable != false {
                     LucideIcon("circle-alert")
@@ -55,7 +55,7 @@ struct ConversationRow<Accessory: View>: View {
                 .opacity(conversation.owner?.deactivated == true ? 0.5 : 1)
         } detail: {
             Text(meta)
-                .foregroundStyle(indicator == .waiting ? Theme.attention : Theme.preview)
+                .foregroundStyle(Theme.preview)
                 .lineLimit(1)
         } accessory: {
             accessory
@@ -148,9 +148,10 @@ enum ListRowMetrics {
     /// The state's column, before the avatar.
     static let gutter: CGFloat = 26
 
-    /// A state in the gutter: unread, or waiting for the viewer.
-    static func dot(_ color: Color) -> some View {
-        Circle().fill(color).frame(width: 10.7, height: 10.7)
+    /// A state in the gutter: unread, waiting, or a background task. Always plain
+    /// ink; a Bot list carries no red, and the label names the state.
+    static func dot() -> some View {
+        Circle().fill(Theme.unread).frame(width: 10.7, height: 10.7)
     }
 }
 

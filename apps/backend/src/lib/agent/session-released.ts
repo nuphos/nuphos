@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
@@ -117,6 +119,12 @@ export async function requeueTurnQueue(
       ? new Date(reset).toISOString()
       : (waited && new Date(now + REFUSED_WAIT_MS).toISOString()) || undefined
 
+  // A refused turn already closed its stream with `queued` + `atlas-stream-done`,
+  // and clients ignore any activeRun whose streamId already ended. Rotate the
+  // queued item's streamId in place so queue routes, the reorder guard, activeRun,
+  // and the retry run all share one fresh stream id.
+  const chat = queued.chat ? { ...queued.chat, streamId: randomUUID() } : undefined
+
   // A waiting head is the backstop's to start, or a release's.
   if (!retryAfter) retryQueuedTurn(userId, sessionId)
   // Counted, each one runs on the retry even if the refused turn's copy is still stored (turn-history).
@@ -126,6 +134,7 @@ export async function requeueTurnQueue(
     [
       {
         ...queued,
+        ...(chat ? { chat } : {}),
         attempts,
         retryAfter,
         refusedAt: retryAfter && new Date(now).toISOString(),

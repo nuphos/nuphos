@@ -25,8 +25,8 @@ class NewRuntimeStoreTest {
         override suspend fun discard(deviceId: String, instanceId: String) { discardFailure?.let { throw it }; removed += instanceId }
     }
     @Test fun providersReuseSignedOutAndRespectSharedAntigravity() {
-        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy"), NewRuntime.providers)
-        assertEquals(setOf("dsh", "pi", "cursor", "codebuddy"), NewRuntime.previews)
+        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"), NewRuntime.providers)
+        assertEquals(setOf("dsh", "pi", "cursor", "codebuddy", "minimax"), NewRuntime.previews)
         assertTrue(NewRuntime.action(listOf(runtime(signedIn = false)), "codex") is NewRuntime.Action.SignIn)
         // Antigravity is the computer's own, with one shared sign-in: without it, the computer installs it;
         // signed in, there is nothing to add and the list leaves it out.

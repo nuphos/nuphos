@@ -32,7 +32,7 @@ export function unavailableReason(
   if (instance.local?.shared)
     return "A teammate's computer: its owner can see the work, so only you can move a conversation there, from the Desktop."
   if (instance.local?.signedIn === false)
-    return `Signed out: sign in to ${runtimeLabel(instance.provider)} on that computer first.`
+    return `Signed out: sign in to ${runtimeLabel(instance.provider)} from the Runtimes page first.`
 
   return authRefused
     ? `Sign-in refused: ${runtimeLabel(instance.provider)} refused this agent's sign-in on its last turn. Sign it in again first.`

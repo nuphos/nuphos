@@ -19,6 +19,8 @@ function sampler(read: () => Promise<unknown>, readTookMs = 0) {
     pi: freshAgent(),
     cursor: freshAgent(),
     codebuddy: freshAgent(),
+    minimax: freshAgent(),
+    custom: freshAgent(),
   }
 
   for (const agent of Object.values(agents))

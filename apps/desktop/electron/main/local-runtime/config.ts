@@ -184,9 +184,6 @@ export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string
 /** openab listens on loopback only; the backend reaches it through the desktop's tunnel. */
 export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
-    ...(launch.provider === 'claude-code' && launch.env.NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT
-      ? { OPENAB_HOST_MEMORY_RECLAIM_PERCENT: launch.env.NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT }
-      : {}),
     ...agentLoginEnv(launch),
     PATH: launch.env.PATH ?? process.env.PATH ?? '',
     ...(launch.env.USER ? { USER: launch.env.USER } : {}),

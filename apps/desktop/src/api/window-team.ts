@@ -24,8 +24,6 @@ import type {
   RuntimeQuota,
   RuntimeQuotaHistoryRange,
   RuntimeQuotaHistorySeries,
-  ExternalRuntimeProviderProbe,
-  RegisterExternalRuntimeInput,
   UpdateRuntimeInput,
 } from '../types/runtime'
 import type { TeamImportPreview } from '../types/team-migration'
@@ -71,15 +69,6 @@ export type WindowTeamApi = {
     teamId: string,
     range: RuntimeQuotaHistoryRange,
   ): Promise<RuntimeQuotaHistorySeries[]>
-  atlasProbeExternalRuntimeProvider(
-    teamId: string,
-    url: string,
-    password: string,
-  ): Promise<ExternalRuntimeProviderProbe>
-  atlasRegisterExternalRuntime(
-    teamId: string,
-    input: RegisterExternalRuntimeInput,
-  ): Promise<{ id: string }>
   atlasUpdateRuntimeInstance(
     teamId: string,
     runtimeId: string,
