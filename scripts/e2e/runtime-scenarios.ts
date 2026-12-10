@@ -280,7 +280,7 @@ export const runtimeScenarios: Scenario[] = [
       await page.getByRole('button', { name: 'E2E_DELIVERY:answered' }).click()
       await shown(page, 'You’ve hit your usage limit').first().waitFor()
       await page.reload()
-      await page.getByText(/^Answered · waiting for E2E fixture agent \(out of usage/).waitFor()
+      await page.getByText(/^Answered · waiting for .*E2E fixture agent \(out of usage/).waitFor()
       await page.screenshot({ path: `${artifacts}/answer-waiting.png` })
       await pickAgent(page, 'E2E second agent')
       await until('the answer to reach the second agent', async () => answered() > before)

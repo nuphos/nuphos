@@ -129,10 +129,7 @@ export const installScenarios: Scenario[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1280, height: 880 })
       await openComputers(page)
-      await page
-        .getByRole('button', { name: /^New runtime on / })
-        .first()
-        .click()
+      await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
       await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
       await shot(page, 'local-1-new-runtime')
       await page.getByRole('button', { name: 'Continue' }).click()

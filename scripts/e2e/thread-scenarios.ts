@@ -108,10 +108,17 @@ export const threadScenarios: Scenario[] = [
           `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
         )
       }
-      // Fast mode stays this person's pick for new Tasks; later scenarios start with it off.
-      await chip()
-      await page.getByRole('button', { name: 'Turn off fast mode' }).click()
-      await page.keyboard.press('Escape')
+      // Fast mode stays this person's pick for new Tasks; later scenarios start with it off,
+      // which the agent accepts only while it offers fast mode.
+      const stopAgain = await stack.offerDefaultStandIn()
+
+      try {
+        await chip()
+        await page.getByRole('button', { name: 'Turn off fast mode' }).click()
+        await page.keyboard.press('Escape')
+      } finally {
+        await stopAgain()
+      }
     },
   },
   {
