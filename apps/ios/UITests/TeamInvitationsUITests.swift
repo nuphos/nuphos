@@ -66,7 +66,6 @@ final class TeamInvitationsUITests: XCTestCase {
             shot("setup-sheet-\(style)")
             app.terminate()
         }
-        XCTFail("keep the screenshots in the artifact")
     }
 
     private func launch() {
