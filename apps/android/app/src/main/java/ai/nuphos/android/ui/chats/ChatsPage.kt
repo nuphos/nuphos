@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.model.groupPhotoBytes
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.NuphosAvatar
@@ -250,7 +255,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
             drawCircle(disc)
             drawCircle(ring, radius = size.minDimension / 2 - 0.5f, style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
         }).testTag("chat-avatar"), contentAlignment = Alignment.Center) {
-            if (chat.isChannel) ChatIcon(chat.faces.orEmpty(), title, RowAvatar)
+            if (chat.isChannel) ChatIcon(chat.faces.orEmpty(), title, RowAvatar, chat.groupPhoto)
             else AgentAvatar(chat.sessionId, chat.agentRuntime, RowAvatar)
         }
         Spacer(Modifier.width(13.dp))
@@ -313,12 +318,17 @@ internal val AgentConversation.displayTitleForChat: String
 internal val ChatCluster = listOf(Triple(0f, 0f, 24f), Triple(18f, 12f, 18f), Triple(5f, 22f, 14f))
 
 /**
- * A chat's icon: the one other member's face, or up to three members clustered as in the design
- * system. A chat with nobody else shows its title's initials.
+ * A chat's icon: a group's own photo, the one other member's face, or up to three members clustered
+ * as in the design system. A chat with nobody else shows its title's initials.
  */
 @Composable
-internal fun ChatIcon(faces: List<ChatFace>, title: String, size: Dp) {
+internal fun ChatIcon(faces: List<ChatFace>, title: String, size: Dp, groupPhoto: String? = null) {
+    val photo = remember(groupPhoto) {
+        groupPhotoBytes(groupPhoto)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
     when {
+        photo != null -> Image(photo, null, Modifier.size(size).clip(CircleShape).testTag("chat-group-photo"),
+            contentScale = ContentScale.Crop)
         faces.isEmpty() -> NuphosAvatar(NuphosUser(id = "", name = title), size)
         faces.size == 1 -> Face(faces[0], size)
         // Each face's ring cuts the faces beneath it out, so it is whatever lies behind the icon.

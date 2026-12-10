@@ -622,7 +622,7 @@ struct ChannelRow: View {
             let group = (channel.faces?.count ?? 0) >= 2
             Group {
                 if channel.isChannel {
-                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar)
+                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar, groupPhoto: channel.groupPhoto)
                 } else {
                     AgentAvatar(agentId: channel.sessionId, runtime: channel.agentRuntime, size: ListRowMetrics.avatar)
                 }

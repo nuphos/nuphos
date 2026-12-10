@@ -166,6 +166,7 @@ final class AgentStore {
             // The list row's icon shows at once; the chat's own load keeps it current.
             let row = channels.first { $0.sessionId == sessionId }
             fresh.faces = row?.faces ?? []
+            fresh.groupPhoto = row?.groupPhoto
             fresh.botId = row?.botId
             return fresh
         }()
