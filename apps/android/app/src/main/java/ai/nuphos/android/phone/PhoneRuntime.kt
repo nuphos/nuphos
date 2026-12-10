@@ -2,6 +2,7 @@ package ai.nuphos.android.phone
 
 import ai.nuphos.android.NuphosApplication
 import ai.nuphos.android.data.BackendOrigin
+import ai.nuphos.android.data.Http
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -9,6 +10,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,7 @@ object PhoneRuntime {
     var controller: PhoneRuntimeController? = null
         private set
 
-    fun install(app: NuphosApplication, host: PhoneRuntimeHost = UnavailablePhoneRuntimeHost) {
+    fun install(app: NuphosApplication, host: PhoneRuntimeHost = bundledHost(app)) {
         if (!PhoneRuntimeFeature.ENABLED || controller != null) return
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val runtime = PhoneRuntimeController(
@@ -51,6 +53,7 @@ object PhoneRuntime {
             host = host,
             store = PreferencesPhoneRuntimeStore(app),
             label = "Nuphos · " + Build.MODEL.take(64),
+            client = Http.clientHeader(),
             keepsRunningInBackground = true,
         ) {
             val token = app.authSession.token
@@ -79,6 +82,8 @@ object PhoneRuntime {
                 }
             },
         )
+        // The account loads after the process starts, and changes when the user signs in or out.
+        scope.launch { snapshotFlow { app.authSession.state }.collect { runtime.accountChanged() } }
         // The ongoing notification keeps the process alive in the background for as long as the runtime runs.
         // A runtime must never run without it, so a refused start stops the runtime.
         scope.launch {
@@ -88,6 +93,21 @@ object PhoneRuntime {
             }
         }
         controller = runtime
+    }
+
+    private fun bundledHost(app: NuphosApplication): PhoneRuntimeHost {
+        val bundle = PhoneRuntimeBundle(app)
+        return ProcessPhoneRuntimeHost({ bundle.available }, bundle::command)
+    }
+
+    /**
+     * The device id this phone registers with Nuphos for the signed-in account, once the runtime has started for it.
+     * Reads a file, so call it off the main thread.
+     */
+    fun deviceId(context: Context): String? {
+        val key = controller?.accountKey ?: return null
+        return PhoneRuntimeBundle.deviceIdFile(context, key).takeIf { it.isFile }
+            ?.readText()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 }
     }
 
     /** Nuphos is signing out, switching accounts or losing AI access. */

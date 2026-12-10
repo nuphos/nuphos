@@ -34,6 +34,7 @@ export function RuntimeLoginBody({
   device,
   onSignOut,
   onVault,
+  onOwnSignIn,
 }: {
   teamId: string
   instance: RuntimeInstance
@@ -42,6 +43,8 @@ export function RuntimeLoginBody({
   device?: AgentDevice
   /** Offers a Claude Code token from Vault; called once the runtime uses the chosen one. */
   onVault?: () => void
+  /** Offers this computer's own sign-in in place of signing in the new runtime. */
+  onOwnSignIn?: () => void
   /** How it is signed in now, when it is. */
   current?: SignInMethod
   /** Signs out of the API key; `switching` when an account sign-in follows. */
@@ -213,6 +216,7 @@ export function RuntimeLoginBody({
             account={account}
             vault={vault !== null}
             onChange={setMethod}
+            {...(onOwnSignIn ? { onOwnSignIn } : {})}
           />
         ) : method === 'key' ? (
           byKey(keyable)

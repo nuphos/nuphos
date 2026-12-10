@@ -16,6 +16,7 @@ type ConnectorKeys =
   | 'figmaIntegrations'
   | 'supabaseIntegrations'
   | 'vercelIntegrations'
+  | 'canvaIntegrations'
   | 'cloudflareAccounts'
   | 'instaboxAccounts'
 
@@ -35,6 +36,7 @@ export type ConnectorCredentialOptions = Pick<
   | 'figmaIntegrations'
   | 'supabaseIntegrations'
   | 'vercelIntegrations'
+  | 'canvaIntegrations'
   | 'cloudflareAccounts'
   | 'instaboxAccounts'
 >
@@ -52,6 +54,7 @@ export const emptyConnectorCredentialOptions = (): ConnectorCredentialOptions =>
   figmaIntegrations: [],
   supabaseIntegrations: [],
   vercelIntegrations: [],
+  canvaIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
 })
@@ -69,6 +72,7 @@ export const connectorCredentialOptionsProjection = {
   figmaIntegrations: 1,
   supabaseIntegrations: 1,
   vercelIntegrations: 1,
+  canvaIntegrations: 1,
   cloudflareAccounts: 1,
   instaboxAccounts: 1,
 } as const
@@ -157,6 +161,13 @@ export function connectorCredentialOptions(
       label: binding.label,
       handle: binding.handle,
     }))
+  const canvaIntegrations = (doc?.canvaIntegrations ?? [])
+    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .map((binding) => ({
+      integrationId: binding.id.toHexString(),
+      label: binding.label,
+      handle: binding.handle,
+    }))
   const plaudAccounts = (doc?.plaudAccounts ?? [])
     .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
     .map((binding) => ({ bindingId: binding.id.toHexString(), label: binding.label }))
@@ -187,6 +198,7 @@ export function connectorCredentialOptions(
     figmaIntegrations,
     supabaseIntegrations,
     vercelIntegrations,
+    canvaIntegrations,
     cloudflareAccounts,
     instaboxAccounts,
   }

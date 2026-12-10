@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nuphos_canvas">#F7F7F7</color>
-    <color name="nuphos_canvas_dark">#141414</color>
+    <color name="nuphos_canvas">#F5F4F2</color>
+    <color name="nuphos_canvas_dark">#141312</color>
     <color name="ic_launcher_background">#131313</color>
 </resources>

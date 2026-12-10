@@ -24,12 +24,9 @@ object NewRuntime {
         while (nameTaken(existing, name)) { n++; name = "$base $n" }
         return name
     }
-    /** Antigravity's sign-in is the computer's own: without it, the computer installs it; null for a signed-in one, so the list leaves it out. */
-    fun action(existing: List<AgentRuntime>, provider: String): Action? =
-        existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) }
-            ?: if (provider == "antigravity" && existing.any { it.provider == provider }) null else Action.Create
-    /** The computer's own Antigravity takes no name and is never removed: it is installed, not added. */
-    fun own(provider: String?) = provider == "antigravity"
+    /** A signed-out runtime of that provider is signed in again rather than doubled; else one is added, which has the computer install the CLI it is missing. */
+    fun action(existing: List<AgentRuntime>, provider: String): Action =
+        existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) } ?: Action.Create
 
 }
 
@@ -61,12 +58,8 @@ class NewRuntimeStore(
     fun choose(candidate: String) {
         if (closed || !current() || !device.canAddRuntime || candidate !in NewRuntime.providers || busy) return
         when (val action = NewRuntime.action(existing(), candidate)) {
-            NewRuntime.Action.Create -> {
-                provider = candidate; name = NewRuntime.defaultName(existing(), candidate)
-                if (NewRuntime.own(candidate)) create()
-            }
+            NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }
-            null -> Unit
         }
     }
     fun create() {
@@ -123,7 +116,6 @@ class NewRuntimeStore(
         }
     }
     private suspend fun discard() {
-        if (NewRuntime.own(provider)) { receipt = null; uncertain = false; return }
         val id = receipt?.instanceId ?: instanceId?.takeIf { uncertain } ?: return
         api.discard(device.id, id)
         receipt = null; uncertain = false

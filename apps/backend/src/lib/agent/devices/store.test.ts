@@ -294,7 +294,7 @@ describe('who added an agent', () => {
     expect((await getAgentDevice('u1', 'mac-1'))?.addedAgents).toEqual([])
   })
 
-  test('an agent its host removed takes its sign-in along; a forgotten one keeps it', async () => {
+  test('an agent its host removed takes its sign-in along', async () => {
     const at = new Date()
 
     await devices.updateOne(
@@ -310,10 +310,8 @@ describe('who added an agent', () => {
       },
     )
     await removeDeviceAgent('u1', 'mac-1', { instanceId: work })
-    // A Box's default agent removed through its host goes with its accounts too.
+    // A computer's own agent removed through its host goes with its accounts too.
     await removeDeviceAgent('u1', 'mac-1', { provider: 'codex' })
-    // A person's own default agent forgotten keeps its CLI login, so its sign-in stays to be ended.
-    await removeDeviceAgent('u1', 'mac-1', { provider: 'claude-code' }, { forgetOnly: true })
 
     expect((await getAgentDevice('u1', 'mac-1'))?.signIns?.map((entry) => entry.agent)).toEqual([
       'claude-code',

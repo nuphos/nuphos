@@ -588,6 +588,31 @@
                         "additionalProperties": false
                       }
                     },
+                    "canvaIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -919,6 +944,14 @@
                         },
                         "default": []
                       },
+                      "canvaIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -994,7 +1027,11 @@
                             "linear",
                             "gmail",
                             "google-drive",
-                            "google-calendar"
+                            "google-calendar",
+                            "outlook",
+                            "outlook-calendar",
+                            "onedrive",
+                            "microsoft-teams"
                           ]
                         }
                       },
@@ -1190,6 +1227,13 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
+                        "canvaIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
                         "githubInstallationIds": {
                           "type": "array",
                           "items": {
@@ -1265,7 +1309,11 @@
                               "linear",
                               "gmail",
                               "google-drive",
-                              "google-calendar"
+                              "google-calendar",
+                              "outlook",
+                              "outlook-calendar",
+                              "onedrive",
+                              "microsoft-teams"
                             ]
                           }
                         },
@@ -1828,6 +1876,31 @@
                           }
                         },
                         "vercelIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "canvaIntegrations": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -16980,7 +17053,7 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
@@ -17131,7 +17204,7 @@
                               "unconfirmed",
                               "cancelled"
                             ],
-                            "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                            "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                           },
                           "kind": {
                             "type": "string",
@@ -17264,7 +17337,7 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
@@ -17388,7 +17461,7 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
@@ -17540,7 +17613,7 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",

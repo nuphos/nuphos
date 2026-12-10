@@ -84,7 +84,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.session.RuntimeObservation
 import ai.nuphos.android.ui.chat.ActivityText
@@ -101,7 +100,6 @@ import ai.nuphos.android.model.botFace
 import ai.nuphos.android.model.TransferUpload
 import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.session.AiAccess
-import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
@@ -287,8 +285,8 @@ fun ChannelScreen(
                 title = {
                     // A Bot's chat opens its details; a group chat, its Members, once it has loaded.
                     val group = botFace == null
-                    // "Starting computer…", "Paused" or the Bot's Offline tag comes first (ChannelWake.stateWord, ChannelView.swift).
-                    ChatTitleCapsule(session.faces, session.title, BotStateLine(tasks, ChannelWake.stateWord(session, pausedBox != null)),
+                    // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
+                    ChatTitleCapsule(session.faces, session.title, ChannelWake.stateWord(session, pausedBox != null),
                         enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry") {
                         if (group) showMembers = true else detailsOpen = true
                     }
@@ -389,31 +387,12 @@ fun ChannelScreen(
     }
 }
 
-/**
- * Under a Bot's name, what its Tasks are doing: "1 needs input · 1 running", waiting when one waits on you.
- * An offline Bot says so first, as on iOS: nothing it runs moves until it is back.
- */
-@Composable
-private fun BotStateLine(tasks: List<AgentConversation>, wake: String? = null): Pair<String, Boolean>? {
-    // Nothing the Bot runs moves until its computer is up, so that word comes first, in the attention colour.
-    if (wake != null) return wake to true
-    val store = LocalAgentStore.current
-    val states = tasks.map { store.taskState(it) }
-    val waiting = states.count { it == AgentStore.TaskState.Waiting }
-    val running = states.count { it == AgentStore.TaskState.Running }
-    val parts = listOfNotNull(
-        waiting.takeIf { it > 0 }?.let { stringResource(R.string.chat_bot_state_waiting, it) },
-        running.takeIf { it > 0 }?.let { stringResource(R.string.chat_bot_state_running, it) },
-    )
-    return if (parts.isEmpty()) null else parts.joinToString(" · ") to (waiting > 0)
-}
-
 /** iOS `caption2`: 11. */
 private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
 
-/** The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with the Bot's state under the name. */
+/** The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name. */
 @Composable
-private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, title: String, state: Pair<String, Boolean>?,
+private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, title: String, state: String?,
                              enabled: Boolean, tag: String, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = Modifier.height(44.dp).testTag(tag), shape = CircleShape,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
@@ -422,9 +401,8 @@ private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, titl
             Column {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary)
-                state?.let { (text, waiting) ->
-                    Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"),
-                        color = if (waiting) LocalAttention.current else LocalMuted.current)
+                state?.let { text ->
+                    Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
                 }
             }
         }

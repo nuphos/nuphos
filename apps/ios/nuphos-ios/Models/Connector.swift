@@ -138,6 +138,8 @@ extension Connector {
               bind: .oauth(path: "supabase-integrations", callbackHost: "supabase-callback"), detailKeys: ["handle"]),
         .init(key: "vercel", title: "Vercel", logo: "logo-vercel", category: .infrastructure,
               bind: .oauth(path: "vercel-integrations", callbackHost: "vercel-callback"), detailKeys: ["handle"]),
+        .init(key: "canva", title: "Canva", logo: "logo-canva", category: .design,
+              bind: .oauth(path: "canva-integrations", callbackHost: "canva-callback"), detailKeys: ["handle"]),
         .init(key: "onprem", title: "Clusters", logo: "logo-kubernetes", category: .infrastructure, bind: .desktopOnly,
               detailKeys: ["contextName"]),
 

@@ -9,14 +9,14 @@ import {
   quotaWindowLine,
   quotaWindowTone,
 } from '../../lib/runtimeQuota'
-import { agentName, agentRunsOn, visibleAgent } from '../settings/agentPresentation'
+import { agentName, agentRunsOn } from '../settings/agentPresentation'
 import { ResetsIn } from '../settings/RuntimeUsageBar'
 
 export function StatsSubscriptions({ teamId }: { teamId: string }) {
   const catalog = useRuntimeInstances(teamId)
   const quotas = useRuntimeQuotas(teamId)
   const computer = useThisComputer()
-  const instances = catalog.instances.filter(visibleAgent)
+  const instances = catalog.instances
 
   if (catalog.loading) return <p className="text-sm text-tertiary">{t('Loading...')}</p>
   if (catalog.error) return <p className="text-sm text-tertiary">{t('Could not load runtimes')}</p>

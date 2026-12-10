@@ -39,9 +39,12 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
 `,
         { mode: 0o755, flag: 'wx' },
       )
-      try {
-        const { deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh())
+      let deviceId: string | undefined
 
+      try {
+        deviceId = (await page.evaluate(() => window.api.localRuntimeRefresh())).deviceId
+        // Installed after the first start, it is listed once linked with its own sign-in (#6501).
+        await page.evaluate(() => window.api.localRuntimeAdopt('codex'))
         await until('this computer’s Codex runtime to be listed', () =>
           page.evaluate(
             async ({ teamId, deviceId }) =>
@@ -90,6 +93,12 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
       } finally {
         provider.close()
+        await page
+          .evaluate(
+            ({ teamId, deviceId }) => window.api.boxRemoveAgent(deviceId, teamId, 'codex'),
+            { teamId: stack.teamId, deviceId: deviceId ?? '' },
+          )
+          .catch(() => {})
         rmSync(codex, { force: true })
         await page.evaluate(() => window.api.localRuntimeRefresh())
       }

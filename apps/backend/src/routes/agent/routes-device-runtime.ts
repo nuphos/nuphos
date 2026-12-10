@@ -194,7 +194,7 @@ export function createDeviceRuntimeRoutes(
     if (c.req.query('reclaim') === '1' && (await deps.holder.presence.get(userId, deviceId)))
       throw new AppError(409, 'device_held', 'Another connection holds this computer')
 
-    const from = requestOrigin((name) => c.req.header(name))
+    const from = requestOrigin(c)
     const { recordAgents } = deps.holder
     // Bounded: it is the caller's own text, kept only to tell one app version from another.
     const client = c.req.header('x-atlas-client')?.trim().slice(0, 80)
