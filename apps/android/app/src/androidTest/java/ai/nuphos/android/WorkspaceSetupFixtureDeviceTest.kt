@@ -82,6 +82,7 @@ class WorkspaceSetupFixtureDeviceTest {
                 val request = chain.request(); requests += request
                 val path = request.url.encodedPath
                 val create = request.method == "POST" && path == "/teams"
+                val invitationsRead = request.method == "GET" && path == "/invitations"
                 val join = request.method == "POST" && path == "/teams/discoverable/${b.id}/join"
                 val teamRead = request.method == "GET" && path == "/teams"
                 val discovery = request.method == "GET" && path == "/teams/discoverable"
@@ -95,7 +96,7 @@ class WorkspaceSetupFixtureDeviceTest {
                 val backgroundRead = request.method == "GET" && (path == "/agent/credential-options" || path == "/agent/devices" || path.endsWith("/agent-runtimes/quota"))
                 // What the pages read to know whether the workspace has a runtime yet.
                 val runtimes = request.method == "GET" && path.matches(Regex("/teams/[a-f0-9]{24}/agent-runtimes"))
-                if (!create && !join && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !backgroundRead && !runtimes) unexpected += request
+                if (!create && !join && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !backgroundRead && !runtimes) unexpected += request
                 var code = 200
                 val body = when {
                     create || join -> {
@@ -109,6 +110,7 @@ class WorkspaceSetupFixtureDeviceTest {
                     }
                     teamRead -> { code = membershipStatus; """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
                     discovery -> { code = discoveryStatus; """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), discovered)}}""" }
+                    invitationsRead -> """{"invitations":[]}"""
                     consent -> """{"version":"2026-11-23","accepted":true}"""
                     connectors -> "{}"
                     favorites -> """{"entries":[],"revision":0}"""
