@@ -22,6 +22,7 @@
     <string name="chats_bots">봇</string>
     <string name="chats_bot">봇</string>
     <string name="chats_new_bot">새 봇</string>
+    <string name="chats_loading">채팅 불러오는 중…</string>
     <string name="chats_empty_title">아직 Bot이 없습니다</string>
     <string name="chats_empty_body">봇은 대화하며 일을 맡길 수 있는 팀원입니다. +를 눌러 첫 번째 봇을 만드세요.</string>
     <string name="chats_more_actions">더 보기</string>

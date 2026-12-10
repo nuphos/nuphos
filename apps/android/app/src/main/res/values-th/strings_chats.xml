@@ -22,6 +22,7 @@
     <string name="chats_bots">บอท</string>
     <string name="chats_bot">บอท</string>
     <string name="chats_new_bot">บอทใหม่</string>
+    <string name="chats_loading">กำลังโหลดแชต…</string>
     <string name="chats_empty_title">ยังไม่มี Bot</string>
     <string name="chats_empty_body">บอทคือเพื่อนร่วมทีมที่คุณแชตด้วยและมอบหมายงานให้ได้ แตะ + เพื่อสร้างบอทตัวแรก</string>
     <string name="chats_more_actions">การทำงานเพิ่มเติม</string>

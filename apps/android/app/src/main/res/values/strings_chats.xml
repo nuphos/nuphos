@@ -23,6 +23,7 @@
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">New Bot</string>
+    <string name="chats_loading">Loading chats…</string>
     <string name="chats_empty_title">No Bots yet</string>
     <string name="chats_empty_body">A Bot is a teammate you chat with and hand work to. Tap + to make your first one.</string>
     <string name="chats_more_actions">More actions</string>
