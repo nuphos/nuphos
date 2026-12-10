@@ -1,0 +1,19 @@
+#!/bin/sh
+# In $ALPINE_IMAGE (linux/arm64): static BusyBox with 16 KB ELF alignment -> /work/out/arm64-v8a/libbusybox.so
+set -eu
+. /runtime/upstream.env
+apk add --no-cache build-base linux-headers perl bzip2 >/dev/null
+src=/work/build/busybox-$BUSYBOX_VERSION
+rm -rf "$src"; mkdir -p /work/build /work/out/arm64-v8a /work/out/licenses/busybox
+tar -xjf "/work/downloads/busybox-$BUSYBOX_VERSION.tar.bz2" -C /work/build
+cd "$src"
+make defconfig >/dev/null
+sed -i -e 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' \
+  -e 's/^CONFIG_TC=y/# CONFIG_TC is not set/' \
+  -e 's/^CONFIG_FEATURE_SUID=y/# CONFIG_FEATURE_SUID is not set/' \
+  -e 's/^CONFIG_SHA1_HWACCEL=y/# CONFIG_SHA1_HWACCEL is not set/' \
+  -e 's/^CONFIG_SHA256_HWACCEL=y/# CONFIG_SHA256_HWACCEL is not set/' .config
+yes "" | make oldconfig >/dev/null 2>&1 || true
+make -j"$JOBS" SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" LDFLAGS="-Wl,-z,max-page-size=16384" >/dev/null
+cp busybox /work/out/arm64-v8a/libbusybox.so
+cp LICENSE /work/out/licenses/busybox/LICENSE

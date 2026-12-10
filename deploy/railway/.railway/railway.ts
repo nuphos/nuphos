@@ -61,6 +61,11 @@ export default defineRailway(() => {
     env: {
       NODE_ENV: 'production',
       PORT: '3000',
+      // Requests reach this container from Railway's edge proxy, so the TCP peer
+      // is that proxy. One appended hop is the assumption here and it should be
+      // confirmed against the header the backend actually receives — see the
+      // README. Override it in `.env` before planning if your plan disagrees.
+      CLIENT_IP_SOURCE: optional('CLIENT_IP_SOURCE') ?? 'forwarded:1',
       MONGODB_URI: `mongodb://nuphos:${encodeURIComponent(mongoPassword)}@\${{mongo.RAILWAY_PRIVATE_DOMAIN}}:27017/nuphos?authSource=admin&replicaSet=rs0&directConnection=true`,
       MONGODB_DB: 'nuphos',
       NUPHOS_JWT_SECRET: required('JWT_SECRET'),

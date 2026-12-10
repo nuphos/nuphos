@@ -319,7 +319,7 @@ class TaskScreenParityFixtureDeviceTest {
         // A flat fill in the neutral container colour, and round: the corner shows the list behind it.
         val pixels = latest().captureToImage().toPixelMap()
         val fill = pixels[pixels.width / 2, px(4.dp).toInt()]
-        assertEquals(if (dark) Color(0xFF202024) else Color(0xFFF1F1F4), fill)
+        assertEquals(if (dark) Color(0xFF242321) else Color(0xFFF2F0EC), fill)
         assertTrue("Round, not a rounded square", pixels[1, 1] != fill)
         capture("task-latest-button")
         latest().performClick()

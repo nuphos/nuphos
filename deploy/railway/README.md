@@ -64,6 +64,19 @@ Wait for `https://<API_DOMAIN>/health/ready` to return 200. Services restart aut
 `/health/redis` reports disabled. In Nuphos Desktop select **Self-hosted? Set API
 endpoint**, enter the backend HTTPS origin, sign in by email, and create a team.
 
+## Client IP
+
+Per-IP rate limits key on `CLIENT_IP_SOURCE`, which the template sets to
+`forwarded:1`: requests arrive at the container from Railway's edge proxy, and
+one appended hop is the assumption. **That assumption still needs confirming
+against this deployment** — Railway's edge behaviour is not documented to that
+level of certainty here. To check it, make two requests from different clients
+to a rate-limited endpoint and confirm they do not share a bucket, then make one
+with a made-up left-hand entry in `X-Forwarded-For` and confirm it lands in the
+same bucket as that client's real request. If one hop is wrong, set
+`CLIENT_IP_SOURCE` in `.env` before planning (`forwarded:2`, `cloudflare`, or
+`socket`) — [docs/client-ip.md](../../docs/client-ip.md) explains the counting.
+
 ## Deploy the runtime project
 
 Use a **separate shell and Railway project**, with no shared database, storage,

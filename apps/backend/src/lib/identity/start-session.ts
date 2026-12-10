@@ -28,7 +28,7 @@ export async function startSession(c: Context, user: NuphosUser, viaWebsite = fa
 
 /** The session itself, once every factor the account requires has passed. */
 export async function issueSession(c: Context, user: NuphosUser, viaWebsite = false) {
-  const seen = signInSource((name) => c.req.header(name))
+  const seen = signInSource(c)
   const source = viaWebsite ? { client: seen.client, userAgent: seen.userAgent } : seen
   // Compared with the account's other sessions before this one joins them.
   const isNew = await isNewSignIn(user, source)

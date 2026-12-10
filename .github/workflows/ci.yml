@@ -247,6 +247,8 @@ jobs:
               - '.github/workflows/ci.yml'
             android:
               - 'apps/android/**'
+              # The phone runtime (apps/android/runtime/phone) runs the desktop tunnel client and config.
+              - 'apps/desktop/electron/main/local-runtime/**'
               - '.github/workflows/android-release.yml'
               - '.github/workflows/ci.yml'
             # The Compose stack builds the backend image from source.
@@ -1353,6 +1355,12 @@ jobs:
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Test the phone runtime
+        working-directory: apps/android/runtime/phone
+        run: node --test --experimental-strip-types test/*.test.ts
       - name: Test and lint
         working-directory: apps/android
         run: |

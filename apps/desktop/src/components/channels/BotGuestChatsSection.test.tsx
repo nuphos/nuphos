@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { mock, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+
+import type { BotGuestChat } from '../../api/bot-directory-types'
+
+const user = { id: 'u1', name: 'Alice', email: 'a@x.dev', avatarURL: '' }
+let chats: BotGuestChat[] = []
+
+mock.module('../../lib/query/team', () => ({
+  botGuestChatsQuery: (teamId: string, botId: string) => ({
+    queryKey: ['guest-chats', teamId, botId],
+    queryFn: () => Promise.resolve(chats),
+  }),
+  botGuestChatQuery: (teamId: string, botId: string, chatId: string) => ({
+    queryKey: ['guest-chat', teamId, botId, chatId],
+    queryFn: () => Promise.resolve([]),
+  }),
+}))
+
+const dom = new Window()
+const browser: Record<string, unknown> = {
+  window: dom,
+  navigator: dom.navigator,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}
+
+for (const key of Object.getOwnPropertyNames(dom))
+  if (!(key in globalThis)) browser[key] = Reflect.get(dom, key)
+for (const [key, value] of Object.entries(browser))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+
+const { createRoot } = await import('react-dom/client')
+const { BotGuestChatsSection } = await import('./BotGuestChatsSection')
+
+async function render(owned: boolean) {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const client = new QueryClient()
+
+  await act(async () => {
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(BotGuestChatsSection, { teamId: 'team', bot: 'bot', owned }),
+      ),
+    )
+  })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
+
+  return container.textContent ?? ''
+}
+
+test('shows teammates’ chats to the owner, group chats by title', async () => {
+  chats = [
+    {
+      sessionId: 'c1',
+      group: false,
+      title: '',
+      user,
+      lastActiveAt: '2026-01-01T00:00:00Z',
+      archived: false,
+    },
+    {
+      sessionId: 'c2',
+      group: true,
+      title: 'Launch room',
+      user,
+      lastActiveAt: '2026-01-01T00:00:00Z',
+      archived: false,
+    },
+  ]
+  const text = await render(true)
+
+  assert.ok(text.includes('Alice'))
+  assert.ok(text.includes('Launch room'))
+})
+
+test('stays hidden for a non-owner and when there are no chats', async () => {
+  assert.equal(await render(false), '')
+  chats = []
+  assert.equal(await render(true), '')
+})
