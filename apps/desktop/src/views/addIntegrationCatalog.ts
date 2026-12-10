@@ -55,6 +55,7 @@ export type AddIntegrationKey =
   | 'slack'
   | 'discord'
   | 'lark'
+  | 'whatsapp'
 
 export type CatalogItem = {
   key: AddIntegrationKey
@@ -119,6 +120,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   slack: { name: 'Slack', description: t('Chat with Nuphos from Slack channels.') },
   discord: { name: 'Discord', description: t('Mention Nuphos in Discord channels.') },
   lark: { name: 'Lark (Feishu)', description: t('Chat with Nuphos from Lark (Feishu) groups.') },
+  whatsapp: { name: 'WhatsApp', description: t('Chat with Nuphos from your own WhatsApp.') },
 }
 
 // Alternate names people type instead of the official one. These have to be
