@@ -22,6 +22,7 @@ export const createBotScenario: Scenario = {
     // one stays unused until the runtime scenarios.
     await newTask(page)
     await pickAgent(page, 'E2E fixture agent')
+    await page.getByRole('tab', { name: 'Bots' }).click()
     await page.getByRole('button', { name: 'New Bot', exact: true }).click()
     await page.getByRole('textbox', { name: 'Bot name' }).fill('E2E Bot')
     await page.getByRole('button', { name: 'Create', exact: true }).click()

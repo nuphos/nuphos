@@ -81,6 +81,12 @@ export const threadScenarios: Scenario[] = [
         await chip()
         await page.getByRole('slider').press('End')
         await page.waitForTimeout(500)
+
+        // The latest Task may have left fast mode on.
+        if (await page.getByRole('button', { name: 'Turn off fast mode' }).isVisible()) {
+          await page.getByRole('button', { name: 'Turn off fast mode' }).click()
+        }
+
         await page.getByRole('button', { name: 'Turn on fast mode' }).click()
         await page.keyboard.press('Escape')
         // Picked right after a reply, before the Desktop hears the runtime is idle, they wait
