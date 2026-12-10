@@ -52,7 +52,8 @@ enum class StopReason {
 
     /**
      * The runtime process kept exiting before it reported any state, for example when an executable cannot run on
-     * this phone. Starting it again, or reopening Nuphos while it is left on, tries again.
+     * this phone. A runtime that cannot reach Nuphos says so before it exits, so a network problem never ends here.
+     * Starting it again, or reopening Nuphos while it is left on, tries again with the full number of attempts.
      */
     Failed,
 }
@@ -99,6 +100,8 @@ class PhoneRuntimeController(
     private val host: PhoneRuntimeHost,
     private val store: PhoneRuntimeStore,
     private val label: String,
+    /** The x-atlas-client header of the app's own requests; the runtime sends it with its requests too. */
+    private val client: String? = null,
     private val keepsRunningInBackground: Boolean = false,
     private val account: () -> PhoneAccount?,
 ) {
@@ -213,7 +216,8 @@ class PhoneRuntimeController(
      */
     fun accountChanged() {
         checkAccount()
-        if (!active && allowed) {
+        // A pending restart keeps its backoff: every auth state update, a token refresh too, lands here.
+        if (!active && allowed && timer == null) {
             retries = 0
             resume()
         }
@@ -235,6 +239,7 @@ class PhoneRuntimeController(
         if (!foreground && state.value != PhoneRuntimeState.Reconnecting) return
         val current = account() ?: return
         if (store.enabledFor != current.key || !host.available) return
+        if (state.value == PhoneRuntimeState.Stopped(StopReason.Failed)) startFailures = 0
         launch(current)
     }
 
@@ -273,9 +278,12 @@ class PhoneRuntimeController(
         }
     }
 
-    /** Returns true when [line] reported the runtime's state. */
+    /** Returns true when [line] reported the runtime's state, or that it cannot reach Nuphos. */
     private fun receive(line: String): Boolean {
         val message = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return false
+        // The runtime could not reach Nuphos to register (no network, a captive portal, a backend outage) and stops
+        // next. That is no sign that it cannot run on this phone, so the exit is retried like any other.
+        if (message["unreachable"]?.jsonPrimitive?.booleanOrNull == true) return true
         codexMessage(message)
         if ("state" !in message) return false
         val connected = message["connected"]?.jsonPrimitive?.booleanOrNull ?: false
@@ -294,7 +302,8 @@ class PhoneRuntimeController(
     }
 
     // The process ended without Stop: start it again with backoff while it may run and the user left it on.
-    // [reported] is false when it ended before reporting any state, so a restart would most likely end the same way.
+    // [reported] is false when it ended before reporting any state or a network problem, so a restart would most likely
+    // end the same way.
     private fun exited(run: Int, reported: Boolean) {
         if (run != generation) return
         process = null
@@ -348,6 +357,7 @@ class PhoneRuntimeController(
         put("base", target.origin)
         put("token", target.token)
         put("label", label)
+        client?.let { put("client", it) }
     }.toString()
 
     companion object {

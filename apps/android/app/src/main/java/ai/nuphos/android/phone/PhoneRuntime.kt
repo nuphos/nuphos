@@ -2,6 +2,7 @@ package ai.nuphos.android.phone
 
 import ai.nuphos.android.NuphosApplication
 import ai.nuphos.android.data.BackendOrigin
+import ai.nuphos.android.data.Http
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -52,6 +53,7 @@ object PhoneRuntime {
             host = host,
             store = PreferencesPhoneRuntimeStore(app),
             label = "Nuphos · " + Build.MODEL.take(64),
+            client = Http.clientHeader(),
             keepsRunningInBackground = true,
         ) {
             val token = app.authSession.token
