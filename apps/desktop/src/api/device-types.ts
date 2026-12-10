@@ -1,7 +1,6 @@
 import type { BoxStatus } from './box-types.ts'
-import type { LocalAgentProvider } from './local-agent-providers.ts'
-
-export type { LocalAgentProvider }
+import type { CustomAgentInput, LocalAgentProvider } from './local-agent-providers.ts'
+export type { CustomAgentInput, LocalAgentProvider }
 
 export type DeviceIdentity = {
   deviceId: string
@@ -42,7 +41,6 @@ export type DeviceExecAuditPage = {
 /** The agents this app signs in itself, through their own CLI login; the rest sign in from Nuphos. */
 export type CliLoginProvider = 'claude-code' | 'codex'
 
-/** One more agent of a provider on a device. `runtimeId` is the catalog's RuntimeInstance.id. */
 /** A Vault item shared with a computer, by its owner's id and its name. */
 export type VaultRef = { owner: string; item: string }
 
@@ -119,6 +117,7 @@ export type LocalRuntimeState = {
   /** This computer's own connection to Nuphos, while someone is signed in. */
   connection?: 'online' | 'reconnecting' | 'superseded' | 'revoked'
   customProviders?: Partial<Record<CustomProviderAgent, CustomProviderSaved>>
+  customAgent?: CustomAgentInput
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
@@ -167,7 +166,6 @@ export type LocalAgentShareState = {
   managerIds?: string[]
 }
 
-/** A teammate's conversation waiting for the owner's answer before it runs on their computer. */
 /** Where a person's own conversation stands with the owner of a shared computer; null when never asked. */
 export type ShareApprovalStatus = 'pending' | 'approved' | 'denied' | null
 
@@ -231,7 +229,9 @@ export type AgentDevice = {
   desktopRuntimeId?: string // The viewer's own computer: the runtime id that opens its screen.
   app?: { version: string; update?: { version: string; ready: boolean } } // The viewer's other computer's Nuphos Desktop.
   outdated?: 'desktop' | 'cli' // Which Nuphos on it is older than the backend supports.
-  autoInstall?: boolean // Whether it updates itself when idle; absent while it is offline or older.
+  /** Whether it updates itself when idle or reclaims memory under pressure; absent on older hosts. */
+  autoInstall?: boolean
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
 }
 
 export type AgentDeviceList = {

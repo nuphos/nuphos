@@ -615,7 +615,7 @@ struct ChannelRow: View {
         let typing = channel.botTyping(in: store.observations, team: team)
         ListRow(title: title, time: channel.lastActiveAt, busy: busy) {
             if store.unread.contains(team: team, session: channel.sessionId) {
-                ListRowMetrics.dot(Theme.unread).accessibilityLabel("Unread posts")
+                ListRowMetrics.dot().accessibilityLabel("Unread posts")
             }
         } avatar: {
             // Every Bot sits on a disc, its tint or white; a group's faces keep their cluster.

@@ -40,6 +40,10 @@ const SRC = {
   gmail: '/gmail.svg',
   'google-drive': '/google-drive.svg',
   'google-calendar': '/google-calendar.svg',
+  outlook: '/outlook.svg',
+  'outlook-calendar': '/outlook.svg',
+  onedrive: '/onedrive.svg',
+  'microsoft-teams': '/microsoft-teams.svg',
   zeabur: '/zeabur-dark-bg.svg',
   vanta: '/vanta.png',
   secureframe: '/secureframe.png',
@@ -64,6 +68,7 @@ const SRC = {
   slack: '/slack.svg',
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
+  whatsapp: '/whatsapp.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'

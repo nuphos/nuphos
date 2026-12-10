@@ -994,7 +994,11 @@
                             "linear",
                             "gmail",
                             "google-drive",
-                            "google-calendar"
+                            "google-calendar",
+                            "outlook",
+                            "outlook-calendar",
+                            "onedrive",
+                            "microsoft-teams"
                           ]
                         }
                       },
@@ -1265,7 +1269,11 @@
                               "linear",
                               "gmail",
                               "google-drive",
-                              "google-calendar"
+                              "google-calendar",
+                              "outlook",
+                              "outlook-calendar",
+                              "onedrive",
+                              "microsoft-teams"
                             ]
                           }
                         },
@@ -16986,7 +16994,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17136,7 +17145,8 @@
                             "type": "string",
                             "enum": [
                               "text",
-                              "task"
+                              "task",
+                              "alarm"
                             ]
                           },
                           "dispatchedAt": {
@@ -17268,7 +17278,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17391,7 +17402,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17542,7 +17554,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {

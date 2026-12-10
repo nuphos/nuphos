@@ -5,10 +5,10 @@ import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstance } from './agent-instances.ts'
 import type { LocalAgentLogin } from './agent-login.ts'
-import type { LocalRuntimeBundle } from './config.ts'
+import type { LocalRuntimeBundle, LocalRuntimeLaunch } from './config.ts'
+import type { CustomAgent } from './custom-agent.ts'
 import type { CustomProvider, CustomProviderAgent, KeyStore } from './custom-provider.ts'
 import type { LocalModelCatalog } from './model-probe.ts'
-import type { OpenabProcessOptions, RunningRuntime } from './openab-process.ts'
 import type { SleepState } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 import type { LocalConnection } from './tunnel-streams.ts'
@@ -43,10 +43,25 @@ export type LocalRuntimeViewState = LocalRuntimeState & {
   sleepPrevention: SleepState
   /** This account's own model providers; the keys stay in the credential store. */
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>
+  /** This computer's custom ACP agent, as its owner set it. */
+  customAgent?: CustomAgent
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProvider>
   claudeLogin: ReturnType<LocalAgentLogin['state']>
   codexLogin: ReturnType<LocalAgentLogin['state']>
+}
+
+export type RunningRuntime = {
+  port: number
+  authKey: string
+  controlKey: string
+  pid?: number
+  scope?: string
+  provider?: LocalAgentProvider
+}
+
+export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & {
+  logDir: string
 }
 
 export type RuntimeProcess = {

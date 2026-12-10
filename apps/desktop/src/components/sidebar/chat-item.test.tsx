@@ -319,6 +319,32 @@ test('a Bot question stays out of the preview, which keeps the newest post, and 
   }
 })
 
+const dotOf = (snoozedUntil: string) =>
+  chatSidebarItem({
+    conversation: {
+      ...conversation,
+      inputRequests: [
+        {
+          id: 'q',
+          category: 'choice',
+          question: 'Which?',
+          status: 'open',
+          askedAt: '2026-11-12T00:00:00Z',
+          snoozedUntil,
+        },
+      ],
+    },
+    teamId: 'team-a',
+    active: false,
+    runtimeState: undefined,
+    unread: false,
+  }).dot
+
+test('a question snoozed to a time still to come keeps the waiting dot off its row until then', () => {
+  assert.notEqual(dotOf('2999-01-01T09:00:00Z'), 'waiting')
+  assert.equal(dotOf('2026-01-01T09:00:00Z'), 'waiting')
+})
+
 test('a Bot says "Getting started" only until its setup chat is opened', () => {
   const chat = { ...item(), key: 'chat', channel: true, preview: 'The newest reply' }
   const previewNode = (botOnboarding: 'pending' | 'active' | 'completed') =>

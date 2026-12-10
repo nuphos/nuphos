@@ -66,6 +66,7 @@ async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask
         away: false,
         dim: false,
         busy: false,
+        here: false,
         onSelect: (id: string) => selected.push(id),
         onAdd: () => {},
         canAdd,

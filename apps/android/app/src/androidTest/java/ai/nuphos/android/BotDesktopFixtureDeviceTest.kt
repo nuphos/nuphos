@@ -597,10 +597,7 @@ class BotDesktopFixtureDeviceTest {
     @Test fun botPageShowsAndOpensWhatItDispatched() {
         dispatched = true
         render("chat-plain", taskNavigation = true, listBots = true)
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-state", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertTextEquals("1 needs input · 1 running")
-        compose.onNodeWithTag("bot-task-entry").assertDoesNotExist()
-        capture("8-bot-state")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("bot-details-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-entry").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-task-row").fetchSemanticsNodes().size == 4 }
         compose.waitForIdle()
@@ -616,7 +613,10 @@ class BotDesktopFixtureDeviceTest {
         capture("10-sub-task-open")
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_back)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertExists()
+        // One Task waits on you and one runs, yet the header shows only the Bot's name, as on iOS (#6312).
+        compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("bot-task-entry").assertDoesNotExist()
+        capture("8-bot-header")
     }
 
     /** As on Desktop (#4080): a pull request linked to the Bot's own session stays off Bot details. A Task's summary keeps it. */

@@ -193,10 +193,6 @@ private struct PostBubble: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if bot.state == .waiting {
-                Circle().fill(Theme.attention).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0.height }
-                    .widgetAccentable()
-            }
             Text(text)
                 .font(.system(size: 13.5))
                 .foregroundStyle(bot.state == .read ? Theme.body : bot.state == .running ? Theme.muted : Theme.heading)
@@ -338,8 +334,7 @@ private struct Column: View {
 
     private var dot: Color? {
         switch bot.state {
-        case .waiting: Theme.attention
-        case .unread: Theme.heading
+        case .waiting, .unread: Theme.unread
         default: nil
         }
     }

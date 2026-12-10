@@ -1,9 +1,12 @@
-import { INSTALLABLE, installAgentCli } from './agent-cli-install.ts'
+import path from 'node:path'
+
+import { homeOf } from './agent-cli-apps.ts'
+import { INSTALLABLE, installAgentCli, installsFromNpm } from './agent-cli-install.ts'
 import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareIsolatedAgentHome } from './agent-home.ts'
 import { userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
-import { agentHomeName } from './providers.ts'
+import { agentHomeName, LOCAL_AGENT_NAMES } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -58,7 +61,19 @@ export function instanceControllerDeps(
         changed()
       }
 
-      return deps.probeCli(provider, env, home)
+      const after = await deps.probeCli(provider, env, home)
+
+      if (!after.installed && !after.error) {
+        const where =
+          process.platform === 'win32' || !installsFromNpm(provider)
+            ? ''
+            : ` in ${path.join(homeOf(env), '.local', 'bin')}`
+
+        install.error = `${LOCAL_AGENT_NAMES[provider]} installed, but Nuphos could not find it${where}.`
+        changed()
+      }
+
+      return after
     },
     userEnv: async (fresh) => ({
       ...(await deps.userEnv(fresh)),

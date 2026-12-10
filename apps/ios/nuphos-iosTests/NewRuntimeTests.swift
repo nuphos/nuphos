@@ -19,7 +19,7 @@ enum NewRuntimeTests {
 
     private static func offersTheSameProvidersInTheSameOrder() {
         #expect(NewRuntime.providers.map(\.rawValue) == [
-            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy",
+            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax",
         ], "The New runtime menu must offer Desktop's LOCAL_AGENT_PROVIDERS in Desktop's order")
         // Every one of them has a name and a mark, so no menu item reads "Unknown runtime".
         for provider in NewRuntime.providers {
@@ -27,7 +27,7 @@ enum NewRuntimeTests {
             #expect(name != "Unknown runtime" && name != "Runtime", "\(provider.rawValue) has no name")
             #expect(RuntimeInstance.Provider.logo(provider.rawValue) != nil, "\(provider.rawValue) has no mark")
         }
-        #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy])
+        #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax])
     }
 
     private static func onlyManagersOfARunningComputerMayAdd() {
@@ -56,11 +56,11 @@ enum NewRuntimeTests {
         #expect(NewRuntime.action([signedIn(.codex, "c")], .codex) == .create)
         // A computer whose report cannot tell is not signed in either.
         #expect(NewRuntime.action([unknown(.grok, "d")], .grok) == .signIn("d"))
-        // Antigravity is the computer's own, with one shared sign-in: without it, the computer
-        // installs it and signs it in; signed in, there is nothing to add and the list leaves it out.
+        // Each Antigravity has a home and an account of its own, so one already signed in
+        // leaves room for another, as with every other provider.
         #expect(NewRuntime.action([], .antigravity) == .create, "A computer without Antigravity cannot add it")
-        #expect(NewRuntime.action([signedIn(.antigravity, "e")], .antigravity) == nil,
-                     "A signed-in Antigravity is listed again")
+        #expect(NewRuntime.action([signedIn(.antigravity, "e")], .antigravity) == .create,
+                     "A computer with a signed-in Antigravity cannot add a second one")
         #expect(NewRuntime.action([signedOut(.antigravity, "f")], .antigravity) == .signIn("f"))
     }
 

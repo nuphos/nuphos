@@ -5,7 +5,7 @@ import Foundation
 /// `newAgentAction` are the same list and the same rule; team runtimes can run more.
 enum NewRuntime {
     static let providers: [RuntimeInstance.Provider] = [
-        .claudeCode, .codex, .grok, .antigravity, .opencode, .dsh, .hermes, .pi, .cursor, .codebuddy,
+        .claudeCode, .codex, .grok, .antigravity, .opencode, .dsh, .hermes, .pi, .cursor, .codebuddy, .minimax,
     ]
 
     /// The runtimes a new Box lists, in this same order, so one that joins later
@@ -16,7 +16,7 @@ enum NewRuntime {
     }
 
     /// Still a preview, as Desktop marks them.
-    static let previews: Set<RuntimeInstance.Provider> = [.dsh, .pi, .cursor, .codebuddy]
+    static let previews: Set<RuntimeInstance.Provider> = [.dsh, .pi, .cursor, .codebuddy, .minimax]
 
     /// What New runtime does for one provider.
     enum Action: Equatable {
@@ -27,15 +27,13 @@ enum NewRuntime {
     }
 
     /// Sign in this computer's signed-out runtime of that provider first, so a lapsed
-    /// sign-in never turns into a second runtime; else add one, which for Antigravity has
-    /// the computer install its own. An older host is the backend's to refuse: the runtimes
-    /// a computer lists say nothing about what its host can do. Nothing for a signed-in
-    /// Antigravity, so the list leaves it out.
-    static func action(_ runtimes: [RuntimeInstance], _ provider: RuntimeInstance.Provider) -> Action? {
+    /// sign-in never turns into a second runtime; else add one, which has the computer
+    /// install the CLI it is missing. An older host is the backend's to refuse: the runtimes
+    /// a computer lists say nothing about what its host can do.
+    static func action(_ runtimes: [RuntimeInstance], _ provider: RuntimeInstance.Provider) -> Action {
         if let idle = runtimes.first(where: { $0.provider == provider && $0.local?.signedIn != true }) {
             return .signIn(idle.id)
         }
-        // Native keyring sign-in is shared; another home does not create another account.
-        return provider == .antigravity && runtimes.contains { $0.provider == provider } ? nil : .create
+        return .create
     }
 }

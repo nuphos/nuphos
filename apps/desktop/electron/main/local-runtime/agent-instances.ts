@@ -22,6 +22,7 @@ export function parseInstance(value: unknown): AgentInstance {
     !item ||
     typeof item.instanceId !== 'string' ||
     !UUID.test(item.instanceId) ||
+    item.provider === 'custom' ||
     !LOCAL_AGENT_PROVIDERS.includes(item.provider!) ||
     typeof item.label !== 'string' ||
     !item.label.trim() ||
