@@ -187,6 +187,13 @@ fn redact(command: &str) -> String {
     out.join(" ")
 }
 
+/// The event Swift gets for a finished tool call. Only its kind, id and status: an item's command
+/// line, arguments and output can hold secrets and must not reach the app's logs. It used to carry
+/// the item's JSON cut at 1200 bytes, which panicked when the cut fell inside a multibyte character.
+fn item_event(item: &Value) -> Value {
+    json!({"codexItem": {"type": item["type"], "id": item["id"], "status": item["status"]}})
+}
+
 /// Codex input for a prompt, after the interruption note when the previous turn was interrupted.
 fn turn_input(prompt: &Value, note: Option<&str>) -> Vec<Value> {
     let mut input = Vec::new();
@@ -654,6 +661,18 @@ impl Agent {
         }
     }
 
+    /// Whether `suspend` interrupted this session's turn. If so, the next turn starts with a note
+    /// about what this one had started.
+    fn note_suspended(&self, sid: &str, log: &TurnLog) -> bool {
+        self.sessions.lock().unwrap().get_mut(sid).is_some_and(|s| {
+            let suspended = std::mem::take(&mut s.suspending);
+            if suspended {
+                s.interrupted = Some(log.interruption_note());
+            }
+            suspended
+        })
+    }
+
     async fn run_turn(&self, sid: &str, params: &Value, out: &Out) -> Result<&'static str> {
         // The note stays pending until a turn has started with it.
         let note = self.sessions.lock().unwrap().get(sid).and_then(|s| s.interrupted.clone());
@@ -708,9 +727,20 @@ impl Agent {
         let mut open: HashSet<String> = HashSet::new();
         let result = loop {
             let event = match events.recv().await {
-                Ok(event) => event,
+                Ok(event) if event["method"] != crate::codex::CLOSED => event,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(_) => break Err(anyhow!("app-server closed")),
+                Ok(_) | Err(_) => {
+                    // iOS can freeze the app and reclaim the socket before the interrupted turn
+                    // reports turn/completed. That turn may have partly run too, so it gets the
+                    // same note as one that ended in time.
+                    if self.note_suspended(sid, &log) {
+                        emit(json!({"codex": {"interruptionNote": log.items.len(), "appServerClosed": true}}));
+                        close_tool_calls(out, sid, &mut open);
+                        text_chunk(out, sid, SUSPEND_NOTICE, None);
+                        break Ok("end_turn");
+                    }
+                    break Err(anyhow!("app-server closed"));
+                }
             };
             let p = &event["params"];
             if p["threadId"].as_str() != Some(thread.as_str()) {
@@ -749,9 +779,7 @@ impl Agent {
                             text_chunk(out, sid, item["text"].as_str().unwrap_or_default(), Some(item_id));
                         }
                     } else if !matches!(kind, "userMessage" | "reasoning") {
-                        let mut evidence = item.to_string();
-                        evidence.truncate(1200);
-                        emit(json!({"codexItem": {"type": kind, "item": evidence}}));
+                        emit(item_event(item));
                         open.remove(item_id);
                         log.completed(item);
                         let failed = item["status"].as_str() == Some("failed") || item["error"].is_object();
@@ -767,15 +795,7 @@ impl Agent {
                 "turn/completed" => {
                     let status = p["turn"]["status"].as_str().unwrap_or("completed");
                     emit(json!({"codex": {"turnCompleted": turn_id, "status": status}}));
-                    let suspended = status == "interrupted"
-                        && self.sessions.lock().unwrap().get_mut(sid).is_some_and(|s| {
-                            let suspended = std::mem::take(&mut s.suspending);
-                            if suspended {
-                                s.interrupted = Some(log.interruption_note());
-                            }
-                            suspended
-                        });
-                    if suspended {
+                    if status == "interrupted" && self.note_suspended(sid, &log) {
                         emit(json!({"codex": {"interruptionNote": log.items.len()}}));
                         close_tool_calls(out, sid, &mut open);
                         text_chunk(out, sid, SUSPEND_NOTICE, None);
@@ -873,6 +893,25 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_item_with_multibyte_text_reports_only_its_kind_id_and_status() {
+        // The old event cut the item's JSON at byte 1200; pad the command until that byte falls
+        // inside a three-byte "漢" of the output.
+        let item = (0..3)
+            .map(|pad| json!({"type": "commandExecution", "id": "c1", "command": format!("echo {}", "x".repeat(pad)), "aggregatedOutput": format!("SECRET-OUTPUT {}", "漢".repeat(600)), "status": "completed"}))
+            .find(|item| !item.to_string().is_char_boundary(1200))
+            .unwrap();
+        let event = super::item_event(&item);
+        assert_eq!(event, json!({"codexItem": {"type": "commandExecution", "id": "c1", "status": "completed"}}));
+    }
+
+    #[test]
+    fn clips_multibyte_text_on_character_boundaries() {
+        let clipped = super::clip(&"é漢🙂".repeat(100), NOTE_MAX_ITEM_CHARS);
+        assert_eq!(clipped.chars().count(), NOTE_MAX_ITEM_CHARS);
+        assert!(clipped.ends_with('…'));
+    }
+
+    #[test]
     fn drops_a_model_the_account_no_longer_lists() {
         let models = vec![json!({"id": "a"}), json!({"id": "b", "isDefault": true})];
         assert_eq!(pick_model(Some("a"), &models).as_deref(), Some("a"));
@@ -882,5 +921,187 @@ mod tests {
         assert_eq!(shown_model(Some("a"), &models), "a");
         assert_eq!(shown_model(Some("gone"), &models), "b");
         assert_eq!(shown_model(None, &models), "b");
+    }
+}
+
+/// The ACP agent driven end to end with only the app-server's WebSocket stubbed.
+#[cfg(test)]
+mod agent_tests {
+    use std::time::Duration;
+
+    use futures::SinkExt;
+    use futures::StreamExt;
+    use serde_json::Value;
+    use serde_json::json;
+    use tokio::sync::mpsc;
+    use tokio_tungstenite::tungstenite::Message;
+
+    use super::Agent;
+
+    fn turn_completed(turn: &str, status: &str) -> Value {
+        json!({"method": "turn/completed", "params": {"threadId": "thread-1", "turn": {"id": turn, "status": status}}})
+    }
+
+    /// The tests share the runtime's one app-server client.
+    static APP_SERVER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    /// How the stand-in app-server treats a turn.
+    #[derive(Clone, Copy)]
+    struct Fake {
+        /// Its first turn runs until it is interrupted; later turns complete at once.
+        first_turn_runs: bool,
+        /// It answers turn/interrupt and then closes the socket, as when iOS reclaims it before
+        /// the turn reports turn/completed.
+        closes_on_interrupt: bool,
+    }
+
+    /// Stands in for the app-server: answers what a turn asks for and passes each turn/start's
+    /// params to `turns`. Every turn starts a command `sleep <n>0`.
+    async fn fake_app_server(turns: mpsc::UnboundedSender<Value>, fake: Fake) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (tcp, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+            let mut count = 0;
+            while let Some(Ok(message)) = ws.next().await {
+                let Message::Text(text) = message else { continue };
+                let msg: Value = serde_json::from_str(text.as_str()).unwrap();
+                let Some(id) = msg.get("id").cloned() else { continue };
+                let mut then = Vec::new();
+                let result = match msg["method"].as_str().unwrap_or_default() {
+                    "thread/start" => json!({"thread": {"id": "thread-1"}}),
+                    "turn/start" => {
+                        count += 1;
+                        let turn = format!("turn-{count}");
+                        turns.send(msg["params"].clone()).unwrap();
+                        let item = json!({"type": "commandExecution", "id": format!("cmd-{count}"), "command": format!("sleep {count}0"), "status": "inProgress"});
+                        then.push(json!({"method": "item/started", "params": {"threadId": "thread-1", "item": item}}));
+                        if count > 1 || !fake.first_turn_runs {
+                            then.push(turn_completed(&turn, "completed"));
+                        }
+                        json!({"turn": {"id": turn}})
+                    }
+                    "turn/interrupt" if fake.closes_on_interrupt => json!({}),
+                    "turn/interrupt" => {
+                        then.push(turn_completed(msg["params"]["turnId"].as_str().unwrap(), "interrupted"));
+                        json!({})
+                    }
+                    _ => json!({}),
+                };
+                ws.send(Message::Text(json!({"id": id, "result": result}).to_string().into())).await.unwrap();
+                if fake.closes_on_interrupt && msg["method"] == "turn/interrupt" {
+                    break;
+                }
+                for notification in then {
+                    ws.send(Message::Text(notification.to_string().into())).await.unwrap();
+                }
+            }
+        });
+        url
+    }
+
+    fn texts(params: &Value) -> Vec<String> {
+        params["input"].as_array().unwrap().iter().map(|i| i["text"].as_str().unwrap().to_string()).collect()
+    }
+
+    async fn within<T>(what: &str, f: impl std::future::Future<Output = T>) -> T {
+        tokio::time::timeout(Duration::from_secs(10), f).await.unwrap_or_else(|_| panic!("timed out: {what}"))
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_turn_after_a_suspend_carries_the_note_once() {
+        let _app_server = APP_SERVER.lock().await;
+        let (turns_tx, mut turns) = mpsc::unbounded_channel();
+        let url = fake_app_server(turns_tx, Fake { first_turn_runs: true, closes_on_interrupt: false }).await;
+        let client = crate::codex::AppClient::connect(&url, "test").await.unwrap();
+        crate::state().lock().await.codex = Some(client);
+        let root = std::env::temp_dir().join(format!("nuphos-ios-runtime-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let agent = Agent::new(root.clone(), root.clone());
+        let (out, mut sent) = mpsc::unbounded_channel::<String>();
+        let prompt = |text: &str| json!({"sessionId": "sess-1", "prompt": [{"type": "text", "text": text}]});
+
+        // A turn starts a command, then iOS is about to suspend the app.
+        let first = {
+            let (agent, out, params) = (agent.clone(), out.clone(), prompt("Run sleep 10."));
+            tokio::spawn(async move { agent.prompt(&params, Some(json!(1)), &out).await })
+        };
+        let started = within("first turn/start", turns.recv()).await.unwrap();
+        assert_eq!(texts(&started), ["Run sleep 10."]);
+        within("first turn id", async {
+            while agent.sessions.lock().unwrap().get("sess-1").and_then(|s| s.turn_id.clone()).is_none() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert_eq!(agent.suspend().await, 1);
+        let ended = within("first turn end", first).await.unwrap().unwrap();
+        assert_eq!(ended["stopReason"], "end_turn");
+        let mut frames = Vec::new();
+        while let Ok(frame) = sent.try_recv() {
+            frames.push(frame);
+        }
+        assert!(frames.iter().any(|f| f.contains("iOS is about to pause it")), "{frames:?}");
+
+        // The next prompt goes to Codex after a note about the interrupted turn.
+        let next = within("second turn", agent.prompt(&prompt("Answer it now."), Some(json!(2)), &out)).await.unwrap();
+        assert_eq!(next["stopReason"], "end_turn");
+        let input = texts(&within("second turn/start", turns.recv()).await.unwrap());
+        assert_eq!(input.len(), 2, "{input:?}");
+        assert!(input[0].contains("interrupted because iOS suspended the app"), "{input:?}");
+        assert!(input[0].contains("- command `sleep 10` (started, may not have finished)"), "{input:?}");
+        assert_eq!(input[1], "Answer it now.");
+
+        // The note goes out once: the turn after that has only the prompt.
+        within("third turn", agent.prompt(&prompt("Thanks."), Some(json!(3)), &out)).await.unwrap();
+        assert_eq!(texts(&within("third turn/start", turns.recv()).await.unwrap()), ["Thanks."]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_turn_cut_off_by_a_closed_app_server_during_a_suspend_still_leaves_the_note() {
+        let _app_server = APP_SERVER.lock().await;
+        let (turns_tx, mut turns) = mpsc::unbounded_channel();
+        let url = fake_app_server(turns_tx.clone(), Fake { first_turn_runs: true, closes_on_interrupt: true }).await;
+        crate::state().lock().await.codex = Some(crate::codex::AppClient::connect(&url, "test").await.unwrap());
+        let root = std::env::temp_dir().join(format!("nuphos-ios-runtime-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let agent = Agent::new(root.clone(), root.clone());
+        let (out, mut sent) = mpsc::unbounded_channel::<String>();
+        let prompt = |text: &str| json!({"sessionId": "sess-1", "prompt": [{"type": "text", "text": text}]});
+
+        // A turn starts a command, iOS is about to suspend the app, and the socket goes away
+        // before the interrupted turn reports turn/completed.
+        let first = {
+            let (agent, out, params) = (agent.clone(), out.clone(), prompt("Run sleep 10."));
+            tokio::spawn(async move { agent.prompt(&params, Some(json!(1)), &out).await })
+        };
+        within("first turn/start", turns.recv()).await.unwrap();
+        within("first turn id", async {
+            while agent.sessions.lock().unwrap().get("sess-1").and_then(|s| s.turn_id.clone()).is_none() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        within("suspend", agent.suspend()).await;
+        let ended = within("first turn end", first).await.unwrap().unwrap();
+        assert_eq!(ended["stopReason"], "end_turn");
+        let mut frames = Vec::new();
+        while let Ok(frame) = sent.try_recv() {
+            frames.push(frame);
+        }
+        assert!(frames.iter().any(|f| f.contains("iOS is about to pause it")), "{frames:?}");
+        assert!(!frames.iter().any(|f| f.contains("iOS runtime error")), "{frames:?}");
+
+        // The app comes back on a new app-server, and the next turn carries the note.
+        let url = fake_app_server(turns_tx, Fake { first_turn_runs: false, closes_on_interrupt: false }).await;
+        crate::state().lock().await.codex = Some(crate::codex::AppClient::connect(&url, "test").await.unwrap());
+        within("second turn", agent.prompt(&prompt("Answer it now."), Some(json!(2)), &out)).await.unwrap();
+        let input = texts(&within("second turn/start", turns.recv()).await.unwrap());
+        assert_eq!(input.len(), 2, "{input:?}");
+        assert!(input[0].contains("- command `sleep 10` (started, may not have finished)"), "{input:?}");
+        assert_eq!(input[1], "Answer it now.");
+        let _ = std::fs::remove_dir_all(root);
     }
 }
