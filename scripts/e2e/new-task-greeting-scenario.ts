@@ -13,6 +13,9 @@ export const newTaskGreetingScenario: Scenario = {
     const goOffline = await laptopOnline(stack, { diskPercent: 93 })
     const size = page.viewportSize()
 
+    // The page hears of the computer's first reading on its next load.
+    await page.reload()
+
     try {
       await newTask(page)
       await checkDropFrame(page, 'a new Task')
