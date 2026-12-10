@@ -940,6 +940,89 @@ test('antigravity restores the running turn when the agent rejects a steer promp
   )
 })
 
+test('antigravity serializes concurrent rejected steers without failing the running turn', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const [steer1, steer2] = await Promise.all([
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+      ])
+      assert.equal(steer1.error?.code, -32000)
+      assert.equal(steer2.error?.code, -32000)
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial'])
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === promptId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity handles mixed concurrent steers when one is accepted and one is rejected', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const [steer1, steer2] = await Promise.all([
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'steer-1' }],
+        }),
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+      ])
+      assert.deepEqual(steer1.result, { outcome: 'injected' })
+      assert.equal(steer2.error?.code, -32000)
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 110,
+        outputTokens: 25,
+        totalTokens: 135,
+      })
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial -> steer-1'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
 test('antigravity fails the client prompt id if the agent dies after steering', async () => {
   const KILLABLE_STEER_AGENT = `
 const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')

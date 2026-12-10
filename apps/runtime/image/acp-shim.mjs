@@ -390,10 +390,11 @@ export function runShim({
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
-  // Native prompt-based steering (`spec.promptSteering`): superseded agent prompt ids
-  // awaiting handoff ack, and live steered agent ids mapped back to OpenAB's prompt id.
-  const steered = new Map()
-  const promptAliases = new Map()
+  // Per-session steering state (`spec.promptSteering`): client id, live agent id,
+  // accrued usage, at most one unacknowledged handoff, and queued concurrent steers.
+  const turns = new Map()
+  // Superseded agent ids whose turn already settled (e.g. out-of-order cancel).
+  const superseded = new Set()
   const autonomous = new Set()
   // Sessions being loaded or resumed: the history the agent replays is not a turn.
   const opening = new Set()
@@ -518,21 +519,30 @@ export function runShim({
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
-      for (const id of prompts.keys()) {
-        const replyId = promptAliases.get(id)?.clientId ?? id
+      for (const [id, sessionId] of prompts) {
+        const replyId = turns.get(sessionId)?.clientId ?? id
         write({
           jsonrpc: '2.0',
           id: replyId,
           error: { code: -32603, message: `Internal error: ${reason}` },
         })
       }
-      for (const { steerId } of steered.values())
-        if (steerId !== undefined)
+      for (const turn of turns.values()) {
+        if (turn.pending)
+          write({
+            jsonrpc: '2.0',
+            id: turn.pending.steerId,
+            error: { code: -32603, message: `Internal error: ${reason}` },
+          })
+        for (const { steerId } of turn.queuedSteers)
           write({
             jsonrpc: '2.0',
             id: steerId,
             error: { code: -32603, message: `Internal error: ${reason}` },
           })
+      }
+      turns.clear()
+      superseded.clear()
       output.write('', () => onExit(1))
     })
     createInterface({ input: child.stdout }).on('line', (line) => {
@@ -573,9 +583,18 @@ export function runShim({
     write(message)
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
-  const liveAliasFor = (clientId) => {
-    for (const alias of promptAliases.values()) if (alias.clientId === clientId) return alias
-    return undefined
+  const dispatchSteer = (sessionId, turn) => {
+    const next = turn.queuedSteers.shift()
+    if (!next) return
+    const nextAgentId = `nuphos-shim-${String(++nextId)}`
+    turn.pending = { steerId: next.steerId, nextId: nextAgentId }
+    heard.set(sessionId, Date.now())
+    send({
+      jsonrpc: '2.0',
+      id: nextAgentId,
+      method: 'session/prompt',
+      params: { sessionId, prompt: next.prompt },
+    })
   }
   const fromAgent = (message) => {
     const sessionId = message.params?.sessionId
@@ -592,44 +611,52 @@ export function runShim({
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
-    if (message.method === undefined && steered.has(message.id)) {
-      const handoff = steered.get(message.id)
-      steered.delete(message.id)
-      if (message.result?.usage) {
-        const live = liveAliasFor(handoff.clientId)
-        if (live) live.usage = mergeUsage(live.usage, message.result.usage)
-      }
-      if (handoff.steerId !== undefined)
-        write({ jsonrpc: '2.0', id: handoff.steerId, result: { outcome: 'injected' } })
-      return
-    }
-    if (message.method === undefined && message.error && prompts.has(message.id)) {
-      const pendingSteer = [...steered.entries()].find(
-        ([, h]) => h.nextAgentId === message.id && h.steerId !== undefined,
-      )
-      if (pendingSteer) {
-        const [prevAgentId, handoff] = pendingSteer
-        steered.delete(prevAgentId)
-        prompts.delete(message.id)
-        prompts.set(prevAgentId, handoff.sessionId)
-        const alias = promptAliases.get(message.id)
-        promptAliases.delete(message.id)
-        if (alias && prevAgentId !== alias.clientId) promptAliases.set(prevAgentId, alias)
-        return write({ jsonrpc: '2.0', id: handoff.steerId, error: message.error })
+    if (message.method === undefined && superseded.delete(message.id)) return
+    if (message.method === undefined && turns.size > 0) {
+      for (const [turnSession, turn] of turns) {
+        if (turn.pending?.nextId === message.id) {
+          const { steerId } = turn.pending
+          turn.pending = null
+          if (message.error) {
+            write({ jsonrpc: '2.0', id: steerId, error: message.error })
+            dispatchSteer(turnSession, turn)
+            return
+          }
+          // Out-of-order completion (e.g. cancel answered nextId before agentId):
+          // ack the steer, drop the old id's eventual reply, and settle the turn below.
+          write({ jsonrpc: '2.0', id: steerId, result: { outcome: 'injected' } })
+          superseded.add(turn.agentId)
+          prompts.delete(turn.agentId)
+          prompts.set(message.id, turnSession)
+          turn.agentId = message.id
+          break
+        }
+        if (turn.agentId === message.id && turn.pending) {
+          const { steerId, nextId: nextAgentId } = turn.pending
+          turn.pending = null
+          prompts.delete(message.id)
+          prompts.set(nextAgentId, turnSession)
+          turn.agentId = nextAgentId
+          if (message.result?.usage) turn.usage = mergeUsage(turn.usage, message.result.usage)
+          write({ jsonrpc: '2.0', id: steerId, result: { outcome: 'injected' } })
+          dispatchSteer(turnSession, turn)
+          return
+        }
       }
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
       prompts.delete(message.id)
-      const alias = promptAliases.get(message.id)
-      promptAliases.delete(message.id)
-      const replyId = alias?.clientId ?? message.id
-      for (const handoff of steered.values()) {
-        if (handoff.clientId === replyId && handoff.steerId !== undefined) {
-          write({ jsonrpc: '2.0', id: handoff.steerId, result: { outcome: 'injected' } })
-          handoff.steerId = undefined
-        }
-      }
+      const turn = turns.get(promptSession)
+      turns.delete(promptSession)
+      const replyId = turn?.clientId ?? message.id
+      if (turn)
+        for (const waiting of turn.queuedSteers)
+          write({
+            jsonrpc: '2.0',
+            id: waiting.steerId,
+            result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
+          })
       // Cancelled by this process for its provider's refusal, or a refusal the agent ended as
       // if it had replied.
       const failure =
@@ -644,16 +671,16 @@ export function runShim({
         if (!prompting(promptSession)) write(sessionState(promptSession, 'idle'))
       }
       const reply =
-        alias?.usage && message.result
+        turn?.usage && message.result
           ? {
               ...message,
               id: replyId,
               result: {
                 ...message.result,
-                usage: mergeUsage(alias.usage, message.result.usage),
+                usage: mergeUsage(turn.usage, message.result.usage),
               },
             }
-          : alias
+          : turn && replyId !== message.id
             ? { ...message, id: replyId }
             : message
       // A failed turn answers as Claude Code's does, so every client shows why it failed.
@@ -923,36 +950,32 @@ export function runShim({
           id: message.id,
           error: { code: -32602, message: 'Steering requires a session and a non-empty prompt' },
         })
-      const activeAgentId = [...prompts.entries()].find(([, sid]) => sid === sessionId)?.[0]
-      if (activeAgentId === undefined)
+      const turn = turns.get(sessionId)
+      if (!turn)
         return write({
           jsonrpc: '2.0',
           id: message.id,
           result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
         })
-      const alias = promptAliases.get(activeAgentId)
-      const clientId = alias?.clientId ?? activeAgentId
-      const nextAgentId = `nuphos-shim-${String(++nextId)}`
-      prompts.delete(activeAgentId)
-      prompts.set(nextAgentId, sessionId)
-      promptAliases.delete(activeAgentId)
-      promptAliases.set(nextAgentId, { clientId, usage: alias?.usage })
-      steered.set(activeAgentId, { steerId: message.id, clientId, sessionId, nextAgentId })
-      heard.set(sessionId, Date.now())
-      return send({
-        jsonrpc: '2.0',
-        id: nextAgentId,
-        method: 'session/prompt',
-        params: { sessionId, prompt },
-      })
+      turn.queuedSteers.push({ steerId: message.id, prompt })
+      if (!turn.pending) dispatchSteer(sessionId, turn)
+      return
     }
     if (message.method === 'session/cancel') {
-      // A stop also ends the prompts waiting behind the one it cancels.
+      // A stop also ends the prompts and queued steers waiting behind the one it cancels.
       for (const waiting of queued.get(sessionId) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
       queued.delete(sessionId)
       for (const waiting of mcpWaiting.get(sessionId)?.prompts.splice(0) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
+      const turn = turns.get(sessionId)
+      if (turn)
+        for (const waiting of turn.queuedSteers.splice(0))
+          write({
+            jsonrpc: '2.0',
+            id: waiting.steerId,
+            result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
+          })
     }
     if (message.method !== 'session/prompt') return send(message)
     if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
@@ -965,6 +988,14 @@ export function runShim({
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
     prompts.set(message.id, sessionId)
+    if (spec.promptSteering)
+      turns.set(sessionId, {
+        clientId: message.id,
+        agentId: message.id,
+        usage: undefined,
+        pending: null,
+        queuedSteers: [],
+      })
     heard.set(sessionId, Date.now())
     if (spec.refusal) watchRefusal(message.id, sessionId)
     write(sessionState(sessionId, 'active'))
