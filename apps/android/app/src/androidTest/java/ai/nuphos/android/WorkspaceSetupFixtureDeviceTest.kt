@@ -203,7 +203,7 @@ class WorkspaceSetupFixtureDeviceTest {
         compose.waitUntil(5_000) { posts() == 1 }
         compose.onNodeWithText("Join Fixture Beta").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Refresh teams").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Team name").performScrollTo().performTextInput("Fixture Alpha")
+        compose.onNodeWithText("Team name").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Create team").performScrollTo().assertIsNotEnabled()
         release!!.countDown()
         compose.waitUntil(5_000) { selected == c }
