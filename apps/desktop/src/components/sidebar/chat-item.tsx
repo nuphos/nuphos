@@ -1,6 +1,6 @@
 import { t } from '../../i18n'
 import { isBotRow } from '../../lib/agentAvatarChoices'
-import { attentionInputRequests } from '../../lib/agentInputRequests'
+import { waitingInputRequests } from '../../lib/agentInputRequests'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
 import {
   chatRowIndicator,
@@ -47,7 +47,7 @@ export function chatSidebarItem({
 }): Item {
   const isBot = isBotRow(conversation, picked)
   const waiting =
-    attentionInputRequests(conversation).length > 0 ||
+    waitingInputRequests(conversation).length > 0 ||
     Boolean(conversation.signInRequest) ||
     awaitsToolApproval(runtimeState)
   const dot = waiting ? 'waiting' : unread ? 'unread' : rowDot(conversation, runtimeState, unread)

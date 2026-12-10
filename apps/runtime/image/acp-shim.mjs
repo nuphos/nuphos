@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, and the custom agent a
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, MiniMax Code, and the custom agent a
 // computer's owner names), and for Pi behind the pi-acp adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
@@ -171,6 +171,15 @@ export const PROVIDERS = {
         'auth',
       ),
     ],
+    instruct: null,
+    serialPrompts: true,
+  },
+  minimax: {
+    name: 'MiniMax Code',
+    command: ['mcode', 'acp'],
+    home: () => ({}),
+    // Its login and sessions (minimax-login.mjs), under the OS home.
+    shared: ['.minimax'],
     instruct: null,
     serialPrompts: true,
   },

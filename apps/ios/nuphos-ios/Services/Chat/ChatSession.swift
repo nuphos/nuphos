@@ -33,7 +33,7 @@ final class ChatSession {
     var canArchive: Bool { loaded && archives }
     /// Renaming, model settings and feedback stay with the owner.
     var ownsChat: Bool { loaded && isOwner && !readOnly }
-    private(set) var readOnly = false
+    private(set) var readOnly = false { didSet { updateReactionViewer() } }
     private(set) var loaded = false
     /// On screen is the read this device kept, until a read of the server's lands: `load()`'s,
     /// or the idle poll's when that one is slow or failed. Nothing can be sent until then,
@@ -358,6 +358,7 @@ final class ChatSession {
         observations = RuntimeObservations.forAccount(token)
         self.teamId = teamId
         self.sessionId = sessionId
+        reactions = MessageReactions(token: token, teamId: teamId, sessionId: sessionId)
         self.title = title
         self.agentRuntime = agentRuntime
         self.runtimeLabel = runtimeLabel
@@ -585,7 +586,14 @@ final class ChatSession {
     }
 
     /// The signed-in person's id: whose prompts a failed turn's Retry may resend.
-    var userId: String?
+    var userId: String? { didSet { updateReactionViewer() } }
+    /// The messages' reactions as shown, with the viewer's own changes while they save.
+    let reactions: MessageReactions
+
+    /// Anyone who may send here may react; a read-only viewer only sees the reactions.
+    private func updateReactionViewer() {
+        reactions.viewer = readOnly ? nil : userId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
+    }
 
     /// The latest failed turn's line and the prompt Retry resends, while it can be sent.
     var failedTurn: (rowId: String, prompt: String)? {
@@ -838,7 +846,7 @@ final class ChatSession {
 
     /// Who is signed in, shown on what they send until the server's own
     /// sender metadata for the message arrives.
-    var me: ChatMessage.Sender?
+    var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
     private(set) var sentHere: Set<String> = []
 
     private func dispatch(_ message: ChatMessage, title text: String, submission: ComposerSubmission? = nil) async {
@@ -1175,6 +1183,7 @@ final class ChatSession {
                 m.createdAt = server.createdAt ?? local.createdAt
                 m.feedback = server.feedback ?? local.feedback
                 m.metadata = server.metadata
+                m.reactions = server.reactions
                 return m
             }
         } else {
@@ -1788,14 +1797,17 @@ final class ChatSession {
 }
 
 /// A conversation's last message and its index: equal means nothing was
-/// appended or rewritten at the end since the last read.
+/// appended or rewritten at the end since the last read. A reaction on an
+/// earlier message changes only when the transcript was last updated.
 private struct ServerTail: Equatable {
     let index: Int
     let message: ChatMessage
+    let updatedAt: String?
 
     init?(_ detail: AgentConversationDetail) {
         guard let last = detail.messages.last else { return nil }
         index = (detail.messagesFirstIndex ?? 0) + detail.messages.count - 1
         message = last
+        updatedAt = detail.transcriptUpdatedAt
     }
 }

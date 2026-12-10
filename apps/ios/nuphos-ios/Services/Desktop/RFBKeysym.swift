@@ -20,6 +20,8 @@ nonisolated enum RFBKeysym {
     static let option: UInt32 = 0xFFE9
     /// Super, which noVNC also sends for ⌘ and macOS Screen Sharing reads as Command.
     static let command: UInt32 = 0xFFEB
+    /// The shortcut modifier: ⌘ on a Mac, ⌃ elsewhere.
+    static func shortcut(mac: Bool) -> UInt32 { mac ? command : control }
     static func function(_ number: Int) -> UInt32 { 0xFFBE + UInt32(number - 1) }
 
     /// The keysym that types one character: Latin-1 as itself, other
