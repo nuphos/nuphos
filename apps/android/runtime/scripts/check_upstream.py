@@ -20,8 +20,10 @@ from pathlib import Path
 RUNTIME = Path(__file__).resolve().parent.parent
 
 # component -> (GitHub repo, "release" or "tag", regex turning the name into a version).
-# openab is not listed: it is built from this repository's apps/runtime/openab.
+# openab is not listed: it is built from this repository's apps/runtime/openab. OPENAB_RUST is the
+# toolchain openab is built with.
 GITHUB = {
+    "OPENAB_RUST": ("rust-lang/rust", "release", r"^(\d+\.\d+\.\d+)$"),
     "RIPGREP": ("BurntSushi/ripgrep", "release", r"^(\d+\.\d+\.\d+)$"),
     "ZLIB": ("madler/zlib", "release", r"^v(\d+(?:\.\d+)+)$"),
     "OPENSSL": ("openssl/openssl", "release", r"^openssl-(\d+\.\d+\.\d+)$"),
@@ -82,23 +84,34 @@ def latest_node(pinned: str) -> str:
     return max(versions, key=key) if versions else "?"
 
 
+def image_tag(image: str) -> str:
+    """The tag of an image reference such as rust:1.100.1-alpine@sha256:..., without the digest."""
+    return image.split("@", 1)[0].rsplit(":", 1)[-1]
+
+
 def main() -> int:
     pins = env()
+    rust = lambda: latest_github("rust-lang/rust", "release", r"^(\d+\.\d+\.\d+)$")  # noqa: E731
+    checks = [
+        ("busybox", pins["BUSYBOX_VERSION"], latest_busybox),
+        ("node", pins["NODE_VERSION"], lambda: latest_node(pins["NODE_VERSION"])),
+        # Major NDK releases only (r30, r31, ...): their tags carry no full version.
+        ("ndk", pins["NDK_VERSION"], lambda: latest_github("android/ndk", "release", r"^r(\d+)[a-z]?$")),
+        # The Rust images build ripgrep and supply the NDK build's host toolchain. Their digests are
+        # refreshed by hand together with the tag.
+        ("rust image", image_tag(pins["RUST_ALPINE_IMAGE"]).split("-", 1)[0], rust),
+        ("ndk image", image_tag(pins["NDK_IMAGE"]).split("-", 1)[0], rust),
+        *[(name.lower(), pins[f"{name}_VERSION"], lambda spec=spec: latest_github(*spec)) for name, spec in GITHUB.items()],
+    ]
     rows, outdated = [], 0
-    for name in ["BUSYBOX", "NODE", *GITHUB]:
-        pinned = pins[f"{name}_VERSION"]
+    for name, pinned, latest_of in checks:
         try:
-            if name == "BUSYBOX":
-                latest = latest_busybox()
-            elif name == "NODE":
-                latest = latest_node(pinned)
-            else:
-                latest = latest_github(*GITHUB[name])
+            latest = latest_of()
         except Exception as error:  # noqa: BLE001 - report and continue
             latest = f"? ({error})"
         stale = latest[:1].isdigit() and key(latest) > key(pinned)
         outdated += stale
-        rows.append((name.lower(), pinned, latest, "update available" if stale else ""))
+        rows.append((name, pinned, latest, "update available" if stale else ""))
     print("| Component | Pinned | Upstream | |\n|---|---|---|---|")
     for row in rows:
         print("| " + " | ".join(row) + " |")

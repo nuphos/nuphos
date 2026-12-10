@@ -36,7 +36,14 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
                                                     https://github.com/zeabur/openab
 
   OpenSSL and zlib are linked statically into curl, git and Node.js; nghttp2, libssh2 and Expat
-  into curl and git. ripgrep and openab also statically link Rust crates from crates.io under their
+  into curl and git.
+
+  OPEN QUESTION, to be cleared before any build with -PnuphosRuntimeExecutables=true is
+  distributed: git-remote-http (Git, GPL-2.0-only) statically links OpenSSL 3 (Apache-2.0) through
+  libcurl. Apache-2.0 is generally considered incompatible with GPL-2.0-only, and Git carries no
+  OpenSSL exception. Until this is resolved (for example by building git's libcurl with a
+  GPL-2.0-compatible TLS backend), do not distribute an app that contains libgitremotehttp.so.
+  The licence texts collected under licenses/ are also not yet packaged into the APK. ripgrep and openab also statically link Rust crates from crates.io under their
   own licences (each crate's licence is declared in the pinned Cargo.lock).
 
 Taken unmodified from the Android NDK r30 (https://developer.android.com/ndk):
