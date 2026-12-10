@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.unit.sp
@@ -272,11 +273,19 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     val padding = markdownPadding(block = 0.dp, list = 0.dp, listItemTop = 0.dp, listItemBottom = spacing.list.dp, listIndent = 0.dp)
     // Markdown joins a single newline into a space; a chat post keeps the line the person typed.
     // A bare URL ends where bareUrlEnd says, not at the next ASCII space.
-    val annotator = remember(compact, linkStyles) {
+    // Inline code that is nothing but a web address links to it, keeping its code look.
+    val codeSpanStyle = typography.inlineCode.copy(background = codeShade).toSpanStyle()
+    val annotator = remember(compact, linkStyles, codeSpanStyle) {
         markdownAnnotator(config = markdownAnnotatorConfig(eolAsNewLine = compact)) { content, child ->
-            if (child.type != GFMTokenTypes.GFM_AUTOLINK || child.parent?.type == MarkdownElementTypes.LINK_TEXT) {
-                return@markdownAnnotator false
+            if (child.parent?.type == MarkdownElementTypes.LINK_TEXT) return@markdownAnnotator false
+            if (child.type == MarkdownElementTypes.CODE_SPAN) {
+                val inner = child.children.drop(1).dropLast(1)
+                val code = if (inner.isEmpty()) "" else content.substring(inner.first().startOffset, inner.last().endOffset).trim()
+                if (!isWebUrl(code)) return@markdownAnnotator false
+                withLink(LinkAnnotation.Url(code, linkStyles)) { withStyle(codeSpanStyle) { append(" $code ") } }
+                return@markdownAnnotator true
             }
+            if (child.type != GFMTokenTypes.GFM_AUTOLINK) return@markdownAnnotator false
             val literal = child.getUnescapedTextInNode(content)
             val url = literal.take(bareUrlEnd(literal))
             if (url == literal) return@markdownAnnotator false
@@ -484,6 +493,11 @@ internal fun containsMarkdownTable(markdown: String): Boolean {
  */
 internal fun bareUrlEnd(literal: String): Int =
     literal.indexOfFirst { it.code > 0x7F && it.category.code[0] in "PZ" }.takeIf { it >= 0 } ?: literal.length
+
+/** Whether [text] is one http or https address with nothing around it. */
+internal fun isWebUrl(text: String): Boolean = WEB_URL.matches(text)
+
+private val WEB_URL = Regex("""https?://[^\s/?#]+\S*""", RegexOption.IGNORE_CASE)
 
 internal sealed class MarkdownStreamUpdate {
     data object None : MarkdownStreamUpdate()

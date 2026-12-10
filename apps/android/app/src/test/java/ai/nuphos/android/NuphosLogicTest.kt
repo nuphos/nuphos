@@ -6,6 +6,7 @@ import ai.nuphos.android.model.PlanLink
 import ai.nuphos.android.ui.components.MarkdownStreamUpdate
 import ai.nuphos.android.ui.components.bareUrlEnd
 import ai.nuphos.android.ui.components.containsMarkdownTable
+import ai.nuphos.android.ui.components.isWebUrl
 import ai.nuphos.android.ui.components.markdownStreamUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,6 +121,16 @@ class NuphosLogicTest {
         }
         for (url in listOf(pr, "https://zh.wikipedia.org/wiki/台灣", "https://example.com/a?b=c,d")) {
             assertEquals(url, url.length, bareUrlEnd(url))
+        }
+    }
+
+    @Test
+    fun onlyAWholeWebAddressIsAWebUrl() {
+        for (url in listOf("https://example.com/docs/setup", "HTTP://example.com", "https://example.com/wiki/台灣?a=b#c")) {
+            assertTrue(url, isWebUrl(url))
+        }
+        for (code in listOf("npm install", "ftp://example.com/f", "https://", "https://example.com/a b", "see https://example.com")) {
+            assertFalse(code, isWebUrl(code))
         }
     }
 
