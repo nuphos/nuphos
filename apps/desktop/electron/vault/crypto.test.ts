@@ -34,6 +34,20 @@ test('opens what the CLI wrapped and sealed', () => {
   assert.equal(open(itemKey, 'github-token', CLI.sealed).toString(), 'ghp_example')
 })
 
+// Made by the Android app (`apps/android/.../vault/VaultCrypto.kt`) for the same keys.
+const ANDROID = {
+  wrapped:
+    'ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxSFyQabx7gMxLzRwnawCRvujJ4X/ZWjmqvJUV0xXwHDNFlz94dM8wZlYAX9LQSdq8A=',
+  sealed: 'RERERERERERERERE9WfVPIdbgu/FyT9F6vHkNfvijZL1NVK5EnMG',
+}
+
+test('opens what Android wrapped and sealed', () => {
+  const itemKey = unwrap(ANDROID.wrapped, 'github-token', CLI.privateKey)
+
+  assert.deepEqual(itemKey, Buffer.alloc(32, 0x22))
+  assert.equal(open(itemKey, 'github-token', ANDROID.sealed).toString(), 'ghp_example')
+})
+
 test('an item round trips through a wrapped key', () => {
   const { privateKey, publicKey } = generateDeviceKey()
   const itemKey = Buffer.alloc(32, 7)

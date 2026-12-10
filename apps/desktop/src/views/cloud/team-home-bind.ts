@@ -45,6 +45,7 @@ export const BIND_DIALOG_KEYS = [
   'slack',
   'discord',
   'lark',
+  'whatsapp',
   'mongodb',
 ] as const
 

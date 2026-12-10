@@ -7,11 +7,15 @@ import { INLINE_LINK } from '../../components/ui/inline-link'
 import { toast } from '../../components/ui/toast'
 import { useTeamRole } from '../../hooks/useTeamRole'
 import { t } from '../../i18n'
-import { isGoogle } from '../../types'
+import { isTeamScoped } from '../../types'
 import { needsTeamGoogleClient } from '../settings/googleClient'
 import { GOOGLE_CLIENT_GUIDE_URL } from '../settings/GoogleOAuthClientCard'
 import { PersonalAccountLines } from '../settings/PersonalAccountLines'
-import { MULTI_ACCOUNT_PROVIDERS, credentialsFor } from '../settings/personalAccounts'
+import {
+  MULTI_ACCOUNT_PROVIDERS,
+  credentialsFor,
+  disconnectCopy,
+} from '../settings/personalAccounts'
 import { connectPersonalCredential, nameOf } from '../settings/personalCredentials'
 import { useAdminName } from '../settings/useAdminName'
 
@@ -55,6 +59,26 @@ function GoogleClientHint({
   )
 }
 
+function disconnectDescription(account: PersonalCredential | null): string | undefined {
+  if (!account) return undefined
+
+  switch (disconnectCopy(account.provider)) {
+    case 'account':
+      return t(
+        '{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.',
+        { login: account.login },
+      )
+    case 'google':
+      return t(
+        'Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.',
+      )
+    case 'neutral':
+      return t('{login} is disconnected. Bots and tasks that used it lose access.', {
+        login: account.login,
+      })
+  }
+}
+
 /**
  * The member's own accounts for one service, shown in its detail: each account has its own
  * Disconnect, and GitHub and Linear can connect another account beside the first.
@@ -87,7 +111,11 @@ export function PersonalAccountManager({
   async function disconnect({ id }: PersonalCredential) {
     setBusy(true)
     try {
-      await api.atlasDeletePersonalCredential(provider, isGoogle(provider) ? teamId : undefined, id)
+      await api.atlasDeletePersonalCredential(
+        provider,
+        isTeamScoped(provider) ? teamId : undefined,
+        id,
+      )
       toast.success(t('{name} disconnected', { name }))
     } catch (err) {
       toast.apiError(t('Could not disconnect {name}', { name }), err)
@@ -124,16 +152,7 @@ export function PersonalAccountManager({
       <ConfirmDialog
         open={disconnecting !== null}
         title={t('Disconnect {name}', { name })}
-        description={
-          disconnecting?.provider === 'github' || disconnecting?.provider === 'linear'
-            ? t(
-                '{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.',
-                { login: disconnecting.login },
-              )
-            : t(
-                'Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.',
-              )
-        }
+        description={disconnectDescription(disconnecting)}
         confirmLabel={t('Disconnect')}
         destructive
         onConfirm={() => (disconnecting ? disconnect(disconnecting) : undefined)}

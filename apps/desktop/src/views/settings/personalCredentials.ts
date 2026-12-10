@@ -2,7 +2,7 @@ import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import { isGoogle } from '../../types'
+import { isTeamScoped } from '../../types'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
@@ -15,6 +15,10 @@ const NAMES: Record<PersonalCredentialProvider, string> = {
   gmail: 'Gmail',
   'google-drive': 'Google Drive',
   'google-calendar': 'Google Calendar',
+  outlook: 'Outlook',
+  'outlook-calendar': 'Outlook Calendar',
+  onedrive: 'OneDrive',
+  'microsoft-teams': 'Microsoft Teams',
 }
 
 export function nameOf(provider: PersonalCredentialProvider): string {
@@ -33,7 +37,7 @@ export async function connectPersonalCredential(
   try {
     const { authorizeUrl } = await api.atlasStartPersonalCredential(
       provider,
-      isGoogle(provider) ? teamId : undefined,
+      isTeamScoped(provider) ? teamId : undefined,
     )
 
     await api.appOpenExternal(authorizeUrl)
@@ -81,6 +85,26 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
     provider: 'google-calendar',
     summary: t('Check your schedule and set up events.'),
     keywords: 'google calendar events meetings schedule',
+  },
+  {
+    provider: 'outlook',
+    summary: t('Read, draft and send your Outlook mail.'),
+    keywords: 'microsoft 365 office mail email inbox hotmail',
+  },
+  {
+    provider: 'outlook-calendar',
+    summary: t('Check your Outlook schedule and set up events.'),
+    keywords: 'microsoft 365 office outlook calendar events meetings schedule',
+  },
+  {
+    provider: 'onedrive',
+    summary: t('Find, read and save your own OneDrive files.'),
+    keywords: 'microsoft 365 office onedrive sharepoint word excel files',
+  },
+  {
+    provider: 'microsoft-teams',
+    summary: t('Read and post your chats and channel messages. Work or school account.'),
+    keywords: 'microsoft 365 office teams chat channel meetings',
   },
 ]
 

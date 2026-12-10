@@ -994,7 +994,11 @@
                             "linear",
                             "gmail",
                             "google-drive",
-                            "google-calendar"
+                            "google-calendar",
+                            "outlook",
+                            "outlook-calendar",
+                            "onedrive",
+                            "microsoft-teams"
                           ]
                         }
                       },
@@ -1265,7 +1269,11 @@
                               "linear",
                               "gmail",
                               "google-drive",
-                              "google-calendar"
+                              "google-calendar",
+                              "outlook",
+                              "outlook-calendar",
+                              "onedrive",
+                              "microsoft-teams"
                             ]
                           }
                         },

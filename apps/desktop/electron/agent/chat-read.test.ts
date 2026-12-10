@@ -303,6 +303,30 @@ test('a resume whose run stream expired stops at once instead of resuming again'
   assert.equal(emitted.filter((e) => e.type === 'error').length, 1)
 })
 
+test('a message over the runtime frame limit stops at once instead of resending it', async () => {
+  const { ctx, emitted } = retryContext()
+  const read = await consumeChatStream(
+    ctx,
+    sse(
+      { ...interruption, message: 'This message is too long to send to the agent.' },
+      {
+        type: 'error',
+        errorCode: 'message_too_large',
+        errorText: 'This message is too long to send to the agent.',
+      },
+      { type: 'atlas-stream-done' },
+    ),
+    false,
+  )
+
+  if (read.kind !== 'read') throw new Error('expected read')
+  assert.equal(await resolveStreamOutcome(ctx, read, false, Date.now(), true), 'stop')
+  assert.equal(
+    emitted.some((e) => e.type === 'reset-partial'),
+    false,
+  )
+})
+
 test('a runtime out of disk space stops at once instead of resending the turn', async () => {
   const { ctx, emitted } = retryContext()
   const read = await consumeChatStream(
