@@ -109,15 +109,14 @@ export const threadScenarios: Scenario[] = [
         )
       }
       // The thread's result comes back to the parent as a turn of its own, which a host restart would fail.
-      const parent = agentLog(stack).find(
-        (entry) => entry.marker === 'E2E_DELIVERY:inherit-parent',
-      )?.sessionId
+      const asked = agentLog(stack).find((entry) => entry.marker === 'E2E_DELIVERY:inherit')
 
       await until(
         'the parent to answer the thread’s result',
         async () =>
-          agentLog(stack).filter((entry) => entry.sessionId === parent && entry.event === 'finish')
-            .length >= 3,
+          agentLog(stack).filter(
+            (entry) => entry.sessionId === asked?.sessionId && entry.event === 'finish',
+          ).length >= 2,
       )
       // Fast mode goes back off, as later scenarios expect, while the agent still offers it.
       const stopAgain = await stack.offerDefaultStandIn()

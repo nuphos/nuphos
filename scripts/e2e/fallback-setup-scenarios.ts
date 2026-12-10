@@ -37,7 +37,9 @@ async function runtimeIds(stack: Stack): Promise<Record<string, string>> {
   const { body } = await call(stack, 'GET', '/agent-runtimes')
   const runtimes = (body as { runtimes: { id: string; label: string }[] }).runtimes
 
-  return Object.fromEntries(runtimes.map((runtime) => [runtime.label, runtime.id]))
+  return Object.fromEntries(
+    runtimes.map((runtime) => [runtime.label.replace(/^.* in /, ''), runtime.id]),
+  )
 }
 
 const fallbacks = async (stack: Stack) =>
@@ -49,7 +51,9 @@ async function aloneOnFixture(stack: Stack) {
   const { body } = await call(stack, 'GET', '/agent-runtimes')
   const others = (
     body as { runtimes: { id: string; label: string; status: string }[] }
-  ).runtimes.filter((runtime) => runtime.label !== FIXTURE && runtime.status === 'active')
+  ).runtimes.filter(
+    (runtime) => !runtime.label.endsWith(` in ${FIXTURE}`) && runtime.status === 'active',
+  )
   const set = async (status: string) => {
     for (const { id } of others) await call(stack, 'PATCH', `/agent-runtimes/${id}`, { status })
   }
@@ -106,7 +110,7 @@ export const fallbackSetupScenarios: Scenario[] = [
       await setUp.waitFor()
       await page.screenshot({ path: `${artifacts}/fallback-offered.png` })
       await setUp.click()
-      await dialog.getByText(`For ${FIXTURE} · shared with your team`).waitFor()
+      await dialog.getByText(new RegExp(`^For .*${FIXTURE} · shared with your team`)).waitFor()
       await choose(page, dialog.getByRole('button', { name: /^Runtime:/ }), SECOND)
       // Shot once the runtime list has closed, not while it fades.
       await until(
