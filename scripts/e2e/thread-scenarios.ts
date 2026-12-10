@@ -61,16 +61,13 @@ export const threadScenarios: Scenario[] = [
       // The parent picks an effort while its agent offers effort levels; the thread's session
       // then has none, as a model without effort levels does. The rest still carries over.
       const stopOffering = await stack.offerDefaultStandIn()
-      const took = (detail: string) => {
-        const parent = agentLog(stack).find(
-          (entry) => entry.marker === 'E2E_DELIVERY:inherit-parent',
-        )?.sessionId
-
-        return agentLog(stack).some(
+      const parent = () =>
+        agentLog(stack).find((entry) => entry.marker === 'E2E_DELIVERY:inherit-parent')?.sessionId
+      const took = (detail: string) =>
+        agentLog(stack).some(
           (entry) =>
-            entry.event === 'setting' && entry.sessionId === parent && entry.detail === detail,
+            entry.event === 'setting' && entry.sessionId === parent() && entry.detail === detail,
         )
-      }
 
       try {
         await newTask(page)
@@ -91,44 +88,34 @@ export const threadScenarios: Scenario[] = [
         await until("the parent's session to take the picks", async () =>
           ['model=fixture-small', 'fast=on'].every(took),
         )
-      } finally {
-        await stopOffering()
-      }
-      await send(page, 'Start a thread E2E_INHERIT E2E_DELIVERY:inherit')
-      await until('the thread with no pick to finish', async () =>
-        delegatedTurn(stack, 'E2E_DELIVERY:inherit-child'),
-      )
-      const turn = delegatedTurn(stack, 'E2E_DELIVERY:inherit-child')
-      const session = agentLog(stack).find(
-        (entry) => entry.event === 'session' && entry.sessionId === turn?.sessionId,
-      )
-
-      if (session?.defaults?.model !== 'fixture-small' || session.defaults.fast !== 'on') {
-        throw new Error(
-          `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
+        await send(page, 'Start a thread E2E_INHERIT E2E_DELIVERY:inherit')
+        await until('the thread with no pick to finish', async () =>
+          delegatedTurn(stack, 'E2E_DELIVERY:inherit-child'),
         )
-      }
-      // The thread's result comes back to the parent as a turn of its own, which a host restart would fail.
-      const asked = agentLog(stack).find((entry) => entry.marker === 'E2E_DELIVERY:inherit')
+        const turn = delegatedTurn(stack, 'E2E_DELIVERY:inherit-child')
+        const session = agentLog(stack).find(
+          (entry) => entry.event === 'session' && entry.sessionId === turn?.sessionId,
+        )
 
-      await until(
-        'the parent to answer the thread’s result',
-        async () =>
-          agentLog(stack).filter(
-            (entry) => entry.sessionId === asked?.sessionId && entry.event === 'finish',
-          ).length >= 3,
-      )
-      // Fast mode goes back off, as later scenarios expect, while the agent still offers it.
-      const stopAgain = await stack.offerDefaultStandIn()
-
-      try {
+        if (session?.defaults?.model !== 'fixture-small' || session.defaults.fast !== 'on') {
+          throw new Error(
+            `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
+          )
+        }
+        // The thread's result comes back to the parent as a turn of its own; the host stays up for it.
+        await until(
+          'the parent to answer the thread’s result',
+          async () =>
+            agentLog(stack).filter(
+              (entry) => entry.sessionId === parent() && entry.event === 'finish',
+            ).length >= 3,
+        )
+        // Fast mode goes back off, as later scenarios expect.
         await chip()
-        // The slider is back once the backend has heard what the agent offers again.
-        await page.getByRole('slider').waitFor()
         await page.getByRole('button', { name: 'Turn off fast mode' }).click()
         await page.keyboard.press('Escape')
       } finally {
-        await stopAgain()
+        await stopOffering()
       }
     },
   },
