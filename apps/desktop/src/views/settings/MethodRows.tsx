@@ -3,19 +3,24 @@ import { t } from '../../i18n'
 import type { SignInMethod } from './ApiKeyEntry'
 import type { ApiKeyProvider } from './apiKeyProviders'
 
-/** Picks how to sign in: the provider's account, an API key, or (Claude Code) a Vault token. */
+/**
+ * Picks how to sign in: the provider's account, an API key, (Claude Code) a Vault token, or
+ * (a new agent on this computer) the sign-in this computer's own CLI already has.
+ */
 export function MethodRows({
   provider,
   account,
   vault,
   onChange,
+  onOwnSignIn,
 }: {
   provider: ApiKeyProvider
   account: string
   vault: boolean
   onChange: (value: SignInMethod) => void
+  onOwnSignIn?: () => void
 }) {
-  const options: { value: SignInMethod; label: string; hint?: string }[] = [
+  const options: { value: SignInMethod | 'own'; label: string; hint?: string }[] = [
     provider === 'claude-code'
       ? {
           value: 'account',
@@ -33,6 +38,15 @@ export function MethodRows({
           },
         ]
       : []),
+    ...(onOwnSignIn
+      ? [
+          {
+            value: 'own' as const,
+            label: t("Use this computer's sign-in"),
+            hint: t('Already signed in on this computer'),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -43,7 +57,7 @@ export function MethodRows({
           <button
             key={option.value}
             type="button"
-            onClick={() => onChange(option.value)}
+            onClick={() => (option.value === 'own' ? onOwnSignIn?.() : onChange(option.value))}
             className="flex w-full flex-col gap-0.5 rounded-lg border border-line-control px-4 py-2 text-left hover:bg-state-hover"
           >
             <span className="text-[13px] text-main">{option.label}</span>

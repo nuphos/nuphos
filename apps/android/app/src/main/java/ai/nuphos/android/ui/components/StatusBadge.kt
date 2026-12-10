@@ -1,6 +1,7 @@
 package ai.nuphos.android.ui.components
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,7 +34,7 @@ fun StatusBadge(status: String, modifier: Modifier = Modifier) {
     }
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = CircleShape,
         color = tint.copy(alpha = 0.12f),
     ) {
         Text(

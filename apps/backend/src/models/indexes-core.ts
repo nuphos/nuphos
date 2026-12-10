@@ -24,6 +24,7 @@ import {
   figmaPendingOAuth,
   supabasePendingOAuth,
   vercelPendingOAuth,
+  canvaPendingOAuth,
   cloudflareOAuthResult,
   cloudflarePendingOAuth,
   gitlabPendingOAuth,
@@ -83,6 +84,10 @@ export async function setupCoreIndexes(): Promise<void> {
   await vercelPendingOAuth().createIndex(
     { expiresAt: 1 },
     { expireAfterSeconds: 0, name: 'vercel_oauth_pending_ttl' },
+  )
+  await canvaPendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'canva_oauth_pending_ttl' },
   )
   await sentryPendingOAuth().createIndex(
     { expiresAt: 1 },

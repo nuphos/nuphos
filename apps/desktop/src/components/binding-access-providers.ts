@@ -31,6 +31,7 @@ export type BindingAccessProvider =
   | 'figma'
   | 'supabase'
   | 'vercel'
+  | 'canva'
   | 'resend'
   | 'sonarqube'
   | 'vanta'
@@ -136,6 +137,7 @@ export const PROVIDERS: Record<BindingAccessProvider, ProviderConfig> = {
   figma: generic('figma-integrations', t('Figma account')),
   supabase: generic('supabase-integrations', t('Supabase account')),
   vercel: generic('vercel-integrations', t('Vercel account')),
+  canva: generic('canva-integrations', t('Canva account')),
   resend: generic('resend-integrations', t('Resend integration')),
   sonarqube: generic('sonarqube-integrations', t('SonarQube integration')),
   vanta: generic('vanta-integrations', t('Vanta integration')),

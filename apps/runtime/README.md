@@ -750,9 +750,13 @@ and process-exit handling as the other native ACP providers.
 
 Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
 authorization code (or callback URL) to paste back. The CLI writes and refreshes
-its own credentials (including its native OS keyring on desktop hosts); Nuphos neither copies OAuth tokens nor uses them in HTTP
-requests. Existing standalone ACP-server sign-ins are not migrated: sign in once
-with the official CLI after updating this image.
+its own credentials; Nuphos neither copies OAuth tokens nor uses them in HTTP
+requests. On desktop hosts Nuphos starts every `agy` process with
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so the token is a file in the runtime's own
+home (`.gemini/antigravity-cli/antigravity-oauth-token`), not an OS keyring entry.
+A sign-in kept in the OS keyring by an older Nuphos is not migrated: sign in to
+that runtime once more. Existing standalone ACP-server sign-ins are not migrated
+either: sign in once with the official CLI after updating this image.
 
 `agy models` probes sign-in without starting a conversation or inference.
 `OPENAB_RUNTIME_AUTH_COMMAND` runs the status helper and accepts only a JSON
@@ -766,19 +770,19 @@ locations. Its native ACP adapter, login wrapper and model catalog reuse the
 existing host and device tunnel. Install and update the CLI with Google's own
 installer; Nuphos does not install or update it on a personal computer.
 
-Real account sign-in, inference, and OS keyring isolation across multiple local
+Real account sign-in, inference, and sign-in isolation across multiple local
 instances need manual verification on each supported desktop platform. The
 account-free test suite covers the CLI protocol and lifecycle, not those provider
 services.
 
 Use CLI 1.5.4 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes.
 
-Antigravity authentication boundary: official local sign-in is shared across Antigravity
-surfaces under the same OS account (Apple Keychain on macOS; Secret Service or Credential
-Manager elsewhere). `HOME` and `--gemini-dir` isolate configuration/session files, not a
-Google identity. Desktop supports the computer's default AGY runtime, not additional
-independently signed-in AGY instances. It refuses default-runtime removal rather than
-claiming directory deletion logs out the keyring. Use the official CLI for logout; it may
-also affect other Antigravity apps. Separate containers only isolate authentication when
+Antigravity authentication boundary: on desktop hosts each Antigravity runtime keeps its
+sign-in as a file in its own home, so one computer can run several independently
+signed-in Antigravity runtimes. Nuphos on that computer must be Desktop 0.157.1 or CLI
+0.37.3 or newer to add one; an older host is refused. Signing out, removing or resetting
+an Antigravity runtime deletes that file, under the same rules as the other agents, and
+does not touch the OS keyring sign-in that other Antigravity apps on the computer use.
+Separate containers only isolate authentication when
 operators also keep their OS keyrings, homes and mounts separate; Nuphos does not verify
 that deployment property. No real-account cross-app login/logout has been tested.

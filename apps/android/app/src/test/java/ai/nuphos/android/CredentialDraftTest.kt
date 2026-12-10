@@ -45,7 +45,7 @@ class CredentialDraftTest {
             it.optionsKey to JsonValue.arr(JsonValue.obj(it.idKey to JsonValue.Str("id-${it.optionsKey}")))
         }), providers)
         val selection = loaded(all).selection
-        assertEquals(36, providers.size)
+        assertEquals(37, providers.size)
         providers.forEach {
             // Every kind, Resend, Trello and the member's own credentials included, as on the desktop (#4028, #4940).
             assertEquals(setOf("id-${it.optionsKey}"), selection.ids[it.selectionKey])

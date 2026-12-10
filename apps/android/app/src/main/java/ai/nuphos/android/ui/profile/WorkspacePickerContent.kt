@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
 /**
@@ -118,19 +117,33 @@ private fun TeamPickerRow(modifier: Modifier, content: @Composable RowScope.() -
  * `Theme.surface`, in a square rounded by a quarter of its size.
  */
 @Composable
-internal fun TeamAvatar(team: Team, size: Dp, modifier: Modifier = Modifier) {
+internal fun TeamAvatar(
+    team: Team,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    tag: String = "team-avatar:${team.id}",
+) {
     var failed by remember(team.avatarUrl) { mutableStateOf(false) }
+    val density = LocalDensity.current
     Box(
         modifier.size(size).clip(RoundedCornerShape(size * TeamPickerMetrics.AVATAR_CORNER_RATIO))
             .background(LocalChatCanvas.current)
             // Hidden from accessibility as iOS's `.accessibilityHidden(true)`, keeping only the tag the tests find it by.
-            .clearAndSetSemantics { testTag = "team-avatar:${team.id}" },
+            .clearAndSetSemantics { testTag = tag },
         contentAlignment = Alignment.Center,
     ) {
         val url = team.avatarUrl?.takeIf { it.isNotBlank() && !failed }
         if (url == null) {
-            Text(team.name.take(2).uppercase(), fontSize = (size.value * 0.4f).sp, lineHeight = (size.value * 0.4f).sp,
-                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary, maxLines = 1)
+            Text(
+                team.name.take(2).uppercase(),
+                // Initials are fixed artwork inside the avatar box, matching NuphosAvatar.
+                fontSize = with(density) { (size * 0.4f).toSp() },
+                lineHeight = with(density) { (size * 0.4f).toSp() },
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                softWrap = false,
+            )
         } else {
             AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size),
                 onError = { failed = true })
