@@ -1,0 +1,582 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nuphos iOS runtime <noreply@nuphos.invalid>
+Date: Tue, 8 Dec 2026 14:27:12 +0800
+Subject: [PATCH 6/7] exec-server: pluggable in-process shell backend
+
+---
+ codex-rs/exec-server/Cargo.toml               |   1 +
+ codex-rs/exec-server/src/environment.rs       |   9 +-
+ codex-rs/exec-server/src/in_process_shell.rs  | 342 ++++++++++++++++++
+ .../exec-server/src/in_process_shell_tests.rs | 156 ++++++++
+ codex-rs/exec-server/src/lib.rs               |   7 +
+ 5 files changed, 512 insertions(+), 3 deletions(-)
+ create mode 100644 codex-rs/exec-server/src/in_process_shell.rs
+ create mode 100644 codex-rs/exec-server/src/in_process_shell_tests.rs
+
+diff --git a/codex-rs/exec-server/Cargo.toml b/codex-rs/exec-server/Cargo.toml
+index cd09178799..4173dbbe78 100644
+--- a/codex-rs/exec-server/Cargo.toml
++++ b/codex-rs/exec-server/Cargo.toml
+@@ -57,6 +57,7 @@ opentelemetry = { workspace = true }
+ prost = "0.14.3"
+ serde = { workspace = true, features = ["derive"] }
+ serde_json = { workspace = true }
++shlex = { workspace = true }
+ thiserror = { workspace = true }
+ toml = { workspace = true }
+ tokio = { workspace = true, features = [
+diff --git a/codex-rs/exec-server/src/environment.rs b/codex-rs/exec-server/src/environment.rs
+index 12cdb3cfa0..96b1102cb7 100644
+--- a/codex-rs/exec-server/src/environment.rs
++++ b/codex-rs/exec-server/src/environment.rs
+@@ -815,9 +815,12 @@ impl Environment {
+             ready_info: Arc::new(ArcSwapOption::empty()),
+             provisioning_status_tx: None,
+             startup_task: Arc::new(Mutex::new(None)),
+-            exec_backend: Arc::new(LocalProcess::with_local_runtime_paths(
+-                local_runtime_paths.clone(),
+-            )),
++            // Platforms without child processes (iOS) register an in-process shell.
++            exec_backend: crate::in_process_shell::registered_backend().unwrap_or_else(|| {
++                Arc::new(LocalProcess::with_local_runtime_paths(
++                    local_runtime_paths.clone(),
++                ))
++            }),
+             filesystem: Arc::new(LocalFileSystem::with_runtime_paths(
+                 local_runtime_paths.clone(),
+             )),
+diff --git a/codex-rs/exec-server/src/in_process_shell.rs b/codex-rs/exec-server/src/in_process_shell.rs
+new file mode 100644
+index 0000000000..c658529298
+--- /dev/null
++++ b/codex-rs/exec-server/src/in_process_shell.rs
+@@ -0,0 +1,342 @@
++//! Exec backend for platforms that cannot start child processes (iOS).
++//!
++//! The embedding app registers an [`InProcessShell`] with [`set_in_process_shell`] before the
++//! first [`crate::Environment`] is built; local environments then run every command through it
++//! instead of spawning. The shell interprets a POSIX script on threads of this process. This
++//! module only adapts it to [`ExecBackend`]/[`ExecProcess`]: output retention, `read`, events,
++//! and interrupt/terminate. Timeouts, cancellation and health checks belong to the shell.
++
++use std::collections::HashMap;
++use std::collections::VecDeque;
++use std::path::PathBuf;
++use std::sync::Arc;
++use std::sync::Mutex as StdMutex;
++use std::sync::OnceLock;
++use std::time::Duration;
++
++use tokio::sync::Notify;
++use tokio::sync::watch;
++
++use crate::ExecBackend;
++use crate::ExecBackendFuture;
++use crate::ExecProcess;
++use crate::ExecProcessEvent;
++use crate::ExecProcessEventReceiver;
++use crate::ExecProcessFuture;
++use crate::ExecServerError;
++use crate::ProcessId;
++use crate::StartedExecProcess;
++use crate::process::ExecProcessEventLog;
++use crate::protocol::ByteChunk;
++use crate::protocol::ExecOutputStream;
++use crate::protocol::ExecParams;
++use crate::protocol::ProcessOutputChunk;
++use crate::protocol::ProcessSignal;
++use crate::protocol::ReadResponse;
++use crate::protocol::WriteResponse;
++use crate::protocol::WriteStatus;
++
++const RETAINED_OUTPUT_BYTES: usize = 1024 * 1024;
++const EVENT_CAPACITY: usize = 256;
++
++/// One command for the in-process shell.
++#[derive(Debug, Clone)]
++pub struct InProcessShellRequest {
++    /// POSIX shell script to run (`sh -c` semantics).
++    pub script: String,
++    pub cwd: PathBuf,
++    /// Variables the command should see in addition to the process environment.
++    pub env: HashMap<String, String>,
++}
++
++/// Receives output as it is produced and the exit code once, after all output.
++pub trait InProcessShellSink: Send + Sync {
++    fn output(&self, stream: ExecOutputStream, bytes: Vec<u8>);
++    fn exited(&self, exit_code: i32);
++}
++
++/// A running command.
++pub trait InProcessShellJob: Send + Sync {
++    /// Ask the command to stop (Ctrl-C / terminate). Must not block.
++    fn interrupt(&self);
++}
++
++pub trait InProcessShell: Send + Sync {
++    /// Starts `request`; returns an error message when the shell cannot run commands now.
++    fn spawn(
++        &self,
++        request: InProcessShellRequest,
++        sink: Arc<dyn InProcessShellSink>,
++    ) -> Result<Box<dyn InProcessShellJob>, String>;
++}
++
++static SHELL: OnceLock<Arc<dyn InProcessShell>> = OnceLock::new();
++
++/// Registers the process-wide in-process shell. Later calls are ignored.
++pub fn set_in_process_shell(shell: Arc<dyn InProcessShell>) {
++    let _ = SHELL.set(shell);
++}
++
++/// The backend local environments use when an in-process shell is registered.
++pub(crate) fn registered_backend() -> Option<Arc<dyn ExecBackend>> {
++    SHELL
++        .get()
++        .map(|shell| Arc::new(InProcessShellBackend { shell: shell.clone() }) as Arc<dyn ExecBackend>)
++}
++
++const SHELLS: &[&str] = &["sh", "bash", "zsh", "dash", "ksh"];
++
++/// `[<shell>, -c|-lc, script]` keeps the script; any other argv is quoted into one command.
++pub fn script_from_argv(argv: &[String]) -> Option<String> {
++    let (program, rest) = argv.split_first()?;
++    let name = program.rsplit('/').next().unwrap_or(program);
++    if SHELLS.contains(&name)
++        && let [flag, script] = rest
++        && matches!(flag.as_str(), "-c" | "-lc" | "-cl")
++    {
++        return Some(script.clone());
++    }
++    shlex::try_join(argv.iter().map(String::as_str)).ok()
++}
++
++struct InProcessShellBackend {
++    shell: Arc<dyn InProcessShell>,
++}
++
++impl ExecBackend for InProcessShellBackend {
++    fn start(&self, params: ExecParams) -> ExecBackendFuture<'_> {
++        let shell = self.shell.clone();
++        Box::pin(async move {
++            let script = script_from_argv(&params.argv)
++                .ok_or_else(|| ExecServerError::Protocol("empty command".to_string()))?;
++            let cwd = params
++                .cwd
++                .to_abs_path()
++                .map_err(|err| ExecServerError::Protocol(format!("cwd: {err}")))?;
++            let process = Arc::new(InProcessExecProcess::new(params.process_id.clone()));
++            let request = InProcessShellRequest {
++                script,
++                cwd: cwd.to_path_buf(),
++                env: params.env.clone(),
++            };
++            let job = shell
++                .spawn(request, process.clone())
++                .map_err(ExecServerError::Protocol)?;
++            *process.job.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(job);
++            Ok(StartedExecProcess {
++                process,
++                sandbox_type: Some(codex_sandboxing::SandboxType::None),
++            })
++        })
++    }
++}
++
++#[derive(Default)]
++struct State {
++    output: VecDeque<ProcessOutputChunk>,
++    retained_bytes: usize,
++    next_seq: u64,
++    exit_code: Option<i32>,
++    closed: bool,
++}
++
++struct InProcessExecProcess {
++    process_id: ProcessId,
++    state: StdMutex<State>,
++    job: StdMutex<Option<Box<dyn InProcessShellJob>>>,
++    notify: Notify,
++    wake_tx: watch::Sender<u64>,
++    events: ExecProcessEventLog,
++}
++
++impl InProcessExecProcess {
++    fn new(process_id: ProcessId) -> Self {
++        let (wake_tx, _) = watch::channel(0);
++        Self {
++            process_id,
++            state: StdMutex::new(State {
++                next_seq: 1,
++                ..State::default()
++            }),
++            job: StdMutex::new(None),
++            notify: Notify::new(),
++            wake_tx,
++            events: ExecProcessEventLog::new(EVENT_CAPACITY, RETAINED_OUTPUT_BYTES),
++        }
++    }
++
++    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
++        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
++    }
++
++    fn interrupt(&self) {
++        if let Some(job) = self
++            .job
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .as_ref()
++        {
++            job.interrupt();
++        }
++    }
++
++    async fn read_impl(
++        &self,
++        after_seq: Option<u64>,
++        max_bytes: Option<usize>,
++        wait_ms: Option<u64>,
++    ) -> Result<ReadResponse, ExecServerError> {
++        let after_seq = after_seq.unwrap_or(0);
++        let limit = max_bytes.unwrap_or(usize::MAX);
++        let deadline =
++            tokio::time::Instant::now() + Duration::from_millis(wait_ms.unwrap_or(0));
++        loop {
++            let notified = self.notify.notified();
++            let response = {
++                let state = self.lock();
++                let mut chunks = Vec::new();
++                let mut total = 0;
++                let mut next_seq = state.next_seq;
++                for chunk in state.output.iter().filter(|c| c.seq > after_seq) {
++                    let len = chunk.chunk.0.len();
++                    if !chunks.is_empty() && total + len > limit {
++                        break;
++                    }
++                    total += len;
++                    chunks.push(chunk.clone());
++                    next_seq = chunk.seq + 1;
++                    if total >= limit {
++                        break;
++                    }
++                }
++                if max_bytes.is_none() {
++                    next_seq = state.next_seq;
++                }
++                ReadResponse {
++                    chunks,
++                    next_seq,
++                    exited: state.exit_code.is_some(),
++                    exit_code: state.exit_code,
++                    closed: state.closed,
++                    failure: None,
++                    sandbox_denied: false,
++                }
++            };
++            let new_terminal = response.exited && after_seq < response.next_seq.saturating_sub(1);
++            if !response.chunks.is_empty()
++                || response.closed
++                || new_terminal
++                || tokio::time::Instant::now() >= deadline
++            {
++                return Ok(response);
++            }
++            let _ = tokio::time::timeout_at(deadline, notified).await;
++        }
++    }
++}
++
++impl InProcessShellSink for InProcessExecProcess {
++    fn output(&self, stream: ExecOutputStream, bytes: Vec<u8>) {
++        if bytes.is_empty() {
++            return;
++        }
++        let (seq, chunk) = {
++            let mut state = self.lock();
++            if state.exit_code.is_some() {
++                return;
++            }
++            let seq = state.next_seq;
++            state.next_seq += 1;
++            state.retained_bytes += bytes.len();
++            let chunk = ProcessOutputChunk {
++                seq,
++                stream,
++                chunk: ByteChunk::from(bytes),
++            };
++            state.output.push_back(chunk.clone());
++            while state.retained_bytes > RETAINED_OUTPUT_BYTES {
++                let Some(evicted) = state.output.pop_front() else { break };
++                state.retained_bytes = state.retained_bytes.saturating_sub(evicted.chunk.0.len());
++            }
++            (seq, chunk)
++        };
++        self.events.publish(ExecProcessEvent::Output(chunk));
++        let _ = self.wake_tx.send(seq);
++        self.notify.notify_waiters();
++    }
++
++    fn exited(&self, exit_code: i32) {
++        let (exit_seq, closed_seq) = {
++            let mut state = self.lock();
++            if state.exit_code.is_some() {
++                return;
++            }
++            state.exit_code = Some(exit_code);
++            state.closed = true;
++            let exit_seq = state.next_seq;
++            state.next_seq += 2;
++            (exit_seq, exit_seq + 1)
++        };
++        self.events.report_exit();
++        self.events.publish(ExecProcessEvent::Exited {
++            seq: exit_seq,
++            exit_code,
++            sandbox_denied: Some(false),
++        });
++        self.events.publish(ExecProcessEvent::Closed { seq: closed_seq });
++        let _ = self.wake_tx.send(closed_seq);
++        self.notify.notify_waiters();
++    }
++}
++
++impl ExecProcess for InProcessExecProcess {
++    fn exit_reported(&self) -> bool {
++        self.events.exit_reported()
++    }
++
++    fn process_id(&self) -> &ProcessId {
++        &self.process_id
++    }
++
++    fn subscribe_wake(&self) -> watch::Receiver<u64> {
++        self.wake_tx.subscribe()
++    }
++
++    fn subscribe_events(&self) -> ExecProcessEventReceiver {
++        self.events.subscribe()
++    }
++
++    fn read(
++        &self,
++        after_seq: Option<u64>,
++        max_bytes: Option<usize>,
++        wait_ms: Option<u64>,
++    ) -> ExecProcessFuture<'_, ReadResponse> {
++        Box::pin(self.read_impl(after_seq, max_bytes, wait_ms))
++    }
++
++    fn write(&self, _chunk: Vec<u8>) -> ExecProcessFuture<'_, WriteResponse> {
++        // Commands get /dev/null as stdin; there is no interactive input.
++        Box::pin(async {
++            Ok(WriteResponse {
++                status: WriteStatus::StdinClosed,
++            })
++        })
++    }
++
++    fn signal(&self, signal: ProcessSignal) -> ExecProcessFuture<'_, ()> {
++        match signal {
++            ProcessSignal::Interrupt => self.interrupt(),
++        }
++        Box::pin(async { Ok(()) })
++    }
++
++    fn terminate(&self) -> ExecProcessFuture<'_, ()> {
++        self.interrupt();
++        Box::pin(async { Ok(()) })
++    }
++}
++
++#[cfg(test)]
++#[path = "in_process_shell_tests.rs"]
++mod tests;
+diff --git a/codex-rs/exec-server/src/in_process_shell_tests.rs b/codex-rs/exec-server/src/in_process_shell_tests.rs
+new file mode 100644
+index 0000000000..f1bc20745d
+--- /dev/null
++++ b/codex-rs/exec-server/src/in_process_shell_tests.rs
+@@ -0,0 +1,156 @@
++use std::sync::Arc;
++use std::sync::atomic::AtomicBool;
++use std::sync::atomic::Ordering;
++use std::time::Duration;
++
++use pretty_assertions::assert_eq;
++
++use super::*;
++
++/// Echoes the script to stdout, `err:` scripts to stderr, and `wait` blocks until interrupted.
++struct FakeShell;
++
++struct FakeJob {
++    stop: Arc<AtomicBool>,
++}
++
++impl InProcessShellJob for FakeJob {
++    fn interrupt(&self) {
++        self.stop.store(true, Ordering::SeqCst);
++    }
++}
++
++impl InProcessShell for FakeShell {
++    fn spawn(
++        &self,
++        request: InProcessShellRequest,
++        sink: Arc<dyn InProcessShellSink>,
++    ) -> Result<Box<dyn InProcessShellJob>, String> {
++        if request.script == "unavailable" {
++            return Err("shell unavailable".to_string());
++        }
++        let stop = Arc::new(AtomicBool::new(false));
++        let flag = stop.clone();
++        std::thread::spawn(move || {
++            if request.script == "wait" {
++                while !flag.load(Ordering::SeqCst) {
++                    std::thread::sleep(Duration::from_millis(5));
++                }
++                sink.exited(130);
++                return;
++            }
++            if let Some(rest) = request.script.strip_prefix("err:") {
++                sink.output(ExecOutputStream::Stderr, rest.as_bytes().to_vec());
++                sink.exited(1);
++                return;
++            }
++            sink.output(ExecOutputStream::Stdout, request.script.into_bytes());
++            sink.exited(0);
++        });
++        Ok(Box::new(FakeJob { stop }))
++    }
++}
++
++fn params(argv: &[&str]) -> ExecParams {
++    ExecParams {
++        process_id: ProcessId::new("p1"),
++        metadata: None,
++        argv: argv.iter().map(|s| s.to_string()).collect(),
++        cwd: codex_utils_path_uri::PathUri::from_abs_path(
++            &codex_utils_absolute_path::AbsolutePathBuf::try_from(std::env::temp_dir())
++                .expect("abs temp dir"),
++        ),
++        env_policy: None,
++        shell_snapshot: None,
++        env: HashMap::new(),
++        tty: false,
++        pipe_stdin: false,
++        arg0: None,
++        sandbox: None,
++        enforce_managed_network: false,
++        managed_network: None,
++        network_proxy: None,
++    }
++}
++
++fn backend() -> InProcessShellBackend {
++    InProcessShellBackend {
++        shell: Arc::new(FakeShell),
++    }
++}
++
++#[test]
++fn script_from_argv_unwraps_shell_c_and_quotes_others() {
++    let s = |v: &[&str]| script_from_argv(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
++    assert_eq!(s(&["/bin/sh", "-lc", "echo a; echo b"]), Some("echo a; echo b".into()));
++    assert_eq!(s(&["/bin/zsh", "-c", "ls"]), Some("ls".into()));
++    assert_eq!(s(&["git", "commit", "-m", "two words"]), Some("git commit -m 'two words'".into()));
++    assert_eq!(s(&[]), None);
++}
++
++#[tokio::test]
++async fn read_returns_output_then_exit() {
++    let started = backend().start(params(&["/bin/sh", "-c", "hello"])).await.expect("start");
++    let process = started.process;
++    let mut stdout = Vec::new();
++    let mut after = 0;
++    let response = loop {
++        let r = process.read(Some(after), None, Some(1000)).await.expect("read");
++        for c in &r.chunks {
++            stdout.extend_from_slice(&c.chunk.0);
++        }
++        after = r.next_seq.saturating_sub(1);
++        if r.closed {
++            break r;
++        }
++    };
++    assert_eq!(String::from_utf8(stdout).unwrap(), "hello");
++    assert_eq!(response.exit_code, Some(0));
++    assert!(process.exit_reported());
++}
++
++#[tokio::test]
++async fn events_report_stderr_and_exit_code() {
++    let started = backend().start(params(&["sh", "-c", "err:boom"])).await.expect("start");
++    let mut events = started.process.subscribe_events();
++    let mut seen = Vec::new();
++    loop {
++        let event = tokio::time::timeout(Duration::from_secs(2), events.recv())
++            .await
++            .expect("event")
++            .expect("open");
++        let done = matches!(event, ExecProcessEvent::Closed { .. });
++        seen.push(event);
++        if done {
++            break;
++        }
++    }
++    assert!(matches!(&seen[0], ExecProcessEvent::Output(c) if c.stream == ExecOutputStream::Stderr && c.chunk.0.as_slice() == b"boom"));
++    assert!(seen.iter().any(|e| matches!(e, ExecProcessEvent::Exited { exit_code: 1, .. })));
++}
++
++#[tokio::test]
++async fn terminate_interrupts_the_job() {
++    let started = backend().start(params(&["sh", "-c", "wait"])).await.expect("start");
++    let process = started.process;
++    let r = process.read(None, None, Some(50)).await.expect("read");
++    assert!(!r.exited);
++    process.terminate().await.expect("terminate");
++    let r = loop {
++        let r = process.read(None, None, Some(1000)).await.expect("read");
++        if r.closed {
++            break r;
++        }
++    };
++    assert_eq!(r.exit_code, Some(130));
++}
++
++#[tokio::test]
++async fn spawn_error_is_reported() {
++    let err = backend()
++        .start(params(&["sh", "-c", "unavailable"]))
++        .await
++        .err()
++        .expect("error");
++    assert!(err.to_string().contains("shell unavailable"));
++}
+diff --git a/codex-rs/exec-server/src/lib.rs b/codex-rs/exec-server/src/lib.rs
+index 8c3a4d7455..50bb279a0f 100644
+--- a/codex-rs/exec-server/src/lib.rs
++++ b/codex-rs/exec-server/src/lib.rs
+@@ -21,6 +21,7 @@ mod forward;
+ mod fs_helper;
+ mod fs_helper_main;
+ mod fs_sandbox;
++mod in_process_shell;
+ mod local_file_system;
+ mod local_file_system_read;
+ mod local_process;
+@@ -75,6 +76,12 @@ pub use capability_discovery_cache::ExecutorCapabilityDiscoveryCache;
+ pub use capability_discovery_v2_cache::ExecutorCapabilityDiscoveryV2Cache;
+ pub use client::ExecServerClient;
+ pub use client::ExecServerError;
++pub use in_process_shell::InProcessShell;
++pub use in_process_shell::InProcessShellJob;
++pub use in_process_shell::InProcessShellRequest;
++pub use in_process_shell::InProcessShellSink;
++pub use in_process_shell::script_from_argv;
++pub use in_process_shell::set_in_process_shell;
+ pub use client::http_client::HttpResponseBodyStream;
+ pub use client::http_client::RouteAwareHttpClient;
+ pub use client_api::ExecServerClientConnectOptions;

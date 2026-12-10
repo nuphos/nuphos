@@ -1,0 +1,201 @@
+diff --git a/build_dash.sh b/build_dash.sh
+index 5b01e13..7562509 100644
+--- a/build_dash.sh
++++ b/build_dash.sh
+@@ -66,6 +66,10 @@ for dependency in ios_system libedit ncurses automake; do
+     fi
+ done
+ patch -F 0 -p1 -d "$src/libedit" < "$repo/libedit-socket.patch"
++# Local ios_system fixes (Nuphos, patches/ios_system/ios_system.diff), if present.
++if [[ -f $repo/.ios_system-local.patch ]]; then
++    patch -F 0 -p1 -d "$src/ios_system" < "$repo/.ios_system-local.patch"
++fi
+ mkdir "$src/dash"
+ cp -R "$repo"/{src,COPYING,ChangeLog,ChangeLog.O,Makefile.in,Makefile.am,aclocal.m4,config.h.in,configure,configure.ac,histedit.h,ios_error.h} "$src/dash/"
+ cp "$src/automake/lib/"{compile,depcomp,install-sh,missing} "$src/dash/"
+diff --git a/src/eval.c b/src/eval.c
+index 219e733..83f6613 100644
+--- a/src/eval.c
++++ b/src/eval.c
+@@ -119,6 +119,9 @@ STATIC int evalcase(union node *, int);
+ STATIC int evalsubshell(union node *, int);
+ STATIC void expredir(union node *);
+ STATIC int evalpipe(union node *, int);
++#if TARGET_OS_IPHONE
++STATIC int eval_held_redirect(union node *, int);
++#endif
+ #ifdef notyet
+ STATIC int evalcommand(union node *, int, struct backcmd *);
+ #else
+@@ -374,8 +377,14 @@ evaltree(union node *n, int flags)
+ 			lineno -= funcline - 1;
+ 		expredir(n->nredir.redirect);
+ 		pushredir(n->nredir.redirect);
++#if TARGET_OS_IPHONE
++		status = redirectsafe(n->nredir.redirect, REDIR_PUSH);
++		if (!status)
++			status = eval_held_redirect(n->nredir.n, flags & EV_TESTED);
++#else
+ 		status = redirectsafe(n->nredir.redirect, REDIR_PUSH) ?:
+ 			 evaltree(n->nredir.n, flags & EV_TESTED);
++#endif
+ 		if (n->nredir.redirect)
+ 			popredir(0);
+ 		goto setstatus;
+@@ -641,7 +650,7 @@ evalsubshell(union node *n, int flags)
+ 		loopnest = 0;
+ 		status = redirectsafe(n->nredir.redirect, REDIR_PUSH);
+ 		if (!status)
+-			status = evaltree(n->nredir.n, flags & EV_TESTED);
++			status = eval_held_redirect(n->nredir.n, flags & EV_TESTED);
+ 	}
+ 	INTOFF;
+ 	unwindredir(redir_stop);
+@@ -803,6 +812,137 @@ expredir(union node *n)
+ 
+ 
+ 
++#if TARGET_OS_IPHONE
++/*
++ * nuphos patch (upstream candidate): a redirect on a compound command ({ }, while,
++ * for, if, subshell) arrives as ios_system's pending child stream. The first builtin
++ * or command inside takes it and closes it when it finishes, so the rest of the body
++ * sees EOF or loses its output: `{ read a; read b; } < f` and `while read l; ...;
++ * done < f` read one line, and `{ echo a; echo b; } > f` keeps one line. Hold the
++ * streams for the whole body instead and release them afterwards.
++ */
++STATIC int
++eval_held_redirect(union node *body, int flags)
++{
++	FILE *in = NULL, *out = NULL, *err = NULL;
++	struct jmploc frame;
++	struct jmploc *volatile saved = handler;
++	volatile int status = 0;
++	int raised;
++
++	ios_activateChildStreams(&in, &out, &err);
++	raised = setjmp(frame.loc);
++	if (!raised) {
++		handler = &frame;
++		status = evaltree(body, flags);
++	}
++	handler = saved;
++	if (err) {
++		if (thread_stderr != thread_stdout && thread_stderr != thread_stdin) {
++			fflush(thread_stderr);
++			fclose(thread_stderr);
++		}
++		thread_stderr = err;
++	}
++	if (out) {
++		fflush(thread_stdout);
++		if (thread_stdout != thread_stdin)
++			fclose(thread_stdout);
++		thread_stdout = out;
++	}
++	if (in) {
++		fclose(thread_stdin);
++		thread_stdin = in;
++	}
++	if (raised)
++		longjmp(handler->loc, raised);
++	return status;
++}
++
++/* A pipeline stage that ios_system runs on its own thread (an external command). */
++STATIC int
++pipe_stage_is_native(union node *n)
++{
++	struct cmdentry entry;
++
++	if (n->type != NCMD || !n->ncmd.args || !goodname(n->ncmd.args->narg.text))
++		return 0;
++	find_command(n->ncmd.args->narg.text, &entry, 0, pathval());
++	return entry.cmdtype == CMDNORMAL;
++}
++
++/*
++ * nuphos patch (upstream candidate): evalpipe starts the consumers first, each with
++ * EV_NOFORK, and the producer last. A shell-evaluated consumer (`| while read`,
++ * `| { ...; }`, a builtin or function) runs synchronously on the shell thread, so it
++ * blocks reading a pipe whose writer has not started yet: a deadlock that neither
++ * ios_kill nor owned-stream cancellation can break, and that wedges the interpreter.
++ * For those pipelines run the stages one after another through temporary files.
++ * Output is no longer streamed and the stages run in this shell (like bash's
++ * lastpipe), but the result is the same for every terminating producer.
++ */
++STATIC int
++evalpipe_spooled(struct nodelist **lplist, int pipelen, int flags)
++{
++	FILE *saved_in = thread_stdin, *saved_out = thread_stdout;
++	FILE *volatile in = NULL;
++	FILE *volatile out = NULL;
++	char prev[1024] = "", next[1024] = "";
++	const char *dir = getenv("TMPDIR");
++	struct jmploc frame;
++	struct jmploc *volatile saved = handler;
++	volatile int status = 0;
++	int raised = 0;
++
++	if (!dir || !*dir)
++		dir = "/tmp";
++	for (int j = 0; j < pipelen && !raised; j++) {
++		in = out = NULL;
++		next[0] = '\0';
++		if (j > 0) {
++			in = fopen(prev, "r");
++			unlink(prev);
++			if (!in)
++				sh_error("pipe spool: %s", strerror(errno));
++		}
++		if (j < pipelen - 1) {
++			snprintf(next, sizeof(next), "%s/dash-pipe.XXXXXX", dir);
++			int fd = mkstemp(next);
++			if (fd < 0 || !(out = fdopen(fd, "w"))) {
++				if (in)
++					fclose(in);
++				sh_error("pipe spool: %s", strerror(errno));
++			}
++		}
++		thread_stdin = in ? in : saved_in;
++		thread_stdout = out ? out : saved_out;
++		raised = setjmp(frame.loc);
++		if (!raised) {
++			handler = &frame;
++			status = evaltree(lplist[j]->n, flags & ~EV_NOFORK);
++		}
++		handler = saved;
++		if (out)
++			fflush(out);
++		thread_stdin = saved_in;
++		thread_stdout = saved_out;
++		if (in)
++			fclose(in);
++		if (out)
++			fclose(out);
++		strcpy(prev, next);
++	}
++	if (raised) {
++		if (prev[0])
++			unlink(prev);
++		free(lplist);
++		longjmp(handler->loc, raised);
++	}
++	free(lplist);
++	return status;
++}
++#endif
++
+ /*
+  * Evaluate a pipeline.  All the processes in the pipeline are children
+  * of the process creating the pipeline.  (This differs from some versions
+@@ -877,6 +1017,9 @@ evalpipe(union node *n, int flags)
+ 		i++;
+ 	}
+ 	flags &= ~EV_EXIT; // do not exit after each command
++	for (int j = 1; j < pipelen; j++)
++		if (!pipe_stage_is_native(lplist[j]->n))
++			return evalpipe_spooled(lplist, pipelen, flags);
+ 	// Try: call all commands, but wait for last one in the pipe. 
+ 	// Question is: how? make evaltree return pid, wait for all pid? 
+ 	// TODO (may 2023): This creates issues when a command is piped into a subshell. 
