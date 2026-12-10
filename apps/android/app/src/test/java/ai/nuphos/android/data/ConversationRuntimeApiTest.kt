@@ -10,5 +10,6 @@ class ConversationRuntimeApiTest {
         assertFalse(target.copy(status = "disabled").selectable)
         assertFalse(target.copy(deleting = true).selectable)
         assertTrue(target.copy(kind = "local", signedIn = true).selectable)
+        assertTrue(target.copy(provider = "custom", kind = "local", signedIn = true).selectable)
     }
 }

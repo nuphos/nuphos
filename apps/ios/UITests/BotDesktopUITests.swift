@@ -52,7 +52,7 @@ final class BotDesktopUITests: XCTestCase {
         XCTAssertTrue(retry.waitForExistence(timeout: 15), "The desktop did not fail as the fixture has it")
         let card = app.otherElements["desktop.error"]
         XCTAssertTrue(card.exists, "No error card")
-        let keys = ["esc", "tab", "←", "→"].map { app.buttons[$0].firstMatch }
+        let keys = ["Clipboard", "esc", "tab", "←", "→"].map { app.buttons[$0].firstMatch }
         for key in keys {
             XCTAssertTrue(key.exists, "No \(key) key")
             XCTAssertFalse(key.frame.intersects(card.frame), "The error card covers the \(key.label) key")

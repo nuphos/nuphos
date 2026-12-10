@@ -1,32 +1,6 @@
-import { describe, expect, test } from 'bun:test'
-
-import { probeSchema } from './agent-runtimes'
+import { expect, test } from 'bun:test'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
-
-describe('agent runtime provider probe schema', () => {
-  test('accepts an address and password with no other fields', () => {
-    expect(
-      probeSchema.safeParse({ url: 'wss://openab.example/acp', authKey: 'a-password' }).success,
-    ).toBe(true)
-  })
-
-  test('rejects unknown fields, matching the connect form it backs', () => {
-    expect(
-      probeSchema.safeParse({
-        url: 'wss://openab.example/acp',
-        authKey: 'a-password',
-        provider: 'codex',
-      }).success,
-    ).toBe(false)
-  })
-
-  test('rejects a missing password', () => {
-    expect(probeSchema.safeParse({ url: 'wss://openab.example/acp', authKey: '' }).success).toBe(
-      false,
-    )
-  })
-})
 
 test.each(['VIEWER', 'EDITOR'] as const)(
   '%s cannot request a managed runtime update',

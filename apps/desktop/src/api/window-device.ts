@@ -10,6 +10,7 @@ import type {
   BoxUsageHistory,
   CustomProviderAgent,
   CustomProviderCheck,
+  CustomAgentInput,
   CustomProviderInput,
   DeviceAgentInstance,
   InstaboxAccount,
@@ -49,6 +50,7 @@ export type WindowDeviceApi = {
     value: CustomProviderInput | null,
     instanceId?: string,
   ): Promise<LocalRuntimeState>
+  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<LocalRuntimeState>
   localRuntimeCheckCustomProvider(
     provider: CustomProviderAgent,
     value: CustomProviderInput,
@@ -93,6 +95,11 @@ export type WindowDeviceApi = {
     teamId: string,
     enabled: boolean,
   ): Promise<{ enabled: boolean }>
+  deviceSetMemoryProtection(
+    deviceId: string,
+    teamId: string,
+    prefs: { enabled: boolean; stopDocker: boolean },
+  ): Promise<{ enabled: boolean; stopDocker: boolean }>
   boxCreateAgent(
     deviceId: string,
     teamId: string,

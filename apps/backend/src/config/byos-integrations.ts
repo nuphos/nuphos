@@ -33,6 +33,10 @@ export function byosIntegrationsConfig() {
       // non-default id there.)
       encryptionKeyId: 'default',
     },
+    whatsapp: {
+      // The e2e stack points the client at a local stand-in; nothing else sets it.
+      apiBaseUrl: optional('WHATSAPP_API_BASE_URL'),
+    },
     outbound: {
       // Escape hatch for lib/net/safe-outbound: let team-configured hosts
       // (Grafana, GitLab, SonarQube, Uptime Kuma, databases) resolve to

@@ -189,6 +189,13 @@ export const sealers = {
     keyId: () => config.byos.linode.encryptionKeyId,
     recovery: 'Re-enter the webhook headers.',
   }),
+  // Agent API keys share the Linode key: like kubeconfigs, customer-issued secrets.
+  whatsapp: createSealer({
+    subject: 'WhatsApp agent API key',
+    keyEnvs: [LINODE, CLOUDFLARE],
+    keyId: () => config.byos.linode.encryptionKeyId,
+    recovery: 'Reconnect WhatsApp in Connectors.',
+  }),
   zeabur: createSealer({
     subject: 'Zeabur credentials',
     keyEnvs: byok('ZEABUR_PROVIDER_ENCRYPTION_KEY'),

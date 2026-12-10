@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+
+import { minimaxAuthFile, minimaxSignedIn } from '../image/minimax-auth.mjs'
+import { loginPage, runMinimaxLogin } from '../image/minimax-login.mjs'
+
+const PAGE = 'https://account.minimax.io/oauth-authorize?user_code=ABCD-1234&client_surface=tui'
+
+// `mcode login --no-browser` as it prints and stores its login: the page, an `authorizing` state
+// file while it waits, then another state once approved.
+async function fakeCli(dir, { approve = true } = {}) {
+  const cli = join(dir, 'mcode')
+
+  await writeFile(
+    cli,
+    `#!/usr/bin/env node
+const { mkdirSync, writeFileSync } = require('node:fs')
+const { dirname, join } = require('node:path')
+writeFileSync(join(${JSON.stringify(dir)}, 'seen.json'), JSON.stringify({ argv: process.argv.slice(2),
+  home: process.env.HOME, token: process.env.NUPHOS_TOKEN }))
+const file = join(process.env.HOME, '.minimax', 'auth', 'prod', 'en', 'mcode-public', 'auth-state.json')
+mkdirSync(dirname(file), { recursive: true })
+writeFileSync(file, '{"status":"authorizing"}')
+process.stdout.write('Open: ${PAGE}\\nCode: ABCD-1234\\nWaiting for authorization…\\n')
+setTimeout(() => {
+  if (!${approve}) process.exit(1)
+  writeFileSync(file, '{"status":"authenticated","secret":"secret"}')
+}, 50)
+`,
+  )
+  await chmod(cli, 0o755)
+
+  return cli
+}
+
+test('the login file sits under .minimax in the home', () => {
+  assert.equal(minimaxAuthFile('/h'), '/h/.minimax/auth/prod/en/mcode-public/auth-state.json')
+})
+
+test('the sign-in page is read from the CLI output', () => {
+  assert.deepEqual(loginPage(`Open: ${PAGE}\nCode: ABCD-1234\n`), { type: 'browser', url: PAGE })
+  assert.equal(loginPage('Waiting for authorization…'), null)
+})
+
+test('a sign-in shows the page, then reports signed in once the login is stored', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-minimax-login-'))
+  const prior = process.env.NUPHOS_TOKEN
+
+  process.env.NUPHOS_TOKEN = 'conversation-token'
+  try {
+    const frames = []
+
+    await runMinimaxLogin({
+      executable: await fakeCli(dir),
+      home: dir,
+      emit: (f) => frames.push(f),
+    })
+    assert.deepEqual(frames, [{ type: 'browser', url: PAGE }, { type: 'authenticated' }])
+    const seen = JSON.parse(await readFile(join(dir, 'seen.json'), 'utf8'))
+
+    assert.deepEqual(seen.argv, ['login', '--no-browser', '--region', 'global'])
+    assert.equal(seen.home, dir)
+    assert.equal(seen.token, undefined)
+    assert.ok(!JSON.stringify(frames).includes('secret'))
+  } finally {
+    if (prior === undefined) delete process.env.NUPHOS_TOKEN
+    else process.env.NUPHOS_TOKEN = prior
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a sign-in the user never approves fails without a credential in any frame', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-minimax-login-'))
+
+  try {
+    const frames = []
+
+    await assert.rejects(
+      runMinimaxLogin({
+        executable: await fakeCli(dir, { approve: false }),
+        home: dir,
+        emit: (f) => frames.push(f),
+      }),
+      /did not complete/u,
+    )
+    assert.deepEqual(frames, [{ type: 'browser', url: PAGE }])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('only an authenticated or refreshing state is a login', () => {
+  for (const status of ['authenticated', 'refreshing'])
+    assert.ok(minimaxSignedIn(JSON.stringify({ status })), status)
+  // The states mcode source defines besides those two, and files that are not state at all.
+  for (const status of [
+    'authorizing',
+    'anonymous',
+    'expired',
+    'error',
+    'logging_out',
+    'logout_pending',
+  ])
+    assert.ok(!minimaxSignedIn(JSON.stringify({ status })), status)
+  for (const text of ['', '{}', 'not json', '{"status":1}']) assert.ok(!minimaxSignedIn(text), text)
+})

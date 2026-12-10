@@ -1,0 +1,12 @@
+<resources>
+    <string name="reactions_add">リアクションを追加</string>
+    <string name="reactions_save_failed">リアクションを保存できませんでした</string>
+    <string name="reactions_search">絵文字を検索</string>
+    <string name="reactions_empty">絵文字が見つかりません</string>
+    <string name="reactions_you">自分</string>
+    <string name="reactions_by">%1$s が %2$s でリアクションしました</string>
+    <string name="reactions_names_two">%1$s と %2$s</string>
+    <plurals name="reactions_names_more">
+        <item quantity="other">%1$s、%2$s ほか %3$d 人</item>
+    </plurals>
+</resources>

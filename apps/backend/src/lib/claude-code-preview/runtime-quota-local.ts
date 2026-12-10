@@ -113,7 +113,7 @@ export const LOCAL_NORMALIZE = {
 } as const
 
 /** Providers whose usage is read on the device; the hosted probe would read Claude's files instead. */
-const DEVICE_ONLY = new Set(['antigravity', 'hermes', 'dsh', 'pi'])
+const DEVICE_ONLY = new Set(['antigravity', 'hermes', 'dsh', 'pi', 'minimax'])
 
 export const isHostedLocalOnly = (instance: RuntimeInstance) =>
   (instance.kind !== 'local' && instance.provider in LOCAL_NORMALIZE) ||

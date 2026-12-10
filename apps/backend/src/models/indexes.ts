@@ -50,6 +50,7 @@ import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
 import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
 import { setupWebhookIndexes } from '@/lib/webhooks/store'
+import { setupWhatsAppIndexes } from '@/lib/whatsapp/store'
 import { ensureBoardFolderIndexes } from '@/models/board-folders'
 import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
@@ -118,6 +119,7 @@ export async function setupIndexes(): Promise<void> {
     ['slack-agent', setupSlackAgentIndexes],
     ['discord', setupDiscordIndexes],
     ['lark-agent', setupLarkAgentIndexes],
+    ['whatsapp', setupWhatsAppIndexes],
     // Every registered memory provider's setup(), per-provider fail-soft: a
     // broken provider reports availability {state:'error'}, boot continues.
     ['memory-providers', runMemoryProviderSetup],

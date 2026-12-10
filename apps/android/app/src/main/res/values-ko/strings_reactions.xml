@@ -1,0 +1,12 @@
+<resources>
+    <string name="reactions_add">반응 추가</string>
+    <string name="reactions_save_failed">반응을 저장하지 못했습니다</string>
+    <string name="reactions_search">이모지 검색</string>
+    <string name="reactions_empty">이모지를 찾을 수 없습니다</string>
+    <string name="reactions_you">나</string>
+    <string name="reactions_by">%2$s 반응: %1$s</string>
+    <string name="reactions_names_two">%1$s, %2$s</string>
+    <plurals name="reactions_names_more">
+        <item quantity="other">%1$s, %2$s 외 %3$d명</item>
+    </plurals>
+</resources>

@@ -6,10 +6,12 @@
  *   nuphos-admin sign-in-code --email <email>
  *   nuphos-admin join-token --team <teamId> [--label <label>]
  *   nuphos-admin telemetry [on|off]
+ *   nuphos-admin remove-registered-runtimes [--dry-run]
  */
 import { config } from '@/config'
 import { boxBackendUrl } from '@/lib/agent/devices/box-instabox-client'
 import { issueDeviceJoinToken } from '@/lib/agent/devices/join-tokens'
+import { removeRegisteredRuntimes } from '@/lib/claude-code-preview/runtime-registration-migration'
 import { closeDb, connectDb } from '@/lib/db'
 import { issueEmailOtpCode } from '@/lib/email-otp'
 import {
@@ -30,7 +32,10 @@ const USAGE = `usage:
       Prints a one-time token that joins a machine as the team owner's computer.
   nuphos-admin telemetry [on|off]
       Prints whether health reports are sent and the exact last one; on/off
-      switches sending without a restart (NUPHOS_TELEMETRY_KEY must be set).`
+      switches sending without a restart (NUPHOS_TELEMETRY_KEY must be set).
+  nuphos-admin remove-registered-runtimes [--dry-run]
+      One-off (#5848): removes the runtimes registered by address, the fallbacks that
+      point at them and the conversations' pins to them. --dry-run prints counts only.`
 
 function flag(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`)
@@ -96,11 +101,19 @@ async function telemetry(): Promise<string> {
   return JSON.stringify(status, null, 2)
 }
 
+async function removeRegistered(): Promise<string> {
+  const dryRun = process.argv.includes('--dry-run')
+  const summary = await removeRegisteredRuntimes({ dryRun })
+
+  return JSON.stringify({ dryRun, ...summary }, null, 2)
+}
+
 const commands: Record<string, () => Promise<string>> = {
   bootstrap,
   'sign-in-code': () => signInCode(need('email')),
   'join-token': joinToken,
   telemetry,
+  'remove-registered-runtimes': removeRegistered,
 }
 const run = commands[process.argv[2] ?? '']
 

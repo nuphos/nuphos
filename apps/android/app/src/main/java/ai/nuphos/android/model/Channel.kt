@@ -77,6 +77,8 @@ data class ChannelPost(
     val isRecord: Boolean = false,
     /** The question card a person answered from the Inbox with this post (`answeredIn: "inbox"`), as on iOS. */
     val inboxRequest: String? = null,
+    /** The emoji people and agents reacted with, grouped by emoji in the order they were first used. */
+    val reactions: List<MessageReaction> = emptyList(),
 ) {
     fun isMine(viewerId: String?): Boolean = !isAgent && viewerId != null && senderId == viewerId
 
@@ -113,7 +115,8 @@ data class ChannelPost(
             return ChannelPost(message.id, senderId, type == "agent", name,
                 SenderAvatar.trusted(sender["avatarURL"]?.stringValue), text, display.uploads, downloads, sentAt, replyTo = replyTo, runtime = sender["agentRuntime"]?.stringValue,
                 isRecord = record,
-                inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() })
+                inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() },
+                reactions = message.reactions)
         }
 
         /** The posts still on their way: the chat has not returned them yet. */
