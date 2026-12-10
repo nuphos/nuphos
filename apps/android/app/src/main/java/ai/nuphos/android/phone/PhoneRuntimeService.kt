@@ -1,6 +1,7 @@
 package ai.nuphos.android.phone
 
 import ai.nuphos.android.R
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -18,6 +19,7 @@ import androidx.core.app.ServiceCompat
  * It only shows the ongoing notification; [PhoneRuntimeController] owns the runtime itself. The service
  * is declared only in debug builds until the feature ships.
  */
+@SuppressLint("ForegroundServiceType")
 class PhoneRuntimeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
