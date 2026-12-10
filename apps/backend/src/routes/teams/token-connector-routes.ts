@@ -4,6 +4,7 @@ import { resendIntegrationsRoutes } from '@/routes/resend-integrations'
 import { supabaseIntegrationsRoutes } from '@/routes/supabase-integrations'
 import { upstashAccountsRoutes } from '@/routes/upstash-accounts'
 import { vercelIntegrationsRoutes } from '@/routes/vercel-integrations'
+import { canvaIntegrationsRoutes } from '@/routes/canva-integrations'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
@@ -18,4 +19,5 @@ export function registerTokenConnectorRoutes<V extends TeamAuthVariables>(
   teamScoped.route('/figma-integrations', figmaIntegrationsRoutes)
   teamScoped.route('/supabase-integrations', supabaseIntegrationsRoutes)
   teamScoped.route('/vercel-integrations', vercelIntegrationsRoutes)
+  teamScoped.route('/canva-integrations', canvaIntegrationsRoutes)
 }

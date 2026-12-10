@@ -178,15 +178,14 @@ struct TurnCardMark: View {
     }
 }
 
-/// "2 running", or a check once every row finished.
+/// "2 running", or nothing: the rows below show their own status, so a check
+/// here would repeat a finished row's check right under it.
 struct TurnCardStatus: View {
     let card: TurnActivityAttributes.ContentState
 
     var body: some View {
         if card.active > 0 {
             Text("\(card.active) running").foregroundStyle(.secondary)
-        } else if card.finished {
-            TurnPhaseIcon(phase: .done)
         }
     }
 }

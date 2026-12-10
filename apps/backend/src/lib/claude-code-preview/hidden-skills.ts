@@ -25,6 +25,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   figma: ['figma'],
   supabase: ['supabase'],
   vercel: ['vercel'],
+  canva: ['canva'],
   notion: ['notion'],
   plaud: ['plaud'],
   posthog: ['posthog'],

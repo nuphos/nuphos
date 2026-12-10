@@ -194,15 +194,12 @@ async function listConnectorIds(
     return (await api.atlasListSupabaseIntegrations(teamId)).map((item) => item.id)
   if (provider === 'vercel')
     return (await api.atlasListVercelIntegrations(teamId)).map((item) => item.id)
-  if (provider === 'plaud') {
-    return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
-  }
-  if (provider === 'instabox') {
-    return (await api.instaboxAccounts(teamId)).map((item) => item.id)
-  }
-  if (provider === 'posthog') {
+  if (provider === 'canva')
+    return (await api.atlasListCanvaIntegrations(teamId)).map((item) => item.id)
+  if (provider === 'plaud') return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
+  if (provider === 'instabox') return (await api.instaboxAccounts(teamId)).map((item) => item.id)
+  if (provider === 'posthog')
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)
-  }
   switch (provider) {
     case 'aws':
       return unique((await api.atlasListAwsAccounts(teamId)).map((item) => item.accountId))

@@ -3,4 +3,18 @@
     <string name="phone_runtime_channel">รันไทม์ของโทรศัพท์เครื่องนี้</string>
     <string name="phone_runtime_notification_title">Nuphos กำลังทำงานบนโทรศัพท์เครื่องนี้</string>
     <string name="phone_runtime_notification_text">เอเจนต์ยังทำงานต่อได้ขณะที่ Nuphos อยู่เบื้องหลัง</string>
+    <string name="phone_runtime_this_phone">โทรศัพท์เครื่องนี้</string>
+    <string name="phone_runtime_off">ปิด</string>
+    <string name="phone_runtime_starting">กำลังเริ่ม</string>
+    <string name="phone_runtime_connecting">กำลังเชื่อมต่อ</string>
+    <string name="phone_runtime_online">ออนไลน์</string>
+    <string name="phone_runtime_online_sign_in">ออนไลน์ · ลงชื่อเข้าใช้ Codex ด้านล่าง</string>
+    <string name="phone_runtime_paused">หยุดชั่วคราวจนกว่าจะเปิด Nuphos</string>
+    <string name="phone_runtime_unavailable">ไม่พร้อมใช้งาน</string>
+    <string name="phone_runtime_unavailable_body">Nuphos รุ่นนี้ไม่มีรันไทม์ของโทรศัพท์</string>
+    <string name="phone_runtime_failed">เริ่มไม่ได้</string>
+    <string name="phone_runtime_failed_body">รันไทม์ของโทรศัพท์หยุดทันทีหลังจากเริ่ม ลองอีกครั้ง และรายงานหากยังเกิดขึ้นอีก</string>
+    <string name="phone_runtime_use">ใช้โทรศัพท์เครื่องนี้</string>
+    <string name="phone_runtime_use_body">เรียกใช้เอเจนต์บนโทรศัพท์เครื่องนี้ โทรศัพท์จะอยู่ในรายการคอมพิวเตอร์ของคุณจนกว่าคุณจะหยุด</string>
+    <string name="phone_runtime_stop">หยุด</string>
 </resources>

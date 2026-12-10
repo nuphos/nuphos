@@ -11,6 +11,7 @@ import {
   LIVE_ACTIVITY_IDLE_S,
   LIVE_ACTIVITY_OFFLINE_S,
 } from './live-activity-idle'
+import { devicesShowingSession } from './live-activity-quiet'
 
 import type { ApnsRequest, ApnsResponse } from './apns'
 import type { PendingLiveActivityRow, PushDevice } from './devices'
@@ -612,6 +613,29 @@ describe('Live Activities for watched conversations', () => {
       event: 'update',
       'content-state': { more: 0, active: 2 },
     })
+  })
+
+  test('a watched Bot that runs joins no card and starts none; its pushes still alert', async () => {
+    devices.viewer = [phone('viewer', 'phone-v', 'start-v')]
+    devices.teammate = [phone('teammate', 'phone-t', 'start-t')]
+    await store.addToken('session-1', { ...token('la-v'), deviceId: 'phone-v' }, row('One'))
+    conversations['bot-1'] = {
+      ...conversations['session-5']!,
+      title: 'Triage',
+      avatar: '02-leonardo',
+    }
+    await record('bot-1', RUNNING)
+    await record('bot-1', APPROVAL)
+    await record('bot-1', IDLE)
+
+    expect(sent).toEqual([])
+    expect(tokensOf('bot-1')).toEqual([])
+    // Off every card, the Bot's chat push is never made quiet (#5467).
+    const shown = { liveActivities: store, now: deps.now }
+
+    expect(await devicesShowingSession(shown, 'viewer', 'bot-1')).toEqual(new Set())
+    await record('session-5', RUNNING)
+    expect(await devicesShowingSession(shown, 'viewer', 'session-5')).toEqual(new Set(['phone-v']))
   })
 
   test('a conversation that stops running joins no card', async () => {

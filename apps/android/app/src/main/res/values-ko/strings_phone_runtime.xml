@@ -3,4 +3,18 @@
     <string name="phone_runtime_channel">이 휴대전화의 런타임</string>
     <string name="phone_runtime_notification_title">Nuphos가 이 휴대전화에서 실행 중입니다</string>
     <string name="phone_runtime_notification_text">Nuphos가 백그라운드에 있어도 에이전트가 계속 작업할 수 있습니다.</string>
+    <string name="phone_runtime_this_phone">이 휴대전화</string>
+    <string name="phone_runtime_off">꺼짐</string>
+    <string name="phone_runtime_starting">시작 중</string>
+    <string name="phone_runtime_connecting">연결 중</string>
+    <string name="phone_runtime_online">온라인</string>
+    <string name="phone_runtime_online_sign_in">온라인 · 아래에서 Codex에 로그인</string>
+    <string name="phone_runtime_paused">Nuphos를 열 때까지 일시중지됨</string>
+    <string name="phone_runtime_unavailable">사용할 수 없음</string>
+    <string name="phone_runtime_unavailable_body">이 Nuphos 빌드에는 휴대전화 런타임이 포함되어 있지 않습니다.</string>
+    <string name="phone_runtime_failed">시작할 수 없음</string>
+    <string name="phone_runtime_failed_body">휴대폰 런타임이 시작하자마자 종료되었습니다. 다시 시도하고, 계속 발생하면 알려 주세요.</string>
+    <string name="phone_runtime_use">이 휴대전화 사용</string>
+    <string name="phone_runtime_use_body">이 휴대전화에서 에이전트를 실행합니다. 중지할 때까지 컴퓨터 목록에 포함됩니다.</string>
+    <string name="phone_runtime_stop">중지</string>
 </resources>

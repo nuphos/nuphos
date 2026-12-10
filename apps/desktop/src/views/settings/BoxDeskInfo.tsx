@@ -2,7 +2,6 @@ import clsx from 'clsx'
 
 import { t } from '../../i18n'
 
-import { visibleAgent } from './agentPresentation'
 import { deskReadings } from './boxMetricsPresentation'
 import { AgentTile, MoreAgentsMenu, NewAgentMenu } from './BoxParts'
 
@@ -103,14 +102,12 @@ export function DeskAgents({
 }) {
   if (away) return null
   if (starting) return <p className="desk-note">{t('Starting runtimes…')}</p>
-  const visible = agents.filter(visibleAgent)
-
-  if (visible.length === 0 && (dim || (!canAdd && !ask))) return null
+  if (agents.length === 0 && (dim || (!canAdd && !ask))) return null
   const plus = !dim && canAdd
   const room = DESK_SLOTS - (plus ? 1 : 0)
   // Past two rows, the last tile that fits says how many more there are.
-  const shown = visible.length > room ? visible.slice(0, room - 1) : visible
-  const hidden = visible.slice(shown.length)
+  const shown = agents.length > room ? agents.slice(0, room - 1) : agents
+  const hidden = agents.slice(shown.length)
 
   return (
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
