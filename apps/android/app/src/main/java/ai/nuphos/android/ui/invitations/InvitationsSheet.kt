@@ -42,13 +42,13 @@ fun InvitationsBanner(store: InvitationsStore, onOpen: () -> Unit) {
 
 /** The invitations waiting for an answer, each with Accept and Reject. */
 @Composable
-fun InvitationRows(store: InvitationsStore) {
+fun InvitationRows(store: InvitationsStore, enabled: Boolean = true) {
     val state = store.state
     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (state.refreshing && !state.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (state.loaded && state.invitations.isEmpty()) Text(stringResource(R.string.invitations_none))
     state.invitations.forEach { invitation ->
-        InvitationRow(invitation, busy = state.busyId != null, working = state.busyId == invitation.id,
+        InvitationRow(invitation, busy = state.busyId != null || !enabled, working = state.busyId == invitation.id,
             onAccept = { store.accept(invitation) }, onReject = { store.reject(invitation) })
     }
 }
