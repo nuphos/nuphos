@@ -210,10 +210,7 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     deviceIds: (options.devices ?? []).map((device) => device.deviceId),
     // Custom remote MCP servers are opt-in and carry team secrets: never included in select-all.
     mcpServerIds: [],
-    // One the provider refused cannot be handed out until the member signs in again (#6511).
-    personalCredentialIds: (options.personalCredentials ?? [])
-      .filter((own) => own.status !== 'reconnect_required')
-      .map((own) => own.provider),
+    personalCredentialIds: (options.personalCredentials ?? []).map((own) => own.provider),
   }
 }
 
