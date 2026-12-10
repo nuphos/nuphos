@@ -1,6 +1,8 @@
 package ai.nuphos.android.session
 
+import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.Words
 import java.time.Instant
 
 /** A bounded, iterative forest over the authorized, loaded page only. No detail fetches. */
@@ -154,9 +156,14 @@ object ConversationNesting {
     fun projectName(path: String): String = path.split('/', '\\').lastOrNull { it.isNotEmpty() } ?: path
 
     /** Only visible folded roots retain hidden rows, so total retained descendants stays O(n). */
-    fun status(row: Row, label: (AgentConversation) -> String?): String? =
-        (sequenceOf(row.conversation) + row.hidden.asSequence())
+    fun status(row: Row, label: (AgentConversation) -> String?): String? {
+        // Labels are in the app's language, so they rank by the same words, not English.
+        val running = Words(R.string.convtext_status_running)
+        val paused = Words(R.string.convtext_status_paused)
+        val background = Words(R.string.convtext_status_background_tools)
+        return (sequenceOf(row.conversation) + row.hidden.asSequence())
             .mapNotNull { label(it) ?: if (HistoryStatus.unread(it)) "Unread" else null }
-            .maxByOrNull { when (it) { "Running" -> 4; "Paused" -> 3; "Background tools" -> 2; else -> 1 } }
+            .maxByOrNull { when (it) { running -> 4; paused -> 3; background -> 2; else -> 1 } }
+    }
 
 }

@@ -3,7 +3,6 @@ import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
 import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
-import { defaultAgentRequest } from './default-agent.ts'
 import { userDir } from './controller-types.ts'
 import { deleteInstanceSecrets, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
 import { instanceStates, instanceStatus, publicMetadata } from './instance-entries.ts'
@@ -13,16 +12,18 @@ import { movedVaultRef } from './vault-token.ts'
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstanceRecord } from './agent-instances.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
-import type { DefaultAgentControl } from './default-agent.ts'
 import type { CliInstall } from './instance-deps.ts'
 import type { Controller, Entry } from './instance-entries.ts'
 import type { RunningRuntime } from './openab-process.ts'
+import type { OwnAgents } from './own-agents.ts'
 
 /** A sign-in left unfinished this long is abandoned: its login has long expired. */
 export const PENDING_TTL_MS = 20 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 
-export type InstanceControllersOptions = DefaultAgentControl & {
+export type InstanceControllersOptions = {
+  /** The computer's own agents, which requests name by their provider. */
+  own?: OwnAgents
   now?: () => number
   /** Deletes what a removed agent stored outside its own directory. */
   removeCredential?: (env: NodeJS.ProcessEnv) => Promise<void>
@@ -43,7 +44,7 @@ export class InstanceControllers {
   private readonly changed: () => void
   private readonly now: () => number
   private readonly removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>
-  readonly defaults: DefaultAgentControl
+  readonly own?: OwnAgents
   private userId: string | null = null
   readonly instanceDir = (id: string) => path.join(this.deps.dataDir(), 'instances', id)
   constructor(
@@ -57,7 +58,7 @@ export class InstanceControllers {
     this.changed = changed
     this.now = options.now ?? Date.now
     this.removeCredential = options.removeCredential ?? deleteClaudeKeychainEntry
-    this.defaults = options
+    this.own = options.own
   }
 
   async load(userId: string | null): Promise<void> {
@@ -261,8 +262,8 @@ export class InstanceControllers {
     const named = method === 'remove' || method === 'commit' || method === 'reset'
 
     // The computer's own agent is named by its provider, an added one by its instance id.
-    if (named && body.instanceId === undefined)
-      return defaultAgentRequest(this.deps, userId, method, body.provider, this.defaults)
+    if (this.own && body.instanceId === undefined && (named || method === 'adopt'))
+      return this.own.request(method, body.provider, userId)
     if (named || method === 'restart') return this.instanceRequest(method, body.instanceId, userId)
     if (isVaultMethod(method)) return vaultRequest(this, method, request, userId)
     if (method === 'list')

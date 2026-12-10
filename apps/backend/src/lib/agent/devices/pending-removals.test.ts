@@ -13,7 +13,7 @@ const removal = (id: string, agent: PendingRemoval['agent']): PendingRemoval => 
   teamId: 'team',
   at: new Date(0),
 })
-const online: LocalRuntimeStatus = { agents: {}, agentInstances: true }
+const online: LocalRuntimeStatus = { agents: {}, agentInstances: true, agentInventory: [] }
 const target = { userId: 'owner', actorId: 'manager', deviceId: 'box', teamId: 'team' }
 
 function deps(
@@ -21,6 +21,7 @@ function deps(
   fail: string[] = [],
   members = ['manager', 'owner'],
   owner = 'owner',
+  box = false,
 ) {
   const calls: unknown[] = []
   const retries: number[] = []
@@ -30,7 +31,7 @@ function deps(
       if (pending instanceof Error) throw pending
 
       // As the store: a removal the computer carried out is gone.
-      return { removals: pending.filter((entry) => !forgotten.has(entry.id)), owner }
+      return { removals: pending.filter((entry) => !forgotten.has(entry.id)), owner, box }
     },
     remove: async (to, agent) => {
       calls.push({ removed: [to, agent] })
@@ -72,6 +73,27 @@ test('a computer back online deletes each pending agent as its remover, then for
     { forgot: 'r2' },
   ])
   expect(retries).toEqual([])
+})
+
+test("a person's computer from before its own agents could be removed keeps one hidden", async () => {
+  const pending = [removal('r1', { provider: 'codex' }), removal('r2', { instanceId: 'agent-1' })]
+  const older: LocalRuntimeStatus = { agents: {}, agentInstances: true }
+  const computer = deps(pending)
+
+  await settlePendingRemovals('owner', 'box', older, computer.injected)
+  expect(computer.calls).toEqual([
+    { removed: [target, { instanceId: 'agent-1' }] },
+    { unregistered: { instanceId: 'agent-1' } },
+    { forgot: 'r2' },
+  ])
+  // A Box always could.
+  const box = deps(pending, [], ['manager', 'owner'], 'owner', true)
+
+  await settlePendingRemovals('owner', 'box', older, box.injected)
+  expect(box.calls.filter((call) => 'forgot' in (call as object))).toEqual([
+    { forgot: 'r1' },
+    { forgot: 'r2' },
+  ])
 })
 
 test('a removal the computer cannot carry out stays pending and is retried', async () => {
