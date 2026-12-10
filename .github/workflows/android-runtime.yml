@@ -1,0 +1,170 @@
+name: Android runtime executables
+
+# Rebuilds the executables the Android app packages for the phone runtime (apps/android/runtime)
+# from the pinned sources and checks every file against the sha256 in executables.json, so the pins
+# stay reproducible. The results stay inside CI (cache and a short-lived artifact); nothing is
+# published. Weekly, it also reports pins that upstream has moved past.
+
+on:
+  pull_request:
+    paths:
+      - apps/android/runtime/**
+      - apps/android/scripts/fetch_runtime_executables.py
+      - apps/runtime/openab/**
+      - .github/workflows/android-runtime.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/android/runtime/**
+      - apps/android/scripts/fetch_runtime_executables.py
+      - apps/runtime/openab/**
+      - .github/workflows/android-runtime.yml
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: android-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/android/runtime
+
+jobs:
+  build:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # busybox and ripgrep are static aarch64 musl builds: native on an arm64 runner.
+          - name: musl
+            parts: busybox ripgrep
+            runs-on: ubuntu-24.04-arm
+            timeout: 60
+            pins: '^(ALPINE_IMAGE|RUST_ALPINE_IMAGE|SOURCE_DATE_EPOCH|BUSYBOX_|RIPGREP_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/busybox.sh scripts/container/ripgrep.sh
+          # The NDK has only an x86_64 Linux host. curl, git and openab.
+          - name: ndk
+            parts: ndk
+            runs-on: ubuntu-24.04
+            timeout: 90
+            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|OPENAB_|ZLIB_|OPENSSL_|NGHTTP2_|LIBSSH2_|CURL_|EXPAT_|GIT_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/ndk.sh
+            openab: true
+          # Node.js takes 2 to 2.7 hours on the four cores of a standard runner, so it has a job and a
+          # cache key of its own: only its scripts and the NDK, zlib, OpenSSL and Node pins rebuild it.
+          - name: node
+            parts: node
+            runs-on: ubuntu-24.04
+            timeout: 240
+            jobs: 4
+            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|ZLIB_|OPENSSL_|NODE_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/node.sh scripts/container/node-trap-handler.py scripts/container/node-sorted-sources.py
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: ${{ matrix.timeout }}
+    env:
+      JOBS: ${{ matrix.jobs || 2 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A rebuild is needed only when one of this part's pins, its scripts or (for ndk) the openab source changes.
+      - name: Cache keys
+        id: key
+        env:
+          PINS: ${{ matrix.pins }}
+          INPUTS: ${{ matrix.inputs }}
+          OPENAB: ${{ matrix.openab && 'true' || '' }}
+        run: |
+          set -o pipefail
+          {
+            grep -E "$PINS" upstream.env
+            # shellcheck disable=SC2086
+            sha256sum $INPUTS
+            if [ -n "$OPENAB" ]; then git ls-files -s ../../runtime/openab; fi
+          } | sha256sum | cut -c1-32 > "$RUNNER_TEMP/inputs"
+          pins=$(grep -E "$PINS" upstream.env | sha256sum | cut -c1-32)
+          echo "out=android-runtime-out-${{ matrix.name }}-$(cat "$RUNNER_TEMP/inputs")" >> "$GITHUB_OUTPUT"
+          echo "downloads=android-runtime-downloads-${{ matrix.name }}-$pins" >> "$GITHUB_OUTPUT"
+      - name: Restore previous outputs
+        id: out
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/android/runtime/.build/out
+          key: ${{ steps.key.outputs.out }}
+      - name: Restore downloads
+        if: steps.out.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/android/runtime/.build/downloads
+          key: ${{ steps.key.outputs.downloads }}
+          restore-keys: android-runtime-downloads-${{ matrix.name }}-
+      # The NDK and the Node.js build tree need more disk than a standard runner has free.
+      - name: Free disk space
+        if: steps.out.outputs.cache-hit != 'true' && matrix.name != 'musl'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: Build
+        if: steps.out.outputs.cache-hit != 'true'
+        run: bash scripts/build-all.sh ${{ matrix.parts }}
+      # Saved for pull requests too: a pull request's cache is visible only to that pull request, and
+      # verify checks every file against executables.json whatever cache it came from.
+      - name: Save downloads
+        if: steps.out.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/android/runtime/.build/downloads
+          key: ${{ steps.key.outputs.downloads }}
+      - name: Save outputs
+        if: steps.out.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/android/runtime/.build/out
+          key: ${{ steps.key.outputs.out }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: android-runtime-${{ matrix.name }}
+          path: apps/android/runtime/.build/out
+          retention-days: 7
+
+  # Every built file must match executables.json byte for byte; the fetcher also checks the Codex release assets.
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: android-runtime-*
+          path: ${{ runner.temp }}/runtime
+      - name: Check against executables.json
+        working-directory: apps/android
+        run: |
+          mkdir -p "$RUNNER_TEMP/local"
+          cp "$RUNNER_TEMP"/runtime/*/arm64-v8a/*.so "$RUNNER_TEMP/local/"
+          python3 -I scripts/fetch_runtime_executables.py --local-dir "$RUNNER_TEMP/local" \
+            --cache "$RUNNER_TEMP/cache" --out "$RUNNER_TEMP/apk-libs"
+          python3 scripts/test_fetch_runtime_executables.py
+
+  upstream:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare pins with upstream
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 -I scripts/check_upstream.py | tee -a "$GITHUB_STEP_SUMMARY"

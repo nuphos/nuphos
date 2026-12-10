@@ -1,0 +1,44 @@
+{
+  "comment": "Executables the phone runtime (#6328) packs into the APK's native library directory (#6349). Only Codex and the tools it needs. Each entry pins the exact file by sha256; scripts/fetch_runtime_executables.py refuses anything else. Entries whose source is \"local\" are built by runtime/scripts/build-all.sh (\"from\" names the part) and read from NUPHOS_RUNTIME_LOCAL_DIR.",
+  "abi": "arm64-v8a",
+  "executables": [
+    {
+      "name": "libcodex.so",
+      "component": "codex",
+      "version": "0.173.0",
+      "license": "Apache-2.0",
+      "source": {
+        "type": "github-release",
+        "repo": "openai/codex",
+        "tag": "rust-v0.173.0",
+        "asset": "codex-aarch64-unknown-linux-musl.tar.gz",
+        "assetSha256": "a85c2cbc13783d191e1828c2474e86099a6d9350dddff42aa5fd88b6d07c39cc",
+        "member": "codex-aarch64-unknown-linux-musl"
+      },
+      "sha256": "873b852e63cd9f3b0fb7da3f7429c74ab5fd8a5b0fb84f8d227f517da031415a"
+    },
+    {
+      "name": "libcodex_code_mode_host.so",
+      "component": "codex",
+      "version": "0.173.0",
+      "license": "Apache-2.0",
+      "source": {
+        "type": "github-release",
+        "repo": "openai/codex",
+        "tag": "rust-v0.173.0",
+        "asset": "codex-code-mode-host-aarch64-unknown-linux-musl.tar.gz",
+        "assetSha256": "7cfb7a5aa5d80639a0986cb1b4efc12c73468aaf5cf8dbf381c4c1badb60305b",
+        "member": "codex-code-mode-host-aarch64-unknown-linux-musl"
+      },
+      "sha256": "27b20a221a2a90f86771caa3d7a0856134ab7ccd8a6415a597bb78683200ac86"
+    },
+    { "name": "libnodeexec.so", "component": "node", "version": "24.23.0", "license": "MIT", "source": { "type": "local", "from": "build-all.sh node" }, "sha256": "dec252e8f53e7f1ac4a39c05a23ac85931fb40826f2c4678c87a645ad83ebd55" },
+    { "name": "libc++_shared_so.so", "component": "node", "license": "Apache-2.0 WITH LLVM-exception", "source": { "type": "local", "from": "build-all.sh node (the NDK r30 libc++)" }, "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df" },
+    { "name": "libopenab.so", "component": "openab", "version": "0.10.0", "license": "MIT", "source": { "type": "local", "from": "build-all.sh ndk" }, "sha256": "d98daeba46b027abf2cee157441bbe83bc91fb385d725e11f02e1d0c4333ba91" },
+    { "name": "libbusybox.so", "component": "tools", "version": "1.37.0", "license": "GPL-2.0-only", "source": { "type": "local", "from": "build-all.sh busybox" }, "sha256": "1b5994cc048ec845488cc677c6b133f01b74dba62ccb448cd41ee487d47a7c31" },
+    { "name": "librg.so", "component": "tools", "version": "16.0.0", "license": "MIT OR Unlicense", "source": { "type": "local", "from": "build-all.sh ripgrep" }, "sha256": "8a45ddae6e6ec1f7ff36c32a1c3c07898c3246f4ddc1a23320bf78d4632a3bfe" },
+    { "name": "libgit.so", "component": "tools", "version": "2.56.1", "license": "GPL-2.0-only", "source": { "type": "local", "from": "build-all.sh ndk" }, "sha256": "b29d3cc8313451f4962fe35f78c65fde346758617286784059a044b39866d651" },
+    { "name": "libgitremotehttp.so", "component": "tools", "version": "2.56.1", "license": "GPL-2.0-only", "source": { "type": "local", "from": "build-all.sh ndk" }, "sha256": "035b9e10f294a0179e828e2a9ec9bc01e2ea1d51573666ef54711b464effdacf" },
+    { "name": "libcurlcli.so", "component": "tools", "version": "8.23.0", "license": "curl", "source": { "type": "local", "from": "build-all.sh ndk" }, "sha256": "f2b592dc49dfc01b6f7e161b7951a150670642d105e01a6b2707e38bfa56c60b" }
+  ]
+}
