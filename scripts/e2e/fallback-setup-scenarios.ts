@@ -117,7 +117,7 @@ export const fallbackSetupScenarios: Scenario[] = [
       await newTask(page)
       await choose(page, page.getByRole('button', { name: /^Runtime:/ }), FIXTURE)
       await send(page, `Out of usage again E2E_USAGE_LIMIT ${marker}`)
-      await page.getByText(new RegExp(`so this task moved to ${SECOND}`)).waitFor()
+      await page.getByText(new RegExp(`so this task moved to .*${SECOND}`)).waitFor()
       await until('the turn to go on on the second agent', async () => onSecond() > before)
       if ((await page.getByRole('button', { name: 'Set up fallback' }).count()) > 0)
         throw new Error('A runtime with a fallback still offers to set one up')

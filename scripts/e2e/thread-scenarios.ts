@@ -137,12 +137,12 @@ export const threadScenarios: Scenario[] = [
       const turn = (marker: string) =>
         agentLog(stack).find((entry) => entry.event === 'start' && entry.marker === marker)
 
-      // In the Task the scenario before left open: a new Task would take one more of the
-      // agent host's four sessions, and the thread a later scenario starts gets none.
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Pick your own model E2E_DELIVERY:self-start')
       await page.getByText('ACK E2E_DELIVERY:self-start').waitFor()
       const task = (await listedConversations(stack)).find((row) =>
-        row.title?.includes('Before the pick'),
+        row.title?.includes('Pick your own model'),
       )
       // Pick whichever model the Task is not on.
       const before = turn('E2E_DELIVERY:self-start')?.model
