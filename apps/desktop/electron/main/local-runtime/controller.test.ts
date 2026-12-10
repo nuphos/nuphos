@@ -5,10 +5,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { LocalRuntimeController } from './controller.ts'
+import { writeOwnAgents } from './own-agents.ts'
 
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
+
+const DATA = mkdtempSync(path.join(os.tmpdir(), 'nuphos-controller-'))
+
+process.on('exit', () => rmSync(DATA, { recursive: true, force: true }))
 
 const adapter = (provider: string) => ({
   entry: `/b/${provider}.js`,
@@ -23,6 +28,9 @@ function harness(
   bundled = { current: true },
   more: Partial<LocalRuntimeControllerDeps> = {},
 ) {
+  // Both users list the two agents the mock bundle carries.
+  for (const user of ['alice', 'bob'])
+    writeOwnAgents(path.join(DATA, 'users', user), ['claude-code', 'codex'])
   const events: string[] = []
   const probeHomes: (string | undefined)[] = []
   let changes = 0
@@ -45,7 +53,7 @@ function harness(
             adapters: { 'claude-code': adapter('claude'), codex: adapter('codex') },
           }
         : null,
-    dataDir: () => '/data',
+    dataDir: () => DATA,
     nodeExecPath: '/electron',
     backendUrl: 'https://api.example.com',
     userEnv: (fresh = false) => {
@@ -143,9 +151,8 @@ function harness(
   }
 }
 
-const workspace = path.join('/data', 'users', 'alice', 'workspace')
-const home = (provider: LocalAgentProvider) =>
-  path.join('/data', 'users', 'alice', `${provider}-home`)
+const workspace = path.join(DATA, 'users', 'alice', 'workspace')
+const home = (provider: LocalAgentProvider) => path.join(DATA, 'users', 'alice', `${provider}-home`)
 
 const started = (provider: LocalAgentProvider) => `start:${provider}:${workspace}:${home(provider)}`
 

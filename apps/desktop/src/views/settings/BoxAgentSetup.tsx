@@ -7,13 +7,14 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
+import { useLocalRuntimeState } from '../../hooks/useLocalRuntimeState'
 import { RUNTIME_INSTANCES_CHANGED } from '../../hooks/useRuntimeInstances'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 import { isThisComputer } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
-import { isCustomProviderAgent, pendingInstance } from './agentPresentation'
+import { isCustomProviderAgent, ownSignIn, pendingInstance } from './agentPresentation'
 import { Starting, Stepper } from './BoxAgentSetupParts'
 import { agentNameTaken, defaultAgentName } from './boxPresentation'
 import { draftIncomplete, draftValue, providerDraft } from './customProviderDraft'
@@ -36,7 +37,8 @@ const FORM = 'box-agent-setup-form'
  * sign-in succeeds. `onDone` gets its runtime id when it does. An OpenCode on this computer may
  * take a provider of its own instead, which saved there stands in for the sign-in. Antigravity is
  * the computer's own, with one shared sign-in: it takes no name, so the computer installs it and
- * its sign-in starts at once, and leaving never removes it.
+ * its sign-in starts at once, and leaving never removes it. On this computer, the sign-in its own
+ * Claude Code or Codex CLI has is one way to sign in: it lists that agent again instead (#6501).
  */
 export function BoxAgentSetup({
   teamId,
@@ -62,12 +64,11 @@ export function BoxAgentSetup({
   const body = useRef<HTMLDivElement>(null)
   const instance = useMemo(() => created && pendingInstance(created, device), [created, device])
   const here = useThisComputer()
+  const { deviceId } = device
+  const onThisComputer = isThisComputer(here, { userId: device.ownerUserId, deviceId })
   // On this computer, a provider of the runtime's own can stand in for its sign-in.
-  const ownProvider =
-    isCustomProviderAgent(provider) &&
-    isThisComputer(here, { userId: device.ownerUserId, deviceId: device.deviceId })
-      ? provider
-      : undefined
+  const ownProvider = isCustomProviderAgent(provider) && onThisComputer ? provider : undefined
+  const ownable = ownSignIn(useLocalRuntimeState(), provider) && onThisComputer
   const custom = draft.kind === 'none' ? undefined : ownProvider
   const blocked = creating || !name.trim() || (custom !== undefined && draftIncomplete(draft))
   // Idle until the agent exists; then it starts at once, the backend waiting for the agent.
@@ -80,7 +81,6 @@ export function BoxAgentSetup({
     () => setReady(true),
     true,
   )
-  const { deviceId } = device
   const taken = agentNameTaken(agents, name)
   const remove = (instanceId: string | undefined) => {
     // The computer's own Antigravity has no instance: it was installed, not added.
@@ -134,6 +134,20 @@ export function BoxAgentSetup({
     window.dispatchEvent(new Event(RUNTIME_INSTANCES_CHANGED))
     setCreated(agent)
     setReady(true)
+  }
+
+  /** This computer's own sign-in lists its agent again, under the id it had; the new one goes. */
+  const linkOwnSignIn = async () => {
+    if (!created || !(await login.cancel())) return
+    try {
+      await api.localRuntimeAdopt(provider)
+      remove(created.instanceId)
+      setCreated(null)
+      setReady(true)
+    } catch (cause) {
+      login.restart()
+      toast.apiError(t("Could not use this computer's sign-in"), cause)
+    }
   }
 
   const leave = async () => {
@@ -233,6 +247,7 @@ export function BoxAgentSetup({
             state={login}
             device={device}
             onVault={() => setReady(true)}
+            {...(ownable ? { onOwnSignIn: () => void linkOwnSignIn() } : {})}
           />
         </div>
       ) : own ? (

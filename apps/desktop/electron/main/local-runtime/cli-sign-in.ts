@@ -40,5 +40,6 @@ export async function signInClaude(
       .on('exit', resolve)
       .on('error', resolve)
   })
-  await controller.refresh(true, ['claude-code'])
+  // Signed in: listed from now on, also after a removal. Not signed in: nothing changes.
+  await controller.instanceRequest({ method: 'adopt', provider: 'claude-code' }).catch(() => {})
 }
