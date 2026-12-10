@@ -6,7 +6,7 @@ import { openGceSsh } from '../../app/workspace/sshTabOpenGce'
 import { restorePersistedTab } from '../../app/workspacePersistence'
 import { pageLocationForTab, tabOpenedFrom } from '../../app/workspaceTabFactory'
 import { isTeamIntegrationsActive } from '../../lib/connectorScopeCrumb'
-import { isTeamManagementKey } from '../../lib/teamOverviewNav'
+import { BOARDS_NAV_ITEM, isTeamManagementKey } from '../../lib/teamOverviewNav'
 import { settingsSectionForPage } from '../../views/settings/settingsNav'
 
 import { selectActiveTab, selectCurrentBucket, selectScope } from './store/workspaceState'
@@ -116,6 +116,13 @@ export function useWorkspaceSidebarNav(a: Args) {
         return
       }
 
+      // Boards is a page of the sidebar: its list sits there and what it opens fills the
+      // main pane behind it. Cmd-click still opens it beside the chat, like any dock page.
+      if (!newTab && key === BOARDS_NAV_ITEM.key) {
+        openManagementPage(key)
+
+        return
+      }
       if (!newTab) {
         updateActiveTab((tab) => {
           const next = sidebarKeyTabUpdater(key)(tab)

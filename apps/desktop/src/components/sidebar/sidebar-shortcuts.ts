@@ -9,7 +9,7 @@ type ShortcutEvent = Pick<
 export function sidebarShortcutPage(event: ShortcutEvent, order: SidebarTabOrder, mac: boolean) {
   if (event.defaultPrevented || event.isComposing || event.metaKey || event.shiftKey) return
   if (mac ? !event.ctrlKey || event.altKey : !event.altKey || event.ctrlKey) return
-  if (!/^[1-3]$/.test(event.key)) return
+  if (!/^[1-4]$/.test(event.key)) return
 
   return order[Number(event.key) - 1]
 }

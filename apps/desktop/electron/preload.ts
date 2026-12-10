@@ -7,6 +7,7 @@ import { bindingAccessApi } from './preload-parts/api-binding-access'
 import { browserExtensionsApi } from './preload-parts/api-browser-extensions'
 import { channelsApi } from './preload-parts/api-channels'
 import { cloudAccountsApi } from './preload-parts/api-cloud-accounts'
+import { teamBoardsApi } from './preload-parts/api-team-boards'
 import { teamOAuthApi } from './preload-parts/api-team-oauth'
 import { cloudOpsApi } from './preload-parts/api-cloud-ops'
 import { cloudflareApi } from './preload-parts/api-cloudflare'
@@ -39,6 +40,7 @@ const api = {
   ...localTerminalApi,
   ...k8sAppApi,
   ...teamApi,
+  ...teamBoardsApi,
   ...voiceApi,
   ...cloudflareApi,
   ...cloudAccountsApi,

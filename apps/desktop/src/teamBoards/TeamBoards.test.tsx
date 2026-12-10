@@ -7,20 +7,21 @@ import { act } from 'react'
 
 const now = '2026-01-01T00:00:00Z'
 const summary = { botId: null, createdAt: now, updatedAt: now }
+const later = '2026-01-02T00:00:00Z'
 const noop = () => {
   /* No updates are sent in these tests. */
 }
 const subscribe = () => noop
-let folders: { id: string; name: string }[] | null = [{ id: 'planning', name: 'Planning' }]
 
 mock.module('../api', () => ({
   api: {
     onTeamBoardChanges: subscribe,
     teamBoardsList: async () => [
       { ...summary, id: 'nested', title: 'Nested board', folderId: 'planning' },
-      { ...summary, id: 'orphan', title: 'Orphan board', folderId: 'missing' },
+      { ...summary, id: 'orphan', title: 'Orphan board', folderId: null, updatedAt: later },
+      { ...summary, id: 'bot', title: 'Bot board', folderId: null, botId: 'bot-1' },
     ],
-    teamBoardFolders: async () => folders,
+    teamBoardFolders: async () => [{ id: 'planning', name: 'Planning' }],
   },
   parseAtlasError: () => ({}),
   decideErrorToast: () => ({}),
@@ -50,56 +51,66 @@ for (const [key, value] of Object.entries({
   Object.defineProperty(globalThis, key, { configurable: true, value })
 
 const { createRoot } = await import('react-dom/client')
+const { ToolbarSlotsContext } = await import('../hooks/useToolbarControls')
+const { WorkspaceTabContext } = await import('../hooks/useWorkspaceTab')
 const { TeamBoardsList } = await import('./TeamBoardsList')
 const { TeamBoardFrame } = await import('./TeamBoardFrame')
 
-for (const mode of ['editor', 'viewer', 'legacy']) {
-  test(`folder list in ${mode} mode`, async () => {
-    const client = new QueryClient()
-    const container = dom.document.createElement('div')
+test('the main pane lists every board flat, newest change first, with no folder controls', async () => {
+  const client = new QueryClient()
+  const container = dom.document.createElement('div')
+  // The host toolbar's two slots: the page's title on the left, its actions on the right.
+  const left = dom.document.createElement('div') as unknown as HTMLElement
+  const right = dom.document.createElement('div') as unknown as HTMLElement
+  const tab = { tabId: 'tab', refreshKey: 0, pollTick: 0, isActive: true }
+  const opened: string[] = []
 
-    dom.document.body.append(container)
-    const root = createRoot(container as unknown as HTMLElement)
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
 
-    folders = mode === 'legacy' ? null : [{ id: 'planning', name: 'Planning' }]
-
-    try {
-      await act(async () => {
-        root.render(
-          <QueryClientProvider client={client}>
-            <TeamBoardsList teamId="team" canEdit={mode !== 'viewer'} onOpenBoard={noop} />
-          </QueryClientProvider>,
-        )
-      })
-      await act(async () => {
-        await client.refetchQueries()
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      })
-      const buttons = [...container.querySelectorAll('button')]
-      const orphan = buttons.find((button) => button.textContent.includes('Orphan board'))
-      const nested = buttons.find((button) => button.textContent.includes('Nested board'))
-
-      assert.ok(orphan)
-      assert.ok(nested)
-      assert.equal(orphan.closest('section'), null)
-      assert.equal(Boolean(nested.closest('section')), mode !== 'legacy')
-      assert.equal(
-        buttons.some((button) => button.textContent === 'New folder'),
-        mode === 'editor',
+  try {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <WorkspaceTabContext.Provider value={tab}>
+            <ToolbarSlotsContext.Provider value={{ left, right, setOccupied: noop }}>
+              <TeamBoardsList teamId="team" onOpenBoard={(id) => opened.push(id)} />
+            </ToolbarSlotsContext.Provider>
+          </WorkspaceTabContext.Provider>
+        </QueryClientProvider>,
       )
-      for (const selector of [
-        '[role="combobox"]',
-        '[title="Planning — click to rename"]',
-        '[aria-label="Delete folder"]',
-      ])
-        assert.equal(Boolean(container.querySelector(selector)), mode === 'editor', selector)
-    } finally {
-      await act(async () => root.unmount())
-      client.clear()
-      container.remove()
-    }
-  })
-}
+    })
+    await act(async () => {
+      await client.refetchQueries()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    const rows = [...container.querySelectorAll('[data-team-boards-list-row]')]
+
+    assert.deepEqual(
+      rows.map((row) => row.getAttribute('data-team-boards-list-row')),
+      ['orphan', 'nested', 'bot'],
+    )
+    // The title is the toolbar's top row, as a chat's is: no header strip of the page's own.
+    assert.equal(left.textContent, 'Boards3 Boards')
+    assert.ok(!container.textContent.includes('3 Boards'))
+    assert.ok(right.querySelector('button[aria-label="Reload"]'))
+    assert.match(rows[1].textContent, /The team·Made /)
+    assert.match(rows[2].textContent, /A Bot·Made /)
+    assert.match(rows[0].textContent, /Changed /)
+    // Folders are the sidebar's: no section, picker, name field or folder button here.
+    assert.equal(container.querySelector('section'), null)
+    assert.equal(container.querySelector('[role="combobox"]'), null)
+    assert.equal(container.querySelector('input'), null)
+    assert.ok(!container.textContent.includes('Planning'))
+    assert.ok(!container.textContent.includes('New folder'))
+    await act(async () => (rows[1] as unknown as HTMLElement).click())
+    assert.deepEqual(opened, ['nested'])
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
+    container.remove()
+  }
+})
 
 test('only the opaque board frame presenting the document nonce gets a port', async () => {
   const container = dom.document.createElement('div')
@@ -127,6 +138,9 @@ test('only the opaque board frame presenting the document nonce gets a port', as
     const frame = container.querySelector('iframe')
 
     assert.ok(frame)
+    // The main sheet shows behind a page without a background of its own, in either theme.
+    assert.ok(frame.className.includes('bg-surface-sheet'))
+    assert.ok(!frame.className.includes('bg-white'))
     const postMessage = mock((_data: unknown, _origin: string, ports: MessagePort[]) => {
       ports.forEach((port) => port.close())
     })

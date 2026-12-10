@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { api } from '../../api'
+import { SidebarTeamBoardsPanel } from '../../teamBoards/sidebar/SidebarTeamBoardsPanel'
 
 import { SidebarArchiveSection } from './SidebarArchiveSection'
 import { SidebarInboxPage } from './SidebarInboxPage'
@@ -21,12 +22,15 @@ export function SidebarTeamPages({
   sections,
   listProps,
   onScroll,
+  onOpenPath,
 }: {
   page: SidebarPage
   onPage: (page: SidebarPage) => void
   sections: Section[]
   listProps: Omit<ComponentProps<typeof SidebarSectionList>, 'sections'>
   onScroll: UIEventHandler<HTMLElement>
+  /** Opens a Board from the sidebar's own list. */
+  onOpenPath?: (href: string, label: string, newTab: boolean) => void
 }) {
   // An open question counts on the Inbox alone, not again on the Bot or Task that asked.
   const count = sections
@@ -67,11 +71,16 @@ export function SidebarTeamPages({
             onOpenInbox={() => changePage(2)}
             onScroll={onScroll}
           />,
+          <SidebarTeamBoardsPanel teamId={listProps.scope.teamId} onOpenPath={onOpenPath} />,
         ]}
       />
       <div ref={row} className="sidebar-mode-switcher flex items-center justify-center gap-0.5">
         <SidebarArchiveSection listProps={listProps} row={row} />
-        <SidebarPageTabs page={page} onPage={changePage} counts={[botCount, count, inboxCount]} />
+        <SidebarPageTabs
+          page={page}
+          onPage={changePage}
+          counts={[botCount, count, inboxCount, 0]}
+        />
       </div>
     </div>
   )

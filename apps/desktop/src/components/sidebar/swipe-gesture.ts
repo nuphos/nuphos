@@ -1,6 +1,6 @@
-/** The sidebar's pages, in order: Bots, Tasks and the Inbox. */
-export const SIDEBAR_PAGES = ['bots', 'tasks', 'inbox'] as const
-export type SidebarPage = 0 | 1 | 2
+/** The sidebar's pages, in order: Bots, Tasks, the Inbox and Boards. */
+export const SIDEBAR_PAGES = ['bots', 'tasks', 'inbox', 'boards'] as const
+export type SidebarPage = 0 | 1 | 2 | 3
 export type SidebarPageChange = (page: SidebarPage) => void
 
 /** Choose the destination only after release; input must never snap mid-gesture. */

@@ -7,6 +7,7 @@ test('the CSP and bridge run before anything the board loads', () => {
   const doc = teamBoardSrcDoc(
     '<!doctype html><html><head><script>go()</script></head></html>',
     'n1',
+    'light',
   )
   const csp = doc.indexOf('Content-Security-Policy')
   const bridge = doc.indexOf('window.nuphos.board=board')
@@ -16,13 +17,24 @@ test('the CSP and bridge run before anything the board loads', () => {
   assert.ok(doc.includes('"n1"'))
 })
 
+test('a page starts in the app theme, on the sheet, until its own styles say otherwise', () => {
+  const doc = teamBoardSrcDoc('<style>body{color:red}</style><p>x</p>', 'n4', 'dark')
+  const defaults = doc.indexOf(':where(:root){background:transparent}')
+
+  assert.ok(defaults > 0, 'no background of its own: the sheet under the frame shows')
+  assert.ok(defaults < doc.indexOf('body{color:red}'), "the page's own rules come later and win")
+  assert.match(doc, /:where\(:root\[data-theme="dark"\]\)\{color-scheme:dark\}/)
+  assert.ok(doc.includes('var board={id:null,theme:"dark"};'))
+  assert.ok(doc.includes('document.documentElement.dataset.theme=board.theme;'))
+})
+
 test('a board page reaches no network', () => {
   assert.match(TEAM_BOARD_CSP, /connect-src 'none'/)
   assert.match(TEAM_BOARD_CSP, /default-src 'none'/)
 })
 
 test('a fragment gets a document around it', () => {
-  const doc = teamBoardSrcDoc('<p>hi</p>', 'n2')
+  const doc = teamBoardSrcDoc('<p>hi</p>', 'n2', 'light')
 
   assert.ok(doc.startsWith('<!doctype html>'))
   assert.ok(doc.includes('<body><p>hi</p></body>'))
@@ -42,7 +54,7 @@ test('only known calls are read', () => {
 
 test('the bridge queues calls until the port arrives, then resolves and rejects them', async () => {
   const { runInNewContext } = await import('node:vm')
-  const doc = teamBoardSrcDoc('<p>x</p>', 'n3')
+  const doc = teamBoardSrcDoc('<p>x</p>', 'n3', 'light')
   const scripts = [...doc.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
   const bridge = scripts.find((s) => s.includes('window.nuphos.board'))
   const handlers: ((e: unknown) => void)[] = []
@@ -57,14 +69,21 @@ test('the bridge queues calls until the port arrives, then resolves and rejects 
     postMessage: (m) => sent.push(m),
   }
 
+  const document = { documentElement: { dataset: {} } }
+
   runInNewContext(bridge ?? '', {
     window,
     parent,
-    document: { documentElement: { dataset: {} } },
+    document,
     setTimeout,
     Promise,
     Error,
   })
+  assert.equal(
+    (document.documentElement.dataset as { theme?: string }).theme,
+    'light',
+    'the page has its theme before the port arrives',
+  )
   const board = (window.nuphos as { board: Record<string, never> }).board as {
     id: string | null
     items: { list(): Promise<unknown>; update(...a: unknown[]): Promise<unknown> }

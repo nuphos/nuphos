@@ -9,6 +9,8 @@ export const teamBoardsApi = {
   teamBoardFolderDelete: (teamId: string, id: string) =>
     window.api.teamBoardFolderDelete(teamId, id),
   teamBoardsList: (teamId: string) => window.api.teamBoardsList(teamId),
+  teamBoardCreate: (teamId: string, input: { title: string; html: string }) =>
+    window.api.teamBoardCreate(teamId, input),
   teamBoardGet: (teamId: string, boardId: string) => window.api.teamBoardGet(teamId, boardId),
   teamBoardUpdate: (
     teamId: string,

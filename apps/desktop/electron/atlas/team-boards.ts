@@ -14,6 +14,10 @@ export async function teamBoardsList(teamId: string): Promise<unknown> {
   return data.boards ?? []
 }
 
+export async function teamBoardCreate(teamId: string, input: unknown): Promise<unknown> {
+  return call('POST', boards(teamId), input, { retry: false })
+}
+
 export async function teamBoardGet(teamId: string, boardId: string): Promise<unknown> {
   return call('GET', board(teamId, boardId))
 }

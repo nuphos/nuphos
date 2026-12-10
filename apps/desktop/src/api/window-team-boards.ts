@@ -12,6 +12,7 @@ export type WindowTeamBoardsApi = {
   teamBoardFolderRename(teamId: string, id: string, name: string): Promise<TeamBoardFolder>
   teamBoardFolderDelete(teamId: string, id: string): Promise<void>
   teamBoardsList(teamId: string): Promise<TeamBoardSummary[]>
+  teamBoardCreate(teamId: string, input: { title: string; html: string }): Promise<TeamBoard>
   teamBoardGet(teamId: string, boardId: string): Promise<TeamBoard>
   teamBoardUpdate(
     teamId: string,

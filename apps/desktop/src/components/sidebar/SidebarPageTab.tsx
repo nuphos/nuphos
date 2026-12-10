@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Reorder, useDragControls, useReducedMotion } from 'framer-motion'
-import { Inbox, MessagesSquare } from 'lucide-react'
+import { Inbox, LayoutDashboard, MessagesSquare } from 'lucide-react'
 
 import { api } from '../../api'
 import { comboText } from '../../lib/platform'
@@ -113,6 +113,7 @@ export function SidebarPageTab({
         {id === 'bots' && <BotsModeIcon />}
         {id === 'tasks' && <MessagesSquare aria-hidden strokeWidth={1.8} className="size-4" />}
         {id === 'inbox' && <Inbox aria-hidden strokeWidth={1.8} className="size-4" />}
+        {id === 'boards' && <LayoutDashboard aria-hidden strokeWidth={1.8} className="size-4" />}
         {shortcutHint && (
           <kbd aria-hidden data-sidebar-shortcut-hint className="sidebar-page-shortcut">
             {shortcutHint}

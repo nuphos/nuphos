@@ -12,7 +12,7 @@ test('Bots, Tasks and Inbox each expose their own count, with no zero badge', ()
       createElement(SidebarPageTabs, {
         page: 0,
         onPage: () => {},
-        counts: [botCount, 3, 5],
+        counts: [botCount, 3, 5, 0],
       }),
     )
 
@@ -70,7 +70,7 @@ test('native IPC shortcuts use the current order and unsubscribe on unmount', as
         createElement(SidebarPageTabs, {
           page: 0,
           onPage: (page) => pages.push(page),
-          counts: [0, 0, 0],
+          counts: [0, 0, 0, 0],
         }),
       ),
     )

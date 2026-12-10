@@ -10,6 +10,8 @@ export const teamBoardsApi = {
   teamBoardFolderDelete: (teamId: string, id: string) =>
     ipcRenderer.invoke('teamBoards:deleteFolder', teamId, id),
   teamBoardsList: (teamId: string) => ipcRenderer.invoke('teamBoards:list', teamId),
+  teamBoardCreate: (teamId: string, input: { title: string; html: string }) =>
+    ipcRenderer.invoke('teamBoards:create', teamId, input),
   teamBoardGet: (teamId: string, boardId: string) =>
     ipcRenderer.invoke('teamBoards:get', teamId, boardId),
   teamBoardUpdate: (

@@ -10,6 +10,8 @@ export const teamBoardChannels = {
   'teamBoards:deleteFolder': (_e: unknown, teamId: string, id: string) =>
     atlas.teamBoardFolderDelete(teamId, id),
   'teamBoards:list': (_e: unknown, teamId: string) => atlas.teamBoardsList(teamId),
+  'teamBoards:create': (_e: unknown, teamId: string, input: unknown) =>
+    atlas.teamBoardCreate(teamId, input),
   'teamBoards:get': (_e: unknown, teamId: string, boardId: string) =>
     atlas.teamBoardGet(teamId, boardId),
   'teamBoards:update': (_e: unknown, teamId: string, boardId: string, input: unknown) =>

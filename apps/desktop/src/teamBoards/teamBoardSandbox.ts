@@ -34,12 +34,23 @@ const OPS: ReadonlySet<string> = new Set(['list', 'get', 'create', 'update', 're
 /** A call from the page, as it arrives on the port. */
 export type TeamBoardRequest = { id: number; op: TeamBoardOp; args: unknown[] }
 
+/**
+ * Until the page says otherwise it takes the app's theme and lets the sheet under
+ * the frame show through: no white block, no seam. `:where` keeps these at zero
+ * specificity, so any rule of the page's own wins.
+ */
+const TEAM_BOARD_DEFAULTS =
+  '<style>:where(:root){background:transparent}' +
+  ':where(:root[data-theme="light"]){color-scheme:light}' +
+  ':where(:root[data-theme="dark"]){color-scheme:dark}</style>'
+
 /** The bridge the page gets; kept ES5 and self-contained, ahead of the page's own code. */
-function bridge(nonce: string): string {
+function bridge(nonce: string, theme: TeamBoardTheme): string {
   return `(function(){
 ${PRIVATE_FRAME_NETWORK_BOOTSTRAP}
 var nonce=${JSON.stringify(nonce)},port=null,queue=[],seq=0,pending={},listeners=[];
-var board={id:null,theme:'light'};
+var board={id:null,theme:${JSON.stringify(theme)}};
+document.documentElement.dataset.theme=board.theme;
 function send(m){if(port)port.postMessage(m);else queue.push(m)}
 function call(op,args){return new Promise(function(resolve,reject){var id=++seq;pending[id]={resolve:resolve,reject:reject};send({id:id,op:op,args:args})})}
 function notify(type,value){for(var i=0;i<listeners.length;i++){if(listeners[i].type!==type)continue;try{listeners[i].cb(value)}catch(e){setTimeout(function(){throw e})}}}
@@ -66,13 +77,18 @@ window.addEventListener('load',function(){parent.postMessage({nuphosBoardReady:n
 })();`
 }
 
-/** The board's markup with the CSP, the artifact bootstrap and the bridge ahead of it. */
-export function teamBoardSrcDoc(html: string, nonce: string): string {
+export type TeamBoardTheme = 'light' | 'dark'
+
+/**
+ * The board's markup with the CSP, the artifact bootstrap and the bridge ahead of it. The page
+ * starts in `theme` (its <html data-theme>, before first paint); later switches come over the port.
+ */
+export function teamBoardSrcDoc(html: string, nonce: string, theme: TeamBoardTheme): string {
   const csp = `<meta http-equiv="x-dns-prefetch-control" content="off"><meta http-equiv="Content-Security-Policy" content="${TEAM_BOARD_CSP}">`
 
   return withArtifactHead(
     html,
-    `${csp}${artifactBootstrap(nonce)}<script>${bridge(nonce)}</script>`,
+    `${csp}${TEAM_BOARD_DEFAULTS}${artifactBootstrap(nonce)}<script>${bridge(nonce, theme)}</script>`,
   )
 }
 

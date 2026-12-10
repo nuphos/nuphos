@@ -1,4 +1,6 @@
-import type { SidebarPage } from './swipe-gesture'
+import { SIDEBAR_PAGES } from './swipe-gesture.ts'
+
+import type { SidebarPage } from './swipe-gesture.ts'
 
 const modes = new Map<string, SidebarPage>()
 const listeners = new Set<() => void>()
@@ -13,7 +15,8 @@ export function sidebarMode(teamId: string, fallback: SidebarPage): SidebarPage 
   try {
     const saved = localStorage.getItem(key(teamId))
 
-    if (saved === '0' || saved === '1' || saved === '2') page = Number(saved) as SidebarPage
+    if (saved !== null && /^\d$/.test(saved) && Number(saved) < SIDEBAR_PAGES.length)
+      page = Number(saved) as SidebarPage
   } catch {
     /* Storage is optional. */
   }

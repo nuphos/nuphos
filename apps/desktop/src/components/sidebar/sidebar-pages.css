@@ -5,12 +5,13 @@
 }
 .sidebar-swipe-track {
   display: flex;
-  width: 300%;
+  /* One viewport per page; the track is told how many there are. */
+  width: calc(var(--sidebar-pages) * 100%);
   height: 100%;
   will-change: transform;
 }
 .sidebar-swipe-page {
-  flex: 0 0 calc(100% / 3);
+  flex: 0 0 calc(100% / var(--sidebar-pages));
   min-width: 0;
   height: 100%;
 }

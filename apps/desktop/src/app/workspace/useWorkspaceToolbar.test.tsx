@@ -13,3 +13,7 @@ test('the Inbox page has no toolbar search: it sits in the sidebar, above the li
   assert.equal(showsListControls(scope, page('team.inbox')), false)
   assert.equal(showsListControls(scope, page('team.members')), true, 'a list page keeps its search')
 })
+
+test('Team Boards has no toolbar search: its filter holds the board being read', () => {
+  assert.equal(showsListControls(scope, page('team.boards')), false)
+})

@@ -233,6 +233,7 @@ export const Sidebar = memo(function Sidebar({
             sections={sidebarSections}
             listProps={listProps}
             onScroll={chrome.handleNavScroll}
+            onOpenPath={onOpenPath}
           />
         ) : (
           <nav
@@ -259,8 +260,7 @@ export const Sidebar = memo(function Sidebar({
             </div>
           )}
         <SidebarFooter
-          connectorsOpen={connectorsOpen}
-          onSelect={onSelect}
+          {...{ connectorsOpen, onSelect }}
           {...{
             user,
             onOpenUserSettings,

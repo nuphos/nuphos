@@ -80,7 +80,11 @@ const MAIN_PANE_NAV_ITEMS = [
   { key: 'team.plans', label: t('Plans'), icon: ClipboardList },
 ]
 
-const BOARDS_NAV_ITEM = { key: 'team.boards', label: t('Boards'), icon: LayoutDashboard }
+export const BOARDS_NAV_ITEM: TeamOverviewNavItem = {
+  key: 'team.boards',
+  label: t('Boards'),
+  icon: LayoutDashboard,
+}
 
 /** Pages read beside a conversation, launched from the dock's New Tab page. */
 export const TEAM_WORKSPACE_NAV_ITEMS: TeamOverviewNavItem[] = [
@@ -93,7 +97,10 @@ export const TEAM_WORKSPACE_NAV_ITEMS: TeamOverviewNavItem[] = [
   BOARDS_NAV_ITEM,
 ]
 
-/** The sidebar's untitled top section: entries for chats, connectors and Boards. */
+/**
+ * What the team sidebar links to. New chat and Connectors have their own controls there;
+ * Boards is a page of the sidebar itself (`SidebarTeamBoardsPanel`).
+ */
 export const TEAM_SIDEBAR_NAV_ITEMS: TeamOverviewNavItem[] = [
   NEW_CHAT_NAV_ITEM,
   CONNECTORS_NAV_ITEM,

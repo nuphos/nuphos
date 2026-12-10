@@ -2,24 +2,33 @@ import { SIDEBAR_PAGES } from './swipe-gesture.ts'
 
 import type { SidebarPage } from './swipe-gesture.ts'
 
-/** Pages keep their meaning (0 Bots, 1 Tasks, 2 Inbox); only where they sit on screen changes. */
+/** Pages keep their meaning (0 Bots, 1 Tasks, 2 Inbox, 3 Boards); only where they sit on screen changes. */
 export type SidebarTabOrder = readonly SidebarPage[]
 
-export const DEFAULT_TAB_ORDER: SidebarTabOrder = [0, 1, 2]
+/** The team's Boards: a tab of the draggable bar like the rest, last until it is moved. */
+export const BOARDS_PAGE: SidebarPage = 3
+
+export const DEFAULT_TAB_ORDER: SidebarTabOrder = [0, 1, 2, 3]
 
 const STORAGE_KEY = 'nuphos.sidebar.tabOrder.v1'
 
-/** Anything that is not exactly one of each page falls back to the default. */
+/**
+ * Anything that is not one of each page falls back to the default. An order saved
+ * before a page existed keeps its tabs; the new page takes its default place.
+ */
 export function parseTabOrder(raw: unknown): SidebarTabOrder {
   if (typeof raw !== 'string') return DEFAULT_TAB_ORDER
   const ids = raw.split(',')
   const pages = ids.map((id) => SIDEBAR_PAGES.indexOf(id as (typeof SIDEBAR_PAGES)[number]))
-  const valid =
-    pages.length === SIDEBAR_PAGES.length &&
-    pages.every((page) => page >= 0) &&
-    new Set(pages).size === pages.length
+  const valid = pages.every((page) => page >= 0) && new Set(pages).size === pages.length
+  const missing = DEFAULT_TAB_ORDER.filter((page) => !pages.includes(page))
 
-  return valid ? (pages as SidebarPage[]) : DEFAULT_TAB_ORDER
+  if (!valid || missing.length > 1) return DEFAULT_TAB_ORDER
+  const order = pages as SidebarPage[]
+
+  for (const page of missing) order.splice(Math.min(page, order.length), 0, page)
+
+  return order
 }
 
 export function serializeTabOrder(order: SidebarTabOrder): string {
@@ -63,9 +72,9 @@ export function pageBeside(order: SidebarTabOrder, page: SidebarPage, delta: num
   return order[slot]
 }
 
-/** Without a conversation the leftmost list of chats opens; the Inbox is a queue, so it is skipped. */
+/** Without a conversation the leftmost list of chats opens; the Inbox and Boards are not one. */
 export function defaultPage(order: SidebarTabOrder): SidebarPage {
-  return order.find((page) => page !== 2) ?? 0
+  return order.find((page) => page !== 2 && page !== BOARDS_PAGE) ?? 0
 }
 
 export function sameOrder(a: SidebarTabOrder, b: SidebarTabOrder) {

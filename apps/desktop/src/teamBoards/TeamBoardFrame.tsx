@@ -8,7 +8,7 @@ import { createTeamBoardHost } from './teamBoardHost'
 import { readTeamBoardRequest, TEAM_BOARD_FRAME_SANDBOX, teamBoardSrcDoc } from './teamBoardSandbox'
 
 import type { TeamBoardReply } from './teamBoardHost'
-import type { TeamBoardRequest } from './teamBoardSandbox'
+import type { TeamBoardRequest, TeamBoardTheme } from './teamBoardSandbox'
 import type { TeamBoardItem } from '../api'
 
 function boardMessageHandler(
@@ -39,17 +39,19 @@ export function TeamBoardFrame({
   title: string
   html: string
   items: TeamBoardItem[] | undefined
-  theme: 'light' | 'dark'
+  theme: TeamBoardTheme
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const port = useRef<MessagePort | null>(null)
   // A fresh nonce for each document the frame loads.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nonce = useMemo(() => crypto.randomUUID(), [html])
-  const srcDoc = useMemo(() => teamBoardSrcDoc(html, nonce), [html, nonce])
   const host = useMemo(() => createTeamBoardHost({ teamId, boardId, api }), [teamId, boardId])
   const answer = useStableCallback(host)
   const currentTheme = useStableCallback(() => theme)
+  // The document starts in the theme of the moment; a switch goes over the port, not a reload.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const srcDoc = useMemo(() => teamBoardSrcDoc(html, nonce, theme), [html, nonce])
 
   useLayoutEffect(() => {
     const connect = (event: MessageEvent<{ nuphosBoardReady?: unknown } | null>) => {
@@ -97,7 +99,9 @@ export function TeamBoardFrame({
       sandbox={TEAM_BOARD_FRAME_SANDBOX}
       referrerPolicy="no-referrer"
       style={{ colorScheme: theme }}
-      className="block h-full w-full flex-1 border-0 bg-white"
+      // The main sheet's own color behind the page, in either theme: a page without a
+      // background of its own is the sheet, with no block or seam (TEAM_BOARD_DEFAULTS).
+      className="block h-full w-full flex-1 border-0 bg-surface-sheet"
     />
   )
 }
