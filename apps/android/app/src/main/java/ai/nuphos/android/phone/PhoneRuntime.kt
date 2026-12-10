@@ -100,6 +100,16 @@ object PhoneRuntime {
         return ProcessPhoneRuntimeHost({ bundle.available }, bundle::command)
     }
 
+    /**
+     * The device id this phone registers with Nuphos for the signed-in account, once the runtime has started for it.
+     * Reads a file, so call it off the main thread.
+     */
+    fun deviceId(context: Context): String? {
+        val key = controller?.accountKey ?: return null
+        return PhoneRuntimeBundle.deviceIdFile(context, key).takeIf { it.isFile }
+            ?.readText()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 }
+    }
+
     /** Nuphos is signing out, switching accounts or losing AI access. */
     fun identityReset() {
         controller?.identityReset()
