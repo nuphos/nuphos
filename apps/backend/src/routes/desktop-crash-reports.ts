@@ -41,8 +41,7 @@ export function createCrashReportRoutes(dependencies: Dependencies) {
   routes.post(
     '/',
     async (c, next) => {
-      const ip =
-        clientIp(c.req.header('CF-Connecting-IP'), c.req.header('X-Forwarded-For')) ?? 'unknown'
+      const ip = clientIp(c) ?? 'unknown'
 
       return quotaError(c, await dependencies.consumeIp(ip)) ?? next()
     },

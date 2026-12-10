@@ -6,19 +6,23 @@ import { test } from 'node:test'
 
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
+import { withCustomAgentStatus } from './custom-agent.ts'
+import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { KeyStore } from './custom-provider.ts'
 
-// A Box whose default agents are signed in: Claude in its own home, Codex through the
-// link to the Box user's ~/.codex/auth.json.
+// A computer whose own agents are signed in: Claude in its own home, Codex through the
+// link to the computer user's ~/.codex/auth.json. OpenCode is installed and, as OpenCode
+// does with no provider, reports itself signed in.
 function box(
   t: { after: (fn: () => void) => void },
   ownsMachine: boolean,
   wrap = (deps: LocalRuntimeControllerDeps) => deps,
 ) {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-default-remove-'))
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-own-agents-'))
   const owner = path.join(root, 'home', '.codex')
   const env = { PATH: '/mock', HOME: path.join(root, 'home') }
   const claudeLogin = path.join(root, 'users', 'alice', 'claude-home', '.credentials.json')
@@ -39,7 +43,7 @@ function box(
     bundle: () => ({
       root: '/mock',
       openab: '/mock/openab',
-      adapters: { codex: adapter, 'claude-code': adapter },
+      adapters: { codex: adapter, 'claude-code': adapter, opencode: adapter, custom: adapter },
     }),
     dataDir: () => root,
     nodeExecPath: '/mock/node',
@@ -48,10 +52,12 @@ function box(
     // Signed in when the CLI's login file is there (a dangling link is not).
     probeCli: async (provider, _env, home) => ({
       installed: true,
-      loggedIn: Boolean(
-        home &&
-        existsSync(path.join(home, provider === 'codex' ? 'auth.json' : '.credentials.json')),
-      ),
+      loggedIn:
+        provider === 'opencode' ||
+        Boolean(
+          home &&
+          existsSync(path.join(home, provider === 'codex' ? 'auth.json' : '.credentials.json')),
+        ),
       path: `/mock/${provider}`,
     }),
     readUsage: async () => undefined,
@@ -101,9 +107,20 @@ function box(
         ]),
     )
 
+  // The agents the computer lists; the others are only read, for the app to offer.
+  const listed = (controller: LocalRuntimeController) =>
+    Object.entries(controller.state().agents)
+      .filter(([, agent]) => agent.adopted)
+      .map(([provider]) => provider)
+  // The agents it reports to Nuphos: listed ones only.
+  const reported = (controller: LocalRuntimeController) => Object.keys(controller.status().agents)
+
   return {
     start,
     signedIn,
+    listed,
+    reported,
+    root,
     owner,
     claudeHome: path.dirname(claudeLogin),
     claudeLogin,
@@ -113,7 +130,7 @@ function box(
   }
 }
 
-test('a Box removes its default agents for good, also across a restart', async (t) => {
+test('a Box removes its own agents for good, also across a restart', async (t) => {
   const joined = {
     apiUrl: 'https://x',
     userId: 'alice',
@@ -121,20 +138,24 @@ test('a Box removes its default agents for good, also across a restart', async (
     credential: 'c',
     box: true as const,
   }
-  const { start, signedIn, owner } = box(t, ownsMachine(joined))
+  const { start, signedIn, listed, reported, owner } = box(t, ownsMachine(joined))
   const controller = await start()
 
   assert.deepEqual(signedIn(controller), { 'claude-code': true, codex: true })
-  for (const provider of ['claude-code', 'codex'])
+  assert.deepEqual(reported(controller), ['claude-code', 'codex', 'opencode'])
+  assert.deepEqual(controller.status().agentInventory, ['claude-code', 'codex', 'opencode'])
+  for (const provider of ['claude-code', 'codex', 'opencode'])
     assert.deepEqual(await controller.instanceRequest({ method: 'remove', provider }), {})
+  assert.deepEqual(listed(controller), [])
+  assert.deepEqual(reported(controller), [])
   assert.deepEqual(signedIn(controller), { 'claude-code': false, codex: false })
-  // The Codex login the home linked to is gone too, so the next launch cannot re-link it.
+  // A Box's Codex login, which the home linked to, is Nuphos's: it goes too.
   assert.equal(existsSync(path.join(owner, 'auth.json')), false)
   await controller.shutdown()
-  assert.deepEqual(signedIn(await start()), { 'claude-code': false, codex: false })
+  assert.deepEqual(listed(await start()), [])
 })
 
-test('a person’s computer never removes a default agent or touches its login', async (t) => {
+test('a person’s computer removes its own agents for good and keeps its CLI logins', async (t) => {
   // Joined with a token of its own, it holds a credential, but the backend never said Box.
   const joined = {
     apiUrl: 'https://example.test',
@@ -142,18 +163,109 @@ test('a person’s computer never removes a default agent or touches its login',
     deviceId: 'mac',
     credential: 'nbx_x',
   }
-  const { start, signedIn, owner } = box(t, ownsMachine(joined))
+  const { start, signedIn, listed, reported, owner } = box(t, ownsMachine(joined))
   const controller = await start()
 
-  await assert.rejects(
-    controller.instanceRequest({ method: 'remove', provider: 'codex' }),
-    /Only a computer from Nuphos/u,
-  )
+  assert.deepEqual(listed(controller), ['claude-code', 'codex'])
+  for (const provider of ['claude-code', 'codex'])
+    assert.deepEqual(await controller.instanceRequest({ method: 'remove', provider }), {})
+  assert.deepEqual(listed(controller), [])
+  // The computer's own Codex login stays, so the app can offer it again.
   assert.equal(existsSync(path.join(owner, 'auth.json')), true)
-  assert.deepEqual(signedIn(controller), { 'claude-code': true, codex: true })
+  assert.equal(signedIn(controller).codex, true)
+  assert.equal(controller.state().agents.codex.adopted, false)
+  // Still gone after the next check, and after a restart.
+  await controller.refresh(true)
+  assert.deepEqual(listed(controller), [])
+  assert.deepEqual(reported(controller), [])
+  await controller.shutdown()
+  const restarted = await start()
+
+  assert.deepEqual(listed(restarted), [])
+  // Using the computer's sign-in lists it again, under the same provider key.
+  assert.deepEqual(await restarted.instanceRequest({ method: 'adopt', provider: 'codex' }), {})
+  assert.deepEqual(listed(restarted), ['codex'])
+  assert.deepEqual(reported(restarted), ['codex'])
+  assert.notEqual(restarted.runtime('codex'), null)
+  // Claude's own login was in the home it removed: nothing to use.
+  await assert.rejects(
+    restarted.instanceRequest({ method: 'adopt', provider: 'claude-code' }),
+    /not signed in yet/u,
+  )
+  assert.deepEqual(listed(restarted), ['codex'])
 })
 
-test('a finished sign-in of a default agent is checked at once, not at the next poll', async (t) => {
+test('the first start lists the agents signed in here or used before, and OpenCode only if used or set up', async (t) => {
+  const { start, listed, root } = box(t, false)
+  const used = (provider: string) => {
+    const map = path.join(root, 'users', 'alice', `openab-home-${provider}`, '.openab')
+
+    mkdirSync(map, { recursive: true })
+    writeFileSync(path.join(map, 'thread_map.json'), '{}')
+  }
+
+  // Grok Build is signed out but was used: its conversations keep their runtime.
+  used('grok')
+  const controller = await start()
+
+  assert.deepEqual(listed(controller), ['claude-code', 'codex', 'grok'])
+  assert.equal(controller.state().agents.opencode.adopted, false)
+  await controller.shutdown()
+  // Decided once: OpenCode used later is not listed by itself.
+  used('opencode')
+  assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'grok'])
+})
+
+test('an OpenCode used before the upgrade stays listed', async (t) => {
+  const { start, listed, root } = box(t, false)
+  const map = path.join(root, 'users', 'alice', 'openab-home-opencode', '.openab')
+
+  mkdirSync(map, { recursive: true })
+  writeFileSync(path.join(map, 'thread_map.json'), '{}')
+  assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
+})
+
+test('a Box lists its OpenCode, also without a gifted model', async (t) => {
+  const { start, listed } = box(t, true)
+
+  // A deployment without an OpenRouter key writes no config (box-openrouter.ts).
+  assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
+})
+
+test('a Box does not list again the agents it removed before the upgrade', async (t) => {
+  const { start, listed, root, owner, claudeLogin } = box(t, true)
+
+  // The old removal deleted the logins but left the sessions behind.
+  rmSync(path.join(owner, 'auth.json'))
+  rmSync(claudeLogin)
+  for (const provider of ['claude-code', 'codex']) {
+    const map = path.join(root, 'users', 'alice', `openab-home-${provider}`, '.openab')
+
+    mkdirSync(map, { recursive: true })
+    writeFileSync(path.join(map, 'thread_map.json'), '{}')
+  }
+  assert.deepEqual(listed(await start()), ['opencode'])
+})
+
+test('a person’s computer lists the OpenCode Nuphos set up for it', async (t) => {
+  const { start, listed, root } = box(t, false)
+  // Where a custom provider's config goes (custom-provider-opencode.ts).
+  const config = path.join(root, 'users', 'alice', 'opencode-home', '.config', 'opencode')
+
+  mkdirSync(config, { recursive: true })
+  writeFileSync(path.join(config, 'opencode.json'), '{"model":"openrouter/x"}')
+  assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
+})
+
+test('a kept list is the one the host goes by', async (t) => {
+  const { start, listed, root } = box(t, true)
+
+  mkdirSync(path.join(root, 'users', 'alice'), { recursive: true })
+  writeFileSync(path.join(root, 'users', 'alice', 'agents.json'), '{"agents":["opencode"]}')
+  assert.deepEqual(listed(await start()), ['opencode'])
+})
+
+test('a finished sign-in of an agent is checked at once, not at the next poll', async (t) => {
   const { start, signedIn, owner } = box(t, false)
 
   rmSync(path.join(owner, 'auth.json'))
@@ -180,34 +292,33 @@ test('removing names a known provider', async (t) => {
   )
 })
 
-test('a Box removes its default Antigravity by deleting its home, token file included', async () => {
-  const { removeDefaultAgent } = await import('./default-agent.ts')
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agy-remove-'))
+test('removing an agent deletes its home, token file included, and its sessions', async (t) => {
+  const { start, listed, root } = box(t, false)
+  const user = path.join(root, 'users', 'alice')
   const token = path.join(
-    dataDir,
-    'users',
-    'alice',
+    user,
     'antigravity-home',
     '.gemini/antigravity-cli/antigravity-oauth-token',
   )
-  const refreshed: unknown[] = []
+  const sessions = path.join(user, 'openab-home-antigravity', '.openab', 'thread_map.json')
 
   mkdirSync(path.dirname(token), { recursive: true })
   writeFileSync(token, 'token')
-  await removeDefaultAgent(
-    { ownsMachine: true, dataDir: () => dataDir, userEnv: async () => ({}) } as never,
-    'alice',
-    'antigravity',
-    async (...args) => {
-      refreshed.push(args)
-    },
+  mkdirSync(path.dirname(sessions), { recursive: true })
+  writeFileSync(sessions, '{}')
+  const controller = await start()
+
+  assert.equal(listed(controller).includes('antigravity'), true) // used before
+  assert.deepEqual(
+    await controller.instanceRequest({ method: 'remove', provider: 'antigravity' }),
+    {},
   )
   assert.equal(existsSync(token), false)
-  assert.deepEqual(refreshed, [['antigravity', true]])
-  rmSync(dataDir, { recursive: true, force: true })
+  assert.equal(existsSync(sessions), false)
+  assert.equal(listed(controller).includes('antigravity'), false)
 })
 
-test('a Box resets a default agent: it is stopped and its logins go, its sessions stay', async (t) => {
+test('a Box resets an agent: it is stopped and its logins go, its sessions stay', async (t) => {
   const { start, signedIn, owner, claudeHome, stops } = box(t, true)
   const session = path.join(claudeHome, 'projects', 'work', 'session.jsonl')
   const controller = await start()
@@ -235,18 +346,12 @@ test('a Box resets a default agent: it is stopped and its logins go, its session
   )
 })
 
-test('a person’s computer never resets a default agent or touches its login', async (t) => {
-  const { start, signedIn, owner, stops } = box(t, false)
+test('a person’s computer resets its own Codex without touching the computer’s login', async (t) => {
+  const { start, owner } = box(t, false)
   const controller = await start()
-  const before = stops()
 
-  await assert.rejects(
-    controller.instanceRequest({ method: 'reset', provider: 'claude-code' }),
-    /Only a computer from Nuphos/u,
-  )
-  assert.equal(stops(), before)
+  assert.deepEqual(await controller.instanceRequest({ method: 'reset', provider: 'codex' }), {})
   assert.equal(existsSync(path.join(owner, 'auth.json')), true)
-  assert.deepEqual(signedIn(controller), { 'claude-code': true, codex: true })
 })
 
 /** A promise and the function that settles it. */
@@ -261,7 +366,7 @@ function gate() {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
 
-test('a default agent shut down during its reset stays stopped', async (t) => {
+test('an agent shut down during its reset stays stopped', async (t) => {
   const { start, startedSignedIn, hold } = box(t, true)
   const controller = await start()
   const stop = gate()
@@ -328,4 +433,27 @@ test('a reset fails while a key from the computer keeps the agent signed in', as
   )
   // Its own login goes all the same.
   assert.equal(existsSync(claudeLogin), false)
+})
+
+test('a saved custom ACP is listed, and removing it removes its runtime', async (t) => {
+  const { start, listed, reported, root } = box(t, false, (deps) => ({
+    ...deps,
+    probeCli: withCustomAgentStatus(deps.probeCli),
+  }))
+  const controller = await start()
+  const { setAgent } = localProviders(
+    () => root,
+    {} as KeyStore,
+    () => controller,
+  )
+
+  await setAgent({ command: process.execPath })
+  assert.equal(listed(controller).includes('custom'), true, 'a saved custom ACP is not listed')
+  assert.equal(reported(controller).includes('custom'), true)
+  await setAgent(null)
+  assert.equal(listed(controller).includes('custom'), false)
+  assert.equal(reported(controller).includes('custom'), false)
+  // A program this computer cannot run is named, and not saved.
+  await assert.rejects(setAgent({ command: path.join(root, 'missing') }), /can’t run .*missing/u)
+  assert.equal(listed(controller).includes('custom'), false)
 })

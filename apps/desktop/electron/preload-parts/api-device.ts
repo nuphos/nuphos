@@ -55,6 +55,7 @@ export const deviceApi = {
     return () => ipcRenderer.off('localRuntime:state', handler)
   },
   localRuntimeRefresh: () => ipcRenderer.invoke('localRuntime:refresh'),
+  localRuntimeAdopt: (provider: string) => ipcRenderer.invoke('localRuntime:adopt', provider),
   localRuntimeFindInstalled: () => ipcRenderer.invoke('localRuntime:findInstalled'),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     ipcRenderer.invoke('localRuntime:refreshModels', pickerOpened),

@@ -69,6 +69,16 @@ function listBotChats(teamId: string, botId: string) {
   )
 }
 
+/**
+ * A 1:1 chat with a Bot, own or a teammate's public one: the open one the viewer already
+ * has, else a new one, so asking twice never piles up empty chats.
+ */
+export async function openChatWithBot(teamId: string, botId: string): Promise<string> {
+  const open = (await listBotChats(teamId, botId)).find((chat) => !chat.archivedAt)
+
+  return open?.sessionId ?? createBotChannel(teamId, botId)
+}
+
 type BotChat = { chatId: string; archived: boolean }
 
 const opening = new Map<string, Promise<BotChat>>()

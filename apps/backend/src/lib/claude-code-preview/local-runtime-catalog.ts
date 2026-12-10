@@ -51,8 +51,6 @@ export type LocalRuntimeSummary = LocalAgentSignIn & {
   online: boolean
   /** Why the CLI is unusable, as reported by its existing probe. */
   probeError?: string
-  /** Seen signed in at least once: the agent registry. A host's default agent no one used has none. */
-  everSignedIn?: true
   /** Provider usage the computer reported, raw; normalized in runtime-quota. */
   usage?: unknown
   /** When that computer read the usage above. */
@@ -128,7 +126,15 @@ export async function listOwnLocalRuntimes(
 
       for (const agent of seen)
         known.set(registryKey(agent), withReport(known.get(registryKey(agent)), agent))
-      const running = [...known.values()]
+      // A host from before its inventory (#6501) reports every installed CLI's own agent: one
+      // never signed in, such as a CLI no one set up, is left out.
+      const running = [...known.values()].filter(
+        (agent) =>
+          agent.instanceId ||
+          presence?.status?.agentInventory ||
+          registered.has(registryKey(agent)) ||
+          agent.signedIn === true,
+      )
 
       return Promise.all(
         running.map(async (agent): Promise<LocalRuntimeInstance> => {
@@ -164,7 +170,6 @@ export async function listOwnLocalRuntimes(
               online: reported !== undefined,
               ...localAgentSignIn(device, agent, reported ? reported.cli.loggedIn : agent.signedIn),
               ...(reported?.cli.probeError ? { probeError: reported.cli.probeError } : {}),
-              ...(registered.has(registryKey(agent)) ? { everSignedIn: true as const } : {}),
               ...(reported?.accountKey ? { accountKey: reported.accountKey } : {}),
               ...(reported?.usage !== undefined
                 ? {
@@ -238,7 +243,7 @@ export async function resolveLocalRuntimeEndpoint(
     throw new AppError(
       409,
       'runtime_login_required',
-      `Sign in to ${runtimeLabel(ref.provider)} on the computer running this agent before it can run conversations.`,
+      `Sign in to ${runtimeLabel(ref.provider)} from the Runtimes page before it can run conversations.`,
     )
 
   return {

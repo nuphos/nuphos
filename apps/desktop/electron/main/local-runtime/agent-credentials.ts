@@ -8,7 +8,6 @@ import {
   openCodeCredentials,
   openCodeLogout,
 } from './agent-cli-opencode.ts'
-import { codexOwnerHome } from './agent-home.ts'
 import { agentCliEnv } from './config.ts'
 import { LOGIN_FILE } from './providers.ts'
 
@@ -89,16 +88,6 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
     // with its entry: OpenCode keeps a configured provider's model even with no key for it.
     dropJsonKeys(config, ['provider'], ['openrouter'])
   }
-}
-
-/** A Box's default agent: also the Codex login its home links to, which a launch would link again. */
-export function deleteDefaultCredentials(
-  provider: LocalAgentProvider,
-  home: string,
-  env: NodeJS.ProcessEnv,
-): void {
-  deleteAgentCredentials(provider, home)
-  if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
 }
 
 const OPENCODE_SIGNED_IN =
