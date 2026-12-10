@@ -6,19 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -52,10 +49,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailDefaults
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -65,7 +58,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -505,158 +497,146 @@ fun HomeScreen(
     }
 
     fun selectPage(destination: HomePage) {
-        if (destination == HomePage.fromRoute(page)) return
+        if (destination == current) return
         pagePicked = true
         page = destination.route
     }
 
-    val unreadTasks = store.unreadTaskCount(readingSessionId = selectedSessionId)
+    val unreadTasks = remember(store.conversations, store.bots, store.selectedTeam?.id, selectedSessionId) {
+        store.unreadTaskCount(readingSessionId = selectedSessionId)
+    }
     val inboxCount = inbox?.waiting?.size ?: 0
     val profileLabel = stringResource(R.string.home_toolbar_account)
     val switchTeamLabel = stringResource(R.string.home_toolbar_switch_team)
     // The Bots and Tasks lists sit on the surface, as on iOS.
     val canvas = if (current == HomePage.Chats || current == HomePage.Agent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= HomeChromeMetrics.NAV_RAIL_BREAKPOINT.dp
-        val scaffold: @Composable () -> Unit = {
-            Scaffold(
-                containerColor = canvas,
-                contentWindowInsets = if (useRail) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom)
-                    else WindowInsets.safeDrawing,
-                bottomBar = {
-                    if (!useRail) HomeNavigationBar(current, unreadTasks, inboxCount) { selectPage(it) }
-                },
-                topBar = {
-                    // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
-                    if (!(current == HomePage.Inbox && inboxDetail)) TopAppBar(
-                        title = {
-                            if (store.teams.isNotEmpty()) {
-                                HomeTeamSwitcherCapsule(
-                                    team = store.selectedTeam,
-                                    contentDescription = switchTeamLabel,
-                                    onClick = { toolbarFocus.clearFocus(); showWorkspacePicker = true },
-                                )
-                            } else if (unavailablePage) {
-                                Text(stringResource(R.string.shell_page_unavailable))
-                            }
-                            // Without a team, no title: iOS names no tab above its list (HomeView.swift `.navigationTitle("")`).
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = canvas,
-                            scrolledContainerColor = canvas,
-                            titleContentColor = MaterialTheme.colorScheme.onSurface,
-                            actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        actions = {
-                            // "+" follows its tab (#5825), as on iOS: Tasks makes a Task at once; elsewhere a menu,
-                            // with New Group Chat once there is a chat or a Bot, and New Task only on Inbox.
-                            val createsTask = current == HomePage.Agent
-                            val iconColors = IconButtonDefaults.iconButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            )
-                            Box {
-                                IconButton(
-                                    onClick = { toolbarFocus.clearFocus(); if (createsTask) showNewTask = true else showCreateMenu = true },
-                                    enabled = canCreate,
-                                    colors = iconColors,
-                                    modifier = Modifier.testTag("home-create"),
-                                ) {
-                                    Icon(painterResource(R.drawable.home_toolbar_plus),
-                                        contentDescription = stringResource(if (createsTask) R.string.home_toolbar_new_task else R.string.home_toolbar_create),
-                                        modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
-                                }
-                                DropdownMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.home_toolbar_new_bot)) },
-                                        leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null) },
-                                        // Like New Task, it asks for a runtime when the remembered one is unavailable (#3947).
-                                        onClick = { if (canCreate && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
-                                        enabled = canCreate && !store.creatingBot,
-                                    )
-                                    if (store.botsList.isNotEmpty()) DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.chats_new_group_chat)) },
-                                        leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null) },
-                                        onClick = { if (canCreate) { showCreateMenu = false; showNewGroupChat = true } },
-                                        enabled = canCreate,
-                                    )
-                                    if (current == HomePage.Inbox) DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.home_toolbar_new_task)) },
-                                        leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null) },
-                                        onClick = { if (canCreate) { showCreateMenu = false; showNewTask = true } },
-                                        enabled = canCreate,
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = { toolbarFocus.clearFocus(); showRuntimes = true },
-                                colors = iconColors,
-                                modifier = Modifier.testTag("home-runtimes"),
-                            ) {
-                                Icon(painterResource(R.drawable.home_toolbar_monitor),
-                                    contentDescription = stringResource(R.string.home_toolbar_runtimes),
-                                    modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
-                            }
-                            HomeAccountButton(
-                                user = user,
-                                contentDescription = profileLabel,
-                                onClick = { toolbarFocus.clearFocus(); showProfile = true },
-                            )
-                            // 4dp IconButton inset + 8dp spacer + 4dp TopAppBar end padding = 16dp outer margin.
-                            Spacer(Modifier.width(8.dp))
-                        },
-                    )
-                },
-            ) { padding ->
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .consumeWindowInsets(padding),
-                ) {
-                    if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Inbox) {
-                        // As iOS's Inbox: its own setup page, not the shared prompt.
-                        Box(Modifier.fillMaxWidth().weight(1f)) {
-                            ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
-                        }
-                    } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
-                        Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.shell_choose_workspace))
-                            Button(onClick = { showSetup = true }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.shell_set_up_workspace)) }
-                        }
+    Scaffold(
+        containerColor = canvas,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            HomeNavigationBar(current, unreadTasks, inboxCount, ::selectPage)
+        },
+        topBar = {
+            // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
+            if (!(current == HomePage.Inbox && inboxDetail)) TopAppBar(
+                title = {
+                    if (store.teams.isNotEmpty()) {
+                        HomeTeamSwitcherCapsule(
+                            team = store.selectedTeam,
+                            contentDescription = switchTeamLabel,
+                            onClick = { toolbarFocus.clearFocus(); showWorkspacePicker = true },
+                        )
                     } else if (unavailablePage) {
-                        Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                            Text(stringResource(R.string.shell_page_gone), style = MaterialTheme.typography.titleMedium)
-                            Button(onClick = { page = HomePage.Agent.route }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.shell_back_to_tasks)) }
+                        Text(stringResource(R.string.shell_page_unavailable))
+                    }
+                    // Without a team, no title: iOS names no tab above its list (HomeView.swift `.navigationTitle("")`).
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = canvas,
+                    scrolledContainerColor = canvas,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                actions = {
+                    // "+" follows its tab (#5825), as on iOS: Tasks makes a Task at once; elsewhere a menu,
+                    // with New Group Chat once there is a chat or a Bot, and New Task only on Inbox.
+                    val createsTask = current == HomePage.Agent
+                    val iconColors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    )
+                    Box {
+                        IconButton(
+                            onClick = { toolbarFocus.clearFocus(); if (createsTask) showNewTask = true else showCreateMenu = true },
+                            enabled = canCreate,
+                            colors = iconColors,
+                            modifier = Modifier.testTag("home-create"),
+                        ) {
+                            Icon(painterResource(R.drawable.home_toolbar_plus),
+                                contentDescription = stringResource(if (createsTask) R.string.home_toolbar_new_task else R.string.home_toolbar_create),
+                                modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
                         }
-                    } else {
-                        AnimatedContent(current, modifier = Modifier.weight(1f), label = "page") { dest ->
-                            when (dest) {
-                                HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible)
-                                HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
-                                    AgentPage(nav = nav, showComposer = showComposer, selectedSessionId = selectedSessionId, newChatComposer = newChatComposer)
-                                }
-                                HomePage.Inbox -> {
-                                    val consent = AiAccess.revision
-                                    val team = store.selectedTeam?.id
-                                    ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
-                                        AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                                    }, onDetail = { inboxDetail = it })
-                                }
-                            }
+                        DropdownMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_toolbar_new_bot)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null) },
+                                // Like New Task, it asks for a runtime when the remembered one is unavailable (#3947).
+                                onClick = { if (canCreate && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
+                                enabled = canCreate && !store.creatingBot,
+                            )
+                            if (store.botsList.isNotEmpty()) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chats_new_group_chat)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null) },
+                                onClick = { if (canCreate) { showCreateMenu = false; showNewGroupChat = true } },
+                                enabled = canCreate,
+                            )
+                            if (current == HomePage.Inbox) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_toolbar_new_task)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null) },
+                                onClick = { if (canCreate) { showCreateMenu = false; showNewTask = true } },
+                                enabled = canCreate,
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { toolbarFocus.clearFocus(); showRuntimes = true },
+                        colors = iconColors,
+                        modifier = Modifier.testTag("home-runtimes"),
+                    ) {
+                        Icon(painterResource(R.drawable.home_toolbar_monitor),
+                            contentDescription = stringResource(R.string.home_toolbar_runtimes),
+                            modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
+                    }
+                    HomeAccountButton(
+                        user = user,
+                        contentDescription = profileLabel,
+                        onClick = { toolbarFocus.clearFocus(); showProfile = true },
+                    )
+                    // 4dp IconButton inset + 8dp spacer + 4dp TopAppBar end padding = 16dp outer margin.
+                    Spacer(Modifier.width(8.dp))
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .consumeWindowInsets(padding),
+        ) {
+            if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Inbox) {
+                // As iOS's Inbox: its own setup page, not the shared prompt.
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
+                }
+            } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
+                Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.shell_choose_workspace))
+                    Button(onClick = { showSetup = true }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.shell_set_up_workspace)) }
+                }
+            } else if (unavailablePage) {
+                Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.Center) {
+                    Text(stringResource(R.string.shell_page_gone), style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = { page = HomePage.Agent.route }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.shell_back_to_tasks)) }
+                }
+            } else {
+                AnimatedContent(current, modifier = Modifier.weight(1f), label = "page") { dest ->
+                    when (dest) {
+                        HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible)
+                        HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
+                            AgentPage(nav = nav, showComposer = showComposer, selectedSessionId = selectedSessionId, newChatComposer = newChatComposer)
+                        }
+                        HomePage.Inbox -> {
+                            val consent = AiAccess.revision
+                            val team = store.selectedTeam?.id
+                            ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
+                                AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
+                            }, onDetail = { inboxDetail = it })
                         }
                     }
                 }
             }
-        }
-        if (useRail) {
-            Row(Modifier.fillMaxSize()) {
-                HomeNavigationRail(current, unreadTasks, inboxCount) { selectPage(it) }
-                Box(Modifier.weight(1f).fillMaxSize()) { scaffold() }
-            }
-        } else {
-            scaffold()
         }
     }
     val workspacePicker: @Composable (() -> Unit) -> Unit = { back ->
@@ -734,7 +714,6 @@ internal object HomeChromeMetrics {
     const val ACCOUNT_BUTTON_SIZE = 40
     const val ACCOUNT_AVATAR_SIZE = 24
     const val TAB_ICON_SIZE = 24
-    const val NAV_RAIL_BREAKPOINT = 600
 }
 
 private val HOME_TABS = listOf(HomePage.Chats, HomePage.Agent, HomePage.Inbox)
@@ -947,42 +926,6 @@ private fun HomeNavigationBar(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun HomeNavigationRail(
-    current: HomePage,
-    unreadTasks: Int,
-    inboxCount: Int,
-    onSelect: (HomePage) -> Unit,
-) {
-    val hairline = with(LocalDensity.current) { 1.toDp() }
-    Row(Modifier.testTag("home-navigation-rail")) {
-        NavigationRail(
-            containerColor = MaterialTheme.colorScheme.surface,
-            windowInsets = NavigationRailDefaults.windowInsets,
-        ) {
-            val colors = NavigationRailItemDefaults.colors(
-                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                unselectedIconColor = LocalMuted.current,
-                unselectedTextColor = LocalMuted.current,
-            )
-            HOME_TABS.forEach { destination ->
-                val selected = current == destination
-                NavigationRailItem(
-                    selected = selected,
-                    onClick = { onSelect(destination) },
-                    modifier = Modifier.testTag("home-tab-${destination.route}"),
-                    colors = colors,
-                    label = { HomeTabLabel(destination, selected) },
-                    icon = { HomeTabIcon(destination, unreadTasks, inboxCount) },
-                )
-            }
-        }
-        VerticalDivider(thickness = hairline, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

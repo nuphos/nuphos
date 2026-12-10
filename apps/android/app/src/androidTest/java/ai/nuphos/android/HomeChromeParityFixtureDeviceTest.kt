@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -48,14 +47,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,7 +71,7 @@ import org.junit.runner.RunWith
 
 /**
  * Verifies Home top/bottom bar chrome against iOS `HomeView.swift` / `TeamPickerView.swift`
- * measures, Tasks unread badge rules, Inbox badge contrast, and wide `NavigationRail` parity.
+ * measures, Tasks unread badge rules, and Inbox badge contrast.
  * All HTTP traffic is synthetic; `-e darkTheme true` switches to dark appearance.
  */
 @RunWith(AndroidJUnit4::class)
@@ -184,7 +180,7 @@ class HomeChromeParityFixtureDeviceTest {
 
     private var selectedSession by mutableStateOf<String?>(null)
 
-    private fun mount(wideLayout: Boolean = false, startOnChats: Boolean = true) {
+    private fun mount(startOnChats: Boolean = true) {
         compose.runOnIdle {
             val barStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -194,17 +190,7 @@ class HomeChromeParityFixtureDeviceTest {
             val plans = PlansStore(token)
             val connectors = ConnectorsStore(ConnectorApi(token))
             compose.setContent {
-                val baseDensity = LocalDensity.current
-                val windowWidthPx = compose.activity.window.decorView.width
-                    .takeIf { it > 0 } ?: compose.activity.resources.displayMetrics.widthPixels
-                val effectiveDensity = if (wideLayout) {
-                    // Guarantee at least 640dp layout width regardless of emulator screen size/DPI.
-                    Density(minOf(baseDensity.density, windowWidthPx / 640f), baseDensity.fontScale)
-                } else {
-                    baseDensity
-                }
                 CompositionLocalProvider(
-                    LocalDensity provides effectiveDensity,
                     LocalAgentStore provides agent,
                     LocalAuthSession provides auth,
                     LocalPlansStore provides plans,
@@ -350,24 +336,5 @@ class HomeChromeParityFixtureDeviceTest {
             SemanticsProperties.ContentDescription,
             listOf(app.getString(R.string.shell_tasks_badge, 1)),
         ))
-    }
-
-    @Test fun wideScreenUsesNavigationRailWithMatchingTabsAndBadges() {
-        includeUnreadTasks = true
-        mount(wideLayout = true, startOnChats = true)
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("tasks-badge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
-        compose.onNodeWithTag("home-create").assertIsEnabled()
-
-        compose.onNodeWithTag("home-navigation-rail").assertIsDisplayed()
-        compose.onNodeWithTag("home-navigation-bar").assertDoesNotExist()
-        compose.onNodeWithTag("tasks-badge", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("inbox-badge", useUnmergedTree = true).assertIsDisplayed()
-
-        compose.onNodeWithTag("home-tab-agent").performClick()
-        compose.onNodeWithTag("home-tab-agent").assertIsSelected()
-        compose.onNodeWithTag("home-tab-inbox").performClick()
-        compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
-        compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).assertIsDisplayed()
     }
 }

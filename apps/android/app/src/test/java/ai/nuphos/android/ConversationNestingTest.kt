@@ -155,15 +155,11 @@ class ConversationNestingTest {
         val waitingTask = unread("task-waiting").copy(inputRequests = listOf(InputRequest("q1", "approval", "Ship?", null)))
         val readTask = row("task-read").copy(unread = JsonValue.Bool(false))
         val sharedTask = unread("task-shared").copy(isOwner = false)
-        val archivedTask = unread("task-archived").copy(archivedAt = Instant.parse("2026-12-01T00:00:00Z"))
-        val channelRow = unread("chat-1").copy(kind = "channel")
-        val otherTeamTask = unread("task-other-team").copy(teamId = "other-team")
-        val duplicate = counted1.copy()
 
         val all = listOf(
             bot, botChild, botGrandchild, separateBotChild,
-            counted1, duplicate, counted2, waitingTask,
-            readTask, sharedTask, archivedTask, channelRow, otherTeamTask,
+            counted1, counted2, waitingTask,
+            readTask, sharedTask,
         )
         assertEquals(2, ConversationNesting.unreadTaskCount(all, listOf(separateBot), "team"))
         assertEquals(1, ConversationNesting.unreadTaskCount(all, listOf(separateBot), "team", readingSessionId = "task-1"))

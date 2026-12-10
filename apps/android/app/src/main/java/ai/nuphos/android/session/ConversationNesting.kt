@@ -193,9 +193,11 @@ object ConversationNesting {
 
     /**
      * Unread Tasks that ask for the viewer, matching iOS `AgentStore.unreadTaskCount`:
-     * excludes Bots, Bot-dispatched threads at any depth, channels, archived/project rows,
-     * rows outside [teamId], the conversation currently being read ([readingSessionId]),
-     * and Tasks waiting on an open question (counted in the Inbox badge instead).
+     * counts owned unread Tasks in [conversations] (which already excludes channels and archived
+     * rows from the server listing) while excluding Bots, Bot-dispatched threads at any depth,
+     * the conversation currently open on screen ([readingSessionId]), and Tasks waiting on an
+     * open question (counted in the Inbox badge instead). Note: `AgentPage` hiding Bot-dispatched
+     * threads from the Android Tasks list is tracked as a separate follow-up.
      */
     fun unreadTaskCount(
         conversations: List<AgentConversation>,
@@ -205,19 +207,13 @@ object ConversationNesting {
     ): Int {
         if (teamId == null) return 0
         val owners = botOwners(conversations + bots)
-        return conversations
-            .distinctBy { it.sessionId }
-            .count { row ->
-                !row.isBot &&
-                    !row.isChannel &&
-                    !row.isArchived &&
-                    !row.isProject &&
-                    (row.teamId ?: teamId) == teamId &&
-                    owners[row.sessionId] == null &&
-                    row.sessionId != readingSessionId &&
-                    !row.isWaiting &&
-                    HistoryStatus.unread(row)
-            }
+        return conversations.count { row ->
+            !row.isBot &&
+                owners[row.sessionId] == null &&
+                row.sessionId != readingSessionId &&
+                !row.isWaiting &&
+                HistoryStatus.unread(row)
+        }
     }
 
 }
