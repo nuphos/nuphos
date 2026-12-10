@@ -34,6 +34,3 @@ class InvitationsApi(
         send("POST", "invitations/${URLEncoder.encode(id, "UTF-8")}/$verb", token, emptyList(), null)
     }
 }
-
-/** The server's error code on a failed call, such as `invitation_not_found`, or null. */
-internal fun Throwable.serverCode(): String? = (this as? AgentChatApi.Conflict.Other)?.code

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="team_role_admin">ผู้ดูแล</string>
-    <string name="team_role_editor">ผู้แก้ไข</string>
-    <string name="team_role_viewer">ผู้ชม</string>
     <string name="invitations_title">คำเชิญเข้าทีม</string>
     <string name="invitations_banner">คุณมีคำเชิญเข้าทีมที่รอดำเนินการ</string>
     <string name="invitations_view">ดู</string>

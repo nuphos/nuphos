@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">管理員</string>
+    <string name="team_role_editor">編輯者</string>
+    <string name="team_role_viewer">檢視者</string>
+</resources>

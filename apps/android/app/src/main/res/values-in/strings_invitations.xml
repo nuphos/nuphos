@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="team_role_admin">Admin</string>
-    <string name="team_role_editor">Editor</string>
-    <string name="team_role_viewer">Pelihat</string>
     <string name="invitations_title">Undangan tim</string>
     <string name="invitations_banner">Anda punya undangan tim yang menunggu.</string>
     <string name="invitations_view">Lihat</string>
