@@ -147,7 +147,10 @@ final class ThisIPhone {
     /// Whether the Runtimes page offers this iPhone. A UI test asks for it in a preview build
     /// without the runtime (`-preview-this-iphone`), where it shows Off and can never turn on.
     static var offered: Bool {
-        available || (PreviewIsolation.isActive && CommandLine.arguments.contains("-preview-this-iphone"))
+        #if DEBUG
+        if PreviewIsolation.isActive && CommandLine.arguments.contains("-preview-this-iphone") { return true }
+        #endif
+        return available
     }
 
     private(set) var state = ThisIPhoneState()
