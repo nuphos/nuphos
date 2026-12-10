@@ -111,9 +111,9 @@ export class OwnAgents {
   readonly has = (provider: LocalAgentProvider) => this.listed.has(provider)
 
   /**
-   * Reads the list. The first start that keeps one adopts the agents signed in on this computer
-   * and those already used; elsewhere than a Box, OpenCode, which needs no sign-in, only when
-   * used or set up.
+   * Reads the list. The first start that keeps one adopts the agents signed in on this computer.
+   * On a person's computer it also adopts those already used, and OpenCode, which needs no
+   * sign-in, only when used or set up.
    */
   async load(userId: string | null): Promise<void> {
     this.userId = userId
@@ -127,8 +127,11 @@ export class OwnAgents {
       const env = await this.deps.userEnv()
       const adopted = await Promise.all(
         LOCAL_AGENT_PROVIDERS.map(async (provider) => {
-          if (usedAgent(dir, provider)) return true
-          if (provider === 'opencode' && !this.deps.ownsMachine) return configuredOpenCode(dir)
+          // A Box's removal before the list left the sessions behind: there only a sign-in counts.
+          if (!this.deps.ownsMachine) {
+            if (usedAgent(dir, provider)) return true
+            if (provider === 'opencode') return configuredOpenCode(dir)
+          }
           const cli = await this.deps.probeCli(
             provider,
             env,

@@ -229,6 +229,21 @@ test('a Box lists its OpenCode, also without a gifted model', async (t) => {
   assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
 })
 
+test('a Box does not list again the agents it removed before the upgrade', async (t) => {
+  const { start, listed, root, owner, claudeLogin } = box(t, true)
+
+  // The old removal deleted the logins but left the sessions behind.
+  rmSync(path.join(owner, 'auth.json'))
+  rmSync(claudeLogin)
+  for (const provider of ['claude-code', 'codex']) {
+    const map = path.join(root, 'users', 'alice', `openab-home-${provider}`, '.openab')
+
+    mkdirSync(map, { recursive: true })
+    writeFileSync(path.join(map, 'thread_map.json'), '{}')
+  }
+  assert.deepEqual(listed(await start()), ['opencode'])
+})
+
 test('a person’s computer lists the OpenCode Nuphos set up for it', async (t) => {
   const { start, listed, root } = box(t, false)
   // Where a custom provider's config goes (custom-provider-opencode.ts).
