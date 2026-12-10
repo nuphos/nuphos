@@ -11,8 +11,6 @@ import { startStack } from './stack.ts'
 
 let failed = false
 
-// As in the runtime image and on Desktop: text streams, so a resumed connection receives it.
-
 try {
   console.log(`Artifacts: ${artifacts}`)
   const stack = await startStack({ redis: true })

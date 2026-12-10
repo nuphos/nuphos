@@ -74,13 +74,3 @@ export async function fixtureRuntimeId(
 
   return id
 }
-
-/** Whether any agent's usage reads as offline, as it does once its last reading has expired. */
-export async function usageOffline(stack: { apiUrl: string; teamId: string; token: string }) {
-  const response = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/agent-runtimes/quota`, {
-    headers: { authorization: `Bearer ${stack.token}` },
-  })
-  const { quotas } = (await response.json()) as { quotas: { offline?: true }[] }
-
-  return quotas.some((quota) => quota.offline)
-}
