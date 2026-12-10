@@ -14,10 +14,13 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
+import { homeOf } from './agent-cli-apps.ts'
+import { claudeUserModels } from './claude-settings-auth.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
+import { linkOwnerLogin } from './owner-login-link.ts'
 import { agentHomeName, prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -176,17 +179,27 @@ function apiKeyEnv(file: string): { env?: { ANTHROPIC_API_KEY: string } } {
  * CLAUDE.md. On macOS the login uses the terminal Keychain independently of
  * this directory; other platforms keep their existing file-backed login.
  */
-export function prepareClaudeHome(userDir: string, workspace: string): string | undefined {
+export function prepareClaudeHome(
+  userDir: string,
+  workspace: string,
+  ownerHome?: string,
+): string | undefined {
   const home = path.join(userDir, 'claude-home')
 
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
     const file = path.join(home, 'settings.json')
-    const own = claudeProviderSettings(userDir) ?? apiKeyEnv(file)
+    const provider = claudeProviderSettings(userDir)
+    // A relay's model list lives in the owner's settings. A saved provider replaces it.
+    const models = provider ? {} : claudeUserModels(ownerHome ?? '')
 
     writeFileSync(
       file,
-      `${JSON.stringify({ ...claudeHomeSettings(workspace), ...own }, null, 2)}\n`,
+      `${JSON.stringify(
+        { ...claudeHomeSettings(workspace), ...models, ...(provider ?? apiKeyEnv(file)) },
+        null,
+        2,
+      )}\n`,
       { mode: 0o600 },
     )
 
@@ -229,9 +242,10 @@ export function prepareAgentHome(
   env: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
-  if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
+  if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace, homeOf(env))
   const home = prepareOwnHome(provider, userDir)
 
+  if (home) linkOwnerLogin(provider, home, env)
   if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
 
   return home

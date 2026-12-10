@@ -64,6 +64,18 @@ export const deviceApi = {
     ipcRenderer.invoke('localRuntime:installAgent', provider),
   localRuntimeLatestAgentVersions: () => ipcRenderer.invoke('localRuntime:latestAgentVersions'),
   localRuntimeOpenWorkspace: () => ipcRenderer.invoke('localRuntime:openWorkspace'),
+  localRuntimeSetEnvironmentSessions: (
+    teamId: string,
+    sessions: { sessionId: string; rootDir: string }[],
+  ) => ipcRenderer.invoke('localRuntime:setEnvironmentSessions', teamId, sessions),
+  localRuntimeEnvironments: () => ipcRenderer.invoke('localRuntime:environments'),
+  onLocalEnvironments: (cb: (reports: unknown) => void) => {
+    const handler = (_event: unknown, reports: unknown) => cb(reports)
+
+    ipcRenderer.on('localRuntime:environments', handler)
+
+    return () => ipcRenderer.off('localRuntime:environments', handler)
+  },
   boxListDevices: (options?: AgentDeviceListOptions) =>
     ipcRenderer.invoke('box:listDevices', options),
   boxCreate: (

@@ -3,6 +3,7 @@ import { FileBox } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { api } from '../../api'
+import { useReportLocalEnvironmentSessions } from '../../hooks/useReportLocalEnvironmentSessions'
 import { t } from '../../i18n'
 import { agentAvatarPick } from '../../lib/agentAvatarChoices'
 import { archiveChat as archiveChatRequest } from '../../lib/archiveChat'
@@ -128,6 +129,8 @@ export function useSidebarChats({
 }) {
   const client = useQueryClient()
   const listing = useAgentSessions(teamId)
+
+  useReportLocalEnvironmentSessions(teamId, listing.data)
   const agentSessions = listing.data ?? NONE
   const refresh = useCallback(
     () => void client.invalidateQueries({ queryKey: queryKeys.agentSessions(teamId) }),

@@ -3,6 +3,7 @@
 
 import path from 'node:path'
 
+import { claudeRelayEnv } from './claude-settings-auth.ts'
 import { userDir } from './controller-types.ts'
 import { readCustomAgent, saveCustomAgent } from './custom-agent.ts'
 import {
@@ -120,7 +121,12 @@ export function withProviderKey(process: RuntimeProcess, store: KeyStore): Runti
     start: async (options) => {
       const custom = await customProviderLaunch(store, options.provider, options.agentHome, options)
 
-      return process.start(custom ? { ...options, secretEnv: custom.env } : options)
+      if (custom) return process.start({ ...options, secretEnv: custom.env })
+      const auth = options.provider === 'claude-code' ? claudeRelayEnv(options.env) : undefined
+
+      return process.start(
+        auth ? { ...options, secretEnv: { ...auth, ...options.secretEnv } } : options,
+      )
     },
     stop: () => process.stop(),
     onExit: (listener) => process.onExit(listener),
