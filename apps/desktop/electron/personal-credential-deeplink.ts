@@ -23,6 +23,10 @@ const PROVIDERS: readonly PersonalCredentialProvider[] = [
   'gmail',
   'google-drive',
   'google-calendar',
+  'outlook',
+  'outlook-calendar',
+  'onedrive',
+  'microsoft-teams',
 ]
 
 function parse(rawUrl: string): URL | null {

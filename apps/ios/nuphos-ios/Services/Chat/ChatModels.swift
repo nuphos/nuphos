@@ -23,6 +23,9 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var turnOrigin: String?
     var stoppedByUser: Bool?
     var feedback: String?
+    /// The emoji people and agents reacted with (#5471). The server owns them:
+    /// read from it, never sent back.
+    var reactions: [MessageReaction] = []
     /// Holds the place of a message that couldn't be decoded. It's never shown or sent, and never comes from the wire.
     var isUnreadable = false
 
@@ -382,9 +385,9 @@ enum ChatPart: Equatable, Sendable {
         }
 
         /// Native runtimes may name the call with its display label, so recognize the decision input.
-        var isProviderIntegrationRequest: Bool {
+        /// `kind` classifies it as a question for that reason.
+        var isIntegrationRequest: Bool {
             input?["category"]?.stringValue == "integration" && input?["question"]?.stringValue != nil
-                && input?["credentials"] == nil
         }
 
         /// A question Desktop draws as its question card, never as a tool row. The app answers
@@ -424,7 +427,7 @@ enum ChatPart: Equatable, Sendable {
             if input["pattern"]?.stringValue != nil { return .search }
             if input["url"]?.stringValue != nil { return .fetch }
             if input["todos"]?.arrayValue != nil { return .todos }
-            if input["questions"]?.arrayValue != nil || lower == "request_user_decision" { return .question }
+            if input["questions"]?.arrayValue != nil || lower == "request_user_decision" || isIntegrationRequest { return .question }
             if input["plan"]?.stringValue != nil { return .plan }
             if input["prompt"]?.stringValue != nil, input["description"]?.stringValue != nil { return .task }
             if input["query"]?.stringValue != nil { return .search }
@@ -530,7 +533,7 @@ enum ChatPart: Equatable, Sendable {
 
 extension ChatMessage: Codable {
     private enum CodingKeys: String, CodingKey {
-        case id, role, parts, createdAt, metadata, turnOrigin, stoppedByUser, feedback
+        case id, role, parts, createdAt, metadata, turnOrigin, stoppedByUser, feedback, reactions
     }
 
     init(from decoder: Decoder) throws {
@@ -543,6 +546,8 @@ extension ChatMessage: Codable {
         turnOrigin = try c.decodeIfPresent(String.self, forKey: .turnOrigin)
         stoppedByUser = try c.decodeIfPresent(Bool.self, forKey: .stoppedByUser)
         feedback = try c.decodeIfPresent(String.self, forKey: .feedback)
+        // Reactions this app cannot read drop out; the message still shows.
+        reactions = (try? c.decodeIfPresent([MessageReaction].self, forKey: .reactions)) ?? []
     }
 
     func encode(to encoder: Encoder) throws {

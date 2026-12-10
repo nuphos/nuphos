@@ -372,3 +372,114 @@ test('an integration this app has no Connect card for offers no words or option,
       else Reflect.deleteProperty(globalThis, key)
   }
 })
+
+test('a card snoozed out of the Inbox says until when, offers Unsnooze, and still takes an answer', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    HTMLInputElement: dom.HTMLInputElement,
+    HTMLTextAreaElement: dom.HTMLTextAreaElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const answers: DecisionAnswer[] = []
+  const snoozed: Date[] = []
+  const unsnoozed: string[] = []
+  const later = new Date(Date.now() + 3_600_000).toISOString()
+  const earlier = new Date(Date.now() - 60_000).toISOString()
+  const ctx = (snoozedUntil: string): ConnectCardContextValue => ({
+    send: () => true,
+    answer: (answer) => {
+      answers.push(answer)
+
+      return true
+    },
+    dismiss: () => Promise.resolve(true),
+    snooze: (_card, until) => void snoozed.push(until),
+    unsnooze: (card) => void unsnoozed.push(card.toolCallId),
+    openQuestions: [
+      { id: 'q1', question: 'Merge the release branch?', options: ['Merge', 'Wait'], snoozedUntil },
+    ],
+  })
+  const render = (value: ConnectCardContextValue) =>
+    act(() =>
+      root.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+  const labels = () => [...container.querySelectorAll('button')].map((item) => item.textContent)
+
+  try {
+    await render(ctx(later))
+    // Snoozed until a time still to come: when it comes back and Unsnooze, in place of Snooze.
+    assert.deepEqual(labels(), ['Merge', 'Wait', 'Other…', 'Unsnooze', 'Dismiss'])
+    assert.match(container.textContent ?? '', /Snoozed until /)
+    assert.equal(container.querySelector('time')?.getAttribute('datetime'), later)
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((item) => item.textContent === 'Unsnooze')
+        ?.click(),
+    )
+    assert.deepEqual(unsnoozed, ['q1'])
+    assert.deepEqual(snoozed, [])
+    // Its options still answer it.
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((item) => item.textContent === 'Wait')
+        ?.click(),
+    )
+    assert.deepEqual(answers, [{ choices: ['Wait'] }])
+
+    // Once its time has passed it is not snoozed: Snooze again, and no time.
+    await act(() => root.unmount())
+    const again = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      again.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value: ctx(earlier) },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+    assert.deepEqual(labels(), ['Merge', 'Wait', 'Other…', 'Snooze', 'Dismiss'])
+    assert.doesNotMatch(container.textContent ?? '', /Snoozed until/)
+    await act(() => again.unmount())
+  } finally {
+    for (const [key, descriptor] of originals)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+  }
+})

@@ -7,7 +7,7 @@ import {
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
-import { pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
+import { choiceList, pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 
 import { getConversationBySessionId } from './db'
@@ -32,7 +32,7 @@ export function unavailableReason(
   if (instance.local?.shared)
     return "A teammate's computer: its owner can see the work, so only you can move a conversation there, from the Desktop."
   if (instance.local?.signedIn === false)
-    return `Signed out: sign in to ${runtimeLabel(instance.provider)} on that computer first.`
+    return `Signed out: sign in to ${runtimeLabel(instance.provider)} from the Runtimes page first.`
 
   return authRefused
     ? `Sign-in refused: ${runtimeLabel(instance.provider)} refused this agent's sign-in on its last turn. Sign it in again first.`
@@ -177,7 +177,7 @@ export async function setThreadModel(
 
       throw new Error(
         `${configId} "${value}" is not offered by the thread's agent. Choose one of: ${
-          choices.map((choice) => choice.value).join(', ') || 'none'
+          choiceList(choices) || 'none'
         }.`,
         { cause: error },
       )

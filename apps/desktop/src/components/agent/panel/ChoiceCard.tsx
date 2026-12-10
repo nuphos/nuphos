@@ -3,7 +3,9 @@ import { ChevronDown, X } from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
+import { snoozedUntil } from '../../../lib/agentInputRequests'
 import { comboText } from '../../../lib/platform'
+import { returnTime } from '../../../views/inbox/snooze'
 import { SnoozeMenu } from '../../../views/inbox/SnoozeMenu'
 import { Button } from '../../ui/button'
 import { MessageResponse } from '../MessageResponse'
@@ -13,17 +15,20 @@ import { DecisionAnswersContext } from './decisionAnswers'
 import { clickOptions, formQuestions, ownBody } from './decisionFormModel'
 import { DecisionOptions, PILL } from './DecisionOptions'
 import { DecisionTitle } from './DecisionTitle'
+import { matchInputRequest } from './replyTarget'
 import { useDecisionKeys } from './useDecisionKeys'
 import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
 
+import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
-import type { CardAnswerState } from './replyTarget'
+import type { CardAnswerState, DecisionCardRef } from './replyTarget'
 import type { ReactNode } from 'react'
 
 /**
  * A user decision other than a Connect card: the question as its heading, under
  * who asked it when that is another conversation, with each option an answer,
  * "Other…" to type one in the card instead, then "Snooze" to set it aside until a time
+ * (once snoozed, when it comes back and "Unsnooze", its options still answering it)
  * and "Dismiss" to withdraw it unanswered, all one row of the same pill
  * (`DecisionOptions`). A multi-select or several questions pick their options and
  * send them at once with Send, in one footer after Snooze and Dismiss. The answer
@@ -82,9 +87,7 @@ export function ChoiceCard({
   })
   const asides = interactive && (
     <>
-      {ctx?.snooze && (
-        <SnoozeMenu className={PILL} onSnooze={(until) => ctx.snooze?.(card, until)} />
-      )}
+      {ctx?.snooze && <SnoozeAside ctx={ctx} card={card} />}
       {ctx?.dismiss && (
         <Button
           variant="secondary"
@@ -145,6 +148,28 @@ export function ChoiceCard({
           </DecisionOptions>
         ))}
     </div>
+  )
+}
+
+/**
+ * Snooze, offered to its owner; once their Inbox has it snoozed until a time still to
+ * come, when it comes back and Unsnooze instead. Its options still answer it meanwhile.
+ */
+function SnoozeAside({ ctx, card }: { ctx: ConnectCardContextValue; card: DecisionCardRef }) {
+  const open = ctx.openQuestions && matchInputRequest(card, ctx.openQuestions)
+  const until = open ? snoozedUntil(open) : undefined
+
+  if (!until) return <SnoozeMenu className={PILL} onSnooze={(time) => ctx.snooze?.(card, time)} />
+
+  return (
+    <span data-card-snoozed="" className="flex items-center gap-2 text-[12px] text-tertiary">
+      <time dateTime={until}>{t('Snoozed until {time}', { time: returnTime(until) })}</time>
+      {ctx.unsnooze && (
+        <Button variant="secondary" size="sm" className={PILL} onClick={() => ctx.unsnooze?.(card)}>
+          {t('Unsnooze')}
+        </Button>
+      )}
+    </span>
   )
 }
 

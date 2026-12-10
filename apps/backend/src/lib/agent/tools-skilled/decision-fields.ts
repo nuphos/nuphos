@@ -2,8 +2,24 @@ import { z } from 'zod'
 
 // The fields of request_user_decision and its follow-ups.
 
-/** A question is a card's one-line title in the Inbox and the chat; its context goes in `body`. */
-export const QUESTION_MAX_CHARS = 120
+/**
+ * A question is a card's title in the Inbox and the chat; its context goes in `body`. The
+ * title is drawn in full, and 64 keeps it to two lines on the narrowest phone (measured at
+ * 22 pt on 335 pt: 32 CJK characters or about 72 Latin ones), so a CJK character counts as two.
+ */
+export const QUESTION_MAX_WIDTH = 64
+
+const WIDE =
+  /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]/u
+
+function questionWidth(text: string): number {
+  let width = 0
+
+  // A character outside the BMP (an emoji, a rare CJK ideograph) is a surrogate pair and as wide.
+  for (const char of text) width += WIDE.test(char) || char.length > 1 ? 2 : 1
+
+  return width
+}
 
 /** The cards that explain themselves: the Connect card and the secure input card. */
 const SELF_EXPLAINING = new Set(['credential', 'integration'])
@@ -13,21 +29,22 @@ const question = z
   .string()
   .trim()
   .min(1)
-  .max(
-    QUESTION_MAX_CHARS,
-    `Keep the question to one short line (at most ${String(QUESTION_MAX_CHARS)} characters) and put the details in \`body\`.`,
+  .refine(
+    (text) => questionWidth(text) <= QUESTION_MAX_WIDTH,
+    `Keep the question short (at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2: about 64 Latin or 32 CJK characters) and put the details in \`body\`.`,
   )
 
 export const questionField = question.describe(
-  `One short question in the user's language, shown as the card's one-line title; at most ${String(QUESTION_MAX_CHARS)} characters. Details go in \`body\`.`,
+  `One short question in the user's language, shown as the card's title; at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2 (about 64 Latin or 32 CJK characters). Details go in \`body\`.`,
 )
+
 export const bodyField = z
   .string()
   .trim()
   .min(1)
   .max(8_000)
   .describe(
-    'Markdown the user decides from: the relevant findings, what each choice does, and its risk.',
+    'Markdown the user decides from: the relevant findings, what each choice does, and its risk. Break lines with real line breaks, never the two characters backslash and n.',
   )
 const options = z.array(z.string().trim().min(1).max(300)).min(2).max(5)
 
@@ -68,6 +85,27 @@ export function bodyRequired(
       code: z.ZodIssueCode.custom,
       path: ['body'],
       message:
-        "Put what the user needs to decide in `body`; the question is only the card's one-line title.",
+        "Put what the user needs to decide in `body`; the question is only the card's short title.",
     })
+}
+
+export type WrittenQuestion = { question: string; options?: string[]; multiSelect?: boolean }
+
+/**
+ * A card's questions written out as markdown after a `---` separator, for
+ * clients that draw only `question` and `body`. Each question and option is
+ * one line. Desktop and iOS build the same text to find and drop it.
+ */
+export function writtenQuestions(questions: readonly WrittenQuestion[]): string {
+  const line = (text: string) => text.replace(/\s+/g, ' ').trim()
+  const list = questions
+    .map(({ question, options, multiSelect }, index) =>
+      [
+        `**${String(index + 1)}. ${line(question)}**${multiSelect ? ' (any number)' : ''}`,
+        ...(options ?? []).map((option) => `- ${line(option)}`),
+      ].join('\n'),
+    )
+    .join('\n\n')
+
+  return `\n\n---\n\n${list}`
 }

@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { Loader2, Play, Plus } from 'lucide-react'
+import { useState } from 'react'
 
 import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
@@ -11,6 +12,7 @@ import { agentProvider } from '../../types/runtime'
 
 import { agentName, agentOffline, newAgentAction } from './agentPresentation'
 import { accessHint, machineLine, seenFrom } from './boxPresentation'
+import { CustomAgentDialog } from './CustomAgentDialog'
 import { PreviewTag } from './PreviewTag'
 import { STATUS_DOT } from './runtimePresentation'
 
@@ -145,41 +147,58 @@ export function NewAgentMenu({
   device,
   agents,
   busy,
+  here,
   onAdd,
 }: {
   device: AgentDevice
   agents: RuntimeInstance[]
   busy: boolean
+  /** This is the computer the app runs on. */
+  here: boolean
   onAdd: (provider: LocalAgentProvider) => void
 }) {
-  return (
-    <Menu>
-      <MenuTrigger
-        aria-label={t('New runtime on {device}', { device: device.label })}
-        title={t('New runtime')}
-        render={<Button size="sm" variant="secondary" className="w-8 px-0" />}
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </MenuTrigger>
-      <MenuContent align="start">
-        {LOCAL_AGENT_PROVIDERS.map((provider) => {
-          const action = newAgentAction(agents, provider)
-          const { label, preview } = agentProvider(provider)
+  const [customOpen, setCustomOpen] = useState(false)
 
-          return (
+  // The custom ACP program is saved on this computer only, so only its own Desktop sets it.
+  return (
+    <>
+      <Menu>
+        <MenuTrigger
+          aria-label={t('New runtime on {device}', { device: device.label })}
+          title={t('New runtime')}
+          render={<Button size="sm" variant="secondary" className="w-8 px-0" />}
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </MenuTrigger>
+        <MenuContent align="start">
+          {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {
+            const action = newAgentAction(agents, provider)
+            const { label, preview } = agentProvider(provider)
+
+            return (
+              <MenuItem
+                key={provider}
+                disabled={busy}
+                icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
+                onClick={() => onAdd(provider)}
+              >
+                {'create' in action ? label : t('Sign in to {provider}', { provider: label })}
+                {preview && <PreviewTag />}
+              </MenuItem>
+            )
+          })}
+          {here && (
             <MenuItem
-              key={provider}
-              disabled={busy}
-              icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
-              onClick={() => onAdd(provider)}
+              icon={<AgentProviderIcon provider="custom" className="h-4 w-4" />}
+              onClick={() => setCustomOpen(true)}
             >
-              {'create' in action ? label : t('Sign in to {provider}', { provider: label })}
-              {preview && <PreviewTag />}
+              {t('Custom ACP')}
             </MenuItem>
-          )
-        })}
-      </MenuContent>
-    </Menu>
+          )}
+        </MenuContent>
+      </Menu>
+      {customOpen && <CustomAgentDialog onClose={() => setCustomOpen(false)} />}
+    </>
   )
 }
 

@@ -40,7 +40,7 @@ const TIPS: [&str; 4] = [
     "Use /agents to run this task on another runtime, or to add one.",
     "Use /model to change the model and reasoning effort.",
 ];
-/// The agents Nuphos can run for a team, as the desktop's Add agent offers them.
+/// The names of the agents Nuphos can run for a team.
 const PROVIDERS: &[(&str, &str)] = &[
     ("claude-code", "Claude Code"),
     ("codex", "Codex"),
@@ -52,6 +52,8 @@ const PROVIDERS: &[(&str, &str)] = &[
     ("pi", "Pi"),
     ("cursor", "Cursor"),
     ("codebuddy", "CodeBuddy"),
+    ("minimax", "MiniMax Code"),
+    ("custom", "Custom ACP"),
 ];
 /// How long a sign-in may take, from starting the agent to the browser.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
