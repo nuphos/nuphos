@@ -1,7 +1,9 @@
 // Pure pieces of the phone runtime (phone.ts), kept apart so they can be tested on any machine.
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { Readable } from 'node:stream'
 
 /**
  * The app's own uid. Node built for Android has no process.getuid, so this falls back to the
@@ -164,4 +166,19 @@ export function waitForGatewayPort(
     report.on('end', ended)
     report.on('error', ended)
   })
+}
+
+/**
+ * Starts the gateway and resolves with the loopback port it is listening on. `spawnGateway`
+ * configures the gateway with the port it is given and starts it with the report pipe on fd 3.
+ * The port is 0, so the gateway binds a free port itself, and it is only used once the gateway
+ * has reported it (waitForGatewayPort).
+ */
+export async function startGateway<C extends ChildProcess>(
+  spawnGateway: (port: number) => C,
+  timeoutMs = GATEWAY_REPORT_TIMEOUT_MS,
+): Promise<{ gateway: C; port: number }> {
+  const gateway = spawnGateway(0)
+  const port = await waitForGatewayPort(gateway, gateway.stdio[3] as Readable, timeoutMs)
+  return { gateway, port }
 }

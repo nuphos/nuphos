@@ -5,7 +5,7 @@ import path from 'node:path'
 import net from 'node:net'
 import http from 'node:http'
 import http2 from 'node:http2'
-import { Duplex, Readable } from 'node:stream'
+import { Duplex } from 'node:stream'
 import readline from 'node:readline'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { spawn, execFileSync } from 'node:child_process'
@@ -25,8 +25,8 @@ import {
   codexBundle,
   currentUid,
   runtimeAdapter,
+  startGateway,
   tlsEnv,
-  waitForGatewayPort,
 } from './phone-lib.ts'
 
 const root = process.cwd()
@@ -525,7 +525,7 @@ async function start(msg: { base: string; token: string; label: string; client?:
     agentHome: home,
     workspace,
     openabHome: gatewayHome,
-    // Port 0: the gateway binds a free loopback port itself and reports it (waitForGatewayPort).
+    // Replaced by the port startGateway configures (0: the gateway binds one and reports it).
     port: 0,
     authKey,
     env: withoutProxy(cliEnv()),
@@ -539,31 +539,33 @@ async function start(msg: { base: string; token: string; label: string; client?:
     },
   }
   const cfg = path.join(gatewayHome, 'config.toml')
-  fs.writeFileSync(cfg, openabConfigToml(launch), { mode: 0o600 })
-  const env = openabEnv(launch)
-  delete env.OPENAB_RUNTIME_TERMINAL_CWD
-  delete env.OPENAB_RUNTIME_TERMINAL_HOME
-  env.OPENAB_LISTEN_REPORT_FD = '3'
-  const gateway = track(
-    spawn(launch.bundle.openab, ['run', '-c', cfg], {
-      env,
-      cwd: workspace,
-      detached: true,
-      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
-    }),
-  )
-  gateway.on('error', () => {
-    emit({ notice: 'Gateway failed to start.' })
-    stop()
-  })
-  gateway.on('exit', () => {
-    if (!stopping) {
-      emit({ notice: 'Gateway stopped.' })
+  // The port is used only once the gateway itself reports it, so no readiness probe is needed.
+  const { port } = await startGateway((listenPort) => {
+    fs.writeFileSync(cfg, openabConfigToml({ ...launch, port: listenPort }), { mode: 0o600 })
+    const env = openabEnv({ ...launch, port: listenPort })
+    delete env.OPENAB_RUNTIME_TERMINAL_CWD
+    delete env.OPENAB_RUNTIME_TERMINAL_HOME
+    env.OPENAB_LISTEN_REPORT_FD = '3'
+    const gateway = track(
+      spawn(launch.bundle.openab, ['run', '-c', cfg], {
+        env,
+        cwd: workspace,
+        detached: true,
+        stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
+      }),
+    )
+    gateway.on('error', () => {
+      emit({ notice: 'Gateway failed to start.' })
       stop()
-    }
+    })
+    gateway.on('exit', () => {
+      if (!stopping) {
+        emit({ notice: 'Gateway stopped.' })
+        stop()
+      }
+    })
+    return gateway
   })
-  // The reported port is the gateway's own bound listener, so no readiness probe is needed.
-  const port = await waitForGatewayPort(gateway, gateway.stdio[3] as Readable)
   tunnel = new RuntimeTunnelClient({
     connectBackend(reclaim) {
       return quiet(
