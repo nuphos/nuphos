@@ -1776,7 +1776,10 @@ private struct ClaimFlow: View {
                     onFinish()
                     return
                 }
-                let signIn = PhoneSignIn(team: team, runtime: runtime, store: store)
+                // The sheet's completion is read from the selection it makes, so a selection
+                // remembered from before must not already point at this runtime.
+                if store.selectedRuntimeId == runtime.id { store.deselectRuntime() }
+                let signIn = PhoneSignIn(team: team, runtime: runtime, store: store, selectedBefore: store.selectedRuntimeId)
                 phoneShown = signIn
                 phoneSignIn = signIn
             } catch is CancellationError {
@@ -1819,7 +1822,7 @@ private struct ClaimFlow: View {
         #if !NUPHOS_SHARE_EXTENSION
         guard let shown = phoneShown else { return }
         phoneShown = nil
-        if ThisIPhoneClaim.signedIn(shown.runtime, selected: shown.store.selectedRuntimeId) {
+        if ThisIPhoneClaim.signedIn(shown.runtime, before: shown.selectedBefore, after: shown.store.selectedRuntimeId) {
             phoneTurnedOn = false
             onFinish()
         } else {
@@ -1844,6 +1847,8 @@ private struct PhoneSignIn: Identifiable {
     let team: Team
     let runtime: RuntimeInstance
     let store: AgentStore
+    /// The workspace's selected runtime when the sheet opened.
+    let selectedBefore: String?
     var id: String { runtime.id }
 }
 
@@ -1861,9 +1866,10 @@ enum ThisIPhoneClaim {
         runtimes.first { $0.local?.deviceId == deviceId && $0.provider == .codex && $0.status == .active }
     }
 
-    /// The sign-in sheet selects the runtime when it completes, and only then.
-    static func signedIn(_ runtime: RuntimeInstance, selected: String?) -> Bool {
-        selected == runtime.id
+    /// The sign-in sheet selects the runtime when it completes, and only then: signed in means the
+    /// selection moved to this runtime while the sheet was open.
+    static func signedIn(_ runtime: RuntimeInstance, before: String?, after: String?) -> Bool {
+        after == runtime.id && before != runtime.id
     }
 }
 
