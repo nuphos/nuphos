@@ -48,10 +48,7 @@ export function useSidebarChrome({ teamId, collapsed }: { teamId: string; collap
 
     return () => window.removeEventListener('mousemove', release)
   }, [peekLocked, width])
-  const requestPeek = useCallback(
-    (next: boolean) => setPeek(next && !peekLocked),
-    [peekLocked],
-  )
+  const requestPeek = useCallback((next: boolean) => setPeek(next && !peekLocked), [peekLocked])
   // Read straight from storage, never from a copy: the only thing that changes
   // a fold is the user's own toggle, in this window or another.
   const groupStateRaw = useSyncExternalStore(subscribeGroupState, readGroupStateRaw, () => null)
