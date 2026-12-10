@@ -156,7 +156,7 @@ jobs:
           udid=$(xcrun simctl create iphone "$type" "$runtime")
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b > /dev/null
-          xcrun simctl ui "$udid" appearance light
+          xcrun simctl ui "$udid" appearance dark
           # The shell stops at the first failed command, so keep the test status for the end.
           status=0
           # In English whatever the Mac's own language, which a new simulator would take.
