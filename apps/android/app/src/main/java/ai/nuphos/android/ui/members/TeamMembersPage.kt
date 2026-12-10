@@ -47,8 +47,10 @@ fun TeamMembersHost(store: AgentStore, team: Team, user: NuphosUser, onLeft: () 
             { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) },
             {
                 scope.launch {
+                    // The server confirmed the leave, so the team goes even if the follow-up read fails.
                     val saved = runCatching { WorkspaceApi(token).memberships() }.getOrNull()
-                    if (saved != null) store.acceptMemberships(saved, null)
+                        ?: store.teams.filter { it.id != team.id }
+                    store.acceptMemberships(saved, null)
                     onLeft()
                 }
             }, strings)
