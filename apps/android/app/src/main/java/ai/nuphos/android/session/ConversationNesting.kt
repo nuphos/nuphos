@@ -166,4 +166,54 @@ object ConversationNesting {
             .maxByOrNull { when (it) { running -> 4; paused -> 3; background -> 2; else -> 1 } }
     }
 
+    /**
+     * The Bot each loaded thread works for, matching iOS `ConversationNesting.botOwners`:
+     * walks `parentSessionId` up through `rows` (with cycle protection) and maps every
+     * non-Bot conversation dispatched by a Bot at any depth to that owning Bot's session ID.
+     */
+    fun botOwners(rows: List<AgentConversation>): Map<String, String> {
+        val byId = LinkedHashMap<String, AgentConversation>(rows.size)
+        for (row in rows) byId.putIfAbsent(row.sessionId, row)
+        val owners = mutableMapOf<String, String>()
+        for (row in rows) {
+            if (row.isBot) continue
+            val seen = mutableSetOf(row.sessionId)
+            var next = row.parentSessionId
+            while (next != null && seen.add(next)) {
+                val up = byId[next] ?: break
+                if (up.isBot) {
+                    owners[row.sessionId] = next
+                    break
+                }
+                next = up.parentSessionId
+            }
+        }
+        return owners
+    }
+
+    /**
+     * Unread Tasks that ask for the viewer, matching iOS `AgentStore.unreadTaskCount`:
+     * counts owned unread Tasks in [conversations] (which already excludes channels and archived
+     * rows from the server listing) while excluding Bots, Bot-dispatched threads at any depth,
+     * the conversation currently open on screen ([readingSessionId]), and Tasks waiting on an
+     * open question (counted in the Inbox badge instead). Note: `AgentPage` hiding Bot-dispatched
+     * threads from the Android Tasks list is tracked as a separate follow-up.
+     */
+    fun unreadTaskCount(
+        conversations: List<AgentConversation>,
+        bots: List<AgentConversation>,
+        teamId: String?,
+        readingSessionId: String? = null,
+    ): Int {
+        if (teamId == null) return 0
+        val owners = botOwners(conversations + bots)
+        return conversations.count { row ->
+            !row.isBot &&
+                owners[row.sessionId] == null &&
+                row.sessionId != readingSessionId &&
+                !row.isWaiting &&
+                HistoryStatus.unread(row)
+        }
+    }
+
 }
