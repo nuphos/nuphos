@@ -12,14 +12,17 @@ enum ThisIPhoneTests {
         isOnlineOnlyWhileCodexAnswers()
         goesOffWhenNuphosSignsItOut()
         goesOffWhenStartFails()
+        retriesAStartThatFailed()
+        forgetsAnIPhoneNuphosSignedOut()
         try movesThreadPathsWithTheDataFolder()
         findsItsCodexForTheTour()
         print("This iPhone passed")
     }
 
-    /// The app is built without the runtime unless asked for: then nothing turns on.
+    /// The app is built without the runtime unless asked for: then nothing turns on. A build that
+    /// links the runtime (`build-app.sh`) skips this case.
     @MainActor private static func staysOffWithoutTheRuntime() {
-        #expect(!ThisIPhone.available)
+        guard !ThisIPhone.available else { return }
         ThisIPhone.shared.signedIn(token: "token", userId: "u1")
         ThisIPhone.shared.enable()
         #expect(ThisIPhone.shared.phase == .off)
@@ -35,18 +38,27 @@ enum ThisIPhoneTests {
 
     /// The tour's third exit signs in this iPhone's Codex, not another computer's or another runtime.
     private static func findsItsCodexForTheTour() {
-        func local(_ id: String, _ provider: RuntimeInstance.Provider, device: String) -> RuntimeInstance {
-            RuntimeInstance(id: id, provider: provider, label: provider.rawValue, status: .active, kind: "local",
+        func local(_ id: String, _ provider: RuntimeInstance.Provider, device: String,
+                   status: RuntimeInstance.Status = .active) -> RuntimeInstance {
+            RuntimeInstance(id: id, provider: provider, label: provider.rawValue, status: status, kind: "local",
                             local: .init(ownerUserId: "u1", deviceId: device, deviceLabel: device, signedIn: false))
         }
         let runtimes = [
             RuntimeInstance(id: "box", provider: .opencode, label: "OpenCode", status: .active, kind: "managed", local: nil),
             local("mac", .codex, device: "mac"),
             local("phone-claude", .claudeCode, device: "phone"),
+            local("phone-stale", .codex, device: "phone", status: .disabled),
             local("phone", .codex, device: "phone"),
         ]
         #expect(ThisIPhoneClaim.runtime(in: runtimes, deviceId: "phone")?.id == "phone")
         #expect(ThisIPhoneClaim.runtime(in: runtimes, deviceId: "other") == nil)
+        #expect(ThisIPhoneClaim.runtime(in: [local("phone-stale", .codex, device: "phone", status: .disabled)],
+                                         deviceId: "phone") == nil)
+        // The sheet's completion, not a separate local event, decides that sign-in finished.
+        let phone = runtimes[4]
+        #expect(ThisIPhoneClaim.signedIn(phone, selected: "phone"))
+        #expect(!ThisIPhoneClaim.signedIn(phone, selected: nil))
+        #expect(!ThisIPhoneClaim.signedIn(phone, selected: "box"))
     }
 
     private static func runsOnceRegistered() {
@@ -100,6 +112,45 @@ enum ThisIPhoneTests {
         var running = ThisIPhoneState(phase: .running, tunnelOnline: true)
         running.apply(["error": ["cmd": "account", "message": "busy"]])
         #expect(running.phase == .running)
+    }
+
+    /// A start that failed (the app opened offline) is tried again after a growing delay, only
+    /// while its owner still wants this iPhone on for the signed-in account.
+    private static func retriesAStartThatFailed() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        var retry = StartRetry()
+        #expect(!retry.due(at: now))
+        retry.failed(at: now)
+        #expect(!retry.due(at: now.addingTimeInterval(4)))
+        #expect(retry.due(at: now.addingTimeInterval(5)))
+        retry.failed(at: now)
+        #expect(retry.delay == 15)
+        for _ in 0..<10 { retry.failed(at: now) }
+        #expect(retry.delay == StartRetry.delays.last)
+        #expect(!retry.due(at: now.addingTimeInterval(299)))
+        retry.succeeded()
+        #expect(!retry.due(at: now.addingTimeInterval(10_000)))
+
+        #expect(StartRetry.wanted(phase: .off, enabledFor: "k", account: "k"))
+        #expect(!StartRetry.wanted(phase: .off, enabledFor: nil, account: "k"))
+        #expect(!StartRetry.wanted(phase: .off, enabledFor: "other", account: "k"))
+        #expect(!StartRetry.wanted(phase: .off, enabledFor: "k", account: nil))
+        #expect(!StartRetry.wanted(phase: .starting, enabledFor: "k", account: "k"))
+        #expect(!StartRetry.wanted(phase: .running, enabledFor: "k", account: "k"))
+    }
+
+    /// Removed in Nuphos: the choice to keep it on is forgotten, so the next launch does not
+    /// register it again by itself.
+    @MainActor private static func forgetsAnIPhoneNuphosSignedOut() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: ThisIPhone.enabledForKey)
+        defer { defaults.set(saved, forKey: ThisIPhone.enabledForKey) }
+        defaults.set("k", forKey: ThisIPhone.enabledForKey)
+        ThisIPhone.shared.handle(["tunnel": ["state": "connected"]])
+        #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == "k")
+        ThisIPhone.shared.handle(["tunnel": ["state": "revoked"]])
+        #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == nil)
+        #expect(ThisIPhone.shared.phase == .off)
     }
 
     /// A reinstall moves the data folder; Codex's thread database keeps absolute paths.

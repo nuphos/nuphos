@@ -19,6 +19,7 @@ struct ThisIPhoneRows: View {
                 Spacer(minLength: 0)
                 Button("Stop") { iphone.stop() }
                     .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityLabel("Stop using this iPhone")
                     .accessibilityIdentifier("this-iphone-stop")
             }
             .listRowInsets(Self.insets)
@@ -65,6 +66,9 @@ struct ThisIPhoneHeader: View {
             PreviewTag()
             Spacer(minLength: 0)
         }
+        // One element, read as "This iPhone, Preview", and a heading like a computer's.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("this-iphone")
     }
 }

@@ -38,6 +38,8 @@ struct AgentSetupView: View {
     @State private var error: String?
     /// The sign-in page, shown inside the app when this iPhone runs the agent.
     @State private var signInPage: SignInPage?
+    /// The one sign-in recheck running; a new one replaces it.
+    @State private var recheck: Task<Void, Never>?
 
     init(team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil, selectOnCompletion: Bool = true) {
         self.team = team
@@ -77,10 +79,12 @@ struct AgentSetupView: View {
     private func recheckSignIn() {
         guard onThisIPhone, let ended = login, !ended.pending, !connected, let token = auth.token else { return }
         struct Status: Decodable { let authenticated: Bool? }
-        Task {
+        recheck?.cancel()
+        recheck = Task {
             for _ in 0..<5 {
+                guard !Task.isCancelled else { return }
                 if let status: Status = try? await WorkspaceAPI.request(path(runtime) + "/status", token: token),
-                   status.authenticated == true {
+                   !Task.isCancelled, status.authenticated == true {
                     if login?.attemptId == ended.attemptId { login = ended.settled(runtimeSignedIn: true) }
                     return
                 }
@@ -112,7 +116,10 @@ struct AgentSetupView: View {
         .interactiveDismissDisabled(busy || login?.pending == true)
         .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { recheckSignIn() } }
-        .onDisappear { starting?.cancel() }
+        .onDisappear {
+            starting?.cancel()
+            recheck?.cancel()
+        }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
             while !Task.isCancelled, login?.pending == true {
