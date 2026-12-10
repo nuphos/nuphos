@@ -169,6 +169,8 @@ final class ThisIPhone {
     private var suspendSent = false
     private(set) var retry = StartRetry()
     private var retryTask: Task<Void, Never>?
+    /// Whether the last start was a `resume`; its retries keep that.
+    private var resuming = false
 
     private init() {
         let center = NotificationCenter.default
@@ -209,10 +211,13 @@ final class ThisIPhone {
         account = (key, token, origin)
         let saved = try? String(contentsOf: Self.root(for: key).appending(path: "device-id"), encoding: .utf8)
         state.deviceId = saved?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
-        if !active, UserDefaults.standard.string(forKey: Self.enabledForKey) == key { enable() }
+        if !active, UserDefaults.standard.string(forKey: Self.enabledForKey) == key { enable(resume: true) }
     }
 
-    func enable() {
+    /// `resume`: the app turns this iPhone back on by itself (at launch, or retrying such a start),
+    /// not its owner. The runtime then first checks that Nuphos still has it: one removed while the
+    /// app was closed is not registered again.
+    func enable(resume: Bool = false) {
         guard let functions = RuntimeLibrary.functions, let account, !active else { return }
         if let initializedFor, initializedFor != account.key {
             state.message = String(localized: "Close and reopen Nuphos to use this iPhone with this account.")
@@ -235,7 +240,8 @@ final class ThisIPhone {
             pump.name = "nuphos-this-iphone-events"
             pump.start()
         }
-        send(["cmd": "start", "api": account.origin, "token": account.token, "label": label, "model": Self.model])
+        resuming = resume
+        send(["cmd": "start", "api": account.origin, "token": account.token, "label": label, "model": Self.model, "resume": resume])
     }
 
     /// The user's Stop: forget the choice, so reopening Nuphos leaves this iPhone offline.
@@ -319,7 +325,7 @@ final class ThisIPhone {
         retryTask = nil
         let enabledFor = UserDefaults.standard.string(forKey: Self.enabledForKey)
         guard StartRetry.wanted(phase: phase, enabledFor: enabledFor, account: account?.key) else { return cancelRetry() }
-        enable()
+        enable(resume: resuming)
     }
 
     private func cancelRetry() {
