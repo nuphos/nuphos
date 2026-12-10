@@ -321,6 +321,7 @@ class BotsParityFixtureDeviceTest {
         mount()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("pin-bubble:chat-design").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("pin-bubble:chat-design").assertIsDisplayed()
+        capture("bots-typing")
     }
 
     @Test fun botsEmptyStateMatchesIosAndSupportsPullToRefresh() {

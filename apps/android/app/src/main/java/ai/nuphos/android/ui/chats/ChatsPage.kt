@@ -243,12 +243,17 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     }
 }
 
-/** An empty, loading, or setup state still dispatches pull-to-refresh on `Theme.canvas`. */
+/** An empty, loading, or setup state still dispatches pull-to-refresh on `Theme.canvas` and scrolls when taller than the viewport. */
 @Composable
 private fun RefreshableChatsState(content: @Composable () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        item {
-            Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { content() }
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val minHeight = maxHeight
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight), contentAlignment = Alignment.Center) {
+                    content()
+                }
+            }
         }
     }
 }

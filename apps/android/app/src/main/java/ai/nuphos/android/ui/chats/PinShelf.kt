@@ -198,6 +198,12 @@ internal fun BotConversationPreview(row: AgentConversation) {
 
 private val PinBubbleTextStyle = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, letterSpacing = 0.sp)
 
+private data class PinBubbleSlot(
+    val index: Int,
+    val before: Float,
+    val after: Float,
+)
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PinShelf(
@@ -206,11 +212,19 @@ internal fun PinShelf(
     enabled: Boolean,
     onOpen: (AgentConversation) -> Unit,
     onUnpin: (AgentConversation) -> Unit,
-    typing: (AgentConversation) -> Boolean = { false },
+    typing: (AgentConversation) -> Boolean,
 ) {
     val tileStatuses = rows.map(status)
     val tileTyping = rows.map(typing)
     val faces = rows.indices.map { i -> shouldShowPinBubble(rows[i], tileStatuses[i], tileTyping[i]) }
+    val bubbleSlots = rows.indices.mapNotNull { i ->
+        if (!faces[i]) null
+        else PinBubbleSlot(
+            index = i,
+            before = pinBubbleReach(faces, i, -1),
+            after = pinBubbleReach(faces, i, 1),
+        )
+    }
     val tilesWidth = (rows.size * PinShelfMetrics.TILE_WIDTH +
         (rows.size - 1).coerceAtLeast(0) * PinShelfMetrics.TILE_SPACING).dp
     val heading = MaterialTheme.colorScheme.onSurface
@@ -288,24 +302,21 @@ internal fun PinShelf(
 
                     // Overlay above every face so a bubble can span over an idle neighbor without stealing taps.
                     val density = LocalDensity.current
-                    val bubbleIndices = rows.indices.filter { faces[it] }
-                    if (bubbleIndices.isNotEmpty()) {
+                    if (bubbleSlots.isNotEmpty()) {
                         Layout(
                             modifier = Modifier
                                 .width(tilesWidth)
                                 .height((PinShelfMetrics.LANE + PinShelfMetrics.OVERLAP).dp),
                             content = {
-                                bubbleIndices.forEach { i ->
-                                    val row = rows[i]
+                                bubbleSlots.forEach { slot ->
+                                    val row = rows[slot.index]
                                     val title = if (row.isChannel) row.displayTitleForChat else row.displayTitle
-                                    val before = pinBubbleReach(faces, i, -1)
-                                    val after = pinBubbleReach(faces, i, 1)
-                                    val slotWidth = (before + PinShelfMetrics.TILE_WIDTH + after).dp
+                                    val slotWidth = (slot.before + PinShelfMetrics.TILE_WIDTH + slot.after).dp
                                     val slotHeight = (PinShelfMetrics.LANE + PinShelfMetrics.OVERLAP).dp
-                                    val center = (before + PinShelfMetrics.TILE_WIDTH / 2f).dp
-                                    val roomy = before + after > PinShelfMetrics.BUBBLE_EDGE * 2f
+                                    val center = (slot.before + PinShelfMetrics.TILE_WIDTH / 2f).dp
+                                    val roomy = slot.before + slot.after > PinShelfMetrics.BUBBLE_EDGE * 2f
                                     PinBubble(
-                                        text = if (tileTyping[i]) null else row.lastPost?.text.orEmpty(),
+                                        text = if (tileTyping[slot.index]) null else row.lastPost?.text.orEmpty(),
                                         title = title,
                                         center = center,
                                         roomy = roomy,
@@ -318,11 +329,9 @@ internal fun PinShelf(
                         ) { measurables, constraints ->
                             val heightPx = with(density) { (PinShelfMetrics.LANE + PinShelfMetrics.OVERLAP).dp.roundToPx() }
                             val placeables = measurables.mapIndexed { idx, measurable ->
-                                val i = bubbleIndices[idx]
-                                val before = pinBubbleReach(faces, i, -1)
-                                val after = pinBubbleReach(faces, i, 1)
-                                val wPx = with(density) { (before + PinShelfMetrics.TILE_WIDTH + after).dp.roundToPx() }
-                                val xPx = with(density) { (i * PinShelfMetrics.PITCH - before).dp.roundToPx() }
+                                val slot = bubbleSlots[idx]
+                                val wPx = with(density) { (slot.before + PinShelfMetrics.TILE_WIDTH + slot.after).dp.roundToPx() }
+                                val xPx = with(density) { (slot.index * PinShelfMetrics.PITCH - slot.before).dp.roundToPx() }
                                 xPx to measurable.measure(Constraints.fixed(wPx, heightPx))
                             }
                             layout(constraints.maxWidth, heightPx) {
@@ -358,7 +367,7 @@ private fun PinBubble(
     val thinkingLabel = stringResource(R.string.chats_is_thinking, title)
     val density = LocalDensity.current
 
-    var bodyRect by remember { mutableStateOf(RectF()) }
+    val bodyRect = remember { RectF() }
 
     Layout(
         modifier = modifier.drawBehind {
@@ -480,7 +489,7 @@ private fun PinBubble(
             .coerceIn(0f, (slotW - bodyPlaceable.width).toFloat().coerceAtLeast(0f))
         val bodyBottom = slotH - with(density) { (PinShelfMetrics.BUBBLE_TAIL_HEIGHT - PinShelfMetrics.BUBBLE_TAIL_TUCK).dp.toPx() }
         val bodyTop = bodyBottom - bodyPlaceable.height
-        bodyRect = RectF(bodyX, bodyTop, bodyX + bodyPlaceable.width, bodyBottom)
+        bodyRect.set(bodyX, bodyTop, bodyX + bodyPlaceable.width, bodyBottom)
         layout(slotW, slotH) {
             bodyPlaceable.placeRelative(bodyX.roundToInt(), bodyTop.roundToInt())
         }
