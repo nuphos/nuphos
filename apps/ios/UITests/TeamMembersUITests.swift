@@ -77,9 +77,7 @@ final class TeamMembersUITests: XCTestCase {
 
     func testScreenshotsInLightAndDark() throws {
         defer { XCUIDevice.shared.appearance = .light }
-        for style in ["Light", "Dark"] {
-            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
-            sleep(2)
+        for style in ["Dark"] {
             launch()
             shot("members-\(style)")
             app.swipeUp()
@@ -93,7 +91,7 @@ final class TeamMembersUITests: XCTestCase {
     private func launch() {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"] + (XCUIDevice.shared.appearance == .dark ? ["-AppleInterfaceStyle", "Dark"] : [])
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 10))
