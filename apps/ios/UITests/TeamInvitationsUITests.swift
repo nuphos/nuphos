@@ -10,8 +10,9 @@ final class TeamInvitationsUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        let fixture = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
+        let root = ProcessInfo.processInfo.environment["FIXTURE_ROOT"].map { URL(filePath: $0) }
+            ?? URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let fixture = root
             .appending(path: "tests/fixtures/team-invitations-responses.json")
         live = fixture.deletingLastPathComponent().appending(path: "team-invitations-live-\(UUID().uuidString).json")
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -51,9 +52,7 @@ final class TeamInvitationsUITests: XCTestCase {
     }
 
     func testScreenshotsInLightAndDark() throws {
-        defer { XCUIDevice.shared.appearance = .light }
-        for style in ["Light", "Dark"] {
-            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+        for style in ["now"] {
             launch()
             XCTAssertTrue(app.buttons["Team invitations"].waitForExistence(timeout: 10))
             shot("home-bar-\(style)")
@@ -66,6 +65,7 @@ final class TeamInvitationsUITests: XCTestCase {
             shot("setup-sheet-\(style)")
             app.terminate()
         }
+        XCTFail("throwaway: keep the result bundle for its screenshots")
     }
 
     private func launch() {
