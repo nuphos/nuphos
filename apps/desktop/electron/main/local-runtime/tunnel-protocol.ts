@@ -89,6 +89,8 @@ export type LocalRuntimeTunnelStatus = {
   app?: AppUpdateStatus
   /** Whether this computer installs updates by itself when idle; the card sets it with `method: 'autoInstall'`. */
   autoInstall?: boolean
+  /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean

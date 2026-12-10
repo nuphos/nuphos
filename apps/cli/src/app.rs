@@ -52,6 +52,7 @@ const PROVIDERS: &[(&str, &str)] = &[
     ("pi", "Pi"),
     ("cursor", "Cursor"),
     ("codebuddy", "CodeBuddy"),
+    ("minimax", "MiniMax Code"),
     ("custom", "Custom ACP"),
 ];
 /// How long a sign-in may take, from starting the agent to the browser.
