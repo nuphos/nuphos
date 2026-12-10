@@ -56,6 +56,7 @@ export const runtimeScenarios: Scenario[] = [
           backendLog(from).some((line) => line.includes('/model-config"')),
         )
       })
+      await page.reload()
       await send(page, 'After the restart E2E_DELIVERY:after')
       await page.getByText('ACK E2E_DELIVERY:after').waitFor()
       if (!agentEvents(stack).includes('loaded')) {

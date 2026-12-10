@@ -18,6 +18,7 @@ export const newTaskGreetingScenario: Scenario = {
       await checkDropFrame(page, 'a new Task')
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await pickInRow(page, LAPTOP, /Claude Code/)
+      await page.getByRole('button', { name: /^Runtime:.*E2E laptop/ }).waitFor()
       const banner = page.getByRole('status').filter({ hasText: `${LAPTOP}’s disk is almost full` })
 
       await banner.waitFor()
