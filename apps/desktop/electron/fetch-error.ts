@@ -104,6 +104,38 @@ export function tagRequest(headers: Record<string, string>): string {
   return requestId
 }
 
+// While the backend is unreachable every polled route fails on every attempt.
+// The log keeps every failure; analytics gets one event per route and reason
+// per window, carrying how many identical failures it stands in for.
+const REPORT_WINDOW_MS = 60_000
+const MAX_REPORT_KEYS = 200
+const lastReport = new Map<string, { sentAt: number; suppressed: number }>()
+
+/** The suppressed count to report for this failure, or undefined to skip the event. */
+function claimReport(key: string): number | undefined {
+  const now = Date.now()
+  const entry = lastReport.get(key)
+
+  if (entry && now - entry.sentAt < REPORT_WINDOW_MS) {
+    entry.suppressed += 1
+
+    return undefined
+  }
+  if (lastReport.size >= MAX_REPORT_KEYS) {
+    for (const [k, v] of lastReport) if (now - v.sentAt >= REPORT_WINDOW_MS) lastReport.delete(k)
+  }
+  if (lastReport.size >= MAX_REPORT_KEYS) {
+    const oldest = lastReport.keys().next().value
+
+    if (oldest !== undefined) lastReport.delete(oldest)
+  }
+  const suppressed = entry?.suppressed ?? 0
+
+  lastReport.set(key, { sentAt: now, suppressed: 0 })
+
+  return suppressed
+}
+
 /**
  * A backend request that never got a response. The full cause goes to the log
  * under the request id; the error, which is all IPC keeps, carries only the
@@ -113,15 +145,20 @@ export function backendFailure(error: unknown, route: string, requestId: string)
   if (error instanceof Error && error.name === 'AbortError') return error
   if (error instanceof AccountChangedError) return error
   const detail = describeFetchError(error)
+  const why = reason((error as ErrorLike | undefined)?.cause) ?? reason(error) ?? 'unknown error'
 
   console.warn(`[backend] ${route} failed request_id=${requestId}: ${detail}`)
-  captureMain('backend_request_failed', {
-    request_id: requestId,
-    route,
-    error: detail,
-    $process_person_profile: false,
-  })
-  const why = reason((error as ErrorLike | undefined)?.cause) ?? reason(error) ?? 'unknown error'
+  const suppressed = claimReport(`${route} ${why}`)
+
+  if (suppressed !== undefined) {
+    captureMain('backend_request_failed', {
+      request_id: requestId,
+      route,
+      error: detail,
+      suppressed_count: suppressed,
+      $process_person_profile: false,
+    })
+  }
 
   return new Error(`Nuphos backend request failed: ${why} (trace ${requestId.slice(0, 8)}…)`, {
     cause: error,

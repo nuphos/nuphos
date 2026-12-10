@@ -1,1 +1,1 @@
-Fix: typing @ in a group chat now offers that chat's own Bots first, and a group chat's own agents appear without placeholder rows. Pinned Bot faces no longer use the attention red.
+Fix: a question's title now shows in full instead of being cut to one line, the Bot details page matches Desktop, and adjacent pinned Bot bubbles stay above their own faces.

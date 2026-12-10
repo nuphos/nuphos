@@ -200,6 +200,20 @@ class FakeRedis {
       return this.live(key) ? Promise.resolve(0) : this.srem(keys[1]!, argv[0]!)
     }
 
+    // The run release: owner (if still ours), cancel key and guard, in one script.
+    if (script.includes("redis.call('DEL', KEYS[2])")) {
+      if (this.live(key)?.value === argv[0]) this.store.delete(key)
+      this.store.delete(keys[1]!)
+      const guard = this.live(keys[2]!)
+
+      if (guard?.type !== 'hash' || guard.value.get('streamId') !== argv[1])
+        return Promise.resolve(0)
+      this.store.delete(keys[2]!)
+      void this.srem(keys[3]!, argv[2]!)
+
+      return Promise.resolve(1)
+    }
+
     if (script.includes('HSETNX')) {
       const e = this.live(key)
       const ttl = e?.expireAt == null ? -1 : e.expireAt - this.now
@@ -593,13 +607,13 @@ describe('agent run release signalling', () => {
   test('a failed Redis release does not signal the queue and schedules a retry', async () => {
     const released = spyOn(sessionReleasedModule, 'sessionReleased').mockImplementation(() => {})
     const retried = spyOn(sessionReleasedModule, 'retryQueuedTurn').mockImplementation(() => {})
-    const get = redis.get.bind(redis)
+    const evalScript = redis.eval.bind(redis)
 
     spies.push(released, retried)
-    redis.get = (key: string) => {
-      if (key === OWNER_KEY) return Promise.reject(new Error('redis unavailable'))
+    redis.eval = (script: string, numKeys: number, ...args: string[]) => {
+      if (args[0] === OWNER_KEY) return Promise.reject(new Error('redis unavailable'))
 
-      return get(key)
+      return evalScript(script, numKeys, ...args)
     }
 
     try {
@@ -613,7 +627,7 @@ describe('agent run release signalling', () => {
       expect(retried).toHaveBeenCalledTimes(1)
       expect(retried).toHaveBeenCalledWith(USER, SESSION)
     } finally {
-      redis.get = get
+      redis.eval = evalScript
     }
   })
 

@@ -176,16 +176,6 @@
     <string name="chat_work_duration">ทำงาน %1$s</string>
     <string name="chat_work">ทำงานเสร็จแล้ว</string>
     <string name="tool_card_open">เปิด</string>
-    <string name="settings_changed">เปลี่ยนการตั้งค่าแล้ว</string>
-    <string name="settings_changed_name">ชื่อ</string>
-    <string name="settings_changed_avatar">อวตาร</string>
-    <string name="settings_changed_instructions">คำสั่ง</string>
-    <string name="settings_changed_show">แสดงการเปลี่ยนแปลง</string>
-    <string name="settings_changed_hide">ซ่อนการเปลี่ยนแปลง</string>
-    <string name="settings_changed_added">เพิ่ม</string>
-    <string name="settings_changed_removed">ลบ</string>
-    <string name="settings_changed_custom">กำหนดเอง</string>
-    <string name="settings_changed_empty">ว่าง</string>
     <string name="tool_card_document">เอกสาร</string>
     <string name="tool_card_code">โค้ด</string>
     <string name="chat_share_access_invited">เฉพาะผู้ที่ได้รับเชิญ</string>

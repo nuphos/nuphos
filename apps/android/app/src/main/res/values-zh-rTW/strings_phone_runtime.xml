@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">本機執行環境</string>
+    <string name="phone_runtime_notification_title">Nuphos 正在這支手機上執行</string>
+    <string name="phone_runtime_notification_text">Nuphos 在背景時，代理仍可繼續工作。</string>
+</resources>

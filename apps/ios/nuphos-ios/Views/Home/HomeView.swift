@@ -558,11 +558,10 @@ struct HomeView: View {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
                 withCoverHeader(homeList(.chats))
             }
-            .badge(store?.pageCounts[.chats] ?? 0)
             Tab("Tasks", image: "home-tab-tasks", value: HomePage.agent) {
                 withCoverHeader(homeList(.agent))
             }
-            .badge(store?.pageCounts[.agent] ?? 0)
+            .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
                 withCoverHeader(InboxPage(inbox: inbox, wide: sizeClass == .regular))
             }

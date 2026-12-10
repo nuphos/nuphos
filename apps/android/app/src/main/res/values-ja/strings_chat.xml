@@ -176,16 +176,6 @@
     <string name="chat_work_duration">%1$s処理しました</string>
     <string name="chat_work">処理完了</string>
     <string name="tool_card_open">開く</string>
-    <string name="settings_changed">設定を変更しました</string>
-    <string name="settings_changed_name">名前</string>
-    <string name="settings_changed_avatar">アバター</string>
-    <string name="settings_changed_instructions">指示</string>
-    <string name="settings_changed_show">変更を表示</string>
-    <string name="settings_changed_hide">変更を隠す</string>
-    <string name="settings_changed_added">追加</string>
-    <string name="settings_changed_removed">削除</string>
-    <string name="settings_changed_custom">カスタム</string>
-    <string name="settings_changed_empty">空</string>
     <string name="tool_card_document">ドキュメント</string>
     <string name="tool_card_code">コード</string>
     <string name="chat_share_access_invited">招待されたユーザーのみ</string>
