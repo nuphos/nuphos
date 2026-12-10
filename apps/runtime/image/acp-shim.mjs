@@ -98,6 +98,9 @@ export const PROVIDERS = {
     instruct: null,
     // Keep separate Nuphos turns separate: native ACP treats overlapping prompts as steering.
     serialPrompts: true,
+    // Forward OpenAB `_session/steering` as an overlapping `session/prompt`, swallowing the
+    // superseded prompt response as injection acknowledgement and handing the turn id forward.
+    promptSteering: true,
   },
   opencode: {
     name: 'OpenCode',
@@ -332,6 +335,17 @@ export function processTree(
   return tree
 }
 
+function mergeUsage(first, second) {
+  if (!first) return second
+  if (!second) return first
+  const merged = { ...first }
+  for (const [key, value] of Object.entries(second)) {
+    merged[key] =
+      typeof value === 'number' && typeof merged[key] === 'number' ? merged[key] + value : value
+  }
+  return merged
+}
+
 export function instructionsBlock(text) {
   return { type: 'text', text: `<nuphos-instructions>\n${text}\n</nuphos-instructions>` }
 }
@@ -376,6 +390,10 @@ export function runShim({
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
+  // Native prompt-based steering (`spec.promptSteering`): superseded agent prompt ids
+  // awaiting handoff ack, and live steered agent ids mapped back to OpenAB's prompt id.
+  const steered = new Map()
+  const promptAliases = new Map()
   const autonomous = new Set()
   // Sessions being loaded or resumed: the history the agent replays is not a turn.
   const opening = new Set()
@@ -500,8 +518,21 @@ export function runShim({
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
-      for (const id of prompts.keys())
-        write({ jsonrpc: '2.0', id, error: { code: -32603, message: `Internal error: ${reason}` } })
+      for (const id of prompts.keys()) {
+        const replyId = promptAliases.get(id)?.clientId ?? id
+        write({
+          jsonrpc: '2.0',
+          id: replyId,
+          error: { code: -32603, message: `Internal error: ${reason}` },
+        })
+      }
+      for (const { steerId } of steered.values())
+        if (steerId !== undefined)
+          write({
+            jsonrpc: '2.0',
+            id: steerId,
+            error: { code: -32603, message: `Internal error: ${reason}` },
+          })
       output.write('', () => onExit(1))
     })
     createInterface({ input: child.stdout }).on('line', (line) => {
@@ -542,6 +573,10 @@ export function runShim({
     write(message)
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
+  const liveAliasFor = (clientId) => {
+    for (const alias of promptAliases.values()) if (alias.clientId === clientId) return alias
+    return undefined
+  }
   const fromAgent = (message) => {
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
@@ -557,9 +592,44 @@ export function runShim({
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
+    if (message.method === undefined && steered.has(message.id)) {
+      const handoff = steered.get(message.id)
+      steered.delete(message.id)
+      if (message.result?.usage) {
+        const live = liveAliasFor(handoff.clientId)
+        if (live) live.usage = mergeUsage(live.usage, message.result.usage)
+      }
+      if (handoff.steerId !== undefined)
+        write({ jsonrpc: '2.0', id: handoff.steerId, result: { outcome: 'injected' } })
+      return
+    }
+    if (message.method === undefined && message.error && prompts.has(message.id)) {
+      const pendingSteer = [...steered.entries()].find(
+        ([, h]) => h.nextAgentId === message.id && h.steerId !== undefined,
+      )
+      if (pendingSteer) {
+        const [prevAgentId, handoff] = pendingSteer
+        steered.delete(prevAgentId)
+        prompts.delete(message.id)
+        prompts.set(prevAgentId, handoff.sessionId)
+        const alias = promptAliases.get(message.id)
+        promptAliases.delete(message.id)
+        if (alias && prevAgentId !== alias.clientId) promptAliases.set(prevAgentId, alias)
+        return write({ jsonrpc: '2.0', id: handoff.steerId, error: message.error })
+      }
+    }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
       prompts.delete(message.id)
+      const alias = promptAliases.get(message.id)
+      promptAliases.delete(message.id)
+      const replyId = alias?.clientId ?? message.id
+      for (const handoff of steered.values()) {
+        if (handoff.clientId === replyId && handoff.steerId !== undefined) {
+          write({ jsonrpc: '2.0', id: handoff.steerId, result: { outcome: 'injected' } })
+          handoff.steerId = undefined
+        }
+      }
       // Cancelled by this process for its provider's refusal, or a refusal the agent ended as
       // if it had replied.
       const failure =
@@ -573,18 +643,31 @@ export function runShim({
         // atomically when the prompt request resolves.
         if (!prompting(promptSession)) write(sessionState(promptSession, 'idle'))
       }
+      const reply =
+        alias?.usage && message.result
+          ? {
+              ...message,
+              id: replyId,
+              result: {
+                ...message.result,
+                usage: mergeUsage(alias.usage, message.result.usage),
+              },
+            }
+          : alias
+            ? { ...message, id: replyId }
+            : message
       // A failed turn answers as Claude Code's does, so every client shows why it failed.
       forward(
         failure
           ? {
               jsonrpc: '2.0',
-              id: message.id,
+              id: replyId,
               error: {
                 code: -32603,
                 message: `Internal error: The model provider refused the request: ${failure}`,
               },
             }
-          : message,
+          : reply,
       )
       if (next) sendPrompt(next)
       const later = held.get(promptSession)
@@ -812,12 +895,57 @@ export function runShim({
             },
           }
         })
+      if (spec.promptSteering) {
+        const previous = transforms.get(message.id)
+        transforms.set(message.id, async (reply) => {
+          const resolved = previous ? await previous(reply) : reply
+          if (resolved.error || !resolved.result) return resolved
+          return {
+            ...resolved,
+            result: {
+              ...resolved.result,
+              _meta: { ...resolved.result._meta, steering: { supported: true } },
+            },
+          }
+        })
+      }
     }
     if (spec.loadAsResume && message.method === 'session/load')
       message = { ...message, method: 'session/resume' }
     if (['session/new', 'session/load', 'session/resume'].includes(message.method))
       return openSession(message)
     const sessionId = message.params?.sessionId
+    if (spec.promptSteering && message.method === '_session/steering') {
+      const prompt = message.params?.prompt
+      if (typeof sessionId !== 'string' || !Array.isArray(prompt) || prompt.length === 0)
+        return write({
+          jsonrpc: '2.0',
+          id: message.id,
+          error: { code: -32602, message: 'Steering requires a session and a non-empty prompt' },
+        })
+      const activeAgentId = [...prompts.entries()].find(([, sid]) => sid === sessionId)?.[0]
+      if (activeAgentId === undefined)
+        return write({
+          jsonrpc: '2.0',
+          id: message.id,
+          result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
+        })
+      const alias = promptAliases.get(activeAgentId)
+      const clientId = alias?.clientId ?? activeAgentId
+      const nextAgentId = `nuphos-shim-${String(++nextId)}`
+      prompts.delete(activeAgentId)
+      prompts.set(nextAgentId, sessionId)
+      promptAliases.delete(activeAgentId)
+      promptAliases.set(nextAgentId, { clientId, usage: alias?.usage })
+      steered.set(activeAgentId, { steerId: message.id, clientId, sessionId, nextAgentId })
+      heard.set(sessionId, Date.now())
+      return send({
+        jsonrpc: '2.0',
+        id: nextAgentId,
+        method: 'session/prompt',
+        params: { sessionId, prompt },
+      })
+    }
     if (message.method === 'session/cancel') {
       // A stop also ends the prompts waiting behind the one it cancels.
       for (const waiting of queued.get(sessionId) ?? [])
