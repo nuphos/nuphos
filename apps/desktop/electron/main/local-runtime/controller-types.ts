@@ -17,6 +17,8 @@ import type { ComputerVault } from './vault-token.ts'
 export type LocalAgentState = {
   /** This build ships the agent for this platform. */
   available: boolean
+  /** This computer lists it; one that is not is only read, for its own sign-in. */
+  adopted: boolean
   /** Its owner can use it from Nuphos right now. */
   online: boolean
   /** Why it cannot come online on its own; absent while it is on its way. */
@@ -209,6 +211,16 @@ export function prepareHomeFor(
     env,
   )
 }
+
+/** Deps that prepare an agent's home for the signed-in user, if any. */
+export const withAgentHome = (deps: LocalRuntimeControllerDeps, userId: () => string | null) => ({
+  ...deps,
+  agentHome: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
+    const id = userId()
+
+    return id ? prepareHomeFor(deps, provider, id, env) : undefined
+  },
+})
 
 export function scheduleAgentRestart(
   agent: Agent,

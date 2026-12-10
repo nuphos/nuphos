@@ -4,7 +4,7 @@ import { mock, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { AgentDevice } from '../../api'
+import type { AgentDevice, LocalRuntimeState } from '../../api'
 import type { RuntimeInstance } from '../../types/runtime'
 import type { ReactNode } from 'react'
 
@@ -15,6 +15,10 @@ mock.module('../../components/ui/menu', () => ({
   MenuItem: ({ children, disabled }: { children: ReactNode; disabled?: boolean }) =>
     createElement('li', { 'aria-disabled': disabled ? 'true' : undefined }, children),
 }))
+
+let local: LocalRuntimeState | null = null
+
+mock.module('../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => local }))
 
 const { NewAgentMenu } = await import('./BoxParts')
 
@@ -38,7 +42,8 @@ function items(agents: RuntimeInstance[], here = false) {
       text: row!
         .split(/[<>]/)
         .filter((_, index) => index % 2 === 0)
-        .join(''),
+        .join('')
+        .replaceAll('&#x27;', "'"),
       disabled: Boolean(disabled),
     }),
   )
@@ -77,4 +82,20 @@ test('a signed-out Antigravity is offered to sign in', () => {
 test('the custom ACP item is offered on this computer only', () => {
   assert.ok(items([], true).some((row) => row.text === 'Custom ACP'))
   assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
+})
+
+test("this computer's signed-in CLI that no agent uses is offered with its own sign-in (#6501)", () => {
+  const cli = { installed: true, loggedIn: true }
+
+  local = {
+    agents: { 'claude-code': { adopted: false, cli }, codex: { adopted: true, cli } },
+  } as unknown as LocalRuntimeState
+  const offered = (here: boolean) =>
+    items([agent('codex', true)], here)
+      .map((row) => row.text)
+      .filter((text) => text.includes("this computer's sign-in"))
+
+  assert.deepEqual(offered(true), ["Claude Code with this computer's sign-in"])
+  assert.deepEqual(offered(false), [], 'another computer offers no sign-in of this one')
+  local = null
 })
