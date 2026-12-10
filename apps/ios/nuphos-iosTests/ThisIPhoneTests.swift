@@ -35,18 +35,27 @@ enum ThisIPhoneTests {
 
     /// The tour's third exit signs in this iPhone's Codex, not another computer's or another runtime.
     private static func findsItsCodexForTheTour() {
-        func local(_ id: String, _ provider: RuntimeInstance.Provider, device: String) -> RuntimeInstance {
-            RuntimeInstance(id: id, provider: provider, label: provider.rawValue, status: .active, kind: "local",
+        func local(_ id: String, _ provider: RuntimeInstance.Provider, device: String,
+                   status: RuntimeInstance.Status = .active) -> RuntimeInstance {
+            RuntimeInstance(id: id, provider: provider, label: provider.rawValue, status: status, kind: "local",
                             local: .init(ownerUserId: "u1", deviceId: device, deviceLabel: device, signedIn: false))
         }
         let runtimes = [
             RuntimeInstance(id: "box", provider: .opencode, label: "OpenCode", status: .active, kind: "managed", local: nil),
             local("mac", .codex, device: "mac"),
             local("phone-claude", .claudeCode, device: "phone"),
+            local("phone-stale", .codex, device: "phone", status: .disabled),
             local("phone", .codex, device: "phone"),
         ]
         #expect(ThisIPhoneClaim.runtime(in: runtimes, deviceId: "phone")?.id == "phone")
         #expect(ThisIPhoneClaim.runtime(in: runtimes, deviceId: "other") == nil)
+        #expect(ThisIPhoneClaim.runtime(in: [local("phone-stale", .codex, device: "phone", status: .disabled)],
+                                         deviceId: "phone") == nil)
+        // The sheet's completion, not a separate local event, decides that sign-in finished.
+        let phone = runtimes[4]
+        #expect(ThisIPhoneClaim.signedIn(phone, selected: "phone"))
+        #expect(!ThisIPhoneClaim.signedIn(phone, selected: nil))
+        #expect(!ThisIPhoneClaim.signedIn(phone, selected: "box"))
     }
 
     private static func runsOnceRegistered() {

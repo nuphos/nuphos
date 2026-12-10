@@ -1243,6 +1243,10 @@ private struct ClaimFlow: View {
     @State private var phoneStarting = false
     @State private var phoneError: String?
     @State private var phoneSignIn: PhoneSignIn?
+    /// The sign-in the sheet showed, read once it closes.
+    @State private var phoneShown: PhoneSignIn?
+    /// This flow turned this iPhone on, so backing out turns it off again.
+    @State private var phoneTurnedOn = false
     @State private var phoneTask: Task<Void, Never>?
     @FocusState private var typing: Bool
 
@@ -1421,6 +1425,7 @@ private struct ClaimFlow: View {
     /// Skip never creates a workspace or a Bot.
     private func leave() {
         provisionTask?.cancel()
+        phoneBackOut()
         skip()
     }
 
@@ -1583,6 +1588,7 @@ private struct ClaimFlow: View {
     private func claim() {
         guard !claimed else { return }
         claimed = true
+        phoneBackOut()
         face = ""
         displayedSticker = ""
         name = ""
@@ -1755,18 +1761,30 @@ private struct ClaimFlow: View {
             do {
                 let team = try await resolveTeam(token: token)
                 try Task.checkCancellation()
+                if !ThisIPhone.shared.active { phoneTurnedOn = true }
                 ThisIPhone.shared.enable()
                 let runtime = try await waitForThisIPhone(token: token, teamId: team.id)
-                if runtime.local?.signedIn == true { onFinish(); return }
                 let store = AgentStore(token: token, loadsHistory: false)
                 await store.loadTeams()
                 try Task.checkCancellation()
-                phoneSignIn = PhoneSignIn(team: team, runtime: runtime, store: store)
+                // The runtime is remembered per workspace: this tour's, not the last one used.
+                if store.selectedTeam != team { store.select(team: team) }
+                if runtime.local?.signedIn == true {
+                    // Signed in already: Home opens on this iPhone's Codex, as the sheet would leave it.
+                    store.selectRuntime(runtime)
+                    phoneTurnedOn = false
+                    onFinish()
+                    return
+                }
+                let signIn = PhoneSignIn(team: team, runtime: runtime, store: store)
+                phoneShown = signIn
+                phoneSignIn = signIn
             } catch is CancellationError {
-                return
+                phoneBackOut()
             } catch let url as URLError where url.code == .cancelled {
-                return
+                phoneBackOut()
             } catch {
+                phoneBackOut()
                 guard !Task.isCancelled else { return }
                 phoneError = error.localizedDescription
             }
@@ -1794,10 +1812,29 @@ private struct ClaimFlow: View {
     }
     #endif
 
-    /// The sheet closed: signed in goes on into the app; otherwise all three exits are there again.
+    /// The sheet closed. It selects this iPhone's Codex only once signed in, so that one signal
+    /// decides: signed in goes on into the app; otherwise this iPhone turns off again and all
+    /// three exits are there.
     private func phoneSignInEnded() {
         #if !NUPHOS_SHARE_EXTENSION
-        if ThisIPhone.shared.state.codexSignedIn == true { onFinish() }
+        guard let shown = phoneShown else { return }
+        phoneShown = nil
+        if ThisIPhoneClaim.signedIn(shown.runtime, selected: shown.store.selectedRuntimeId) {
+            phoneTurnedOn = false
+            onFinish()
+        } else {
+            phoneBackOut()
+        }
+        #endif
+    }
+
+    /// Turns this iPhone off again when this flow turned it on and the user did not finish with it,
+    /// so it neither keeps running nor starts again at the next launch.
+    private func phoneBackOut() {
+        #if !NUPHOS_SHARE_EXTENSION
+        guard phoneTurnedOn else { return }
+        phoneTurnedOn = false
+        ThisIPhone.shared.stop()
         #endif
     }
 }
@@ -1819,8 +1856,14 @@ private struct PhoneFailure: LocalizedError {
 
 /// Which listed runtime is this iPhone's Codex.
 enum ThisIPhoneClaim {
+    /// Only an active listing: a stale, disabled one for the same device is not this run's runtime.
     static func runtime(in runtimes: [RuntimeInstance], deviceId: String) -> RuntimeInstance? {
-        runtimes.first { $0.local?.deviceId == deviceId && $0.provider == .codex }
+        runtimes.first { $0.local?.deviceId == deviceId && $0.provider == .codex && $0.status == .active }
+    }
+
+    /// The sign-in sheet selects the runtime when it completes, and only then.
+    static func signedIn(_ runtime: RuntimeInstance, selected: String?) -> Bool {
+        selected == runtime.id
     }
 }
 
