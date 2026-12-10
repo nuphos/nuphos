@@ -6,10 +6,13 @@ import { test } from 'node:test'
 
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
+import { withCustomAgentStatus } from './custom-agent.ts'
+import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { KeyStore } from './custom-provider.ts'
 
 // A computer whose own agents are signed in: Claude in its own home, Codex through the
 // link to the computer user's ~/.codex/auth.json. OpenCode is installed and, as OpenCode
@@ -40,7 +43,7 @@ function box(
     bundle: () => ({
       root: '/mock',
       openab: '/mock/openab',
-      adapters: { codex: adapter, 'claude-code': adapter, opencode: adapter },
+      adapters: { codex: adapter, 'claude-code': adapter, opencode: adapter, custom: adapter },
     }),
     dataDir: () => root,
     nodeExecPath: '/mock/node',
@@ -430,4 +433,27 @@ test('a reset fails while a key from the computer keeps the agent signed in', as
   )
   // Its own login goes all the same.
   assert.equal(existsSync(claudeLogin), false)
+})
+
+test('a saved custom ACP is listed, and removing it removes its runtime', async (t) => {
+  const { start, listed, reported, root } = box(t, false, (deps) => ({
+    ...deps,
+    probeCli: withCustomAgentStatus(deps.probeCli),
+  }))
+  const controller = await start()
+  const { setAgent } = localProviders(
+    () => root,
+    {} as KeyStore,
+    () => controller,
+  )
+
+  await setAgent({ command: process.execPath })
+  assert.equal(listed(controller).includes('custom'), true, 'a saved custom ACP is not listed')
+  assert.equal(reported(controller).includes('custom'), true)
+  await setAgent(null)
+  assert.equal(listed(controller).includes('custom'), false)
+  assert.equal(reported(controller).includes('custom'), false)
+  // A program this computer cannot run is named, and not saved.
+  await assert.rejects(setAgent({ command: path.join(root, 'missing') }), /can’t run .*missing/u)
+  assert.equal(listed(controller).includes('custom'), false)
 })
