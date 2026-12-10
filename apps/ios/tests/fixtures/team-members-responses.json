@@ -1,0 +1,36 @@
+{
+  "GET /teams": { "status": 200, "body": { "teams": [ { "id": "64b5f1c2e4b0a1d2c3e4f5a6", "name": "Zeabur", "isOwner": false, "role": "ADMINISTRATOR" } ] } },
+  "GET /teams/discoverable": { "status": 200, "body": { "teams": [] } },
+  "GET /invitations": { "status": 200, "body": { "invitations": [] } },
+  "POST /push/devices": { "status": 200, "body": { "ok": true } },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes": { "status": 200, "body": { "runtimes": [] } },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/favorites": { "status": 200, "body": { "favorites": [] } },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/members": {
+    "status": 200,
+    "body": {
+      "members": [
+        { "id": "507f1f77bcf86cd799439011", "name": "Bruce Wayne", "email": "bruce@wayne.example", "username": "bruce", "role": "ADMINISTRATOR" },
+        { "id": "m2", "name": "Selina Kyle", "email": "selina@kyle.example", "username": "selina", "role": "EDITOR" },
+        { "id": "m3", "name": "Dick Grayson", "email": "dick@grayson.example", "username": "dick", "role": "VIEWER" }
+      ]
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/invitations": {
+    "status": 200,
+    "body": {
+      "invitations": [
+        { "id": "v1", "inviteeEmail": "alfred@pennyworth.example", "role": "EDITOR" },
+        { "id": "v2", "inviteeEmail": "lucius@fox.example", "role": "VIEWER" },
+        { "id": "v3", "inviteeEmail": "old@accepted.example", "role": "VIEWER", "acceptedAt": "2026-12-01T09:00:00.000Z" }
+      ]
+    }
+  },
+  "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/invitations": { "status": 200, "body": { "invitation": { "id": "v4" }, "emailSent": true } },
+  "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/invitations/v1/resend": { "status": 200, "body": { "invitation": { "id": "v1" } } },
+  "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/invitations/v2/resend": { "status": 429, "body": { "error": { "code": "resend_too_soon", "message": "Wait before resending" } } },
+  "DELETE /teams/64b5f1c2e4b0a1d2c3e4f5a6/invitations/v1": { "status": 200, "body": { "invitation": { "id": "v1" } } },
+  "PATCH /teams/64b5f1c2e4b0a1d2c3e4f5a6/members/m2": { "status": 200, "body": { "member": { "id": "m2" } } },
+  "PATCH /teams/64b5f1c2e4b0a1d2c3e4f5a6/members/m3": { "status": 409, "body": { "error": { "code": "cannot_change_owner_role", "message": "Owner" } } },
+  "DELETE /teams/64b5f1c2e4b0a1d2c3e4f5a6/members/m2": { "status": 204, "body": {} },
+  "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/leave": { "status": 204, "body": {} }
+}
