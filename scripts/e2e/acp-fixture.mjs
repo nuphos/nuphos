@@ -88,7 +88,6 @@ async function delegate(sessionId, fast) {
   // A speed the agent does not offer is refused, and the refusal names the ones it does.
   if (fast) log({ sessionId, event: 'refused', detail: detail(await start(CHILD, 'warp')) })
 }
-
 const permission = (...args) => askPermission({ send, log }, ...args)
 
 // Sessions whose answer the first agent refuses as out of usage (#3055).
