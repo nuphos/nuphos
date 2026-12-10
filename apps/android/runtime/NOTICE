@@ -6,9 +6,9 @@ root.
 
 When built with -PnuphosRuntimeExecutables=true, the Android app packages the third-party programs
 below. None of them is committed to this repository: scripts/build-all.sh builds them from the
-pinned upstream sources, and the app build checks each file against the sha256 in executables.json. They stay under their own licences,
-and distributing an app that contains them means meeting those terms too. build-all.sh collects each
-component's licence text under licenses/ in its output.
+pinned upstream sources, and the app build checks each file against the sha256 in executables.json.
+They stay under their own licences, and distributing an app that contains them means meeting those
+terms too. build-all.sh collects each component's licence text under licenses/ in its output.
 
 Built from source (upstream.env pins every source tarball by sha256; the pinned tarball is the
 corresponding source for the GPL components, which are built without source changes except for
@@ -43,8 +43,14 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
   libcurl. Apache-2.0 is generally considered incompatible with GPL-2.0-only, and Git carries no
   OpenSSL exception. Until this is resolved (for example by building git's libcurl with a
   GPL-2.0-compatible TLS backend), do not distribute an app that contains libgitremotehttp.so.
-  The licence texts collected under licenses/ are also not yet packaged into the APK. ripgrep and openab also statically link Rust crates from crates.io under their
-  own licences (each crate's licence is declared in the pinned Cargo.lock).
+  ripgrep and openab also statically link Rust crates from crates.io under their own licences
+  (each crate's licence is declared in the pinned Cargo.lock).
+
+The licence texts collected under licenses/ go into the phone bundle (phone/bundle.mjs) as
+tools/licenses/, which the app packages as assets/phone/bundle.zip, with tools/NOTICE (this file)
+and tools/SOURCES.txt. The bundle also carries the Codex adapter's npm packages (codex-acp, the
+@openai/codex launcher and their dependencies, under MIT, Apache-2.0 and BSD-3-Clause); their
+licences and versions are in tools/licenses/npm/.
 
 Taken unmodified from the Android NDK r30 (https://developer.android.com/ndk):
 

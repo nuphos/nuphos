@@ -2,12 +2,15 @@ name: Android runtime executables
 
 # Rebuilds the executables the Android app packages for the phone runtime (apps/android/runtime)
 # from the pinned sources and checks every file against the sha256 in executables.json, so the pins
-# stay reproducible. The results stay inside CI (cache and a short-lived artifact); nothing is
+# stay reproducible. It also assembles the runtime's bundle.zip (runtime/phone/bundle.mjs). The results stay inside CI (cache and a short-lived artifact); nothing is
 # published. Weekly, it also reports pins that upstream has moved past.
 
 on:
   pull_request:
     paths:
+      - apps/desktop/local-runtime/**
+      - apps/desktop/electron/main/local-runtime/**
+      - apps/runtime/image/**
       - apps/android/runtime/**
       - apps/android/scripts/fetch_runtime_executables.py
       - apps/runtime/openab/**
@@ -15,6 +18,9 @@ on:
   push:
     branches: [main]
     paths:
+      - apps/desktop/local-runtime/**
+      - apps/desktop/electron/main/local-runtime/**
+      - apps/runtime/image/**
       - apps/android/runtime/**
       - apps/android/scripts/fetch_runtime_executables.py
       - apps/runtime/openab/**
@@ -153,6 +159,42 @@ jobs:
           python3 -I scripts/fetch_runtime_executables.py --local-dir "$RUNNER_TEMP/local" \
             --cache "$RUNNER_TEMP/cache" --out "$RUNNER_TEMP/apk-libs"
           python3 scripts/test_fetch_runtime_executables.py
+
+  # bundle.zip: phone.cjs, the Codex part of the desktop Local runtime for linux-arm64 with the phone's
+  # patches, and the licences. Kept as a short-lived artifact for device builds; nothing is published.
+  bundle:
+    needs: [build, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.23.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: android-runtime-*
+          path: ${{ runner.temp }}/runtime
+      - name: Assemble bundle.zip
+        working-directory: apps/android/runtime/phone
+        run: |
+          bun install --frozen-lockfile
+          node --test --experimental-strip-types test/*.test.ts
+          node bundle.mjs --out "$RUNNER_TEMP/bundle/bundle.zip" --executables-out "$RUNNER_TEMP/runtime"
+          test -s "$RUNNER_TEMP/bundle/bundle.zip"
+          # The phone runs only Codex: no other adapter may reach the zip.
+          python3 -I -c 'import sys, zipfile; n = zipfile.ZipFile(sys.argv[1]).namelist(); a = sorted({p.split("/")[2] for p in n if p.startswith("rt/adapters/")}); print("adapters:", a); sys.exit(a != ["codex"])' "$RUNNER_TEMP/bundle/bundle.zip"
+          sha256sum "$RUNNER_TEMP/bundle/bundle.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: android-phone-bundle
+          path: ${{ runner.temp }}/bundle/bundle.zip
+          retention-days: 7
 
   upstream:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

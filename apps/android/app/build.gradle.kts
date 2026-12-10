@@ -122,6 +122,23 @@ abstract class FetchRuntimeExecutables @Inject constructor(private val exec: Exe
     }
 }
 
+/**
+ * The phone runtime's JavaScript (#6349), as `phone/bundle.zip` in the assets: runtime/phone/bundle.mjs
+ * builds it, and NUPHOS_PHONE_BUNDLE points at the result. Only with -PnuphosRuntimeExecutables=true.
+ */
+abstract class StagePhoneBundle : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val bundle: RegularFileProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun stage() {
+        val target = outputDir.get().dir("phone").asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        bundle.get().asFile.copyTo(target.resolve("bundle.zip"))
+    }
+}
+
 if (runtimeExecutables) {
     androidComponents.onVariants { variant ->
         val fetch = tasks.register<FetchRuntimeExecutables>("fetch${variant.name.replaceFirstChar(Char::uppercase)}RuntimeExecutables") {
@@ -130,6 +147,11 @@ if (runtimeExecutables) {
             localDir.set(providers.environmentVariable("NUPHOS_RUNTIME_LOCAL_DIR").orElse(""))
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(fetch, FetchRuntimeExecutables::outputDir)
+        val phoneBundle = tasks.register<StagePhoneBundle>("stage${variant.name.replaceFirstChar(Char::uppercase)}PhoneBundle") {
+            bundle.fileProvider(providers.environmentVariable("NUPHOS_PHONE_BUNDLE").map { File(it) }
+                .orElse(providers.provider { error("Set NUPHOS_PHONE_BUNDLE to the zip runtime/phone/bundle.mjs builds") }))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(phoneBundle, StagePhoneBundle::outputDir)
     }
 }
 
