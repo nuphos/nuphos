@@ -121,6 +121,14 @@ class TeamMembersStoreTest {
         assertTrue(api.writes.isEmpty()); assertEquals(0, left)
     }
 
+    @Test fun closingThePageDuringALeaveStillCallsBack() = runTest {
+        val api = Fake(listOf(me)); api.wait = CompletableDeferred(); var left = 0
+        val s = store(this, api, onLeft = { left++ })
+        s.leave(); runCurrent()
+        s.close(); api.wait!!.complete(Unit); advanceUntilIdle()
+        assertEquals(listOf("leave"), api.writes); assertEquals(1, left)
+    }
+
     @Test fun aRefusedLeaveDoesNotCallBack() = runTest {
         val api = Fake(listOf(me)); api.error = refusal("cannot_leave_as_last_admin", 409); var left = 0
         val s = store(this, api, onLeft = { left++ })

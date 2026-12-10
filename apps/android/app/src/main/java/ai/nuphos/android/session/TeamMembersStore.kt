@@ -76,6 +76,8 @@ class TeamMembersStore(
     }
 
     fun close() {
+        // A leave the server may already have accepted still reports back, so Home drops the team.
+        if (leaving) return
         generation++
         job?.cancel(); job = null
         state = state.copy(busy = null, refreshing = false)
@@ -128,19 +130,23 @@ class TeamMembersStore(
         }
     }
 
+    private var leaving = false
+
     fun leave() {
         if (!canLeave) return
         if (state.busy != null || !sourceCurrent()) return
         val ticket = ++generation
+        leaving = true
         state = state.copy(busy = LEAVE, refreshing = false, error = null, notice = null)
         job = scope.launch {
             try {
                 api.leave()
-                if (current(ticket)) onLeft()
+                onLeft()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (current(ticket)) fail(e, R.string.members_err_leave)
             } finally {
+                leaving = false
                 if (current(ticket)) state = state.copy(busy = null)
             }
         }

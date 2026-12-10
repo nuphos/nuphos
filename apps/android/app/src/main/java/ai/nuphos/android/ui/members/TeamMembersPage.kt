@@ -35,7 +35,7 @@ fun TeamMembersHost(store: AgentStore, team: Team, user: NuphosUser, onLeft: () 
     val auth = LocalAuthSession.current
     val scope = rememberCoroutineScope()
     val strings = androidx.compose.ui.platform.LocalResources.current
-    val members = remember(store, team.id, auth.generation, auth.token, AiAccess.revision) {
+    val members = remember(store, team.id, store.workspaceRevision, auth.generation, auth.token, AiAccess.revision) {
         val accountGeneration = auth.generation
         val token = auth.token.orEmpty()
         val access = AiAccess.bind(token)
