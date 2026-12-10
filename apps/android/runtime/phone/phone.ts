@@ -24,6 +24,7 @@ import {
   codexAuthWatcher,
   codexBundle,
   currentUid,
+  runtimeAdapter,
   tlsEnv,
 } from './phone-lib.ts'
 
@@ -513,11 +514,7 @@ async function start(msg: { base: string; token: string; label: string; client?:
   const reservation = net.createServer()
   const port = await listen(reservation)
   await new Promise<void>((resolve) => reservation.close(() => resolve()))
-  const adapter = {
-    entry: path.join(asset, 'adapter/node_modules/@agentclientprotocol/codex-acp/dist/index.js'),
-    bridge: path.join(asset, 'adapter/mcp-http-bridge.mjs'),
-    version: '1.1.4',
-  }
+  const adapter = runtimeAdapter(path.join(asset, 'rt'), 'codex')
   const hostUrl = await startCodeModeHost()
   writeCodexConfig(hostUrl)
   emit({ notice: hostUrl ? 'Code mode host ready.' : 'Codex tools run without code mode.' })
