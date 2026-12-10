@@ -118,6 +118,15 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("2-bots-flat")
     }
 
+    /// The Bots list carries no red: the tab shows no system badge (always red),
+    /// and a waiting row wears the same ink dot as an unread one.
+    func testBotsTabHasNoRedBadge() throws {
+        launch(page: "chats")
+        XCTAssertTrue(app.staticTexts["Release Lead"].firstMatch.waitForExistence(timeout: 10), "Bots did not load")
+        let value = app.tabBars.buttons["Bots"].value as? String
+        XCTAssertTrue(value == nil || value == "", "The Bots tab shows a badge: \(value ?? "")")
+    }
+
     /// A Bot with no chat yet ends like every other row, with the chevron after
     /// its time, so its time lines up with theirs (#3614).
     func testABotWithNoChatEndsLikeTheOtherRows() throws {

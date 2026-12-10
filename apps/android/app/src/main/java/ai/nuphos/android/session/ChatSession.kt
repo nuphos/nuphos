@@ -20,6 +20,8 @@ import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.model.Plan
+import ai.nuphos.android.model.ReactionDrafts
+import ai.nuphos.android.model.Reactor
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.R
 import kotlinx.coroutines.CancellationException
@@ -824,6 +826,21 @@ class ChatSession(
         send(Words(R.string.convtext_plan_changes_requested, reason))
     }
 
+    /** Whoever may send here may react to any message, as on Desktop; a read-only viewer only sees reactions. */
+    val canReact get() = permissions.writable
+
+    /** The viewer's reactions not yet in the server's copy of the transcript. */
+    val reactionDrafts = ReactionDrafts()
+
+    /** Adds or removes [viewer]'s [emoji] on a message; false when it could not be saved and was taken back. */
+    suspend fun react(messageId: String, emoji: String, viewer: Reactor, add: Boolean): Boolean {
+        if (!canReact) return false
+        val server = messages.firstOrNull { it.id == messageId }?.reactions ?: return false
+        return reactionDrafts.set(messageId, server, emoji, viewer, add) {
+            AgentChatApi.setReaction(token, teamId, sessionId, messageId, emoji, add)
+        }
+    }
+
     suspend fun rate(messageId: String, rating: String?) {
         if (!permissions.writable) return
         runCatching { AgentChatApi.feedback(token, teamId, sessionId, messageId, rating) }
@@ -1215,6 +1232,16 @@ class ChatSession(
         reconcileSteeringReceipts()
     }
 
+    /**
+     * A reaction changes no message but `transcriptUpdatedAt`, so a read that brings nothing newer
+     * still brings who reacted with what; the messages themselves stay as they are here.
+     */
+    private fun adoptReactions(server: List<ChatMessage>) {
+        val byId = server.associate { it.id to it.reactions }
+        if (messages.none { m -> byId[m.id]?.let { it != m.reactions } == true }) return
+        messages = messages.map { m -> byId[m.id]?.takeIf { it != m.reactions }?.let { m.copy(reactions = it) } ?: m }
+    }
+
     private fun reconcileAdmission(detail: AgentConversationDetail) {
         if (!runtimeRecoveryRequired) return
         val userId = pendingUserMessage?.id ?: return
@@ -1244,6 +1271,7 @@ class ChatSession(
         if (isStreaming) { recallRows = emptySet(); readTranscript = null; return }
         val serverTotal = (detail.messagesFirstIndex ?: 0) + detail.messages.size
         if (isNative || serverTotal >= baseIndex + messages.size) { adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0); keep(detail) }
+        else adoptReactions(detail.messages)
         recordReadTranscript(detail)
         lastSyncedSignature = signature()
     }
@@ -1280,6 +1308,7 @@ class ChatSession(
                     startTurn(follow)
                     continue
                 }
+                if (!isStreaming) adoptReactions(detail.messages)
                 if (!isStreaming && (isNative || (detail.messagesFirstIndex ?: 0) + detail.messages.size > baseIndex + messages.size)) {
                     adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
                     recordReadTranscript(detail)

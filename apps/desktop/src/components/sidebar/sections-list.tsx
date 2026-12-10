@@ -215,7 +215,6 @@ export function SidebarSectionList({
                                 time={twoLine ? item.time : undefined}
                                 animateLabel={chatRow}
                                 note={item.note}
-                                badge={item.badge}
                                 trailing={
                                   <>
                                     {item.trailing}

@@ -57,8 +57,8 @@ export async function snoozeQuestion(
 }
 
 /**
- * A conversation's cards dismissed or snoozed through the server, each naming the
- * open request it shows. Only the owner snoozes: it is their Inbox it leaves.
+ * A conversation's cards dismissed, snoozed or unsnoozed through the server, each naming
+ * the open request it shows. Only the owner snoozes: it is their Inbox it leaves.
  */
 export function cardAsides(
   teamId: string | undefined,
@@ -73,6 +73,10 @@ export function cardAsides(
     snooze: owner
       ? (card: DecisionCardRef, until: Date) =>
           void snoozeQuestion(teamId, sessionId, cardReplyId(card, questions), until)
+      : undefined,
+    unsnooze: owner
+      ? (card: DecisionCardRef) =>
+          void snoozeQuestion(teamId, sessionId, cardReplyId(card, questions), null)
       : undefined,
   }
 }

@@ -2,8 +2,6 @@
 mod acp_tunnel;
 #[cfg(feature = "acp")]
 mod acp_tunnel_source;
-#[cfg(target_os = "linux")]
-mod memory_pressure;
 mod ctl;
 #[cfg(any(
     feature = "telegram",
@@ -888,9 +886,6 @@ async fn main() -> anyhow::Result<()> {
 
     let dispatchers: Arc<Mutex<Vec<Arc<dispatch::Dispatcher>>>> = Arc::new(Mutex::new(Vec::new()));
 
-    #[cfg(target_os = "linux")]
-    let pressure_handle = memory_pressure::start(pool.clone());
-
     // Spawn cleanup task
     let cleanup_pool = pool.clone();
     let cleanup_dispatchers = dispatchers.clone();
@@ -1214,6 +1209,11 @@ async fn main() -> anyhow::Result<()> {
                 gw_state_inner.acp_runtime_suspend = Some(Arc::new(move || {
                     let pool = suspend_pool.clone();
                     tokio::spawn(async move { pool.cleanup_idle(0).await });
+                }));
+                let reclaim_pool = pool.clone();
+                gw_state_inner.acp_reclaim_idle = Some(Arc::new(move |min_idle_secs: u64| {
+                    let pool = reclaim_pool.clone();
+                    Box::pin(async move { pool.reclaim_idle_session(min_idle_secs).await })
                 }));
                 let steer_pool = pool.clone();
                 gw_state_inner.acp_session_steer = Some(Arc::new(
@@ -1967,10 +1967,6 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Cleanup
-    #[cfg(target_os = "linux")]
-    if let Some(handle) = pressure_handle {
-        handle.abort();
-    }
     cleanup_handle.abort();
     if let Some(h) = ctl_handle {
         h.abort();

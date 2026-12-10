@@ -1,0 +1,12 @@
+<resources>
+    <string name="reactions_add">Tambahkan reaksi</string>
+    <string name="reactions_save_failed">Tidak dapat menyimpan reaksi</string>
+    <string name="reactions_search">Cari emoji</string>
+    <string name="reactions_empty">Emoji tidak ditemukan</string>
+    <string name="reactions_you">Anda</string>
+    <string name="reactions_by">%1$s bereaksi dengan %2$s</string>
+    <string name="reactions_names_two">%1$s dan %2$s</string>
+    <plurals name="reactions_names_more">
+        <item quantity="other">%1$s, %2$s, dan %3$d lainnya</item>
+    </plurals>
+</resources>

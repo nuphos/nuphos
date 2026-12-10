@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { codexModeEnv } from './codex-mode.ts'
 import {
   agentCliEnv,
   agentEnv,
@@ -54,17 +55,6 @@ test('Claude Code runs from a config dir of Nuphos’s own, with the platform cr
   )
   assert.equal(env.ENABLE_CLAUDEAI_MCP_SERVERS, 'false')
   assert.match(openabConfigToml(launch), /^CLAUDE_CONFIG_DIR = "\/data\/users\/u1\/claude-home"$/mu)
-})
-
-test('host memory reclamation is opt-in and only applies to Claude workers', () => {
-  const env = { ...launch.env, NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT: '80' }
-
-  assert.equal(openabEnv(launch).OPENAB_HOST_MEMORY_RECLAIM_PERCENT, undefined)
-  assert.equal(openabEnv({ ...launch, env }).OPENAB_HOST_MEMORY_RECLAIM_PERCENT, '80')
-  assert.equal(
-    openabEnv({ ...launch, env, provider: 'codex' }).OPENAB_HOST_MEMORY_RECLAIM_PERCENT,
-    undefined,
-  )
 })
 
 test('a custom terminal credential store does not load personal settings', () => {
@@ -315,6 +305,15 @@ test('Codex keeps an isolated home, never the owner’s CODEX_HOME', () => {
   assert.equal(env.CODEX_HOME, '/data/users/u1/codex-home')
   assert.equal(env.CLAUDE_CODE_EXECUTABLE, undefined)
   assert.equal(env.CLAUDE_CONFIG_DIR, undefined)
+})
+
+test('only Codex on Android starts in full-access mode, because a phone cannot sandbox it', () => {
+  assert.deepEqual(codexModeEnv('codex', 'android'), { INITIAL_AGENT_MODE: 'agent-full-access' })
+  for (const platform of ['darwin', 'linux', 'win32'] as const)
+    assert.deepEqual(codexModeEnv('codex', platform), {})
+  assert.deepEqual(codexModeEnv('claude-code', 'android'), {})
+  if (process.platform !== 'android')
+    assert.equal(agentEnv({ ...launch, provider: 'codex' }).INITIAL_AGENT_MODE, undefined)
 })
 
 test('an explicit default Keychain override wins over a custom terminal config', () => {

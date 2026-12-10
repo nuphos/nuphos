@@ -250,9 +250,11 @@ nonisolated final class RFBClient {
         [4, down ? 1 : 0, 0, 0] + be32(Int(keysym))
     }
 
-    /// The server's clipboard takes Latin-1; anything else is dropped from the text.
-    static func clipboard(_ text: String) -> [UInt8] {
+    /// The server's clipboard takes Latin-1; anything else is dropped from the text. Nil when
+    /// nothing is left, which would clear the remote clipboard, or when the relay would end the stream for its size.
+    static func clipboard(_ text: String) -> [UInt8]? {
         let latin1 = text.unicodeScalars.compactMap { $0.value < 256 ? UInt8($0.value) : nil }
+        guard !latin1.isEmpty, latin1.count + 8 <= 256 * 1024 else { return nil }
         return [6, 0, 0, 0] + be32(latin1.count) + latin1
     }
 }

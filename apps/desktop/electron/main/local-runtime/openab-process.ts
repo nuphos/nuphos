@@ -8,17 +8,10 @@ import { deriveControlKey, openabConfigToml, openabEnv } from './config.ts'
 import { writeZshenv } from './shell-guard.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
+import type { OpenabProcessOptions, RunningRuntime } from './controller-types.ts'
 import type { ChildProcess } from 'node:child_process'
 
-export type RunningRuntime = {
-  port: number
-  authKey: string
-  controlKey: string
-}
-
-export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & {
-  logDir: string
-}
+export type { OpenabProcessOptions, RunningRuntime } from './controller-types.ts'
 
 const READY_TIMEOUT_MS = 20_000
 const STOP_GRACE_MS = 5_000
@@ -264,7 +257,16 @@ export class OpenabProcess {
       throw error
     }
 
-    return { port, authKey, controlKey: deriveControlKey(authKey) }
+    const scope = capped ? `${agentScope(configPath)}.scope` : undefined
+
+    return {
+      port,
+      authKey,
+      controlKey: deriveControlKey(authKey),
+      pid: child.pid,
+      scope,
+      provider: options.provider,
+    }
   }
 
   running(): boolean {

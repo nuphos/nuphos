@@ -18,7 +18,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // OpenAB starts a sign-in command in a process group of its own and, on cancel, a superseding
 // sign-in or a lost connection, SIGKILLs that group, so no handler in the script runs.
-for (const name of ['antigravity', 'codebuddy', 'cursor', 'grok']) {
+for (const name of ['antigravity', 'codebuddy', 'cursor', 'grok', 'minimax']) {
   test(
     `${name}: a sign-in stopped the way OpenAB stops it leaves no CLI behind`,
     { skip: process.platform === 'win32' && 'no process groups on Windows' },

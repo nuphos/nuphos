@@ -126,7 +126,7 @@ function localQuota(instance: RuntimeInstance, deps: RuntimeQuotaDeps): RuntimeQ
       instance,
       new Date().toISOString(),
       instance.local?.signedIn === false
-        ? `Sign in to ${runtimeLabel(instance.provider)} on that computer`
+        ? `Sign in to ${runtimeLabel(instance.provider)} from the Runtimes page`
         : 'That computer has not reported usage yet',
     )
 

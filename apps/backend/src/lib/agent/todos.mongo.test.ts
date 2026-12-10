@@ -118,7 +118,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
 
     expect(alarm).toMatchObject({
       sessionId: taskId,
-      kind: 'task',
+      kind: 'alarm',
       createdBy: 'conversation',
       status: 'pending',
       dueAt,

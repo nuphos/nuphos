@@ -3,6 +3,7 @@ import CoreMedia
 import Foundation
 import Observation
 import os
+import UIKit
 
 /// One conversation's desktop on this device: a Mac's own screen or a Box
 /// display. It opens the desktop, relays RFB through the backend's WebSocket
@@ -64,6 +65,8 @@ final class DesktopSession {
     @ObservationIgnored private var wheel = CGSize.zero
     @ObservationIgnored private var keyQueue: [(keysym: UInt32, down: Bool)] = []
     @ObservationIgnored private var typing = false
+    /// Until when the remote's next clipboard goes to the phone: Copy to phone asked for it.
+    @ObservationIgnored private var copyUntil = Date.distantPast
     @ObservationIgnored private let frames = FrameMailbox()
 
 
@@ -204,7 +207,9 @@ final class DesktopSession {
             pointer: { x, y in
                 Task { @MainActor in self.serverMoved(to: CGPoint(x: x, y: y)) }
             },
-            clipboard: { _ in }
+            clipboard: { text in
+                Task { @MainActor in self.received(clipboard: text) }
+            }
         )
         handlers.named = { name in
             let fits = RFBClient.fitsWindows(name)
@@ -401,6 +406,32 @@ final class DesktopSession {
         let held = modifiers ? latched : []
         enqueue(held.map { ($0, true) } + [(keysym, true), (keysym, false)] + held.reversed().map { ($0, false) })
         if modifiers { latched = [] }
+    }
+
+    /// The phone's clipboard onto the remote's, then pasted there.
+    func pasteFromPhone() {
+        guard let text = UIPasteboard.general.string, let cut = RFBClient.clipboard(text) else { return }
+        send(cut)
+        shortcut("v")
+    }
+
+    /// Copies on the remote; the clipboard it then sends goes to the phone.
+    func copyToPhone() {
+        copyUntil = Date().addingTimeInterval(3)
+        shortcut("c")
+    }
+
+    private func received(clipboard text: String) {
+        guard Date() < copyUntil else { return }
+        copyUntil = .distantPast
+        UIPasteboard.general.string = text
+    }
+
+    /// ⌘ and a letter on a Mac (a Nuphos Mac host, as `canFitWindow`), ⌃ and it elsewhere.
+    private func shortcut(_ letter: Unicode.Scalar) {
+        let modifier = RFBKeysym.shortcut(mac: canFitWindow)
+        let keysym = RFBKeysym.character(letter)
+        enqueue([(modifier, true), (keysym, true), (keysym, false), (modifier, false)])
     }
 
     /// A hardware key, whose release follows its own press.

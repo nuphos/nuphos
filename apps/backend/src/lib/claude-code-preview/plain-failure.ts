@@ -1,3 +1,5 @@
+import { AppError } from '@/lib/errors'
+
 import { runtimeProductStateMessage } from './openab-acp-errors'
 
 export const CONTEXT_TOO_LONG_MESSAGE =
@@ -70,5 +72,10 @@ export function userSetupFailure(error: unknown): keyof typeof USER_SETUP_MESSAG
 export function plainTurnFailure(error: unknown): string | undefined {
   const setup = userSetupFailure(error)
 
-  return setup ? USER_SETUP_MESSAGE[setup] : runtimeProductStateMessage(error)
+  if (setup) return USER_SETUP_MESSAGE[setup]
+
+  // attachmentFailure's message already names the file and what to change.
+  return error instanceof AppError && error.code === 'attachment_failed'
+    ? error.message
+    : runtimeProductStateMessage(error)
 }
