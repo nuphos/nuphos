@@ -41,6 +41,7 @@ struct TeamInvitationsList: View {
         error = nil
         Task {
             defer { answering = nil }
+            var answeredElsewhere = false
             do {
                 try await NuphosAPI.answerInvitation(token: store.token, id: invitation.id, accept: accept)
             } catch {
@@ -49,16 +50,17 @@ struct TeamInvitationsList: View {
                     self.error = error.localizedDescription
                     return
                 }
+                answeredElsewhere = true
             }
             guard accept else { return onAnswered(invitation, nil) }
             await store.loadTeams()
+            let team = store.teams.first { $0.id == invitation.teamId }
             // A reload that failed, or joined one begun before the accept, leaves the team out. Keep the
             // row: accepting it again answers 404, which drops it and reads the teams once more.
-            guard let team = store.teams.first(where: { $0.id == invitation.teamId }) else {
+            if let team { store.select(team: team) } else if !answeredElsewhere {
                 error = String(localized: "Couldn't refresh your teams. Try again.")
                 return
             }
-            store.select(team: team)
             onAnswered(invitation, team)
         }
     }

@@ -33,8 +33,7 @@ final class TeamInvitationsUITests: XCTestCase {
         try respond("GET /teams", ["teams": [["id": "t1", "name": "Pied Piper", "isOwner": false, "role": "EDITOR"]]])
         try respond("GET /invitations", ["invitations": [pending("i2", "t2", "Hooli"), pending("gone", "t3", "Raviga")]])
         app.buttons.matching(identifier: "Accept").firstMatch.tap()
-        XCTAssertTrue(waitForNo(app.staticTexts["Pied Piper"]), "The accepted invitation is still listed")
-        XCTAssertEqual(app.buttons.matching(identifier: "Accept").count, 2, "The other invitations went too")
+        XCTAssertTrue(waitForCount("Accept", 2), "The accepted invitation is still listed")
 
         try respond("GET /invitations", ["invitations": [pending("gone", "t3", "Raviga")]])
         app.buttons.matching(identifier: "Reject").firstMatch.tap()
@@ -86,6 +85,12 @@ final class TeamInvitationsUITests: XCTestCase {
 
     private func write() throws {
         try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
+    }
+
+    private func waitForCount(_ label: String, _ count: Int, timeout: TimeInterval = 5) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while app.buttons.matching(identifier: label).count != count, Date() < end { usleep(200_000) }
+        return app.buttons.matching(identifier: label).count == count
     }
 
     private func waitForNo(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
