@@ -176,9 +176,11 @@ struct TeamMembersSheet: View {
     }
 
     private func invite() async throws {
-        let delivered = try await NuphosAPI.invite(token: store.token, teamId: team.id, email: trimmedEmail, role: inviteRole)
-        notice = delivered ? String(localized: "Invitation sent to \(trimmedEmail).") : undelivered(trimmedEmail)
-        email = ""
+        let address = trimmedEmail
+        let delivered = try await NuphosAPI.invite(token: store.token, teamId: team.id, email: address, role: inviteRole)
+        notice = delivered ? String(localized: "Invitation sent to \(address).") : undelivered(address)
+        // Keep what the administrator typed while the request was in flight.
+        if trimmedEmail == address { email = "" }
         await load()
     }
 
@@ -209,7 +211,7 @@ struct TeamMembersSheet: View {
 
     private func leave() async throws {
         try await NuphosAPI.leaveTeam(token: store.token, teamId: team.id)
-        await store.loadTeams()
+        // The sheet's onDismiss reloads the teams; doing it here would re-render this sheet under another team.
         dismiss()
     }
 }
