@@ -137,7 +137,8 @@ export const fallbackSetupScenarios: Scenario[] = [
         member.token,
       )
 
-      if (refused.status !== 403)
+      // A joined computer is not visible to a member who has no access to it, so it answers 404.
+      if (refused.status !== 403 && refused.status !== 404)
         throw new Error(`A member changed a team runtime's fallback: ${String(refused.status)}`)
       if ((await fallbacks(stack))[ids[FIXTURE]!] !== ids[SECOND])
         throw new Error('The refused change cleared the fallback')

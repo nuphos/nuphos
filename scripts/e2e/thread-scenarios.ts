@@ -116,7 +116,7 @@ export const threadScenarios: Scenario[] = [
         async () =>
           agentLog(stack).filter(
             (entry) => entry.sessionId === asked?.sessionId && entry.event === 'finish',
-          ).length >= 2,
+          ).length >= 3,
       )
       // Fast mode goes back off, as later scenarios expect, while the agent still offers it.
       const stopAgain = await stack.offerDefaultStandIn()
