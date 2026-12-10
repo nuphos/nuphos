@@ -104,7 +104,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         // Signed out, its tile reads "Open Codex · Sign in details".
         await page
           .getByRole('button', { name: /^Open Codex\b/u })
-          .first()
+          .last()
           .click()
         const card = page.getByRole('complementary', { name: /Codex/ })
 
