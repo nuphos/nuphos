@@ -220,7 +220,9 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                 val phone = thisPhone?.takeIf { isThisPhone(group, it.deviceId) }
                 Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
                     Column {
-                        RuntimeInventoryHost(group, phone = phone != null)
+                        // This phone's runtimes, and their sign-in, wait until it is online, as on iOS: until then they could not answer.
+                        val waiting = phone != null && !phone.online
+                        RuntimeInventoryHost(group, phone = phone != null, showCount = !waiting)
                         // This phone's own controls sit with its runtime rows, not in a card of their own.
                         phone?.controls?.invoke()
                         val desktopId = group.device?.takeIf { it.online }?.desktopRuntimeId
@@ -232,8 +234,6 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             }
                         }
                         group.device?.let { device -> resume?.let { Column(Modifier.padding(start = 60.dp, end = 20.dp, bottom = 8.dp)) { it(device) } } }
-                        // This phone's runtimes, and their sign-in, wait until it is online, as on iOS: until then they could not answer.
-                        val waiting = phone != null && !phone.online
                         if (!waiting) group.runtimes.forEach { runtime ->
                             HorizontalDivider(Modifier.padding(start = 60.dp, end = 20.dp), thickness = (1f / androidx.compose.ui.platform.LocalDensity.current.density).dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Surface(onClick = { onRuntime(runtime.id) }, color = MaterialTheme.colorScheme.surface,
@@ -298,7 +298,7 @@ internal fun offlineWords(device: ai.nuphos.android.data.RuntimeDevice?): Int = 
 }
 
 @Composable
-private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false) {
+private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Icon(if (phone) Icons.Outlined.PhoneAndroid else if (group.key == "cloud") Icons.Outlined.Cloud else if (group.device?.box != null || group.key.startsWith("runtime:"))
@@ -311,7 +311,8 @@ private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false) {
                 "paused" -> R.string.box_state_paused; "error" -> R.string.box_state_error; else -> null
             }
             boxState?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
-            Text(pluralStringResource(R.plurals.agent_runtime_count, group.runtimes.size, group.runtimes.size),
+            // The count matches the rows below it, so it is left out while this phone's rows are hidden.
+            if (showCount) Text(pluralStringResource(R.plurals.agent_runtime_count, group.runtimes.size, group.runtimes.size),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             group.device?.takeIf { it.online && it.metricsStatus == "live" && it.cpuPercent != null && it.memory != null && it.disk != null }?.let { device ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
