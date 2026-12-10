@@ -13,8 +13,7 @@ type Node = {
 const text = (node: Node): string =>
   node.type === 'text' ? (node.value ?? '') : (node.children ?? []).map(text).join('')
 
-// One http or https address with nothing around it: the rule iOS `BareURL.isWhole` and Android
-// `isWebUrl` follow too.
+// One http or https address with nothing around it: the rule iOS `BareURL.isWhole` follows too.
 const isWebUrl = (value: string) => /^https?:\/\/\S+$/i.test(value) && URL.canParse(value)
 
 const link = (path: string, children: Node[]): Node => ({

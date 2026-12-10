@@ -23,7 +23,10 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
-/** #6530: a web address in inline code opens on a tap. Synthetic Markdown and a fictional address only. */
+/**
+ * #6530: a web address in inline code opens on a tap, in the link colour. The renderer already links a
+ * web address wherever it sits, code included; this keeps it so. Synthetic Markdown and a fictional address.
+ */
 class MessageLinkFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val url = "https://example.com/docs/setup"
@@ -46,9 +49,12 @@ class MessageLinkFixtureDeviceTest {
         }
     }
 
+    private fun await(ending: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(ending, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
     /** Taps the first character of [literal] in the text that ends with [ending]. */
     private fun tap(ending: String, literal: String) {
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(ending, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        await(ending)
         val node = compose.onAllNodesWithText(ending, substring = true, useUnmergedTree = true).onFirst()
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
@@ -68,8 +74,10 @@ class MessageLinkFixtureDeviceTest {
 
     @Test fun aWebAddressInInlineCodeOpensInEveryBody() {
         show("chat" to "`$url` has the commands.", "bubble" to "`$url` lists every step.", "tinted" to "`$url` explains the first run.")
+        val endings = listOf("has the commands.", "lists every step.", "explains the first run.")
+        endings.forEach(::await)
         snapshot("code-link")
-        for (ending in listOf("has the commands.", "lists every step.", "explains the first run.")) {
+        for (ending in endings) {
             opened.clear()
             tap(ending, url)
             assertEquals("Tapping the code in \"$ending\"", listOf(url), opened)
@@ -78,10 +86,10 @@ class MessageLinkFixtureDeviceTest {
 
     @Test fun plainCodeAndALinkLabelledWithCodeAreUnchanged() {
         show("chat" to "Run `npm install` first.", "bubble" to "Read [`the guide`](https://example.com/docs/guide) next.")
-        snapshot("code-unchanged")
         tap("first.", "npm install")
         assertEquals(emptyList<String>(), opened)
         tap("next.", "the guide")
         assertEquals(listOf("https://example.com/docs/guide"), opened)
+        snapshot("code-unchanged")
     }
 }
