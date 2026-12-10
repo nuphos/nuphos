@@ -98,6 +98,9 @@ export const PROVIDERS = {
     instruct: null,
     // Keep separate Nuphos turns separate: native ACP treats overlapping prompts as steering.
     serialPrompts: true,
+    // Forward OpenAB `_session/steering` as an overlapping `session/prompt`, swallowing the
+    // superseded prompt response as injection acknowledgement and handing the turn id forward.
+    promptSteering: true,
   },
   opencode: {
     name: 'OpenCode',
@@ -332,6 +335,17 @@ export function processTree(
   return tree
 }
 
+function mergeUsage(first, second) {
+  if (!first) return second
+  if (!second) return first
+  const merged = { ...first }
+  for (const [key, value] of Object.entries(second)) {
+    merged[key] =
+      typeof value === 'number' && typeof merged[key] === 'number' ? merged[key] + value : value
+  }
+  return merged
+}
+
 export function instructionsBlock(text) {
   return { type: 'text', text: `<nuphos-instructions>\n${text}\n</nuphos-instructions>` }
 }
@@ -376,6 +390,11 @@ export function runShim({
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
+  // Per-session steering state (`spec.promptSteering`): client id, live agent id,
+  // accrued usage, at most one unacknowledged handoff, and queued concurrent steers.
+  const turns = new Map()
+  // Superseded agent ids whose turn already settled (e.g. out-of-order cancel).
+  const superseded = new Set()
   const autonomous = new Set()
   // Sessions being loaded or resumed: the history the agent replays is not a turn.
   const opening = new Set()
@@ -500,8 +519,30 @@ export function runShim({
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
-      for (const id of prompts.keys())
-        write({ jsonrpc: '2.0', id, error: { code: -32603, message: `Internal error: ${reason}` } })
+      for (const [id, sessionId] of prompts) {
+        const replyId = turns.get(sessionId)?.clientId ?? id
+        write({
+          jsonrpc: '2.0',
+          id: replyId,
+          error: { code: -32603, message: `Internal error: ${reason}` },
+        })
+      }
+      for (const turn of turns.values()) {
+        if (turn.pending)
+          write({
+            jsonrpc: '2.0',
+            id: turn.pending.steerId,
+            error: { code: -32603, message: `Internal error: ${reason}` },
+          })
+        for (const { steerId } of turn.queuedSteers)
+          write({
+            jsonrpc: '2.0',
+            id: steerId,
+            error: { code: -32603, message: `Internal error: ${reason}` },
+          })
+      }
+      turns.clear()
+      superseded.clear()
       output.write('', () => onExit(1))
     })
     createInterface({ input: child.stdout }).on('line', (line) => {
@@ -542,6 +583,19 @@ export function runShim({
     write(message)
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
+  const dispatchSteer = (sessionId, turn) => {
+    const next = turn.queuedSteers.shift()
+    if (!next) return
+    const nextAgentId = `nuphos-shim-${String(++nextId)}`
+    turn.pending = { steerId: next.steerId, nextId: nextAgentId }
+    heard.set(sessionId, Date.now())
+    send({
+      jsonrpc: '2.0',
+      id: nextAgentId,
+      method: 'session/prompt',
+      params: { sessionId, prompt: next.prompt },
+    })
+  }
   const fromAgent = (message) => {
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
@@ -557,9 +611,52 @@ export function runShim({
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
+    if (message.method === undefined && superseded.delete(message.id)) return
+    if (message.method === undefined && turns.size > 0) {
+      for (const [turnSession, turn] of turns) {
+        if (turn.pending?.nextId === message.id) {
+          const { steerId } = turn.pending
+          turn.pending = null
+          if (message.error) {
+            write({ jsonrpc: '2.0', id: steerId, error: message.error })
+            dispatchSteer(turnSession, turn)
+            return
+          }
+          // Out-of-order completion (e.g. cancel answered nextId before agentId):
+          // ack the steer, drop the old id's eventual reply, and settle the turn below.
+          write({ jsonrpc: '2.0', id: steerId, result: { outcome: 'injected' } })
+          superseded.add(turn.agentId)
+          prompts.delete(turn.agentId)
+          prompts.set(message.id, turnSession)
+          turn.agentId = message.id
+          break
+        }
+        if (turn.agentId === message.id && turn.pending) {
+          const { steerId, nextId: nextAgentId } = turn.pending
+          turn.pending = null
+          prompts.delete(message.id)
+          prompts.set(nextAgentId, turnSession)
+          turn.agentId = nextAgentId
+          if (message.result?.usage) turn.usage = mergeUsage(turn.usage, message.result.usage)
+          write({ jsonrpc: '2.0', id: steerId, result: { outcome: 'injected' } })
+          dispatchSteer(turnSession, turn)
+          return
+        }
+      }
+    }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
       prompts.delete(message.id)
+      const turn = turns.get(promptSession)
+      turns.delete(promptSession)
+      const replyId = turn?.clientId ?? message.id
+      if (turn)
+        for (const waiting of turn.queuedSteers)
+          write({
+            jsonrpc: '2.0',
+            id: waiting.steerId,
+            result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
+          })
       // Cancelled by this process for its provider's refusal, or a refusal the agent ended as
       // if it had replied.
       const failure =
@@ -573,18 +670,31 @@ export function runShim({
         // atomically when the prompt request resolves.
         if (!prompting(promptSession)) write(sessionState(promptSession, 'idle'))
       }
+      const reply =
+        turn?.usage && message.result
+          ? {
+              ...message,
+              id: replyId,
+              result: {
+                ...message.result,
+                usage: mergeUsage(turn.usage, message.result.usage),
+              },
+            }
+          : turn && replyId !== message.id
+            ? { ...message, id: replyId }
+            : message
       // A failed turn answers as Claude Code's does, so every client shows why it failed.
       forward(
         failure
           ? {
               jsonrpc: '2.0',
-              id: message.id,
+              id: replyId,
               error: {
                 code: -32603,
                 message: `Internal error: The model provider refused the request: ${failure}`,
               },
             }
-          : message,
+          : reply,
       )
       if (next) sendPrompt(next)
       const later = held.get(promptSession)
@@ -812,19 +922,60 @@ export function runShim({
             },
           }
         })
+      if (spec.promptSteering) {
+        const previous = transforms.get(message.id)
+        transforms.set(message.id, async (reply) => {
+          const resolved = previous ? await previous(reply) : reply
+          if (resolved.error || !resolved.result) return resolved
+          return {
+            ...resolved,
+            result: {
+              ...resolved.result,
+              _meta: { ...resolved.result._meta, steering: { supported: true } },
+            },
+          }
+        })
+      }
     }
     if (spec.loadAsResume && message.method === 'session/load')
       message = { ...message, method: 'session/resume' }
     if (['session/new', 'session/load', 'session/resume'].includes(message.method))
       return openSession(message)
     const sessionId = message.params?.sessionId
+    if (spec.promptSteering && message.method === '_session/steering') {
+      const prompt = message.params?.prompt
+      if (typeof sessionId !== 'string' || !Array.isArray(prompt) || prompt.length === 0)
+        return write({
+          jsonrpc: '2.0',
+          id: message.id,
+          error: { code: -32602, message: 'Steering requires a session and a non-empty prompt' },
+        })
+      const turn = turns.get(sessionId)
+      if (!turn)
+        return write({
+          jsonrpc: '2.0',
+          id: message.id,
+          result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
+        })
+      turn.queuedSteers.push({ steerId: message.id, prompt })
+      if (!turn.pending) dispatchSteer(sessionId, turn)
+      return
+    }
     if (message.method === 'session/cancel') {
-      // A stop also ends the prompts waiting behind the one it cancels.
+      // A stop also ends the prompts and queued steers waiting behind the one it cancels.
       for (const waiting of queued.get(sessionId) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
       queued.delete(sessionId)
       for (const waiting of mcpWaiting.get(sessionId)?.prompts.splice(0) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
+      const turn = turns.get(sessionId)
+      if (turn)
+        for (const waiting of turn.queuedSteers.splice(0))
+          write({
+            jsonrpc: '2.0',
+            id: waiting.steerId,
+            result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
+          })
     }
     if (message.method !== 'session/prompt') return send(message)
     if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
@@ -837,6 +988,14 @@ export function runShim({
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
     prompts.set(message.id, sessionId)
+    if (spec.promptSteering)
+      turns.set(sessionId, {
+        clientId: message.id,
+        agentId: message.id,
+        usage: undefined,
+        pending: null,
+        queuedSteers: [],
+      })
     heard.set(sessionId, Date.now())
     if (spec.refusal) watchRefusal(message.id, sessionId)
     write(sessionState(sessionId, 'active'))

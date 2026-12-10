@@ -235,4 +235,8 @@ export const teamChannels = {
   'atlas:deleteLarkUserMapping': (_e: unknown, teamId: string, openId: string) =>
     atlas.deleteLarkUserMapping(teamId, openId),
   'atlas:createLarkPairCode': (_e: unknown, teamId: string) => atlas.createLarkPairCode(teamId),
+  'atlas:getWhatsAppStatus': (_e: unknown, teamId: string) => atlas.getWhatsAppStatus(teamId),
+  'atlas:connectWhatsApp': (_e: unknown, teamId: string, apiKey: string) =>
+    atlas.connectWhatsApp(teamId, apiKey),
+  'atlas:disconnectWhatsApp': (_e: unknown, teamId: string) => atlas.disconnectWhatsApp(teamId),
 } as const

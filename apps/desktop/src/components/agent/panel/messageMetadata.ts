@@ -44,7 +44,15 @@ function parseCreatedTriggers(value: unknown): AgentMessageMetadata['createdTrig
   return triggers.length > 0 ? triggers : undefined
 }
 
-const SOURCES = new Set(['nuphos', 'slack', 'discord', 'lark', 'agent.thread', 'agent.resource'])
+const SOURCES = new Set([
+  'nuphos',
+  'slack',
+  'discord',
+  'lark',
+  'whatsapp',
+  'agent.thread',
+  'agent.resource',
+])
 
 function parseReplyTo(value: unknown): AgentMessageMetadata['replyTo'] {
   const r = value as Partial<NonNullable<AgentMessageMetadata['replyTo']>> | undefined

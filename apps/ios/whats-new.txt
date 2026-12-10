@@ -1,1 +1,1 @@
-Fix: a question's title now shows in full instead of being cut to one line, the Bot details page matches Desktop, and adjacent pinned Bot bubbles stay above their own faces.
+Feature: show and add emoji reactions on messages, paste from and copy to your phone in the remote desktop view, and open integration questions as cards in the chat.

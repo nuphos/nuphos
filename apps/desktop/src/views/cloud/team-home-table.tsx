@@ -5,7 +5,7 @@ import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 import { CATALOG } from '../addIntegrationCatalog'
-import { credentialsFor } from '../settings/personalAccounts'
+import { PERSONAL_CATEGORY, credentialsFor } from '../settings/personalAccounts'
 import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
 
 import { CatalogConnector } from './CatalogConnector'
@@ -88,10 +88,7 @@ export function IntegrationCatalog({
     ...category,
     items: category.items.filter((item) => terms.every((term) => item.haystack.includes(term))),
     personalItems: matchingPersonalConnectors(terms).filter(
-      ({ provider }) =>
-        (category.id === 'messaging' && provider === 'gmail') ||
-        (category.id === 'document' && provider === 'google-drive') ||
-        (category.id === 'project-management' && provider === 'google-calendar'),
+      ({ provider }) => PERSONAL_CATEGORY[provider] === category.id,
     ),
   })).filter((category) => category.items.length > 0 || category.personalItems.length > 0)
   const personal = useMemo(() => matchingPersonalConnectors(searchTerms(filter)), [filter])
@@ -176,12 +173,7 @@ export function IntegrationCatalog({
             filter={filter}
             onFilterChange={onFilterChange}
             installed={installedKeys}
-            personal={personal.filter(
-              (item) =>
-                item.provider === 'gmail' ||
-                item.provider === 'google-drive' ||
-                item.provider === 'google-calendar',
-            )}
+            personal={personal.filter((item) => item.provider in PERSONAL_CATEGORY)}
             onPickPersonal={openPersonalCredentials}
             onPick={(item) => {
               const installed = rows.filter((row) => row.provider === item.key)
