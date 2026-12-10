@@ -72,7 +72,12 @@ export default {
       await close.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))
     ).find((label) => !before.has(label))
 
-    if (opened) await page.getByRole('button', { name: opened, exact: true }).click({ force: true })
+    if (opened) {
+      const closeOpened = page.getByRole('button', { name: opened, exact: true })
+
+      await closeOpened.locator('..').hover()
+      await closeOpened.click()
+    }
     await page.evaluate((name) => {
       document.documentElement.className = name
     }, themed)
