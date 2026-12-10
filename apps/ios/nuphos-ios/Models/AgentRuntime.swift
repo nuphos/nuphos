@@ -74,11 +74,16 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
     static func isLocalAgent(_ runtimeId: String?) -> Bool { runtimeId?.hasPrefix("local_") == true }
 
     /// Who signs this agent in when the viewer can't, as the backend decides: a
-    /// computer's agent its owner, a team's agent an administrator. Nil when the
-    /// viewer can sign it in themselves.
-    static func signInAsk(_ runtimeId: String?, viewerId: String?, isAdministrator: Bool) -> String? {
-        guard let runtimeId, let viewerId else { return nil }
-        if isLocalAgent(runtimeId) { return runtimeId.hasPrefix("local_\(viewerId)_") ? nil : String(localized: "Ask owner") }
+    /// computer's agent those who manage that computer, a team's agent an
+    /// administrator. Nil when the viewer can sign it in themselves. The computer is
+    /// read as the Runtimes page reads it, from `devices` (nil until they load): one
+    /// not listed yet, the viewer does not manage.
+    static func signInAsk(_ runtimeId: String?, runtimes: [RuntimeInstance], devices: [AgentDevice]?, isAdministrator: Bool) -> String? {
+        guard let runtimeId else { return nil }
+        if isLocalAgent(runtimeId) {
+            let deviceId = runtimes.first { $0.id == runtimeId }?.local?.deviceId
+            return devices?.first { $0.deviceId == deviceId }?.canManage == true ? nil : String(localized: "Ask owner")
+        }
         return isAdministrator ? nil : String(localized: "Ask an admin")
     }
 

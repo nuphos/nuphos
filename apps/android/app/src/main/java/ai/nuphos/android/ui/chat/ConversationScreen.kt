@@ -722,8 +722,11 @@ private fun ChatRowView(
             // A signed-out agent the viewer can't sign in: whoever can is asked through their Inbox.
             val runtimeId = session.runtimeId
             val block = session.runtimeBlock?.takeIf { row.isError }
-            val askLabel = if (block?.signedOut == true) AgentChatApi.signInAsk(runtimeId, LocalAuthSession.current.user?.id,
-                LocalAgentStore.current.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true) else null
+            val agents = LocalAgentStore.current
+            // Whether the viewer manages its computer reads the devices, which a chat may not have read yet.
+            if (block?.signedOut == true) LaunchedEffect(runtimeId) { agents.refreshRuntimeDevices() }
+            val askLabel = if (block?.signedOut == true) AgentChatApi.signInAsk(runtimeId, agents.creationRuntimes, agents.agentDevices,
+                agents.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true) else null
             val ask = session.signInAsk?.takeIf { askLabel != null && it.runtimeId == runtimeId }
             if (ask != null) Text(ask.status, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall)
             val switch = onSwitchRuntime?.takeIf { block != null || row.id == "runtime-offline" }
@@ -739,7 +742,11 @@ private fun ChatRowView(
                 if (switch != null) SwitchRuntimeButton(switch)
             }
         }
-        is ChatRow.Failed -> FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
+        is ChatRow.Failed -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
+            // Refused because its agent is signed out: whoever can sign it in is asked, as from the error line.
+            SignInAskButton(session, row)
+        }
         is ChatRow.Reactions -> MessageReactionsRow(row, session)
         ChatRow.Bottom -> Spacer(Modifier.height(1.dp))
     }
@@ -830,6 +837,26 @@ internal fun FailedSubmission(row: ChatRow.Failed, canRetry: Boolean, onRetry: (
             TextButton(onClick = onEdit, modifier = Modifier.testTag("failed-submission-edit")) { Text(stringResource(R.string.failed_message_edit)) }
         }
         row.reason?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End) }
+    }
+}
+
+/** Asks whoever can sign the conversation's signed-out agent in, when the viewer can't; once asked, says so. */
+@Composable
+private fun SignInAskButton(session: ChatSession, row: ChatRow) {
+    val runtimeId = session.runtimeId
+    val agents = LocalAgentStore.current
+    val signedOut = session.runtimeBlock?.signedOut == true
+    if (AgentChatApi.asksSignIn(row, signedOut)) LaunchedEffect(runtimeId) { agents.refreshRuntimeDevices() }
+    val askLabel = AgentChatApi.signInAsk(row, signedOut, runtimeId, agents.creationRuntimes, agents.agentDevices,
+        agents.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true)
+    val ask = session.signInAsk?.takeIf { askLabel != null && it.runtimeId == runtimeId }
+    if (ask != null) Text(ask.status, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+    if (askLabel != null && runtimeId != null && ask?.asked != true) {
+        val scope = rememberCoroutineScope()
+        Button(onClick = { scope.launch { session.askSignIn(runtimeId) } },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(askLabel, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
