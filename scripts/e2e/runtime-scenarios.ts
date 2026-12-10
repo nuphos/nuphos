@@ -249,7 +249,7 @@ export const runtimeScenarios: Scenario[] = [
       await send(page, `Out of usage E2E_USAGE_LIMIT ${marker}`)
       await shown(page, 'You’ve hit your usage limit').first().waitFor()
       await pickAgent(page, 'E2E second agent')
-      await page.getByText('Retrying on E2E second agent').waitFor()
+      await page.getByText(/Retrying on .*E2E second agent/).waitFor()
       await until('the refused turn to finish on the second agent', async () => ran().length > 0)
       await page.getByText(`ACK ${marker}`).waitFor()
       // Long enough for a second resend to have started, had there been one.

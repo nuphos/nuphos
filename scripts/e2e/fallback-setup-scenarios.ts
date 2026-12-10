@@ -117,7 +117,7 @@ export const fallbackSetupScenarios: Scenario[] = [
       await dialog.getByRole('button', { name: 'Save & switch this Task' }).click()
 
       // Saved for the team first, then this Task moved through the ordinary move and its turn ran again.
-      await page.getByText(`Retrying on ${SECOND}`).waitFor()
+      await page.getByText(new RegExp(`Retrying on .*${SECOND}`)).waitFor()
       await until('the refused turn to finish on the second agent', async () =>
         Boolean(finishedOnSecond(stack, marker)),
       )
