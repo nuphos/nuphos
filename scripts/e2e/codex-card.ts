@@ -6,12 +6,16 @@ export async function openCodexCard(page: Page, tile: string | RegExp, button: s
   const card = page.getByRole('complementary', { name: /Codex/ })
   const offered = (): Locator => card.getByRole('button', { name: button, exact: true })
 
+  let clicked = ''
+
   await tiles.first().waitFor()
   for (let at = (await tiles.count()) - 1; at >= 0; at--) {
     await tiles
       .nth(at)
       .click({ timeout: 5_000 })
-      .catch(() => undefined)
+      .catch((error: Error) => {
+        clicked = ` (last click: ${error.message.split('\n')[0]})`
+      })
     if (
       await offered()
         .waitFor({ timeout: 3_000 })
@@ -23,5 +27,5 @@ export async function openCodexCard(page: Page, tile: string | RegExp, button: s
       return card
     await page.keyboard.press('Escape')
   }
-  throw new Error(`No Codex details offer ${button}`)
+  throw new Error(`No Codex details offer ${button}${clicked}`)
 }
