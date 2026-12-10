@@ -195,9 +195,11 @@ class HomeChromeParityFixtureDeviceTest {
             val connectors = ConnectorsStore(ConnectorApi(token))
             compose.setContent {
                 val baseDensity = LocalDensity.current
+                val windowWidthPx = compose.activity.window.decorView.width
+                    .takeIf { it > 0 } ?: compose.activity.resources.displayMetrics.widthPixels
                 val effectiveDensity = if (wideLayout) {
-                    // Scale density so a 1080px-wide phone window lays out at >= 640dp on screen.
-                    Density(baseDensity.density * 0.6f, baseDensity.fontScale)
+                    // Guarantee at least 640dp layout width regardless of emulator screen size/DPI.
+                    Density(minOf(baseDensity.density, windowWidthPx / 640f), baseDensity.fontScale)
                 } else {
                     baseDensity
                 }
