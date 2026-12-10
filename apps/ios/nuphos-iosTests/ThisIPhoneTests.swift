@@ -12,13 +12,16 @@ enum ThisIPhoneTests {
         isOnlineOnlyWhileCodexAnswers()
         goesOffWhenNuphosSignsItOut()
         goesOffWhenStartFails()
+        retriesAStartThatFailed()
+        forgetsAnIPhoneNuphosSignedOut()
         try movesThreadPathsWithTheDataFolder()
         print("This iPhone passed")
     }
 
-    /// The app is built without the runtime unless asked for: then nothing turns on.
+    /// The app is built without the runtime unless asked for: then nothing turns on. A build that
+    /// links the runtime (`build-app.sh`) skips this case.
     @MainActor private static func staysOffWithoutTheRuntime() {
-        #expect(!ThisIPhone.available)
+        guard !ThisIPhone.available else { return }
         ThisIPhone.shared.signedIn(token: "token", userId: "u1")
         ThisIPhone.shared.enable()
         #expect(ThisIPhone.shared.phase == .off)
@@ -83,6 +86,45 @@ enum ThisIPhoneTests {
         var running = ThisIPhoneState(phase: .running, tunnelOnline: true)
         running.apply(["error": ["cmd": "account", "message": "busy"]])
         #expect(running.phase == .running)
+    }
+
+    /// A start that failed (the app opened offline) is tried again after a growing delay, only
+    /// while its owner still wants this iPhone on for the signed-in account.
+    private static func retriesAStartThatFailed() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        var retry = StartRetry()
+        #expect(!retry.due(at: now))
+        retry.failed(at: now)
+        #expect(!retry.due(at: now.addingTimeInterval(4)))
+        #expect(retry.due(at: now.addingTimeInterval(5)))
+        retry.failed(at: now)
+        #expect(retry.delay == 15)
+        for _ in 0..<10 { retry.failed(at: now) }
+        #expect(retry.delay == StartRetry.delays.last)
+        #expect(!retry.due(at: now.addingTimeInterval(299)))
+        retry.succeeded()
+        #expect(!retry.due(at: now.addingTimeInterval(10_000)))
+
+        #expect(StartRetry.wanted(phase: .off, enabledFor: "k", account: "k"))
+        #expect(!StartRetry.wanted(phase: .off, enabledFor: nil, account: "k"))
+        #expect(!StartRetry.wanted(phase: .off, enabledFor: "other", account: "k"))
+        #expect(!StartRetry.wanted(phase: .off, enabledFor: "k", account: nil))
+        #expect(!StartRetry.wanted(phase: .starting, enabledFor: "k", account: "k"))
+        #expect(!StartRetry.wanted(phase: .running, enabledFor: "k", account: "k"))
+    }
+
+    /// Removed in Nuphos: the choice to keep it on is forgotten, so the next launch does not
+    /// register it again by itself.
+    @MainActor private static func forgetsAnIPhoneNuphosSignedOut() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: ThisIPhone.enabledForKey)
+        defer { defaults.set(saved, forKey: ThisIPhone.enabledForKey) }
+        defaults.set("k", forKey: ThisIPhone.enabledForKey)
+        ThisIPhone.shared.handle(["tunnel": ["state": "connected"]])
+        #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == "k")
+        ThisIPhone.shared.handle(["tunnel": ["state": "revoked"]])
+        #expect(defaults.string(forKey: ThisIPhone.enabledForKey) == nil)
+        #expect(ThisIPhone.shared.phase == .off)
     }
 
     /// A reinstall moves the data folder; Codex's thread database keeps absolute paths.
