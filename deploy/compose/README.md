@@ -36,7 +36,7 @@ Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with th
 
 The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
 
-To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.99-claude-code`), then run `docker compose up -d runtime`.
+To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.100-claude-code`), then run `docker compose up -d runtime`.
 
 ## First sign-in
 
