@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">Administrateur</string>
+    <string name="team_role_editor">Éditeur</string>
+    <string name="team_role_viewer">Lecteur</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">Team members</string>
+    <string name="members_entry">Members</string>
+    <string name="members_section_members">Members</string>
+    <string name="members_section_invitations">Pending invitations</string>
+    <string name="members_invite_title">Invite by email</string>
+    <string name="members_email">Email address</string>
+    <string name="members_role">Role</string>
+    <string name="members_invite">Invite</string>
+    <string name="members_owner">Owner</string>
+    <string name="members_actions">Actions for %1$s</string>
+    <string name="members_resend">Resend</string>
+    <string name="members_cancel_invite">Cancel invitation</string>
+    <string name="members_remove">Remove from team</string>
+    <string name="members_remove_confirm">Remove %1$s from the team? They lose access right away.</string>
+    <string name="members_cancel_confirm">Cancel the invitation to %1$s?</string>
+    <string name="members_leave">Leave team</string>
+    <string name="members_leave_confirm">Leave this team? You lose access until someone invites you again.</string>
+    <string name="members_invited">Invitation sent to %1$s.</string>
+    <string name="members_invited_no_email">Invitation created for %1$s, but the email could not be sent.</string>
+    <string name="members_resent">Invitation sent again to %1$s.</string>
+    <string name="members_resent_no_email">Invitation for %1$s is still open, but the email could not be sent.</string>
+    <string name="members_cancelled">Invitation to %1$s cancelled.</string>
+    <string name="members_role_changed">%1$s is now %2$s.</string>
+    <string name="members_removed">%1$s was removed from the team.</string>
+    <string name="members_load_failed">Could not load the team members.</string>
+    <string name="members_err_invalid_email">Enter a valid email address.</string>
+    <string name="members_err_invite">Could not send the invitation.</string>
+    <string name="members_err_member">Could not update the member.</string>
+    <string name="members_err_leave">Could not leave the team.</string>
+    <string name="members_err_owner_role">The owner\'s role cannot be changed.</string>
+    <string name="members_err_self_role">You cannot change your own role.</string>
+    <string name="members_err_owner_remove">The owner cannot be removed.</string>
+    <string name="members_err_self_remove">You cannot remove yourself. Use Leave team instead.</string>
+    <string name="members_err_last_admin">A team needs at least one admin.</string>
+    <string name="members_err_owner_leave">The owner cannot leave. Transfer or delete the team first.</string>
+    <string name="members_err_last_admin_leave">You are the last admin. Make someone else an admin first.</string>
+    <string name="members_err_member_gone">That member is already gone.</string>
+    <string name="members_err_invite_gone">That invitation is already gone.</string>
+    <string name="members_err_already_invited">That email has already been invited.</string>
+    <string name="members_err_resend_too_soon">This invitation was sent a moment ago. Try again in a few minutes.</string>
+    <string name="members_err_forbidden">Only team admins can do that.</string>
+</resources>

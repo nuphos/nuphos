@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">ผู้ดูแล</string>
+    <string name="team_role_editor">ผู้แก้ไข</string>
+    <string name="team_role_viewer">ผู้ชม</string>
+</resources>

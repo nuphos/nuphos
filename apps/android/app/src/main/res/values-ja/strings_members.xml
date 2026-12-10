@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">チームメンバー</string>
+    <string name="members_entry">メンバー</string>
+    <string name="members_section_members">メンバー</string>
+    <string name="members_section_invitations">承諾待ちの招待</string>
+    <string name="members_invite_title">メールで招待</string>
+    <string name="members_email">メールアドレス</string>
+    <string name="members_role">ロール</string>
+    <string name="members_invite">招待</string>
+    <string name="members_owner">オーナー</string>
+    <string name="members_actions">%1$s の操作</string>
+    <string name="members_resend">再送</string>
+    <string name="members_cancel_invite">招待を取り消す</string>
+    <string name="members_remove">チームから削除</string>
+    <string name="members_remove_confirm">%1$s をチームから削除しますか？すぐにアクセスできなくなります。</string>
+    <string name="members_cancel_confirm">%1$s への招待を取り消しますか？</string>
+    <string name="members_leave">チームを退出</string>
+    <string name="members_leave_confirm">このチームを退出しますか？再度招待されるまでアクセスできなくなります。</string>
+    <string name="members_invited">%1$s に招待を送信しました。</string>
+    <string name="members_invited_no_email">%1$s への招待を作成しましたが、メールを送信できませんでした。</string>
+    <string name="members_resent">%1$s に招待を再送しました。</string>
+    <string name="members_resent_no_email">%1$s への招待は有効ですが、メールを送信できませんでした。</string>
+    <string name="members_cancelled">%1$s への招待を取り消しました。</string>
+    <string name="members_role_changed">%1$s を%2$sにしました。</string>
+    <string name="members_removed">%1$s をチームから削除しました。</string>
+    <string name="members_load_failed">チームメンバーを読み込めませんでした。</string>
+    <string name="members_err_invalid_email">有効なメールアドレスを入力してください。</string>
+    <string name="members_err_invite">招待を送信できませんでした。</string>
+    <string name="members_err_member">メンバーを更新できませんでした。</string>
+    <string name="members_err_leave">チームを退出できませんでした。</string>
+    <string name="members_err_owner_role">オーナーのロールは変更できません。</string>
+    <string name="members_err_self_role">自分のロールは変更できません。</string>
+    <string name="members_err_owner_remove">オーナーは削除できません。</string>
+    <string name="members_err_self_remove">自分自身は削除できません。代わりに「チームを退出」を使ってください。</string>
+    <string name="members_err_last_admin">チームには管理者が少なくとも1人必要です。</string>
+    <string name="members_err_owner_leave">オーナーは退出できません。先にチームを譲渡するか削除してください。</string>
+    <string name="members_err_last_admin_leave">あなたが最後の管理者です。先に別の人を管理者にしてください。</string>
+    <string name="members_err_member_gone">そのメンバーはすでにいません。</string>
+    <string name="members_err_invite_gone">その招待はすでにありません。</string>
+    <string name="members_err_already_invited">そのメールアドレスはすでに招待されています。</string>
+    <string name="members_err_resend_too_soon">この招待は先ほど送信されました。数分後にもう一度お試しください。</string>
+    <string name="members_err_forbidden">チーム管理者のみ実行できます。</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">Membres de l’équipe</string>
+    <string name="members_entry">Membres</string>
+    <string name="members_section_members">Membres</string>
+    <string name="members_section_invitations">Invitations en attente</string>
+    <string name="members_invite_title">Inviter par e-mail</string>
+    <string name="members_email">Adresse e-mail</string>
+    <string name="members_role">Rôle</string>
+    <string name="members_invite">Inviter</string>
+    <string name="members_owner">Propriétaire</string>
+    <string name="members_actions">Actions pour %1$s</string>
+    <string name="members_resend">Renvoyer</string>
+    <string name="members_cancel_invite">Annuler l’invitation</string>
+    <string name="members_remove">Retirer de l’équipe</string>
+    <string name="members_remove_confirm">Retirer %1$s de l’équipe ? Cette personne perd l’accès immédiatement.</string>
+    <string name="members_cancel_confirm">Annuler l’invitation de %1$s ?</string>
+    <string name="members_leave">Quitter l’équipe</string>
+    <string name="members_leave_confirm">Quitter cette équipe ? Vous perdez l’accès jusqu’à ce que quelqu’un vous invite à nouveau.</string>
+    <string name="members_invited">Invitation envoyée à %1$s.</string>
+    <string name="members_invited_no_email">L’invitation pour %1$s est créée, mais l’e-mail n’a pas pu être envoyé.</string>
+    <string name="members_resent">Invitation renvoyée à %1$s.</string>
+    <string name="members_resent_no_email">L’invitation pour %1$s reste valide, mais l’e-mail n’a pas pu être envoyé.</string>
+    <string name="members_cancelled">Invitation de %1$s annulée.</string>
+    <string name="members_role_changed">%1$s est maintenant %2$s.</string>
+    <string name="members_removed">%1$s a été retiré de l’équipe.</string>
+    <string name="members_load_failed">Impossible de charger les membres de l’équipe.</string>
+    <string name="members_err_invalid_email">Saisissez une adresse e-mail valide.</string>
+    <string name="members_err_invite">Impossible d’envoyer l’invitation.</string>
+    <string name="members_err_member">Impossible de mettre à jour le membre.</string>
+    <string name="members_err_leave">Impossible de quitter l’équipe.</string>
+    <string name="members_err_owner_role">Le rôle du propriétaire ne peut pas être modifié.</string>
+    <string name="members_err_self_role">Vous ne pouvez pas modifier votre propre rôle.</string>
+    <string name="members_err_owner_remove">Le propriétaire ne peut pas être retiré.</string>
+    <string name="members_err_self_remove">Vous ne pouvez pas vous retirer vous-même. Utilisez Quitter l’équipe.</string>
+    <string name="members_err_last_admin">Une équipe a besoin d’au moins un administrateur.</string>
+    <string name="members_err_owner_leave">Le propriétaire ne peut pas quitter l’équipe. Transférez-la ou supprimez-la d’abord.</string>
+    <string name="members_err_last_admin_leave">Vous êtes le dernier administrateur. Nommez d’abord une autre personne administratrice.</string>
+    <string name="members_err_member_gone">Ce membre n’est plus là.</string>
+    <string name="members_err_invite_gone">Cette invitation n’existe plus.</string>
+    <string name="members_err_already_invited">Cet e-mail a déjà été invité.</string>
+    <string name="members_err_resend_too_soon">Cette invitation vient d’être envoyée. Réessayez dans quelques minutes.</string>
+    <string name="members_err_forbidden">Seuls les administrateurs de l’équipe peuvent le faire.</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">团队成员</string>
+    <string name="members_entry">成员</string>
+    <string name="members_section_members">成员</string>
+    <string name="members_section_invitations">待回复的邀请</string>
+    <string name="members_invite_title">通过电子邮件邀请</string>
+    <string name="members_email">电子邮件地址</string>
+    <string name="members_role">角色</string>
+    <string name="members_invite">邀请</string>
+    <string name="members_owner">所有者</string>
+    <string name="members_actions">%1$s 的操作</string>
+    <string name="members_resend">重新发送</string>
+    <string name="members_cancel_invite">取消邀请</string>
+    <string name="members_remove">移出团队</string>
+    <string name="members_remove_confirm">要将 %1$s 移出团队吗？对方会立即失去访问权限。</string>
+    <string name="members_cancel_confirm">要取消对 %1$s 的邀请吗？</string>
+    <string name="members_leave">退出团队</string>
+    <string name="members_leave_confirm">要退出这个团队吗？在有人再次邀请你之前，你将无法访问。</string>
+    <string name="members_invited">已向 %1$s 发送邀请。</string>
+    <string name="members_invited_no_email">已为 %1$s 创建邀请，但邮件无法发送。</string>
+    <string name="members_resent">已再次向 %1$s 发送邀请。</string>
+    <string name="members_resent_no_email">%1$s 的邀请仍然有效，但邮件无法发送。</string>
+    <string name="members_cancelled">已取消对 %1$s 的邀请。</string>
+    <string name="members_role_changed">%1$s 现在是%2$s。</string>
+    <string name="members_removed">已将 %1$s 移出团队。</string>
+    <string name="members_load_failed">无法加载团队成员。</string>
+    <string name="members_err_invalid_email">请输入有效的电子邮件地址。</string>
+    <string name="members_err_invite">无法发送邀请。</string>
+    <string name="members_err_member">无法更新成员。</string>
+    <string name="members_err_leave">无法退出团队。</string>
+    <string name="members_err_owner_role">无法更改所有者的角色。</string>
+    <string name="members_err_self_role">你无法更改自己的角色。</string>
+    <string name="members_err_owner_remove">无法移除所有者。</string>
+    <string name="members_err_self_remove">你无法移除自己，请改用“退出团队”。</string>
+    <string name="members_err_last_admin">团队至少需要一位管理员。</string>
+    <string name="members_err_owner_leave">所有者无法退出，请先转让或删除团队。</string>
+    <string name="members_err_last_admin_leave">你是最后一位管理员，请先指定其他人为管理员。</string>
+    <string name="members_err_member_gone">该成员已不在团队中。</string>
+    <string name="members_err_invite_gone">该邀请已不存在。</string>
+    <string name="members_err_already_invited">该电子邮件已被邀请。</string>
+    <string name="members_err_resend_too_soon">这封邀请刚刚发出，请几分钟后再试。</string>
+    <string name="members_err_forbidden">只有团队管理员可以这样做。</string>
+</resources>
