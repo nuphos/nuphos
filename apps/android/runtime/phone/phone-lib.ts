@@ -109,3 +109,59 @@ export function clientHeader(value: unknown): string {
     ? value
     : 'nuphos-android/unknown'
 }
+
+/** How long the gateway gets to bind and report its port. A cold start on a phone is slow. */
+export const GATEWAY_REPORT_TIMEOUT_MS = 15_000
+const GATEWAY_REPORT_LINE = /^openab-listen 127\.0\.0\.1:(\d{1,5})\n$/
+const GATEWAY_REPORT_MAX = 64
+
+/**
+ * Waits for the gateway to report the port it bound. openab is started with
+ * GATEWAY_LISTEN=127.0.0.1:0 and OPENAB_LISTEN_REPORT_FD pointing at `report`, a pipe only it
+ * holds; it writes `openab-listen 127.0.0.1:<port>` once the listener is bound and closes the pipe.
+ * Anything else ends the start: the child exiting first, no report in time, or a malformed report.
+ * There is no fallback to picking a port up front, which would leave a gap before the bind.
+ */
+export function waitForGatewayPort(
+  child: { once(event: 'exit', fn: () => void): unknown; off(event: 'exit', fn: () => void): unknown },
+  report: NodeJS.ReadableStream & { destroy(): void },
+  timeoutMs = GATEWAY_REPORT_TIMEOUT_MS,
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    let text = ''
+    let settled = false
+    const finish = (error: Error | undefined, port?: number) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.off('exit', exited)
+      report.removeListener('data', data)
+      report.removeListener('end', ended)
+      report.removeListener('error', ended)
+      report.destroy()
+      if (error) reject(error)
+      else resolve(port!)
+    }
+    const exited = () => finish(Error('Gateway stopped before it was ready'))
+    const malformed = () => finish(Error('Gateway reported an unexpected address'))
+    const data = (chunk: Buffer | string) => {
+      text += String(chunk)
+      if (text.length > GATEWAY_REPORT_MAX) return malformed()
+      const newline = text.indexOf('\n')
+      if (newline < 0) return
+      if (newline !== text.length - 1) return malformed()
+      const match = GATEWAY_REPORT_LINE.exec(text)
+      const port = match ? Number(match[1]) : 0
+      if (port < 1 || port > 65535) return malformed()
+      finish(undefined, port)
+    }
+    // The pipe closes when the gateway reports (after the line) or exits; a close without a
+    // complete line means it never reported.
+    const ended = () => (text ? malformed() : exited())
+    const timer = setTimeout(() => finish(Error('Gateway did not report its port in time')), timeoutMs)
+    child.once('exit', exited)
+    report.on('data', data)
+    report.on('end', ended)
+    report.on('error', ended)
+  })
+}

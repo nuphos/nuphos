@@ -5,7 +5,7 @@ import path from 'node:path'
 import net from 'node:net'
 import http from 'node:http'
 import http2 from 'node:http2'
-import { Duplex } from 'node:stream'
+import { Duplex, Readable } from 'node:stream'
 import readline from 'node:readline'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { spawn, execFileSync } from 'node:child_process'
@@ -26,6 +26,7 @@ import {
   currentUid,
   runtimeAdapter,
   tlsEnv,
+  waitForGatewayPort,
 } from './phone-lib.ts'
 
 const root = process.cwd()
@@ -511,9 +512,6 @@ async function start(msg: { base: string; token: string; label: string; client?:
   const headers = { authorization: 'Bearer ' + msg.token, 'x-atlas-client': clientHeader(msg.client) }
   await register(msg, headers, id)
   const authKey = randomBytes(32).toString('hex')
-  const reservation = net.createServer()
-  const port = await listen(reservation)
-  await new Promise<void>((resolve) => reservation.close(() => resolve()))
   const adapter = runtimeAdapter(path.join(asset, 'rt'), 'codex')
   const hostUrl = await startCodeModeHost()
   writeCodexConfig(hostUrl)
@@ -527,7 +525,8 @@ async function start(msg: { base: string; token: string; label: string; client?:
     agentHome: home,
     workspace,
     openabHome: gatewayHome,
-    port,
+    // Port 0: the gateway binds a free loopback port itself and reports it (waitForGatewayPort).
+    port: 0,
     authKey,
     env: withoutProxy(cliEnv()),
     secretEnv: {
@@ -544,12 +543,13 @@ async function start(msg: { base: string; token: string; label: string; client?:
   const env = openabEnv(launch)
   delete env.OPENAB_RUNTIME_TERMINAL_CWD
   delete env.OPENAB_RUNTIME_TERMINAL_HOME
+  env.OPENAB_LISTEN_REPORT_FD = '3'
   const gateway = track(
     spawn(launch.bundle.openab, ['run', '-c', cfg], {
       env,
       cwd: workspace,
       detached: true,
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
     }),
   )
   gateway.on('error', () => {
@@ -562,17 +562,8 @@ async function start(msg: { base: string; token: string; label: string; client?:
       stop()
     }
   })
-  let ready = false
-  for (let i = 0; i < 60; i++) {
-    try {
-      await fetch('http://127.0.0.1:' + port + '/')
-      ready = true
-      break
-    } catch {
-      await new Promise((r) => setTimeout(r, 100))
-    }
-  }
-  if (!ready) throw Error('Gateway did not start')
+  // The reported port is the gateway's own bound listener, so no readiness probe is needed.
+  const port = await waitForGatewayPort(gateway, gateway.stdio[3] as Readable)
   tunnel = new RuntimeTunnelClient({
     connectBackend(reclaim) {
       return quiet(
