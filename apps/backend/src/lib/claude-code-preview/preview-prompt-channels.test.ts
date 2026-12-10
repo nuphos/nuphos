@@ -62,7 +62,7 @@ test('an agent in a channel is told to post what its people should know there', 
   expect(text).toContain('group chat')
   // #6535: the rule against acknowledging other Bots never keeps a person waiting in silence.
   const noBotAck = text.indexOf('sign off to another Bot')
-  const personAck = text.indexOf('post one short line saying what you will do before you start')
+  const personAck = text.indexOf('post one short line saying what you will do before going further')
 
   expect(noBotAck).toBeGreaterThan(-1)
   expect(personAck).toBeGreaterThan(noBotAck)

@@ -173,14 +173,19 @@ describe('Bot identity', () => {
   })
 
   // #6535: a Bot that works for minutes before its first post looks stuck.
+  // A question is no exception, and the limit is two calls made, not a guess at the work ahead.
   test('a Bot says what it will do before it delegates, and answers a quick question alone', () => {
     const bot = renderInstructionsBlock([], [], { name: 'Release Helper' }) ?? ''
-    const ack = bot.indexOf('first tell them in one short line what you will do')
+    const ack = bot.indexOf('starts with one short line telling them what you will check or do')
 
+    expect(bot).toContain(
+      'When one or two quick tool calls answer a question or request, just answer',
+    )
     expect(ack).toBeGreaterThan(-1)
     expect(bot.slice(ack)).toContain('`channel_post`')
     expect(ack).toBeLessThan(bot.indexOf('`create_thread`'))
-    expect(bot).toContain('Answer quick questions and lookups yourself, with only the answer')
+    expect(bot).toContain('a question as much as a task')
+    expect(bot).toContain('when two quick calls did not settle something')
   })
 
   test('a Bot without instructions is told to ask for them', () => {
