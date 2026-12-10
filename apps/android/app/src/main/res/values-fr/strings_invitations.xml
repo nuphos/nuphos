@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">Administrateur</string>
+    <string name="team_role_editor">Éditeur</string>
+    <string name="team_role_viewer">Lecteur</string>
+    <string name="invitations_title">Invitations d\'équipe</string>
+    <string name="invitations_banner">Des invitations d\'équipe vous attendent.</string>
+    <string name="invitations_view">Afficher</string>
+    <string name="invitations_invited_as">Invité en tant que %1$s</string>
+    <string name="invitations_accept">Accepter</string>
+    <string name="invitations_reject">Refuser</string>
+    <string name="invitations_none">Aucune invitation en attente.</string>
+    <string name="invitations_gone">Cette invitation a déjà reçu une réponse ou a été retirée.</string>
+    <string name="invitations_team_gone">Cette équipe n\'existe plus.</string>
+    <string name="invitations_forbidden">Vous ne pouvez pas répondre à cette invitation.</string>
+    <string name="invitations_failed">Impossible de répondre à l\'invitation. Réessayez.</string>
+</resources>

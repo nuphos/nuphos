@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">管理員</string>
+    <string name="team_role_editor">編輯者</string>
+    <string name="team_role_viewer">檢視者</string>
+    <string name="invitations_title">團隊邀請</string>
+    <string name="invitations_banner">你有待處理的團隊邀請。</string>
+    <string name="invitations_view">檢視</string>
+    <string name="invitations_invited_as">以%1$s身分受邀</string>
+    <string name="invitations_accept">接受</string>
+    <string name="invitations_reject">拒絕</string>
+    <string name="invitations_none">沒有待處理的邀請。</string>
+    <string name="invitations_gone">此邀請已回覆或已被撤銷。</string>
+    <string name="invitations_team_gone">此團隊已不存在。</string>
+    <string name="invitations_forbidden">你無法回覆此邀請。</string>
+    <string name="invitations_failed">無法回覆邀請，請再試一次。</string>
+</resources>

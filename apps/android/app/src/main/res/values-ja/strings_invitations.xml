@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">管理者</string>
+    <string name="team_role_editor">編集者</string>
+    <string name="team_role_viewer">閲覧者</string>
+    <string name="invitations_title">チームへの招待</string>
+    <string name="invitations_banner">チームへの招待が届いています。</string>
+    <string name="invitations_view">表示</string>
+    <string name="invitations_invited_as">%1$sとして招待</string>
+    <string name="invitations_accept">承諾</string>
+    <string name="invitations_reject">拒否</string>
+    <string name="invitations_none">保留中の招待はありません。</string>
+    <string name="invitations_gone">この招待はすでに回答済みか、取り消されています。</string>
+    <string name="invitations_team_gone">このチームは存在しなくなりました。</string>
+    <string name="invitations_forbidden">この招待には回答できません。</string>
+    <string name="invitations_failed">招待に回答できませんでした。もう一度お試しください。</string>
+</resources>

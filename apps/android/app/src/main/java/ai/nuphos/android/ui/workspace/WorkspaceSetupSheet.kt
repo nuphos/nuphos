@@ -7,24 +7,31 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ai.nuphos.android.session.InvitationsStore
 import ai.nuphos.android.session.WorkspaceSetupStore
+import ai.nuphos.android.ui.invitations.InvitationRows
 import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkspaceSetupSheet(store: WorkspaceSetupStore, onDismiss: () -> Unit) {
+fun WorkspaceSetupSheet(store: WorkspaceSetupStore, invitations: InvitationsStore? = null, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     val state = store.state
     DisposableEffect(store) {
         store.open()
         onDispose { store.close() }
     }
+    LaunchedEffect(invitations) { invitations?.refresh() }
     // Fully expanded, so Create is never left under the navigation bar of a half-open sheet.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.shell_set_up_workspace), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.shell_workspace_setup_body))
+            if (invitations != null && (invitations.pendingCount > 0 || invitations.state.error != null)) {
+                Text(stringResource(R.string.invitations_title), style = MaterialTheme.typography.titleMedium)
+                InvitationRows(invitations)
+            }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             state.message?.let { Text(it) }
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
