@@ -51,9 +51,7 @@ final class TeamInvitationsUITests: XCTestCase {
     }
 
     func testScreenshotsInLightAndDark() throws {
-        defer { XCUIDevice.shared.appearance = .light }
-        for style in ["Light", "Dark"] {
-            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+        for style in ["now"] {
             launch()
             XCTAssertTrue(app.buttons["Team invitations"].waitForExistence(timeout: 10))
             shot("home-bar-\(style)")

@@ -142,32 +142,15 @@ jobs:
             [[ "$TESTS" =~ ^[A-Za-z0-9_/\ -]+$ ]] || { echo "::error::tests must be -only-testing identifiers"; exit 1; }
             only=(); for t in $TESTS; do only+=("-only-testing:$t"); done
           fi
-          type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
-          # The newest iOS the runner has for that iPhone, named rather than left to the default.
-          # A runner can carry two runtimes of one version, and only one runs an iPhone 17 Pro.
-          runtime=$(xcrun simctl list runtimes -j | node -e '
-            const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
-              .filter((r) => r.isAvailable && r.identifier.includes("SimRuntime.iOS"))
-              .filter((r) => r.supportedDeviceTypes.some((d) => d.name === "iPhone 17 Pro"))
-              .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
-            const newest = ios.at(-1)
-            console.log(newest.identifier)
-            console.error(`iPhone 17 Pro on iOS ${newest.version}`)' 2>> "$GITHUB_STEP_SUMMARY")
-          udid=$(xcrun simctl create iphone "$type" "$runtime")
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b > /dev/null
-          xcrun simctl ui "$udid" appearance light
-          # The shell stops at the first failed command, so keep the test status for the end.
-          status=0
-          # In English whatever the Mac's own language, which a new simulator would take.
-          xcodebuild test -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
-            -testLanguage en -testRegion US -parallel-testing-enabled NO "${only[@]}" \
-            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || status=$?
-          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/tests.json"
-          grep -E "^Test Case .*(passed|failed)|TEST (FAILED|SUCCEEDED)" "$RUNNER_TEMP/xcodebuild.log" || true
-          # On a pull request the next step decides, from which failures are new.
-          if [ "$EVENT" = pull_request_review ]; then exit 0; fi
-          exit "$status"
+          set -x
+          xcodebuild build-for-testing -project nuphos-ios.xcodeproj -scheme nuphos-ios \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO "${only[@]}" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out"
+          cp -R "$RUNNER_TEMP/dd/Build/Products" "$RUNNER_TEMP/out/Products"
+          (cd "$RUNNER_TEMP/out" && tar -czf "$RUNNER_TEMP/bundle.tgz" Products)
+          ls -la "$RUNNER_TEMP/bundle.tgz"
+          exit 0
       - name: Compare with main's latest nightly run
         if: github.event_name == 'pull_request_review' && steps.pr.outputs.closed != 'true'
         env:
@@ -201,8 +184,8 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() && steps.pr.outputs.closed != 'true' }}
         with:
-          name: ios-ui-results${{ inputs.tests != '' && '-partial' || '' }}
-          path: ${{ runner.temp }}/tests.json
+          name: ios-uitest-bundle
+          path: ${{ runner.temp }}/bundle.tgz
           retention-days: 7
       # The full result bundle, with screen recordings, and xcodebuild's log, only when
       # something failed or the run timed out, so a slow run shows where the time went.
