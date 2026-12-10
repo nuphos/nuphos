@@ -51,8 +51,10 @@ final class TeamInvitationsUITests: XCTestCase {
     }
 
     func testScreenshotsInLightAndDark() throws {
+        defer { XCUIDevice.shared.appearance = .light }
         for style in ["Light", "Dark"] {
-            launch(style: style)
+            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+            launch()
             XCTAssertTrue(app.buttons["Team invitations"].waitForExistence(timeout: 10))
             shot("home-bar-\(style)")
             app.buttons["Team invitations"].tap()
@@ -66,10 +68,10 @@ final class TeamInvitationsUITests: XCTestCase {
         }
     }
 
-    private func launch(style: String = "Light") {
+    private func launch() {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats", "-AppleInterfaceStyle", style]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
     }
