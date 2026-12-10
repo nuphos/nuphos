@@ -65,6 +65,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     var deletion by remember(user.id) { mutableStateOf(false) }
     var devices by remember(user.id) { mutableStateOf(false) }
     var twoFactor by remember(user.id) { mutableStateOf(TwoFactorResume.take(context)) }
+    var vault by remember(user.id) { mutableStateOf(false) }
     var withdraw by remember(user.id) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     PushedPage(stringResource(R.string.account), onDismiss, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
@@ -74,6 +75,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
             consentError = auth.consentError,
             onDevices = { devices = true },
             onTwoFactor = { twoFactor = true },
+            onVault = { vault = true },
             onPrivacy = { uri.openUri("https://nuphos.ai/privacy") },
             onWithdraw = { withdraw = true },
             onDeletion = { deletion = true },
@@ -130,6 +132,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     if (edit) EditProfileSheet(user = auth.user ?: user, onDismiss = { edit = false })
     if (devices) SignedInDevicesSheet(onDismiss = { devices = false })
     if (twoFactor) TwoFactorSheet(onDismiss = { twoFactor = false })
+    if (vault) ai.nuphos.android.ui.vault.VaultPage(onDismiss = { vault = false })
     if (deletion) AccountDeletionSheet(onDismiss = { deletion = false })
     if (appIcon) AppIconSheet(onDismiss = { appIcon = false })
     if (withdraw) {
@@ -154,6 +157,7 @@ internal fun ProfileContent(
     consentError: String?,
     onDevices: () -> Unit,
     onTwoFactor: () -> Unit,
+    onVault: (() -> Unit)? = null,
     onPrivacy: () -> Unit,
     onWithdraw: () -> Unit,
     onDeletion: () -> Unit,
@@ -184,6 +188,10 @@ internal fun ProfileContent(
                 ProfileAction(stringResource(R.string.profile_devices_title), disclosure = true, onClick = onDevices)
                 ProfileDivider(Modifier.testTag("profile-account-line-devices"))
                 ProfileAction(stringResource(R.string.profile_two_factor), disclosure = true, onClick = onTwoFactor)
+                if (onVault != null) {
+                    ProfileDivider(Modifier.testTag("profile-account-line-vault"))
+                    ProfileAction(stringResource(R.string.vault_title), disclosure = true, onClick = onVault)
+                }
                 if (workspaceSettings != null) {
                     ProfileDivider(Modifier.testTag("profile-account-line-workspace"))
                     workspaceSettings()

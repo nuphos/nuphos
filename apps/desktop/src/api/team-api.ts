@@ -172,6 +172,10 @@ export const teamApi = {
   atlasDeleteLarkUserMapping: (teamId: string, openId: string) =>
     window.api.atlasDeleteLarkUserMapping(teamId, openId),
   atlasCreateLarkPairCode: (teamId: string) => window.api.atlasCreateLarkPairCode(teamId),
+  atlasGetWhatsAppStatus: (teamId: string) => window.api.atlasGetWhatsAppStatus(teamId),
+  atlasConnectWhatsApp: (teamId: string, apiKey: string) =>
+    window.api.atlasConnectWhatsApp(teamId, apiKey),
+  atlasDisconnectWhatsApp: (teamId: string) => window.api.atlasDisconnectWhatsApp(teamId),
   atlasGetApiUrl: () => window.api.atlasGetApiUrl(),
   atlasListClusters: (teamId: string) => window.api.atlasListClusters(teamId),
   atlasUseCluster: (teamId: string, provider: string, region: string, name: string) =>
