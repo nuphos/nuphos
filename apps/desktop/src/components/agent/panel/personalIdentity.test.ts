@@ -179,6 +179,22 @@ describe('own credential without a team binding', () => {
     ])
   })
 
+  test("a new chat's default selection leaves out an own credential that needs reconnecting", () => {
+    const loaded = {
+      ...EMPTY_CREDENTIAL_OPTIONS,
+      personalCredentials: [
+        ...own,
+        {
+          provider: 'gmail' as const,
+          login: 'fong@example.com',
+          status: 'reconnect_required' as const,
+        },
+      ],
+    } as AgentCredentialOptions
+
+    assert.deepEqual(defaultCredentialAccess(loaded).personalCredentialIds, ['github', 'linear'])
+  })
+
   test('ticking adds the provider and unticking removes only it', () => {
     const ticked = setPersonalOnly(
       setPersonalOnly(emptyCredentialAccess(), 'github', true),
