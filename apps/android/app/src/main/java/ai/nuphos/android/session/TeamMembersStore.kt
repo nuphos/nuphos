@@ -40,9 +40,11 @@ class TeamMembersStore(
     private val sourceCurrent: () -> Boolean,
     private val expired: () -> Unit,
     /** Called once the viewer has left the team. */
-    private val onLeft: () -> Unit,
+    private val onLeft: suspend () -> Unit,
     /** Messages for the page; absent in JVM tests, where they read as empty. */
     private val strings: android.content.res.Resources? = null,
+    /** Runs a leave and its follow-up, which must outlive the page: the server may already have accepted it. */
+    private val leaveScope: CoroutineScope = scope,
 ) {
     var state by mutableStateOf(TeamMembersState())
         private set
@@ -76,8 +78,6 @@ class TeamMembersStore(
     }
 
     fun close() {
-        // A leave the server may already have accepted still reports back, so Home drops the team.
-        if (leaving) return
         generation++
         job?.cancel(); job = null
         state = state.copy(busy = null, refreshing = false)
@@ -130,15 +130,14 @@ class TeamMembersStore(
         }
     }
 
-    private var leaving = false
+    private var leaveJob: Job? = null
 
     fun leave() {
         if (!canLeave) return
         if (state.busy != null || !sourceCurrent()) return
         val ticket = ++generation
-        leaving = true
         state = state.copy(busy = LEAVE, refreshing = false, error = null, notice = null)
-        job = scope.launch {
+        leaveJob = leaveScope.launch {
             try {
                 api.leave()
                 onLeft()
@@ -146,7 +145,6 @@ class TeamMembersStore(
                 if (e is CancellationException) throw e
                 if (current(ticket)) fail(e, R.string.members_err_leave)
             } finally {
-                leaving = false
                 if (current(ticket)) state = state.copy(busy = null)
             }
         }

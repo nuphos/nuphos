@@ -35,9 +35,9 @@ class TeamMembersStoreTest {
 
     private fun store(
         scope: kotlinx.coroutines.CoroutineScope, api: TeamMembersTransport, canManage: Boolean = true,
-        selfId: String = "me", ownerId: String? = "owner", expired: () -> Unit = {}, onLeft: () -> Unit = {},
-        current: () -> Boolean = { true },
-    ) = TeamMembersStore(api, scope, selfId, ownerId, canManage, current, expired, onLeft)
+        selfId: String = "me", ownerId: String? = "owner", expired: () -> Unit = {}, onLeft: suspend () -> Unit = {},
+        current: () -> Boolean = { true }, leaveScope: kotlinx.coroutines.CoroutineScope = scope,
+    ) = TeamMembersStore(api, scope, selfId, ownerId, canManage, current, expired, onLeft, leaveScope = leaveScope)
 
     @Test fun refreshLoadsMembersAndInvitations() = runTest {
         val s = store(this, Fake(listOf(owner, me, editor), listOf(sent)))
@@ -123,9 +123,10 @@ class TeamMembersStoreTest {
 
     @Test fun closingThePageDuringALeaveStillCallsBack() = runTest {
         val api = Fake(listOf(me)); api.wait = CompletableDeferred(); var left = 0
-        val s = store(this, api, onLeft = { left++ })
+        val page = kotlinx.coroutines.Job(coroutineContext[kotlinx.coroutines.Job])
+        val s = store(kotlinx.coroutines.CoroutineScope(coroutineContext + page), api, onLeft = { left++ }, leaveScope = this)
         s.leave(); runCurrent()
-        s.close(); api.wait!!.complete(Unit); advanceUntilIdle()
+        s.close(); page.cancel(); api.wait!!.complete(Unit); advanceUntilIdle()
         assertEquals(listOf("leave"), api.writes); assertEquals(1, left)
     }
 
