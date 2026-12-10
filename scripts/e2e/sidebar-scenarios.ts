@@ -35,6 +35,52 @@ export const sidebarScenarios: Scenario[] = [
       }
     },
   },
+  {
+    // Collapsing turned the sidebar click-through under a still pointer; the stray
+    // leave that followed reopened it as a floating peek over the widened chat.
+    name: 'a collapsed sidebar stays hidden until the pointer reaches the left edge',
+    run: async (page) => {
+      await page.getByRole('tab', { name: 'Tasks' }).click()
+      const sidebarRight = () =>
+        page.evaluate(
+          () => document.querySelector('aside.sidebar-surface')!.getBoundingClientRect().right,
+        )
+      const settle = () => page.waitForTimeout(700)
+      const hide = (await page.getByRole('button', { name: 'Hide sidebar' }).boundingBox())!
+      const x = hide.x + hide.width / 2
+      const y = hide.y + hide.height / 2
+
+      await page.mouse.move(x, y)
+      await page.mouse.click(x, y)
+      await page.mouse.move(x + 1, y)
+      await page.mouse.move(x + 2, y + 1)
+      await settle()
+      await page.screenshot({ path: `${artifacts}/sidebar-collapsed.png` })
+      const collapsed = await sidebarRight()
+
+      must(
+        collapsed <= 0,
+        `the sidebar to stay hidden after collapsing, got its right edge at ${collapsed}`,
+      )
+      // The window's left edge is what peeks it, and leaving past its trailing edge hides it again.
+      await page.mouse.move(2, 300, { steps: 10 })
+      await settle()
+      await page.screenshot({ path: `${artifacts}/sidebar-peek.png` })
+      must((await sidebarRight()) > 0, 'the left edge to peek the collapsed sidebar')
+      await page.mouse.move(700, 300, { steps: 10 })
+      await settle()
+      const left = await sidebarRight()
+
+      must(left <= 0, `the peek to hide past its trailing edge, got its right edge at ${left}`)
+      // The hidden sidebar keeps its own toggle off screen; expand from the content's.
+      await page
+        .locator('button[aria-label="Show sidebar"]:not(aside *)')
+        .filter({ visible: true })
+        .first()
+        .click()
+      await page.getByRole('button', { name: 'Hide sidebar' }).waitFor()
+    },
+  },
 ]
 
 export const botFoldScenarios: Scenario[] = [

@@ -186,9 +186,9 @@ export const Sidebar = memo(function Sidebar({
           width,
           transform: showSidebar ? 'translateX(0)' : 'translateX(-100%)',
         }}
-        onMouseEnter={collapsed ? () => setPeek(true) : undefined}
-        // Only leaving past the trailing edge dismisses the peek.
-        onMouseLeave={collapsed ? (event) => setPeek(event.clientX < width) : undefined}
+        // Only the edge strip opens a peek. Leaving can only end one, and only past
+        // the trailing edge: collapsing under a still pointer also fires a leave.
+        onMouseLeave={collapsed ? (event) => event.clientX >= width && setPeek(false) : undefined}
         data-focus-region={showSidebar ? 'sidebar' : undefined}
         className={clsx(
           'sidebar-surface absolute left-0 top-0 bottom-0 z-40 flex flex-col',
