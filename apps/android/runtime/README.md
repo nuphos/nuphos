@@ -2,7 +2,9 @@
 
 The programs the phone runtime runs (Codex, Node.js, git, curl, BusyBox, ripgrep, openab), packaged
 into the APK's native library directory when the app is built with `-PnuphosRuntimeExecutables=true`.
-The flag is off by default. No binary is committed here.
+The flag is off by default and works only for debug builds: it also turns the phone runtime on in
+that build, and a release build with it fails. Release builds never run the phone runtime. No binary is
+committed here.
 
 | File | What it is |
 |---|---|
