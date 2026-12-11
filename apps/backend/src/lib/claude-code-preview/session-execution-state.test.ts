@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 
 import { AppError } from '@/lib/errors'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
 import { conversationExecutionState, probeExecutionState } from './session-execution-state'
 
@@ -10,11 +11,14 @@ import type { AgentConversation } from '@/lib/agent/db'
 let endpoint = ''
 let refusal: Error | undefined
 
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: () =>
-    refusal
-      ? Promise.reject(refusal)
-      : Promise.resolve([{ url: endpoint, authKey: 'operator-fixture' }]),
+// Placing a conversation on the runtime writes to the database, which this suite never opens.
+useAgentDb({ stampConversationRuntimeInstance: async () => {} })
+useRuntimeCatalog({
+  developmentRuntimeEndpoint: () => {
+    if (refusal) throw refusal
+
+    return { url: endpoint, authKey: 'operator-fixture', runtimeId: 'development-claude-code' }
+  },
 })
 
 test('legacy conversation state follows its OpenAB placement and permits a follow-up', async () => {

@@ -76,7 +76,7 @@ useRuntimeCatalog({
 
     return instances
   },
-  listRuntimeQuotas: async (_teamId: string, instances: RuntimeInstance[]) =>
+  listRuntimeQuotas: async (instances: RuntimeInstance[]) =>
     instances.map((entry) => quota(entry.id, usedPercent[entry.id] ?? 0)),
 })
 useConversationChatRoute({

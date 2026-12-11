@@ -348,13 +348,11 @@ describe('defaultConversationRuntimeId', () => {
     expect(defaultConversationRuntimeId([registered('team'), ...boxes], ME)).toBeUndefined()
   })
 
-  test('a registered team agent that is not ready, plus an own agent on a shared computer, runs on the own agent', () => {
-    const notReady = { ...registered('team'), notReady: true } as RuntimeInstance
+  test('a disabled team agent, plus an own agent on a shared computer, runs on the own agent', () => {
     const disabled = { ...registered('off'), status: 'disabled' } as RuntimeInstance
 
-    expect(defaultConversationRuntimeId([notReady, shared('mine', ME)], ME)).toBe('mine')
     expect(defaultConversationRuntimeId([disabled, shared('mine', ME)], ME)).toBe('mine')
-    expect(defaultConversationRuntimeId([notReady, box('box'), shared('mine', ME)], ME)).toBe('box')
+    expect(defaultConversationRuntimeId([disabled, box('box'), shared('mine', ME)], ME)).toBe('box')
   })
 
   test("a teammate's Box still defaults, as before", () => {

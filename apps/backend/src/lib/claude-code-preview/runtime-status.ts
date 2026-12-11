@@ -6,13 +6,12 @@
 import { controlRegistry } from './agent-chat-registry'
 import { previewRuntimeObservability } from './agent-chat-runtime'
 import { developmentRuntimeEndpoint } from './runtime-catalog'
-import { pairedBindingRevoked } from './runtime-pairing'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { fetchStatusz } from './runtime-statusz'
 import { teamRuntimeSessions } from './runtime-team-sessions'
 
 import type { OpenAbProvider } from './runtime-provider'
 import type { OwnedSessionIds } from './runtime-team-sessions'
+import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
 import { getTeamAgentRuntime } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
@@ -110,8 +109,6 @@ export type PreviewRuntimeStatus = {
   apiKey?: true
   /** When a sign-in that lapses on its own (a one-year token) does; absent for one that refreshes. */
   credentialExpiresAt?: string
-  /** The runtime's owner revoked this team's connection; the runtime has to be joined again as a computer. */
-  credentialRevoked?: boolean
 }
 
 export async function claudeCodePreviewRuntimeStatus(
@@ -120,7 +117,7 @@ export async function claudeCodePreviewRuntimeStatus(
   provider: OpenAbProvider = 'claude-code',
   runtimeId?: string,
 ): Promise<PreviewRuntimeStatus> {
-  const endpoints = await resolveTeamRuntimeEndpoints(teamId, provider)
+  const endpoints: TeamRuntimeEndpoint[] = []
   const development = developmentRuntimeEndpoint(provider)
 
   if (development && runtimeId === development.runtimeId) endpoints.push(development)
@@ -134,7 +131,7 @@ export async function claudeCodePreviewRuntimeStatus(
   )
   const configured = registered.length > 0
   const selected = (await getTeamAgentRuntime(teamId)) === provider
-  const controls = await resolveTeamRuntimeEndpoints(teamId, provider, 'control')
+  const controls: TeamRuntimeEndpoint[] = []
 
   if (development && runtimeId === development.runtimeId) {
     const control = developmentRuntimeEndpoint(provider, 'control')
@@ -162,7 +159,6 @@ export async function claudeCodePreviewRuntimeStatus(
       }
     }),
   )
-  const reached = snapshots.every((result) => result.status === 'fulfilled')
   const known = snapshots.every(
     (result) => result.status === 'fulfilled' && result.value.sessions !== null,
   )
@@ -194,9 +190,6 @@ export async function claudeCodePreviewRuntimeStatus(
     ...(typeof authenticated === 'boolean' ? { authenticated } : {}),
     ...(typeof expiresAt === 'string' && !Number.isNaN(Date.parse(expiresAt))
       ? { credentialExpiresAt: expiresAt }
-      : {}),
-    ...(runtimeId && !reached && (await pairedBindingRevoked(teamId, runtimeId))
-      ? { credentialRevoked: true }
       : {}),
   }
   const probeTarget = registered[0]

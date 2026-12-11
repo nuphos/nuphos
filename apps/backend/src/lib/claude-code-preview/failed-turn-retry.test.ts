@@ -7,7 +7,6 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { moveConversationRuntime } from './conversation-runtime-move'
@@ -102,10 +101,7 @@ useRuntimeCatalog({
     status: 'active',
     kind: 'external',
   }),
-  developmentRuntimeEndpoint: () => {},
-})
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: async () => [{ runtimeId: 'new', url: 'wss://new', authKey: 'k' }],
+  developmentRuntimeEndpoint: () => ({ runtimeId: 'new', url: 'wss://new', authKey: 'k' }),
 })
 useAgentDb({
   getConversationMessages: async () => messages,

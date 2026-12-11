@@ -1,9 +1,5 @@
 import { authRefusedRuntimes } from '@/lib/claude-code-preview/runtime-auth-refusal'
-import {
-  listRuntimeInstances,
-  listRuntimeQuotas,
-  withRuntimeReadiness,
-} from '@/lib/claude-code-preview/runtime-catalog'
+import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
@@ -72,17 +68,10 @@ export async function threadRuntimes(
   actor: { teamId: string; userId: string },
   currentRuntimeId: string | undefined,
 ) {
-  const instances = await withRuntimeReadiness(
-    actor.teamId,
-    await listRuntimeInstances(actor.teamId, actor.userId),
-  )
+  const instances = await listRuntimeInstances(actor.teamId, actor.userId)
   const [quotas, models, refused] = await Promise.all([
-    listRuntimeQuotas(actor.teamId, instances),
-    Promise.all(
-      instances.map(async (instance) =>
-        instance.notReady ? null : offeredModels(actor, instance.id),
-      ),
-    ),
+    listRuntimeQuotas(instances),
+    Promise.all(instances.map((instance) => offeredModels(actor, instance.id))),
     authRefusedRuntimes(actor.teamId),
   ])
 
@@ -96,7 +85,7 @@ export async function threadRuntimes(
         provider: instance.provider,
         kind: instance.kind,
         status: instance.status,
-        ready: !instance.notReady && !unavailable,
+        ready: !unavailable,
         ...(unavailable ? { unavailable } : {}),
         current: instance.id === currentRuntimeId,
         quota: quotas[i],

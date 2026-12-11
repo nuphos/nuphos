@@ -35,10 +35,7 @@ export function assertClaudeCodeSetupConfigured(
  * computer: an agent there is the owner's when they added it, so another member's is never chosen.
  */
 export function defaultConversationRuntimeId(
-  instances: readonly Pick<
-    RuntimeInstance,
-    'id' | 'provider' | 'status' | 'kind' | 'local' | 'notReady'
-  >[],
+  instances: readonly Pick<RuntimeInstance, 'id' | 'provider' | 'status' | 'kind' | 'local'>[],
   userId: string,
   {
     recentIds = [],
@@ -58,12 +55,7 @@ export function defaultConversationRuntimeId(
       ))
 
   // A ready team agent runs it: the caller resolves the team's own.
-  if (
-    instances.some(
-      (instance) => instance.kind !== 'local' && !instance.notReady && usable(instance),
-    )
-  )
-    return undefined
+  if (instances.some((instance) => instance.kind !== 'local' && usable(instance))) return undefined
   const box = instances.find((instance) => instance.local?.box && usable(instance))
 
   if (box) return box.id

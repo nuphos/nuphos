@@ -10,7 +10,6 @@ import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -105,14 +104,15 @@ installQueuedTurnStarter(async (userId, sessionId) => {
 // The starter is module state: left installed, it would claim and release a later
 // suite's real queue, and each release would start it again.
 afterAll(() => installQueuedTurnStarter(null))
+const developmentRuntimeEndpoint = () => ({
+  runtimeId: 'new',
+  url: 'wss://new/acp',
+  authKey: 'private',
+})
+
 useRuntimeCatalog({
   requireRuntimeInstance: async () => target,
-  developmentRuntimeEndpoint: () => {},
-})
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: async () => [
-    { runtimeId: 'new', url: 'wss://new/acp', authKey: 'private' },
-  ],
+  developmentRuntimeEndpoint,
 })
 beforeEach(() => {
   memory = portabilityDb()
@@ -129,7 +129,7 @@ beforeEach(() => {
     provider: 'claude-code',
     label: 'New runtime',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
     createdAt: '',
   }
   conversation = {
@@ -353,7 +353,7 @@ useModels({
 useConversationChatRoute({ resolveConversationChatRuntime: async () => ({}) })
 const runtimeCatalogOverride = useRuntimeCatalog({
   requireRuntimeInstance: async () => target,
-  developmentRuntimeEndpoint: () => {},
+  developmentRuntimeEndpoint,
 })
 
 for (const automatic of [false, true]) {
@@ -367,7 +367,7 @@ for (const automatic of [false, true]) {
     if (automatic) {
       runtimeCatalogOverride({
         requireRuntimeInstance: async () => target,
-        developmentRuntimeEndpoint: () => {},
+        developmentRuntimeEndpoint,
         listRuntimeInstances: async () => [{ ...target, id: 'old' }, target],
         listRuntimeQuotas: async () => [
           { runtimeId: 'old', available: true, windows: [{ usedPercent: 95, resetsAt: null }] },

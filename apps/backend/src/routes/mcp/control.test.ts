@@ -74,7 +74,6 @@ useRuntimeCatalog({
       createdAt: '',
     },
   ],
-  withRuntimeReadiness: async (_team, instances) => instances,
 })
 useRunCancel({
   stopConversationTurn: async (conversation) => {

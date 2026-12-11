@@ -13,7 +13,6 @@ import {
   requireRuntimeInstance,
 } from './runtime-catalog'
 import { runtimeLabel as providerLabel } from './runtime-provider'
-import { listTeamRuntimes, resolveTeamRuntimeEndpoints } from './runtime-registry'
 import {
   assertClaudeCodeSetupConfigured,
   defaultConversationRuntimeId,
@@ -90,10 +89,7 @@ export async function resolveNewConversationRuntime(
   }
   const agentRuntime = await getTeamAgentRuntime(teamId)
 
-  assertClaudeCodeSetupConfigured(
-    (await listTeamRuntimes(teamId, agentRuntime)).length > 0,
-    agentRuntime,
-  )
+  assertClaudeCodeSetupConfigured(false, agentRuntime)
 
   return { agentRuntime }
 }
@@ -200,16 +196,11 @@ async function resolveChatRuntime(
       runtimeLabel,
     }
   }
-  const registered = await resolveTeamRuntimeEndpoints(teamId, runtime, channel)
-  const endpoints = selectedId
-    ? registered.filter((endpoint) => endpoint.runtimeId === selectedId)
-    : registered
-
-  if (endpoints.length === 0 && !selectedId)
-    assertClaudeCodeSetupConfigured((await listTeamRuntimes(teamId, runtime)).length > 0, runtime)
+  // Only a computer or the development runtime serves chat, and neither matched.
+  if (!selectedId) assertClaudeCodeSetupConfigured(false, runtime)
   const endpoint = selectClaudeCodeChatEndpoint(
     runtime,
-    endpoints,
+    [],
     conversation?.claudeCodePreview?.runtimeUrl,
     selectedId,
   )

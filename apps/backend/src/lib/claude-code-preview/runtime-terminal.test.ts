@@ -2,7 +2,6 @@ import { beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 
 import { OpenAbAcpClient } from './openab-acp-client'
 import { runtimeTerminalEvents, runtimeTerminalTarget } from './runtime-terminal'
@@ -18,14 +17,13 @@ useRuntimeCatalog({
     id: runtimeId,
     label: 'Selected runtime',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
     provider: 'codex',
   }),
-})
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: () => [
-    { runtimeId: 'runtime', url: 'wss://runtime/acp', authKey: 'fixture' },
-  ],
+  developmentRuntimeEndpoint: () =>
+    runtimeId === 'runtime'
+      ? { runtimeId, url: 'wss://runtime/acp', authKey: 'fixture' }
+      : undefined,
 })
 beforeEach(() => {
   conversation = { userId: 'owner', teamId: 'team', runtimeId: 'runtime' }
@@ -76,7 +74,7 @@ test('input frames retain socket order without waiting a round trip for each key
   const connect = spyOn(OpenAbAcpClient, 'connect').mockResolvedValue(client)
   const ws = { send: () => {}, close: () => {} } as unknown as WSContext
   const events = runtimeTerminalEvents({
-    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+    endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
     runtimeId: 'runtime',
     userId: 'owner',
     label: 'Runtime',
@@ -118,7 +116,7 @@ test('parallel sockets share user admission and closing twice releases only one 
   const frames: string[] = []
   const ws = { send: (data: string) => frames.push(data), close: () => {} } as unknown as WSContext
   const target = {
-    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+    endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
     runtimeId: 'runtime',
     userId: 'quota-owner',
     label: 'Runtime',
@@ -175,7 +173,7 @@ test('before start resolves only output acknowledgements are accepted, not input
   const connect = spyOn(OpenAbAcpClient, 'connect').mockResolvedValue(client)
   const ws = { send: () => {}, close: () => {} } as unknown as WSContext
   const events = runtimeTerminalEvents({
-    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+    endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
     runtimeId: 'runtime',
     userId: 'starting-owner',
     label: 'Runtime',
@@ -230,7 +228,7 @@ test('escaped input survives, oversized input is dropped, and start uses measure
     },
   } as unknown as WSContext
   const target = {
-    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+    endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
     runtimeId: 'runtime',
     userId: 'paste-owner',
     label: 'Runtime',

@@ -14,7 +14,6 @@ import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { runtimeModelCatalog } from './runtime-models'
 import { runtimeProvider } from './runtime-provider'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { reclaimSessionHome } from './runtime-session-home'
 import { offeredSessionConfig } from './session-config-catalog'
 import { storedPick } from './session-config-options'
@@ -23,6 +22,7 @@ import type { FailedPrompt } from './failed-turn-retry'
 import type { SettingsChangeBy } from '@/lib/agent/db/settings-history'
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { RuntimeFallbackReason } from '@/lib/agent/db/timeline-events'
+import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
 export async function moveConversationRuntime(
   conversation: AgentConversation,
@@ -49,7 +49,7 @@ export async function moveConversationRuntime(
   // behind, since every conversation on a runtime shares its /workspace.
   if (conversation.runtimeId === target.id)
     return { runtimeId: target.id, runtimeLabel: target.label, agentRuntime: target.provider }
-  const endpoints = await resolveTeamRuntimeEndpoints(teamId, target.provider)
+  const endpoints: TeamRuntimeEndpoint[] = []
   const development = developmentRuntimeEndpoint(target.provider)
 
   if (development) endpoints.push(development)

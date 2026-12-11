@@ -10,7 +10,6 @@ import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 
 import { controlRegistry } from './agent-chat-registry'
 import { moveConversationRuntime } from './conversation-runtime-move'
@@ -34,21 +33,27 @@ usePendingQueue({ hasQueuedTranscriptMessage: async () => false })
 useRuntimeModels({
   runtimeModelCatalog: async () => ({ models: [], controls: { modelId: 'default' } }) as never,
 })
+// The endpoint of the runtime the move just looked up, as the catalog resolves it for a computer.
+let requested = ''
+const reachable = runtimes
+
 useRuntimeCatalog({
-  requireRuntimeInstance: async (_teamId: string, id: string) =>
-    ({
+  requireRuntimeInstance: async (_teamId: string, id: string) => {
+    requested = id
+
+    return {
       id,
       provider: 'claude-code',
       label: id,
       status: 'active',
       kind: 'external',
       createdAt: '',
-    }) as never,
-  developmentRuntimeEndpoint: () => undefined as never,
-})
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: async () =>
-    runtimes.map((runtimeId) => ({ runtimeId, url: `wss://${runtimeId}/acp`, authKey: 'key' })),
+    } as never
+  },
+  developmentRuntimeEndpoint: () =>
+    reachable.includes(requested)
+      ? { runtimeId: requested, url: `wss://${requested}/acp`, authKey: 'key' }
+      : (undefined as never),
 })
 
 const { acquire, runtimeJobs } = controlRegistry

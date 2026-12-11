@@ -37,10 +37,6 @@ import {
   publishRuntimeHandoffs,
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
-import {
-  initRuntimeMetricsSampler,
-  shutdownRuntimeMetricsSampler,
-} from '@/lib/claude-code-preview/runtime-metrics-sampler'
 import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
@@ -125,7 +121,6 @@ initStuckTurnProbe()
 startReminderSweeper()
 logEvent('info', 'backend.stuck_turn_probe.ready')
 
-initRuntimeMetricsSampler()
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
 const stopFreeBoxSweep = startFreeBoxSweep()
@@ -208,7 +203,6 @@ async function shutdown(sig: string) {
   markShuttingDown()
   // 1. Stop schedulers and background loops so nothing new touches storage.
   dashboardRefreshScheduler.shutdown()
-  shutdownRuntimeMetricsSampler()
   shutdownDiscordGateway()
   stopWhatsAppPoller()
   shutdownMemoryRetentionRollup()

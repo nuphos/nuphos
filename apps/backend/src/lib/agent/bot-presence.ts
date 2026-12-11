@@ -86,7 +86,7 @@ export async function botRuntimes(
 
       return {
         instance,
-        quota: await fetchRuntimeQuota(teamId, instance),
+        quota: await fetchRuntimeQuota(instance),
         ...(model ? { model } : {}),
       }
     }),

@@ -21,7 +21,7 @@ export function registerRuntimeQuotaRoutes(teamScoped: Hono<{ Variables: TeamAut
 
     // A Box's free credit is shown here only: it is no reason to move a conversation or
     // call its Bot offline, since the Box's OpenCode can sign in to another provider.
-    const quotas = await withBoxCredit(await listRuntimeQuotas(teamId, instances), instances)
+    const quotas = await withBoxCredit(await listRuntimeQuotas(instances), instances)
 
     return c.json({ quotas })
   })
