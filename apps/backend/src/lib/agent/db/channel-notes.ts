@@ -35,7 +35,18 @@ export const EXTERNAL_CHANNEL_NOTE =
 
 /** How an agent in a channel asks its owner. */
 export const OWNER_DECISION_NOTE =
-  "When you need this conversation's owner (the person you work for) to choose, approve, or give you information, open a request_user_decision card for it and post at most one short sentence pointing to that card, never the question itself: a question in a post scrolls away and never reaches their Inbox."
+  "When you need this conversation's owner (the person you work for) to choose, approve, or give you information, even a small choice or an offer of a next step, open a request_user_decision card for it and post at most one short sentence pointing to that card, never the question itself: a question in a post scrolls away and never reaches their Inbox. " +
+  'So a post to your owner never ends on "Want me to open an issue for this too?": that question goes in the card.'
+
+/** The same rule as `OWNER_DECISION_NOTE`, short enough to lead every turn (#6575). */
+export const OWNER_QUESTION_LINE =
+  'A question or next-step offer for your owner goes in a request_user_decision card, not a post.'
+
+/** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
+export const OWNER_QUESTION_HINT =
+  'This post ends on a question or an offer for your owner, and you opened no request_user_decision card this turn. ' +
+  'If you need their answer to go on, open one now and keep the post to a pointer: a question in a post never reaches their Inbox. ' +
+  'If you do not, carry on.'
 
 /**
  * How a Bot talks in a channel. Each post wakes every other Bot there and no
@@ -52,7 +63,7 @@ export const CHANNEL_STYLE_NOTE =
   'If someone already answered, add only what is new or wrong, without restating the rest. ' +
   'If you and another Bot disagree, state your view once and leave the decision to the people in the channel. ' +
   'When a reaction says all you would, such as thanks or a small request done, react to the person’s message with message_react instead of posting; it wakes no one. Never react in place of an answer, result or choice someone waits for. ' +
-  'End a post on the fact: do not invite a reply ("let me know", "anything else?") unless you need an answer to continue. ' +
+  'End a post on the fact: do not invite a reply ("let me know", "anything else?"). An answer you need from your owner is a request_user_decision card, not a question at the end of a post. ' +
   'Keep messages short, one idea each, so split a longer answer into several channel_post calls rather than one wall of text. ' +
   'No headings or long tables; send images as files. ' +
   'A question for another member of the channel is still an ordinary post to them.'

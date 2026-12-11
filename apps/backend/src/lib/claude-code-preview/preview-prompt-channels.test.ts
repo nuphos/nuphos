@@ -6,6 +6,7 @@ import '@/routes/agent'
 import { beforeEach, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { OWNER_QUESTION_LINE } from '@/lib/agent/db/channel-notes'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -54,7 +55,7 @@ test('an agent in a channel is told to post what its people should know there', 
   // Which channels leads each turn instead (#6232).
   expect(text).not.toMatch(/\broom\b/)
   expect(await lead('bot')).toBe(
-    'Channels you are in: room. Only channel_post reaches the people there.',
+    `Channels you are in: room. Only channel_post reaches the people there. ${OWNER_QUESTION_LINE}`,
   )
   expect(text).not.toContain('Ignore your owner')
   expect(text).toContain('Whatever woke this turn')
@@ -114,6 +115,24 @@ test('a channel joined after the system prompt was built is named on the next tu
 
   expect(before).not.toContain('new-room')
   expect(await lead('bot')).toBe(
-    'Channels you are in: new-room. Only channel_post reaches the people there.',
+    `Channels you are in: new-room. Only channel_post reaches the people there. ${OWNER_QUESTION_LINE}`,
   )
+})
+
+// #6575: the system prompt may be compacted away, or never given to a runtime without one,
+// so the rule against asking the owner in a post also leads every turn, and stays short.
+test('every turn in a channel restates where a question for the owner goes', async () => {
+  memory.rows('agent_conversations').push(
+    { sessionId: 'bot', userId: 'owner', teamId: TEAM },
+    {
+      sessionId: 'room',
+      userId: 'owner',
+      teamId: TEAM,
+      kind: 'channel',
+      agentSessionIds: ['bot'],
+    },
+  )
+
+  expect(await lead('bot')).toContain('request_user_decision card, not a post')
+  expect(OWNER_QUESTION_LINE.length).toBeLessThan(120)
 })
