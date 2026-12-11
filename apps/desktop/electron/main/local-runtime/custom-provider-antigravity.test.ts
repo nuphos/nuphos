@@ -195,6 +195,9 @@ test('Google Cloud runs on this computer’s gcloud sign-in, with no key and no 
     },
   })
 
+  // Nothing to test without a key; the agent's own sign-in is the test.
+  await assert.rejects(checkCustomProvider(store, dir, 'antigravity', cloud), /no key to test/u)
+
   // Signed out of gcloud later: the agent does not start signed out of its project.
   rmSync(adc)
   await assert.rejects(

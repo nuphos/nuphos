@@ -59,10 +59,7 @@ const AZURE = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.openai\.azure\.com$/iu
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 export const isAgent = (provider: unknown): provider is CustomProviderAgent =>
-  provider === 'claude-code' ||
-  provider === 'codex' ||
-  provider === 'opencode' ||
-  provider === 'antigravity'
+  typeof provider === 'string' && Object.hasOwn(PROVIDER_KEY_ENV, provider)
 
 /**
  * The key's item, one per runtime, named after the directory the provider is saved in:
@@ -180,6 +177,7 @@ export async function checkCustomProvider(
   if (!isAgent(provider)) throw new Error('Unknown runtime.')
   const parsed = parseCustomProvider(value, provider)
 
+  if (parsed.type === 'google-cloud') throw new Error('A Google Cloud project has no key to test.')
   const key = await keyFor(store, userDir, provider, value)
 
   if (!key && !keyOptional(provider, parsed)) throw new Error('Enter the API key.')

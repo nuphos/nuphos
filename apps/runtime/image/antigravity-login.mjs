@@ -28,7 +28,7 @@ export function authorizePrompt(output) {
 }
 
 /** The CLI's last line, why it failed: one line, no address, nothing that reads as a token. */
-export function failureDetail(output) {
+function failureDetail(output) {
   const line = stripVTControlCharacters(output)
     .split(/\r?\n/u)
     .map((text) => text.trim())
@@ -70,6 +70,7 @@ export async function runAntigravityLogin({
     const url = authorizePrompt(output)
     if (url) {
       announced = true
+      output = '' // Its prompt is not why it failed; only what follows can be.
       emit({ type: 'authorize', url })
     }
   }
