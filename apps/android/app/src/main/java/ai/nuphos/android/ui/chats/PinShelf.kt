@@ -79,7 +79,7 @@ internal fun BotConversationPreview(row: AgentConversation) {
     Column(Modifier.fillMaxWidth().testTag("bot-conversation-preview")) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 36.dp, row.groupPhoto)
+            if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 36.dp)
             else AgentAvatar(row.sessionId, row.agentRuntime, 36.dp)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -114,7 +114,7 @@ internal fun PinShelf(rows: List<AgentConversation>, status: (AgentConversation)
                     .semantics(mergeDescendants = true) { contentDescription = listOf(title, label).filter { it.isNotBlank() }.joinToString(", ") },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Like iOS, a face never wears a dot; accessibility still hears each state.
-                    if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 64.dp, row.groupPhoto)
+                    if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 64.dp)
                     else AgentAvatar(row.sessionId, row.agentRuntime, 64.dp)
                     Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
