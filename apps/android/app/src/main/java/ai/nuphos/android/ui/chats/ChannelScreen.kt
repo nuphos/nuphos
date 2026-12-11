@@ -190,9 +190,11 @@ fun ChannelScreen(
     val openBotTask: (() -> Unit)? = if (canOpenTask && onOpenTask != null && bot != null) {
         { openTask(bot.sessionId) }
     } else null
-    // What the Bot dispatched comes from the Tasks list, read again while its chat is on screen.
-    LaunchedEffect(store, botFace?.id, lifecycle) {
-        if (botFace == null) return@LaunchedEffect
+    // What the Bot dispatched, and the state of conversations its posts link, come from the Tasks list,
+    // read again while the chat is on screen; a group chat that links one reads it too.
+    val linksConversations = session.posts.any { PostLinks.linksAny(it.text) }
+    LaunchedEffect(store, botFace?.id, linksConversations, lifecycle) {
+        if (botFace == null && !linksConversations) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 store.reload()
@@ -958,10 +960,14 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                         // Links to other conversations on their own closing lines show as cards under the words.
                         val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
                         val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
-                        if (shown.isNotEmpty() && selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                            MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead)
-                        } else if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead)
-                        links.forEach { ConversationLinkRow(it, onLink) }
+                        val body: @Composable () -> Unit = {
+                            if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead)
+                            links.forEach { ConversationLinkRow(it, onLink) }
+                        }
+                        // Selecting takes the cards' titles too, so a post of links alone still has words to select.
+                        if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { body() }
+                        } else body()
                     }
                 }
             }

@@ -4,9 +4,11 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.session.AgentStore.TaskState
 import ai.nuphos.android.session.ConversationLink
+import ai.nuphos.android.ui.chats.ConversationLinkLead
 import ai.nuphos.android.ui.chats.LiftedLink
 import ai.nuphos.android.ui.chats.LinkStatus
 import ai.nuphos.android.ui.chats.PostLinks
+import ai.nuphos.android.ui.components.leadTargets
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -47,6 +49,33 @@ class ConversationLinkRowTest {
         val repeated = "Done.\n- [One](${url("task-a")})\n- [Again](${url("task-a")})"
         assertEquals("Done." to listOf(lifted("task-a", "One")), PostLinks.lift(repeated))
         assertEquals("Done." to listOf(lifted("task-a", "A [draft]")), PostLinks.lift("Done.\n[A \\[draft\\]](${url("task-a")})"))
+    }
+
+    @Test fun aLinkInCodeOrAQuoteStaysThere() {
+        listOf(
+            "Run this:\n\n    ${url("task-a")}",
+            "Run this:\n```\n${url("task-a")}",
+            "Run this:\n```\n${url("task-a")}\n```",
+            "> ${url("task-a")}",
+        ).forEach { assertEquals(it, it to emptyList<LiftedLink>(), PostLinks.lift(it)) }
+        val afterCode = "```\nmake check\n```\n\n[Accuracy review](${url("task-a")})"
+        assertEquals("```\nmake check\n```" to listOf(lifted("task-a", "Accuracy review")), PostLinks.lift(afterCode))
+    }
+
+    @Test fun aCardShowsItsLinkWordsWithoutTheirMarkdown() {
+        assertEquals(listOf(lifted("task-a", "Billing audit")), PostLinks.lift("[**Billing** audit](${url("task-a")})").second)
+        assertEquals(listOf(lifted("task-a", "the fix in code, old")), PostLinks.lift("[the _fix_ in `code`, ~~old~~](${url("task-a")})").second)
+        assertEquals(listOf(lifted("task-a", "snake_case_name")), PostLinks.lift("[snake_case_name](${url("task-a")})").second)
+    }
+
+    @Test fun aChatKnowsWhenItsPostsLinkAConversation() {
+        assertEquals(true, PostLinks.linksAny("See ${url("task-a")} later"))
+        assertEquals(false, PostLinks.linksAny("See https://example.test/teams/${team}/agent/task-a later"))
+    }
+
+    @Test fun aMentionedBotTakesNoMarkAndAConversationLinkTakesOneSlot() {
+        val text = "Ask [@Sign-in helper](${url("bot-a")}) about [the review](${url("task-a")}), <${url("task-b")}> and [the site](https://example.test/x)"
+        assertEquals(setOf(url("task-a"), url("task-b")), leadTargets(text, ConversationLinkLead))
     }
 
     @Test fun statusFollowsWhatTheViewerKnows() {

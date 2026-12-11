@@ -51,6 +51,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.time.Instant
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.getTextInNode
+import org.intellij.markdown.flavours.gfm.GFMElementTypes
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
+import org.intellij.markdown.flavours.gfm.GFMTokenTypes
+import org.intellij.markdown.parser.MarkdownParser
 
 /** A post's closing link to another conversation, lifted out of its words; [label] is the markdown text it had. */
 data class LiftedLink(val link: ConversationLink, val label: String?)
@@ -71,24 +79,62 @@ sealed interface LinkStatus {
  * bare or as a list item, become rows under the words. A link inside a sentence stays there, with a mark before it.
  */
 object PostLinks {
+    private val flavour = GFMFlavourDescriptor()
     private val token = Regex("""\[((?:\\.|[^\]\\])*)]\(<?(https?://[^\s)>]+)>?\)|<(https?://[^\s>]+)>|(https?://[^\s<>()\[\]]+)""")
     private val bullet = Regex("""^(?:[-*•+]|\d+[.)])[ \t]+""")
 
     fun lift(text: String): Pair<String, List<LiftedLink>> {
         val lines = text.trimEnd().lines()
+        val prose = proseLines(text.trimEnd())
         val lifted = ArrayList<LiftedLink>()
         var keep = lines.size
         while (keep > 0) {
             val line = lines[keep - 1].trim().replace(bullet, "")
             if (line.isEmpty() && lifted.isNotEmpty()) { keep--; continue }
+            if (keep - 1 !in prose) break
             val match = token.matchEntire(line) ?: break
             val link = ConversationLink.parse(match.groupValues[2].ifEmpty { match.groupValues[3] }.ifEmpty { match.groupValues[4] }) ?: break
-            val label = match.groupValues[1].replace(Regex("""\\(.)"""), "$1").trim().takeIf { match.groupValues[2].isNotEmpty() && it.isNotEmpty() }
+            val label = plain(match.groupValues[1]).replace(Regex("""\\(.)"""), "$1").trim().takeIf { match.groupValues[2].isNotEmpty() && it.isNotEmpty() }
             lifted.add(0, LiftedLink(link, label))
             keep--
         }
         if (lifted.isEmpty()) return text to emptyList()
         return lines.take(keep).joinToString("\n").trimEnd() to lifted.distinctBy { it.link }
+    }
+
+    /** Whether [text] links a conversation of this site at all, bare or in Markdown. */
+    fun linksAny(text: String): Boolean = text.contains(site)
+
+    private val site = Regex(Regex.escape(ai.nuphos.android.data.NuphosWeb.SITE_URL) + "/teams/[a-fA-F0-9]{24}/agent/")
+
+    /** The lines of top-level paragraphs and list items: a link in code, a quote or a table stays in place. */
+    private fun proseLines(text: String): Set<Int> {
+        val lines = mutableSetOf<Int>()
+        fun line(offset: Int) = text.substring(0, offset).count { it == '\n' }
+        fun walk(node: ASTNode) {
+            when (node.type) {
+                MarkdownElementTypes.PARAGRAPH -> lines.addAll(line(node.startOffset)..line(maxOf(node.startOffset, node.endOffset - 1)))
+                MarkdownElementTypes.MARKDOWN_FILE, MarkdownElementTypes.UNORDERED_LIST, MarkdownElementTypes.ORDERED_LIST,
+                MarkdownElementTypes.LIST_ITEM -> node.children.forEach(::walk)
+            }
+        }
+        walk(MarkdownParser(flavour).buildMarkdownTreeFromString(text))
+        return lines
+    }
+
+    /** A link's words without their emphasis, code or strikethrough marks, as the card shows them. */
+    private fun plain(markdown: String): String = buildString {
+        fun walk(node: ASTNode) {
+            if (node.children.isNotEmpty()) return node.children.forEach(::walk)
+            val markup = when (node.type) {
+                MarkdownTokenTypes.EMPH -> node.parent?.type == MarkdownElementTypes.EMPH || node.parent?.type == MarkdownElementTypes.STRONG
+                MarkdownTokenTypes.BACKTICK -> node.parent?.type == MarkdownElementTypes.CODE_SPAN
+                GFMTokenTypes.TILDE -> node.parent?.type == GFMElementTypes.STRIKETHROUGH
+                else -> false
+            }
+            if (!markup) append(node.getTextInNode(markdown))
+        }
+        walk(MarkdownParser(flavour).buildMarkdownTreeFromString(markdown))
     }
 
     /** What the viewer knows of a linked conversation; [teams] is empty until the team list loads. */
@@ -142,7 +188,8 @@ internal fun ConversationLinkRow(lifted: LiftedLink, onLink: (String) -> Unit) {
         Modifier.widthIn(min = 240.dp).fillMaxWidth().heightIn(min = 48.dp).clip(shape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(enabled = open, role = Role.Button) { onLink(lifted.link.url) }
+            // A locked card opens too: the link's own check reads the viewer's teams again and says why not.
+            .clickable(role = Role.Button) { onLink(lifted.link.url) }
             .padding(12.dp).testTag("conversation-link-row:$id"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -164,7 +211,8 @@ internal fun ConversationLinkRow(lifted: LiftedLink, onLink: (String) -> Unit) {
 }
 
 /** A conversation link's mark in a post's words, as [MarkdownText] places it before the link. */
-internal val ConversationLinkLead = LinkLead(marks = { ConversationLink.parse(it) != null }) { url ->
+// A Bot named by mention already reads as its name, so it takes no mark.
+internal val ConversationLinkLead = LinkLead(marks = { url, label -> !label.startsWith("@") && ConversationLink.parse(url) != null }) { url ->
     ConversationLink.parse(url)?.let { link ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { ConversationLinkMark(link, Modifier.fillMaxSize(0.82f)) }
     }

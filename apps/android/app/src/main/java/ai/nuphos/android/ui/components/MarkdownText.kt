@@ -163,7 +163,9 @@ import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
+import org.intellij.markdown.parser.MarkdownParser
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMElementTypes.HEADER
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes.CELL
@@ -266,7 +268,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 }
             }
         }
-        NuphosMarkdown(compact, bodyStyle, linkLead) {
+        NuphosMarkdown(compact, bodyStyle, linkLead, text) {
             Markdown(
                 streamingMarkdownState = state,
                 modifier = modifier,
@@ -287,7 +289,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
 @Composable
 private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?) {
     val markdownState = rememberMarkdownState(text, retainState = true)
-    NuphosMarkdown(compact, bodyStyle, linkLead) {
+    NuphosMarkdown(compact, bodyStyle, linkLead, text) {
         Markdown(
             markdownState = markdownState,
             modifier = modifier,
@@ -317,7 +319,7 @@ private class MarkdownChrome(
 )
 
 @Composable
-private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, content: @Composable (MarkdownChrome) -> Unit) {
+private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, text: String, content: @Composable (MarkdownChrome) -> Unit) {
     // iOS AssistantMarkdown: body 17 with 4 pt between lines, every heading the body size in semibold.
     // The whole line height counts on the first and last line too, as iOS lays lines out, so an item or
     // paragraph is as tall as its lines.
@@ -330,14 +332,17 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val codeShade = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
     val colors = markdownColor(text = textColor, codeBackground = codeShade, inlineCodeBackground = codeShade)
-    // Links take the accent colour without an underline, as on iOS; in a bubble they are medium and dotted underneath.
-    val linkStyles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = if (compact) FontWeight.Medium else null))
+    // Links take the accent colour without an underline, as on iOS; where links lead with a mark they are medium and dotted underneath.
+    val linkStyles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = if (linkLead != null) FontWeight.Medium else null))
     val density = LocalDensity.current
-    val extendedSpans = if (compact) markdownExtendedSpans {
-        remember(density, textColor, linkLead) { ExtendedSpans(DottedLinks(density, textColor, linkLead?.marks)) }
+    val extendedSpans = if (linkLead != null) markdownExtendedSpans {
+        remember(density, textColor, linkLead) { ExtendedSpans(DottedLinks(density, textColor, linkLead.marks)) }
     } else markdownExtendedSpans()
-    val inlineContent = markdownInlineContent(remember(linkLead) {
-        linkLead?.let { lead -> mapOf(LINK_LEAD to InlineTextContent(Placeholder(1.25.em, 1.em, PlaceholderVerticalAlign.TextCenter)) { lead.content(it) }) }.orEmpty()
+    // One slot for each marked link, named by its URL, so a mark knows its link and the words keep their text.
+    val inlineContent = markdownInlineContent(remember(linkLead, text) {
+        linkLead?.let { lead -> leadTargets(text, lead).associate { url ->
+            LINK_LEAD + url to InlineTextContent(Placeholder(1.25.em, 1.em, PlaceholderVerticalAlign.TextCenter)) { lead.content(url) }
+        } }.orEmpty()
     })
     val heading = body.copy(fontWeight = FontWeight.SemiBold, lineHeight = if (bodyStyle == null) IosText.body.lineHeight else body.lineHeight)
     val typography = markdownTypography(
@@ -396,7 +401,7 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
     val annotator = remember(compact, linkStyles, linkLead) {
         markdownAnnotator(config = markdownAnnotatorConfig(eolAsNewLine = compact)) { content, child ->
             if (child.parent?.type == MarkdownElementTypes.LINK_TEXT) return@markdownAnnotator false
-            linkTarget(child, content)?.takeIf { linkLead?.marks?.invoke(it) == true }?.let { appendInlineContent(LINK_LEAD, it) }
+            leadTarget(child, content, linkLead)?.let { appendInlineContent(LINK_LEAD + it, LINK_LEAD_TEXT) }
             if (child.type != GFMTokenTypes.GFM_AUTOLINK) return@markdownAnnotator false
             val literal = child.getUnescapedTextInNode(content)
             val url = literal.take(bareUrlEnd(literal))
@@ -409,10 +414,31 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
     content(MarkdownChrome(colors, typography, animations, components, padding, annotator, extendedSpans, inlineContent))
 }
 
-/** What [MarkdownText] puts before the links [marks] accepts: [content] draws it, given the link's URL, in a 1.25em slot. */
-class LinkLead(val marks: (String) -> Boolean, val content: @Composable (String) -> Unit)
+/** What [MarkdownText] puts before the links [marks] accepts, given URL and words: [content] draws it in a 1.25em slot. */
+class LinkLead(val marks: (url: String, label: String) -> Boolean, val content: @Composable (String) -> Unit)
 
-private const val LINK_LEAD = "nuphos-link-lead"
+private const val LINK_LEAD = "nuphos-link-lead:"
+
+/** A mark's place in the words: a word joiner, which TalkBack and a copy pass over, never the link's URL. */
+private const val LINK_LEAD_TEXT = "\u2060"
+
+/** Where a link node points when [lead] marks it; a link's words, or a bare link's URL, are its label. */
+private fun leadTarget(node: ASTNode, content: String, lead: LinkLead?): String? {
+    if (lead == null || node.parent?.type == MarkdownElementTypes.LINK_TEXT) return null
+    val url = linkTarget(node, content) ?: return null
+    val label = node.findChildOfType(MarkdownElementTypes.LINK_TEXT)?.getUnescapedTextInNode(content)?.removeSurrounding("[", "]") ?: url
+    return url.takeIf { lead.marks(it, label) }
+}
+
+/** The links in [text] that [lead] marks, found as the renderer finds them: a link's own parts are not links again. */
+internal fun leadTargets(text: String, lead: LinkLead): Set<String> {
+    val found = mutableSetOf<String>()
+    fun walk(node: ASTNode) {
+        if (linkTarget(node, text) == null) node.children.forEach(::walk) else leadTarget(node, text, lead)?.let(found::add)
+    }
+    walk(MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(text))
+    return found
+}
 
 /** Where a link node points: a `[text](url)`, a `<url>`, or a bare URL up to where [bareUrlEnd] ends it. */
 private fun linkTarget(node: ASTNode, content: String): String? = when (node.type) {
@@ -426,7 +452,7 @@ private fun linkTarget(node: ASTNode, content: String): String? = when (node.typ
 /**
  * A bubble's links, dotted [LINK_UNDERLINE_DROP] under the baseline; the ones [ink] accepts take the words' [color].
  */
-internal class DottedLinks(density: Density, private val color: Color, private val ink: ((String) -> Boolean)?) : ExtendedSpanPainter() {
+internal class DottedLinks(density: Density, private val color: Color, private val ink: (url: String, label: String) -> Boolean) : ExtendedSpanPainter() {
     private val drop = with(density) { LINK_UNDERLINE_DROP.toPx() }
     private val dot = with(density) { 1.dp.toPx() }
     private val pitch = with(density) { 2.5.dp.toPx() }
@@ -435,7 +461,7 @@ internal class DottedLinks(density: Density, private val color: Color, private v
 
     override fun decorate(link: LinkAnnotation, start: Int, end: Int, text: AnnotatedString, builder: AnnotatedString.Builder): LinkAnnotation {
         val url = (link as? LinkAnnotation.Url)?.url ?: return link
-        if (ink?.invoke(url) != true) return link
+        if (!ink(url, text.text.substring(start, end.coerceAtMost(text.length)))) return link
         val style = (link.styles?.style ?: SpanStyle()).copy(color = color)
         return LinkAnnotation.Url(url, TextLinkStyles(style), link.linkInteractionListener)
     }
