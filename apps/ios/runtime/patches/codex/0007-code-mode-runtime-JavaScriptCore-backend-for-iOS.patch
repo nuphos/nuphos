@@ -4,20 +4,20 @@ Date: Tue, 8 Dec 2026 14:27:12 +0800
 Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
 
 ---
- codex-rs/code-mode-runtime/Cargo.toml         |  10 +-
- codex-rs/code-mode-runtime/build.rs           |   9 +
- .../code-mode-runtime/src/cell_actor/mod.rs   |   4 +-
- codex-rs/code-mode-runtime/src/lib.rs         |   9 +
- .../code-mode-runtime/src/runtime/jsc/ffi.rs  | 144 +++
- .../code-mode-runtime/src/runtime/jsc/mod.rs  | 930 ++++++++++++++++++
- .../src/runtime/jsc/prelude.js                | 240 +++++
- .../src/runtime/mcp_result.rs                 |   3 +
- codex-rs/code-mode-runtime/src/runtime/mod.rs |  43 +
- codex-rs/code-mode-runtime/src/v8_init.rs     |   1 +
- codex-rs/code-mode-runtime/src/v8_stub.rs     |  21 +
- .../code-mode-runtime/tests/array_sort.rs     |   1 +
- codex-rs/code-mode-runtime/tests/jit.rs       |   1 +
- 13 files changed, 1412 insertions(+), 4 deletions(-)
+ codex-rs/code-mode-runtime/Cargo.toml         |   10 +-
+ codex-rs/code-mode-runtime/build.rs           |    9 +
+ .../code-mode-runtime/src/cell_actor/mod.rs   |    4 +-
+ codex-rs/code-mode-runtime/src/lib.rs         |    9 +
+ .../code-mode-runtime/src/runtime/jsc/ffi.rs  |  144 +++
+ .../code-mode-runtime/src/runtime/jsc/mod.rs  | 1037 +++++++++++++++++
+ .../src/runtime/jsc/prelude.js                |  240 ++++
+ .../src/runtime/mcp_result.rs                 |    3 +
+ codex-rs/code-mode-runtime/src/runtime/mod.rs |   43 +
+ codex-rs/code-mode-runtime/src/v8_init.rs     |    1 +
+ codex-rs/code-mode-runtime/src/v8_stub.rs     |   21 +
+ .../code-mode-runtime/tests/array_sort.rs     |    1 +
+ codex-rs/code-mode-runtime/tests/jit.rs       |    1 +
+ 13 files changed, 1519 insertions(+), 4 deletions(-)
  create mode 100644 codex-rs/code-mode-runtime/build.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
@@ -269,10 +269,10 @@ index 0000000000..ba882c78de
 +}
 diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
 new file mode 100644
-index 0000000000..dd1c9831de
+index 0000000000..a8811c6c3f
 --- /dev/null
 +++ b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
-@@ -0,0 +1,930 @@
+@@ -0,0 +1,1037 @@
 +//! Code-mode cells on JavaScriptCore, for platforms where V8 cannot run (iOS: no JIT, no
 +//! process spawning). Same events and commands as the V8 runtime; the JS-facing globals live
 +//! in `prelude.js` and reach Rust through one native `host` function.
@@ -285,7 +285,9 @@ index 0000000000..dd1c9831de
 +use std::panic::AssertUnwindSafe;
 +use std::panic::catch_unwind;
 +use std::sync::Arc;
++use std::sync::Mutex;
 +use std::sync::atomic::AtomicBool;
++use std::sync::atomic::AtomicUsize;
 +use std::sync::atomic::Ordering;
 +use std::sync::mpsc as std_mpsc;
 +use std::time::Duration;
@@ -317,6 +319,12 @@ index 0000000000..dd1c9831de
 +const MAX_PRELOAD_BINDING_CHARS: usize = 96;
 +/// How long a terminated cell may take to unwind before its result is reported without it.
 +const TERMINATION_GRACE: Duration = Duration::from_millis(250);
++/// Abandoned runtime threads (each keeps a core busy) allowed before new cells are refused.
++/// Unlimited under test, where terminated pure-JavaScript loops accumulate in one process.
++const MAX_RUNAWAY_THREADS: usize = if cfg!(test) { usize::MAX } else { 2 };
++const RUNAWAY_LIMIT_ERROR: &str = "code mode is unavailable: earlier cells are still running JavaScript that could not be stopped; restart the app to run more";
++/// Runtime threads abandoned in JavaScript that never returned to the host.
++static RUNAWAY_THREADS: AtomicUsize = AtomicUsize::new(0);
 +const TERMINATED: &str = "JavaScript execution terminated";
 +const CONTENT_HELPER_EXPECTS_MESSAGE: &str = "content expects one MCP ContentBlock";
 +const IMAGE_HELPER_EXPECTS_MESSAGE: &str = "image expects a non-empty image URL string, an object with image_url and optional detail, or a raw MCP image block";
@@ -332,7 +340,9 @@ index 0000000000..dd1c9831de
 +/// cooperative: every host call made after it throws, which unwinds code that talks to the
 +/// host. Script that never calls the host (`while (true) {}`) cannot be interrupted; once
 +/// `TERMINATION_GRACE` passes, the result is reported without it and the runtime thread is
-+/// abandoned, so the cell still ends.
++/// abandoned with its context (each cell creates its own context, in its own context group,
++/// so nothing is reused), so the cell still ends. An abandoned thread keeps a core busy until
++/// the process exits; `MAX_RUNAWAY_THREADS` bounds how many can accumulate.
 +#[derive(Clone)]
 +pub(crate) struct TerminateHandle(Arc<Finish>);
 +
@@ -353,15 +363,60 @@ index 0000000000..dd1c9831de
 +/// Shared by the runtime thread and its `TerminateHandle`, so a cell reports exactly one result.
 +struct Finish {
 +    terminate: AtomicBool,
-+    result_sent: AtomicBool,
 +    fallback_armed: AtomicBool,
++    outcome: Mutex<Outcome>,
 +    event_tx: RuntimeEventSender,
++    runaways: &'static AtomicUsize,
++}
++
++#[derive(Default)]
++struct Outcome {
++    result_sent: bool,
++    thread_done: bool,
++    abandoned: bool,
 +}
 +
 +impl Finish {
-+    /// Claims the cell's single result; `false` when it was already reported.
++    fn new(event_tx: RuntimeEventSender, runaways: &'static AtomicUsize) -> Self {
++        Self {
++            terminate: AtomicBool::new(false),
++            fallback_armed: AtomicBool::new(false),
++            outcome: Mutex::default(),
++            event_tx,
++            runaways,
++        }
++    }
++
++    fn outcome(&self) -> std::sync::MutexGuard<'_, Outcome> {
++        self.outcome.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
++    }
++
++    /// Claims the cell's single result for the runtime thread; `false` when it was already
++    /// reported.
 +    fn claim_result(&self) -> bool {
-+        !self.result_sent.swap(true, Ordering::SeqCst)
++        !std::mem::replace(&mut self.outcome().result_sent, true)
++    }
++
++    /// Claims the result for the grace fallback and counts the runtime thread as a runaway,
++    /// unless that thread already reported or ended.
++    fn abandon(&self) -> bool {
++        let mut outcome = self.outcome();
++        if outcome.result_sent || outcome.thread_done {
++            return false;
++        }
++        outcome.result_sent = true;
++        outcome.abandoned = true;
++        self.runaways.fetch_add(1, Ordering::SeqCst);
++        true
++    }
++
++    /// Called when the runtime thread ends, however it ends.
++    fn thread_done(&self) {
++        let mut outcome = self.outcome();
++        outcome.thread_done = true;
++        if std::mem::take(&mut outcome.abandoned) {
++            self.runaways.fetch_sub(1, Ordering::SeqCst);
++        }
 +    }
 +
 +    /// Reports `error_text` as the result unless the runtime thread does so within the grace.
@@ -374,7 +429,7 @@ index 0000000000..dd1c9831de
 +            .name("code-mode-jsc-termination".into())
 +            .spawn(move || {
 +                std::thread::sleep(TERMINATION_GRACE);
-+                if finish.claim_result() {
++                if finish.abandon() {
 +                    let _ = finish.event_tx.blocking_send(RuntimeEvent::Result {
 +                        stored_value_writes: HashMap::new(),
 +                        error_text,
@@ -382,6 +437,24 @@ index 0000000000..dd1c9831de
 +                }
 +            });
 +    }
++}
++
++/// Marks the runtime thread as ended when dropped, including when it unwinds from a panic.
++struct ThreadDone(Arc<Finish>);
++
++impl Drop for ThreadDone {
++    fn drop(&mut self) {
++        self.0.thread_done();
++    }
++}
++
++/// Fails while `max` abandoned runtime threads are still spinning, so cells that cannot be
++/// interrupted keep at most `max` cores busy instead of one more per terminated cell.
++fn admit(runaways: &AtomicUsize, max: usize) -> Result<(), String> {
++    if runaways.load(Ordering::SeqCst) >= max {
++        return Err(RUNAWAY_LIMIT_ERROR.to_string());
++    }
++    Ok(())
 +}
 +
 +struct State {
@@ -425,12 +498,9 @@ index 0000000000..dd1c9831de
 +    let event_tx = event_tx.into();
 +    let (command_tx, command_rx) = std_mpsc::channel();
 +    let (control_tx, control_rx) = std_mpsc::channel();
-+    let finish = Arc::new(Finish {
-+        terminate: AtomicBool::new(false),
-+        result_sent: AtomicBool::new(false),
-+        fallback_armed: AtomicBool::new(false),
-+        event_tx: event_tx.clone(),
-+    });
++    admit(&RUNAWAY_THREADS, MAX_RUNAWAY_THREADS)?;
++    let finish = Arc::new(Finish::new(event_tx.clone(), &RUNAWAY_THREADS));
++    let thread_done = ThreadDone(Arc::clone(&finish));
 +    let state = State {
 +        event_tx: event_tx.clone(),
 +        pending_tool_calls: HashSet::new(),
@@ -450,6 +520,7 @@ index 0000000000..dd1c9831de
 +    let source = request.source;
 +    let runtime_handle = tokio::runtime::Handle::current();
 +    super::spawn_supervised_runtime_thread(event_tx.clone(), task_failure_handler, move || {
++        let _thread_done = thread_done;
 +        let _guard = runtime_handle.enter();
 +        run_runtime(state, preloads, &source, &event_tx, &command_rx, &control_rx, pending_mode);
 +        STATE.with(|state| state.borrow_mut().take());
@@ -1171,6 +1242,42 @@ index 0000000000..dd1c9831de
 +        };
 +        assert_eq!(error_text.as_deref(), Some(TERMINATED));
 +        assert_silent(&mut event_rx).await;
++
++        // The abandoned cell does not affect the next one.
++        let (_handle, mut event_rx) = start(r#"text("ok");"#);
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Started));
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::ContentItem(_)));
++        let RuntimeEvent::Result { error_text, .. } = next(&mut event_rx).await else {
++            panic!("expected the next cell's result");
++        };
++        assert_eq!(error_text, None);
++    }
++
++    /// Abandoned threads count against the limit until they end, and a thread that reported
++    /// or ended first is never counted.
++    #[test]
++    fn runaway_threads_are_bounded() {
++        let runaways: &'static AtomicUsize = Box::leak(Box::new(AtomicUsize::new(0)));
++        let (event_tx, _event_rx) = mpsc::unbounded_channel();
++        let finish = || Finish::new(event_tx.clone().into(), runaways);
++
++        let abandoned = finish();
++        assert!(abandoned.abandon());
++        assert!(!abandoned.claim_result());
++        assert_eq!(runaways.load(Ordering::SeqCst), 1);
++        assert_eq!(admit(runaways, 1), Err(RUNAWAY_LIMIT_ERROR.to_string()));
++        assert_eq!(admit(runaways, 2), Ok(()));
++        abandoned.thread_done();
++        assert_eq!(runaways.load(Ordering::SeqCst), 0);
++        assert_eq!(admit(runaways, 1), Ok(()));
++
++        let reported = finish();
++        assert!(reported.claim_result());
++        assert!(!reported.abandon());
++        let ended = finish();
++        ended.thread_done();
++        assert!(!ended.abandon());
++        assert_eq!(runaways.load(Ordering::SeqCst), 0);
 +    }
 +
 +    /// Host calls throw after termination, so the runtime thread itself unwinds and reports
