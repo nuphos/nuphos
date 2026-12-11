@@ -260,6 +260,8 @@ fun ChatComposer(
         TextFieldState(initial, TextRange(initial.length))
     }
     val text = fieldState.text.toString()
+    // Where the `/` menu was closed with Back; it stays closed until that `/` goes or the text is replaced.
+    var slashDismissedAt by remember(draft) { mutableIntStateOf(-1) }
     fun updateText(value: String) {
         if (!effectiveDraftingEnabled || savingSend) return
         try { draft?.key?.let { incomingShares.writeText(it, value) } }
@@ -268,6 +270,7 @@ fun ChatComposer(
             replace(0, length, value)
             this.selection = TextRange(value.length)
         }
+        slashDismissedAt = -1
         if (draft != null) draft.write(value) else localText = value
     }
     val externalText = if (effectiveDraftingEnabled) draft?.let { incomingShares.text(it.key) ?: it.text } ?: localText else ""
@@ -278,6 +281,7 @@ fun ChatComposer(
                 replace(0, length, externalText)
                 this.selection = TextRange(externalText.length)
             }
+            slashDismissedAt = -1
         }
     }
     val fieldValue = TextFieldValue(text, fieldState.selection)
@@ -314,8 +318,7 @@ fun ChatComposer(
         }
     }
     val deviceRows = listedDevices.orEmpty()
-    // The `/` menu: the agent's commands matching what follows a `/` at the caret; Back closes it until that `/` goes.
-    var slashDismissedAt by remember(draft) { mutableIntStateOf(-1) }
+    // The `/` menu: the agent's commands matching what follows a `/` at the caret.
     val slashQuery = if (effectiveDraftingEnabled && focused && slashCommands.isNotEmpty()) SlashCommands.query(fieldValue) else null
     val activeSlash = slashQuery?.takeUnless { text.lastIndexOf('/') == slashDismissedAt || activeMention != null }
     val slashRows = activeSlash?.let { SlashCommands.matches(slashCommands, it) }.orEmpty()
@@ -559,6 +562,7 @@ fun ChatComposer(
                         if (receivingJob.isActive && effectiveDraftingEnabled && store.selectedTeam?.id == lease.key.teamId &&
                             attachments.map { it.id } == before.map { it.id } && lease.write(merged)) {
                             fieldState.edit { replace(0, length, merged); this.selection = TextRange(merged.length) }
+                            slashDismissedAt = -1
                             attachments.clear()
                             attachments.addAll(staged)
                             incomingShares.releaseLater(before.filter { old -> staged.none { it === old } })
@@ -609,6 +613,8 @@ fun ChatComposer(
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     if (draft != null) draft.submitted(true, submittedText) else localText = ""
                     mentionLinks.clear()
+                    // The sent message took the `/`, even when the draft sync already emptied the field.
+                    slashDismissedAt = -1
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
                     attachments.removeAll { file -> submittedFiles.any { it.id == file.id } }
                 } else request?.refused()

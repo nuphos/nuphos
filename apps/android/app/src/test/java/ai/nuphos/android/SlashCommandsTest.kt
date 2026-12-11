@@ -23,6 +23,10 @@ class SlashCommandsTest {
         assertNull(SlashCommands.query("and/or"))
         assertNull(SlashCommands.query("/review "))
         assertNull(SlashCommands.query("https://example.com/a"))
+        // A line break ends the word, so a pick cannot drop it.
+        assertNull(SlashCommands.query("/co\n"))
+        assertEquals("/co\n", SlashCommands.insert("/co\n", compact))
+        assertEquals("re", SlashCommands.query("/co\n/re"))
         // Only with the caret at the end: the menu never rewrites text behind the caret.
         assertNull(SlashCommands.query(TextFieldValue("/rev now", TextRange(4))))
         assertEquals("rev", SlashCommands.query(TextFieldValue("/rev", TextRange(4))))

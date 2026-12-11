@@ -12,7 +12,8 @@ data class AgentCommand(val name: String, val description: String, val hint: Str
  * Nothing runs on a pick; the agent reads the command when the message is sent.
  */
 object SlashCommands {
-    private val token = Regex("""(^|\s)/([^\s/]{0,64})$""")
+    // `\z`, not `$`: on the JVM `$` also matches before a final line break, which must end the word.
+    private val token = Regex("""(^|\s)/([^\s/]{0,64})\z""")
     private val wordBreak = Regex("""[:\-_./]+""")
     // The commands each runtime listed last, so a new conversation on it offers them before its own list arrives.
     private val remembered = mutableMapOf<String, List<AgentCommand>>()

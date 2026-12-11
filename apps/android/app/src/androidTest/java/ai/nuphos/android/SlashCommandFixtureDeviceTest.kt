@@ -43,6 +43,8 @@ class SlashCommandFixtureDeviceTest {
 
     private fun field() = compose.onNodeWithContentDescription("Ask Nuphos anything")
     private fun rows() = compose.onAllNodesWithTag("composer-slash-row")
+    private fun typed() = field().fetchSemanticsNode().config
+        .getOrElse(androidx.compose.ui.semantics.SemanticsProperties.EditableText) { androidx.compose.ui.text.AnnotatedString("") }.text
 
     private fun render(offered: List<AgentCommand> = commands) {
         compose.setContent {
@@ -105,6 +107,23 @@ class SlashCommandFixtureDeviceTest {
         field().performTextInput("zzz")
         compose.waitUntil(5000) { compose.onAllNodesWithTag("composer-slash").fetchSemanticsNodes().isEmpty() }
         assertEquals(0, sends)
+    }
+
+    @Test fun aMenuClosedWithBackOpensAgainForTheNextMessage() {
+        render()
+        field().performClick().performTextInput("/review")
+        compose.waitUntil(5000) { rows().fetchSemanticsNodes().size == 1 }
+        repeat(2) {
+            if (compose.onAllNodesWithTag("composer-slash").fetchSemanticsNodes().isNotEmpty()) {
+                androidx.test.espresso.Espresso.pressBackUnconditionally()
+                compose.waitForIdle()
+            }
+        }
+        compose.onNodeWithTag("composer-slash").assertDoesNotExist()
+        compose.onNodeWithTag("composer-send").performClick()
+        compose.waitUntil(5000) { sends == 1 && typed().isEmpty() }
+        field().performClick().performTextInput("/")
+        compose.waitUntil(5000) { rows().fetchSemanticsNodes().size == 3 }
     }
 
     @Test fun anAgentWithoutCommandsShowsNoMenu() {
