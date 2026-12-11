@@ -166,18 +166,28 @@ class BotWidgetFixtureDeviceTest {
         awaitText(small, "Three demos booked for Friday.")
     }
 
-    /** The viewer wrote last in a Bot's chat: the Bot's bubble says how the Bot is, not the viewer's words (#6570). */
+    /**
+     * The viewer wrote last in a Bot's chat: the Bot's bubble says how the Bot is, not the viewer's words,
+     * until the Bot replies (#6570).
+     */
     @Test fun theViewersOwnMessageStaysOutOfTheBotsBubble() {
         val bot = AgentConversation(docs.botId, title = docs.name, avatar = docs.avatar, avatarBackground = docs.avatarBackground)
-        val chat = AgentConversation(docs.sessionId, teamId = team, kind = "channel", lastActiveAt = Instant.ofEpochMilli(now),
-            faces = listOf(ChatFace(docs.botId, docs.name, agent = ChatFace.Agent(docs.avatar!!))), unread = JsonValue.Bool(true),
-            lastMessage = JsonValue.parse("""{"text":"Thanks, ship the release notes.","mine":true}"""))
-        BotWidgets.publish(context, BotWidgetSnapshot.bots(team, listOf(chat), listOf(bot), listOf(bot))) { true }
+        fun publish(lastMessage: String) {
+            val chat = AgentConversation(docs.sessionId, teamId = team, kind = "channel", lastActiveAt = Instant.ofEpochMilli(now),
+                faces = listOf(ChatFace(docs.botId, docs.name, agent = ChatFace.Agent(docs.avatar!!))), unread = JsonValue.Bool(true),
+                lastMessage = JsonValue.parse(lastMessage))
+            BotWidgets.publish(context, BotWidgetSnapshot.bots(team, listOf(chat), listOf(bot), listOf(bot))) { true }
+        }
+        publish("""{"text":"Thanks, ship the release notes.","mine":true}""")
         val small = place(BotWidgetReceiver::class.java, 170, 170)
         show(listOf(small to (170 to 170)))
         awaitText(small, context.getString(R.string.widget_new_post))
         assertTrue("The Bot's bubble shows the viewer's message: ${small.texts()}", small.texts().none { it.contains("ship the release notes") })
         screenshot("viewer-wrote-last")
+
+        publish("""{"text":"**Shipped.** The 0.26 release notes are live."}""")
+        awaitText(small, "Shipped. The 0.26 release notes are live.")
+        screenshot("bot-replied")
     }
 
     private fun place(receiver: Class<*>, width: Int, height: Int): AppWidgetHostView {

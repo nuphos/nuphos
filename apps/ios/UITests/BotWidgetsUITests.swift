@@ -32,11 +32,11 @@ final class BotWidgetsUITests: XCTestCase {
     }
 
     /// The viewer wrote last in a Bot's chat: the bubble under the Bot's face says how the Bot is, never
-    /// the viewer's own words as if the Bot had said them (#6570).
+    /// the viewer's own words as if the Bot had said them, until the Bot replies (#6570).
     func testWidgetLeavesTheViewersOwnMessageOutOfTheBotsBubble() throws {
         continueAfterFailure = false
         let mine = "Thanks, ship the release notes."
-        let app = try launch(lastMessage: ["text": mine, "mine": true])
+        var app = try launch(lastMessage: ["text": mine, "mine": true])
         XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 15), "The app listed no Bots")
 
         XCUIDevice.shared.press(.home)
@@ -46,6 +46,14 @@ final class BotWidgetsUITests: XCTestCase {
         XCTAssertTrue(widget.label.contains("New post"), "The widget's Bot is not unread: \(widget.label)")
         XCTAssertFalse(widget.label.contains(mine), "The Bot's bubble shows the viewer's message: \(widget.label)")
         shot("widget-viewer-wrote-last")
+
+        let reply = "Shipped. The 0.26 release notes are live."
+        app.terminate()
+        app = try launch(lastMessage: ["text": reply, "from": "bot-plain"])
+        XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 15), "The app listed no Bots")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(element(containing: reply).waitForExistence(timeout: 20), "The widget does not show the Bot's reply")
+        shot("widget-bot-replied")
     }
 
     /// Two Bots; Release notes has a reply the viewer has not read, and `lastMessage` is its chat's newest message.
