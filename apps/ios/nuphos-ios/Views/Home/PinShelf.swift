@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
-/// the order of the favorites Desktop shares. A face with a question or an
-/// unread reply says its newest post in a bubble, unless it is the viewer's
-/// own; a face never carries a dot, as on Desktop. While its chat
+/// the order of the favorites Desktop shares. A face with an unread reply says
+/// its newest post in a bubble, unless it is the viewer's own; a question is
+/// the Inbox's. A face never carries a dot, as on Desktop. While its chat
 /// types, the bubble shows the typing dots, as the list row would.
 struct PinShelf: View {
     let pins: [AgentConversation]
@@ -67,7 +67,7 @@ struct PinShelf: View {
         let title = store.title(of: row)
         return VStack(spacing: 6) {
             if row.isChannel {
-                ChatIcon(faces: row.faces ?? [], title: title, size: 64)
+                ChatIcon(faces: row.faces ?? [], title: title, size: 64, groupPhoto: row.groupPhoto)
             } else {
                 AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
             }
@@ -93,18 +93,20 @@ struct PinShelf: View {
         }
     }
 
-    /// A chat that types says so over the face, as its row would (#3522). Otherwise a
-    /// question or an unread reply says the newest post, unless it is the viewer's
-    /// own; other work says nothing.
+    /// A chat that types says so over the face, as its row would (#3522). Otherwise an
+    /// unread reply says the newest post, unless it is the viewer's own. A question
+    /// waits in the Inbox, so it neither bubbles nor hides an unread reply.
     private func bubbled(_ row: AgentConversation) -> Bool {
         if typing(row) { return true }
-        guard [.waiting, .unread].contains(store.pinState(row)), let last = row.lastMessage else { return false }
+        guard store.unread.contains(team: team(row), session: row.sessionId), let last = row.lastMessage else { return false }
         return last.mine != true
     }
 
     private func typing(_ row: AgentConversation) -> Bool {
-        row.botTyping(in: store.observations, team: row.teamId ?? store.selectedTeam?.id ?? "")
+        row.botTyping(in: store.observations, team: team(row))
     }
+
+    private func team(_ row: AgentConversation) -> String { row.teamId ?? store.selectedTeam?.id ?? "" }
 }
 
 /// The newest post over an unread face, iMessage style: up to two lines, its

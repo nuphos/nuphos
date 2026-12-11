@@ -10,7 +10,7 @@ struct BotConversationPreview: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 if conversation.isChannel {
-                    ChatIcon(faces: conversation.faces ?? [], title: title, size: 36)
+                    ChatIcon(faces: conversation.faces ?? [], title: title, size: 36, groupPhoto: conversation.groupPhoto)
                 } else {
                     AgentAvatar(agentId: conversation.sessionId, runtime: conversation.agentRuntime, size: 36)
                 }

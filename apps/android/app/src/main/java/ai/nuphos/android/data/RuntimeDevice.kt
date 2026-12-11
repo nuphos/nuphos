@@ -38,7 +38,9 @@ data class RuntimeHost(val deviceId: String?, val deviceLabel: String?, val onli
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
     val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null) {
-    val canAddRuntime get() = online && access in setOf("owner", "manage") && (box == null || box.state == "running")
+    /** Whether the viewer owns or manages this computer, as the backend decides who may sign its agents in, add runtimes or resume it. */
+    val canManage get() = access in setOf("owner", "manage")
+    val canAddRuntime get() = online && canManage && (box == null || box.state == "running")
     /** `state`: what instabox says of its machine, such as `paused`. */
     data class Box(val state: String?)
     data class Capacity(val used: Double, val total: Double) {

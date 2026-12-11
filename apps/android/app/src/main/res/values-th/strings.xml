@@ -18,7 +18,7 @@
     <string name="stop">หยุด</string>
     <string name="coming_soon">เร็ว ๆ นี้ในแอป Nuphos</string>
     <string name="no_chats">ยังไม่มีงาน</string>
-    <string name="no_chats_body">งานที่คุณเริ่มและงานที่บอทของคุณเริ่มจะแสดงที่นี่ แตะ + เพื่อเริ่มงาน</string>
+    <string name="no_chats_body">งานที่คุณเริ่มจะแสดงที่นี่ แตะ + เพื่อเริ่มงาน</string>
     <string name="couldnt_load_chats">โหลดงานไม่ได้</string>
     <string name="couldnt_load_plans">โหลดแผนไม่ได้</string>
     <string name="couldnt_load_teams">โหลดทีมไม่ได้</string>
@@ -31,6 +31,6 @@
     <string name="approve_once">อนุมัติครั้งเดียว</string>
     <string name="deny">ปฏิเสธ</string>
     <string name="auto_mode">โหมดอัตโนมัติ</string>
-    <string name="bypass_permissions">ข้ามการขอสิทธิ์</string>
+    <string name="bypass_permissions">สิทธิ์เต็ม</string>
     <string name="shell_desktop_trackpad">ลากเพื่อเลื่อนตัวชี้ แตะเพื่อคลิก ใช้สองนิ้วเพื่อเลื่อน</string>
 </resources>

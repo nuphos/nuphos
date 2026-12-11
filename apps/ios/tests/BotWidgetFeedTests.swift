@@ -30,6 +30,9 @@ enum BotWidgetFeedTests {
         // A read receipt that caught up clears unread.
         let read = rows(#"[{"sessionId":"c","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"activitySeq":3,"readSeq":3}]"#)
         precondition(BotWidgetFeed.bots(team: "t", channels: read, bots: bots, asking: []).first { $0.sessionId == "c" }?.state == .read)
+        // The viewer wrote last: the bubble is the Bot's, so it gets no post rather than the viewer's words (#6570).
+        let wrote = rows(#"[{"sessionId":"c","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Thanks!","mine":true}}]"#)
+        precondition(BotWidgetFeed.bots(team: "t", channels: wrote, bots: bots, asking: []).first { $0.sessionId == "c" }?.lastMessage == nil)
         // A group chat is never a Bot's chat.
         let group = rows(#"[{"sessionId":"g","kind":"channel","group":true,"faces":[{"id":"ada","agent":{"avatar":"a"}}]}]"#)
         precondition(BotWidgetFeed.bots(team: "t", channels: group, bots: [], asking: []).isEmpty)

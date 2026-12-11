@@ -137,8 +137,9 @@ class TaskReactionMenuFixtureDeviceTest {
         compose.onAllNodesWithTag("reaction-chip:🚀", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText(answer).performTouchInput { longClick() }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-add-reaction").fetchSemanticsNodes().isNotEmpty() }
-        // A reply's words were never selectable on Android: its menu has no Select Text.
-        compose.onAllNodesWithTag("message-select-text").assertCountEquals(0)
+        // A reply's menu now offers Copy and Select Text alongside Add reaction (#6603).
+        compose.onNodeWithTag("message-copy-text").assertIsDisplayed()
+        compose.onNodeWithTag("message-select-text").assertIsDisplayed()
         capture("task-reaction-menu")
         compose.onNodeWithTag("message-add-reaction").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("reaction-grid").fetchSemanticsNodes().isNotEmpty() }
@@ -179,6 +180,27 @@ class TaskReactionMenuFixtureDeviceTest {
         // A quick tap on the message ends selecting.
         compose.onNodeWithText(question).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("user-selectable", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun assistantReplyOffersCopyAndSelectTextFromMenu() {
+        open()
+        compose.onAllNodesWithTag("assistant-selectable", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText(answer).performTouchInput { longClick() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-copy-text").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("message-copy-text").performClick()
+        compose.runOnIdle {
+            val clipboard = inst.targetContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            assertEquals(answer, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        compose.onNodeWithText(answer).performTouchInput { longClick() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-select-text").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("message-select-text").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("assistant-selectable", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(answer).performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("message-add-reaction").assertCountEquals(0)
+        compose.onNodeWithText(answer).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("assistant-selectable", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun aReadOnlyViewerIsNotOffered() {

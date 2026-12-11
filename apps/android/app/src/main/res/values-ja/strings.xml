@@ -18,7 +18,7 @@
     <string name="stop">停止</string>
     <string name="coming_soon">Nuphos アプリに近日登場します。</string>
     <string name="no_chats">タスクはまだありません</string>
-    <string name="no_chats_body">あなたやボットが始めたタスクがここに表示されます。+ をタップして始めましょう。</string>
+    <string name="no_chats_body">あなたが始めたタスクがここに表示されます。+ をタップして始めましょう。</string>
     <string name="couldnt_load_chats">タスクを読み込めませんでした</string>
     <string name="couldnt_load_plans">プランを読み込めませんでした</string>
     <string name="couldnt_load_teams">チームを読み込めませんでした</string>
@@ -31,6 +31,6 @@
     <string name="approve_once">今回のみ承認</string>
     <string name="deny">拒否</string>
     <string name="auto_mode">自動モード</string>
-    <string name="bypass_permissions">権限確認をスキップ</string>
+    <string name="bypass_permissions">フルアクセス</string>
     <string name="shell_desktop_trackpad">ドラッグでポインタを移動。タップでクリック、2本指でスクロール。</string>
 </resources>

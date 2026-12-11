@@ -96,12 +96,13 @@ internal fun pinBubbleReach(faces: List<Boolean>, index: Int, dir: Int): Float {
 
 /**
  * Whether a pinned face shows a `PinBubble`, matching iOS `PinShelf.bubbled(_:)`.
- * Typing always shows the dots; otherwise a waiting/unread chat shows its newest post unless the
- * viewer sent it (`mine == true`).
+ * Typing always shows the dots; otherwise an unread chat shows its newest post unless the
+ * viewer sent it (`mine == true`). A question waits in the Inbox: it neither bubbles nor hides
+ * an unread reply, so this reads the chat's own unread state rather than [PinStatus].
  */
-internal fun shouldShowPinBubble(row: AgentConversation, status: PinStatus?, typing: Boolean): Boolean {
+internal fun shouldShowPinBubble(row: AgentConversation, typing: Boolean): Boolean {
     if (typing) return true
-    if (status != PinStatus.Waiting && status != PinStatus.Unread) return false
+    if (!row.hasUnreadPosts()) return false
     val last = row.lastPost ?: return false
     return last.mine != true
 }
@@ -178,7 +179,7 @@ internal fun BotConversationPreview(row: AgentConversation) {
     Column(Modifier.fillMaxWidth().testTag("bot-conversation-preview")) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 36.dp)
+            if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 36.dp, row.groupPhoto)
             else AgentAvatar(row.sessionId, row.agentRuntime, 36.dp)
             Text(title, style = IosText.callout.copy(fontWeight = FontWeight.SemiBold), color = heading,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -216,7 +217,7 @@ internal fun PinShelf(
 ) {
     val tileStatuses = rows.map(status)
     val tileTyping = rows.map(typing)
-    val faces = rows.indices.map { i -> shouldShowPinBubble(rows[i], tileStatuses[i], tileTyping[i]) }
+    val faces = rows.indices.map { i -> shouldShowPinBubble(rows[i], tileTyping[i]) }
     val bubbleSlots = rows.indices.mapNotNull { i ->
         if (!faces[i]) null
         else PinBubbleSlot(
@@ -280,7 +281,7 @@ internal fun PinShelf(
                                     verticalArrangement = Arrangement.spacedBy(PinShelfMetrics.AVATAR_LABEL_SPACING.dp),
                                 ) {
                                     // Like iOS, a face never wears a dot; accessibility still hears each state.
-                                    if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, PinShelfMetrics.AVATAR_SIZE.dp)
+                                    if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, PinShelfMetrics.AVATAR_SIZE.dp, row.groupPhoto)
                                     else AgentAvatar(row.sessionId, row.agentRuntime, PinShelfMetrics.AVATAR_SIZE.dp)
                                     Text(
                                         breakablePinLabel(title),

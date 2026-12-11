@@ -49,4 +49,28 @@ object IosColor {
     val destructive: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
     /** Subtle warm hairline divider matching `Theme.hairline` / `line.control`. */
     val separator: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outlineVariant
+    /** `Theme.outline` (`heading.opacity(0.12)`): card and badge outlines. */
+    val outline: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    /** `Theme.raised` (`surface.raised`): cards lifted off the chat canvas. */
+    val raised: Color @Composable @ReadOnlyComposable get() = if (dark) RaisedDark else RaisedLight
+    /** Swift Charts default categorical palette on iOS (light / dark system hues). */
+    val chartSeries: List<Color> @Composable @ReadOnlyComposable get() = if (dark) ChartSeriesDark else ChartSeriesLight
 }
+
+internal val ChartSeriesLight = listOf(
+    Color(0xFF007AFF), // iOS systemBlue
+    Color(0xFF34C759), // iOS systemGreen
+    Color(0xFFFF9500), // iOS systemOrange
+    Color(0xFFAF52DE), // iOS systemPurple
+    Color(0xFFFF2D55), // iOS systemPink
+    Color(0xFF30B0C7), // iOS systemTeal
+)
+
+internal val ChartSeriesDark = listOf(
+    Color(0xFF0A84FF), // iOS systemBlue (dark)
+    Color(0xFF30D158), // iOS systemGreen (dark)
+    Color(0xFFFF9F0A), // iOS systemOrange (dark)
+    Color(0xFFBF5AF2), // iOS systemPurple (dark)
+    Color(0xFFFF375F), // iOS systemPink (dark)
+    Color(0xFF40C8E0), // iOS systemTeal (dark)
+)

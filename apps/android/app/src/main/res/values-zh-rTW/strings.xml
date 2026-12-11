@@ -18,7 +18,7 @@
     <string name="stop">停止</string>
     <string name="coming_soon">即將在 Nuphos App 推出。</string>
     <string name="no_chats">還沒有任務</string>
-    <string name="no_chats_body">你和你的 Bot 開始的任務都會顯示在這裡。點按 + 開始一個任務。</string>
+    <string name="no_chats_body">你開始的任務會顯示在這裡。點按 + 開始一個任務。</string>
     <string name="couldnt_load_chats">無法載入任務</string>
     <string name="couldnt_load_plans">無法載入計畫</string>
     <string name="couldnt_load_teams">無法載入團隊</string>
@@ -31,6 +31,6 @@
     <string name="approve_once">核准一次</string>
     <string name="deny">拒絕</string>
     <string name="auto_mode">自動模式</string>
-    <string name="bypass_permissions">略過權限檢查</string>
+    <string name="bypass_permissions">完整存取</string>
     <string name="shell_desktop_trackpad">拖曳可移動游標。點一下可按一下，雙指滑動可捲動。</string>
 </resources>

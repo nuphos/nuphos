@@ -206,11 +206,18 @@
     <string name="chat_summary_idle_since">ว่าง · %1$s</string>
     <string name="chat_bot_details_no_triggers">ขอที่นี่เพื่อกำหนดเวลางานประจำ</string>
     <string name="chat_summary_paused">หยุดชั่วคราว</string>
-    <string name="chat_bot_instructions">คำสั่งของบอท</string>
-    <string name="chat_bot_instructions_edit">แก้ไขคำสั่ง</string>
-    <string name="chat_bot_instructions_none">ยังไม่มี</string>
     <string name="chat_dock_browser_tabs">Dock</string>
     <string name="chat_dock_open_address">เปิด %1$s</string>
     <string name="chat_dock_untitled_tab">ไม่มีชื่อ</string>
     <string name="chat_dock_close_tab">ปิดแท็บ</string>
+    <string name="chat_bot_edit">แก้ไขบอท</string>
+    <string name="chat_bot_access">การเข้าถึง</string>
+    <string name="chat_bot_access_all">ทั้งหมด</string>
+    <string name="chat_bot_read_only">อ่านอย่างเดียว</string>
+    <string name="chat_bot_edit_name">ชื่อ</string>
+    <string name="chat_bot_edit_character">ตัวละคร</string>
+    <string name="chat_bot_edit_background">พื้นหลัง</string>
+    <string name="chat_bot_edit_instructions">คำสั่ง</string>
+    <string name="chat_bot_edit_instructions_placeholder">บอก Bot นี้ว่าควรทำงานอย่างไร…</string>
+    <string name="chat_bot_edit_save_failed">บันทึก Bot ไม่สำเร็จ</string>
 </resources>

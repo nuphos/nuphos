@@ -18,7 +18,7 @@
     <string name="stop">Hentikan</string>
     <string name="coming_soon">Segera hadir di aplikasi Nuphos.</string>
     <string name="no_chats">Belum ada tugas</string>
-    <string name="no_chats_body">Tugas yang Anda mulai, dan yang dimulai Bot Anda, muncul di sini. Ketuk + untuk memulai.</string>
+    <string name="no_chats_body">Tugas yang Anda mulai muncul di sini. Ketuk + untuk memulai.</string>
     <string name="couldnt_load_chats">Tidak dapat memuat tugas</string>
     <string name="couldnt_load_plans">Tidak dapat memuat rencana</string>
     <string name="couldnt_load_teams">Tidak dapat memuat tim</string>
@@ -31,6 +31,6 @@
     <string name="approve_once">Setujui sekali</string>
     <string name="deny">Tolak</string>
     <string name="auto_mode">Mode Otomatis</string>
-    <string name="bypass_permissions">Lewati izin</string>
+    <string name="bypass_permissions">Akses Penuh</string>
     <string name="shell_desktop_trackpad">Seret untuk menggerakkan penunjuk. Ketuk untuk mengeklik, geser dengan dua jari untuk menggulir.</string>
 </resources>

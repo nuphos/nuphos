@@ -629,10 +629,14 @@ private fun ChatRowView(
         is ChatRow.User -> if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
             UserMessageContent(row.sender, row.text, selectable = selecting) { UserAttachments(row, session) }
         } else UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
-        // A reply's words are not selectable on Android, so its menu offers only a reaction.
-        is ChatRow.AssistantText -> if (row.reactable) MessageActions(row.messageId, session, selectable = false) {
-            MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
-        } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
+        is ChatRow.AssistantText -> if (row.reactable) MessageActions(
+            messageId = row.messageId,
+            session = session,
+            selectable = !row.streaming && row.text.isNotBlank(),
+            copyText = row.text.takeIf { !row.streaming && it.isNotBlank() },
+        ) { selecting ->
+            MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = selecting)
+        } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = !row.streaming && row.text.isNotBlank())
         is ChatRow.Downloads -> {
             val agents = LocalAgentStore.current
             val auth = LocalAuthSession.current
@@ -719,27 +723,16 @@ private fun ChatRowView(
                     Text(stringResource(if (copied) R.string.failed_turn_copied else R.string.failed_turn_copy))
                 }
             }
-            // A signed-out agent the viewer can't sign in: whoever can is asked through their Inbox.
-            val runtimeId = session.runtimeId
-            val block = session.runtimeBlock?.takeIf { row.isError }
-            val askLabel = if (block?.signedOut == true) AgentChatApi.signInAsk(runtimeId, LocalAuthSession.current.user?.id,
-                LocalAgentStore.current.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true) else null
-            val ask = session.signInAsk?.takeIf { askLabel != null && it.runtimeId == runtimeId }
-            if (ask != null) Text(ask.status, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall)
-            val switch = onSwitchRuntime?.takeIf { block != null || row.id == "runtime-offline" }
-            if ((askLabel != null && ask?.asked != true) || switch != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (askLabel != null && runtimeId != null && ask?.asked != true) {
-                    val scope = rememberCoroutineScope()
-                    Button(onClick = { scope.launch { session.askSignIn(runtimeId) } },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                        Text(askLabel, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                // A runtime that can't take the turn: moving the conversation is the way on.
-                if (switch != null) SwitchRuntimeButton(switch)
-            }
+            // A signed-out agent the viewer can't sign in: whoever can is asked through their Inbox, as from the refused message.
+            val switch = onSwitchRuntime?.takeIf { (session.runtimeBlock != null && row.isError) || row.id == "runtime-offline" }
+            // A runtime that can't take the turn: moving the conversation is the way on.
+            SignInAskButton(session, row, trailing = switch?.let { { SwitchRuntimeButton(it) } })
         }
-        is ChatRow.Failed -> FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
+        is ChatRow.Failed -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
+            // Refused because its agent is signed out: whoever can sign it in is asked, as from the error line.
+            SignInAskButton(session, row)
+        }
         is ChatRow.Reactions -> MessageReactionsRow(row, session)
         ChatRow.Bottom -> Spacer(Modifier.height(1.dp))
     }
@@ -766,20 +759,34 @@ private fun MessageReactionsRow(row: ChatRow.Reactions, session: ChatSession) {
 }
 
 /**
- * A long press on a finished message opens its menu, as on a channel post: Add reaction, and Select Text on a person's
- * message, whose words were selectable before. Select Text makes them selectable, so a long press there picks a passage
- * instead of opening the menu.
+ * A long press on a finished message opens its menu, as on a channel post: Add reaction, Copy (when provided),
+ * and Select Text. Select Text enables text selection on the message so a long press picks a passage instead
+ * of opening the menu, while quick taps still dispatch links/images and exit selection mode.
  */
 @Composable
-private fun MessageActions(messageId: String, session: ChatSession, selectable: Boolean, content: @Composable (selecting: Boolean) -> Unit) {
+private fun MessageActions(
+    messageId: String,
+    session: ChatSession,
+    selectable: Boolean,
+    copyText: String? = null,
+    content: @Composable (selecting: Boolean) -> Unit,
+) {
     val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
     val haptics = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember(messageId) { mutableStateOf(false) }
     var picking by remember(messageId) { mutableStateOf(false) }
     var selecting by remember(messageId) { mutableStateOf(false) }
     val set = rememberReactionSetter { emoji, add -> viewer != null && session.react(messageId, emoji, viewer, add) }
     val add = stringResource(R.string.reactions_add)
     val selectText = stringResource(R.string.chats_select_text)
+    val copy = stringResource(R.string.chats_copy)
+    val copyToClipboard = {
+        copyText?.let { text ->
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(copy, text))
+        }
+    }
     Box(Modifier
         .pointerInput(selecting) {
             if (selecting) {
@@ -795,8 +802,11 @@ private fun MessageActions(messageId: String, session: ChatSession, selectable: 
             })
         }
         .semantics {
-            customActions = listOfNotNull(CustomAccessibilityAction(add) { picking = true; true },
-                if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null)
+            customActions = listOfNotNull(
+                CustomAccessibilityAction(add) { picking = true; true },
+                if (copyText != null) CustomAccessibilityAction(copy) { copyToClipboard(); true } else null,
+                if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
+            )
         }
         .testTag("message-actions:$messageId")) {
         content(selecting)
@@ -804,6 +814,12 @@ private fun MessageActions(messageId: String, session: ChatSession, selectable: 
             DropdownMenuItem(text = { Text(add) },
                 leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                 onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+            if (copyText != null) DropdownMenuItem(
+                text = { Text(copy) },
+                leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
+                onClick = { menu = false; copyToClipboard() },
+                modifier = Modifier.testTag("message-copy-text"),
+            )
             if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                 onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
         }
@@ -830,6 +846,33 @@ internal fun FailedSubmission(row: ChatRow.Failed, canRetry: Boolean, onRetry: (
             TextButton(onClick = onEdit, modifier = Modifier.testTag("failed-submission-edit")) { Text(stringResource(R.string.failed_message_edit)) }
         }
         row.reason?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End) }
+    }
+}
+
+/**
+ * Asks whoever can sign the conversation's signed-out agent in, when the viewer can't; once asked, says so.
+ * [trailing] sits beside the ask, and shows without it.
+ */
+@Composable
+private fun SignInAskButton(session: ChatSession, row: ChatRow, trailing: (@Composable () -> Unit)? = null) {
+    val runtimeId = session.runtimeId
+    val agents = LocalAgentStore.current
+    val signedOut = session.runtimeBlock?.signedOut == true
+    if (AgentChatApi.asksSignIn(row, signedOut)) LaunchedEffect(runtimeId) { agents.refreshRuntimeDevices() }
+    val askLabel = AgentChatApi.signInAsk(row, signedOut, runtimeId, agents.creationRuntimes, agents.agentDevices,
+        agents.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true)
+    val ask = session.signInAsk?.takeIf { askLabel != null && it.runtimeId == runtimeId }
+    if (ask != null) Text(ask.status, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+    val asking = runtimeId?.takeIf { askLabel != null && ask?.asked != true }
+    if (asking != null || trailing != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (asking != null && askLabel != null) {
+            val scope = rememberCoroutineScope()
+            Button(onClick = { scope.launch { session.askSignIn(asking) } },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                Text(askLabel, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        trailing?.invoke()
     }
 }
 

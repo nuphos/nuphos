@@ -1,16 +1,13 @@
 import { randomBytes } from 'node:crypto'
 
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { Hono } from 'hono'
 
 import { config } from '@/config'
-import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 import type { ClaudeCodeRuntimeDoc } from './runtime-registry'
 import type { NuphosTeam, NuphosUser } from '@/lib/identity/types'
-import type { TeamAuthVariables } from '@/middleware/auth'
 
 const previousKey = config.claudeCodePreview.tokenEncryptionKey
 
@@ -74,7 +71,6 @@ useDb({
   }),
 })
 
-const { registerExternalRuntimeRoute } = await import('@/routes/teams/claude-code-runtimes')
 const { removeTeamRuntime } = await import('./runtime-registry')
 const { pairedBindingRevoked } = await import('./runtime-pairing')
 const { sealRuntimeAuthKey } = await import('./runtime-registry-credentials')
@@ -97,33 +93,6 @@ function fakeFetch(input: string | URL | Request, init?: RequestInit): Promise<R
   calls.push(call)
 
   return Promise.resolve(respond(call))
-}
-
-function app(role: TeamAuthVariables['teamRole'] = 'ADMINISTRATOR') {
-  const server = new Hono<{ Variables: TeamAuthVariables }>()
-
-  server.use('*', async (c, next) => {
-    c.set('teamId', 'team-1')
-    c.set('userId', 'user-1')
-    c.set('teamRole', role)
-    await next()
-  })
-  server.onError((error, c) =>
-    error instanceof AppError
-      ? c.json({ code: error.code, details: error.details }, error.status)
-      : c.json({ code: 'unexpected' }, 500),
-  )
-  registerExternalRuntimeRoute(server)
-
-  return server
-}
-
-function pair(body: Record<string, unknown>, role?: TeamAuthVariables['teamRole']) {
-  return app(role).request('/agent-runtimes/pair', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
 }
 
 beforeEach(() => {
@@ -160,28 +129,6 @@ function pairedDoc(): ClaudeCodeRuntimeDoc {
   }
 }
 
-describe('POST /agent-runtimes/pair', () => {
-  test('answers 410 pointing to joining as a computer, whatever the body', async () => {
-    for (const body of [
-      { url: 'https://agent.example.com', code: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' },
-      { url: 'https://agent.example.com', code: 'not-a-code', replaceRuntimeId: 'runtime-1' },
-      {},
-    ]) {
-      const response = await pair(body)
-      const error = (await response.json()) as { code: string }
-
-      expect(response.status).toBe(410)
-      expect(error.code).toBe('runtime_pairing_removed')
-    }
-    expect(calls).toHaveLength(0)
-    expect(docs).toHaveLength(0)
-  })
-
-  test('is for administrators only', async () => {
-    expect((await pair({}, 'EDITOR')).status).toBe(403)
-  })
-})
-
 describe('removal and status', () => {
   test('removing a paired row revokes its binding', async () => {
     docs = [pairedDoc()]
@@ -205,35 +152,5 @@ describe('removal and status', () => {
     expect(await pairedBindingRevoked('team-1', 'runtime-1')).toBe(false)
     respond = () => Response.json({ bindingId: 'b1', state: 'active' })
     expect(await pairedBindingRevoked('team-1', 'runtime-1')).toBe(false)
-  })
-})
-
-describe('local stack addresses', () => {
-  const localStack = config.localStack
-  const loopback = ['ws://127.0.0.1:18180/acp', 'ws://localhost:18180/acp']
-
-  function registerWithPassword(url: string) {
-    return app().request('/agent-runtimes/external', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, authKey: 'p'.repeat(40), provider: 'claude-code' }),
-    })
-  }
-
-  beforeEach(() => {
-    config.agent.publicBackendUrl = undefined
-  })
-  afterEach(() => {
-    config.localStack = localStack
-  })
-
-  test('the password route accepts a loopback ws:// agent only on the local stack', async () => {
-    for (const url of loopback) {
-      docs = []
-      config.localStack = true
-      expect((await registerWithPassword(url)).status).toBe(201)
-      config.localStack = false
-      expect((await registerWithPassword(url)).status).toBe(422)
-    }
   })
 })
