@@ -31,6 +31,8 @@ GITHUB = {
     "NGHTTP2": ("nghttp2/nghttp2", "release", r"^v(\d+\.\d+\.\d+)$"),
     "LIBSSH2": ("libssh2/libssh2", "release", r"^libssh2-(\d+\.\d+\.\d+)$"),
     "CURL": ("curl/curl", "release", r"^curl-(\d+)_(\d+)_(\d+)$"),
+    # The pinned LTS line only (4.1.x): newer non-LTS lines are not followed.
+    "MBEDTLS": ("Mbed-TLS/mbedtls", "release", r"^mbedtls-(4\.1\.\d+)$"),
     "EXPAT": ("libexpat/libexpat", "release", r"^R_(\d+)_(\d+)_(\d+)$"),
     "GIT": ("git/git", "tag", r"^v(\d+\.\d+\.\d+)$"),
 }

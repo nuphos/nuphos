@@ -369,7 +369,12 @@ class AccountParityFixtureDeviceTest {
         awaitText("Draft chat one")
         // The new-chat composer stays composed at zero size behind an open chat.
         val laidOut = SemanticsMatcher("has a size") { it.size.width > 0 && it.size.height > 0 }
-        fun input() = compose.onNode(hasContentDescription(app.getString(R.string.composer_ask_nuphos)) and laidOut)
+        // A chat's composer stays disabled until that chat has loaded.
+        val ready = hasContentDescription(app.getString(R.string.composer_ask_nuphos)) and laidOut and isEnabled()
+        fun input(): SemanticsNodeInteraction {
+            compose.waitUntil(8_000) { compose.onAllNodes(ready).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            return compose.onNode(ready)
+        }
         fun backToHistory() {
             compose.onNodeWithContentDescription(app.getString(R.string.chat_back)).performClick()
             compose.waitUntil(8_000) { compose.onAllNodesWithText("Draft chat one", useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
@@ -388,14 +393,12 @@ class AccountParityFixtureDeviceTest {
             compose.onNodeWithTag("home-create").performClick()
             input().performTextReplacement(" new first team ")
             openChat("Draft chat one")
-            compose.waitUntil(8_000) { count("GET", "/agent/conversations/draft-one") > 0 }
             input().performTextReplacement("  A\n ")
             backToHistory()
             compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             compose.onNodeWithTag("home-create").performClick()
             input().assertTextEquals(" new first team ")
             openChat("Draft chat two")
-            compose.waitUntil(8_000) { count("GET", "/agent/conversations/draft-two") > 0 }
             input().assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
             input().performTextReplacement(" B ")
             backToHistory()
