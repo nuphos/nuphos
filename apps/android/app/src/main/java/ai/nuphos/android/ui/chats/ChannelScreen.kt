@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -54,7 +56,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -776,16 +780,25 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     val connect = rememberQuestionConnect(session.open, allowed)
     val typing = (items.lastOrNull() as? ChannelItem.Typing)?.agents.orEmpty()
     val reversed = items.filterNot { it is ChannelItem.Typing }.asReversed()
-    val atLatest by remember { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < 48 } }
+    // At the end means within 3 of it; any scroll past that is reading.
+    val atEnd = with(LocalDensity.current) { AT_END_SLOP.roundToPx() }
+    val atLatest by remember(atEnd) { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset <= atEnd } }
     var wasAtLatest by remember { mutableStateOf(atLatest) }
     val newest = reversed.firstOrNull()?.key
     // Follow a new post only when the reader was already at the end.
     LaunchedEffect(newest) { if (wasAtLatest && reversed.isNotEmpty()) state.scrollToItem(0) }
-    LaunchedEffect(atLatest) { wasAtLatest = atLatest }
+    // Others' posts that land below while the reader is back in the transcript; reaching the end clears them.
+    var below by remember(session) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(atLatest) { wasAtLatest = atLatest; if (atLatest) below = emptySet() }
     // What is new to this open transcript: never a first read, or a row scrolled back into view.
     val known = remember(session) { reversed.mapTo(mutableSetOf()) { it.key } }
     val arrivals = reversed.filter { it.key !in known }.mapTo(mutableSetOf()) { it.key }
-    SideEffect { known += arrivals }
+    SideEffect {
+        known += arrivals
+        // The last layout's bottom row: what arrived ahead of it landed out of view, even behind a post still sending.
+        if (arrivals.isNotEmpty() && !wasAtLatest)
+            below = below + arrivedBelow(reversed, arrivals, state.layoutInfo.visibleItemsInfo.firstOrNull()?.key, viewerId)
+    }
     // Posts that came while the app was away are simply there on return, as on iOS. Rows from the
     // first good read must be laid out before motion resumes, hence the two frames.
     var returning by remember(session) { mutableStateOf(session.returning) }
@@ -820,11 +833,25 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         handledSubmission = session.lastSubmittedKey
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
-    Box(Modifier.fillMaxSize()) {
+    // The jump control has its own strip between the list and the composer, so it never sits on a post.
+    // When a drag brings it in, the list scrolls by the strip's height, so the post being read stays put.
+    val dragged by state.interactionSource.collectIsDraggedAsState()
+    var strip by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state) {
+        var last = 0
+        var holdPlace = false
+        snapshotFlow { strip }.collect { height ->
+            if (last == 0) holdPlace = dragged
+            // Only while it opens: it closes at the end, where there is no place to hold.
+            if (holdPlace && height > last) state.dispatchRawDelta((height - last).toFloat())
+            last = height
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
         // Every row has the same space below it, 16 in a Bot's chat and 12 elsewhere, and the rows keep
         // to a 720 reading width, as iOS (ChannelView.swift:446-452).
         val gap = if (session.botId == null) 12.dp else 16.dp
-        LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
@@ -863,15 +890,46 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                 }
             }
         }
-        // iOS TranscriptList: a filled, neutral capsule (secondarySystemBackground, label tint) with no shadow.
-        if (!atLatest) Surface(
-            onClick = { scope.launch { state.animateScrollToItem(0) } },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp).size(40.dp)
-                .semantics { contentDescription = scrollToLatest },
-            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface,
-        ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.chat_lucide_arrow_down), null, Modifier.size(18.dp)) } }
+        // A light capsule centred in the strip: a chevron, then how many posts came in below.
+        // The strip opens and closes with it; the button says the count aloud.
+        Box(Modifier.fillMaxWidth().onSizeChanged { strip = it.height }, contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(!atLatest, enter = expandVertically(jumpSpring()) + fadeIn(jumpSpring()),
+                exit = shrinkVertically(jumpSpring()) + fadeOut(jumpSpring())) {
+                val count = below.size
+                val arrived = if (count > 0) pluralStringResource(R.plurals.chats_scroll_to_latest_new, count, count) else null
+                Surface(
+                    onClick = { scope.launch { state.animateScrollToItem(0) } },
+                    modifier = Modifier.testTag("channel-jump").semantics {
+                        contentDescription = scrollToLatest
+                        if (arrived != null) stateDescription = arrived
+                    },
+                    shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)), shadowElevation = 2.dp,
+                ) {
+                    Row(Modifier.heightIn(min = 28.dp).widthIn(min = 36.dp).padding(start = 8.dp, end = if (count > 0) 10.dp else 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.home_toolbar_chevron_down), null, Modifier.size(20.dp))
+                        if (count > 0) Text(jumpCount(count), Modifier.testTag("channel-jump-count").clearAndSetSemantics { },
+                            style = IosText.footnote, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
     }
 }
+
+/** Others' posts among [arrivals] that sort ahead of [bottomRow], the newest row the reader had on screen. */
+internal fun arrivedBelow(newestFirst: List<ChannelItem>, arrivals: Set<String>, bottomRow: Any?, viewerId: String?): List<String> {
+    val end = newestFirst.indexOfFirst { it.key == bottomRow }
+    if (end <= 0) return emptyList()
+    return newestFirst.take(end).filter { it.key in arrivals && it is ChannelItem.Post && !it.post.isMine(viewerId) }.map { it.key }
+}
+
+/** The jump button's count, held to two digits. */
+internal fun jumpCount(count: Int): String = if (count > 99) "99+" else "$count"
+
+private fun <T> jumpSpring() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+private val AT_END_SLOP = 3.dp
 
 /** Yours on the right; everyone else's on the left under their avatar and name, once per run. */
 @OptIn(ExperimentalFoundationApi::class)

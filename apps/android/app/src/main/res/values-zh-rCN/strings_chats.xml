@@ -108,4 +108,7 @@
     <string name="chat_integration_owner_hint">任务所有者可以为此任务选择凭据。</string>
     <string name="chat_integration_connect_hint_admin">账号还没连接？请先在连接器中添加，再回到这里选择。</string>
     <string name="chat_integration_connect_hint_member">账号还没连接？请让团队管理员在连接器中添加，再回到这里选择。</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">%1$d 条新消息</item>
+    </plurals>
 </resources>
