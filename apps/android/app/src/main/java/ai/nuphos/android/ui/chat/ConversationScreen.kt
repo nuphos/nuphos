@@ -937,7 +937,7 @@ private fun UserAttachments(row: ChatRow.User, session: ChatSession) {
 
 /**
  * Thinking in the work trace: one muted line, "Thought for 12s" and the summary's first line, that opens to
- * the whole summary in italics. Steps carry a kind icon and darker text, so the two read apart.
+ * the summary as written, in italics. Steps carry a kind icon and darker text, so the two read apart.
  */
 @Composable
 private fun ReasoningTile(part: ChatPart.Reasoning) {
@@ -955,7 +955,6 @@ private fun ReasoningTile(part: ChatPart.Reasoning) {
         else -> stringResource(R.string.chat_reasoning_thought)
     }
     val headline = remember(part.text) { ai.nuphos.android.model.ReasoningText.headline(part.text) }
-    val text = remember(part.text) { ai.nuphos.android.model.ReasoningText.plain(part.text) }
     Column(Modifier.testTag("reasoning-tile")) {
         DisclosureLine(expanded, { expanded = !expanded }, Modifier.heightIn(min = TRACE_ROW_HEIGHT), spacing = 0.dp) {
             Icon(painterResource(R.drawable.chat_lucide_brain), null, Modifier.size(TRACE_ICON_SIZE), tint = muted)
@@ -967,8 +966,8 @@ private fun ReasoningTile(part: ChatPart.Reasoning) {
                 DisclosureChevron(expanded)
             }
         }
-        if (expanded && text.isNotEmpty()) SelectionContainer {
-            Text(text, Modifier.fillMaxWidth().padding(start = TRACE_ICON_SIZE + TRACE_ICON_GAP, bottom = 6.dp),
+        if (expanded) SelectionContainer {
+            Text(part.text, Modifier.fillMaxWidth().padding(start = TRACE_ICON_SIZE + TRACE_ICON_GAP, bottom = 6.dp),
                 style = IosText.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = MaterialTheme.colorScheme.secondary)
         }
     }

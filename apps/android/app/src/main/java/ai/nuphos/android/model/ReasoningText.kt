@@ -11,14 +11,4 @@ object ReasoningText {
         val plain = markup.replace(link.replace(line, "$1"), "").trim().trim('#', ' ', '\t')
         return plain.ifEmpty { null }
     }
-
-    /** The whole summary as plain text: lines of a paragraph joined by spaces, paragraphs on their own lines. */
-    fun plain(markdown: String): String = markdown.lines()
-        .map { markup.replace(link.replace(it, "$1"), "").trim().trimStart('#').trim() }
-        .fold(mutableListOf(mutableListOf<String>())) { paragraphs, line ->
-            if (line.isEmpty()) { if (paragraphs.last().isNotEmpty()) paragraphs.add(mutableListOf()) } else paragraphs.last().add(line)
-            paragraphs
-        }
-        .filter { it.isNotEmpty() }
-        .joinToString("\n") { it.joinToString(" ") }
 }

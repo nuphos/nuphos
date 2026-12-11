@@ -156,8 +156,9 @@ class TaskToolRowsFixtureDeviceTest {
         compose.onAllNodesWithText("6s").assertCountEquals(1)
         capture("task-tools-collapsed")
 
-        // Opening the fold shows the narration, the thinking as plain text, and each run.
-        compose.onNodeWithText("Worked for 2m 37s").performClick()
+        // Opening the fold shows the narration, the thinking with its first line, and each run. On a short
+        // screen the fold's header sits above the open run: bring it into view first.
+        compose.onNodeWithText("Worked for 2m 37s").performScrollTo().performClick()
         compose.onNodeWithText("The lint step failed; checking its config.").assertExists()
         compose.onNodeWithText("Checking the failed CI run first").assertExists()
         compose.onAllNodesWithText("· 1 call", substring = true).assertCountEquals(0)
@@ -176,9 +177,10 @@ class TaskToolRowsFixtureDeviceTest {
         assertTrue("A step row is ${call.height}", call.height >= 25.dp && call.height <= 30.dp)
         assertTrue("A thinking row is ${thought.height}", thought.height >= 25.dp && thought.height <= 30.dp)
         compose.onNodeWithTag("tool-line:log").assertTouchHeightIsEqualTo(48.dp)
-        val time = compose.onNode(hasTestTag("elapsed-badge") and hasAnyAncestor(hasTestTag("tool-line:log")), useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
-        assertTrue("The time ends at ${time.right} in a row ending at ${call.right}", call.right - time.right > 48.dp)
+        val inCall = hasAnyAncestor(hasTestTag("tool-line:log"))
+        val label = compose.onNode(hasText("gh run view 4242 --log-failed") and inCall, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val time = compose.onNode(hasTestTag("elapsed-badge") and inCall, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("The time starts 6 dp after the label", 6f, time.left.value - label.right.value, 0.5f)
         capture("task-tools-expanded")
     }
 
