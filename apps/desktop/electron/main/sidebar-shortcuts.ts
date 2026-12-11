@@ -8,7 +8,7 @@ export function sidebarShortcutAction(
 ): AppShortcutAction | null {
   if (input.isComposing || input.meta || input.shift) return null
   if (mac ? !input.control || input.alt : !input.alt || input.control) return null
-  if (!/^[1-3]$/.test(input.key)) return null
+  if (!/^[1-4]$/.test(input.key)) return null
 
   return `select-sidebar-tab-${input.key}` as AppShortcutAction
 }

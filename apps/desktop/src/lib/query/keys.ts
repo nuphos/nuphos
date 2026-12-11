@@ -56,6 +56,12 @@ export const queryKeys = {
   /** Under `memoryScope`, so a change marks both the live and the removed list. */
   memories: (teamId: string, scope: string, state = 'live') =>
     [...queryKeys.memoryScope(teamId, scope), state] as const,
+  /** The team's Boards (#5413); a board and its items sit under it. */
+  teamBoards: (teamId: string) => [...queryKeys.team(teamId), 'boards'] as const,
+  teamBoard: (teamId: string, boardId: string) =>
+    [...queryKeys.teamBoards(teamId), boardId] as const,
+  teamBoardItems: (teamId: string, boardId: string) =>
+    [...queryKeys.teamBoard(teamId, boardId), 'items'] as const,
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,
   mcpServers: (teamId: string) => [...queryKeys.team(teamId), 'mcp-servers'] as const,
   grafanaInstances: (teamId: string) => [...queryKeys.team(teamId), 'grafana'] as const,

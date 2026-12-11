@@ -1,0 +1,116 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+
+import { api, isNotFound, parseAtlasError } from '../api'
+import { useAgentChanges, usePushed } from '../components/channels/agentChanges'
+import { queryKeys } from '../lib/query/keys'
+
+// Without the team's push stream (a proxy that blocks it, an older backend), boards poll.
+const POLL_MS = 15_000
+const folderKey = (teamId: string) => [...queryKeys.team(teamId), 'board-folders']
+
+export function isBoardsAccessDenied(error: unknown) {
+  const { code } = parseAtlasError(error)
+
+  return code === 'forbidden' || code === 'unauthorized'
+}
+
+export function isBoardMissing(error: unknown) {
+  return isNotFound(error) || parseAtlasError(error).code === 'board_not_found'
+}
+
+export function isBoardUnavailable(error: unknown) {
+  return isBoardsAccessDenied(error) || isBoardMissing(error)
+}
+
+export function refreshBoardFolders(client: ReturnType<typeof useQueryClient>, teamId: string) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: folderKey(teamId) }),
+    client.invalidateQueries({ queryKey: queryKeys.teamBoards(teamId), exact: true }),
+  ])
+}
+
+export function useTeamBoardFolders(teamId: string) {
+  const pushed = usePushed(teamId)
+
+  return useQuery({
+    queryKey: folderKey(teamId),
+    queryFn: async () => {
+      try {
+        return await api.teamBoardFolders(teamId)
+      } catch (error) {
+        const { code, message } = parseAtlasError(error)
+
+        if (
+          code === 'route_not_found' ||
+          (code === 'not_found' && /^Route GET \S* not found$/.test(message))
+        )
+          return null
+        throw error
+      }
+    },
+    refetchInterval: pushed ? false : POLL_MS,
+  })
+}
+
+/**
+ * Keeps a team's boards fresh while one is on screen: each push naming a board reads
+ * that board and the list again, and the stream coming back reads all of them.
+ */
+export function useTeamBoardChanges(teamId: string) {
+  const client = useQueryClient()
+  const pushed = usePushed(teamId)
+
+  const wasPushed = useRef(pushed)
+
+  useAgentChanges(teamId)
+  useEffect(
+    () =>
+      api.onTeamBoardChanges((change) => {
+        if (change.teamId !== teamId) return
+        if (change.boardId) {
+          void client.invalidateQueries({ queryKey: queryKeys.teamBoards(teamId), exact: true })
+          void client.invalidateQueries({ queryKey: queryKeys.teamBoard(teamId, change.boardId) })
+        } else void refreshBoardFolders(client, teamId)
+      }),
+    [client, teamId],
+  )
+  useEffect(() => {
+    if (pushed || wasPushed.current) {
+      void client.invalidateQueries({ queryKey: folderKey(teamId) })
+      void client.invalidateQueries({ queryKey: queryKeys.teamBoards(teamId) })
+    }
+    wasPushed.current = pushed
+  }, [client, teamId, pushed])
+
+  return pushed ? false : POLL_MS
+}
+
+export function useTeamBoards(teamId: string) {
+  const refetchInterval = useTeamBoardChanges(teamId)
+
+  return useQuery({
+    queryKey: queryKeys.teamBoards(teamId),
+    queryFn: () => api.teamBoardsList(teamId),
+    retry: (attempt, error) => !isBoardsAccessDenied(error) && attempt < 3,
+    refetchInterval,
+  })
+}
+
+/** One board's page and its items, read again whenever it changes. */
+export function useTeamBoard(teamId: string, boardId: string) {
+  const refetchInterval = useTeamBoardChanges(teamId)
+  const board = useQuery({
+    queryKey: queryKeys.teamBoard(teamId, boardId),
+    queryFn: () => api.teamBoardGet(teamId, boardId),
+    retry: (attempt, error) => !isBoardUnavailable(error) && attempt < 3,
+    refetchInterval,
+  })
+  const items = useQuery({
+    queryKey: queryKeys.teamBoardItems(teamId, boardId),
+    queryFn: () => api.teamBoardItems(teamId, boardId),
+    refetchInterval,
+  })
+
+  return { board, items }
+}

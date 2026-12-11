@@ -15,8 +15,8 @@ import {
 } from './sidebar-tab-order.ts'
 
 test('a saved order round-trips and anything malformed falls back to the default', () => {
-  assert.deepEqual(parseTabOrder(serializeTabOrder([2, 0, 1])), [2, 0, 1])
-  assert.equal(serializeTabOrder([1, 2, 0]), 'tasks,inbox,bots')
+  assert.deepEqual(parseTabOrder(serializeTabOrder([3, 2, 0, 1])), [3, 2, 0, 1])
+  assert.equal(serializeTabOrder([1, 2, 3, 0]), 'tasks,inbox,boards,bots')
   for (const raw of [
     null,
     '',
@@ -27,6 +27,11 @@ test('a saved order round-trips and anything malformed falls back to the default
     7,
   ])
     assert.deepEqual(parseTabOrder(raw), DEFAULT_TAB_ORDER, String(raw))
+})
+
+test('an order saved before Boards was a page keeps its tabs and gains Boards last', () => {
+  assert.deepEqual(parseTabOrder('inbox,bots,tasks'), [2, 0, 1, 3])
+  assert.deepEqual(parseTabOrder('tasks,bots,inbox'), [1, 0, 2, 3])
 })
 
 test('moving a tab shifts its neighbours and clamps at the ends', () => {
@@ -48,10 +53,11 @@ test('arrow keys and the swipe track follow the order on screen', () => {
   assert.equal(pageBeside(order, 0, -9), 2, 'Home goes to the leftmost tab')
 })
 
-test('the default page is the leftmost chat list, never the Inbox', () => {
+test('the default page is the leftmost chat list, never the Inbox or Boards', () => {
   assert.equal(defaultPage([0, 1, 2]), 0)
   assert.equal(defaultPage([1, 0, 2]), 1)
   assert.equal(defaultPage([2, 1, 0]), 1)
+  assert.equal(defaultPage([3, 2, 1, 0]), 1, 'Boards is not a chat list either')
 })
 
 test('the order is remembered in storage and changes notify listeners once', () => {
@@ -71,10 +77,10 @@ test('the order is remembered in storage and changes notify listeners once', () 
     calls += 1
   })
 
-  assert.deepEqual(sidebarTabOrder(), [1, 0, 2])
-  setSidebarTabOrder([2, 1, 0])
-  setSidebarTabOrder([2, 1, 0])
-  assert.equal(saved['nuphos.sidebar.tabOrder.v1'], 'inbox,tasks,bots')
+  assert.deepEqual(sidebarTabOrder(), [1, 0, 2, 3])
+  setSidebarTabOrder([2, 1, 0, 3])
+  setSidebarTabOrder([2, 1, 0, 3])
+  assert.equal(saved['nuphos.sidebar.tabOrder.v1'], 'inbox,tasks,bots,boards')
   assert.equal(calls, 1, 'saving the same order again is a no-op')
   off()
 })

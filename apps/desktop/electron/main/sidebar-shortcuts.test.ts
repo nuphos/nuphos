@@ -29,7 +29,7 @@ test('native sidebar shortcuts reject extra modifiers and composition', () => {
     { meta: true },
     { alt: true },
     { isComposing: true },
-    { key: '4' },
+    { key: '5' },
   ]) {
     assert.equal(sidebarShortcutAction({ ...input, ...extra }, true), null)
   }

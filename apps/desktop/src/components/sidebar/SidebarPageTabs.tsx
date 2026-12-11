@@ -27,10 +27,10 @@ export function SidebarPageTabs({
 }: {
   page: SidebarPage
   onPage: (page: SidebarPage) => void
-  /** Bots, Tasks and Inbox, in page order. */
-  counts: readonly [number, number, number]
+  /** Bots, Tasks, Inbox and Boards, in page order. */
+  counts: readonly [number, number, number, number]
 }) {
-  const labels = [t('Bots'), t('Tasks'), t('Inbox')]
+  const labels = [t('Bots'), t('Tasks'), t('Inbox'), t('Boards')]
   const order = useSidebarTabOrder()
   const showHints = useSidebarShortcutHints()
 
@@ -45,7 +45,7 @@ export function SidebarPageTabs({
     }
 
     const unsubscribe = window.api?.onAppShortcut?.((action) => {
-      const match = /^select-sidebar-tab-([1-3])$/.exec(action)
+      const match = /^select-sidebar-tab-([1-4])$/.exec(action)
 
       if (!match || document.querySelector('[aria-modal="true"]')) return
       onPage(order[Number(match[1]) - 1])

@@ -130,8 +130,9 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
       return emptyNavigation(teamScope, 'team.files', { filter: query.get('path') || undefined })
     case 'artifacts':
       return emptyNavigation(teamScope, 'team.artifact', { filter: rest[1] })
+    case 'boards':
     case 'terminal':
-      return emptyNavigation(teamScope, 'team.terminal', rest[1] ? { filter: rest[1] } : {})
+      return emptyNavigation(teamScope, `team.${rest[0]}`, rest[1] ? { filter: rest[1] } : {})
     case 'desktop':
       // Only a Box desktop has an address: a session's display opens as its conversation's
       // own dock tab, never from a path. Anything else lands on the Boxes, on Agents.
@@ -151,8 +152,7 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
       return emptyNavigation(teamScope, 'team.architecture', architectureDetailOf(rest[1]))
     case 'designs':
       return emptyNavigation(teamScope, 'team.designs', designDetailOf(rest[1]))
-    // Legacy: the Dashboards page was called Cost Management.
-    case 'cost-management':
+    case 'cost-management': // Legacy name for Dashboards.
     case 'dashboards':
       return emptyNavigation(
         teamScope,

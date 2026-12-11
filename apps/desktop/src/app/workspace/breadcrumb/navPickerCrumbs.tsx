@@ -7,7 +7,7 @@ import { t } from '../../../i18n'
 import { CLOUDFLARE_DETAIL_ACTIVE } from '../../../lib/appRoutes'
 import { isSettingsNavigation, isTeamIntegrationsActive } from '../../../lib/connectorScopeCrumb'
 import { planNumberFromFilter } from '../../../lib/planRoute'
-import { canonicalTeamOverviewKey } from '../../../lib/teamOverviewNav'
+import { BOARDS_NAV_ITEM, canonicalTeamOverviewKey } from '../../../lib/teamOverviewNav'
 
 import type { BreadcrumbContext } from './breadcrumbContext'
 import type { BreadcrumbSegment } from '../../../components/Toolbar'
@@ -40,7 +40,9 @@ export function pushNavPickerCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
     // Connector-settings pages (AWS roles, GCP service accounts, Cloudflare
     // IAM) end at the account segment — aligned with the connector info
     // pages, whose crumb ends at the connector name.
-    !isSettingsNavigation(scope, active)
+    !isSettingsNavigation(scope, active) &&
+    // Boards is picked from the sidebar's own tab; the board header carries its title.
+    !(scope.kind === 'team' && active === BOARDS_NAV_ITEM.key)
   ) {
     const inS3Detail = active === 'aws.s3' && Boolean(s3Detail)
     const inAwsDetail =

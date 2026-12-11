@@ -17,6 +17,7 @@ import {
 import { isConnectorsPage } from '../../lib/connectorScopeCrumb'
 import { requestArtifactOpen } from '../../lib/sessionArtifacts'
 import { isTeamId } from '../../lib/teamId'
+import { BOARDS_NAV_ITEM } from '../../lib/teamOverviewNav'
 import { ATLAS_WEB_BASE_URL, toAbsoluteAtlasUrl } from '../../lib/webBaseUrl'
 import { settingsLinkTarget, settingsSectionForPage } from '../../views/settings/settingsNav'
 
@@ -263,6 +264,14 @@ export function useWorkspaceLinkOpeners(a: Args) {
       ) {
         const hydrated = hydrateNavigationCredentialState(navigation, accountsByTeam)
 
+        // A Board from the sidebar's list fills the main pane, as the list's page does.
+        if (navigation.active === BOARDS_NAV_ITEM.key) {
+          workspaceActions.openMainPage(navigation.scope.teamId, (tab) =>
+            retargetWorkspaceTabToNavigation(tab, hydrated),
+          )
+
+          return
+        }
         updateActiveTab((tab) => ({
           ...retargetWorkspaceTabToNavigation(tab, hydrated),
           favoriteTitle,

@@ -126,6 +126,7 @@ test('slow wheel input keeps both pages on the track until the gesture ends', as
     'a new physical gesture interrupts momentum suppression',
   )
   controller.nativePhase('end')
+  assert.equal(layer.style.transform, 'translate3d(-248px,0,0)', 'Tasks is the second page')
   controller.nativePhase('begin')
   wheel(160)
   controller.nativePhase('end')
@@ -135,7 +136,15 @@ test('slow wheel input keeps both pages on the track until the gesture ends', as
   controller.nativePhase('end')
   assert.equal(
     layer.style.transform,
-    'translate3d(-496px,0,0)',
-    'the third page is the final boundary',
+    'translate3d(-744px,0,0)',
+    'Boards is the fourth page, reached by the same swipe',
+  )
+  controller.nativePhase('begin')
+  wheel(100)
+  controller.nativePhase('end')
+  assert.equal(
+    layer.style.transform,
+    'translate3d(-744px,0,0)',
+    'the fourth page is the final boundary',
   )
 })

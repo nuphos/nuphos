@@ -55,6 +55,8 @@ const UNFILTERABLE_PAGE_KEYS = new Set([
   'team.new-tab',
   // Only single Plans remain, opened from links.
   'team.plans',
+  // Team Boards keeps the board being read in its filter, so it has no search box.
+  'team.boards',
   'team.browser',
   'team.desktop',
   'team.terminal',

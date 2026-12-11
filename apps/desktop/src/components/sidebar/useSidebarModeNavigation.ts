@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react'
 
+import { BOARDS_PAGE } from './sidebar-tab-order'
 import {
   modeItems,
   readModeSelection,
@@ -39,6 +40,12 @@ export function useSidebarModeNavigation(
       onPage(next)
       if (next === 2) {
         if (list.active !== 'team.inbox') list.onSelect('team.inbox')
+
+        return
+      }
+      if (next === BOARDS_PAGE) {
+        // Boards, likewise: the list in the sidebar, the page behind it.
+        if (list.active !== 'team.boards') list.onSelect('team.boards')
 
         return
       }

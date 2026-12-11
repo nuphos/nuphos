@@ -17,10 +17,10 @@ import {
 
 const ALL_ITEMS = [...TEAM_SIDEBAR_NAV_ITEMS, ...TEAM_WORKSPACE_NAV_ITEMS]
 
-test('the sidebar lists New Bot then Connectors', () => {
+test('the sidebar links to New Bot, Connectors and Boards', () => {
   assert.deepEqual(
     TEAM_SIDEBAR_NAV_ITEMS.map((item) => item.key),
-    ['team.agent', 'team.integrations'],
+    ['team.agent', 'team.integrations', 'team.boards'],
   )
   assert.equal(TEAM_SIDEBAR_NAV_ITEMS[1], CONNECTORS_NAV_ITEM)
 })
@@ -35,6 +35,7 @@ test('workspace pages are the ones launched beside a conversation', () => {
       'team.architecture',
       'team.designs',
       'team.monitoring',
+      'team.boards',
     ],
   )
 })
@@ -77,9 +78,15 @@ test('every item carries a label and an icon', () => {
 })
 
 test('keys are unique', () => {
-  const keys = ALL_ITEMS.map((item) => item.key)
+  for (const items of [TEAM_SIDEBAR_NAV_ITEMS, TEAM_WORKSPACE_NAV_ITEMS]) {
+    const keys = items.map((item) => item.key)
 
-  assert.equal(new Set(keys).size, keys.length)
+    assert.equal(new Set(keys).size, keys.length)
+  }
+  assert.equal(
+    TEAM_SIDEBAR_NAV_ITEMS[2],
+    TEAM_WORKSPACE_NAV_ITEMS.find((item) => item.key === 'team.boards'),
+  )
 })
 
 test('resolves the nav item for each page key', () => {

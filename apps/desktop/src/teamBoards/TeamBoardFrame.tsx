@@ -1,0 +1,107 @@
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+
+import { api } from '../api'
+import { VISUALIZE_FRAME_NAME } from '../components/agent/visualize/visualizeFrameName'
+import { useStableCallback } from '../hooks/useStableCallback'
+
+import { createTeamBoardHost } from './teamBoardHost'
+import { readTeamBoardRequest, TEAM_BOARD_FRAME_SANDBOX, teamBoardSrcDoc } from './teamBoardSandbox'
+
+import type { TeamBoardReply } from './teamBoardHost'
+import type { TeamBoardRequest, TeamBoardTheme } from './teamBoardSandbox'
+import type { TeamBoardItem } from '../api'
+
+function boardMessageHandler(
+  port: MessagePort,
+  answer: (request: TeamBoardRequest) => Promise<TeamBoardReply>,
+) {
+  return (message: MessageEvent<unknown>) => {
+    const request = readTeamBoardRequest(message.data)
+
+    if (request) void answer(request).then((reply) => port.postMessage(reply))
+  }
+}
+
+/**
+ * A board's page in its sandbox. It talks to the host only through one MessagePort handed over
+ * after each load with a per-document nonce; its board's changes are sent down the same port.
+ */
+export function TeamBoardFrame({
+  teamId,
+  boardId,
+  title,
+  html,
+  items,
+  theme,
+}: {
+  teamId: string
+  boardId: string
+  title: string
+  html: string
+  items: TeamBoardItem[] | undefined
+  theme: TeamBoardTheme
+}) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const port = useRef<MessagePort | null>(null)
+  // A fresh nonce for each document the frame loads.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nonce = useMemo(() => crypto.randomUUID(), [html])
+  const host = useMemo(() => createTeamBoardHost({ teamId, boardId, api }), [teamId, boardId])
+  const answer = useStableCallback(host)
+  const currentTheme = useStableCallback(() => theme)
+  // The document starts in the theme of the moment; a switch goes over the port, not a reload.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const srcDoc = useMemo(() => teamBoardSrcDoc(html, nonce, theme), [html, nonce])
+
+  useLayoutEffect(() => {
+    const connect = (event: MessageEvent<{ nuphosBoardReady?: unknown } | null>) => {
+      const win = frame.current?.contentWindow
+
+      if (
+        !win ||
+        event.source !== win ||
+        event.origin !== 'null' ||
+        event.data?.nuphosBoardReady !== nonce
+      )
+        return
+      port.current?.close()
+      const channel = new MessageChannel()
+
+      port.current = channel.port1
+      channel.port1.onmessage = boardMessageHandler(channel.port1, answer)
+      // A sandboxed srcdoc frame has an opaque origin, so no origin can be named;
+      // the nonce and the transferred port bind the channel to this document.
+      // eslint-disable-next-line sonarjs/post-message
+      win.postMessage({ nuphosBoard: nonce, boardId, theme: currentTheme() }, '*', [channel.port2])
+    }
+
+    window.addEventListener('message', connect)
+
+    return () => {
+      window.removeEventListener('message', connect)
+      port.current?.close()
+      port.current = null
+    }
+  }, [answer, boardId, currentTheme, nonce])
+  useEffect(() => {
+    port.current?.postMessage({ type: 'theme', theme })
+  }, [theme])
+  useEffect(() => {
+    if (items) port.current?.postMessage({ type: 'change', items })
+  }, [items])
+
+  return (
+    <iframe
+      ref={frame}
+      name={VISUALIZE_FRAME_NAME}
+      title={title}
+      srcDoc={srcDoc}
+      sandbox={TEAM_BOARD_FRAME_SANDBOX}
+      referrerPolicy="no-referrer"
+      style={{ colorScheme: theme }}
+      // The main sheet's own color behind the page, in either theme: a page without a
+      // background of its own is the sheet, with no block or seam (TEAM_BOARD_DEFAULTS).
+      className="block h-full w-full flex-1 border-0 bg-surface-sheet"
+    />
+  )
+}
