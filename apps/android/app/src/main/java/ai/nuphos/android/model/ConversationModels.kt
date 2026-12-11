@@ -113,11 +113,18 @@ data class AgentConversation(
 
     /** An agent with a face: a Bot, talked to in its 1:1 chat. */
     val isBot: Boolean get() = avatar != null && !isChannel
-    /** An open question waits on the viewer; a Bot's own setup preferences don't count while it is being set up. */
-    val isWaiting: Boolean get() {
+    /**
+     * The oldest open question waiting on the viewer, in the Inbox's order: when it was asked, then its id.
+     * A Bot's own setup preferences don't count while it is being set up.
+     */
+    val waitingOn: InputRequest? get() {
         val onboarding = botOnboarding == "pending" || botOnboarding == "active"
-        return inputRequests.orEmpty().any { !onboarding || it.category != "preference" }
+        return inputRequests.orEmpty().filter { !onboarding || it.category != "preference" }
+            .minWithOrNull(compareBy({ it.askedAt.orEmpty() }, { it.id }))
     }
+
+    /** An open question waits on the viewer. */
+    val isWaiting: Boolean get() = waitingOn != null
 
     /** The Bot this chat is the 1:1 of: its one other member is an agent with a face. */
     val botId: String? get() = faces?.takeIf { isChannel && group != true }?.botFace?.id
