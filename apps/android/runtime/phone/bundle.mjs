@@ -142,6 +142,9 @@ export function stageNpmLicenses(adapter, tools, group = 'npm', withoutText = {}
   writeFileSync(join(dest, 'PACKAGES.txt'), `${[...new Set(lines)].sort().join('\n')}\n`)
 }
 
+/** BusyBox applets the phone must not offer: the bundled curl fetches URLs (scripts/container/busybox.sh). */
+const DROPPED_APPLETS = ['wget', 'ssl_client']
+
 /**
  * Licences, the BusyBox applet list and the sources of every packaged executable. Returns the npm
  * tree the build produced, if any.
@@ -156,8 +159,13 @@ export function stageTools(tools, executablesOut) {
     if (!statSync(out).isDirectory()) continue
     if (existsSync(join(out, 'licenses')))
       cpSync(join(out, 'licenses'), join(tools, 'licenses'), { recursive: true })
-    if (existsSync(join(out, 'busybox-applets.txt')))
+    if (existsSync(join(out, 'busybox-applets.txt'))) {
+      const applets = readFileSync(join(out, 'busybox-applets.txt'), 'utf8').split('\n')
+      const dropped = applets.filter((a) => DROPPED_APPLETS.includes(a))
+      if (dropped.length)
+        throw new Error(`Phone bundle: BusyBox still has ${dropped.join(', ')}; fetch URLs with curl`)
       cpSync(join(out, 'busybox-applets.txt'), join(tools, 'busybox-applets.txt'))
+    }
     if (existsSync(join(out, 'npm', 'bin', 'npm-cli.js'))) npm = join(out, 'npm')
   }
   cpSync(join(runtimeDir, 'NOTICE'), join(tools, 'NOTICE'))
