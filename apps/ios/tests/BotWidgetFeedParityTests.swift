@@ -12,8 +12,8 @@ enum BotWidgetFeedParityTests {
             #"{"sessionId":"group","kind":"channel","group":true,"faces":[{"id":"ada","name":"Ada","agent":{"avatar":"05-rembrandt"}}]}"#,
             #"{"sessionId":"two","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"a"}},{"id":"u","name":"U"}]}"#,
             #"{"sessionId":"pref","avatar":"a","botOnboarding":"active","inputRequests":[{"id":"q","question":"?","category":"preference"}]}"#,
-            #"{"sessionId":"mine","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Hi","mine":true}}"#,
-            #"{"sessionId":"said","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Hi"}}"#,
+            #"{"sessionId":"mine","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Hi","mine":true}}"#,
+            #"{"sessionId":"said","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Hi"}}"#,
             #"{"sessionId":"pref2","avatar":"a","inputRequests":[{"id":"q","question":"?","category":"preference"}]}"#,
         ]
         let decoder = JSONDecoder()
