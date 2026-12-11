@@ -41,6 +41,8 @@ let last: AgentConversation | null
 let lastQuery: Record<string, unknown> | undefined
 // The runtime refuses the next run, as admission does while it loads the session.
 let refuseRun: AppError | undefined
+// What the claim took from the queue for this turn.
+let carried: PendingUserMessage[]
 let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
@@ -97,7 +99,7 @@ useClaimOrEnqueue({
     claims.push({ userId, actorUserId: message.actorUserId })
     if (queuedBehind) return { mode: 'queued' }
 
-    return { mode: 'run', release: () => undefined, carried: [] }
+    return { mode: 'run', release: () => undefined, carried }
   },
 })
 useAutoModeStore({
@@ -108,8 +110,8 @@ useAutoModeStore({
 const runtimeRequests = useFakeRuntimeRequests()
 
 useSessionReleased({
-  requeueTurnQueue: async (_userId, _sessionId, carried, queued) => {
-    requeued.push({ carried, queued })
+  requeueTurnQueue: async (_userId, _sessionId, rest, queued) => {
+    requeued.push({ carried: rest, queued })
   },
 })
 
@@ -174,6 +176,7 @@ beforeEach(() => {
   finishRun = () => undefined
   refuseRun = undefined
   requeued = []
+  carried = []
 })
 
 describe('nuphos_ask request_id', () => {
@@ -669,6 +672,34 @@ describe('nuphos_ask the runtime refuses for now', () => {
       source: 'mcp',
       actorUserId: ME,
     })
+  })
+
+  test('the messages the turn carried keep their place ahead of the caller’s', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+    carried = [
+      { id: 'm1', renderedText: 'First.' },
+      { id: 'm2', renderedText: 'Second.' },
+    ] as never
+
+    await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx)
+    await Bun.sleep(0)
+
+    expect(requeued[0]?.queued).toMatchObject({ id: 'm1' })
+    expect(requeued[0]?.carried.map((message) => message.renderedText)).toEqual([
+      'Second.',
+      'Next.',
+    ])
+    // Still the caller's message, as the run would have recorded it.
+    expect(requeued[0]?.carried[1]?.metadata).toMatchObject({ sender: { id: ME } })
+  })
+
+  test('a caller who waits hears the prompt is queued, not that it failed', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+
+    const result = body(await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1' }, ctx))
+
+    expect(result).toMatchObject({ status: 'running', session_id: 's1' })
+    expect(requeued).toHaveLength(1)
   })
 
   test('another failure is not requeued', async () => {
