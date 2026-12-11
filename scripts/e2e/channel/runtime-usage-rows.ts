@@ -50,7 +50,7 @@ const scenario: Scenario = {
       await details.screenshot({ path: `${artifacts}/usage-rows-bot-details-light.png` })
       await setBotDetails(page, false)
       // The Bot goes back to the fixture runtime, as the scenarios after this one need it to answer.
-      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
 
       // The runtime menu: the computer's submenu.
       await newTask(page)

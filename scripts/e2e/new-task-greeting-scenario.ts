@@ -13,14 +13,21 @@ export const newTaskGreetingScenario: Scenario = {
     const goOffline = await laptopOnline(stack, { diskPercent: 93 })
     const size = page.viewportSize()
 
+    // The page hears of the computer's first reading on its next load.
+    await page.reload()
+
     try {
       await newTask(page)
       await checkDropFrame(page, 'a new Task')
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await pickInRow(page, LAPTOP, /Claude Code/)
+      await page.getByRole('button', { name: /^Runtime:.*E2E laptop/ }).waitFor()
       const banner = page.getByRole('status').filter({ hasText: `${LAPTOP}’s disk is almost full` })
 
-      await banner.waitFor()
+      await banner.waitFor().catch(async (error: unknown) => {
+        await page.screenshot({ path: join(artifacts, 'new-task-notice-missing.png') })
+        throw error
+      })
       for (const width of [1280, 720]) {
         await page.setViewportSize({ width, height: 800 })
         await until('the notice to leave room below the New Task greeting', async () => {
@@ -34,10 +41,7 @@ export const newTaskGreetingScenario: Scenario = {
       }
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await page.getByRole('menu').getByText('E2E fixture agent').click()
-      await pickInSubmenu(
-        page,
-        page.getByRole('menuitem', { name: /^E2E fixture agent.*Claude Code/ }),
-      )
+      await pickInSubmenu(page, page.getByRole('menuitem', { name: /^Claude Code/ }))
     } finally {
       if (size) await page.setViewportSize(size)
       goOffline()

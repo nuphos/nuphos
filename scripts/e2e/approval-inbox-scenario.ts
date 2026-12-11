@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
+import { fixtureRuntimeId } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { send } from './ui.ts'
@@ -31,6 +32,7 @@ export const approvalInboxScenario: Scenario = {
       title: NAME,
       avatar: '07-ada',
       agentRuntime: 'claude-code',
+      runtimeId: await fixtureRuntimeId(stack),
     })
 
     must(made.status === 201, `the Bot, got ${made.status} ${made.text}`)
@@ -96,7 +98,7 @@ async function askInATask(page: Page, stack: Stack) {
   const as = client(stack.apiUrl, stack.token)
   const listed = await as('GET', `/teams/${stack.teamId}/agent-runtimes`)
   const runtimeId = (listed.body as { runtimes: { id: string; label: string }[] }).runtimes.find(
-    (runtime) => runtime.label === 'E2E fixture agent',
+    (runtime) => runtime.label.endsWith(' in E2E fixture agent'),
   )?.id
 
   must(typeof runtimeId === 'string', `the fixture agent, got ${listed.status}`)
