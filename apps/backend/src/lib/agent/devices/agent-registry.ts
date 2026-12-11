@@ -14,6 +14,9 @@ export type RegisteredAgent = {
   label?: string
   /** What the computer last reported; kept while it is offline. */
   signedIn: boolean | null
+  /** Joined from its host's inventory before it was ever seen signed in, so it has never signed
+   *  out; it goes the first time it is. Absent for every agent before it, all seen signed in. */
+  neverSignedIn?: true
 }
 
 /**
@@ -153,14 +156,28 @@ export function reportedAgentsKey(status: LocalRuntimeStatus): string {
 }
 
 /** The agents a registry write signs out: signed out after it, but not before it. A report
- *  that could not tell (null) sits between, so true, null, false still counts once. */
+ *  that could not tell (null) sits between, so true, null, false still counts once; an agent
+ *  never seen signed in has nothing to sign out of. */
 export function signedOutAgents(
   before: RegisteredAgent[],
   after: RegisteredAgent[],
 ): RegisteredAgent[] {
-  const signedIn = new Set(before.filter((agent) => agent.signedIn !== false).map(registryKey))
+  const signedIn = new Set(
+    before.filter((agent) => agent.signedIn !== false && !agent.neverSignedIn).map(registryKey),
+  )
 
   return after.filter((agent) => agent.signedIn === false && signedIn.has(registryKey(agent)))
+}
+
+/** Notes an agent that joins before it is seen signed in, until it is. */
+function withSignIn(known: RegisteredAgent | undefined, agent: RegisteredAgent): RegisteredAgent {
+  if (agent.signedIn === true) {
+    const { neverSignedIn: _seen, ...rest } = agent
+
+    return rest
+  }
+
+  return known ? agent : { ...agent, neverSignedIn: true }
 }
 
 /** Registered agents get the latest report, but keep their name; an agent seen signed in
@@ -184,7 +201,7 @@ export function mergeAgentRegistry(
 
     // Kept signed in or not, so offline it waits for its computer rather than reading as removed.
     if (known || listsOwn(agent) || agent.signedIn === true)
-      merged.set(key, withReport(known, agent))
+      merged.set(key, withSignIn(known, withReport(known, agent)))
   }
   const next = [...merged.values()]
 
