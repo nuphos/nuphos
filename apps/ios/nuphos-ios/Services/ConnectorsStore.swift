@@ -18,8 +18,20 @@ final class ConnectorsStore {
     /// Last connect failure, surfaced as an alert. Cancellation is not an error.
     var connectError: String?
 
+    /// The member's own accounts, in every team; nil until loaded.
+    private(set) var personal: [PersonalCredential]?
+    private(set) var personalPhase: Phase = .idle
+    /// The selected team's Google OAuth client; nil while unknown.
+    private(set) var googleClient: TeamGoogleClient?
+    /// The account a disconnect is running for.
+    private(set) var disconnecting: String?
+    /// Last disconnect failure: the provider's name and why, surfaced as an alert.
+    var disconnectError: (name: String, message: String)?
+
     private let token: String
     private var loadedTeamId: String?
+    /// The team `googleClient` belongs to.
+    private var googleClientTeamId: String?
 
     init(token: String) {
         self.token = token
@@ -37,6 +49,43 @@ final class ConnectorsStore {
             guard !Task.isCancelled else { return }
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Loads the member's own accounts and whether the team can connect Google ones, as the
+    /// desktop's My connections reads them. Any member can read both.
+    func loadPersonal(teamId: String) async {
+        if personal == nil { personalPhase = .loading }
+        // Another team's client would gate Google Connect until this one arrives.
+        if googleClientTeamId != teamId {
+            googleClient = nil
+            googleClientTeamId = teamId
+        }
+        async let credentials = ConnectorsAPI.personalCredentials(token: token)
+        async let client = try? ConnectorsAPI.teamGoogleClient(token: token, teamId: teamId)
+        do {
+            personal = try await credentials
+            personalPhase = .loaded
+        } catch {
+            guard !Task.isCancelled else { return }
+            personalPhase = .failed(error.localizedDescription)
+        }
+        let fetched = await client
+        // A load for a team switched away from must not overwrite the new team's client.
+        if googleClientTeamId == teamId { googleClient = fetched }
+    }
+
+    /// Disconnects one of the member's own accounts and reloads the list.
+    func disconnectPersonal(_ account: PersonalCredential, teamId: String) async {
+        guard disconnecting == nil else { return }
+        disconnecting = account.id
+        defer { disconnecting = nil }
+        do {
+            try await ConnectorsAPI.deletePersonalCredential(token: token, account: account, teamId: teamId)
+        } catch {
+            let name = PersonalConnector.provider(account.provider)?.title ?? account.provider
+            disconnectError = (name, error.localizedDescription)
+        }
+        await loadPersonal(teamId: teamId)
     }
 
     /// Runs `connector`'s connect flow end to end and refreshes the inventory.
