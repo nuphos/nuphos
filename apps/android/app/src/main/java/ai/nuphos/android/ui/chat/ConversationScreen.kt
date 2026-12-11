@@ -563,6 +563,9 @@ fun ConversationScreen(
                         followsBot = session.followsBot,
                         recalledFiles = recalledFiles,
                         onRecalledFilesRestored = { recalledFiles = emptyList() },
+                        slashCommands = session.runtimeObservation?.snapshot.let { snapshot ->
+                            remember(snapshot, session.runtimeId) { SlashCommands.offered(snapshot, session.runtimeId) }
+                        },
                         mentions = if (store.selectedTeam?.id != draftTeam) null else remember(store, draftTeam, sessionId) {
                             SessionMentionSource(draftTeam, sessionId) {
                                 store.mentionableSessions(draftTeam)
