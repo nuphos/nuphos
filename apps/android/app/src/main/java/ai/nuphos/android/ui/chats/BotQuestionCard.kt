@@ -4,6 +4,7 @@ import ai.nuphos.android.ui.chat.AskedSecretCard
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,6 +116,8 @@ internal fun BotQuestionCard(
     asksReason: Boolean = false,
     /** Sets the question aside until a time; only the Inbox offers it. */
     onSnooze: ((Instant) -> Unit)? = null,
+    /** Each option is a row led by its letter, as a Bot's inbox panel lists them. */
+    lettered: Boolean = false,
 ) {
     // In a chat or a Task, #2879's head leads the card. The Inbox, which alone answers in place and snoozes, keeps its one-line title.
     val chat = !answersInPlace && onSnooze == null
@@ -161,7 +165,7 @@ internal fun BotQuestionCard(
                     }
                     if (form != null) QuestionForm(question.id, form, onForm, asides)
                     else if (replies != null && secret == null) QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
-                        question.typed, answersInPlace, onAnswer, asides)
+                        question.typed, answersInPlace, onAnswer, asides, lettered)
                     else {
                         if (secret != null) AskedSecretCard(question, secret)
                         else {
@@ -181,6 +185,9 @@ internal fun BotQuestionCard(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
+
+/** A Bot's inbox panel shares its height with the Tasks and the keyboard: the card's body is the 14sp secondary text and its pills are 36 high. */
+internal val LocalDenseQuestions = staticCompositionLocalOf { false }
 
 /** iOS `Theme.raised` (`#FFFFFE` / `#242321`), the question card's surface. */
 @Composable
@@ -219,6 +226,7 @@ internal fun QuestionOptions(
     onAnswer: (String) -> Unit,
     /** Ends the row: Snooze and Dismiss. */
     trailing: @Composable () -> Unit,
+    lettered: Boolean = false,
 ) {
     // What is typed, and whether the box is open, outlive a rotation or the process, as the composer's draft does.
     var words by rememberSaveable(id, question) { mutableStateOf("") }
@@ -229,8 +237,11 @@ internal fun QuestionOptions(
     val send = { if (answer.isNotEmpty()) onAnswer(answer) }
     val aboveKeyboard = rememberAboveKeyboard()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (lettered) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            question.options.orEmpty().forEachIndexed { index, option -> LetteredOption(index, option) { onAnswer(option) } }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            question.options.orEmpty().forEach { option ->
+            if (!lettered) question.options.orEmpty().forEach { option ->
                 QuestionPill(option, checked = null, Modifier.testTag("bot-question-option")) { onAnswer(option) }
             }
             if (typed && !question.options.isNullOrEmpty() && (answersInPlace || !open)) QuestionPill(
@@ -487,9 +498,29 @@ internal fun QuestionPill(title: String, checked: Boolean?, modifier: Modifier, 
         border = BorderStroke(1.dp, questionHairline()),
         modifier = modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.04f), spotColor = Color.Black.copy(alpha = 0.06f))
             .semantics { if (checked != null) selected = checked else if (on) selected = true }) {
-        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val dense = LocalDenseQuestions.current
+        Row(Modifier.heightIn(min = if (dense) 36.dp else 44.dp).padding(horizontal = if (dense) 12.dp else 14.dp, vertical = if (dense) 6.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (checked == true) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))
+            Text(title, style = if (dense) IosText.footnote else IosText.subheadline)
+        }
+    }
+}
+
+/** The letter that leads an option's row: A to Z, then the row's number. */
+internal fun optionLetter(index: Int): String = if (index < 26) ('A' + index).toString() else (index + 1).toString()
+
+/** An option as a full-width row led by its letter; a tap answers, as a pill does. */
+@Composable
+private fun LetteredOption(index: Int, title: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, questionHairline()),
+        modifier = Modifier.fillMaxWidth().testTag("bot-question-option")) {
+        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // At least 20 square: the letter's own line is 13sp, so a large font grows the badge and never cuts the letter.
+            Box(Modifier.defaultMinSize(20.dp, 20.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                Text(optionLetter(index), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
+            }
             Text(title, style = IosText.subheadline)
         }
     }

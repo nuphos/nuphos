@@ -56,6 +56,8 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var nonOwner = false
     /** The Tasks list carries what Release notes dispatched, oldest waiting first to show state outranks time. */
     @Volatile private var dispatched = false
+    /** A second Task asks too, with options to pick from. */
+    @Volatile private var choices = false
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
     @Volatile private var linkedPr = false
     /** The Bot's instructions save is refused with the server's reason (#4084). */
@@ -69,6 +71,8 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var sentInstructions: String? = null
     @Volatile private var sentBypass: Boolean? = null
     private val patchPaths = java.util.concurrent.CopyOnWriteArrayList<String>()
+    /** What was answered to the Task's question, as the request carried it. */
+    private val sentAnswers = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val triggerRequests = java.util.concurrent.atomic.AtomicInteger()
     /** The Bot's own read is held until released, or fails, while the Bots list already names its runtime. */
     @Volatile private var holdBotRead: java.util.concurrent.CountDownLatch? = null
@@ -143,6 +147,9 @@ class BotDesktopFixtureDeviceTest {
                     .code(500).message("fixture").body("""{"error":{"message":"internal"}}""".toResponseBody(Http.jsonMedia)).build()
                 if (denyBotTask) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                     .code(403).message("fixture").body("""{"error":{"message":"Session access denied"}}""".toResponseBody(Http.jsonMedia)).build()
+            }
+            if (request.method == "POST" && path.contains("/decisions/") && path.endsWith("/answer")) {
+                sentAnswers.add(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())
             }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/title")) {
                 patchPaths.add(path)
@@ -253,7 +260,8 @@ class BotDesktopFixtureDeviceTest {
                     "[]"
                 }
                 path.endsWith("/agent/conversations") -> """{"conversations":[${if (!dispatched) "" else tasks.joinToString(",") { (id, title, rest) ->
-                    """{"sessionId":"$id","title":"$title","isOwner":true,"agentRuntime":"claude-code","parentSessionId":"bot-plain",$rest}""" }}],"hasMore":false}"""
+                    val asks = if (choices && id == "task-old") ""","inputRequests":[{"id":"q2","question":"Which notes lead?","options":["Fixes","Features"]}]""" else ""
+                    """{"sessionId":"$id","title":"$title","isOwner":true,"agentRuntime":"claude-code","parentSessionId":"bot-plain",$rest$asks}""" }}],"hasMore":false}"""
                 linkedPr && path.endsWith("/agent/conversations/bot-plain/resources") ->
                     """{"resources":[{"id":"pr1","provider":"github","title":"Release notes for 0.26","url":"https://github.com/example/project/pull/42","state":"open","number":42}]}"""
                 path.endsWith("/resources") -> """{"resources":[]}"""
@@ -663,6 +671,98 @@ class BotDesktopFixtureDeviceTest {
         capture("8-bot-header")
     }
 
+    /** The capsule's two tap zones: the name opens Bot details as before, the count opens the Bot's inbox over the chat. */
+    @Test fun theCountOpensTheInboxAndAnswersThere() {
+        dispatched = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
+        // One question and one running Task: the Task that waits is counted by its question.
+        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 2))
+        compose.onNodeWithTag("bot-details-entry").assertHeightIsEqualTo(44.dp).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-done").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
+        compose.onNodeWithTag("bot-details-done").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isEmpty() }
+        openInbox()
+        // The chat stays under the panel, out of reach until it closes; one question has nothing to page.
+        compose.onNodeWithTag("bot-details-entry").assertDoesNotExist()
+        compose.onNodeWithTag("bot-inbox-position").assertDoesNotExist()
+        compose.onAllNodesWithTag("bot-task-row").assertCountEquals(4)
+        capture("14-bot-inbox")
+        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
+        // The panel's card is dense: a pill is 36 high, where the chat's is 44.
+        compose.onNode(hasTestTag("bot-question-dismiss") and inPanel).assertHeightIsEqualTo(36.dp)
+        compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
+        compose.onNode(hasTestTag("bot-question-send") and inPanel).performClick()
+        compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
+        assertEquals("Friday works", org.json.JSONObject(sentAnswers.single()).getString("text"))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("bot-question") and inPanel).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_no_questions)).assertIsDisplayed()
+        closeInbox { compose.onNodeWithTag("bot-inbox-close").performClick() }
+        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 1))
+        // A Task opens from its row, and the panel goes with it.
+        openInbox()
+        compose.onAllNodesWithTag("bot-task-row")[1].performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Working on: Collect merged PRs.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
+    }
+
+    /** Questions show one at a time, paged by the arrows, and an option's lettered row answers with one tap. */
+    @Test fun theInboxPagesItsQuestionsAndAnswersByOption() {
+        dispatched = true
+        choices = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        openInbox()
+        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
+        compose.onNodeWithTag("bot-inbox-position").assertTextEquals("1/2")
+        compose.onAllNodes(hasTestTag("bot-question") and inPanel).assertCountEquals(1)
+        compose.onNodeWithTag("bot-inbox-previous").assertIsNotEnabled()
+        compose.onNodeWithTag("bot-inbox-next").performClick()
+        compose.onNodeWithTag("bot-inbox-position").assertTextEquals("2/2")
+        compose.onNodeWithTag("bot-inbox-next").assertIsNotEnabled()
+        // Whichever question came first, the one with options is at most a step back.
+        compose.waitForIdle()
+        if (compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().isEmpty()) compose.onNodeWithTag("bot-inbox-previous").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().size == 2 }
+        compose.onAllNodes(hasText("A") and inPanel, useUnmergedTree = true).assertCountEquals(1)
+        capture("15-bot-inbox-options")
+        compose.onAllNodesWithTag("bot-question-option")[1].performClick()
+        compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
+        assertEquals("Features", org.json.JSONObject(sentAnswers.single()).getJSONArray("choices").getString(0))
+        // The question left takes its place, and there is nothing to page.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox-position").fetchSemanticsNodes().isEmpty() }
+        compose.onNode(hasText("Ship 0.26 on Friday?") and inPanel).assertIsDisplayed()
+    }
+
+    /** Back, a swipe up, the close button and a tap outside each shrink the inbox away and leave the chat under it. */
+    @Test fun backSwipeCloseAndOutsideTapCloseTheInbox() {
+        dispatched = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        val closes = listOf<() -> Unit>(
+            { androidx.test.espresso.Espresso.pressBack() },
+            { compose.onNodeWithTag("bot-inbox").performTouchInput { swipeUp() } },
+            { compose.onNodeWithTag("bot-inbox-close").performClick() },
+            { compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, bottom - 8f)) } },
+        )
+        closes.forEach { close ->
+            openInbox()
+            closeInbox(close)
+            compose.onNodeWithTag("channel-transcript").assertIsDisplayed()
+        }
+    }
+
+    private fun closeInbox(close: () -> Unit) {
+        close()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox").fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun openInbox() {
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-inbox-entry").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+    }
+
     /** As on Desktop (#4080): a pull request linked to the Bot's own session stays off Bot details. A Task's summary keeps it. */
     @Test fun botDetailsLeavesOutChanges() {
         linkedPr = true
@@ -683,6 +783,8 @@ class BotDesktopFixtureDeviceTest {
         render("chat-box")
         compose.onNodeWithTag("bot-details-entry").assertHeightIsEqualTo(44.dp)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-more").fetchSemanticsNodes().isNotEmpty() }
+        // Nothing waits and nothing runs, so the capsule has no count.
+        compose.onNodeWithTag("bot-inbox-entry").assertDoesNotExist()
         // No separate Desktop or Dock icons in the bar.
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_dock_browser_tabs)).assertDoesNotExist()
         compose.onNodeWithTag("chat-desktop").assertDoesNotExist()

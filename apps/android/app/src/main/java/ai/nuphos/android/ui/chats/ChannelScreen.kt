@@ -1,6 +1,10 @@
 package ai.nuphos.android.ui.chats
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -42,8 +46,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -54,6 +61,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -74,6 +82,7 @@ import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.TextStyle
+import ai.nuphos.android.ui.theme.NuphosMotion
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -210,6 +219,11 @@ fun ChannelScreen(
     val pausedBox = ChannelWake.pausedBox(botPresence, ownsBot && store.selectedTeam?.id == session.teamId, bot?.runtimeId,
         store.creationRuntimes, store.agentDevices)
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
+    // The Bot's inbox, over its chat: its count sits beside the name, never under it (#6496).
+    var inboxOpen by remember(session.channelId) { mutableStateOf(false) }
+    val pending = if (botFace == null) BotInboxCount.None else BotInboxCount.of(session.questions.size, tasks.map(store::taskState))
+    val inboxScope = rememberCoroutineScope()
+    var pill by remember { mutableStateOf(Rect.Zero) }
     // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
     var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
     // One of your Bots tapped among a group chat's members: its details open over the chat once the members
@@ -309,6 +323,8 @@ fun ChannelScreen(
     ai.nuphos.android.desktop.ConversationDesktopLayout(desktopBot ?: bot, store, desktopBot != null, onClose = { desktopBot = null }) {
     val canvas = LocalChatCanvas.current
     Scaffold(
+        // The inbox panel floats over the chat in the same window, so the chat leaves the accessibility tree while it is open.
+        modifier = if (inboxOpen) Modifier.clearAndSetSemantics {} else Modifier,
         containerColor = canvas,
         topBar = {
             CenterAlignedTopAppBar(
@@ -317,7 +333,8 @@ fun ChannelScreen(
                     val group = botFace == null
                     // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
                     ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
-                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry") {
+                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry",
+                        pending = pending, onPlaced = { pill = it }, onInbox = { inboxOpen = true }) {
                         if (group) showMembers = true else detailsOpen = true
                     }
                 },
@@ -414,28 +431,65 @@ fun ChannelScreen(
         }
         }
     }
+    if (inboxOpen && botFace != null) {
+        val consent = AiAccess.revision
+        BotInboxPanel(session, tasks, pill, inboxScope, allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed },
+            onLink = onLink, onOpenTask = ::openTask) { inboxOpen = false }
+    }
     }
 }
 
 /** iOS `caption2`: 11. */
 private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
 
-/** The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name. */
+/**
+ * The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name.
+ * A Bot with something pending gets a second tap zone on the same capsule: the count, which opens its inbox ([onInbox]).
+ */
 @Composable
 private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, groupPhoto: String?, title: String, state: String?,
-                             enabled: Boolean, tag: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.height(44.dp).testTag(tag), shape = CircleShape,
+                             enabled: Boolean, tag: String, pending: BotInboxCount = BotInboxCount.None, onPlaced: (Rect) -> Unit = {},
+                             onInbox: () -> Unit = {}, onClick: () -> Unit) {
+    // The inbox panel grows out of these bounds.
+    Surface(modifier = Modifier.height(44.dp).onGloballyPositioned { onPlaced(it.boundsInRoot()) }, shape = CircleShape,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
-        Row(Modifier.padding(start = 6.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChatIcon(faces, title, 32.dp, groupPhoto)
-            Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary)
-                state?.let { text ->
-                    Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val end by animateDpAsState(if (pending.total > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
+            Row(Modifier.fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag).padding(start = 6.dp, end = end),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChatIcon(faces, title, 32.dp, groupPhoto)
+                Column {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary)
+                    state?.let { text ->
+                        Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
+                    }
                 }
             }
+            // The count grows out of the capsule and fades; the last count stays on it while it leaves.
+            AnimatedContent(pending.takeIf { it.total > 0 }, contentKey = { it != null }, label = "bot-inbox-entry", transitionSpec = {
+                fadeIn(NuphosMotion.settle(NuphosMotion.CONTENT)) togetherWith fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)) using
+                    SizeTransform { _, _ -> NuphosMotion.settle(NuphosMotion.CONTENT) }
+            }) { count -> if (count != null) BotInboxEntry(count, onInbox) }
         }
+    }
+}
+
+/** The count on a Bot's capsule, in the attention colour while a question waits, and a chevron: its inbox opens below. */
+@Composable
+private fun BotInboxEntry(count: BotInboxCount, onClick: () -> Unit) {
+    val label = stringResource(R.string.chats_bot_inbox_entry, count.total)
+    val ink = MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).testTag("bot-inbox-entry").semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(1.dp, 20.dp).background(ink.copy(alpha = 0.08f)))
+        Box(Modifier.padding(start = 10.dp, end = 4.dp).defaultMinSize(18.dp, 18.dp)
+            .background(if (count.questions > 0) LocalAttention.current else ink.copy(alpha = 0.1f), CircleShape).padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center) {
+            Text(count.label, style = Caption2, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {},
+                color = if (count.questions > 0) MaterialTheme.colorScheme.surface else ink)
+        }
+        Icon(painterResource(R.drawable.home_toolbar_chevron_down), null, Modifier.padding(end = 12.dp).size(12.dp), tint = LocalMuted.current)
     }
 }
 
