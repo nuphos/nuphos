@@ -59,8 +59,8 @@ jobs:
             parts: ndk
             runs-on: ubuntu-24.04
             timeout: 90
-            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|OPENAB_|ZLIB_|OPENSSL_|NGHTTP2_|LIBSSH2_|CURL_|EXPAT_|GIT_)'
-            inputs: scripts/common.sh scripts/build-all.sh scripts/container/ndk.sh
+            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|OPENAB_|ZLIB_|OPENSSL_|NGHTTP2_|LIBSSH2_|CURL_|MBEDTLS_|EXPAT_|GIT_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/ndk.sh scripts/check_no_openssl.sh
             openab: true
           # Node.js takes 2 to 2.7 hours on the four cores of a standard runner, so it has a job and a
           # cache key of its own: only its scripts and the NDK, zlib, OpenSSL and Node pins rebuild it.
