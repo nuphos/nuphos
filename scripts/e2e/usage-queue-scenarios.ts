@@ -124,14 +124,18 @@ export const usageQueueScenarios: Scenario[] = [
         // server tries it a few times first, and a read during a try sees it (#6685).
         const sessionId = await taskWith(stack, 'E2E_DELIVERY:usage-ahead')
 
-        await until('the transcript to leave out a message the usage limit holds', async () => {
-          const { messages } = await client(stack)<{ messages: unknown[] }>(
-            'GET',
-            `/agent/conversations/${sessionId}?teamId=${stack.teamId}`,
-          )
+        await until(
+          'the transcript to leave out a message the usage limit holds',
+          async () => {
+            const { messages } = await client(stack)<{ messages: unknown[] }>(
+              'GET',
+              `/agent/conversations/${sessionId}?teamId=${stack.teamId}`,
+            )
 
-          return !JSON.stringify(messages).includes('E2E_DELIVERY:usage-held')
-        }, 15_000)
+            return !JSON.stringify(messages).includes('E2E_DELIVERY:usage-held')
+          },
+          15_000,
+        )
         if (await page.getByText('Request failed').isVisible())
           throw new Error('A message the usage limit holds shows as a failed request')
         // #4830: nothing runs ahead of a held message, so there is nothing to stop. The
