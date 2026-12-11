@@ -58,6 +58,9 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var dispatched = false
     /** A second Task asks too, with options to pick from. */
     @Volatile private var choices = false
+    /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
+    @Volatile private var citesFile = false
+    private val citedGroup = "bbbbbbbbbbbbbbbbbbbbbbbb"
     /** chat-plain's Bot name, long enough to fill the header when set. */
     @Volatile private var plainTitle = "Release notes"
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
@@ -79,9 +82,11 @@ class BotDesktopFixtureDeviceTest {
     /** The Bot's own read is held until released, or fails, while the Bots list already names its runtime. */
     @Volatile private var holdBotRead: java.util.concurrent.CountDownLatch? = null
     @Volatile private var failBotRead = false
-    private val tasks = listOf(
+    private val cites get() = if (!citesFile) "" else
+        ""","body":"The draft, as built:\n\n![notes](https://nuphos.ai/_reply-images/$citedGroup)\n\nIt replaces the 0.25 page.""""
+    private val tasks get() = listOf(
         Triple("task-old", "Prune stale branches", """"lastActiveAt":"2026-11-01T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
-        Triple("task-wait", "Confirm the release date", """"lastActiveAt":"2026-11-02T09:00:00Z","inputRequests":[{"id":"q1","question":"Ship 0.26 on Friday?"}]"""),
+        Triple("task-wait", "Confirm the release date", """"lastActiveAt":"2026-11-02T09:00:00Z","inputRequests":[{"id":"q1","question":"Ship 0.26 on Friday?"$cites}]"""),
         Triple("task-run", "Collect merged PRs", """"lastActiveAt":"2026-11-03T09:00:00Z","activeRun":{"streamId":"s1"},"runtimeState":{"schemaVersion":2,"state":"active","phase":"turn"}"""),
         Triple("task-new", "Draft the changelog", """"lastActiveAt":"2026-11-07T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
     )
@@ -244,6 +249,9 @@ class BotDesktopFixtureDeviceTest {
                     """{"tabs":[{"id":"fixture-tab","title":"Fixture page","url":"https://example.com"}]}"""
                 } else """{"tabs":[]}"""
 
+                citesFile && path.endsWith("/teams/${team.id}/file-transfers/$citedGroup/download") ->
+                    """{"groupId":"$citedGroup","expiresAt":"2099-01-01T00:00:00Z","createdAt":"2026-11-02T09:00:00Z","files":[
+                        {"id":"f1","fileName":"release-notes.pdf","status":"ready","contentType":"application/pdf","downloadUrl":"https://storage.example.test/release-notes.pdf","size":2048}]}"""
                 path.endsWith("/model-config") && composerFixture -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
                 chatId != null -> chat(chatId, bots.getValue(chatId))
                 ofBot != null -> bot(ofBot)
@@ -743,6 +751,28 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox-position").fetchSemanticsNodes().isEmpty() }
         compose.onNode(hasText("Ship 0.26 on Friday?") and inPanel).assertIsDisplayed()
         compose.onNode(hasSetTextAction() and inPanel and hasText("Friday works")).assertIsDisplayed()
+    }
+
+    /** The panel's dense card shows a file its question cites as the file's card (#6594), whether the body is cut or open. */
+    @Test fun theInboxCardShowsTheFileItsQuestionCites() {
+        dispatched = true
+        citesFile = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        openInbox()
+        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
+        val inBody = hasAnyAncestor(hasTestTag("bot-question-body")) and hasAnyAncestor(hasTestTag("bot-question")) and inPanel
+        val file = hasContentDescription("Save release-notes.pdf") and inBody
+        reach("No file card for release-notes.pdf in the inbox card's body while it is cut") { compose.onAllNodes(file, useUnmergedTree = true) }
+        compose.onAllNodes(file, useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodes(hasText("_reply-images", substring = true) and inPanel, useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(hasTestTag("bot-question-more") and inPanel).performClick()
+        compose.waitForIdle()
+        reach("No file card for release-notes.pdf in the inbox card's body after Show more") { compose.onAllNodes(file, useUnmergedTree = true) }
+        val card = compose.onNode(file, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val before = compose.onNode(hasText("The draft, as built:", substring = true) and inBody, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val after = compose.onNode(hasText("It replaces the 0.25 page.", substring = true) and inBody, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("The file card is not between its paragraphs: $before $card $after", before.bottom <= card.top && card.bottom <= after.top)
+        capture("17-bot-inbox-cited-file")
     }
 
     /** A long name gives way on the capsule: the count, the inbox's only way in, keeps its width and opens it. */
