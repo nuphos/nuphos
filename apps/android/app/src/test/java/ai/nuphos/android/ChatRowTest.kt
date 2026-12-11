@@ -272,4 +272,14 @@ class ChatRowTest {
         assertTrue(ChatRow.rows(listOf(message()), presence = ComputerPresence.Paused("Work Box"), sendQueued = true).none { it is ChatRow.Hint })
         assertTrue(ChatRow.rows(listOf(message()), presence = ComputerPresence.Offline, sendQueued = true).none { it is ChatRow.Hint })
     }
+
+    @Test fun aSentImageKeepsItsFileNameForTheViewer() {
+        val message = ChatMessage(role = ChatMessage.Role.User, parts = listOf(
+            ChatPart.File(mediaType = "image/png", filename = "chart.png", url = "data:image/png;base64,eA=="),
+            ChatPart.File(mediaType = "application/pdf", filename = "notes.pdf", url = "data:application/pdf;base64,eA=="),
+            ChatPart.File(mediaType = "image/jpeg", url = "data:image/jpeg;base64,eA==")))
+        val row = ChatRow.rows(listOf(message)).filterIsInstance<ChatRow.User>().single()
+        assertEquals(listOf("data:image/png;base64,eA==", "data:image/jpeg;base64,eA=="), row.images)
+        assertEquals("Names line up with the images, a missing one included", listOf("chart.png", null), row.imageNames)
+    }
 }

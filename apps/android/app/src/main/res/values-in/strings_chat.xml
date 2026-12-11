@@ -74,6 +74,11 @@
     <string name="chat_image_next">Berikutnya</string>
     <string name="chat_image_zoom_in">Perbesar</string>
     <string name="chat_image_zoom_percent">Zoom %1$d%%</string>
+    <string name="chat_image_zoom_out">Perkecil</string>
+    <string name="chat_image_zoom_level">Tingkat zoom</string>
+    <string name="chat_image_zoom_fit">Zoom agar pas</string>
+    <string name="chat_image_file_options">Opsi file</string>
+    <string name="chat_image_copy_name">Salin nama file</string>
     <string name="chat_video_position">Video %1$d dari %2$d</string>
     <string name="chat_video_ready">Siap diputar</string>
     <string name="chat_video_loading">Memuat video</string>

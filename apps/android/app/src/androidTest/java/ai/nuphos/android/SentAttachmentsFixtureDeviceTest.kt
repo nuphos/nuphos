@@ -34,6 +34,8 @@ import java.util.UUID
 /** Synthetic responses and a temporary, owned scoped-storage document. Run in a separate fixture package. */
 class SentAttachmentsFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
+    /** A control in the viewer's bar, by the label it reads out. */
+    private fun bar(label: String) = compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-bar")))
     private val id = "0123456789abcdef01234567"
     private val attachment = TransferUpload(id, listOf("red.png", "blue.png", "report.txt"))
     private fun png(color: Int): ByteArray {
@@ -91,12 +93,12 @@ class SentAttachmentsFixtureDeviceTest {
             screenshot("sent-attachment-document-saved")
             compose.onNodeWithContentDescription("Image 1 of 2").performClick()
             compose.waitUntil(10000) { compose.onAllNodesWithText("Loading image").fetchSemanticsNodes().isEmpty() }
-            compose.onNodeWithText("1 / 2").assertIsDisplayed()
+            compose.onNode(hasText("1 / 2") or hasStateDescription("1 / 2")).assertIsDisplayed()
             screenshot("sent-attachment-pager")
-            compose.onNodeWithText("Next").performClick()
-            compose.onNodeWithText("2 / 2").assertIsDisplayed()
-            compose.onNodeWithText("Close").performClick()
-            compose.onNodeWithText("2 / 2").assertDoesNotExist()
+            bar("Next").performClick()
+            compose.onNode(hasText("2 / 2") or hasStateDescription("2 / 2")).assertIsDisplayed()
+            bar("Close").performClick()
+            compose.onNode(hasText("2 / 2") or hasStateDescription("2 / 2")).assertDoesNotExist()
         } finally { instrumentation.removeMonitor(monitor); resolver.delete(output, null, null) }
     }
 
@@ -130,10 +132,10 @@ class SentAttachmentsFixtureDeviceTest {
         } } }
         loaded()
         compose.onNodeWithContentDescription("Image 1 of 2").performClick()
-        compose.onNodeWithText("1 / 2").assertIsDisplayed()
+        compose.onNode(hasText("1 / 2") or hasStateDescription("1 / 2")).assertIsDisplayed()
         compose.runOnIdle { allowed.value = false }
         compose.onNodeWithText("Attachments unavailable").assertIsDisplayed()
-        compose.onNodeWithText("1 / 2").assertDoesNotExist()
+        compose.onNode(hasText("1 / 2") or hasStateDescription("1 / 2")).assertDoesNotExist()
         compose.onNodeWithText("Save report.txt").assertDoesNotExist()
     }
 }

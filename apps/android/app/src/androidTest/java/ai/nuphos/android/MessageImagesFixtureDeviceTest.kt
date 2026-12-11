@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
@@ -58,9 +59,40 @@ class MessageImagesFixtureDeviceTest {
     }
     private fun ready(index: Int = 1, count: Int = 5) {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Loading image").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("$index / $count").assertIsDisplayed()
+        // Shown in the bar, or read out by the file button where the name takes the room.
+        compose.onNode(hasText("$index / $count") or hasStateDescription("$index / $count")).assertIsDisplayed()
     }
     private fun page(index: Int, count: Int = 5) = compose.onNode(hasContentDescription("Image $index of $count") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+    /** The zoom the page reads out, in whole percent of the image's own pixels. */
+    private fun percent(index: Int, count: Int = 5): Int =
+        page(index, count).fetchSemanticsNode().config[SemanticsProperties.StateDescription].removeSuffix(" percent zoom").toInt()
+    /** Within a percent: the levels are exact, but each reading is rounded. */
+    private fun near(expected: Double, actual: Int) = assertTrue("$actual% is not about $expected%", kotlin.math.abs(expected - actual) <= 1.0)
+    private fun menuShows(label: String) = compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+    /** A control in the viewer's bar, by the label it reads out. */
+    private fun bar(label: String) = compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-bar")))
+    private fun inBar(label: String) = compose.onAllNodes(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-bar"))).fetchSemanticsNodes().isNotEmpty()
+    /** + sits in the bar when it is wide enough, and at the top of the % menu on a phone held upright. */
+    private fun zoomIn() {
+        if (inBar("Zoom in")) return bar("Zoom in").performClick().let { }
+        if (!menuShows("Zoom in")) bar("Zoom level").performClick()
+        compose.onNodeWithText("Zoom in").performClick()
+    }
+    private fun fit() {
+        if (!menuShows("Zoom to fit")) bar("Zoom level").performClick()
+        compose.onNodeWithText("Zoom to fit").performClick()
+    }
+    private fun ctrl(code: Int) {
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val meta = android.view.KeyEvent.META_CTRL_ON or android.view.KeyEvent.META_CTRL_LEFT_ON
+        instrumentation.sendKeySync(android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN, code, 0, meta))
+        instrumentation.sendKeySync(android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_UP, code, 0, meta))
+        compose.waitForIdle()
+    }
+    private fun key(code: Int) {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(code)
+        compose.waitForIdle()
+    }
 
     @Test fun thumbnailOpensAllImagesZoomPanResetSwipeAndClose() {
         val images = (1..5).map { image(it.toString()) }
@@ -76,24 +108,30 @@ class MessageImagesFixtureDeviceTest {
         screenshot("synthetic-thumbnails-light")
         compose.onNodeWithContentDescription("Image 1 of 5").performClick()
         ready()
+        // At fit the image lies wholly above the bar, which never covers it.
+        assertTrue(page(1).getBoundsInRoot().bottom <= compose.onNodeWithTag("viewer-bar").getBoundsInRoot().top)
         screenshot("synthetic-image-fullscreen")
-        page(1).performTouchInput { doubleClick() }
-        page(1).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "200 percent zoom"))
+        // Fit shows the 900 px image whole, so a phone shows it at less than its own pixels.
+        val fit = percent(1)
+        assertTrue(fit < 100)
+        // One tap on the image goes to its own pixels, or twice fit if that is closer.
+        page(1).performTouchInput { click(center) }
+        near(maxOf(100.0, fit * 2.0), percent(1))
         screenshot("synthetic-image-zoom")
         page(1).performTouchInput { swipeLeft() }
         compose.onNodeWithText("1 / 5").assertIsDisplayed()
-        compose.onNodeWithText("Reset zoom").performClick()
-        page(1).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100 percent zoom"))
+        fit()
+        assertEquals(fit, percent(1))
         page(1).performTouchInput { swipeLeft() }
         ready(2)
-        compose.onNodeWithText("Previous").performClick()
+        bar("Previous").performClick()
         ready(1)
-        compose.onNodeWithText("Previous").performClick()
+        bar("Previous").performClick()
         ready(5)
         screenshot("synthetic-image-fifth")
-        compose.onNodeWithText("Next").performClick()
+        bar("Next").performClick()
         ready(1)
-        compose.onNodeWithText("Close").performClick()
+        bar("Close").performClick()
         compose.onNodeWithText("1 / 5").assertDoesNotExist()
     }
 
@@ -128,13 +166,92 @@ class MessageImagesFixtureDeviceTest {
             else Text("Viewer dismissed")
         } }
         ready(1, 1)
+        val fit = percent(1, 1)
         fingerPinch(page(1, 1).fetchSemanticsNode())
         compose.waitUntil(5_000) {
             val zoom = page(1, 1).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
-            zoom != null && zoom.removeSuffix(" percent zoom").toInt() > 100
+            zoom != null && zoom.removeSuffix(" percent zoom").toInt() > fit
         }
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.onNodeWithText("Viewer dismissed").assertIsDisplayed()
+    }
+
+    @Test fun escapeClosesTheViewer() {
+        val visible = mutableStateOf(true)
+        compose.setContent { NuphosTheme {
+            if (visible.value) MessageImagePager(listOf(image("ESC")), 0, onDismiss = { visible.value = false })
+            else Text("Viewer dismissed")
+        } }
+        ready(1, 1)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ESCAPE)
+        compose.onNodeWithText("Viewer dismissed").assertIsDisplayed()
+    }
+
+    @Test fun aTapBesideTheImageClosesTheViewer() {
+        val visible = mutableStateOf(true)
+        compose.setContent { NuphosTheme {
+            if (visible.value) MessageImagePager(listOf(image("BESIDE")), 0, onDismiss = { visible.value = false })
+            else Text("Viewer dismissed")
+        } }
+        ready(1, 1)
+        // The wide image sits in the middle of its space, so the top of it is empty.
+        page(1, 1).performTouchInput { click(Offset(centerX, 8f)) }
+        compose.onNodeWithText("Viewer dismissed").assertIsDisplayed()
+    }
+
+    @Test fun theBarStepsTheZoomAndFitsAgain() {
+        compose.setContent { NuphosTheme { MessageImagePager(listOf(image("ZOOM")), 0, onDismiss = {}) } }
+        ready(1, 1)
+        val fit = percent(1, 1)
+        // The bar reads the same zoom as the image, in the image's own pixels.
+        bar("Zoom level").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "$fit%"))
+        zoomIn()
+        near(fit * 1.5, percent(1, 1))
+        zoomIn()
+        near(fit * 2.25, percent(1, 1))
+        bar("Zoom level").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "${percent(1, 1)}%"))
+        screenshot("synthetic-image-bar-zoom")
+        fit()
+        assertEquals(fit, percent(1, 1))
+        // A preset from the % menu.
+        bar("Zoom level").performClick()
+        compose.onNodeWithText("100%").performClick()
+        assertEquals(100, percent(1, 1))
+    }
+
+    @Test fun keysZoomFitStepAndToggle() {
+        compose.setContent { NuphosTheme { MessageImagePager(listOf(image("KEYS"), image("KEYS 2")), 0, onDismiss = {}) } }
+        ready(1, 2)
+        val fit = percent(1, 2)
+        ctrl(android.view.KeyEvent.KEYCODE_EQUALS)
+        near(fit * 1.5, percent(1, 2))
+        ctrl(android.view.KeyEvent.KEYCODE_0)
+        assertEquals(fit, percent(1, 2))
+        key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        ready(2, 2)
+        key(android.view.KeyEvent.KEYCODE_ENTER)
+        near(maxOf(100.0, fit * 2.0), percent(2, 2))
+        ctrl(android.view.KeyEvent.KEYCODE_MINUS)
+        assertTrue(percent(2, 2) < maxOf(100, fit * 2))
+    }
+
+    @Test fun theFileNameOpensShareSaveAndCopy() {
+        val images = listOf(image("NAMED"), image("UNNAMED"))
+        compose.setContent { NuphosTheme { MessageImagePager(images, 0, names = listOf("synthetic-chart.png", null), onDismiss = {}) } }
+        ready(1, 2)
+        // The name shows in the bar at every width; on a phone held upright the count gives way to it.
+        compose.onNode(hasText("synthetic-chart.png") and hasClickAction() and hasAnyAncestor(hasTestTag("viewer-bar"))).assertIsDisplayed().performClick()
+        compose.onAllNodesWithText("synthetic-chart.png", useUnmergedTree = true).onFirst().assertExists()
+        // Share has a button of its own in a wide bar, and sits in this menu otherwise.
+        if (!inBar("Share image")) compose.onNodeWithText("Share image").assertIsDisplayed()
+        compose.onNodeWithText("Save image").assertIsDisplayed()
+        compose.onNodeWithText("Copy file name").assertIsDisplayed()
+        screenshot("synthetic-image-file-menu")
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithText("Copy file name").assertDoesNotExist()
+        bar("Next").performClick()
+        ready(2, 2)
+        compose.onNodeWithText("synthetic-chart.png", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun malformedUnsupportedAndEmptyImagesRemainDismissible() {
@@ -145,7 +262,7 @@ class MessageImagesFixtureDeviceTest {
         screenshot("synthetic-image-unavailable-light")
         compose.runOnIdle { dark.value = true }
         screenshot("synthetic-image-unavailable-dark")
-        compose.onNodeWithText("Close").assertHasClickAction()
+        bar("Close").assertHasClickAction()
     }
 
     @Test fun noImagesHasClearCloseAction() {
@@ -164,12 +281,12 @@ class MessageImagesFixtureDeviceTest {
         restoration.emulateSavedInstanceStateRestore()
         ready(3)
         screenshot("synthetic-image-dark-restored")
-        page(3).performTouchInput { doubleClick() }
+        page(3).performTouchInput { click(center) }
         screenshot("synthetic-image-dark-zoom")
-        compose.onNodeWithText("Reset zoom").performClick()
-        compose.onNodeWithText("Next").performClick()
+        fit()
+        bar("Next").performClick()
         ready(4)
-        compose.onNodeWithText("Close").performClick()
+        bar("Close").performClick()
     }
 
     @Test fun decoderRejectsPixelBombAndSniffedUnsupportedFormat() {
