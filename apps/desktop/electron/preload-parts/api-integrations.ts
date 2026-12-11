@@ -34,6 +34,7 @@ export const integrationsApi = {
   },
   setSessionShortcutsActive: (active: boolean) =>
     ipcRenderer.send('app:sessionShortcutsActive', active),
+  claimPageZoomKeys: (claimed: boolean) => ipcRenderer.send('app:pageZoomKeysClaimed', claimed),
   k8sStartPortForward: (
     ctx: string,
     ns: string,

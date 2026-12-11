@@ -23,7 +23,7 @@ import {
 import { MIN_WINDOW_SIZE } from './window-session-core'
 import { windowShortcut } from './window-shortcuts'
 import { titleBarOverlayFor } from './window-titlebar'
-import { trafficLightPositionFor, zoom, zoomStepForKey } from './zoom'
+import { pageZoomKeysClaimed, trafficLightPositionFor, zoom, zoomStepForKey } from './zoom'
 
 import type { SavedWindow } from './window-session-core'
 import type { AppShortcutAction as AppShortcut } from '../../src/api/window-shell'
@@ -236,7 +236,8 @@ export function createWindow(
     }
 
     if (!commandOrControl || input.alt) return
-    const zoomStep = modOnly ? zoomStepForKey(key) : null
+    // A claimed combo goes on to the page, and the page handling it keeps the menu's off too.
+    const zoomStep = modOnly && !pageZoomKeysClaimed(win.webContents) ? zoomStepForKey(key) : null
 
     if (zoomStep) {
       event.preventDefault()

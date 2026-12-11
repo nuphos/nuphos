@@ -7,7 +7,8 @@ import { UiIcon } from '../../ui/ui-icon'
 
 import { setAttachmentDragData } from './attachmentDrag'
 import { isImageAttachmentPath } from './attachments'
-import { ImageAttachmentThumb, ImageLightbox } from './messageInline'
+import { ImageLightbox } from './ImageLightbox'
+import { ImageAttachmentThumb } from './messageInline'
 import { fileNameFromPath } from './textUtils'
 
 export function AttachmentChips({

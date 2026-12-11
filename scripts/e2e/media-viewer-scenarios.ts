@@ -1,4 +1,4 @@
-// #4289: the media viewer's top-right Download saves the image it shows.
+// #4289: the media viewer's Download, in the bar under the image, saves the image it shows.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -55,7 +55,7 @@ function cite(stack: Stack, marker: string, groupId: string) {
 
 export const mediaViewerScenarios: Scenario[] = [
   {
-    name: "the media viewer's top-right Download saves the image it shows, under its own name",
+    name: "the media viewer's bar Download saves the image it shows, under its own name",
     run: async (page, stack) => {
       const marker = 'E2E_DELIVERY:viewer-download'
       const fileName = 'test-pattern.png'
@@ -79,12 +79,12 @@ export const mediaViewerScenarios: Scenario[] = [
       await close.waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: `${artifacts}/media-viewer-light.png` })
-      const corner = await close.boundingBox()
+      const bar = await viewer.getByRole('group', { name: 'Viewer controls' }).boundingBox()
 
-      if (!corner) throw new Error('The viewer has no close button on screen')
+      if (!bar) throw new Error('The viewer has no control bar on screen')
       await page.screenshot({
-        path: `${artifacts}/media-viewer-corner-light.png`,
-        clip: { x: corner.x + corner.width - 200, y: corner.y - 16, width: 216, height: 60 },
+        path: `${artifacts}/media-viewer-bar-light.png`,
+        clip: { x: bar.x - 16, y: bar.y - 16, width: bar.width + 32, height: bar.height + 32 },
       })
       mkdirSync(join(artifacts, 'saved'), { recursive: true })
       rmSync(saved, { force: true })

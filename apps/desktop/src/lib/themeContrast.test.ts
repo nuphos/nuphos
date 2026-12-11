@@ -115,7 +115,8 @@ const rootTokens = declarations(cssBlock(':root'))
 const darkTokens = new Map([
   ...rootTokens,
   ...designTokens('dark'),
-  ...declarations(cssBlock('html {')),
+  // The dark block's selector is `html, .theme-dark`, one per line.
+  ...declarations(cssBlock('.theme-dark {')),
 ])
 const lightTokens = new Map([
   ...darkTokens,

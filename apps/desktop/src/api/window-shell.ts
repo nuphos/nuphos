@@ -125,6 +125,8 @@ export type WindowShellApi = {
   suspendAppShortcuts(suspended: boolean): void
   /** A visible chat owns the session shortcuts, so the main process may swallow them. */
   setSessionShortcutsActive(active: boolean): void
+  /** ⌘/Ctrl with = − 0 go to the page, which zooms something of its own, instead of zooming the window. */
+  claimPageZoomKeys(claimed: boolean): void
   k8sStartPortForward(
     context: string,
     ns: string,

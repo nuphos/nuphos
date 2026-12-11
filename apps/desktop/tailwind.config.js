@@ -67,7 +67,8 @@ export default {
   },
   plugins: [
     containerQueries,
-    // Desktop defaults to dark on <html> and switches with `html.light`.
-    ({ addBase }) => addBase(tokenVariables({ light: 'html.light', dark: 'html' })),
+    // Desktop defaults to dark on <html> and switches with `html.light`; a
+    // `.theme-dark` subtree stays dark in both.
+    ({ addBase }) => addBase(tokenVariables({ light: 'html.light', dark: 'html, .theme-dark' })),
   ],
 }

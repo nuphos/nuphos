@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
-import { ImageAttachmentThumb, ImageLightbox } from './messageInline'
+import { ImageLightbox } from './ImageLightbox'
+import { ImageAttachmentThumb } from './messageInline'
 
 import type { TransferUploadPart } from './parts'
 
