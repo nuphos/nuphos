@@ -6635,6 +6635,58 @@
         }
       }
     },
+    "Asked %@. You can send once they sign it in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se lo pediste a %@. Podrás enviar cuando inicie sesión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande envoyée à %@. Vous pourrez envoyer dès la connexion effectuée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sudah meminta %@. Anda bisa mengirim setelah mereka masuk."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ さんに依頼しました。サインインされると送信できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@님에게 요청했습니다. 로그인하면 보낼 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอให้ %@ ลงชื่อเข้าใช้แล้ว ส่งได้เมื่อเขาลงชื่อเข้าใช้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已请 %@ 登录。对方登录后即可发送。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已請 %@ 登入。對方登入後即可傳送。"
+          }
+        }
+      }
+    },
     "Attached image" : {
       "localizations" : {
         "es" : {
