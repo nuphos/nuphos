@@ -123,8 +123,8 @@ fun RuntimesPage() {
             else if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
                 quotas = observations.quotas, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = observations.devices)
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
-                // A computer the viewer only uses: its owner signs it in.
-                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.access == "use" } == true)
+                // A listed computer the viewer does not manage: its owner signs it in.
+                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.canManage == false } == true)
         }
         }
     }
@@ -267,7 +267,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
                         } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(
-                            if (group.device?.access == "use") stringResource(R.string.new_runtime_ask_owner)
+                            if (group.device?.canManage == false) stringResource(R.string.new_runtime_ask_owner)
                             else stringResource(R.string.new_runtime_install, group.title),
                             modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val device = group.device
