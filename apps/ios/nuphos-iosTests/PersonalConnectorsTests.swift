@@ -57,6 +57,48 @@ struct PersonalConnectorsTests {
         #expect(!PersonalConnector.needsTeamGoogleClient("outlook", client: missing))
     }
 
+    /// The backend for `forgetsTheLastTeamsGoogleClient`: team-a has a Google client, team-b answers late without one.
+    private final class Backend: URLProtocol, @unchecked Sendable {
+        nonisolated(unsafe) static var askedTeamB = false
+        override class func canInit(with request: URLRequest) -> Bool {
+            guard let path = request.url?.path else { return false }
+            return path.hasSuffix("/personal-credentials") || path.hasSuffix("/google-oauth-client")
+        }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url else { return }
+            var body = #"{"credentials":[]}"#
+            if url.path.contains("/teams/team-a/") { body = #"{"clientId":"a.apps.example"}"# }
+            if url.path.contains("/teams/team-b/") {
+                Self.askedTeamB = true
+                Thread.sleep(forTimeInterval: 0.5)
+                body = #"{"clientId":null}"#
+            }
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                                   headerFields: ["Content-Type": "application/json"])!,
+                                cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    @Test @MainActor static func forgetsTheLastTeamsGoogleClient() async throws {
+        URLProtocol.registerClass(Backend.self)
+        defer { URLProtocol.unregisterClass(Backend.self) }
+        let store = ConnectorsStore(token: "test")
+        await store.loadPersonal(teamId: "team-a")
+        #expect(store.googleClient == TeamGoogleClient(clientId: "a.apps.example"))
+
+        let switching = Task { await store.loadPersonal(teamId: "team-b") }
+        for _ in 0..<200 where !Backend.askedTeamB { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(Backend.askedTeamB)
+        // While team-b's answer is on its way, team-a's client must not gate Google Connect.
+        #expect(store.googleClient == nil)
+        await switching.value
+        #expect(store.googleClient == TeamGoogleClient(clientId: nil))
+    }
+
     @Test static func onlyGitHubAndLinearKeepSeveralAccounts() {
         let multi = PersonalConnector.providers.map(\.key).filter(PersonalConnector.multiAccount.contains)
         #expect(multi == ["github", "linear"])

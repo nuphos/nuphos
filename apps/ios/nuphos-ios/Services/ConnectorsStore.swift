@@ -30,6 +30,8 @@ final class ConnectorsStore {
 
     private let token: String
     private var loadedTeamId: String?
+    /// The team `googleClient` belongs to.
+    private var googleClientTeamId: String?
 
     init(token: String) {
         self.token = token
@@ -53,6 +55,11 @@ final class ConnectorsStore {
     /// desktop's My connections reads them. Any member can read both.
     func loadPersonal(teamId: String) async {
         if personal == nil { personalPhase = .loading }
+        // Another team's client would gate Google Connect until this one arrives.
+        if googleClientTeamId != teamId {
+            googleClient = nil
+            googleClientTeamId = teamId
+        }
         async let credentials = ConnectorsAPI.personalCredentials(token: token)
         async let client = try? ConnectorsAPI.teamGoogleClient(token: token, teamId: teamId)
         do {
@@ -62,7 +69,9 @@ final class ConnectorsStore {
             guard !Task.isCancelled else { return }
             personalPhase = .failed(error.localizedDescription)
         }
-        googleClient = await client
+        let fetched = await client
+        // A load for a team switched away from must not overwrite the new team's client.
+        if googleClientTeamId == teamId { googleClient = fetched }
     }
 
     /// Disconnects one of the member's own accounts and reloads the list.
