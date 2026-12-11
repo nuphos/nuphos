@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
+import ai.nuphos.android.ui.theme.Fold
+import ai.nuphos.android.ui.theme.MenuMotion
+import ai.nuphos.android.ui.theme.NuphosMotion
+import ai.nuphos.android.ui.theme.chevronSpec
+import ai.nuphos.android.ui.theme.foldSize
 import androidx.compose.foundation.border
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.text.style.TextOverflow
@@ -822,18 +827,20 @@ private fun MessageActions(
         }
         .testTag("message-actions:$messageId")) {
         content(selecting)
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(add) },
-                leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
-                onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
-            if (copyText != null) DropdownMenuItem(
-                text = { Text(copy) },
-                leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
-                onClick = { menu = false; copyToClipboard() },
-                modifier = Modifier.testTag("message-copy-text"),
-            )
-            if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
-                onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
+        MenuMotion(menu) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(add) },
+                    leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
+                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+                if (copyText != null) DropdownMenuItem(
+                    text = { Text(copy) },
+                    leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
+                    onClick = { menu = false; copyToClipboard() },
+                    modifier = Modifier.testTag("message-copy-text"),
+                )
+                if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
+                    onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
+            }
         }
     }
     if (picking && viewer != null) ReactionPicker(onPick = { emoji ->
@@ -987,9 +994,11 @@ private fun ReasoningTile(part: ChatPart.Reasoning) {
                 DisclosureChevron(expanded)
             }
         }
-        if (expanded) SelectionContainer {
-            Text(part.text, Modifier.fillMaxWidth().padding(start = TRACE_ICON_SIZE + TRACE_ICON_GAP, bottom = 6.dp),
-                style = IosText.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = MaterialTheme.colorScheme.secondary)
+        Fold(expanded) {
+            SelectionContainer {
+                Text(part.text, Modifier.fillMaxWidth().padding(start = TRACE_ICON_SIZE + TRACE_ICON_GAP, bottom = 6.dp),
+                    style = IosText.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = MaterialTheme.colorScheme.secondary)
+            }
         }
     }
 }
@@ -1080,7 +1089,7 @@ private fun DisclosureLine(expanded: Boolean, onClick: () -> Unit, modifier: Mod
 /** iOS: `chevron-right` at caption2 bold, turned a quarter when open, faint when closed. */
 @Composable
 private fun DisclosureChevron(expanded: Boolean) {
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, label = "chevron")
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, chevronSpec(), label = "chevron")
     Icon(painterResource(R.drawable.chat_lucide_chevron_right), null,
         Modifier.size(11.dp).graphicsLayer { rotationZ = turn; alpha = if (expanded) 0.6f else 0.35f }, tint = LocalMuted.current)
 }
@@ -1121,7 +1130,7 @@ private fun toolLineLabel(part: ChatPart.Tool): String =
 /** iOS `ToolLineRow`: a call as one step row, label and elapsed time; tap for its input and output. */
 @Composable
 private fun ToolLineRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSession, onOpen: (ChatPart.Tool) -> Unit) {
-    Column {
+    Column(Modifier.fillMaxWidth().foldSize(asked(part))) {
         StepRow(toolLineLabel(part), live = !part.isFinished && part.state != ChatPart.Tool.State.ApprovalRequested,
             onClick = { onOpen(part) }, modifier = Modifier.testTag("tool-line:${part.toolCallId}"),
             icon = { StepIcon(part) }, time = { ElapsedBadge(part) })
@@ -1137,6 +1146,10 @@ private fun ToolLineRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSe
         }
     }
 }
+
+/** A call that waits, or waited, on someone's approval. */
+private fun asked(part: ChatPart.Tool) = part.approval != null || part.state == ChatPart.Tool.State.ApprovalRequested ||
+    part.state == ChatPart.Tool.State.ApprovalResponded
 
 /**
  * Waits one second of wall time. The wait runs off the composition's dispatcher, so a test clock
@@ -1197,7 +1210,8 @@ private fun ToolCallRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSe
         else -> null
     }
     val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.testTag("tool-call:${part.toolCallId}"), verticalArrangement = Arrangement.spacedBy(if (tint == null) 0.dp else 10.dp)) {
+    val asking = part.state == ChatPart.Tool.State.ApprovalRequested
+    Column(Modifier.fillMaxWidth().foldSize(asked(part)).testTag("tool-call:${part.toolCallId}"), verticalArrangement = Arrangement.spacedBy(if (tint == null) 0.dp else 10.dp)) {
         if (tint == null) StepRow(toolLineLabel(part), live = !part.isFinished, onClick = { onOpen(part) },
             icon = { StepIcon(part) }, time = { ElapsedBadge(part) })
         else Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(shape).background(tint.copy(alpha = 0.10f))
@@ -1214,7 +1228,7 @@ private fun ToolCallRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSe
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.secondary)
             }
         }
-        if (part.state == ChatPart.Tool.State.ApprovalRequested) ApprovalActions(part, canDecide, session)
+        if (asking) ApprovalActions(part, canDecide, session)
         else {
             val trigger = part.authorization?.get("triggeredBy")
             val note = when {
@@ -1260,13 +1274,15 @@ private fun ToolRunGroup(row: ChatRow.ToolRun, session: ChatSession, onOpenTool:
             },
             time = { ElapsedBadge(latest) })
         // The calls hang one step in from the header, on a rail down from its icon, inside "Worked for" too.
-        if (open) Column(Modifier.railed(railAt = TRACE_ICON_SIZE / 2, indent = TRACE_NEST_INDENT)) {
-            row.rows.forEach { child ->
-                key(child.id) {
-                    when (child) {
-                        is ChatRow.Tool -> ToolLineRow(child.part, child.canDecide, session, onOpenTool)
-                        is ChatRow.Reasoning -> ReasoningTile(child.part)
-                        else -> Unit
+        Fold(open, instant = row.rows.size > NuphosMotion.LONG_FOLD_ROWS) {
+            Column(Modifier.railed(railAt = TRACE_ICON_SIZE / 2, indent = TRACE_NEST_INDENT)) {
+                row.rows.forEach { child ->
+                    key(child.id) {
+                        when (child) {
+                            is ChatRow.Tool -> ToolLineRow(child.part, child.canDecide, session, onOpenTool)
+                            is ChatRow.Reasoning -> ReasoningTile(child.part)
+                            else -> Unit
+                        }
                     }
                 }
             }
@@ -1288,11 +1304,13 @@ private fun WorkGroup(row: ChatRow.Work, content: @Composable (ChatRow) -> Unit)
             DisclosureChevron(expanded)
             Box(Modifier.padding(start = 6.dp).weight(1f).height(1.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)))
         }
-        if (expanded) Column(Modifier.fillMaxWidth().railed()) {
-            row.rows.forEach { child ->
-                key(child.id) {
-                    val step = child is ChatRow.Reasoning || child is ChatRow.ToolRun || child is ChatRow.Tool
-                    Box(Modifier.padding(vertical = if (step) 0.dp else 6.dp)) { content(child) }
+        Fold(expanded, instant = row.rows.size > NuphosMotion.LONG_FOLD_ROWS) {
+            Column(Modifier.fillMaxWidth().railed()) {
+                row.rows.forEach { child ->
+                    key(child.id) {
+                        val step = child is ChatRow.Reasoning || child is ChatRow.ToolRun || child is ChatRow.Tool
+                        Box(Modifier.padding(vertical = if (step) 0.dp else 6.dp)) { content(child) }
+                    }
                 }
             }
         }
@@ -1323,7 +1341,9 @@ internal fun UserMessageBubble(text: String, selectable: Boolean = true) {
         // iOS `Theme.sunken`.
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Only a long message changes size, when "Show more" opens or closes it.
+        Column(Modifier.foldSize(preview != null, NuphosMotion.BUBBLE_SETTLE).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Selection must never copy an abbreviated preview as the full message.
             if (folded) Text(preview.orEmpty(), color = MaterialTheme.colorScheme.onSurface)
             else if (selectable) SelectionContainer(Modifier.testTag("user-selectable")) { Text(text, color = MaterialTheme.colorScheme.onSurface) }
