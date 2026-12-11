@@ -100,6 +100,8 @@ class AgentStore(
             .sortedWith(compareBy<AgentConversation> { taskState(it, now).ordinal }.thenByDescending { it.lastActiveAt })
     }
     suspend fun markRead(teamId: String, sessionId: String, seq: Long) = ConversationReadApi.mark(token, teamId, sessionId, seq)
+    /** A file group a question's body cites, with fresh links. Team-scoped, so any member who sees the question can read it. */
+    suspend fun transferGroup(teamId: String, groupId: String) = ai.nuphos.android.data.TransferDownloads.group(token, teamId, groupId)
     fun applyRead(teamId: String, sessionId: String, seq: Long, state: ConversationReadApi.State) {
         if (!hasAiAccess() || selectedTeam?.id != teamId) return
         fun merged(rows: List<AgentConversation>) = rows.map { row ->
