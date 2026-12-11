@@ -1,16 +1,8 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.R
-import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
-import ai.nuphos.android.ui.theme.LocalChatCanvas
-import ai.nuphos.android.ui.theme.LocalDarkTheme
-import ai.nuphos.android.ui.theme.LocalMuted
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.key.Key
@@ -81,14 +73,21 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import kotlinx.coroutines.Job
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -120,7 +119,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
@@ -202,7 +200,6 @@ fun ChatComposer(
     /** A native runtime's turn isn't a stream here, but [onStop] still ends it. */
     stopsRuntimeTurn: Boolean = false,
     showControls: Boolean = false,
-    taskComposer: Boolean = false,
     selection: CredentialSelection? = null,
     onSelectionChange: ((CredentialSelection) -> Unit)? = null,
     mode: PermissionMode? = null,
@@ -212,9 +209,7 @@ fun ChatComposer(
     agent: RuntimeSelections.Selection? = null,
     agentEnabled: Boolean = true,
     modelSettings: ai.nuphos.android.session.ModelSettingsStore? = null,
-    agentProvider: String? = null,
     agentLabel: String? = null,
-    agentDescription: String? = null,
     agentQuota: ai.nuphos.android.data.RuntimeQuota? = null,
     onChooseAgent: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -663,159 +658,43 @@ fun ChatComposer(
     val sendAction = ComposerAction.current(isStreaming = turnAhead, hasPayload = hasPayload,
         canSteer = canSteer && canSubmit, sendsDuringTurn = sendsDuringTurn, canStop = false)
     val fieldLabel = if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.label) else stringResource(prompt.label)
-    val muted = LocalMuted.current
-    val dark = LocalDarkTheme.current
-    val showExpandedChrome = expanded && (!taskComposer || !voice.active)
     Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 8.dp)) {
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (suggestion != null) {
-        // iOS `SuggestionChip` (ConversationView.swift:1245-1269): start-aligned pill, sunken fill, 12x7 padding.
-        Surface(
-            onClick = {
-                // Check the live session and ownership again; tapping a stale chip never submits anything.
-                if (canFillPrompt() && promptSuggestion() == suggestion) {
-                    try { updateText(suggestion) }
-                    catch (_: Exception) { pickerError = resources.getString(R.string.composer_draft_save_failed) }
-                }
-            },
-            shape = CircleShape,
-            color = colors.surfaceContainerHigh,
-            modifier = Modifier
-                .testTag("composer-suggestion-chip")
-                .semantics { contentDescription = suggestedNextLabel },
-        ) {
-            Row(
-                Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    painterResource(R.drawable.composer_lucide_sparkles),
-                    contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = colors.secondary,
-                )
-                Text(
-                    suggestion,
-                    style = IosText.footnote,
-                    color = colors.secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        Surface(onClick = {
+            // Check the live session and ownership again; tapping a stale chip never submits anything.
+            if (canFillPrompt() && promptSuggestion() == suggestion) {
+                try { updateText(suggestion) }
+                catch (_: Exception) { pickerError = resources.getString(R.string.composer_draft_save_failed) }
+            }
+        }, shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = suggestedNextLabel }) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("✦", color = colors.onSurfaceVariant)
+                Text(suggestion, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
         }
     }
-    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-162, Theme.swift:16, 42): 24pt continuous card on raised surface with hairline ring.
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
             // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
             .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
         shape = RoundedCornerShape(24.dp),
-        color = when {
-            !taskComposer -> colors.surfaceContainerHigh
-            dark -> colors.surfaceContainer
-            else -> colors.surfaceContainerLowest
-        },
-        border = if (taskComposer) BorderStroke(Dp.Hairline, IosColor.separator) else null,
-        tonalElevation = if (taskComposer) 0.dp else 3.dp,
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
         shadowElevation = 2.dp,
     ) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = if (taskComposer && showExpandedChrome) 12.dp else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(if (showExpandedChrome || !taskComposer) 8.dp else 0.dp),
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (showControls) {
-                AnimatedVisibility(
-                    visible = showExpandedChrome,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    // iOS `ComposerControls` (CredentialPickerSheet.swift:135-246): Runtime and Model first,
-                    // followed by Credentials, Computers and Permission Mode when not under a Bot.
-                    Row(
-                        Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp)
-                            .testTag("composer-controls-row"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (onChooseAgent != null || agentLabel != null) {
-                            AgentChip(
-                                selection = agent,
-                                enabled = agentEnabled,
-                                onClick = onChooseAgent ?: { showAgentUsage = true },
-                                labelOverride = agentLabel,
-                                provider = agentProvider,
-                                contentDescriptionOverride = agentDescription,
-                            )
-                        }
-                        if (modelSettings != null && modelSettings.config?.status != "unsupported") {
-                            val fast = modelSettings.config?.isFast == true
-                            ComposerChip(
-                                title = modelSettings.config?.modelTitle ?: stringResource(R.string.composer_model),
-                                onClick = { showModel = true },
-                                modifier = Modifier.testTag("composer-chip-model"),
-                                leadingIcon = if (!modelSettings.isPreview) ({
-                                    Icon(
-                                        painterResource(if (fast) R.drawable.composer_lucide_zap else R.drawable.bot_runtime_cpu),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }) else null,
-                            )
-                        }
-                        if (!followsBot) {
-                            val credentialCount = resolvedSelection.count(devices = false)
-                            val computerCount = resolvedSelection.count(devices = true)
-                            ComposerChip(
-                                title = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
-                                    else if (credentialCount == 0) stringResource(R.string.composer_credentials)
-                                    else stringResource(R.string.composer_credentials_count, credentialCount),
-                                onClick = { showIam = true },
-                                isActive = credentialCount > 0,
-                                modifier = Modifier.testTag("composer-chip-credentials"),
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.composer_lucide_key_round),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                },
-                            )
-                            ComposerChip(
-                                title = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
-                                    else if (computerCount == 0) stringResource(R.string.composer_computers)
-                                    else stringResource(R.string.composer_computers_count, computerCount),
-                                onClick = { showComputers = true },
-                                isActive = computerCount > 0,
-                                modifier = Modifier.testTag("composer-chip-computers"),
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.bot_access_laptop),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                },
-                            )
-                            ComposerChip(
-                                title = resolvedMode.title,
-                                onClick = { showMode = true },
-                                isActive = resolvedMode == PermissionMode.Bypass,
-                                modifier = Modifier.testTag("composer-chip-mode"),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // As on iOS (ChatComposerBar.swift:107-110, 341-375): below controls, matching computers then Bots and Tasks.
-            val showMentions = !taskComposer || !voice.active
-            val mentionComputers = if (showMentions && activeMention != null && devices != null && mentions != null && devices.teamId == mentions.teamId)
+            // As on iOS (ChatComposerBar.swift:341-375): the matching computers, then Bots and Tasks, one
+            // line each; no heading, close button or status line, and nothing until there is a match.
+            val mentionComputers = if (activeMention != null && devices != null && mentions != null && devices.teamId == mentions.teamId)
                 DeviceMention.results(deviceRows, activeMention, resolvedSelection).take(3) else emptyList()
-            if (showMentions && activeMention != null && mentions != null && (mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
+            if (activeMention != null && mentions != null && (mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-mentions")) {
                     mentionComputers.forEach { device ->
                         // Two computers with one name keep the short id that tells them apart; an offline one stays
@@ -826,10 +705,7 @@ fun ChatComposer(
                                 if (devices!!.pick(device)) updateText(SessionMention.insert(text, "@" + device.label))
                                 else devicePickFailed = true
                             }
-                        }) {
-                            val icon = if (taskComposer) painterResource(R.drawable.bot_access_laptop) else rememberVectorPainter(Icons.Outlined.Computer)
-                            Icon(icon, null, Modifier.size(13.dp), tint = if (taskComposer) muted else colors.onSurfaceVariant)
-                        }
+                        }) { Icon(Icons.Outlined.Computer, null, Modifier.size(13.dp), tint = colors.onSurfaceVariant) }
                     }
                     mentionRows.forEach { row ->
                         MentionRow(row.displayTitle, onClick = {
@@ -849,19 +725,65 @@ fun ChatComposer(
             if (picking) Text(stringResource(R.string.composer_reading_files), modifier = Modifier.padding(horizontal = 12.dp))
             (pickerError ?: storageError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp)) }
 
+            if (showControls) {
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    // IAM and permission mode remain in the expandable control row.
+                    Row(
+                        Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (onChooseAgent != null || agentLabel != null) AgentChip(agent, enabled = agentEnabled,
+                            onClick = onChooseAgent ?: { showAgentUsage = true }, labelOverride = agentLabel)
+                        if (modelSettings != null) FilterChip(
+                            selected = modelSettings.pending.isNotEmpty(),
+                            onClick = { showModel = true },
+                            label = { Text(modelSettings.config?.modelTitle ?: stringResource(R.string.composer_model)) },
+                        )
+                        if (!followsBot) {
+                            FilterChip(
+                                selected = !resolvedSelection.isEmpty || resolvedSelection.allCredentials,
+                                onClick = { showIam = true },
+                                // All reads as such, as on iOS (#6101).
+                                label = { Text(if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
+                                    else if (resolvedSelection.isEmpty) stringResource(R.string.composer_credentials) else stringResource(R.string.composer_credentials_count, resolvedSelection.count)) },
+                                leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            )
+                            FilterChip(
+                                selected = resolvedSelection.ids["deviceIds"].orEmpty().isNotEmpty() || resolvedSelection.allDevices,
+                                onClick = { showComputers = true },
+                                label = { Text(if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
+                                    else resolvedSelection.ids["deviceIds"].orEmpty().size.takeIf { it > 0 }?.let { stringResource(R.string.composer_computers_count, it) } ?: stringResource(R.string.composer_computers)) },
+                                leadingIcon = { Icon(Icons.Outlined.Computer, null, Modifier.size(16.dp)) },
+                            )
+                            FilterChip(
+                                selected = resolvedMode == PermissionMode.Bypass,
+                                onClick = { showMode = true },
+                                label = { Text(resolvedMode.title) },
+                                leadingIcon = { Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            )
+                        }
+                    }
+                }
+            }
+
             // One text field, always in the same place: moving it between
             // expanded/collapsed branches recreates it and drops focus.
             Row(
                 Modifier.padding(
-                    start = if (taskComposer && voice.active) 6.dp else if (expanded) 16.dp else 18.dp,
-                    end = if (taskComposer && voice.active) 6.dp else if (expanded) 16.dp else 6.dp,
-                    top = if (showExpandedChrome) 0.dp else 4.dp,
-                    bottom = if (showExpandedChrome) 0.dp else 4.dp,
+                    start = if (expanded) 16.dp else 18.dp,
+                    end = if (expanded) 16.dp else 6.dp,
+                    top = if (expanded) 0.dp else 4.dp,
+                    bottom = if (expanded) 0.dp else 4.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 8.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (voice.active) VoiceRecordingBar(voice, taskComposer = taskComposer, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(
+                if (voice.active) VoiceRecordingBar(voice, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(
                     state = fieldState,
                     inputTransformation = InputTransformation {
                         if (!effectiveDraftingEnabled || savingSend) revertAllChanges()
@@ -918,22 +840,22 @@ fun ChatComposer(
                                     style = IosText.body,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = muted,
+                                    color = colors.onSurfaceVariant,
                                 )
                             }
                             inner()
                         }
                     },
                 )
-                if (!expanded && !voice.active) {
-                    VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
-                    TrailingButton(taskComposer = taskComposer, isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
+                if (!expanded) {
+                    VoiceMic(enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
+                    TrailingButton(isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
                         onStop = onStop, onSend = ::send, action = sendAction)
                 }
             }
 
             AnimatedVisibility(
-                visible = showExpandedChrome && attachments.isNotEmpty(),
+                visible = expanded && attachments.isNotEmpty(),
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
@@ -942,7 +864,7 @@ fun ChatComposer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(attachments, key = { it.id }) { attachment ->
-                        AttachmentTile(attachment, taskComposer) {
+                        AttachmentTile(attachment) {
                             if (!savingSend) scope.launch {
                                 try {
                                     draft?.key?.let { incomingShares.forgetAttachment(it, attachment.id) }
@@ -958,22 +880,18 @@ fun ChatComposer(
                 }
             }
 
-            if (showExpandedChrome) Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
-                    .testTag("composer-bottom-bar"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val attachEnabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active
-                Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AttachButton(if (taskComposer) painterResource(R.drawable.composer_lucide_image) else rememberVectorPainter(Icons.Outlined.Photo), stringResource(R.string.composer_photos), attachEnabled) {
+            if (expanded) Row(
+                    Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val attachEnabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active
+                    AttachButton(Icons.Outlined.Photo, stringResource(R.string.composer_photos), attachEnabled) {
                         pickerTarget = selectionScope; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     }
-                    AttachButton(if (taskComposer) painterResource(R.drawable.bot_paperclip) else rememberVectorPainter(Icons.Outlined.AttachFile), stringResource(R.string.composer_files), attachEnabled) {
+                    AttachButton(Icons.Outlined.AttachFile, stringResource(R.string.composer_files), attachEnabled) {
                         pickerTarget = selectionScope; files.launch("*/*")
                     }
-                    AttachButton(if (taskComposer) painterResource(R.drawable.composer_lucide_clipboard_list) else rememberVectorPainter(Icons.Outlined.ContentPaste), stringResource(R.string.composer_paste), attachEnabled) {
+                    AttachButton(Icons.Outlined.ContentPaste, stringResource(R.string.composer_paste), attachEnabled) {
                         try {
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             val clip = clipboard.primaryClip
@@ -991,24 +909,18 @@ fun ChatComposer(
                             if (uris.isNotEmpty()) loadSelection(uris, false, clip)
                         } catch (_: Exception) { pickerError = resources.getString(R.string.composer_paste_failed) }
                     }
-                }
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
+                    Spacer(Modifier.weight(1f))
+                    VoiceMic(enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     val stoppable = onStop != null && (isStreaming || stopsRuntimeTurn)
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // With a draft, Stop steps left so the corner keeps sending, as on iOS (6pt apart).
-                        if (stoppable && hasPayload) TrailingButton(taskComposer = taskComposer, isStreaming = true, hasPayload = false, onStop = onStop, onSend = {}, secondary = true)
-                        TrailingButton(
-                            taskComposer = taskComposer,
-                            isStreaming = isStreaming || (stoppable && !hasPayload),
-                            hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                            onStop = if (hasPayload) null else onStop,
-                            onSend = ::send,
-                            action = sendAction,
-                        )
-                    }
-                }
+                    // With a draft, Stop steps left so the corner keeps sending, as on iOS.
+                    if (stoppable && hasPayload) TrailingButton(isStreaming = true, hasPayload = false, onStop = onStop, onSend = {}, secondary = true)
+                    TrailingButton(
+                        isStreaming = isStreaming || (stoppable && !hasPayload),
+                        hasPayload = hasPayload && canSubmit && !picking && !voice.active,
+                        onStop = if (hasPayload) null else onStop,
+                        onSend = ::send,
+                        action = sendAction,
+                    )
             }
         }
     }
@@ -1080,62 +992,9 @@ private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = tr
     }
 }
 
-/**
- * A small pill control for the composer's top row, matching iOS `ComposerChip`
- * (`ChatComposerBar.swift:702-727`): `CircleShape`, `10dp x 6dp` padding, `5dp` gap,
- * `12sp` medium label, and trailing `chevron-down` in `LocalMuted`.
- */
+/** iOS `attachButton` (ChatComposerBar.swift:552-557): a 34 circle with a 17 glyph in the body colour. */
 @Composable
-internal fun ComposerChip(
-    title: String,
-    onClick: () -> Unit,
-    isActive: Boolean = false,
-    enabled: Boolean = true,
-    showsChevron: Boolean = true,
-    modifier: Modifier = Modifier,
-    labelModifier: Modifier = Modifier,
-    leadingIcon: (@Composable () -> Unit)? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    val fill = colors.surfaceContainerHigh.copy(alpha = if (isActive) 1f else 0.7f)
-    val contentAlpha = if (enabled) 1f else 0.38f
-    val fg = (if (isActive) colors.onSurface else colors.secondary).copy(alpha = contentAlpha)
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.material3.LocalContentColor provides fg,
-    ) {
-        Row(
-            modifier = modifier
-                .clip(CircleShape)
-                .background(fill, CircleShape)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            leadingIcon?.invoke()
-            Text(
-                text = title,
-                style = IosText.caption.copy(fontWeight = FontWeight.Medium),
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = labelModifier,
-            )
-            if (showsChevron) {
-                Icon(
-                    painterResource(R.drawable.home_toolbar_chevron_down),
-                    contentDescription = null,
-                    modifier = Modifier.size(9.dp),
-                    tint = LocalMuted.current.copy(alpha = contentAlpha),
-                )
-            }
-        }
-    }
-}
-
-/** iOS `attachButton` (ChatComposerBar.swift:552-557): a 34 circle with a 17 Lucide glyph in `Theme.body`. */
-@Composable
-private fun AttachButton(icon: androidx.compose.ui.graphics.painter.Painter, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun AttachButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
         colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
         Icon(icon, label, Modifier.size(17.dp))
@@ -1179,7 +1038,6 @@ private fun Modifier.pullDownToDismiss(enabled: Boolean, keepsDragsOnField: Bool
  */
 @Composable
 private fun TrailingButton(
-    taskComposer: Boolean,
     isStreaming: Boolean,
     hasPayload: Boolean,
     onStop: (() -> Unit)?,
@@ -1188,16 +1046,14 @@ private fun TrailingButton(
     secondary: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val muted = if (taskComposer) LocalMuted.current else colors.onSurfaceVariant
-    val chatCanvas = if (taskComposer) LocalChatCanvas.current else colors.surface
     val stop = isStreaming && onStop != null
     val filled = stop || hasPayload
     val container = when {
-        secondary -> muted.copy(alpha = 0.18f)
+        secondary -> colors.onSurfaceVariant.copy(alpha = 0.18f)
         filled -> colors.onSurface
-        else -> muted.copy(alpha = 0.6f)
+        else -> colors.onSurfaceVariant.copy(alpha = 0.6f)
     }
-    val content = if (secondary) colors.onSurface else chatCanvas
+    val content = if (secondary) colors.onSurface else colors.surface
     FilledIconButton(
         onClick = if (stop) onStop else onSend,
         enabled = stop || hasPayload,
@@ -1226,9 +1082,9 @@ private fun TrailingButton(
 internal const val PhotoLimit = 6
 
 @Composable
-private fun AttachmentTile(attachment: ComposerAttachment, taskComposer: Boolean, onRemove: () -> Unit) {
+private fun AttachmentTile(attachment: ComposerAttachment, onRemove: () -> Unit) {
     Box(Modifier.padding(top = RemoveBadgeHitOverhang, end = RemoveBadgeHitOverhang)) {
-        AttachmentThumbnail(attachment, taskComposer = taskComposer)
+        AttachmentThumbnail(attachment)
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -1246,7 +1102,7 @@ private fun AttachmentTile(attachment: ComposerAttachment, taskComposer: Boolean
                 Modifier.size(RemoveBadgeSize).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.dock_lucide_x), contentDescription = stringResource(R.string.composer_remove), tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(9.dp))
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.composer_remove), tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(10.dp))
             }
         }
     }
@@ -1264,7 +1120,7 @@ private val RemoveBadgeHitOverhang = (RemoveBadgeHitSize - RemoveBadgeSize) / 2 
  * [ring] adds the composer's hairline (ComposerAttachment.swift:135); a sending message's thumbnails have none.
  */
 @Composable
-internal fun AttachmentThumbnail(attachment: ComposerAttachment, size: Dp = 64.dp, ring: Boolean = true, taskComposer: Boolean = false) {
+internal fun AttachmentThumbnail(attachment: ComposerAttachment, size: Dp = 64.dp, ring: Boolean = true) {
     Box(Modifier.size(size).then(if (ring) Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp)) else Modifier)) {
         val retainedImage = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.image }
         // A video shows as its posted tile will, as on iOS: its first frame under a play glyph.
@@ -1291,36 +1147,16 @@ internal fun AttachmentThumbnail(attachment: ComposerAttachment, size: Dp = 64.d
                 }
             }
             is ComposerAttachment.Kind.File, is ComposerAttachment.Kind.RetainedFile -> {
-                if (!taskComposer) {
-                    Column(
-                        Modifier.size(size).clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(Icons.Outlined.InsertDriveFile, contentDescription = null)
-                        Text(attachment.fileExtension, style = MaterialTheme.typography.labelSmall)
-                    }
-                } else Column(
+                Column(
                     Modifier
                         .size(size)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(
-                        painterResource(R.drawable.composer_lucide_file),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.secondary,
-                    )
-                    Text(
-                        attachment.fileExtension.ifBlank { "FILE" },
-                        style = TextStyle(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold),
-                        color = LocalMuted.current,
-                        maxLines = 1,
-                    )
+                    Icon(Icons.Outlined.InsertDriveFile, contentDescription = null)
+                    Text(attachment.fileExtension, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
