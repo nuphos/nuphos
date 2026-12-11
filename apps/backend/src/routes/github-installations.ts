@@ -33,7 +33,6 @@ import { teamByosBindings } from '@/models'
 import { registerGithubRepoDataRoutes } from '@/routes/github-installations/repo-data'
 import { handleGithubError, publicView } from '@/routes/github-installations/shared'
 
-
 export { publicView } from '@/routes/github-installations/shared'
 
 export const githubInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
