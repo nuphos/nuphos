@@ -40,3 +40,17 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/board-folders/$FOLDER_ID"
 ```
 
 Use the folder ID from the list or create response. A board can also be created with a `folderId`. Omit the field to keep its placement on PATCH, or set it to null to move the board to the top level. A duplicate folder name returns HTTP 409 with `folder_name_conflict`. If deletion returns `folder_not_empty`, list the boards and move the remaining boards before retrying.
+
+## Order and pins
+
+The sidebar order and pins are shared by the whole team. Viewers see them; editors and administrators change them. Move one board or folder at a time: `before` is the ID of the board or folder it should come before in the same list, or null for the end.
+
+```bash
+bash "$SCRIPT" "$TEAM_ID" PUT "/$BOARD_ID/position" "{\"before\":\"$OTHER_ID\"}"
+bash "$SCRIPT" "$TEAM_ID" PUT "/$BOARD_ID/position" "{\"folderId\":\"$FOLDER_ID\",\"before\":null}"
+bash "$SCRIPT" "$TEAM_ID" PUT "/board-folders/$FOLDER_ID/position" '{"before":null}'
+bash "$SCRIPT" "$TEAM_ID" PUT "/$BOARD_ID/pin"
+bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID/pin"
+```
+
+Folders and the boards in no folder share the top-level list; each folder has its own list. Lists read by `position` ascending, and entries whose `position` is null follow in the default order: folders first, then by name. Pinned boards have a `pinnedAt` time; list them by it, oldest first. A `folderId` in the position body moves the board into that folder (null for the top level) at that place; moving it with PATCH `folderId` puts it at the end of its new list. On HTTP 409 with `board_order_stale`, list boards and folders again and retry with a current `before`.

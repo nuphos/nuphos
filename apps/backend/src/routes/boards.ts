@@ -6,6 +6,14 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { placeBoard } from '@/lib/agent/board-folder-placement'
+import {
+  createItemSchema,
+  deleteItemSchema,
+  MAX_ITEMS,
+  serializeItem,
+  updateItemSchema,
+} from '@/lib/agent/board-item-schema'
+import { anchorSchema, boardsInScope, moveInOrder } from '@/lib/agent/board-order'
 import { isBot } from '@/lib/agent/db/access'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { AppError } from '@/lib/errors'
@@ -15,7 +23,7 @@ import { requireTeamRole } from '@/middleware/auth'
 import { boards } from '@/models/boards'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
-import type { Board, BoardItem } from '@/models/boards'
+import type { Board } from '@/models/boards'
 import type { Context } from 'hono'
 
 const boardSchema = z
@@ -32,38 +40,10 @@ const boardSchema = z
   })
   .strict()
 const metadataSchema = boardSchema.partial().refine((input) => Object.keys(input).length > 0)
+const positionSchema = z
+  .object({ before: anchorSchema, folderId: anchorSchema.optional() })
+  .strict()
 
-function validJson(value: unknown, depth = 0): boolean {
-  if (depth > 32) return false
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (Array.isArray(value)) return value.every((entry: unknown) => validJson(entry, depth + 1))
-  if (value && typeof value === 'object') {
-    return Object.values(value).every((entry: unknown) => validJson(entry, depth + 1))
-  }
-
-  return true
-}
-
-const dataSchema = z
-  .custom<Record<string, unknown>>(
-    (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
-    'Expected a JSON object',
-  )
-  .refine(
-    (value) => validJson(value),
-    'Item data contains an invalid value or exceeds the nesting limit',
-  )
-  .transform((value) => JSON.stringify(value))
-  .refine((json) => Buffer.byteLength(json) <= 16_384, 'Item data must fit within 16 KiB')
-const itemVersion = z
-  .number()
-  .int()
-  .positive()
-  .max(Number.MAX_SAFE_INTEGER - 1)
-const createItemSchema = z.object({ data: dataSchema }).strict()
-const updateItemSchema = createItemSchema.extend({ version: itemVersion })
-const deleteItemSchema = z.object({ version: itemVersion }).strict()
-const MAX_ITEMS = 200
 const edit = requireTeamRole('ADMINISTRATOR', 'EDITOR')
 
 type BoardContext = Context<{ Variables: TeamAuthVariables }>
@@ -80,21 +60,22 @@ function boardFilter(c: BoardContext) {
   }
 }
 
-function summary(
-  board: Pick<Board, '_id' | 'title' | 'botId' | 'folderId' | 'createdAt' | 'updatedAt'>,
-) {
+type BoardSummaryFields = Pick<
+  Board,
+  '_id' | 'title' | 'botId' | 'folderId' | 'position' | 'pinnedAt' | 'createdAt' | 'updatedAt'
+>
+
+function summary(board: BoardSummaryFields) {
   return {
     id: board._id.toHexString(),
     title: board.title,
     botId: board.botId,
     folderId: board.folderId ?? null,
+    position: board.position ?? null,
+    pinnedAt: board.pinnedAt ?? null,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
   }
-}
-
-function serializeItem({ id, version, dataJson }: BoardItem) {
-  return { id, version, data: JSON.parse(dataJson) as Record<string, unknown> }
 }
 
 function boardNotFound() {
@@ -122,10 +103,12 @@ async function checkBot(c: BoardContext, botId: string | null | undefined) {
 boardsRoutes.get('/', async (c) => {
   const rows = await boards()
     .find({ teamId: c.get('teamId'), deletedAt: { $exists: false } })
-    .project<Pick<Board, '_id' | 'title' | 'botId' | 'folderId' | 'createdAt' | 'updatedAt'>>({
+    .project<BoardSummaryFields>({
       title: 1,
       botId: 1,
       folderId: 1,
+      position: 1,
+      pinnedAt: 1,
       createdAt: 1,
       updatedAt: 1,
     })
@@ -171,7 +154,12 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
   const board = await placeBoard(filter.teamId, input.folderId, (session) =>
     boards().findOneAndUpdate(
       filter,
-      { $set: input, $currentDate: { updatedAt: true } },
+      {
+        $set: input,
+        // A board moved to another folder joins the end of that folder's order.
+        ...('folderId' in input ? { $unset: { position: '' } } : {}),
+        $currentDate: { updatedAt: true },
+      },
       { returnDocument: 'after', session },
     ),
   )
@@ -184,6 +172,7 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
 boardsRoutes.delete('/:boardId', edit, async (c) => {
   const result = await boards().updateOne(boardFilter(c), {
     $set: { title: '', html: '', items: [], botId: null, folderId: null },
+    $unset: { position: '', pinnedAt: '' },
     $currentDate: { deletedAt: true, updatedAt: true },
   })
 
@@ -252,4 +241,45 @@ boardsRoutes.delete('/:boardId/items/:itemId', edit, zv('json', deleteItemSchema
   }
 
   return c.body(null, 204)
+})
+
+boardsRoutes.put('/:boardId/position', edit, zv('json', positionSchema), async (c) => {
+  const { before, folderId } = c.req.valid('json')
+  const filter = boardFilter(c)
+  const current = await boards().findOne(filter, { projection: { folderId: 1 } })
+
+  if (!current) throw boardNotFound()
+  const moving = folderId !== undefined
+  const scope = { teamId: filter.teamId, folderId: moving ? folderId : (current.folderId ?? null) }
+
+  await moveInOrder(scope, filter._id.toHexString(), before, async (position, session) => {
+    // Without a folderId the board must still be where it was read, or its new
+    // position would be measured against a list it has since left.
+    const where = moving ? filter : { ...filter, ...boardsInScope(scope) }
+    const result = await boards().updateOne(
+      where,
+      { $set: { position, ...(moving ? { folderId } : {}) } },
+      { session },
+    )
+
+    return result.matchedCount > 0
+  })
+
+  return c.json(summary(await loadBoard(c)))
+})
+
+boardsRoutes.put('/:boardId/pin', edit, async (c) => {
+  // Pinning twice keeps the first time, so the pinned list keeps its order.
+  await boards().updateOne(
+    { ...boardFilter(c), pinnedAt: { $exists: false } },
+    { $currentDate: { pinnedAt: true } },
+  )
+
+  return c.json(summary(await loadBoard(c)))
+})
+
+boardsRoutes.delete('/:boardId/pin', edit, async (c) => {
+  await boards().updateOne(boardFilter(c), { $unset: { pinnedAt: '' } })
+
+  return c.json(summary(await loadBoard(c)))
 })
