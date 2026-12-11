@@ -124,6 +124,10 @@ test('allows Boards CRUD and the existing team stream for ordinary conversation 
     ['DELETE', '/boards/board/items/item'],
     ['PATCH', '/boards/board'],
     ['DELETE', '/boards/board'],
+    ['PUT', '/boards/board/position'],
+    ['PUT', '/boards/board/pin'],
+    ['DELETE', '/boards/board/pin'],
+    ['PUT', '/board-folders/folder/position'],
     ['GET', '/agent-changes'],
   ] as const) {
     expect(conversationTeamApiRoute(method, path)).toBe('canonical')
@@ -131,4 +135,6 @@ test('allows Boards CRUD and the existing team stream for ordinary conversation 
   }
   expect(conversationTeamApiRoute('POST', '/boards/board/wake')).toBeNull()
   expect(conversationTeamApiRoute('GET', '/boards-export')).toBeNull()
+  expect(conversationTeamApiRoute('PUT', '/boards/board')).toBeNull()
+  expect(conversationTeamApiRoute('PUT', '/boards/board/items/item/pin')).toBeNull()
 })

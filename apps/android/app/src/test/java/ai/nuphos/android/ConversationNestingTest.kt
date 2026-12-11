@@ -166,4 +166,40 @@ class ConversationNestingTest {
         assertEquals(0, ConversationNesting.unreadTaskCount(all, listOf(separateBot), null))
     }
 
+    @Test fun listedTasksHidesBotsAndBotDispatchedThreadsAtAnyDepth() {
+        val botInHistory = row("bot-1").copy(avatar = "05")
+        val botOnlyInBots = row("bot-2").copy(avatar = "08")
+        val botChild = row("bot-child", parent = "bot-1")
+        val botGrandchild = row("bot-grandchild", parent = "bot-child")
+        val separateBotChild = row("sep-bot-child", parent = "bot-2")
+        val separateBotGrandchild = row("sep-bot-grandchild", parent = "sep-bot-child")
+        val task = row("task-1")
+        val taskChild = row("task-child", parent = "task-1")
+        val cycleA = row("cycle-a", parent = "cycle-b")
+        val cycleB = row("cycle-b", parent = "cycle-a")
+
+        val listed = ConversationNesting.listedTasks(
+            conversations = listOf(
+                botInHistory, botChild, botGrandchild,
+                separateBotChild, separateBotGrandchild,
+                task, taskChild, cycleA, cycleB,
+            ),
+            bots = listOf(botOnlyInBots),
+        )
+        assertEquals(listOf("task-1", "task-child", "cycle-a", "cycle-b"), listed.map { it.sessionId })
+    }
+
+    @Test fun statusRanksWaitingAboveRunningPausedBackgroundAndUnread() {
+        val waitingChild = row("child-wait", parent = "root").copy(
+            inputRequests = listOf(InputRequest("q", "approval", "Ship?", null)),
+        )
+        val runningChild = row("child-run", parent = "root")
+        val rows = listOf(row("root"), runningChild, waitingChild)
+        val folded = ConversationNesting.nest(rows, folded = setOf("root")).rows.single()
+        assertEquals(
+            "Needs your input",
+            ConversationNesting.status(folded) { if (it.sessionId == "child-run") "Running" else null },
+        )
+    }
+
 }

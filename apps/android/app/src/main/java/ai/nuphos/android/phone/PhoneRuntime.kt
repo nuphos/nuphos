@@ -18,11 +18,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Running a local runtime on this phone (#6328) stays off until the runtime executables (#6349) and the
- * Play declaration for the foreground service are in place. While off, nothing here runs.
+ * Running a local runtime on this phone (#6328) is on only in debug builds made with
+ * -PnuphosRuntimeExecutables=true, which also package the runtime (#6349). Release builds are always off,
+ * at compile time, so nothing here runs in them.
  */
 object PhoneRuntimeFeature {
-    const val ENABLED = false
+    const val ENABLED = ai.nuphos.android.BuildConfig.PHONE_RUNTIME
 }
 
 class PreferencesPhoneRuntimeStore(context: Context) : PhoneRuntimeStore {

@@ -627,7 +627,7 @@ fun HomeScreen(
                     when (dest) {
                         HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible)
                         HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
-                            AgentPage(nav = nav, showComposer = showComposer, selectedSessionId = selectedSessionId, newChatComposer = newChatComposer)
+                            AgentPage(nav = nav, selectedSessionId = selectedSessionId)
                         }
                         HomePage.Inbox -> {
                             val consent = AiAccess.revision

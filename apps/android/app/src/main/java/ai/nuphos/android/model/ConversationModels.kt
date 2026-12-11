@@ -113,7 +113,10 @@ data class AgentConversation(
     /** The Bot of this 1:1 chat is in a turn that answers it: the chat's dots, which its row shows in place of [previewLine]. */
     fun botTyping(typingIn: (botId: String, chatId: String) -> Boolean): Boolean = botId?.let { typingIn(it, sessionId) } == true
 
-    val lastPost: LastPost? get() = lastMessage?.get("text")?.stringValue?.let { LastPost(it, lastMessage["from"]?.stringValue) }
+    val lastPost: LastPost?
+        get() = lastMessage?.get("text")?.stringValue?.let {
+            LastPost(it, lastMessage["from"]?.stringValue, lastMessage["mine"]?.boolValue)
+        }
 
     /**
      * The list's preview line; a post with only files says so. Only a chat with more than one other
@@ -124,7 +127,7 @@ data class AgentConversation(
         if (post.from != null && (faces?.size ?: 0) > 1) "${post.from}: $text" else text
     }
 
-    data class LastPost(val text: String, val from: String?)
+    data class LastPost(val text: String, val from: String?, val mine: Boolean? = null)
 
     @Serializable
     data class Owner(

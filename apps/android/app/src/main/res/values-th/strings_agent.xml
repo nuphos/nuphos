@@ -40,6 +40,8 @@
     <plurals name="agent_hide_sub_agents">
         <item quantity="other">ซ่อนงานย่อย %1$d งาน</item>
     </plurals>
+    <string name="agent_needs_your_input">ต้องการคำตอบจากคุณ</string>
+    <string name="agent_background_task_running">มีงานทำงานอยู่เบื้องหลัง</string>
     <string name="agent_unread_reply">การตอบกลับที่ยังไม่ได้อ่าน</string>
     <string name="agent_archived">เก็บถาวรแล้ว</string>
     <string name="agent_no_project">ไม่มีโปรเจกต์</string>

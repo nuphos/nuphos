@@ -116,7 +116,7 @@ internal fun ConversationRowActions(
             if (it == Reveal.Closed && latestActive && !latestDragging) interactions.dismiss()
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+    BoxWithConstraints(Modifier.fillMaxWidth()
         .onGloballyPositioned { if (active || menuOpen) interactions.bounds = it.boundsInRoot() }) {
         // Every action remains reachable on narrow or deeply nested rows.
         val shown = actions

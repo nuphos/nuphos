@@ -28,7 +28,7 @@ export const diskScenarios: Scenario[] = [
         await page.getByRole('button', { name: /^Runtime:/ }).click()
         await pickInRow(page, LAPTOP, /Claude Code/)
         await page
-          .getByText(`moved this task from E2E fixture agent to`)
+          .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .waitFor()
         const banner = page.getByRole('status').filter({
@@ -41,7 +41,7 @@ export const diskScenarios: Scenario[] = [
         // message clear of it. A short, narrow window makes the transcript scroll and the reason
         // wrap, so the banner has something to cover.
         const last = page
-          .getByText(`moved this task from E2E fixture agent to`)
+          .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .last()
         const size = page.viewportSize()
@@ -110,7 +110,7 @@ export const diskScenarios: Scenario[] = [
         await page.getByRole('button', { name: /^Runtime:/ }).click()
         await pickInRow(page, BOX, /Claude Code/)
         await page
-          .getByText(`moved this task from E2E fixture agent to`)
+          .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .waitFor()
         const banner = page.getByRole('status').filter({

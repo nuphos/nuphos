@@ -301,6 +301,13 @@ class AgentStore(
     val botsList: List<AgentConversation> get() = botsList(channels, bots)
 
     /**
+     * What the Tasks list shows, matching iOS `AgentStore.listedConversations` (#6551):
+     * excludes Bots and any thread dispatched by a Bot at any ancestor depth.
+     */
+    val listedConversations: List<AgentConversation>
+        get() = ConversationNesting.listedTasks(conversations, bots)
+
+    /**
      * Unread Tasks for the bottom-bar Tasks badge, matching iOS `AgentStore.unreadTaskCount`:
      * excludes Bots, Bot-dispatched threads, open Inbox questions, archived rows, and the
      * conversation currently open on screen.

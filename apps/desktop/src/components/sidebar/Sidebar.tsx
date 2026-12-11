@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { memo, useState } from 'react'
 
-import { useSuspendTitlebarDrag } from '../../hooks/useSuspendTitlebarDrag'
 import { RenameConversationDialog } from '../agent/panel/ConversationTitleEditor'
 import { openBotChannel } from '../channels/botChannel'
 import { SIDEBAR_PANEL_PADDING_CLASS } from '../SidebarNavItem'
@@ -166,8 +165,6 @@ export const Sidebar = memo(function Sidebar({
   }
   const showSidebar = !collapsed || peek
 
-  useSuspendTitlebarDrag(collapsed && peek)
-
   return (
     <>
       <div
@@ -175,103 +172,106 @@ export const Sidebar = memo(function Sidebar({
         className={clsx('flex-shrink-0', !dragging && 't-resize')}
         style={{ width: collapsed ? 0 : width }}
       />
-      {collapsed && (
-        <div
-          className="absolute left-0 top-0 bottom-0 z-30 w-2.5"
-          onMouseEnter={() => setPeek(true)}
-        />
-      )}
-      <aside
-        style={{
-          width,
-          transform: showSidebar ? 'translateX(0)' : 'translateX(-100%)',
-        }}
-        onMouseEnter={collapsed ? () => setPeek(true) : undefined}
-        // Only leaving past the trailing edge dismisses the peek.
-        onMouseLeave={collapsed ? (event) => setPeek(event.clientX < width) : undefined}
-        data-focus-region={showSidebar ? 'sidebar' : undefined}
-        className={clsx(
-          'sidebar-surface absolute left-0 top-0 bottom-0 z-40 flex flex-col',
-          'transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
-          showSidebar ? 'pointer-events-auto' : 'pointer-events-none',
-          // Lift the panel off the content while it floats; docked it sits flush.
-          collapsed && peek && 'is-floating shadow-2xl rounded-r-xl',
-        )}
-      >
-        {!collapsed && (
+      {/* One leave for the edge strip and the card, so passing between them keeps the peek. */}
+      <div className="contents" onMouseLeave={collapsed ? () => setPeek(false) : undefined}>
+        {/* Below the titlebar, so heading for the traffic lights or the expand toggle doesn't peek. */}
+        {collapsed && (
           <div
-            onMouseDown={() => setDragging(true)}
-            className={clsx(
-              'absolute right-0 top-[55px] bottom-3 w-0.5 cursor-col-resize z-10',
-              dragging ? 'bg-action-primary/30' : 'hover:bg-state-hover',
-            )}
+            className="absolute left-0 top-[55px] bottom-0 z-30 w-2.5"
+            onMouseEnter={() => setPeek(true)}
           />
         )}
-        <SidebarHeaderBar
-          stats={{ teamId: scope.teamId, active, agentSessionId, onSelect }}
-          collapsed={collapsed}
-          onToggleCollapse={onToggleCollapse}
-          canGoBack={canGoBack}
-          canGoForward={canGoForward}
-          onBack={onBack}
-          onForward={onForward}
-          history={history}
-          chatOf={(id) => agentSessions.find((chat) => chat.sessionId === id)}
-          onSearch={onSearch}
-        />
-        <SidebarTeamSwitcher
-          teamSegment={teamSegment}
-          loading={false}
-          onOpenComputers={onOpenComputers}
-          onOpenSettings={onOpenSettings}
-          onOpenMyPreferences={onOpenMyPreferences}
-          onCreateTeam={onCreateTeam}
-        />
-        {teamView ? (
-          <SidebarTeamPages
-            page={sidebarPage}
-            onPage={changeSidebarPage}
-            sections={sidebarSections}
-            listProps={listProps}
-            onScroll={chrome.handleNavScroll}
-          />
-        ) : (
-          <nav
-            onScroll={chrome.handleNavScroll}
-            className={clsx(
-              SIDEBAR_PANEL_PADDING_CLASS,
-              'flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin scrollbar-overlay',
-            )}
-          >
-            <SidebarNavStack viewKey={view.key} level={view.level}>
-              {dynamicNavigation && !settingsBack && onSidebarBack && (
-                <SidebarBackControl hierarchy={hierarchy} onBack={() => onSidebarBack()} />
-              )}
-              <SidebarSectionList {...listProps} sections={sidebarSections} />
-            </SidebarNavStack>
-          </nav>
-        )}
-        {dynamicNavigation &&
-          identitySegment &&
-          (scope.kind === 'aws-account' || scope.kind === 'gcp-project') && (
-            <div className="px-3.5 pt-2.5 pb-3.5 titlebar-no-drag">
-              <SidebarIdentitySelector scope={scope} segment={identitySegment} />
-            </div>
-          )}
-        <SidebarFooter
-          connectorsOpen={connectorsOpen}
-          onSelect={onSelect}
-          {...{
-            user,
-            onOpenUserSettings,
-            onLogout,
-            pendingInvitations,
-            onAcceptInvitation,
-            onRejectInvitation,
-            onOpenShortcutsHelp,
+        <aside
+          style={{
+            width,
+            // Clear of the card's inset and shadow, so none of it shows at the window's edge.
+            transform: showSidebar ? 'translateX(0)' : 'translateX(calc(-100% - 3rem))',
           }}
-        />
-      </aside>
+          data-focus-region={showSidebar ? 'sidebar' : undefined}
+          className={clsx(
+            'sidebar-surface absolute z-40 flex flex-col',
+            'transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+            showSidebar ? 'pointer-events-auto' : 'pointer-events-none',
+            // Collapsed, it peeks as a card under the titlebar, which keeps its own controls.
+            collapsed ? 'is-floating left-2 top-[55px] bottom-2' : 'left-0 top-0 bottom-0',
+          )}
+        >
+          {!collapsed && (
+            <>
+              <div
+                onMouseDown={() => setDragging(true)}
+                className={clsx(
+                  'absolute right-0 top-[55px] bottom-3 w-0.5 cursor-col-resize z-10',
+                  dragging ? 'bg-action-primary/30' : 'hover:bg-state-hover',
+                )}
+              />
+              <SidebarHeaderBar
+                stats={{ teamId: scope.teamId, active, agentSessionId, onSelect }}
+                onToggleCollapse={onToggleCollapse}
+                canGoBack={canGoBack}
+                canGoForward={canGoForward}
+                onBack={onBack}
+                onForward={onForward}
+                history={history}
+                chatOf={(id) => agentSessions.find((chat) => chat.sessionId === id)}
+                onSearch={onSearch}
+              />
+            </>
+          )}
+          <SidebarTeamSwitcher
+            teamSegment={teamSegment}
+            loading={false}
+            onOpenComputers={onOpenComputers}
+            onOpenSettings={onOpenSettings}
+            onOpenMyPreferences={onOpenMyPreferences}
+            onCreateTeam={onCreateTeam}
+          />
+          {teamView ? (
+            <SidebarTeamPages
+              page={sidebarPage}
+              onPage={changeSidebarPage}
+              sections={sidebarSections}
+              listProps={listProps}
+              onScroll={chrome.handleNavScroll}
+            />
+          ) : (
+            <nav
+              onScroll={chrome.handleNavScroll}
+              className={clsx(
+                SIDEBAR_PANEL_PADDING_CLASS,
+                'flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin scrollbar-overlay',
+              )}
+            >
+              <SidebarNavStack viewKey={view.key} level={view.level}>
+                {dynamicNavigation && !settingsBack && onSidebarBack && (
+                  <SidebarBackControl hierarchy={hierarchy} onBack={() => onSidebarBack()} />
+                )}
+                <SidebarSectionList {...listProps} sections={sidebarSections} />
+              </SidebarNavStack>
+            </nav>
+          )}
+          {dynamicNavigation &&
+            identitySegment &&
+            (scope.kind === 'aws-account' || scope.kind === 'gcp-project') && (
+              <div className="px-3.5 pt-2.5 pb-3.5 titlebar-no-drag">
+                <SidebarIdentitySelector scope={scope} segment={identitySegment} />
+              </div>
+            )}
+          <SidebarFooter
+            connectorsOpen={connectorsOpen}
+            onSelect={onSelect}
+            {...{
+              user,
+              onOpenUserSettings,
+              onLogout,
+              pendingInvitations,
+              onAcceptInvitation,
+              onRejectInvitation,
+              onOpenShortcutsHelp,
+            }}
+          />
+        </aside>
+      </div>
       {renameTarget && (
         <RenameConversationDialog
           key={renameTarget.sessionId}

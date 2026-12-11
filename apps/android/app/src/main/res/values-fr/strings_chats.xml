@@ -24,6 +24,7 @@
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Nouveau Bot</string>
+    <string name="chats_loading">Chargement des chats…</string>
     <string name="chats_empty_title">Aucun Bot pour l’instant</string>
     <string name="chats_empty_body">Un Bot est un coéquipier avec qui vous discutez et à qui vous confiez du travail. Touchez + pour créer le premier.</string>
     <string name="chats_more_actions">Plus d’actions</string>
