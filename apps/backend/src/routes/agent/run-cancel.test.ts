@@ -4,6 +4,7 @@ import * as runStore from '@/lib/agent/run-store'
 import * as decisions from '@/lib/claude-code-preview/decision-waiter'
 import { OpenAbConnectError } from '@/lib/claude-code-preview/openab-acp-connect'
 import * as runtime from '@/lib/claude-code-preview/session-execution-state'
+import { AppError } from '@/lib/errors'
 import * as recall from '@/lib/meetings/recall'
 
 import { signalAgentRunCancellation, stopConversationTurn } from './run-cancel'
@@ -104,6 +105,32 @@ describe('stopConversationTurn', () => {
       // Any other failure is still a failure.
       cancel.mockRejectedValue(new Error('Conversation runtime changed'))
       await expect(stopConversationTurn(task)).rejects.toThrow('Conversation runtime changed')
+    } finally {
+      for (const spy of [...spies, abandoned]) spy.mockRestore()
+    }
+  })
+
+  test('a computer that is offline is a runtime that does not answer', async () => {
+    const cancel = spyOn(runtime, 'cancelConversationRuntime').mockRejectedValue(
+      new AppError(409, 'runtime_offline', 'The computer running this agent is offline.'),
+    )
+    const spies = [
+      cancel,
+      spyOn(runStore, 'getActiveAgentRunForSession').mockResolvedValue(null as never),
+    ]
+    const abandoned = spyOn(decisions, 'abandonPendingPreviewWaits').mockResolvedValue(0)
+    const task = { userId: 'user-1', sessionId: 'session-1' } as AgentConversation
+
+    try {
+      expect(await stopConversationTurn(task)).toBe('runtime_unreachable')
+      expect(abandoned).toHaveBeenCalledWith({
+        userId: 'user-1',
+        sessionId: 'session-1',
+        reason: 'turn_cancelled',
+      })
+      // Another refusal of the same kind is still a failure.
+      cancel.mockRejectedValue(new AppError(409, 'runtime_unavailable', 'No running agent'))
+      await expect(stopConversationTurn(task)).rejects.toThrow('No running agent')
     } finally {
       for (const spy of [...spies, abandoned]) spy.mockRestore()
     }

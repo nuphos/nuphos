@@ -7,7 +7,12 @@ import { closeDb, connectDb, mongo } from '@/lib/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 
-import { cleanUpArchived, retryArchivedTaskTriggers, stopArchivedTurns } from './archive-cleanup'
+import {
+  ARCHIVE_STOP_CONCURRENCY,
+  cleanUpArchived,
+  retryArchivedTaskTriggers,
+  stopArchivedTurns,
+} from './archive-cleanup'
 import { setConversationArchived } from './db/archive'
 import { agentConversations } from './db/shared'
 import { agentTriggers } from './trigger-db'
@@ -16,10 +21,15 @@ import { createTrigger } from './trigger-service/create'
 
 useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR' }) })
 const stopped: string[] = []
+let inFlight = 0
+let mostInFlight = 0
 
 useRunCancel({
   stopConversationTurn: async ({ sessionId }) => {
     stopped.push(sessionId)
+    mostInFlight = Math.max(mostInFlight, ++inFlight)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    inFlight--
 
     return 'requested'
   },
@@ -284,6 +294,64 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving cleans Task Triggers i
     await stopArchivedTurns([parent])
     expect(stopped).toHaveLength(2)
     expect(stopped).toEqual(expect.arrayContaining([parent, child]))
+  })
+
+  test('does not stop again a thread an earlier archive already stopped', async () => {
+    const parent = randomUUID()
+    const earlier = randomUUID()
+    const earlierChild = randomUUID()
+    const fresh = randomUUID()
+    const tree = {
+      [parent]: undefined,
+      [earlier]: parent,
+      [earlierChild]: earlier,
+      [fresh]: parent,
+    }
+
+    for (const [sessionId, parentSessionId] of Object.entries(tree))
+      await agentConversations().insertOne({
+        sessionId,
+        ...(parentSessionId && { parentSessionId }),
+        userId: owner,
+        teamId: team,
+        title: 'Fictional',
+        firstMessage: '',
+        messageCount: 0,
+        createdAt: now,
+        lastActiveAt: now,
+      })
+    await setConversationArchived(earlier, true, { source: 'user' })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await setConversationArchived(parent, true, { source: 'user' })
+    stopped.length = 0
+    await stopArchivedTurns([parent])
+    expect(stopped).toHaveLength(2)
+    expect(stopped).toEqual(expect.arrayContaining([parent, fresh]))
+  })
+
+  test('stops many archived threads a few at a time', async () => {
+    const parent = randomUUID()
+    const children = Array.from({ length: ARCHIVE_STOP_CONCURRENCY * 3 }, () => randomUUID())
+
+    for (const sessionId of [parent, ...children])
+      await agentConversations().insertOne({
+        sessionId,
+        ...(sessionId !== parent && { parentSessionId: parent }),
+        userId: owner,
+        teamId: team,
+        title: 'Fictional',
+        firstMessage: '',
+        messageCount: 0,
+        createdAt: now,
+        lastActiveAt: now,
+      })
+    await setConversationArchived(parent, true, { source: 'user' })
+    stopped.length = 0
+    mostInFlight = 0
+    await stopArchivedTurns([parent])
+    expect(stopped).toHaveLength(children.length + 1)
+    expect(mostInFlight).toBeGreaterThan(1)
+    expect(mostInFlight).toBeLessThanOrEqual(ARCHIVE_STOP_CONCURRENCY)
   })
 
   test('leaves a turn running when the Task is not archived, as when a participant only hid it', async () => {
