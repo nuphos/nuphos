@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invitations_title">Invitations d\'équipe</string>
+    <string name="invitations_banner_one">%1$s vous a invité</string>
+    <plurals name="invitations_count">
+        <item quantity="one">%1$d invitation d\'équipe</item>
+        <item quantity="many">%1$d invitations d\'équipe</item>
+        <item quantity="other">%1$d invitations d\'équipe</item>
+    </plurals>
+    <string name="invitations_review">Consulter</string>
+    <string name="invitations_retry">Réessayer</string>
+    <string name="invitations_empty_hint">Les nouvelles invitations apparaîtront ici.</string>
+    <string name="invitations_accept">Accepter</string>
+    <string name="invitations_reject">Refuser</string>
+    <string name="invitations_none">Aucune invitation en attente.</string>
+    <string name="invitations_gone">Cette invitation a déjà reçu une réponse ou a été retirée.</string>
+    <string name="invitations_team_gone">Cette équipe n\'existe plus.</string>
+    <string name="invitations_forbidden">Vous ne pouvez pas répondre à cette invitation.</string>
+    <string name="invitations_failed">Impossible de répondre à l\'invitation. Réessayez.</string>
+</resources>
