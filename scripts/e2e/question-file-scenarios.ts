@@ -66,8 +66,9 @@ export const questionFileScenarios: Scenario[] = [
     name: 'a question shows the files attached to it, in its chat card and in the Inbox',
     run: async (page, stack) => {
       const group = await pushed(stack, 'header.png', readFileSync(IMAGE))
+      // An attached image is a thumbnail named by its file, as in a reply.
       const preview = page
-        .getByRole('button', { name: /^Preview header/ })
+        .getByRole('button', { name: 'header.png', exact: true })
         .filter({ visible: true })
 
       await newTask(page)
