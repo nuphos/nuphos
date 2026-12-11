@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
+import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
@@ -39,9 +40,12 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
 `,
         { mode: 0o755, flag: 'wx' },
       )
-      try {
-        const { deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh())
+      let deviceId: string | undefined
 
+      try {
+        deviceId = (await page.evaluate(() => window.api.localRuntimeRefresh())).deviceId
+        // Installed after the first start, it is listed once linked with its own sign-in (#6501).
+        await page.evaluate(() => window.api.localRuntimeAdopt('codex'))
         await until('this computer’s Codex runtime to be listed', () =>
           page.evaluate(
             async ({ teamId, deviceId }) =>
@@ -54,8 +58,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         )
         // Its custom provider is at the top of the runtime's details.
         await openComputers(page)
-        await page.getByRole('button', { name: 'Open Codex details' }).first().click()
-        const card = page.getByRole('complementary', { name: /Codex/ })
+        const card = await openCodexCard(page, 'Open Codex details', 'Set up')
         const save = async (baseUrl: string) => {
           await card.getByLabel('Base URL').fill(baseUrl)
           await card.getByLabel('API key').fill('sk-e2e-provider')
@@ -90,6 +93,12 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
       } finally {
         provider.close()
+        await page
+          .evaluate(
+            ({ teamId, deviceId }) => window.api.boxRemoveAgent(deviceId, teamId, 'codex'),
+            { teamId: stack.teamId, deviceId: deviceId ?? '' },
+          )
+          .catch(() => {})
         rmSync(codex, { force: true })
         await page.evaluate(() => window.api.localRuntimeRefresh())
       }

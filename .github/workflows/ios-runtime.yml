@@ -1,0 +1,148 @@
+# Builds the in-app iOS runtime (apps/ios/runtime) when it changes: the staticlib for
+# device and simulator, the shell's frameworks and the packaged xcframework, and runs
+# the host tests of the patched codex crates. Nothing in the app links the runtime yet,
+# so this does not run on other iOS changes.
+name: iOS runtime
+
+on:
+  pull_request:
+    paths:
+      - apps/ios/runtime/**
+      - .github/workflows/ios-runtime.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/ios/runtime/**
+      - .github/workflows/ios-runtime.yml
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+# The scripts' default work directory, apps/ios/runtime/.build (ignored by git). The artifact
+# actions reject paths with "..", so it stays inside the workspace.
+env:
+  IOS_RUNTIME_OUT_DIR: apps/ios/runtime/.build
+
+jobs:
+  staticlib:
+    name: Staticlib (${{ matrix.sdk }})
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [iphoneos, iphonesimulator]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's preinstalled rustup, so the cargo cache paths below apply.
+      - name: Rust paths
+        run: printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$HOME/.cargo" "$HOME/.rustup" >> "$GITHUB_ENV"
+      - name: Cargo registry cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ios-runtime-cargo-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/codex/**', 'apps/ios/runtime/Cargo.toml') }}
+          restore-keys: ios-runtime-cargo-
+      - name: Toolchain and patched checkout
+        run: |
+          bash apps/ios/runtime/scripts/setup-toolchain.sh
+          bash apps/ios/runtime/scripts/checkout.sh
+      - name: Build
+        run: |
+          bash apps/ios/runtime/scripts/build-rust.sh ${{ matrix.sdk }}
+      - name: Save the cargo registry cache
+        if: matrix.sdk == 'iphoneos' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ios-runtime-cargo-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/codex/**', 'apps/ios/runtime/Cargo.toml') }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: staticlib-${{ matrix.sdk }}
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/codex/codex-rs/target/*/release/libnuphos_ios_runtime.a
+          retention-days: 7
+
+  package:
+    name: Shell frameworks and xcframework
+    needs: staticlib
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dependencies cache
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/deps
+          key: ios-runtime-deps-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/dash_iOS/**', 'apps/ios/runtime/patches/ios_system/**', 'apps/ios/runtime/patches/curl/**', 'apps/ios/runtime/patches/ios-stdio.h', 'apps/ios/runtime/scripts/common.sh', 'apps/ios/runtime/scripts/build-*.sh', 'apps/ios/runtime/scripts/fetch-ios-system.sh') }}
+      - name: Host tools
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: brew install ncurses
+      - name: Build the dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          s=apps/ios/runtime/scripts
+          for b in build-openssl build-libssh2 build-dash build-jq build-curl build-git fetch-ios-system; do bash "$s/$b.sh"; done
+      - name: Save the dependencies cache
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/deps
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: staticlib-*
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/codex/codex-rs/target
+          merge-multiple: true
+      - name: Package
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash apps/ios/runtime/scripts/package.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ios-runtime
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/out
+          retention-days: 7
+
+  test:
+    name: Host tests
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's preinstalled rustup, so the cargo cache paths below apply.
+      - name: Rust paths
+        run: printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$HOME/.cargo" "$HOME/.rustup" >> "$GITHUB_ENV"
+      - name: Cargo registry cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ios-runtime-cargo-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/codex/**', 'apps/ios/runtime/Cargo.toml') }}
+          restore-keys: ios-runtime-cargo-
+      - name: Test
+        run: |
+          bash apps/ios/runtime/scripts/setup-toolchain.sh
+          bash apps/ios/runtime/scripts/checkout.sh
+          bash apps/ios/runtime/scripts/test-macos.sh

@@ -11,6 +11,7 @@
     <string name="shell_page_gone">移动版 App 已不再提供此页面。</string>
     <string name="shell_back_to_tasks">返回任务</string>
     <string name="shell_inbox_badge">收件箱中有 %1$d 项</string>
+    <string name="shell_tasks_badge">任务中有 %1$d 项未读</string>
     <string name="shell_start_new_task">开始新任务</string>
     <string name="shell_choose_workspace">选择或设置团队以开始使用。</string>
     <string name="shell_link_error_title">无法打开任务</string>

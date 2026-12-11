@@ -22,9 +22,8 @@ import type { ExplicitUserDecision } from './types'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { SelectionKey } from '@/lib/claude-code-preview/credential-lister'
 
-// Connectors the desktop's in-chat Connect card can bind and then select for the
-// conversation, each with the field of the conversation's credential selection
-// its bindings land in. Selecting one there answers the question that asked for it.
+// Connectors the desktop's in-chat Connect card can bind and then select for the conversation,
+// each with the credential selection field its bindings land in; selecting one answers the question.
 export const CONNECTABLE_PROVIDERS = {
   github: 'githubInstallationIds',
   gitlab: 'gitlabBindingIds',
@@ -37,6 +36,7 @@ export const CONNECTABLE_PROVIDERS = {
   figma: 'figmaIntegrationIds',
   supabase: 'supabaseIntegrationIds',
   vercel: 'vercelIntegrationIds',
+  canva: 'canvaIntegrationIds',
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',

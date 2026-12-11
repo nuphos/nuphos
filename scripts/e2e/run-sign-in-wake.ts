@@ -8,9 +8,8 @@ import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { backendLines, backendLog } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, stopAll, until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { startStack } from './stack.ts'
-import { fixtureBundle } from './tunnel-scenarios.ts'
 
 const count = (from: number, event: string) =>
   backendLog(from).filter((line) => line.includes(`"event":"${event}"`)).length

@@ -22,6 +22,7 @@
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">新 Bot</string>
+    <string name="chats_loading">正在載入對話…</string>
     <string name="chats_empty_title">還沒有 Bot</string>
     <string name="chats_empty_body">Bot 是可以聊天、交辦工作的隊友。點按 + 建立你的第一個 Bot。</string>
     <string name="chats_more_actions">更多動作</string>

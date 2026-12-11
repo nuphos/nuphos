@@ -16,6 +16,9 @@ struct AgentPage: View {
     @State private var ownsKeyboard = false
     @State private var showRuntimeSetup = false
     @State private var showWorkspaceSetup = false
+    /// Invitations to join a team that this account has not answered, listed on the Bots tab.
+    @State private var invitations: [TeamInvitation] = []
+    @State private var showInvitations = false
     @State private var renaming: AgentConversation?
     @State private var archivingBot: AgentConversation?
     @State private var showArchived = false
@@ -46,6 +49,11 @@ struct AgentPage: View {
         @Bindable var store = store
 
         content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if page == .chats, !invitations.isEmpty {
+                    TeamInvitationsBanner(count: invitations.count) { showInvitations = true }
+                }
+            }
             .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
             // On the switch, so the empty and error states refresh too.
             .refreshable {
@@ -69,7 +77,8 @@ struct AgentPage: View {
                     openChat = OpenChat(session: store.session(for: row))
                 }
             }
-            .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
+            .sheet(isPresented: $showWorkspaceSetup, onDismiss: reloadInvitations) { WorkspaceSetupSheet() }
+            .sheet(isPresented: $showInvitations, onDismiss: reloadInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
             .sheet(isPresented: $showNewBot) {
                 NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }) { title, avatar in
                     guard let bot = try await store.createBot(title: title, avatar: avatar) else { return }
@@ -116,8 +125,11 @@ struct AgentPage: View {
             .ignoresSafeArea(ownsKeyboard ? [] : .keyboard, edges: .bottom)
             .onPreferenceChange(ComposerOwnsKeyboard.self) { ownsKeyboard = $0 }
             .task(id: store.selectedTeam?.id) { await store.loadCredentialOptions() }
+            .task(id: store.selectedTeam?.id) { await loadInvitations() }
             // A runtime that joined while the app was away shows when it comes back.
-            .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await store.loadRuntimes() } } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await store.loadRuntimes() }; Task { await loadInvitations() } }
+            }
             .onChange(of: store.teamsPhase) { _, phase in if phase == .loaded { openPushTarget() } }
             .onChange(of: PushNotifications.shared.pendingTarget) { _, _ in openPushTarget() }
             .task {
@@ -249,6 +261,15 @@ struct AgentPage: View {
             .background(Theme.canvas)
             .onAppear { titleCollapsed = false }
         }
+    }
+
+    /// Each sheet that answers invitations keeps its own list, so this one is read again behind it.
+    private func reloadInvitations() { Task { await loadInvitations() } }
+
+    /// A read that fails keeps what is listed: a bar that came and went with the network would flicker.
+    private func loadInvitations() async {
+        guard let pending = try? await NuphosAPI.pendingInvitations(token: store.token) else { return }
+        invitations = pending
     }
 
     @ViewBuilder

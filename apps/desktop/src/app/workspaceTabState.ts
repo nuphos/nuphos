@@ -39,6 +39,7 @@ import type {
   FigmaIntegration,
   SupabaseIntegration,
   VercelIntegration,
+  CanvaIntegration,
   PosthogIntegration,
   SlackInstallation,
   SlackLinkedChannelsSummary,
@@ -99,6 +100,7 @@ export type AccountSet = {
   figma: FigmaIntegration[]
   supabase: SupabaseIntegration[]
   vercel: VercelIntegration[]
+  canva: CanvaIntegration[]
   discordConnection?: DiscordConnection | null
   slackInstallation: SlackInstallation | null
   slackLinkedChannels: SlackLinkedChannelsSummary | null

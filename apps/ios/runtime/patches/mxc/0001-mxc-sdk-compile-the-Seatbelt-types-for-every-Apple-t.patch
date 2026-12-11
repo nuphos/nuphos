@@ -1,0 +1,1317 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nuphos iOS runtime <noreply@nuphos.invalid>
+Date: Tue, 8 Dec 2026 14:27:33 +0800
+Subject: [PATCH] mxc-sdk: compile the Seatbelt types for every Apple target
+
+---
+ .../backends/seatbelt/common/default_env.rs   |   2 +-
+ .../src/backends/seatbelt/common/mod.rs       |  12 +-
+ .../seatbelt/common/profile_builder.rs        |   2 +-
+ .../core/learning_mode_core/capture_output.rs |   2 +-
+ src/mxc-sdk/src/core/mxc_common/mod.rs        |   2 +-
+ src/mxc-sdk/src/core/mxc_common/models.rs     |   4 +-
+ .../src/core/mxc_common/module_lifetime.rs    |   6 +-
+ src/mxc-sdk/src/core/mxc_engine/dispatch.rs   |  16 +-
+ src/mxc-sdk/src/core/mxc_engine/mod.rs        |   4 +-
+ src/mxc-sdk/src/core/mxc_engine/platform.rs   |   4 +-
+ src/mxc-sdk/src/core/mxc_engine/probe.rs      |  18 +-
+ src/mxc-sdk/src/core/mxc_engine/run.rs        |   8 +-
+ src/mxc-sdk/src/core/mxc_pty/mod.rs           | 224 +++++++++---------
+ 13 files changed, 152 insertions(+), 152 deletions(-)
+
+diff --git a/src/mxc-sdk/src/backends/seatbelt/common/default_env.rs b/src/mxc-sdk/src/backends/seatbelt/common/default_env.rs
+index 629dd68a..7bd6ada6 100644
+--- a/src/mxc-sdk/src/backends/seatbelt/common/default_env.rs
++++ b/src/mxc-sdk/src/backends/seatbelt/common/default_env.rs
+@@ -4,7 +4,7 @@
+ //! Default `process.env` block for the Seatbelt backend, introduced by schema
+ //! 0.9.
+ //!
+-//! Kept out of `crate::seatbelt_common::seatbelt_runner`, which is `target_os = "macos"`, so
++//! Kept out of `crate::seatbelt_common::seatbelt_runner`, which is `target_vendor = "apple"`, so
+ //! the resolution rules are compiled and tested on every host.
+ 
+ use crate::mxc_common::models::ExecutionRequest;
+diff --git a/src/mxc-sdk/src/backends/seatbelt/common/mod.rs b/src/mxc-sdk/src/backends/seatbelt/common/mod.rs
+index e66d7574..302f7e1b 100644
+--- a/src/mxc-sdk/src/backends/seatbelt/common/mod.rs
++++ b/src/mxc-sdk/src/backends/seatbelt/common/mod.rs
+@@ -14,20 +14,20 @@
+ //! - [`capture_analysis`] parses `captureDenials` log reports; platform-agnostic
+ //!   so it is unit-tested everywhere.
+ //! - `run_marker` finds every process in a run for cleanup (macOS only).
+-//! - `seatbelt_runner` is gated to `target_os = "macos"` since it calls
++//! - `seatbelt_runner` is gated to `target_vendor = "apple"` since it calls
+ //!   `sandbox_init()`.
+ 
+-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
++#[cfg_attr(not(target_vendor = "apple"), allow(dead_code))]
+ pub(crate) mod capture_analysis;
+ pub mod default_env;
+ pub mod profile_builder;
+ pub mod seatbelt_policy;
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ pub(crate) mod denial_capture;
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ pub(crate) mod profile_preparation;
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ mod run_marker;
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ pub mod seatbelt_runner;
+diff --git a/src/mxc-sdk/src/backends/seatbelt/common/profile_builder.rs b/src/mxc-sdk/src/backends/seatbelt/common/profile_builder.rs
+index d25eeeff..fa4d44d6 100644
+--- a/src/mxc-sdk/src/backends/seatbelt/common/profile_builder.rs
++++ b/src/mxc-sdk/src/backends/seatbelt/common/profile_builder.rs
+@@ -1948,7 +1948,7 @@ mod tests {
+         );
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     #[test]
+     fn capture_profiles_compile_in_the_macos_sandbox() {
+         for (mode, gui_access) in [
+diff --git a/src/mxc-sdk/src/core/learning_mode_core/capture_output.rs b/src/mxc-sdk/src/core/learning_mode_core/capture_output.rs
+index 82ab88fc..251fca31 100644
+--- a/src/mxc-sdk/src/core/learning_mode_core/capture_output.rs
++++ b/src/mxc-sdk/src/core/learning_mode_core/capture_output.rs
+@@ -14,7 +14,7 @@ use super::{
+ 
+ /// Writes `denials.json` and its v5 verbose sibling. Fails without leaving
+ /// either file behind if either path already exists or either write fails.
+-#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
++#[cfg_attr(not(any(target_os = "windows", target_vendor = "apple")), allow(dead_code))]
+ pub(crate) fn write_capture_denials_document(
+     analysis: CaptureAnalysis,
+     exit_code: i32,
+diff --git a/src/mxc-sdk/src/core/mxc_common/mod.rs b/src/mxc-sdk/src/core/mxc_common/mod.rs
+index 00f620de..f4b2ec27 100644
+--- a/src/mxc-sdk/src/core/mxc_common/mod.rs
++++ b/src/mxc-sdk/src/core/mxc_common/mod.rs
+@@ -73,7 +73,7 @@ pub mod system_dir;
+ pub mod interruptible_reader;
+ 
+ // Host-path resolution shared by Linux backends and Seatbelt.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ pub(crate) mod filesystem_symlink;
+ 
+ /// Crate-wide lock and guards for tests that mutate process environment.
+diff --git a/src/mxc-sdk/src/core/mxc_common/models.rs b/src/mxc-sdk/src/core/mxc_common/models.rs
+index 2716255d..ede5a521 100644
+--- a/src/mxc-sdk/src/core/mxc_common/models.rs
++++ b/src/mxc-sdk/src/core/mxc_common/models.rs
+@@ -104,11 +104,11 @@ impl From<crate::mxc_common::wire::Containment> for ContainmentBackend {
+                 {
+                     Self::Bubblewrap
+                 }
+-                #[cfg(target_os = "macos")]
++                #[cfg(target_vendor = "apple")]
+                 {
+                     Self::Seatbelt
+                 }
+-                #[cfg(not(any(target_os = "linux", target_os = "macos")))]
++                #[cfg(not(any(target_os = "linux", target_vendor = "apple", target_os = "ios")))]
+                 {
+                     Self::ProcessContainer
+                 }
+diff --git a/src/mxc-sdk/src/core/mxc_common/module_lifetime.rs b/src/mxc-sdk/src/core/mxc_common/module_lifetime.rs
+index 0a175728..f59f2fdf 100644
+--- a/src/mxc-sdk/src/core/mxc_common/module_lifetime.rs
++++ b/src/mxc-sdk/src/core/mxc_common/module_lifetime.rs
+@@ -29,7 +29,7 @@ fn pin_platform_module() -> Result<(), String> {
+     .map_err(|error| format!("could not pin the native module for detached workers: {error}"))
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn pin_platform_module() -> Result<(), String> {
+     use std::ffi::CStr;
+     use std::ptr;
+@@ -52,7 +52,7 @@ fn pin_platform_module() -> Result<(), String> {
+         return Err("could not locate the native module for detached workers".to_string());
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     {
+         extern "C" {
+             fn _dyld_get_image_header(index: u32) -> *const libc::c_void;
+@@ -139,7 +139,7 @@ fn address_in_main_executable(address: *const libc::c_void) -> bool {
+     search.found
+ }
+ 
+-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
++#[cfg(not(any(windows, target_os = "linux", target_vendor = "apple", target_os = "ios")))]
+ fn pin_platform_module() -> Result<(), String> {
+     Err("native module lifetime protection is unavailable on this platform".to_string())
+ }
+diff --git a/src/mxc-sdk/src/core/mxc_engine/dispatch.rs b/src/mxc-sdk/src/core/mxc_engine/dispatch.rs
+index bd2956cb..a92408d8 100644
+--- a/src/mxc-sdk/src/core/mxc_engine/dispatch.rs
++++ b/src/mxc-sdk/src/core/mxc_engine/dispatch.rs
+@@ -30,11 +30,11 @@ use crate::mxc_common::sandbox_process::{PtySize, SandboxProcess, StdioMode};
+ /// backend-specific one (the default/abstract intent resolves to
+ /// ProcessContainer on non-Linux/macOS hosts).
+ fn ensure_host_supported() -> Result<(), MxcError> {
+-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     {
+         Ok(())
+     }
+-    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
++    #[cfg(not(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios")))]
+     {
+         Err(MxcError::unsupported_containment(
+             "the mxc engine has no sandbox backend for this host OS \
+@@ -287,7 +287,7 @@ fn spawn_lxc_with_stdio(
+     ))
+ }
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn spawn_seatbelt(
+     request: &ExecutionRequest,
+     logger: &mut Logger,
+@@ -295,7 +295,7 @@ fn spawn_seatbelt(
+     spawn_seatbelt_with_stdio(request, logger, StdioMode::Pipes)
+ }
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn spawn_seatbelt_with_stdio(
+     request: &ExecutionRequest,
+     logger: &mut Logger,
+@@ -308,7 +308,7 @@ fn spawn_seatbelt_with_stdio(
+         .map_err(map_spawn_error)
+ }
+ 
+-#[cfg(not(target_os = "macos"))]
++#[cfg(not(target_vendor = "apple"))]
+ fn spawn_seatbelt(
+     _request: &ExecutionRequest,
+     _logger: &mut Logger,
+@@ -318,7 +318,7 @@ fn spawn_seatbelt(
+     ))
+ }
+ 
+-#[cfg(not(target_os = "macos"))]
++#[cfg(not(target_vendor = "apple"))]
+ fn spawn_seatbelt_with_stdio(
+     _request: &ExecutionRequest,
+     _logger: &mut Logger,
+@@ -624,7 +624,7 @@ mod tests {
+         assert_eq!(err.code, MxcErrorCode::MalformedRequest);
+     }
+ 
+-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn host_support_ok_on_supported_platforms() {
+         // The three platforms the library supports must all pass the host gate
+@@ -633,7 +633,7 @@ mod tests {
+         assert!(ensure_host_supported().is_ok());
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     #[test]
+     fn streaming_rejects_gui_access() {
+         // A windowed (guiAccess) app needs inherited stdio, so it can't stream
+diff --git a/src/mxc-sdk/src/core/mxc_engine/mod.rs b/src/mxc-sdk/src/core/mxc_engine/mod.rs
+index 6eb41996..34b61957 100644
+--- a/src/mxc-sdk/src/core/mxc_engine/mod.rs
++++ b/src/mxc-sdk/src/core/mxc_engine/mod.rs
+@@ -37,7 +37,7 @@ mod platform;
+ mod probe;
+ #[cfg(target_os = "windows")]
+ mod request_probe;
+-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ mod run;
+ mod state_aware;
+ #[cfg(target_os = "windows")]
+@@ -52,7 +52,7 @@ pub use probe::{available_backends, to_json_pretty, AvailableBackend, BackendCap
+ pub use request_probe::{probe_execution_request, ProbeFacts, ProbeOutput, UiCapabilitySupport};
+ #[cfg(target_os = "windows")]
+ pub use run::resolve_runner_for_audit;
+-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ pub use run::{log_policy_hash, resolve_runner, run, ResolvedRunner};
+ pub use state_aware::{
+     exec_state_aware_attached, exec_state_aware_capture_json, exec_state_aware_json,
+diff --git a/src/mxc-sdk/src/core/mxc_engine/platform.rs b/src/mxc-sdk/src/core/mxc_engine/platform.rs
+index 64a7692a..e7f50c72 100644
+--- a/src/mxc-sdk/src/core/mxc_engine/platform.rs
++++ b/src/mxc-sdk/src/core/mxc_engine/platform.rs
+@@ -176,7 +176,7 @@ where
+ /// Every probe here answers "is the tooling usable", not "may this process use
+ /// it" — see [`PlatformSupport::available_methods`].
+ pub fn platform_support() -> PlatformSupport {
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     {
+         if crate::seatbelt_common::seatbelt_runner::sandbox_init_available() {
+             PlatformSupport {
+@@ -219,7 +219,7 @@ pub fn platform_support() -> PlatformSupport {
+         })
+     }
+ 
+-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
++    #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "windows")))]
+     {
+         PlatformSupport {
+             reason: Some("MXC is not supported on this platform".to_string()),
+diff --git a/src/mxc-sdk/src/core/mxc_engine/probe.rs b/src/mxc-sdk/src/core/mxc_engine/probe.rs
+index 2ef972a6..656e36b5 100644
+--- a/src/mxc-sdk/src/core/mxc_engine/probe.rs
++++ b/src/mxc-sdk/src/core/mxc_engine/probe.rs
+@@ -79,7 +79,7 @@ impl AvailableBackend {
+ ///
+ /// Not cached — read once at startup, not in a hot loop.
+ pub fn available_backends() -> Vec<AvailableBackend> {
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     {
+         macos_backends()
+     }
+@@ -118,7 +118,7 @@ pub fn available_backends() -> Vec<AvailableBackend> {
+             },
+         )
+     }
+-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
++    #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "windows")))]
+     {
+         Vec::new()
+     }
+@@ -132,7 +132,7 @@ pub fn to_json_pretty(backends: &[AvailableBackend]) -> Result<String, serde_jso
+     serde_json::to_string_pretty(backends)
+ }
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn macos_backends() -> Vec<AvailableBackend> {
+     macos_backends_with(
+         crate::seatbelt_common::seatbelt_runner::sandbox_init_available(),
+@@ -142,7 +142,7 @@ fn macos_backends() -> Vec<AvailableBackend> {
+ 
+ /// Split from [`macos_backends`] so the reporting is testable without
+ /// depending on what the test host has installed.
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn macos_backends_with(
+     sandbox_init_available: bool,
+     log_tool_available: bool,
+@@ -410,7 +410,7 @@ mod tests {
+         )
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     fn backends_with_host_checks_passing() -> Vec<AvailableBackend> {
+         macos_backends_with(true, true)
+     }
+@@ -514,7 +514,7 @@ mod tests {
+         assert_eq!(reported_names(&reported), vec!["processcontainer"]);
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     #[test]
+     fn the_macos_host_check_reports_only_seatbelt() {
+         assert_eq!(
+@@ -524,7 +524,7 @@ mod tests {
+         assert!(macos_backends_with(false, true).is_empty());
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     #[test]
+     fn seatbelt_reports_capture_denials_only_with_the_log_tool() {
+         assert_eq!(
+@@ -536,7 +536,7 @@ mod tests {
+ 
+     /// Holds each backend in the real [`available_backends`] to its own
+     /// detector, catching a disconnected or misassigned detector.
+-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     fn assert_probe_matches_detectors(detectors: &[(&str, bool)]) {
+         let backends = available_backends();
+         let reported = reported_names(&backends);
+@@ -594,7 +594,7 @@ mod tests {
+         ]);
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     #[test]
+     fn the_macos_probe_reports_what_its_detector_found() {
+         assert_probe_matches_detectors(&[(
+diff --git a/src/mxc-sdk/src/core/mxc_engine/run.rs b/src/mxc-sdk/src/core/mxc_engine/run.rs
+index 575b1b7b..f62d986b 100644
+--- a/src/mxc-sdk/src/core/mxc_engine/run.rs
++++ b/src/mxc-sdk/src/core/mxc_engine/run.rs
+@@ -23,7 +23,7 @@
+ //! Seatbelt and experimental W365 runner selection.
+ 
+ use crate::mxc_common::logger::Logger;
+-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use crate::mxc_common::models::ContainmentBackend;
+ use crate::mxc_common::models::{ExecutionRequest, ScriptResponse};
+ use crate::mxc_common::mxc_error::MxcError;
+@@ -324,7 +324,7 @@ fn resolve_runner_inner(
+ // closed rather than silently weakening or changing the requested containment.
+ // ---------------------------------------------------------------------------
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn resolve_runner_inner(
+     request: &ExecutionRequest,
+     _logger: &mut Logger,
+@@ -371,7 +371,7 @@ mod linux_tests {
+     }
+ }
+ 
+-#[cfg(all(test, target_os = "macos"))]
++#[cfg(all(test, target_vendor = "apple"))]
+ mod macos_tests {
+     use super::*;
+     use crate::mxc_common::logger::Mode;
+@@ -401,7 +401,7 @@ mod macos_tests {
+ // Any other host: no backend.
+ // ---------------------------------------------------------------------------
+ 
+-#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
++#[cfg(not(any(target_os = "windows", target_os = "linux", target_vendor = "apple", target_os = "ios")))]
+ fn resolve_runner_inner(
+     _request: &ExecutionRequest,
+     _logger: &mut Logger,
+diff --git a/src/mxc-sdk/src/core/mxc_pty/mod.rs b/src/mxc-sdk/src/core/mxc_pty/mod.rs
+index 3e2fe1f7..3bee4fb3 100644
+--- a/src/mxc-sdk/src/core/mxc_pty/mod.rs
++++ b/src/mxc-sdk/src/core/mxc_pty/mod.rs
+@@ -13,26 +13,26 @@
+ use std::process::Command;
+ use std::time::Duration;
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use std::io::{Read, Write};
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use std::os::fd::AsRawFd;
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use std::sync::atomic::{AtomicBool, Ordering};
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use std::sync::{Arc, Mutex};
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use crate::mxc_common::interruptible_reader::{InterruptibleReader, ReadCanceller};
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ use crate::mxc_common::sandbox_process::StreamCloser;
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ pub use nix::sys::signal::Signal;
+ 
+ /// Placeholder `Signal` on non-unix targets so the public type signature
+ /// of [`PtyOptions`] is the same on every host. Constructing one is
+ /// pointless because [`run_with_pty`] is a stub on those targets.
+-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
++#[cfg(not(any(target_os = "linux", target_vendor = "apple", target_os = "ios")))]
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub enum Signal {}
+ 
+@@ -107,24 +107,24 @@ pub struct PtySize {
+ }
+ 
+ /// Caller-owned primary side of a Unix pseudo-terminal.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ pub struct LivePty {
+     primary: std::fs::File,
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     secondary_path: std::path::PathBuf,
+     access: Mutex<PtyAccess>,
+     size: Mutex<PtySize>,
+     eof: PtyEof,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ struct PtyAccess {
+     writer: Option<std::fs::File>,
+     reader_claimed: bool,
+     native_bridge: Option<NativeBridge>,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ struct NativeBridge {
+     input_canceller: ReadCanceller,
+     output_canceller: ReadCanceller,
+@@ -134,7 +134,7 @@ struct NativeBridge {
+     output_thread: std::thread::JoinHandle<()>,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl NativeBridge {
+     fn shutdown(self) {
+         self.input_shutdown.cancel();
+@@ -165,20 +165,20 @@ impl NativeBridge {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ #[derive(Clone)]
+ struct BridgeShutdown {
+     state: Arc<BridgeShutdownState>,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ struct BridgeShutdownState {
+     cancelled: AtomicBool,
+     wake_read: std::os::fd::OwnedFd,
+     wake_write: std::os::fd::OwnedFd,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl BridgeShutdown {
+     fn new() -> std::io::Result<Self> {
+         let (wake_read, wake_write) = create_pipe()?;
+@@ -242,14 +242,14 @@ impl BridgeShutdown {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ #[derive(Clone, Copy)]
+ enum PtyEof {
+     CurrentCanonical,
+     Forwarded(PtyDiscipline),
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ #[derive(Clone, Copy)]
+ struct PtyDiscipline {
+     canonical: bool,
+@@ -268,7 +268,7 @@ struct PtyDiscipline {
+ }
+ 
+ /// Owned native pipes bridged to a pseudo-terminal.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ #[derive(Debug)]
+ pub struct NativePtyStdio {
+     /// Writable terminal input pipe.
+@@ -278,25 +278,25 @@ pub struct NativePtyStdio {
+ }
+ 
+ /// Cancels a blocking pseudo-terminal output read.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ #[derive(Clone)]
+ pub struct PtyReadCanceller(ReadCanceller);
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl std::fmt::Debug for PtyReadCanceller {
+     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         formatter.debug_struct("PtyReadCanceller").finish()
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl StreamCloser for PtyReadCanceller {
+     fn close(&self) {
+         self.0.close();
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl std::fmt::Debug for LivePty {
+     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         formatter
+@@ -314,7 +314,7 @@ impl std::fmt::Debug for LivePty {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl LivePty {
+     /// Attach `command` to a newly allocated pseudo-terminal.
+     ///
+@@ -359,7 +359,7 @@ impl LivePty {
+             ws_ypixel: size.pixel_height,
+         });
+         let (master, slave) = open_pty(winsize.as_ref())?;
+-        #[cfg(target_os = "macos")]
++        #[cfg(target_vendor = "apple")]
+         let secondary_path = nix::unistd::ttyname(&slave).map_err(std::io::Error::from)?;
+         let eof = if forward_eof {
+             PtyEof::Forwarded(terminal_discipline(&slave)?)
+@@ -397,7 +397,7 @@ impl LivePty {
+         let writer = primary.try_clone()?;
+         Ok(Self {
+             primary,
+-            #[cfg(target_os = "macos")]
++            #[cfg(target_vendor = "apple")]
+             secondary_path,
+             access: Mutex::new(PtyAccess {
+                 writer: Some(writer),
+@@ -409,7 +409,7 @@ impl LivePty {
+         })
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     pub(crate) fn secondary_path(&self) -> &std::path::Path {
+         &self.secondary_path
+     }
+@@ -711,7 +711,7 @@ impl LivePty {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl Drop for LivePty {
+     fn drop(&mut self) {
+         let bridge = self
+@@ -726,10 +726,10 @@ impl Drop for LivePty {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ struct PtyReader(InterruptibleReader);
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl Read for PtyReader {
+     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+         match self.0.read(buffer) {
+@@ -739,7 +739,7 @@ impl Read for PtyReader {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ struct PtyWriter {
+     writer: Option<std::fs::File>,
+     eof: PtyEof,
+@@ -749,7 +749,7 @@ struct PtyWriter {
+     literal_next: bool,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl PtyWriter {
+     fn new(writer: std::fs::File, eof: PtyEof) -> Self {
+         let canonical_limit = canonical_line_limit(&writer);
+@@ -910,14 +910,14 @@ impl PtyWriter {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn canonical_line_limit(writer: &std::fs::File) -> usize {
+     #[cfg(target_os = "linux")]
+     {
+         let _ = writer;
+         4095
+     }
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     {
+         // SAFETY: `writer` owns a live terminal descriptor and `fpathconf` only
+         // queries its canonical input limit.
+@@ -929,7 +929,7 @@ fn canonical_line_limit(writer: &std::fs::File) -> usize {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl Write for PtyWriter {
+     fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+         let writer = self
+@@ -970,14 +970,14 @@ impl Write for PtyWriter {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl Drop for PtyWriter {
+     fn drop(&mut self) {
+         let _ = self.send_eof();
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn write_all_until_shutdown(
+     writer: &mut std::fs::File,
+     mut buffer: &[u8],
+@@ -1002,7 +1002,7 @@ fn write_all_until_shutdown(
+     Ok(())
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn write_all_until_deadline(
+     writer: &mut std::fs::File,
+     mut buffer: &[u8],
+@@ -1046,7 +1046,7 @@ fn write_all_until_deadline(
+     Ok(())
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn terminal_eof_byte(file: &std::fs::File) -> Option<u8> {
+     terminal_discipline(file)
+         .ok()
+@@ -1055,7 +1055,7 @@ fn terminal_eof_byte(file: &std::fs::File) -> Option<u8> {
+         .filter(|eof| control_enabled(*eof))
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn terminal_discipline(fd: &impl std::os::fd::AsFd) -> std::io::Result<PtyDiscipline> {
+     use nix::sys::termios::{self, InputFlags, LocalFlags, SpecialCharacterIndices};
+ 
+@@ -1078,17 +1078,17 @@ fn terminal_discipline(fd: &impl std::os::fd::AsFd) -> std::io::Result<PtyDiscip
+     })
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn control_matches(byte: u8, control: u8) -> bool {
+     control_enabled(control) && byte == control
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn control_enabled(control: u8) -> bool {
+     control != libc::_POSIX_VDISABLE
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn open_pty(
+     winsize: Option<&nix::pty::Winsize>,
+ ) -> std::io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+@@ -1106,7 +1106,7 @@ fn open_pty(
+ 
+     #[cfg(target_os = "linux")]
+     let slave_name = nix::pty::ptsname_r(&master).map_err(std::io::Error::from)?;
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     let slave_name = {
+         static PTSNAME_LOCK: Mutex<()> = Mutex::new(());
+         let _guard = PTSNAME_LOCK
+@@ -1133,13 +1133,13 @@ fn open_pty(
+     Ok((master, slave))
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn create_pipe() -> std::io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+     #[cfg(target_os = "linux")]
+     {
+         nix::unistd::pipe2(nix::fcntl::OFlag::O_CLOEXEC).map_err(std::io::Error::from)
+     }
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     {
+         // macOS has no `pipe2`, and `O_CLOEXEC` applies only to `open`, so
+         // close-on-exec must be set in a second call. A `fork`+`exec` racing
+@@ -1157,14 +1157,14 @@ fn create_pipe() -> std::io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn block_sigpipe() -> std::io::Result<()> {
+     let mut signals = nix::sys::signal::SigSet::empty();
+     signals.add(nix::sys::signal::Signal::SIGPIPE);
+     signals.thread_block().map_err(std::io::Error::from)
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn set_nonblocking(fd: std::os::fd::RawFd) -> std::io::Result<()> {
+     // SAFETY: `fd` is a valid open descriptor; these commands only update its flags.
+     let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+@@ -1178,7 +1178,7 @@ fn set_nonblocking(fd: std::os::fd::RawFd) -> std::io::Result<()> {
+     Ok(())
+ }
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(target_vendor = "apple")]
+ fn set_cloexec(fd: std::os::fd::RawFd) -> std::io::Result<()> {
+     // SAFETY: `fd` is a valid open descriptor; these commands only update its flags.
+     let flags = unsafe { libc::fcntl(fd, libc::F_GETFD) };
+@@ -1210,7 +1210,7 @@ fn set_cloexec(fd: std::os::fd::RawFd) -> std::io::Result<()> {
+ /// renders control chars as `^X` on the way through, which corrupts
+ /// any TUI the inner child renders (e.g. terminal palette query
+ /// responses get echoed instead of forwarded as input).
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ pub fn run_with_pty(mut command: Command, options: PtyOptions) -> Result<PtyOutcome, String> {
+     use std::os::unix::io::AsRawFd;
+     use std::sync::mpsc;
+@@ -1381,7 +1381,7 @@ pub fn run_with_pty(mut command: Command, options: PtyOptions) -> Result<PtyOutc
+ ///
+ /// Best-effort: if any of the setup steps fail we just skip resize
+ /// propagation and the inner stays at its initial size.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ fn spawn_sigwinch_forwarder(primary: std::fs::File) -> Option<std::thread::JoinHandle<()>> {
+     use std::os::unix::io::AsRawFd;
+ 
+@@ -1449,14 +1449,14 @@ fn spawn_sigwinch_forwarder(primary: std::fs::File) -> Option<std::thread::JoinH
+ 
+ /// Write end of the SIGWINCH self-pipe. Set once during forwarder
+ /// installation; the handler reads this and write()s 1 byte.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ static SIGWINCH_PIPE_WRITE_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+ 
+ /// Async-signal-safe SIGWINCH handler. The only syscall used is write(2),
+ /// which is on the AS-safe list. Errors are intentionally ignored — if
+ /// the pipe is full (64 bytes pending and reader hasn't drained) we just
+ /// drop the redundant wakeup.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ extern "C" fn sigwinch_handler(_sig: libc::c_int) {
+     let fd = SIGWINCH_PIPE_WRITE_FD.load(std::sync::atomic::Ordering::Acquire);
+     if fd < 0 {
+@@ -1479,13 +1479,13 @@ extern "C" fn sigwinch_handler(_sig: libc::c_int) {
+ /// stdin is not a tty (piped input, redirected from a file, etc.) or
+ /// when termios calls fail — the inner child still works, just without
+ /// the raw-mode passthrough.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ struct RawSecondaryGuard {
+     fd: std::os::unix::io::RawFd,
+     original: nix::sys::termios::Termios,
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl RawSecondaryGuard {
+     fn install(fd: std::os::unix::io::RawFd) -> Option<Self> {
+         use nix::sys::termios::{cfmakeraw, tcgetattr, tcsetattr, SetArg};
+@@ -1506,7 +1506,7 @@ impl RawSecondaryGuard {
+     }
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+ impl Drop for RawSecondaryGuard {
+     fn drop(&mut self) {
+         use nix::sys::termios::{tcsetattr, SetArg};
+@@ -1516,7 +1516,7 @@ impl Drop for RawSecondaryGuard {
+ }
+ 
+ /// Stub for the workspace-wide clippy lane that runs on Windows.
+-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
++#[cfg(not(any(target_os = "linux", target_vendor = "apple", target_os = "ios")))]
+ pub fn run_with_pty(_command: Command, _options: PtyOptions) -> Result<PtyOutcome, String> {
+     Err("crate::mxc_pty::run_with_pty is only supported on Linux and macOS".to_string())
+ }
+@@ -1527,7 +1527,7 @@ mod tests {
+ 
+     // Serialize tests that spawn children and inspect process-wide descriptor
+     // state so concurrent cases cannot make those assertions nondeterministic.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     static RUN_WITH_PTY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+ 
+     /// Reads a PTY-backed stream on a worker thread so the child is never
+@@ -1536,7 +1536,7 @@ mod tests {
+     /// Darwin blocks the final close of the secondary until the primary's
+     /// output queue drains, and `SIGKILL` does not release it. So a drain must
+     /// already be running before anything waits for the child.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     struct PtyDrain {
+         collected: Arc<Mutex<Vec<u8>>>,
+         worker: Option<std::thread::JoinHandle<()>>,
+@@ -1544,7 +1544,7 @@ mod tests {
+         canceller: Option<PtyReadCanceller>,
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     impl PtyDrain {
+         const TIMEOUT: Duration = Duration::from_secs(20);
+         /// How long [`Drop`] waits for an uncancellable worker before leaving
+@@ -1635,7 +1635,7 @@ mod tests {
+     /// Releases the worker rather than detaching it. A detached PTY worker
+     /// still owns the reader, so dropping `LivePty` would not close the final
+     /// primary and a failing test would hang instead of failing.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     impl Drop for PtyDrain {
+         fn drop(&mut self) {
+             let Some(worker) = self.worker.take() else {
+@@ -1663,7 +1663,7 @@ mod tests {
+     /// Deliberately does not fall back to `kill`: a child stuck in the Darwin
+     /// terminal drain ignores `SIGKILL`. Unwinding drops `LivePty`, which
+     /// closes the primary and releases it.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     fn wait_for_exit(child: &mut std::process::Child) -> std::process::ExitStatus {
+         let deadline = std::time::Instant::now() + Duration::from_secs(20);
+         loop {
+@@ -1721,7 +1721,7 @@ mod tests {
+             .is_empty());
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn live_pty_supports_input_output_and_resize() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1767,7 +1767,7 @@ mod tests {
+         assert!(output.contains("reply:hello"), "got: {output:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn dropping_writer_sends_canonical_terminal_eof() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1796,7 +1796,7 @@ mod tests {
+         assert!(output.contains("terminal-eof-observed"), "got: {output:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn close_writer_sends_canonical_terminal_eof() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1831,7 +1831,7 @@ mod tests {
+         assert!(output.contains("closed-writer-eof"), "got: {output:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn close_writer_after_take_writer_leaves_the_taken_writer_usable() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1861,7 +1861,7 @@ mod tests {
+ 
+     /// The drain-before-wait pattern every backend uses: nothing claimed a
+     /// reader, so the runner claims one and discards output while it waits.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn take_unclaimed_reader_drains_output_so_waiting_cannot_deadlock() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1896,7 +1896,7 @@ mod tests {
+         let _ = drain.finish();
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn take_unclaimed_reader_yields_nothing_once_a_reader_is_claimed() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1925,7 +1925,7 @@ mod tests {
+         assert!(output.contains("claimed"), "got: {output:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn take_unclaimed_reader_yields_nothing_after_native_stdio() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1949,7 +1949,7 @@ mod tests {
+         drop(stdio);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn dropping_untouched_writer_does_not_wait_for_an_input_reader() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -1977,7 +1977,7 @@ mod tests {
+         let _ = drain.finish();
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn dropping_writer_does_not_wait_for_a_full_input_queue() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2021,7 +2021,7 @@ mod tests {
+         // the queue is saturated, which is what the drop path must survive.
+         #[cfg(target_os = "linux")]
+         assert!(queue_full, "PTY input queue did not reach backpressure");
+-        #[cfg(target_os = "macos")]
++        #[cfg(target_vendor = "apple")]
+         let _ = queue_full;
+         drop(fill);
+ 
+@@ -2038,7 +2038,7 @@ mod tests {
+         let _ = drain.finish();
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     fn assert_canonical_eof_after_input(setup: &str, input: &[u8], native: bool) {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+         let mut command = Command::new("/bin/sh");
+@@ -2078,43 +2078,43 @@ mod tests {
+         assert!(text.contains("terminal-eof-observed"), "got: {text:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn boxed_writer_tracks_cr_without_icrnl_as_partial_input() {
+         assert_canonical_eof_after_input("stty -echo -icrnl", b"hello\r", false);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_writer_tracks_cr_without_icrnl_as_partial_input() {
+         assert_canonical_eof_after_input("stty -echo -icrnl", b"hello\r", true);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn boxed_writer_tracks_kill_character_as_empty_input() {
+         assert_canonical_eof_after_input("stty -echo", b"abc\x15", false);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_writer_tracks_kill_character_as_empty_input() {
+         assert_canonical_eof_after_input("stty -echo", b"abc\x15", true);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn boxed_writer_closes_after_pending_literal_next() {
+         assert_canonical_eof_after_input("stty -echo", b"abc\x16", false);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_writer_closes_after_pending_literal_next() {
+         assert_canonical_eof_after_input("stty -echo", b"abc\x16", true);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn boxed_writer_tracks_input_beyond_posix_max_canon() {
+         let mut input = vec![b'x'; 300];
+@@ -2122,7 +2122,7 @@ mod tests {
+         assert_canonical_eof_after_input("stty -echo erase '^?'", &input, false);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_writer_tracks_input_beyond_posix_max_canon() {
+         let mut input = vec![b'x'; 300];
+@@ -2130,7 +2130,7 @@ mod tests {
+         assert_canonical_eof_after_input("stty -echo erase '^?'", &input, true);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     fn assert_disabled_eof_does_not_inject_input(native: bool) {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+         let mut command = Command::new("/bin/sh");
+@@ -2174,19 +2174,19 @@ mod tests {
+         assert!(!text.contains("injected"), "got: {text:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn boxed_writer_skips_disabled_eof() {
+         assert_disabled_eof_does_not_inject_input(false);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_writer_skips_disabled_eof() {
+         assert_disabled_eof_does_not_inject_input(true);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn canonical_tracking_is_bounded() {
+         let (master, _slave) = open_pty(None).expect("open PTY");
+@@ -2211,7 +2211,7 @@ mod tests {
+         assert_eq!(writer.canonical_line.len(), writer.canonical_limit);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn writer_blocks_until_nonblocking_primary_accepts_large_input() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2237,7 +2237,7 @@ mod tests {
+         let _ = drain.finish();
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn reader_cancellation_unblocks_descendant_held_terminal() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2266,7 +2266,7 @@ mod tests {
+         assert!(output.contains("foreground-exited"), "got: {output:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_stdio_bridges_terminal_io_once() {
+         use std::fs::File;
+@@ -2295,7 +2295,7 @@ mod tests {
+         assert!(text.contains("native-reply:hello"), "got: {text:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_delivers_eof_after_large_partial_input() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2326,7 +2326,7 @@ mod tests {
+         assert!(text.contains("native-eof-observed"), "got: {text:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_finishes_when_descendant_holds_terminal() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2358,7 +2358,7 @@ mod tests {
+     }
+ 
+     /// Reads whatever is already buffered on `fd` without blocking.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     fn drain_available(fd: std::os::fd::RawFd) -> String {
+         // SAFETY: `fd` is owned by the caller and stays open across the call.
+         let previous = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+@@ -2383,7 +2383,7 @@ mod tests {
+     }
+ 
+     /// Collects output until `marker` arrives.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     fn wait_for_marker(fd: std::os::fd::RawFd, marker: &str) -> String {
+         const MARKER_TIMEOUT: Duration = Duration::from_secs(10);
+         const MARKER_POLL: Duration = Duration::from_millis(10);
+@@ -2400,7 +2400,7 @@ mod tests {
+         panic!("timed out waiting for {marker:?}; got: {collected:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_cancellation_does_not_inject_eof() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2467,7 +2467,7 @@ mod tests {
+         assert!(!text.contains("eof-injected"), "got: {text:?}");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_preserves_fast_multichunk_output() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2498,7 +2498,7 @@ mod tests {
+         );
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_cancels_blocked_input_write() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2526,7 +2526,7 @@ mod tests {
+         input_thread.join().expect("input thread");
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_survives_closed_output_consumer() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2547,7 +2547,7 @@ mod tests {
+     /// read, so it only catches a bridge that stops draining because Darwin
+     /// blocks the secondary's close. Gate a bulk write behind the close so the
+     /// child also blocks on a full terminal queue, which catches it anywhere.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_keeps_draining_after_the_output_consumer_closes() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2614,7 +2614,7 @@ mod tests {
+     }
+ 
+     /// macOS has no `F_SETPIPE_SZ`, so fill the output pipe by volume instead.
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     #[test]
+     fn native_bridge_cancels_when_the_output_pipe_fills() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2657,7 +2657,7 @@ mod tests {
+         let _ = wait_for_exit(&mut child);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn size_reports_the_last_applied_dimensions() {
+         let mut command = Command::new("/bin/sh");
+@@ -2696,7 +2696,7 @@ mod tests {
+         assert_eq!(terminal.size(), resized);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn is_canonical_mode_follows_the_terminal_discipline() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2730,7 +2730,7 @@ mod tests {
+ 
+     /// `resize` must notify the foreground process group, not just set the
+     /// kernel's window size.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn resize_signals_the_foreground_process_group() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2778,7 +2778,7 @@ mod tests {
+     /// A forwarding process switches the terminal to raw mode, so the live
+     /// discipline no longer reports an EOF character. `attach_forwarded`
+     /// captures it up front and still delivers it.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn forwarded_eof_is_delivered_through_a_raw_mode_terminal() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2808,7 +2808,7 @@ mod tests {
+ 
+     /// The contrast to the test above: the default discipline reads the live
+     /// termios, which reports no EOF character once the terminal is raw.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn current_canonical_eof_is_skipped_for_a_raw_mode_terminal() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2840,7 +2840,7 @@ mod tests {
+         let _ = drain.finish();
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn raw_secondary_guard_sets_raw_mode_and_restores_on_drop() {
+         use nix::sys::termios::{self, LocalFlags};
+@@ -2865,7 +2865,7 @@ mod tests {
+         drop(primary);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn raw_secondary_guard_declines_a_non_tty() {
+         let (read, write) = create_pipe().expect("create pipe");
+@@ -2875,7 +2875,7 @@ mod tests {
+ 
+     /// A failed `exec` must still surface as a spawn error after `attach`
+     /// has rewired stdio onto the terminal.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn attach_still_reports_a_failed_exec() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2889,7 +2889,7 @@ mod tests {
+         drop(terminal);
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn echo_runs_under_pty() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2902,7 +2902,7 @@ mod tests {
+         }
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn timeout_kills_long_running_child() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -2916,7 +2916,7 @@ mod tests {
+         assert!(matches!(outcome, PtyOutcome::TimedOut));
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn allocated_pty_descriptors_are_cloexec() {
+         use nix::fcntl::{fcntl, FcntlArg, FdFlag};
+@@ -2932,7 +2932,7 @@ mod tests {
+         }
+     }
+ 
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn native_bridge_descriptors_are_cloexec() {
+         use nix::fcntl::{fcntl, FcntlArg, FdFlag};
+@@ -2957,7 +2957,7 @@ mod tests {
+     ///
+     /// The parent inspects the blocked child's descriptor table so the probe
+     /// cannot create transient shell descriptors and mistake them for leaks.
+-    #[cfg(any(target_os = "linux", target_os = "macos"))]
++    #[cfg(any(target_os = "linux", target_vendor = "apple", target_os = "ios"))]
+     #[test]
+     fn pty_fds_do_not_leak_into_child_across_exec() {
+         let _guard = RUN_WITH_PTY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+@@ -3011,7 +3011,7 @@ mod tests {
+         Ok(pty_fds)
+     }
+ 
+-    #[cfg(target_os = "macos")]
++    #[cfg(target_vendor = "apple")]
+     fn process_pty_fds(pid: u32) -> std::io::Result<Vec<(String, String)>> {
+         let output = Command::new("/usr/sbin/lsof")
+             .args(["-p", &pid.to_string()])

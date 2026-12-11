@@ -11,6 +11,7 @@ import * as discordInstall from '../discord-install'
 import * as figmaInstall from '../figma-install'
 import * as supabaseInstall from '../supabase-install'
 import * as vercelInstall from '../vercel-install'
+import * as canvaInstall from '../canva-install'
 import * as githubInstall from '../github-install'
 import * as gitlabInstall from '../gitlab-install'
 import * as jiraInstall from '../jira-install'
@@ -40,6 +41,7 @@ const CONNECTOR_CALLBACKS = [
   ['figma_callback', figmaInstall, 'Figma'],
   ['supabase_callback', supabaseInstall, 'Supabase'],
   ['vercel_callback', vercelInstall, 'Vercel'],
+  ['canva_callback', canvaInstall, 'Canva'],
   ['sentry_callback', sentryInstall, 'Sentry'],
   ['plaud_callback', plaudInstall, 'Plaud'],
   ['posthog_callback', posthogInstall, 'PostHog'],

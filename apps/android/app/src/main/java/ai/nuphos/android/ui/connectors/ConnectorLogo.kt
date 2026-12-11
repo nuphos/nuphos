@@ -41,6 +41,7 @@ private val logos = mapOf(
         "figma" to ("logo-figma-light.svg" to "logo-figma-light.svg"),
         "supabase" to ("logo-supabase-light.svg" to "logo-supabase-light.svg"),
         "vercel" to ("logo-vercel-light.svg" to "logo-vercel-dark.svg"),
+        "canva" to ("logo-canva-light.svg" to "logo-canva-dark.svg"),
         "upstash" to ("logo-upstash-light.svg" to "logo-upstash-light.svg"),
         "resend" to ("logo-resend-light.svg" to "logo-resend-light.svg"),
         "posthog" to ("logo-posthog-light.svg" to "logo-posthog-light.svg"),

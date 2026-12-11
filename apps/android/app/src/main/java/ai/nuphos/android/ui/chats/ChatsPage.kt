@@ -1,48 +1,54 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.R
+import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.model.HistoryTime
+import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.agent.dismissRowActionsOnOutsidePress
+import ai.nuphos.android.ui.components.AgentAvatar
+import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.components.PageEmptyState
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalDarkTheme
+import ai.nuphos.android.ui.theme.LocalMuted
+import ai.nuphos.android.ui.theme.RaisedDark
+import ai.nuphos.android.ui.theme.RaisedLight
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.unit.sp
-import ai.nuphos.android.ui.theme.IosText
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavHostController
-import ai.nuphos.android.model.AgentConversation
-import ai.nuphos.android.model.ChatFace
-import ai.nuphos.android.model.NuphosUser
-import ai.nuphos.android.ui.components.AgentAvatar
-import ai.nuphos.android.ui.components.NuphosAvatar
-import ai.nuphos.android.model.HistoryTime
-import ai.nuphos.android.ui.LocalAgentStore
-import ai.nuphos.android.ui.agent.dismissRowActionsOnOutsidePress
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import ai.nuphos.android.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 
 /** Whether a chat row has posts the viewer has not read, from the same read state as agents. */
 internal object Unread {
@@ -57,6 +63,7 @@ internal object Unread {
 internal fun AgentConversation.hasUnreadPosts(): Boolean = with(Unread) { unread() }
 
 /** Chats where people and agents talk, and each Bot without a chat yet, as on iOS and Desktop. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null,
     active: Boolean = true) {
@@ -156,47 +163,98 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     }
     val notices = remember { SnackbarHostState() }
     LaunchedEffect(store.notice) { store.notice?.let { notices.showSnackbar(it); store.notice = null } }
+    val showInitialLoading = store.hasRuntimes != false && !store.channelsLoaded && store.botsList.isEmpty()
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize()) {
-    if (store.hasRuntimes == false) ai.nuphos.android.ui.agent.FirstRuntimePrompt()
-    // Like iOS, no "+" either: a Bot would have nothing to run on.
-    else if (!store.channelsLoaded && store.botsList.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-    // As iOS's: an empty workspace says what a Bot is, and the top bar's "+" makes the first one.
-    } else if (rows.isEmpty() && store.pins.isEmpty()) BotsEmptyState()
-    else LazyColumn(Modifier.fillMaxSize().testTag("chats-list").dismissRowActionsOnOutsidePress(swipes), state = listState) {
-        if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
-            PinShelf(store.pins, status = { pinStatus(it, store.bots + store.conversations) }, enabled = !store.savingPins,
-                onOpen = { row ->
-                    if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
-                    else openBot(row.sessionId)
-                }, onUnpin = { pin(it, false) })
-        }
-        items(rows, key = { it.sessionId }) { row ->
-            // As iOS's `acted`: a Bot's chat acts on its Bot; a group chat has no Bot, so only Pin.
-            val bot = (if (row.isChannel) row.botId else row.sessionId)?.let(store::botRow)?.takeIf { it.isBot }
-            val rowActions = actions(bot)
-            val pinned = store.isPinned(row)
-            val pinLabel = pinActionLabel(row, pinned)
-            val archive = rowActions.firstOrNull { it.id == "archive" }
-            BotRowSwipe(row.sessionId,
-                leading = BotSwipeAction("pin", pinLabel, if (pinned) pinOff else pinOn, !store.savingPins) { pin(row, !pinned) },
-                trailing = archive?.let { BotSwipeAction("archive", it.label, archiveIcon, it.enabled, invoke = it.invoke) },
-                interactions = swipes,
-                accessibilityActions = listOf<Pair<String, () -> Unit>>(pinLabel to { pin(row, !pinned) }) +
-                    rowActions.filter { it.enabled }.map { it.label to it.invoke }) {
-                ChatRow(row, typing = row.botTyping(store::typingIn), selected = row.sessionId == selectedSessionId, opening = store.openingBotId == row.sessionId,
-                    pinned = pinned, pinEnabled = !store.savingPins, onPin = { pin(row, !pinned) }, actions = rowActions) {
-                    // A tap on any row first closes an open swipe, as on iOS.
-                    if (swipes.revealedId != null) swipes.dismiss()
-                    else if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
-                    else openBot(row.sessionId)
+        PullToRefreshBox(
+            isRefreshing = store.isRefreshing && !showInitialLoading,
+            onRefresh = store::refresh,
+            modifier = Modifier.fillMaxSize().testTag("chats-refresh"),
+        ) {
+            when {
+                // Like iOS, no "+" either: a Bot would have nothing to run on.
+                store.hasRuntimes == false -> RefreshableChatsState { ai.nuphos.android.ui.agent.FirstRuntimePrompt() }
+                showInitialLoading -> RefreshableChatsState {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = LocalMuted.current)
+                        Text(
+                            stringResource(R.string.chats_loading),
+                            style = IosText.subheadline,
+                            modifier = Modifier.padding(top = 12.dp),
+                            color = LocalMuted.current,
+                        )
+                    }
+                }
+                // As iOS's: an empty workspace says what a Bot is, and the top bar's "+" makes the first one.
+                rows.isEmpty() && store.pins.isEmpty() -> RefreshableChatsState {
+                    PageEmptyState(
+                        icon = R.drawable.home_tab_bots,
+                        title = stringResource(R.string.chats_empty_title),
+                        message = stringResource(R.string.chats_empty_body),
+                        tag = "bots.empty",
+                    )
+                }
+                else -> LazyColumn(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .testTag("chats-list")
+                        .dismissRowActionsOnOutsidePress(swipes),
+                    state = listState,
+                ) {
+                    if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
+                        PinShelf(
+                            store.pins,
+                            status = { pinStatus(it, store.bots + store.conversations) },
+                            typing = { it.botTyping(store::typingIn) },
+                            enabled = !store.savingPins,
+                            onOpen = { row ->
+                                if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+                                else openBot(row.sessionId)
+                            },
+                            onUnpin = { pin(it, false) },
+                        )
+                    }
+                    items(rows, key = { it.sessionId }) { row ->
+                        // As iOS's `acted`: a Bot's chat acts on its Bot; a group chat has no Bot, so only Pin.
+                        val bot = (if (row.isChannel) row.botId else row.sessionId)?.let(store::botRow)?.takeIf { it.isBot }
+                        val rowActions = actions(bot)
+                        val pinned = store.isPinned(row)
+                        val pinLabel = pinActionLabel(row, pinned)
+                        val archive = rowActions.firstOrNull { it.id == "archive" }
+                        BotRowSwipe(row.sessionId,
+                            leading = BotSwipeAction("pin", pinLabel, if (pinned) pinOff else pinOn, !store.savingPins) { pin(row, !pinned) },
+                            trailing = archive?.let { BotSwipeAction("archive", it.label, archiveIcon, it.enabled, invoke = it.invoke) },
+                            interactions = swipes,
+                            accessibilityActions = listOf<Pair<String, () -> Unit>>(pinLabel to { pin(row, !pinned) }) +
+                                rowActions.filter { it.enabled }.map { it.label to it.invoke }) {
+                            ChatRow(row, typing = row.botTyping(store::typingIn), selected = row.sessionId == selectedSessionId, opening = store.openingBotId == row.sessionId,
+                                pinned = pinned, pinEnabled = !store.savingPins, onPin = { pin(row, !pinned) }, actions = rowActions) {
+                                // A tap on any row first closes an open swipe, as on iOS.
+                                if (swipes.revealedId != null) swipes.dismiss()
+                                else if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+                                else openBot(row.sessionId)
+                            }
+                        }
+                    }
                 }
             }
         }
+        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter))
     }
-    }
-    SnackbarHost(notices, Modifier.align(Alignment.BottomCenter))
+}
+
+/** An empty, loading, or setup state still dispatches pull-to-refresh on `Theme.canvas` and scrolls when taller than the viewport. */
+@Composable
+private fun RefreshableChatsState(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val minHeight = maxHeight
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight), contentAlignment = Alignment.Center) {
+                    content()
+                }
+            }
+        }
     }
 }
 
@@ -212,6 +270,12 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
     val typingLabel = stringResource(R.string.chats_is_typing, title)
     val unreadLabel = stringResource(R.string.chats_unread_posts)
     val openingLabel = stringResource(R.string.chats_opening)
+    val heading = MaterialTheme.colorScheme.onSurface
+    val muted = LocalMuted.current
+    val stamp = heading.copy(alpha = 0.28f)
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val rowBackground = if (selected) muted.copy(alpha = 0.12f).compositeOver(surfaceColor) else surfaceColor
+    val disc = if (LocalDarkTheme.current) RaisedDark else RaisedLight
     Box { BotPreviewMenu(expanded = menu, onDismissRequest = { menu = false }) {
         BotConversationPreview(chat)
         PinAction(chat, pinned, pinEnabled) { menu = false; onPin() }
@@ -223,11 +287,9 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
     }
     // Laid out as iOS's ListRow (ConversationRow.swift): a 26dp state gutter, a 45dp avatar, 13dp to
     // the text, the title line over a preview that always holds two lines, 12dp above and 14.5dp below.
-    val heading = MaterialTheme.colorScheme.onSurface
-    val stamp = heading.copy(alpha = 0.28f)
     Row(
         Modifier.fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+            .background(rowBackground)
             .combinedClickable(enabled = !opening, onClick = onOpen,
                 onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.chats_more_actions))
             .testTag("chat-row:${chat.sessionId}").semantics {
@@ -241,10 +303,9 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
         Box(Modifier.width(RowGutter), contentAlignment = Alignment.Center) {
             if (unread) Box(Modifier.size(10.7.dp).clip(CircleShape).background(heading).testTag("chat-unread"))
         }
-        // Every Bot sits on a disc with a hairline ring, beneath the art and its runtime badge;
+        // Every Bot sits on a raised disc with a hairline ring, beneath the art and its runtime badge;
         // a group's faces keep their cluster.
         val group = (chat.faces?.size ?: 0) >= 2
-        val disc = MaterialTheme.colorScheme.surface
         val ring = heading.copy(alpha = 0.12f)
         Box(Modifier.size(RowAvatar).then(if (group) Modifier else Modifier.drawBehind {
             drawCircle(disc)
@@ -259,45 +320,27 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
                 Text(title, Modifier.weight(1f).testTag("chat-title"), style = IosText.headline, color = heading,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
-                Text(HistoryTime.stamp(chat.lastActiveAt), style = IosText.footnote.copy(fontFeatureSettings = "tnum"),
-                    color = stamp, maxLines = 1)
+                Text(HistoryTime.stamp(chat.lastActiveAt), Modifier.testTag("chat-stamp:${chat.sessionId}"),
+                    style = IosText.footnote.copy(fontFeatureSettings = "tnum"), color = stamp, maxLines = 1)
                 // The time and the chevron share the name's line, 11.2dp apart as on iOS: the icon box adds 7dp.
                 Box(Modifier.padding(start = 4.dp).size(20.dp), contentAlignment = Alignment.Center) {
                     if (opening) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = stamp)
                     else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp).testTag("chat-chevron"), tint = stamp)
                 }
             }
-            // Two lines held even for a short post, so every row keeps one pitch. As iMessage does, the
-            // dots stand in for the newest post until the reply lands (#4508). With nothing posted yet
-            // the row is the name alone, as iOS's empty preview takes no height.
-            if (typing || !preview.isNullOrEmpty()) Box {
+            // Two lines always held (even when empty or short), matching iOS `lineLimit(2, reservesSpace: true)`
+            // so every row keeps one uniform pitch. As iMessage does, typing dots stand in for the post (#4508).
+            Box(Modifier.fillMaxWidth().padding(end = 7.dp).testTag("chat-preview:${chat.sessionId}")) {
                 Text(if (typing) "" else preview.orEmpty(), style = IosText.subheadline.copy(lineHeight = 22.sp),
                     color = heading.copy(alpha = 0.52f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (typing) TypingDots(Modifier.padding(vertical = 7.dp), size = 5.dp)
+                if (typing) {
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
+                        TypingDots(size = 5.dp)
+                    }
+                }
             }
         }
     }
-    }
-}
-
-/**
- * An empty Bots page, laid out as iOS's PageEmptyState: the tab's own icon at 32dp in the muted
- * colour, a title3 title and a callout message 16dp apart, on the page's canvas.
- */
-@Composable
-private fun BotsEmptyState() {
-    val heading = MaterialTheme.colorScheme.onSurface
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp).testTag("bots.empty"),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(painterResource(R.drawable.home_tab_bots), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.chats_empty_title), Modifier.widthIn(max = 400.dp), color = heading,
-            fontSize = 20.sp, lineHeight = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Text(stringResource(R.string.chats_empty_body), Modifier.widthIn(max = 400.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 16.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

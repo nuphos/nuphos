@@ -1,50 +1,42 @@
 package ai.nuphos.android.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** iOS `Theme.Radius`, for the pages laid out as iOS lays them out. */
-object NuphosRadius {
-    val button = RoundedCornerShape(10.dp)
-    /** `Theme.Radius.card`, for a card drawn a row at a time. */
-    val cardCorner = 14.dp
-    val card = RoundedCornerShape(cardCorner)
-}
-
 /**
- * The iOS text styles these pages use, at the default Dynamic Type size, so a page that mirrors
- * iOS reads the same sizes instead of the nearest Material role.
+ * Exact iOS Dynamic Type sizes at the default category, paired with [NuphosTypography] (both share
+ * tight `0.sp` tracking). Use [MaterialTheme.typography] for standard Android screens and [IosText]
+ * where a view mirrors an iOS layout point-for-point.
  */
 object IosText {
     /** `.title2` bold: 22 bold, a `ContentUnavailableView`'s title. */
-    val title2Bold = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+    val title2Bold = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
     /** `.body`: 17. */
-    val body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
+    val body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp)
     /** `.headline`: 17 semibold. */
-    val headline = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val headline = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
     /** `.callout` (`Theme.Text.body`): 16. */
-    val callout = TextStyle(fontSize = 16.sp, lineHeight = 21.sp)
+    val callout = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, letterSpacing = 0.sp)
     /** `.subheadline`: 15. */
-    val subheadline = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
+    val subheadline = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
     /** `.footnote`: 13. */
-    val footnote = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
+    val footnote = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
     /** `.caption`: 12. */
-    val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+    val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp)
     /** `.caption2` (`Theme.Text.micro`): 11. */
-    val caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
+    val caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp)
     /** `Theme.Text.mono(.caption2)` with `.monospacedDigit()`: 11, monospaced. */
-    val caption2Mono = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    val caption2Mono = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace, letterSpacing = 0.sp)
 }
 
-/** iOS `Theme` colours the Material scheme has no role for, in the theme's light or dark value. */
+/** Semantic colours not covered by [MaterialTheme.colorScheme], resolved for the active theme. */
 object IosColor {
     private val dark @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
     /** `Theme.success`: a Bot that can reply now. */
@@ -53,8 +45,8 @@ object IosColor {
     val attention: Color @Composable @ReadOnlyComposable get() = if (dark) AttentionDark else AttentionLight
     /** `Theme.link` (`brandText`): rows that add, and the Bot's add mark. */
     val link: Color @Composable @ReadOnlyComposable get() = if (dark) BrandTextDark else BrandTextLight
-    /** UIKit `systemRed`: a destructive swipe. */
-    val destructive: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
-    /** UIKit `separator`: a list's and a `Divider`'s hairline. */
-    val separator: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0x99545458) else Color(0x4A3C3C43)
+    /** Shared danger/destructive red (`status.danger` in `packages/design-tokens`). */
+    val destructive: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
+    /** Subtle warm hairline divider matching `Theme.hairline` / `line.control`. */
+    val separator: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outlineVariant
 }

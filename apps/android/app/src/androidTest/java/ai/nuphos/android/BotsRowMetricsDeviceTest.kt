@@ -60,15 +60,21 @@ class BotsRowMetricsDeviceTest {
         assertEquals((long.bottom - long.top).value, (short.bottom - short.top).value, 0.5f)
     }
 
-    @Test fun aBotWithNothingPostedIsTheNameAlone() {
+    @Test fun aBotWithNothingPostedKeepsTheSameRowPitch() {
         compose.setContent {
             NuphosTheme {
-                ChatRow(AgentConversation(sessionId = "new", title = "new", kind = "channel", lastActiveAt = Instant.now()),
-                    typing = false, selected = false, opening = false, pinned = false, pinEnabled = false, onPin = {}, onOpen = {})
+                Column {
+                    ChatRow(AgentConversation(sessionId = "new", title = "new", kind = "channel", lastActiveAt = Instant.now()),
+                        typing = false, selected = false, opening = false, pinned = false, pinEnabled = false, onPin = {}, onOpen = {})
+                    ChatRow(chat("short", "Hi"), typing = false, selected = false, opening = false, pinned = false,
+                        pinEnabled = false, onPin = {}, onOpen = {})
+                }
             }
         }
-        // As iOS's empty preview takes no height: 12 + the 45 avatar + 14.5.
-        compose.onNodeWithTag("chat-row:new").assertHeightIsEqualTo(71.5.dp)
+        // Matches iOS `Text(channel.previewLine ?? "").lineLimit(2, reservesSpace: true)`: an empty-message row reserves 2 lines.
+        val empty = compose.onNodeWithTag("chat-row:new").getUnclippedBoundsInRoot()
+        val short = compose.onNodeWithTag("chat-row:short").getUnclippedBoundsInRoot()
+        assertEquals((short.bottom - short.top).value, (empty.bottom - empty.top).value, 0.5f)
     }
 
     @Test fun summaryCardsPadSixteen() {

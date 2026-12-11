@@ -1,4 +1,5 @@
 import type { ChannelAgent, ChannelMention } from './agent-types.ts'
+import type { BotGuestChat, BotGuestMessage, TeamDirectoryMember } from './bot-directory-types.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
@@ -44,8 +45,21 @@ export type WindowChannelsApi = {
       runtimeId?: string
       agentRuntime?: string
       runtimeLabel?: string
+      public?: boolean
     },
   ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }>
+  agentGetTeamDirectory(teamId: string): Promise<{ members: TeamDirectoryMember[] }>
+  agentSetBotPublic(
+    sessionId: string,
+    teamId: string,
+    isPublic: boolean,
+  ): Promise<{ public: boolean }>
+  agentListBotGuestChats(botId: string, teamId: string): Promise<{ chats: BotGuestChat[] }>
+  agentReadBotGuestChat(
+    botId: string,
+    chatId: string,
+    teamId: string,
+  ): Promise<{ messages: BotGuestMessage[] }>
   agentStartBotOnboarding(
     sessionId: string,
     teamId: string,
