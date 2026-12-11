@@ -15,7 +15,7 @@ while IFS=$'\t' read -r name path entry; do
   if [ ! -d "$FW/$fw" ]; then
     echo "check-commands: $name: $fw is not in the bundle" >&2; bad=$((bad + 1)); continue
   fi
-  nm -gU "$FW/$path" 2>/dev/null | grep -qE " _${entry}\$" \
+  nm -gU "$FW/$path" 2>/dev/null | grep -cE " _${entry}\$" >/dev/null \
     || { echo "check-commands: $name: $path does not export $entry" >&2; bad=$((bad + 1)); }
 done < <(plutil -convert json -o - "$P" | python3 -I -c '
 import json, sys

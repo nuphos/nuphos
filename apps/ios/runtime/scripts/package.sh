@@ -79,7 +79,7 @@ for sdk in $built; do
   # Listed by ios_system but not shipped: their frameworks (network_ios, ssh_cmd, bc_ios) are not
   # bundled, and shell.framework does not export open/openurl. Left in the table, `which` would
   # report them and the agent would only find out when one failed to load.
-  for c in $UNSHIPPED_COMMANDS; do plutil -remove "$c" "$P" 2>/dev/null || true; done
+  for c in $UNSHIPPED_COMMANDS; do plutil -remove "$c" "$P"; done
 
   want=$([ "$sdk" = iphonesimulator ] && echo 7 || echo 2)   # LC_BUILD_VERSION platform
   for f in "$FW"/*.framework; do
