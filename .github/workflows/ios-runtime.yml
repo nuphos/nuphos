@@ -89,17 +89,21 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.IOS_RUNTIME_OUT_DIR }}/deps
-          key: ios-runtime-deps-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/dash_iOS/**', 'apps/ios/runtime/patches/ios_system/**', 'apps/ios/runtime/patches/curl/**', 'apps/ios/runtime/patches/ios-stdio.h', 'apps/ios/runtime/scripts/common.sh', 'apps/ios/runtime/scripts/build-*.sh', 'apps/ios/runtime/scripts/fetch-ios-system.sh') }}
+          key: ios-runtime-deps-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/dash_iOS/**', 'apps/ios/runtime/patches/ios_system/**', 'apps/ios/runtime/patches/curl/**', 'apps/ios/runtime/patches/ripgrep/**', 'apps/ios/runtime/patches/ios-stdio.h', 'apps/ios/runtime/scripts/common.sh', 'apps/ios/runtime/scripts/build-*.sh', 'apps/ios/runtime/scripts/fetch-ios-system.sh') }}
       - name: Host tools
         if: steps.deps.outputs.cache-hit != 'true'
         run: brew install ncurses
+      # ripgrep is built with cargo: the runner's preinstalled rustup, as in the staticlib job.
+      - name: Rust paths
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$HOME/.cargo" "$HOME/.rustup" >> "$GITHUB_ENV"
       - name: Build the dependencies
         if: steps.deps.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           s=apps/ios/runtime/scripts
-          for b in build-openssl build-libssh2 build-dash build-jq build-curl build-git fetch-ios-system; do bash "$s/$b.sh"; done
+          for b in setup-toolchain build-openssl build-libssh2 build-dash build-jq build-curl build-git build-ripgrep fetch-ios-system; do bash "$s/$b.sh"; done
       - name: Save the dependencies cache
         if: steps.deps.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
