@@ -500,6 +500,7 @@
   "GET /teams/:teamId/github-installations/:installationId/repositories/:owner/:repo/pulls/:pullNumber": "member",
   "GET /teams/:teamId/github-installations/:installationId/token": "editor",
   "GET /teams/:teamId/github-installations/install-url": "admin",
+  "GET /teams/:teamId/github-installations/session-trailer": "member",
   "GET /teams/:teamId/gitlab-bindings": "member",
   "GET /teams/:teamId/gitlab-bindings/:bindingId": "member",
   "GET /teams/:teamId/gitlab-bindings/:bindingId/access": "member",
