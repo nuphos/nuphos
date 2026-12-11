@@ -19,12 +19,12 @@ import {
 } from '../../../desktop/electron/main/local-runtime/config.ts'
 import {
   TOOL_LIBRARIES,
+  agentsStatus,
   clientHeader,
   codexAuthWatcher,
   codexBundle,
   currentUid,
   runtimeAdapter,
-  runtimeStatus,
   startGateway,
   tlsEnv,
 } from './phone-lib.ts'
@@ -588,7 +588,7 @@ async function start(msg: { base: string; token: string; label: string; client?:
         ]),
       )
     },
-    status: () => runtimeStatus({ authenticated, apiKey, version }),
+    status: () => ({ agents: agentsStatus({ authenticated, apiKey, version }) }),
     onChange(up, _superseded, revoked) {
       connected = up
       state()
