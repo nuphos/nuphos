@@ -79,7 +79,7 @@ class InboxCitedFileFixtureDeviceTest {
     @Test fun aQuestionBodyShowsTheFileItCites() {
         val inbox = OpenQuestions(Source(listOf(AgentConversation(sessionId = "deploy", title = "Docs deploy", isOwner = true,
             inputRequests = listOf(InputRequest("q-header", "preference", "Ship the new header?", listOf("Ship", "Wait"), "2026-12-04T09:00:00Z",
-                "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner.")))))))
+                "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner."))))))
         runBlocking { inbox.refresh() }
         val app = inst.targetContext.applicationContext as NuphosApplication
         lateinit var auth: AuthSession
@@ -98,8 +98,12 @@ class InboxCitedFileFixtureDeviceTest {
         compose.onNodeWithText("Ship the new header?").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Save header.png").fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
+        // Idle is not yet drawn: a slow emulator can still show the previous frame.
+        Thread.sleep(1_500)
+        // Uploaded with the device test report, as review evidence.
+        val dir = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         inst.uiAutomation.takeScreenshot()?.let { bitmap ->
-            File(inst.targetContext.cacheDir, "inbox-cited-file.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(dir, "inbox-cited-file.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
         }
         compose.onAllNodesWithContentDescription("Save header.png").assertCountEquals(1)
