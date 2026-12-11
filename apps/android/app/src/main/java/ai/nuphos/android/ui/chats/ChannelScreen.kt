@@ -58,6 +58,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -86,6 +87,7 @@ import ai.nuphos.android.ui.theme.NuphosMotion
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.Lifecycle
@@ -99,6 +101,7 @@ import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
 import ai.nuphos.android.model.ChannelPost
 import ai.nuphos.android.model.ChannelReply
+import ai.nuphos.android.model.MessageReaction
 import ai.nuphos.android.model.ChatTime
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.model.ToolCard
@@ -877,9 +880,14 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
     Box(Modifier.fillMaxSize()) {
-        // Every row has the same space below it, 16 in a Bot's chat and 12 elsewhere, and the rows keep
-        // to a 720 reading width, as iOS (ChannelView.swift:446-452).
-        val gap = if (session.botId == null) 12.dp else 16.dp
+        // 16 where the sender changes and 6 between the pieces of one sender's run, 20 and 8 on a wide screen;
+        // bubbles that meet sit 2 apart (rowGap). The rows keep to a 720 reading width.
+        val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_SCREEN
+        val gap = if (wide) 20.dp else 16.dp
+        val inRun = if (wide) 8.dp else 6.dp
+        val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
+            sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
+            wakeLine = { session.showsWakeLine(it.id) })
         LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap) } }
@@ -888,8 +896,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                 // The list keeps a reader's place by key, so someone reading older posts sees nothing move.
                 // Snapped, not switched off: the list keeps tracking positions, so nothing slides when this ends.
                 val motion = if (returning) Modifier.animateItem(fadeInSpec = snap(), placementSpec = snap(), fadeOutSpec = snap()) else Modifier.animateItem()
-                // "Answered in Inbox" tucks under the answer it follows, inside that row's space.
-                val below = if (reversed.getOrNull(index - 1) is ChannelItem.AnsweredInInbox) gap - 8.dp else gap
+                val newer = reversed.getOrNull(index - 1)
+                val below = rowGap(item, newer, gap, inRun, around)
                 Box(motion.arrival(item.key in arrivals && !returning).widthIn(max = READABLE_WIDTH).fillMaxWidth().padding(bottom = below)) {
                     when (item) {
                         // A Bot's 1:1 chat names nobody: the header already says who answers.
@@ -897,7 +905,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             WakeRow(session, item.post.id, scope)
                             PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
-                                flashed = flashed == item.post.id, onQuote = jump, viewer = viewer)
+                                flashed = flashed == item.post.id, onQuote = jump, viewer = viewer,
+                                meets = Meets(bubblesMeet(reversed.getOrNull(index + 1), item, around), bubblesMeet(item, newer, around)))
                         }
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
@@ -929,12 +938,52 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     }
 }
 
+/** The space between two of one sender's bubbles that meet. */
+internal val MEETING_GAP = 2.dp
+
+/** From this width the transcript spaces its rows for a wide screen. */
+private val WIDE_SCREEN = 600.dp
+
+/** What shows around a post besides what it holds: the reactions on screen, files it is still sending, and the wake line above it. */
+internal class AroundPost(val reactions: (ChannelPost) -> List<MessageReaction> = { it.reactions },
+                          val sendingFiles: (ChannelPost) -> Boolean = { false },
+                          val wakeLine: (ChannelPost) -> Boolean = { false })
+
+/**
+ * The space under a transcript row, given the newer row below it, the space where the sender changes and the
+ * space between the pieces of one run.
+ */
+internal fun rowGap(row: ChannelItem, newer: ChannelItem?, gap: Dp, inRun: Dp, around: AroundPost = AroundPost()): Dp = when {
+    // "Answered in Inbox" tucks under the answer it follows, inside that row's space.
+    newer is ChannelItem.AnsweredInInbox -> gap - 8.dp
+    bubblesMeet(row, newer, around) -> MEETING_GAP
+    sameRun(row, newer) -> inRun
+    else -> gap
+}
+
+private fun sameRun(row: ChannelItem?, newer: ChannelItem?) =
+    row is ChannelItem.Post && newer is ChannelItem.Post && !newer.first && newer.post.senderId == row.post.senderId
+
+/** One post's bubble sits right on the next one's in the run: no files, reactions, upload bar or wake line between them. */
+internal fun bubblesMeet(row: ChannelItem?, newer: ChannelItem?, around: AroundPost = AroundPost()): Boolean {
+    if (!sameRun(row, newer)) return false
+    val above = (row as ChannelItem.Post).post
+    val below = (newer as ChannelItem.Post).post
+    return above.bubbled && below.bubbled && above.downloads.isEmpty() && around.reactions(above).isEmpty() &&
+        below.uploads.isEmpty() && !around.sendingFiles(above) && !around.sendingFiles(below) && !around.wakeLine(below)
+}
+
+private val ChannelPost.bubbled get() = text.isNotEmpty() || replyTo != null
+
+/** Whether a post's bubble meets the one above it and the one below it in its run. */
+internal data class Meets(val above: Boolean = false, val below: Boolean = false)
+
 /** Yours on the right; everyone else's on the left under their avatar and name, once per run. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, mine: Boolean, onLink: (String) -> Unit, allowed: () -> Boolean,
                     downloads: TransferDownloads, flashed: Boolean = false, onQuote: (ChannelReply) -> Unit = {},
-                    viewer: ai.nuphos.android.model.Reactor? = null) {
+                    viewer: ai.nuphos.android.model.Reactor? = null, meets: Meets = Meets()) {
     // Long-press opens the post's menu: Reply where the viewer can post, Select Text and Copy, as on iOS.
     var menu by remember { mutableStateOf(false) }
     // Select Text makes the words selectable, so a long-press there picks a passage instead of opening the menu.
@@ -1001,10 +1050,10 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
             // its renderer can't answer the intrinsic measurement that sizing to the words needs.
             // iOS (ChannelView.swift:763-778): yours in ink at 14%, others' sunken, ink at 30% while a quote's jump
-            // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble.
+            // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble, and 4 where bubbles meet.
             if (post.text.isNotEmpty() || post.replyTo != null) Surface(
                 modifier = (if (remember(post.text) { containsMarkdownTable(post.text) }) Modifier else Modifier.width(IntrinsicSize.Max)).testTag("channel-bubble"),
-                shape = bubbleShape(first, mine),
+                shape = bubbleShape(first, mine, meets),
                 color = bubbleColor(flashed, mine)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // The post this one answers, at the top of its bubble; tapping it goes there.
@@ -1041,8 +1090,13 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
 /** The widest a transcript row reads, as iOS `readableWidth()`. */
 internal val READABLE_WIDTH = 720.dp
 
-internal fun bubbleShape(first: Boolean, mine: Boolean) = RoundedCornerShape(
-    topStart = if (!mine && first) 6.dp else 18.dp, topEnd = if (mine && first) 6.dp else 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+/** 18 corners; on the sender's side, 6 at the top of a run's first bubble and 4 wherever it meets another. */
+internal fun bubbleShape(first: Boolean, mine: Boolean, meets: Meets = Meets()): RoundedCornerShape {
+    val top = when { meets.above -> 4.dp; first -> 6.dp; else -> 18.dp }
+    val bottom = if (meets.below) 4.dp else 18.dp
+    return if (mine) RoundedCornerShape(topStart = 18.dp, topEnd = top, bottomEnd = bottom, bottomStart = 18.dp)
+    else RoundedCornerShape(topStart = top, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = bottom)
+}
 
 @Composable
 internal fun bubbleColor(flashed: Boolean, mine: Boolean) = when {
