@@ -112,4 +112,9 @@
     <string name="chat_integration_owner_hint">Le propriétaire de la tâche peut choisir ses identifiants.</string>
     <string name="chat_integration_connect_hint_admin">Compte pas encore connecté ? Ajoutez-le dans Connecteurs, puis revenez ici et choisissez-le.</string>
     <string name="chat_integration_connect_hint_member">Compte pas encore connecté ? Demandez à un administrateur de l\'équipe de l\'ajouter dans Connecteurs, puis revenez ici et choisissez-le.</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="one">%1$d nouveau message</item>
+        <item quantity="many">%1$d nouveaux messages</item>
+        <item quantity="other">%1$d nouveaux messages</item>
+    </plurals>
 </resources>

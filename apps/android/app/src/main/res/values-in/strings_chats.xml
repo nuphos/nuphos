@@ -108,4 +108,7 @@
     <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
     <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
     <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">%1$d pesan baru</item>
+    </plurals>
 </resources>

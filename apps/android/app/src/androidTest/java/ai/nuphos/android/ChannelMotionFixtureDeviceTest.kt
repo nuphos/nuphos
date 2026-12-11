@@ -2,9 +2,15 @@ package ai.nuphos.android
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -122,10 +128,12 @@ class ChannelMotionFixtureDeviceTest {
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
     }
 
-    private fun render() {
+    private fun render(fontScale: Float? = null) {
         compose.setContent {
+            val density = LocalDensity.current
             NuphosTheme {
-                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth,
+                    LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
                     ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
             }
@@ -142,6 +150,13 @@ class ChannelMotionFixtureDeviceTest {
         compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText("Post ${count - 20}"))
         settle()
         jump.assertIsDisplayed()
+    }
+    // The control sits in its own strip between the list and the composer, under no post.
+    private fun assertTheJumpCoversNoPost() {
+        val button = jump.fetchSemanticsNode().boundsInRoot
+        val list = compose.onNodeWithTag("channel-transcript").fetchSemanticsNode().boundsInRoot
+        assertTrue("button=$button list=$list", button.top >= list.bottom - 0.5f)
+        assertTrue("button=$button composer=$composerTop", button.bottom <= composerTop + 0.5f)
     }
     private fun assertAtTheEnd(newest: String) {
         compose.onNodeWithText(newest).assertIsDisplayed()
@@ -193,6 +208,54 @@ class ChannelMotionFixtureDeviceTest {
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Post 42").fetchSemanticsNodes().isNotEmpty() }
         settle()
         assertAtTheEnd("Post 42")
+    }
+
+    @Test fun theJumpCountsPostsThatArriveBelowAndClearsAtTheEnd() {
+        render()
+        readOlder()
+        val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true)
+        badge.assertDoesNotExist()
+        assertTheJumpCoversNoPost()
+        val reads = detailReads()
+        count = 42
+        compose.waitUntil(12_000) { detailReads() > reads }
+        settle()
+        badge.assertIsDisplayed()
+        assertTheJumpCoversNoPost()
+        jump.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 new posts"))
+        jump.performClick()
+        waitFor("Post 42")
+        settle()
+        assertAtTheEnd("Post 42")
+        readOlder()
+        badge.assertDoesNotExist()
+    }
+
+    @Test fun theJumpKeepsItsOwnRoomAtLargerText() {
+        render(fontScale = 1.3f)
+        readOlder()
+        val reads = detailReads()
+        count = 42
+        compose.waitUntil(12_000) { detailReads() > reads }
+        settle()
+        assertTheJumpCoversNoPost()
+        val button = jump.fetchSemanticsNode().boundsInRoot
+        val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("badge=$badge button=$button", badge.left >= button.left && badge.right <= button.right && badge.top >= button.top && badge.bottom <= button.bottom)
+    }
+
+    @Test fun aDragThatBringsTheJumpInMovesThePostsOnlyWithTheFinger() {
+        render()
+        val before = top("Post 38")
+        val step = with(compose.density) { 24.dp.toPx() }
+        val list = compose.onNodeWithTag("channel-transcript")
+        list.performTouchInput { down(center); repeat(4) { moveBy(Offset(0f, step)) } }
+        settle()
+        jump.assertIsDisplayed()
+        val moved = top("Post 38") - before
+        list.performTouchInput { up() }
+        val slop = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop
+        assertEquals(4 * step - slop, moved, with(compose.density) { 8.dp.toPx() })
     }
 
     @Test fun scrollToLatestStillReachesTheEndIfAPostArrivesOnTheWay() {
