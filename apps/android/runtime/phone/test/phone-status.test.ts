@@ -7,7 +7,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
-import { WebSocketServer } from 'ws'
+// phone.ts needs its dependencies (bun install). The runtime workflow installs them; a job that
+// runs these tests without them skips this one.
+const ws = await import('ws').catch(() => undefined)
 
 const phone = fileURLToPath(new URL('../phone.ts', import.meta.url))
 
@@ -52,7 +54,12 @@ const signedOutCodex = '#!/bin/sh\nexit 1\n'
 
 test(
   'a fresh phone runtime reports a signed-out Codex in its inventory (#6621)',
-  { skip: process.platform !== 'linux' && 'phone.ts reads /proc', timeout: 60000 },
+  {
+    skip:
+      (process.platform !== 'linux' && 'phone.ts reads /proc') ||
+      (!ws && 'the runtime dependencies are not installed'),
+    timeout: 60000,
+  },
   async (t) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'phone-status-'))
     const bin = path.join(dir, 'bin')
@@ -74,7 +81,7 @@ test(
       res.writeHead(req.method === 'PUT' && req.url === '/agent/devices' ? 200 : 404)
       res.end()
     })
-    const tunnels = new WebSocketServer({ server: backend })
+    const tunnels = new ws!.WebSocketServer({ server: backend })
     const status = new Promise<any>((resolve) =>
       tunnels.on('connection', (socket) =>
         socket.on('message', (data) => {
