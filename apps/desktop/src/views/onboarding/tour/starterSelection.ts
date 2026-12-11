@@ -44,31 +44,60 @@ export function pickLocalStarter(
   return null
 }
 
+/** What the first Bot can run on: a runtime on this computer, or OpenCode on the free computer. */
+export type StarterChoice = LocalAgentProvider | 'opencode'
+
+/** Installed and not signed out, as this computer's own CLI check sees it. */
+const usableCli = (status: AgentCliStatus | null | undefined) =>
+  status?.installed === true && status.loggedIn !== false
+
 /**
- * The runtime on this computer the first Bot is meant for: Claude Code, then Codex, then Grok
- * Build, installed and not signed out, as this computer's own CLI check sees it. Null means
- * none, and only then does the Bot go to the Box.
+ * The runtimes on this computer the first Bot may start on, best first: Claude Code, then Codex,
+ * then Grok Build, installed and not signed out. Empty means none.
  */
+export function localStarterProviders(
+  cli: (provider: LocalAgentProvider) => AgentCliStatus | null | undefined,
+): LocalAgentProvider[] {
+  return STARTER_LOCAL_PROVIDERS.filter((provider) => usableCli(cli(provider)))
+}
+
+/** The best of those; null sends the Bot to the Box. */
 export function plannedLocalProvider(
   cli: (provider: LocalAgentProvider) => AgentCliStatus | null | undefined,
 ): LocalAgentProvider | null {
-  return (
-    STARTER_LOCAL_PROVIDERS.find((provider) => {
-      const status = cli(provider)
-
-      return status?.installed === true && status.loggedIn !== false
-    }) ?? null
-  )
+  return localStarterProviders(cli).at(0) ?? null
 }
 
-/** This computer's device when the first Bot starts on one of its runtimes, else nothing. */
+/**
+ * Everything the first Bot can be started on, in the order shown: this computer's runtimes, then
+ * OpenCode on the free computer when there is one. With a Box it is never empty.
+ */
+export function starterChoices(
+  state: LocalRuntimeState | null | undefined,
+  boxAvailable: boolean,
+): StarterChoice[] {
+  // Off in a development window on Nuphos Cloud, which never registers this computer there.
+  const here = state?.detectionDisabled
+    ? []
+    : localStarterProviders((provider) => state?.agents[provider]?.cli)
+
+  return boxAvailable ? [...here, 'opencode'] : here
+}
+
+/**
+ * This computer's device when the first Bot starts on one of its runtimes (`choice`, else the
+ * best one), else nothing.
+ */
 export function localStarterDevice(
   state: LocalRuntimeState | null | undefined,
+  choice?: StarterChoice,
 ): string | undefined {
+  if (choice === 'opencode') return undefined
   // Off in a development window on Nuphos Cloud, which never registers this computer there.
   const deviceId = state?.detectionDisabled ? undefined : state?.deviceId
+  const providers = localStarterProviders((provider) => state?.agents[provider]?.cli)
 
-  return deviceId && plannedLocalProvider((provider) => state?.agents[provider].cli)
+  return deviceId && (choice ? providers.includes(choice) : providers.length > 0)
     ? deviceId
     : undefined
 }

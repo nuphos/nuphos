@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { agentProvider } from '../../../types/runtime'
+import { InstallButton } from '../../settings/InstallAgentButton'
 import { PreviewTag } from '../../settings/PreviewTag'
 import { RuntimeLoginDialog } from '../../settings/RuntimeLoginDialog'
 import { useLocalAgentLogin } from '../../settings/useLocalAgentLogin'
@@ -65,10 +66,27 @@ function RowLayout({
           </p>
           <p className="text-[12px] text-tertiary">{STATUS_TEXT[status]()}</p>
         </div>
-        {status === 'signed-out' ? action : <StatusPill status={status} />}
+        {action ?? (status === 'signed-out' ? null : <StatusPill status={status} />)}
       </div>
       {below}
     </li>
+  )
+}
+
+/** A runtime this computer does not have yet, with the installer that adds it. */
+export function MissingRuntimeRow({ provider }: { provider: LocalAgentProvider }) {
+  return (
+    <RowLayout
+      provider={provider}
+      status="missing"
+      action={
+        <InstallButton
+          provider={provider}
+          short
+          onDone={() => void rescanRuntimes().catch(() => null)}
+        />
+      }
+    />
   )
 }
 

@@ -26,11 +26,11 @@ for (const [key, value] of Object.entries(browser))
 
 mock.module('../../settings/InstallAgentButton', () => ({ InstallButton: () => null }))
 
-const { AddableRuntimes } = await import('./LocalRuntimes')
+const { RuntimeGroups } = await import('./LocalRuntimes')
 const { LOCAL_AGENT_PROVIDERS } = await import('../../../api/local-agent-providers')
 const { createRoot } = await import('react-dom/client')
 
-test('on Windows, the runtimes to add leave out Cursor, CodeBuddy and MiniMax Code', async () => {
+test('on Windows, the runtimes not installed leave out Cursor, CodeBuddy and MiniMax Code', async () => {
   const statuses = Object.fromEntries(
     LOCAL_AGENT_PROVIDERS.map((provider) => [provider, 'missing']),
   ) as RuntimeStatuses
@@ -39,7 +39,7 @@ test('on Windows, the runtimes to add leave out Cursor, CodeBuddy and MiniMax Co
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
-  await act(() => root.render(createElement(AddableRuntimes, { statuses })))
+  await act(() => root.render(createElement(RuntimeGroups, { statuses })))
 
   try {
     const names = [...container.querySelectorAll('li')].map((li) => li.textContent?.trim())

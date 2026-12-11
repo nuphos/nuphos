@@ -7,7 +7,7 @@ import {
   waitForLocalStarter,
 } from './starterSelection'
 
-import type { StarterRuntime } from './starterSelection'
+import type { StarterChoice, StarterRuntime } from './starterSelection'
 import type { AgentDevice } from '../../../api/device-types'
 import type { AtlasTeam } from '../../../types'
 
@@ -21,8 +21,8 @@ const CAP_MS = 300_000
 export class ClaimFailure extends Error {}
 
 /**
- * A signed-in Claude Code, Codex or Grok Build on this computer when there is
- * one, else OpenCode on the free computer, waited for in the background. When
+ * The runtime picked on the first Bot's page. Without a pick: a signed-in Claude Code, Codex or
+ * Grok Build on this computer when there is one, else OpenCode on the free computer, waited for in the background. When
  * this computer has one but Nuphos does not see it usable yet, this waits a
  * few seconds and then fails, so Retry shows instead of the Bot quietly
  * landing on the Box.
@@ -30,12 +30,16 @@ export class ClaimFailure extends Error {}
 export async function starterRuntime(
   teamId: string,
   cancelled: () => boolean,
+  choice?: StarterChoice,
 ): Promise<StarterRuntime> {
   const state = await api.localRuntimeGetState().catch(() => null)
-  const deviceId = localStarterDevice(state)
+  const deviceId = localStarterDevice(state, choice)
 
   if (deviceId) {
-    const provider = plannedLocalProvider((agent) => state?.agents[agent].cli)
+    const provider =
+      choice && choice !== 'opencode'
+        ? choice
+        : plannedLocalProvider((agent) => state?.agents[agent]?.cli)
 
     // A CLI signed in after this computer first listed its agents is imported now (#6501); one
     // that cannot be leaves the wait to fail, so Retry shows.

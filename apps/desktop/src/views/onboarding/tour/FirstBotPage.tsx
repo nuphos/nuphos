@@ -1,26 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 
+import clsx from 'clsx'
+
+import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { Button } from '../../../components/ui/button'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
+import { agentProvider } from '../../../types/runtime'
 
 import { resolveOwnTeam, starterRuntime } from './claimComputer'
 import { FacePicker } from './ClaimParts'
 import { createStarterBot, defaultBotName } from './createStarterBot'
 import { faceSrc, randomFace } from './faces'
 import { useSequence } from './sequence'
-import { localStarterDevice } from './starterSelection'
+import { localStarterDevice, starterChoices } from './starterSelection'
 import { TourLayout } from './TourLayout'
 
-import type { StarterRuntime } from './starterSelection'
+import type { StarterChoice, StarterRuntime } from './starterSelection'
 import type { TourTool } from './tools'
 import type { AtlasTeam } from '../../../types'
 
 /**
- * A face and a name for the first Bot. Create picks where it runs without
- * saying so: this computer's signed-in Claude Code or Codex, else the computer
- * from Nuphos, waited for behind the same "setting up" state. With neither, it
- * goes on to the team without a Bot.
+ * A face, a name and a runtime for the first Bot. The runtime starts as this computer's best
+ * signed-in one (Claude Code, Codex, Grok Build), else OpenCode on the computer from Nuphos, which
+ * is always on the list when there is one, and waited for behind the "setting up" state. With
+ * neither, it goes on to the team without a Bot.
  */
 export function FirstBotPage({
   boxAvailable,
@@ -46,6 +50,10 @@ export function FirstBotPage({
   const runtime = useRef<StarterRuntime | undefined>(undefined)
   const suggested = defaultBotName(face)
   const local = useLocalRuntimeState()
+  const choices = starterChoices(local, boxAvailable)
+  const [picked, setPicked] = useState<StarterChoice | null>(null)
+  // Until one is picked, the first: this computer's best runtime, else OpenCode.
+  const choice = picked && choices.includes(picked) ? picked : choices.at(0)
   // What the button says and what Create does both follow this one value.
   const startsBot = boxAvailable || localStarterDevice(local) !== undefined
 
@@ -72,7 +80,7 @@ export function FirstBotPage({
 
         return
       }
-      runtime.current ??= await starterRuntime(team.current, () => cancelled.current)
+      runtime.current ??= await starterRuntime(team.current, () => cancelled.current, choice)
       const channelId = await createStarterBot({
         teamId: team.current,
         runtime: runtime.current,
@@ -130,6 +138,14 @@ export function FirstBotPage({
                 className="h-12 w-60 rounded-full border border-line-control bg-surface-raised px-4 text-center text-[17px] font-semibold text-primary outline-none placeholder:text-tertiary focus:border-line-focus"
               />
             </div>
+            {startsBot && choice && (
+              <RuntimePicker
+                choices={choices}
+                value={choice}
+                disabled={creating}
+                onPick={setPicked}
+              />
+            )}
             <div className="w-full" inert={creating}>
               <FacePicker face={face} onPick={setFace} />
             </div>
@@ -137,5 +153,47 @@ export function FirstBotPage({
         }
       />
     </form>
+  )
+}
+
+/** Where the first Bot works: one of this computer's runtimes, or OpenCode on the free computer. */
+function RuntimePicker({
+  choices,
+  value,
+  disabled,
+  onPick,
+}: {
+  choices: readonly StarterChoice[]
+  value: StarterChoice
+  disabled: boolean
+  onPick: (choice: StarterChoice) => void
+}) {
+  return (
+    <div role="radiogroup" aria-label={t('Runtime')} className="flex flex-wrap justify-center gap-2">
+      {choices.map((choice) => {
+        const selected = choice === value
+
+        return (
+          <button
+            key={choice}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            onClick={() => onPick(choice)}
+            className={clsx(
+              'flex items-center gap-2 rounded-full border px-3.5 py-2 text-left text-[13px] text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
+              selected ? 'border-line-focus bg-surface-raised' : 'border-line-control hover:bg-state-hover',
+            )}
+          >
+            <AgentProviderIcon provider={choice} className="h-4 w-4" aria-hidden />
+            <span className="font-medium">{agentProvider(choice).label}</span>
+            <span className="text-[12px] text-tertiary">
+              {choice === 'opencode' ? t('Free computer from us') : t('This computer')}
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
