@@ -4,12 +4,13 @@ import ai.nuphos.android.R
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.chat.ComposerChip
 import ai.nuphos.android.ui.components.RuntimeMark
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,9 +52,12 @@ fun AgentChip(
             .semantics { contentDescription = description },
         labelModifier = Modifier.widthIn(max = 160.dp),
         leadingIcon = {
-            // Selecting the first runtime must leave the Send button in place.
-            if (resolvedProvider == null) Spacer(Modifier.size(16.dp))
-            else RuntimeMark(resolvedProvider, 16.dp)
+            // Keep the control row the same height when the first runtime is selected.
+            if (resolvedProvider == null) {
+                Icon(painterResource(R.drawable.bot_runtime_cpu), contentDescription = null, modifier = Modifier.size(16.dp))
+            } else {
+                RuntimeMark(resolvedProvider, 16.dp)
+            }
         },
     )
 }
