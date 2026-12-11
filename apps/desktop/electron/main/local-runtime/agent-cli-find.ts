@@ -100,12 +100,6 @@ const CLI_NAME: Partial<Record<LocalAgentProvider, string>> = {
   minimax: 'mcode',
 }
 
-/** The command name a terminal runs for this agent, which is also the process to ignore
- *  when looking for servers that agent started. */
-export function agentCliCommand(provider: LocalAgentProvider): string {
-  return CLI_NAME[provider] ?? provider
-}
-
 /** The CLI a terminal would run, falling back to the installers' default locations and
  *  then to the copy a desktop app (Claude, ChatGPT) keeps for itself. */
 export function findAgentCli(provider: LocalAgentProvider, env: NodeJS.ProcessEnv): string | null {

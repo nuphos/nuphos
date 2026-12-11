@@ -4,7 +4,6 @@
 import path from 'node:path'
 
 import { executable } from './agent-cli-apps.ts'
-import { claudeRelayEnv } from './claude-settings-auth.ts'
 import { userDir } from './controller-types.ts'
 import { parseCustomAgent, readCustomAgent, saveCustomAgent } from './custom-agent.ts'
 import {
@@ -133,11 +132,8 @@ export function withProviderKey(process: RuntimeProcess, store: KeyStore): Runti
       const custom = await customProviderLaunch(store, options.provider, options.agentHome, options)
 
       if (custom) return process.start({ ...options, secretEnv: custom.env })
-      const auth = options.provider === 'claude-code' ? claudeRelayEnv(options.env) : undefined
 
-      return process.start(
-        auth ? { ...options, secretEnv: { ...auth, ...options.secretEnv } } : options,
-      )
+      return process.start(options)
     },
     stop: () => process.stop(),
     onExit: (listener) => process.onExit(listener),

@@ -11,7 +11,6 @@ import type {
   ShareTrustDuration,
   VaultRef,
 } from './device-types.ts'
-import type { LocalEnvironmentReport } from './local-environment.ts'
 
 export const deviceApi = {
   deviceGetIdentity: () => window.api.deviceGetIdentity(),
@@ -57,13 +56,6 @@ export const deviceApi = {
     window.api.localRuntimeInstallAgent(provider),
   localRuntimeLatestAgentVersions: () => window.api.localRuntimeLatestAgentVersions(),
   localRuntimeOpenWorkspace: () => window.api.localRuntimeOpenWorkspace(),
-  localRuntimeSetEnvironmentSessions: (
-    teamId: string,
-    sessions: { sessionId: string; rootDir: string }[],
-  ) => window.api.localRuntimeSetEnvironmentSessions(teamId, sessions),
-  localRuntimeEnvironments: () => window.api.localRuntimeEnvironments(),
-  onLocalEnvironments: (cb: (reports: LocalEnvironmentReport[]) => void) =>
-    window.api.onLocalEnvironments(cb),
   boxListDevices: (options?: AgentDeviceListOptions) => window.api.boxListDevices(options),
   boxCreate: (
     label?: string,

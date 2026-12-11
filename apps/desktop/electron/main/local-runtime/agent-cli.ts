@@ -13,8 +13,6 @@ import { locateAgentCli } from './agent-cli-find.ts'
 import { OPENCODE_AUTH_LIST, parseOpenCodeAuthList } from './agent-cli-opencode.ts'
 import { CODEX_MIN_VERSION, olderThan, versionOf } from './agent-cli-version.ts'
 import { claudeKeychainService } from './claude-keychain.ts'
-import { claudeAuthPresent, claudeUserAuth } from './claude-settings-auth.ts'
-import { cursorKeychainLogin } from './owner-login-link.ts'
 import { agentCliEnv } from './config.ts'
 import { homeLogin } from './providers.ts'
 
@@ -115,9 +113,6 @@ async function loginOf(
     }))
   const fromHome = await homeLogin(provider, agentHome)
 
-  if (fromHome) return { loggedIn: true }
-  // macOS Cursor stores the login in the keychain, which this home can see once linked.
-  if (provider === 'cursor' && (await cursorKeychainLogin(runtimeEnv))) return { loggedIn: true }
   if (fromHome !== undefined) return { loggedIn: fromHome }
   if (provider === 'claude-code') return claudeLogin(runtimeEnv)
 
@@ -148,22 +143,14 @@ async function claudeLogin(
   const settings = env.CLAUDE_CONFIG_DIR
     ? await readJson(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'))
     : null
-  const stored = settings?.env as
-    { ANTHROPIC_API_KEY?: unknown; ANTHROPIC_AUTH_TOKEN?: unknown } | undefined
-  const key = stored?.ANTHROPIC_API_KEY
-  const token = stored?.ANTHROPIC_AUTH_TOKEN
+  const key = (settings?.env as { ANTHROPIC_API_KEY?: unknown } | undefined)?.ANTHROPIC_API_KEY
 
-  if ((typeof key === 'string' && key) || (typeof token === 'string' && token))
-    return { loggedIn: true, apiKey: true }
-  if (oauth?.accessToken || oauth?.refreshToken)
-    return {
-      loggedIn: true,
-      ...(typeof email === 'string' ? { account: email } : {}),
-    }
-  // The owner's Claude settings live beside their terminal, not in the empty home Nuphos gives the agent.
-  if (claudeAuthPresent(claudeUserAuth(homeOf(env)))) return { loggedIn: true, apiKey: true }
+  if (typeof key === 'string' && key) return { loggedIn: true, apiKey: true }
 
-  return { loggedIn: false, ...(typeof email === 'string' ? { account: email } : {}) }
+  return {
+    loggedIn: Boolean(oauth?.accessToken || oauth?.refreshToken),
+    ...(typeof email === 'string' ? { account: email } : {}),
+  }
 }
 
 export async function readJson(file: string): Promise<Record<string, unknown> | null> {

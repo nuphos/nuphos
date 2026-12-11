@@ -33,7 +33,6 @@ import type {
   ShareTrustDuration,
   SignInAsk,
 } from './device-types.ts'
-import type { LocalEnvironmentReport } from './local-environment.ts'
 
 export type WindowDeviceApi = {
   onWindowFullScreenChanged?: (cb: (fullScreen: boolean) => void) => () => void
@@ -74,13 +73,6 @@ export type WindowDeviceApi = {
   localRuntimeInstallAgent(provider: LocalAgentProvider): Promise<LocalRuntimeState>
   localRuntimeLatestAgentVersions(): Promise<Partial<Record<LocalAgentProvider, string>>>
   localRuntimeOpenWorkspace(): Promise<void>
-  /** Conversation folders on this computer, so their servers and apps can be found. */
-  localRuntimeSetEnvironmentSessions(
-    teamId: string,
-    sessions: { sessionId: string; rootDir: string }[],
-  ): Promise<void>
-  localRuntimeEnvironments(): Promise<LocalEnvironmentReport[]>
-  onLocalEnvironments(cb: (reports: LocalEnvironmentReport[]) => void): () => void
   boxListDevices(options?: AgentDeviceListOptions): Promise<AgentDeviceList>
   boxCreate(
     label?: string,

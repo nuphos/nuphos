@@ -14,7 +14,6 @@ import { readThisComputerFile, resolveThisComputerFile } from './linked-file.ts'
 import { installAgentCli } from './local-runtime/agent-cli-install.ts'
 import { latestAgentCliVersions, updateAgentCli } from './local-runtime/agent-cli-update.ts'
 import { refreshRunningModels } from './local-runtime/agent-models.ts'
-import { localEnvironments, setLocalEnvironmentSessions } from './local-runtime/environment-host.ts'
 import { findInstalledAgents } from './local-runtime/installed-scan.ts'
 import {
   cancelLocalClaudeLogin,
@@ -120,7 +119,4 @@ export const deviceChannels = {
   },
   'localRuntime:latestAgentVersions': () => latestAgentCliVersions(),
   'localRuntime:openWorkspace': () => openLocalRuntimeWorkspace(),
-  'localRuntime:setEnvironmentSessions': (_event: unknown, teamId: unknown, sessions: unknown) =>
-    setLocalEnvironmentSessions(teamId, sessions),
-  'localRuntime:environments': () => localEnvironments(),
 }

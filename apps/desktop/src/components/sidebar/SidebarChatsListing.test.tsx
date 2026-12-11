@@ -10,13 +10,7 @@ import type { Item } from './types'
 // The listing as TanStack Query reports it; each test sets the state it needs.
 let listing: { data?: unknown[]; isPending: boolean; isError: boolean }
 
-mock.module('../../api', () => ({
-  api: {
-    localRuntimeGetState: async () => null,
-    onLocalRuntimeState: () => () => {},
-    localRuntimeSetEnvironmentSessions: async () => {},
-  },
-}))
+mock.module('../../api', () => ({ api: {} }))
 mock.module('../ui/toast', () => ({ toast: {} }))
 mock.module('./agentSessions', () => ({
   useAgentSessions: () => listing,

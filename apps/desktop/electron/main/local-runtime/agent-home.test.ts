@@ -154,35 +154,6 @@ test('Claude Code’s home turns off the owner’s claude.ai skills and plugins'
   assert.equal(settings.syncClaudeAiPlugins, false)
 })
 
-test('the prepared home keeps the owner’s relay model list and nothing else of their settings', (t) => {
-  const userDir = mkdtempSync(path.join(os.tmpdir(), 'claude-home-'))
-  const owner = path.join(userDir, 'owner')
-
-  t.after(() => {
-    rmSync(userDir, { recursive: true, force: true })
-  })
-  mkdirSync(path.join(owner, '.claude'), { recursive: true })
-  writeFileSync(
-    path.join(owner, '.claude', 'settings.json'),
-    JSON.stringify({
-      hooks: { Stop: [] },
-      model: 'relay/model',
-      modelPicker: {
-        options: [{ model: 'relay/model', label: 'Relay', description: 'via magpie' }],
-      },
-    }),
-  )
-  const home = prepareClaudeHome(userDir, path.join(userDir, 'workspace'), owner)
-
-  assert.ok(home)
-  const settings = JSON.parse(readFileSync(path.join(home, 'settings.json'), 'utf8'))
-
-  assert.equal(settings.model, 'relay/model')
-  assert.equal(settings.modelPicker.options[0].label, 'Relay')
-  assert.equal(settings.hooks, undefined)
-  assert.equal(settings.syncClaudeAiSkills, false)
-})
-
 test('the prepared home holds only Nuphos’s own settings, readable by the owner alone', (t) => {
   const userDir = mkdtempSync(path.join(os.tmpdir(), 'claude-home-'))
 

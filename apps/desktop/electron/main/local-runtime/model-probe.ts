@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process'
 
-import { claudeRelayEnv } from './claude-settings-auth.ts'
 import { agentEnv } from './config.ts'
 import { customProviderLaunch } from './custom-provider.ts'
 import { adapterRpc, endTree } from './model-probe-rpc.ts'
@@ -267,7 +266,6 @@ export function bundledModelProbe(bundle: () => LocalRuntimeBundle | null, keys?
 
     if (!staged || !adapter) throw new Error('The local runtime is not bundled')
     const custom = keys && (await customProviderLaunch(keys, provider, agentHome, { cliPath, env }))
-    const relay = !custom && provider === 'claude-code' ? claudeRelayEnv(env) : undefined
 
     return probeLocalModels({
       nodeExecPath: process.execPath,
@@ -287,7 +285,6 @@ export function bundledModelProbe(bundle: () => LocalRuntimeBundle | null, keys?
         env,
       }),
       ...(custom ? { secretEnv: custom.env, models: custom.models } : {}),
-      ...(relay ? { secretEnv: relay } : {}),
     })
   }
 }

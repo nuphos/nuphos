@@ -155,33 +155,6 @@ test(
 )
 
 test(
-  'a token in the owner’s Claude settings signs the agent in without copying the token out',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-cli-settings-'))
-
-    t.after(() => rmSync(dir, { recursive: true, force: true }))
-    writeFileSync(path.join(dir, 'claude'), '#!/bin/sh\necho 2.1.0\n', { mode: 0o700 })
-    mkdirSync(path.join(dir, '.claude'))
-    writeFileSync(
-      path.join(dir, '.claude', 'settings.json'),
-      JSON.stringify({
-        env: { ANTHROPIC_AUTH_TOKEN: 'test-token', ANTHROPIC_BASE_URL: 'https://gw.example/v1' },
-      }),
-    )
-    const status = await probeAgentCli(
-      'claude-code',
-      { PATH: dir, HOME: dir },
-      path.join(dir, 'agent'),
-    )
-
-    assert.equal(status.installed && status.loggedIn, true)
-    assert.equal(status.installed && status.apiKey, true)
-    assert.equal(JSON.stringify(status).includes('test-token'), false)
-  },
-)
-
-test(
   'Grok Build and DSH are signed in once their credential file is in the agent home',
   { skip: process.platform === 'win32' },
   async (t) => {
