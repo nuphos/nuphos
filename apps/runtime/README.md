@@ -245,8 +245,7 @@ From then on the same page is the runtime's console. Sign in with the password t
 
 The console keeps its state in `/home/node/.nuphos-runtime`: `console.json` holds
 the password hash and when the runtime was set up, `bindings.json` holds a SHA-256
-digest of each team's keys (never the keys), and `instance-id` identifies the
-runtime. **`/home/node` must be persistent**, so mount a volume there as above.
+digest of each team's keys (never the keys). **`/home/node` must be persistent**, so mount a volume there as above.
 
 #### Forgotten console password
 
