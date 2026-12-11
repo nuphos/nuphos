@@ -60,6 +60,16 @@ jobs:
       - name: Build
         run: |
           bash apps/ios/runtime/scripts/build-rust.sh ${{ matrix.sdk }}
+      # App Store review rejects apps that reference JavaScriptCore SPI (ITMS-90338).
+      - name: No JavaScriptCore SPI
+        run: |
+          spi=$(nm -u "$IOS_RUNTIME_OUT_DIR"/codex/codex-rs/target/*/release/libnuphos_ios_runtime.a \
+            | grep -E '^_JSContextGroup(Set|Clear)ExecutionTimeLimit$' | sort -u || true)
+          if [ -n "$spi" ]; then
+            echo "::error::the staticlib references JavaScriptCore SPI: $spi"
+            exit 1
+          fi
+          echo "no JavaScriptCore SPI references"
       - name: Save the cargo registry cache
         if: matrix.sdk == 'iphoneos' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

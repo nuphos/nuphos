@@ -8,16 +8,16 @@ Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
  codex-rs/code-mode-runtime/build.rs           |   9 +
  .../code-mode-runtime/src/cell_actor/mod.rs   |   4 +-
  codex-rs/code-mode-runtime/src/lib.rs         |   9 +
- .../code-mode-runtime/src/runtime/jsc/ffi.rs  | 156 ++++
- .../code-mode-runtime/src/runtime/jsc/mod.rs  | 857 ++++++++++++++++++
- .../src/runtime/jsc/prelude.js                | 239 +++++
+ .../code-mode-runtime/src/runtime/jsc/ffi.rs  | 144 +++
+ .../code-mode-runtime/src/runtime/jsc/mod.rs  | 930 ++++++++++++++++++
+ .../src/runtime/jsc/prelude.js                | 240 +++++
  .../src/runtime/mcp_result.rs                 |   3 +
- codex-rs/code-mode-runtime/src/runtime/mod.rs |  35 +
+ codex-rs/code-mode-runtime/src/runtime/mod.rs |  43 +
  codex-rs/code-mode-runtime/src/v8_init.rs     |   1 +
  codex-rs/code-mode-runtime/src/v8_stub.rs     |  21 +
  .../code-mode-runtime/tests/array_sort.rs     |   1 +
  codex-rs/code-mode-runtime/tests/jit.rs       |   1 +
- 13 files changed, 1342 insertions(+), 4 deletions(-)
+ 13 files changed, 1412 insertions(+), 4 deletions(-)
  create mode 100644 codex-rs/code-mode-runtime/build.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
@@ -119,18 +119,18 @@ index b97819b8fe..b9e17a04ac 100644
 +pub use v8_stub::{V8JitMode, initialize_v8, run_ui_sandbox};
 diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
 new file mode 100644
-index 0000000000..31a48799b3
+index 0000000000..ba882c78de
 --- /dev/null
 +++ b/codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,144 @@
 +//! Minimal bindings to the JavaScriptCore C API (system framework on iOS and macOS).
++//! Public API only: App Store review rejects apps that reference JavaScriptCore SPI.
 +#![allow(non_camel_case_types, dead_code)]
 +
 +use std::ffi::c_void;
 +
 +pub type JSContextRef = *const c_void;
 +pub type JSGlobalContextRef = *mut c_void;
-+pub type JSContextGroupRef = *const c_void;
 +pub type JSStringRef = *mut c_void;
 +pub type JSValueRef = *const c_void;
 +pub type JSObjectRef = *mut c_void;
@@ -146,15 +146,11 @@ index 0000000000..31a48799b3
 +    exception: *mut JSValueRef,
 +) -> JSValueRef;
 +
-+pub type JSShouldTerminateCallback =
-+    unsafe extern "C" fn(ctx: JSContextRef, context: *mut c_void) -> bool;
-+
 +#[link(name = "JavaScriptCore", kind = "framework")]
 +unsafe extern "C" {
 +    pub fn JSGlobalContextCreate(global_object_class: JSClassRef) -> JSGlobalContextRef;
 +    pub fn JSGlobalContextRelease(ctx: JSGlobalContextRef);
 +    pub fn JSContextGetGlobalObject(ctx: JSContextRef) -> JSObjectRef;
-+    pub fn JSContextGetGroup(ctx: JSContextRef) -> JSContextGroupRef;
 +
 +    pub fn JSStringCreateWithCharacters(chars: *const JSChar, num_chars: usize) -> JSStringRef;
 +    pub fn JSStringRelease(string: JSStringRef);
@@ -223,14 +219,6 @@ index 0000000000..31a48799b3
 +    ) -> JSObjectRef;
 +    pub fn JSValueProtect(ctx: JSContextRef, value: JSValueRef);
 +    pub fn JSValueUnprotect(ctx: JSContextRef, value: JSValueRef);
-+
-+    // Exported by JavaScriptCore (JSContextRefPrivate.h); used for cancellation and exit().
-+    pub fn JSContextGroupSetExecutionTimeLimit(
-+        group: JSContextGroupRef,
-+        limit: f64,
-+        callback: Option<JSShouldTerminateCallback>,
-+        context: *mut c_void,
-+    );
 +}
 +
 +/// Owned JS string created from Rust text.
@@ -281,10 +269,10 @@ index 0000000000..31a48799b3
 +}
 diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
 new file mode 100644
-index 0000000000..e16296aa90
+index 0000000000..dd1c9831de
 --- /dev/null
 +++ b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
-@@ -0,0 +1,857 @@
+@@ -0,0 +1,930 @@
 +//! Code-mode cells on JavaScriptCore, for platforms where V8 cannot run (iOS: no JIT, no
 +//! process spawning). Same events and commands as the V8 runtime; the JS-facing globals live
 +//! in `prelude.js` and reach Rust through one native `host` function.
@@ -294,7 +282,6 @@ index 0000000000..e16296aa90
 +use std::cell::RefCell;
 +use std::collections::HashMap;
 +use std::collections::HashSet;
-+use std::ffi::c_void;
 +use std::panic::AssertUnwindSafe;
 +use std::panic::catch_unwind;
 +use std::sync::Arc;
@@ -328,7 +315,8 @@ index 0000000000..e16296aa90
 +use ffi::*;
 +
 +const MAX_PRELOAD_BINDING_CHARS: usize = 96;
-+const WATCHDOG_SECONDS: f64 = 0.05;
++/// How long a terminated cell may take to unwind before its result is reported without it.
++const TERMINATION_GRACE: Duration = Duration::from_millis(250);
 +const TERMINATED: &str = "JavaScript execution terminated";
 +const CONTENT_HELPER_EXPECTS_MESSAGE: &str = "content expects one MCP ContentBlock";
 +const IMAGE_HELPER_EXPECTS_MESSAGE: &str = "image expects a non-empty image URL string, an object with image_url and optional detail, or a raw MCP image block";
@@ -339,14 +327,60 @@ index 0000000000..e16296aa90
 +const INVALID_AUDIO_URL_ERROR: &str =
 +    "Tool call failed: invalid audio output. Pass a base64 data URI instead";
 +
-+/// Stops a running cell: checked by the JavaScriptCore watchdog during execution.
-+#[derive(Clone, Debug)]
-+pub(crate) struct TerminateHandle(Arc<AtomicBool>);
++/// Stops a running cell. JavaScriptCore has no public API to interrupt running script (the
++/// execution time limit is private SPI, which App Store review rejects), so termination is
++/// cooperative: every host call made after it throws, which unwinds code that talks to the
++/// host. Script that never calls the host (`while (true) {}`) cannot be interrupted; once
++/// `TERMINATION_GRACE` passes, the result is reported without it and the runtime thread is
++/// abandoned, so the cell still ends.
++#[derive(Clone)]
++pub(crate) struct TerminateHandle(Arc<Finish>);
++
++impl std::fmt::Debug for TerminateHandle {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_tuple("TerminateHandle").finish_non_exhaustive()
++    }
++}
 +
 +impl TerminateHandle {
 +    pub(crate) fn terminate_execution(&self) -> bool {
-+        self.0.store(true, Ordering::SeqCst);
++        self.0.terminate.store(true, Ordering::SeqCst);
++        self.0.report_after_grace(Some(TERMINATED.to_string()));
 +        true
++    }
++}
++
++/// Shared by the runtime thread and its `TerminateHandle`, so a cell reports exactly one result.
++struct Finish {
++    terminate: AtomicBool,
++    result_sent: AtomicBool,
++    fallback_armed: AtomicBool,
++    event_tx: RuntimeEventSender,
++}
++
++impl Finish {
++    /// Claims the cell's single result; `false` when it was already reported.
++    fn claim_result(&self) -> bool {
++        !self.result_sent.swap(true, Ordering::SeqCst)
++    }
++
++    /// Reports `error_text` as the result unless the runtime thread does so within the grace.
++    fn report_after_grace(self: &Arc<Self>, error_text: Option<String>) {
++        if self.fallback_armed.swap(true, Ordering::SeqCst) {
++            return;
++        }
++        let finish = Arc::clone(self);
++        let _ = std::thread::Builder::new()
++            .name("code-mode-jsc-termination".into())
++            .spawn(move || {
++                std::thread::sleep(TERMINATION_GRACE);
++                if finish.claim_result() {
++                    let _ = finish.event_tx.blocking_send(RuntimeEvent::Result {
++                        stored_value_writes: HashMap::new(),
++                        error_text,
++                    });
++                }
++            });
 +    }
 +}
 +
@@ -363,7 +397,7 @@ index 0000000000..e16296aa90
 +    runtime_command_tx: std_mpsc::Sender<RuntimeCommand>,
 +    exit_requested: bool,
 +    completion: Option<Option<String>>,
-+    terminate: Arc<AtomicBool>,
++    finish: Arc<Finish>,
 +}
 +
 +thread_local! {
@@ -391,7 +425,12 @@ index 0000000000..e16296aa90
 +    let event_tx = event_tx.into();
 +    let (command_tx, command_rx) = std_mpsc::channel();
 +    let (control_tx, control_rx) = std_mpsc::channel();
-+    let terminate = Arc::new(AtomicBool::new(false));
++    let finish = Arc::new(Finish {
++        terminate: AtomicBool::new(false),
++        result_sent: AtomicBool::new(false),
++        fallback_armed: AtomicBool::new(false),
++        event_tx: event_tx.clone(),
++    });
 +    let state = State {
 +        event_tx: event_tx.clone(),
 +        pending_tool_calls: HashSet::new(),
@@ -405,7 +444,7 @@ index 0000000000..e16296aa90
 +        runtime_command_tx: command_tx.clone(),
 +        exit_requested: false,
 +        completion: None,
-+        terminate: Arc::clone(&terminate),
++        finish: Arc::clone(&finish),
 +    };
 +    let preloads = request.tool_preloads;
 +    let source = request.source;
@@ -415,30 +454,13 @@ index 0000000000..e16296aa90
 +        run_runtime(state, preloads, &source, &event_tx, &command_rx, &control_rx, pending_mode);
 +        STATE.with(|state| state.borrow_mut().take());
 +    });
-+    Ok((command_tx, control_tx, TerminateHandle(terminate)))
-+}
-+
-+/// JavaScriptCore calls this once per time limit and does not re-arm after `false`, so
-+/// re-arm here (as WebKit's own API tests do) to keep checking for the whole cell.
-+unsafe extern "C" fn should_terminate(ctx: JSContextRef, flag: *mut c_void) -> bool {
-+    if unsafe { (*(flag as *const AtomicBool)).load(Ordering::SeqCst) } {
-+        return true;
-+    }
-+    unsafe {
-+        JSContextGroupSetExecutionTimeLimit(
-+            JSContextGetGroup(ctx),
-+            WATCHDOG_SECONDS,
-+            Some(should_terminate),
-+            flag,
-+        );
-+    }
-+    false
++    Ok((command_tx, control_tx, TerminateHandle(finish)))
 +}
 +
 +struct Context {
 +    ctx: JSGlobalContextRef,
 +    internals: JSObjectRef,
-+    terminate: Arc<AtomicBool>,
++    finish: Arc<Finish>,
 +}
 +
 +impl Drop for Context {
@@ -447,32 +469,18 @@ index 0000000000..e16296aa90
 +            if !self.internals.is_null() {
 +                JSValueUnprotect(self.ctx, self.internals as JSValueRef);
 +            }
-+            JSContextGroupSetExecutionTimeLimit(
-+                JSContextGetGroup(self.ctx),
-+                f64::INFINITY,
-+                None,
-+                std::ptr::null_mut(),
-+            );
 +            JSGlobalContextRelease(self.ctx);
 +        }
 +    }
 +}
 +
 +impl Context {
-+    fn new(terminate: Arc<AtomicBool>) -> Result<Self, String> {
++    fn new(finish: Arc<Finish>) -> Result<Self, String> {
 +        let ctx = unsafe { JSGlobalContextCreate(std::ptr::null_mut()) };
 +        if ctx.is_null() {
 +            return Err("failed to create JavaScriptCore context".to_string());
 +        }
-+        unsafe {
-+            JSContextGroupSetExecutionTimeLimit(
-+                JSContextGetGroup(ctx),
-+                WATCHDOG_SECONDS,
-+                Some(should_terminate),
-+                Arc::as_ptr(&terminate) as *mut c_void,
-+            );
-+        }
-+        let mut this = Self { ctx, internals: std::ptr::null_mut(), terminate };
++        let mut this = Self { ctx, internals: std::ptr::null_mut(), finish };
 +        let factory = this.evaluate(include_str!("prelude.js"), "code-mode-prelude.js")?;
 +        let host_name = JsString::new("host");
 +        let host = unsafe { JSObjectMakeFunctionWithCallback(ctx, host_name.0, host_callback) };
@@ -485,7 +493,7 @@ index 0000000000..e16296aa90
 +    }
 +
 +    fn terminated(&self) -> bool {
-+        self.terminate.load(Ordering::SeqCst)
++        self.finish.terminate.load(Ordering::SeqCst)
 +    }
 +
 +    fn evaluate(&self, source: &str, url: &str) -> Result<JSValueRef, String> {
@@ -585,11 +593,11 @@ index 0000000000..e16296aa90
 +    control_rx: &std_mpsc::Receiver<RuntimeControlCommand>,
 +    pending_mode: PendingRuntimeMode,
 +) {
-+    let terminate = Arc::clone(&state.terminate);
++    let finish = Arc::clone(&state.finish);
 +    let enabled_tools = Arc::clone(&state.enabled_tools);
 +    STATE.with(|slot| *slot.borrow_mut() = Some(state));
 +
-+    let context = match Context::new(terminate) {
++    let context = match Context::new(finish) {
 +        Ok(context) => context,
 +        Err(error_text) => return send_result(event_tx, Some(error_text)),
 +    };
@@ -689,6 +697,10 @@ index 0000000000..e16296aa90
 +}
 +
 +fn send_result(event_tx: &RuntimeEventSender, error_text: Option<String>) {
++    // A terminated cell whose result was already reported after the grace stays silent.
++    if !with_state(|state| state.finish.claim_result()).unwrap_or(true) {
++        return;
++    }
 +    let (writes, exited) = with_state(|state| (state.stored_value_writes.clone(), state.exit_requested))
 +        .unwrap_or_default();
 +    let _ = event_tx.blocking_send(RuntimeEvent::Result {
@@ -722,12 +734,13 @@ index 0000000000..e16296aa90
 +        }
 +    };
 +    let op = arg(0).unwrap_or_default();
-+    // Once termination is requested, stop producing events so a flooding loop never
-+    // blocks on a full channel and reaches the watchdog's next check.
-+    if with_state(|state| state.terminate.load(Ordering::SeqCst)).unwrap_or(true)
++    // Once termination is requested, stop producing events and make every host call throw,
++    // which unwinds script that talks to the host (JavaScriptCore has no public API to
++    // interrupt script that does not).
++    if with_state(|state| state.finish.terminate.load(Ordering::SeqCst)).unwrap_or(true)
 +        && !matches!(op.as_str(), "done" | "fail")
 +    {
-+        return unsafe { make_string(ctx, "U") };
++        return unsafe { make_string(ctx, &format!("E:{TERMINATED}")) };
 +    }
 +    let reply = catch_unwind(AssertUnwindSafe(|| dispatch(&op, arg(1), arg(2))))
 +        .unwrap_or_else(|_| Reply::Error("code mode host panicked".to_string()));
@@ -862,7 +875,10 @@ index 0000000000..e16296aa90
 +        "exit" => {
 +            with_state(|state| {
 +                state.exit_requested = true;
-+                state.terminate.store(true, Ordering::SeqCst);
++                state.finish.terminate.store(true, Ordering::SeqCst);
++                // `exit()` throws to unwind; if script catches that and never returns, the
++                // cell still completes (without error) after the grace.
++                state.finish.report_after_grace(None);
 +            });
 +            Reply::Undefined
 +        }
@@ -1115,39 +1131,84 @@ index 0000000000..e16296aa90
 +    use pretty_assertions::assert_eq;
 +    use tokio::sync::mpsc;
 +
-+    /// The watchdog must keep checking after its first `false`, or later termination hangs.
-+    #[tokio::test(flavor = "multi_thread")]
-+    async fn terminates_a_long_running_cell() {
++    fn start(source: &str) -> (TerminateHandle, mpsc::UnboundedReceiver<RuntimeEvent>) {
 +        let request = CreateCellRequest {
 +            tool_call_id: "call_1".to_string(),
 +            enabled_tools: Default::default(),
 +            tool_preloads: &[],
-+            source: r#"notify("started"); while (true) {}"#.to_string(),
++            source: source.to_string(),
 +            output_truncation: codex_code_mode_protocol::CodeModeOutputTruncation::Client,
 +        };
-+        let (event_tx, mut event_rx) = mpsc::unbounded_channel();
++        let (event_tx, event_rx) = mpsc::unbounded_channel();
 +        let (_commands, _control, handle) =
 +            spawn_runtime(HashMap::new(), request, event_tx, PendingRuntimeMode::Continue, None)
 +                .unwrap();
-+        let mut next = async || {
-+            tokio::time::timeout(Duration::from_secs(2), event_rx.recv()).await.unwrap().unwrap()
-+        };
-+        assert!(matches!(next().await, RuntimeEvent::Started));
-+        assert!(matches!(next().await, RuntimeEvent::Notify { .. }));
-+        tokio::time::sleep(Duration::from_millis(4 * (WATCHDOG_SECONDS * 1000.0) as u64)).await;
++        (handle, event_rx)
++    }
++
++    async fn next(event_rx: &mut mpsc::UnboundedReceiver<RuntimeEvent>) -> RuntimeEvent {
++        tokio::time::timeout(Duration::from_secs(2), event_rx.recv()).await.unwrap().unwrap()
++    }
++
++    /// Asserts the cell reports nothing after its result, even once the grace has passed.
++    async fn assert_silent(event_rx: &mut mpsc::UnboundedReceiver<RuntimeEvent>) {
++        tokio::time::sleep(4 * TERMINATION_GRACE).await;
++        assert!(matches!(
++            event_rx.try_recv(),
++            Err(mpsc::error::TryRecvError::Empty | mpsc::error::TryRecvError::Disconnected)
++        ));
++    }
++
++    /// Script that never calls the host cannot be interrupted, but its cell still ends.
++    #[tokio::test(flavor = "multi_thread")]
++    async fn terminates_a_long_running_cell() {
++        let (handle, mut event_rx) = start(r#"notify("started"); while (true) {}"#);
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Started));
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Notify { .. }));
 +        assert!(handle.terminate_execution());
-+        let RuntimeEvent::Result { error_text, .. } = next().await else {
++        let RuntimeEvent::Result { error_text, .. } = next(&mut event_rx).await else {
 +            panic!("expected a result after termination");
 +        };
 +        assert_eq!(error_text.as_deref(), Some(TERMINATED));
++        assert_silent(&mut event_rx).await;
++    }
++
++    /// Host calls throw after termination, so the runtime thread itself unwinds and reports
++    /// the result (with the cell's stored writes, which the grace fallback does not have).
++    #[tokio::test(flavor = "multi_thread")]
++    async fn host_calls_unwind_a_terminated_cell() {
++        let (handle, mut event_rx) =
++            start(r#"store("k", 1); notify("started"); while (true) { load("k"); }"#);
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Started));
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Notify { .. }));
++        assert!(handle.terminate_execution());
++        let RuntimeEvent::Result { stored_value_writes, error_text } = next(&mut event_rx).await
++        else {
++            panic!("expected a result after termination");
++        };
++        assert!(error_text.is_some());
++        assert!(stored_value_writes.contains_key("k"));
++        assert_silent(&mut event_rx).await;
++    }
++
++    /// `exit()` completes the cell even when script catches it and never returns.
++    #[tokio::test(flavor = "multi_thread")]
++    async fn exit_completes_when_script_catches_it() {
++        let (_handle, mut event_rx) = start(r#"try { exit(); } catch {} while (true) {}"#);
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Started));
++        let RuntimeEvent::Result { error_text, .. } = next(&mut event_rx).await else {
++            panic!("expected a result after exit");
++        };
++        assert_eq!(error_text, None);
++        assert_silent(&mut event_rx).await;
 +    }
 +}
 diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js b/codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js
 new file mode 100644
-index 0000000000..8643d3a1c1
+index 0000000000..16c7b75047
 --- /dev/null
 +++ b/codex-rs/code-mode-runtime/src/runtime/jsc/prelude.js
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,240 @@
 +// JavaScriptCore code-mode globals. The single native entry point `host(op, a, b)`
 +// answers "O:<payload>", "U" (undefined) or "E:<TypeError message>". Values cross
 +// the boundary as JSON text, matching the V8 runtime's JSON round trips.
@@ -1335,8 +1396,9 @@ index 0000000000..8643d3a1c1
 +  });
 +  define("exit", function exit() {
 +    call("exit");
-+    // JavaScriptCore has no uncatchable termination from a native call; the host
-+    // stops this cell at the next watchdog check and drops any later output.
++    // JavaScriptCore has no uncatchable termination from a native call; every later
++    // host call throws and drops its output, and the host ends the cell if script
++    // catches this and never returns.
 +    throw exitSignal;
 +  });
 +  define("setTimeout", function setTimeout(callback, delay) {
@@ -1414,7 +1476,7 @@ index 0aadad0e5d..4d97fdc395 100644
  /// Look for the property without invoking getters or proxy traps.
  pub(super) fn can_omit_fallback(
 diff --git a/codex-rs/code-mode-runtime/src/runtime/mod.rs b/codex-rs/code-mode-runtime/src/runtime/mod.rs
-index 48332c06b3..a12c1a1b58 100644
+index 48332c06b3..258cc8fc37 100644
 --- a/codex-rs/code-mode-runtime/src/runtime/mod.rs
 +++ b/codex-rs/code-mode-runtime/src/runtime/mod.rs
 @@ -1,13 +1,28 @@
@@ -1534,6 +1596,27 @@ index 48332c06b3..a12c1a1b58 100644
              r#"
  let reads = 0;
  const value = {
+@@ -460,12 +495,20 @@ text("continued after cancellation");
+             };
+             assert!(error_text.is_some());
+ 
++            #[cfg(not(jsc_backend))]
+             assert!(
+                 tokio::time::timeout(Duration::from_secs(1), event_rx.recv())
+                     .await
+                     .unwrap()
+                     .is_none()
+             );
++            // JavaScriptCore cannot interrupt script that never calls the host; the cell
++            // ends without it, so only require that nothing follows the result.
++            #[cfg(jsc_backend)]
++            assert!(!matches!(
++                tokio::time::timeout(Duration::from_secs(1), event_rx.recv()).await,
++                Ok(Some(_))
++            ));
+         }
+     }
+ 
 diff --git a/codex-rs/code-mode-runtime/src/v8_init.rs b/codex-rs/code-mode-runtime/src/v8_init.rs
 index 769ab262dd..dddae3bc88 100644
 --- a/codex-rs/code-mode-runtime/src/v8_init.rs
