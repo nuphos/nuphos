@@ -1350,7 +1350,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          # Gradle's dependency and wrapper caches, saved on main by ci-cache.yml.
+          # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
+          # read what it saves: nothing runs this job on main.
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
       - name: Accept SDK licenses and install platform
         run: |
