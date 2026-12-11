@@ -2,7 +2,7 @@
 import { agentEvents, agentLog, delegatedTurn } from './agent-log.ts'
 import { listedConversations } from './channel-helpers.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, pickAgent, send } from './ui.ts'
+import { newTask, openModelChip, pickAgent, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -57,7 +57,6 @@ export const threadScenarios: Scenario[] = [
     // is a top-level Task; a Bot takes the same create_thread path.
     name: "a thread started with no model picked starts on its parent's model",
     run: async (page, stack) => {
-      const chip = () => page.getByRole('button', { name: /^Model settings/ }).click()
       // The parent picks an effort while its agent offers effort levels; the thread's session
       // then has none, as a model without effort levels does. The rest still carries over.
       const stopOffering = await stack.offerDefaultStandIn()
@@ -74,11 +73,11 @@ export const threadScenarios: Scenario[] = [
         await pickAgent(page, 'E2E fixture agent')
         await send(page, 'Before the pick E2E_DELIVERY:inherit-parent')
         await page.getByText('ACK E2E_DELIVERY:inherit-parent').waitFor()
-        await chip()
+        await openModelChip(page)
         await page.getByRole('menuitemcheckbox', { name: /fixture-small/ }).click()
         await page.keyboard.press('Escape')
         await page.getByRole('button', { name: /^Model settings: fixture-small/ }).waitFor()
-        await chip()
+        await openModelChip(page)
         await page.getByRole('slider').press('End')
         await page.waitForTimeout(500)
 
@@ -118,7 +117,7 @@ export const threadScenarios: Scenario[] = [
           ),
         )
         // Fast mode goes back off, as later scenarios expect.
-        await chip()
+        await openModelChip(page)
         await page.getByRole('button', { name: 'Turn off fast mode' }).click()
         await page.keyboard.press('Escape')
         // The same wait: the next scenario's message must not overtake this pick either (#4394).
