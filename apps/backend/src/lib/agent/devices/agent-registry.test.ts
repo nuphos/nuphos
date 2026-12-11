@@ -130,9 +130,32 @@ test('a host that keeps a list drops an agent of its own it no longer lists, run
 })
 
 test('only an agent in its computer’s record is kept while it is not reported', () => {
-  const records = { agents: [{ provider: 'codex', signedIn: true }] as RegisteredAgent[] }
+  const records = {
+    agents: [{ provider: 'codex', signedIn: true }] as RegisteredAgent[],
+    listsAgents: true as const,
+  }
 
   expect(keepsAgent({ provider: 'codex' }, records)).toBe(true)
   expect(keepsAgent({ provider: 'claude-code' }, records)).toBe(false)
   expect(keepsAgent({ provider: 'codex', instanceId: work }, records)).toBe(false)
+  // A host from before its inventory registered only what it saw signed in.
+  const older = { agents: records.agents }
+
+  expect(keepsAgent({ provider: 'claude-code' }, older)).toBe(true)
+  expect(keepsAgent({ provider: 'codex', instanceId: work }, older)).toBe(false)
+})
+
+test('a host that keeps a list registers each agent of its own it lists, signed in or not', () => {
+  const report = {
+    agents: { 'claude-code': cli(true), codex: cli(false), grok: cli(null), opencode: cli(false) },
+    instances: [{ instanceId: orphan, provider: 'codex', label: 'Codex', ...cli(false) }],
+    agentInventory: ['claude-code', 'codex', 'grok'],
+  } as LocalRuntimeStatus
+
+  // OpenCode is installed but not listed; an added agent still joins only once signed in.
+  expect(mergeAgentRegistry([], reportedAgents(report), report)).toEqual([
+    { provider: 'claude-code', signedIn: true },
+    { provider: 'codex', signedIn: false },
+    { provider: 'grok', signedIn: null },
+  ])
 })
