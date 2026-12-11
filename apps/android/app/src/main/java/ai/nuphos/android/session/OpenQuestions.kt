@@ -92,13 +92,10 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     val list: List<BotQuestion> get() = listed.filter { it.id !in answered }
 
     /** The Inbox's list, and its badge: [list] less what its owner snoozed until a time still to come. */
-    val waiting: List<BotQuestion> get() = list.filter { !it.snoozed(now) }
+    val waiting: List<BotQuestion> get() = list.filter { !it.request.snoozed(now) }
 
     /** The Inbox's Snoozed section: what [waiting] leaves out until its time. */
-    val snoozed: List<BotQuestion> get() = list.filter { it.snoozed(now) }
-
-    private fun BotQuestion.snoozed(now: Instant) =
-        request.snoozedUntil?.let { runCatching { Instant.parse(it) }.getOrNull() }?.isAfter(now) == true
+    val snoozed: List<BotQuestion> get() = list.filter { it.request.snoozed(now) }
 
     /** Which of the listing's questions this list shows: all of them, or a Bot's; kept for refreshes after a save. */
     private var pick: (List<AgentConversation>) -> List<BotQuestion> = BotQuestions::open
