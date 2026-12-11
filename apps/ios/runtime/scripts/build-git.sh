@@ -7,7 +7,8 @@
 #     (diff printing, describe tracing) write to the process stdout/stderr.
 #   - Command frontend: lg2 from holzschu/libgit2 (examples/ at LG2_REV), the a-Shell port that
 #     adds branch, pull, rebase, reset, rm, submodule, worktree and credential prompts to
-#     upstream's examples. It binds stdio through ios_system's ios_error.h plus the shim
+#     upstream's examples. patches/lg2/lg2.diff replaces the HTTPS password prompt with the
+#     app's credential (src/git_credential.rs). It binds stdio through ios_system's ios_error.h plus the shim
 #     (ios_error.h leaves puts and some printf paths on the process stdout).
 #   - USE_THREADS=OFF as in holzschu's build: no worker threads left behind when a command
 #     thread is interrupted.
@@ -25,6 +26,12 @@ src=$NET/src/libgit2-$LIBGIT2_VERSION
 fe=$NET/src/lg2-$LG2_REV
 [ -f "$src/CMakeLists.txt" ] || { mkdir -p "$src"; tar -xzf "$lib_tar" -C "$src" --strip-components=1; }
 [ -f "$fe/examples/lg2.c" ] || { mkdir -p "$fe"; tar -xzf "$fe_tar" -C "$fe" --strip-components=1 "libgit2-$LG2_REV/examples"; }
+# patches/lg2/lg2.diff: HTTPS credentials come from the app (nuphos_git_credential) instead of a
+# prompt, and an invalid TLS certificate is refused without asking.
+if [ ! -f "$fe/.ios-patched" ]; then
+  patch -s -p1 -d "$fe" < "$PATCHES/lg2/lg2.diff"
+  touch "$fe/.ios-patched"
+fi
 
 for sdk in $SLICES; do
   slice_env "$sdk"

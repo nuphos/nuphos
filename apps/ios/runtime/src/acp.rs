@@ -597,7 +597,10 @@ impl Agent {
             params["model"] = json!(model);
         }
         let thread_id = match (thread, resume) {
-            (Some(thread), false) => return Ok(thread),
+            (Some(thread), false) => {
+                crate::git_credential::bind(&thread, crate::git_credential::source_from(&cfg.mcp_servers));
+                return Ok(thread);
+            }
             (Some(thread), true) => {
                 params["threadId"] = json!(thread);
                 // After a reconnect the replaced app-server can still hold the thread's rollout
@@ -626,6 +629,7 @@ impl Agent {
                 id
             }
         };
+        crate::git_credential::bind(&thread_id, crate::git_credential::source_from(&cfg.mcp_servers));
         if let Some(s) = self.sessions.lock().unwrap().get_mut(sid) {
             s.thread_id = Some(thread_id.clone());
             s.resume = false;
