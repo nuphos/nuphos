@@ -13,6 +13,7 @@ import * as executionState from '../session-execution-state'
 
 import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
+import * as decisions from './decisions'
 import { endsOnAsk } from './owner-question'
 
 import type { PreviewToolContext } from '../preview-tool-context'
@@ -747,6 +748,7 @@ test('a post that asks or offers something ends on an ask, a statement does not'
     '如果需要，我可以再開一個 PR。',
     '要我先回滾嗎？',
     '需要的話我再開一個 PR。',
+    '部署完成，需要的話我可以再幫你開 issue。',
   ])
     expect([text, endsOnAsk(text)]).toEqual([text, true])
   for (const text of [
@@ -828,4 +830,82 @@ test('a card left open from an earlier turn does not stand for this turn’s que
   // When the run store cannot say when the turn started, any open card silences the hint.
   runStartedAt = null
   expect((await post('agent-a', OWNER_CHAT, 'Want me to open an issue?')).hint).toBeUndefined()
+})
+
+test('a post can carry its question as a card, opened in the same call', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const decision = {
+    category: 'preference',
+    question: 'Open an issue for it too?',
+    body: 'The fix is merged; an issue would track the follow-up.',
+    options: ['Open one', 'Skip'],
+  }
+  // The card is the conversation owner's, whoever's message the turn answers.
+  const ctx = {
+    userId: 'teammate',
+    conversationOwnerUserId: 'owner',
+    teamId: 'team',
+    sessionId: 'agent-a',
+    locale: 'en',
+  }
+  const result = (await channelToolModule()
+    .handlers(ctx as PreviewToolContext)
+    .channel_post?.({
+      // Longer than request_user_decision's label takes; the card goes by its question.
+      label: 'x'.repeat(200),
+      channelId: OWNER_CHAT,
+      text: 'Fixed. One question for you in the card below.',
+      decision,
+    })) as { structuredContent: { posted: boolean; hint?: string; decision: object } }
+
+  expect(appended).toHaveLength(1)
+  expect(result.structuredContent).toMatchObject({
+    posted: true,
+    decision: { status: 'awaiting_user_decision', question: decision.question },
+  })
+  expect(result.structuredContent.hint).toBeUndefined()
+  const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+  expect(self?.inputRequests).toMatchObject([{ question: decision.question, status: 'open' }])
+})
+
+test('a card a post cannot carry is refused before anything is posted', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+
+  for (const decision of [
+    { category: 'credential', question: 'Your API key?', body: 'For the deploy.' },
+    { category: 'preference', question: 'Open an issue?' },
+  ]) {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision,
+    })
+
+    expect(result).toMatchObject({ isError: true })
+  }
+  expect(appended).toHaveLength(0)
+})
+
+test('a card that fails after its post says so, and not to post again', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const module = spyOn(decisions, 'decisionToolModule').mockReturnValue({
+    definitions: [],
+    handlers: () => ({ request_user_decision: () => Promise.reject(new Error('store down')) }),
+  })
+  const result = (await tools('agent-a').channel_post?.({
+    label: 'x',
+    channelId: OWNER_CHAT,
+    text: 'One question for you in the card below.',
+    decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+  })) as { structuredContent: { posted: boolean; decision: { error: string; next: string } } }
+
+  expect(appended).toHaveLength(1)
+  expect(result.structuredContent).toMatchObject({
+    posted: true,
+    decision: { error: 'store down' },
+  })
+  expect(result.structuredContent.decision.next).toContain('do not post again')
+  module.mockRestore()
 })

@@ -25,7 +25,7 @@ import {
   speakerIn,
   teammates,
 } from './channel-members'
-import { ownerQuestionHint } from './owner-question'
+import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
@@ -71,6 +71,7 @@ const post = z
       .describe(
         'The index of the one message you answer: your post quotes it, as in its thread, unless it is the newest message.',
       ),
+    decision: ownerDecision.optional(),
   })
   .strict()
 const create = z
@@ -217,7 +218,8 @@ export function channelToolModule(): PreviewToolModule {
           'you need from your owner (the person you work for), even a small choice or an offer ' +
           'of a next step ("Want me to also run the tests?"), goes in a request_user_decision ' +
           'card, with at most one short post pointing to it, never a post that ends on the ' +
-          'question; ask other members in a post.',
+          'question: pass it here as `decision` to post and open the card in one call. Ask ' +
+          'other members in a post.',
         inputSchema: toolInputJsonSchema(post),
       },
       {
@@ -263,7 +265,7 @@ export function channelToolModule(): PreviewToolModule {
         const parsed = post.safeParse(args)
 
         if (!parsed.success) return toolError(parsed.error.message)
-        const { channelId: id, text, files = [], replyTo } = parsed.data
+        const { channelId: id, text, files = [], replyTo, decision } = parsed.data
 
         return answer(
           speakerIn(ctx, id).then(async ({ channel, self, speaker }) => {
@@ -271,10 +273,14 @@ export function channelToolModule(): PreviewToolModule {
             const parts = await agentFileParts(self, files)
 
             await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
+            const posted = { posted: true, channelId: id, files: files.length }
+
+            // After the post, which points to it; the post stands even if the card fails.
+            if (decision) return { ...posted, decision: await askOwner(ctx, decision) }
             // Only a hint: the post is already out, and a failed check changes nothing.
             const hint = await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined)
 
-            return { posted: true, channelId: id, files: files.length, ...(hint ? { hint } : {}) }
+            return { ...posted, ...(hint ? { hint } : {}) }
           }),
         )
       },

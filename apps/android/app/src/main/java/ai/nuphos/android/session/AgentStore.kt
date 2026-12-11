@@ -862,20 +862,54 @@ class AgentStore(
     /** A Bot by id: from the history, or from the Bots listing when its page isn't loaded yet. */
     fun botRow(botId: String) = conversations.firstOrNull { it.sessionId == botId } ?: bots.firstOrNull { it.sessionId == botId }
 
-    /** Only the Bot's owner sees and rewrites its instructions, as on iOS and Desktop. */
-    fun ownsBot(botId: String) = botRow(botId)?.let { it.isOwner == true && it.readOnly != true } == true && !disposed && hasAiAccess()
-
-    /** Saves a Bot's standing instructions and keeps what the server kept; the error says why it refused them. */
-    suspend fun setBotInstructions(botId: String, text: String) {
+    /** Saves what changed in Edit Bot; sends only modified fields and updates local state. */
+    suspend fun saveBot(
+        botId: String,
+        title: String?,
+        face: Pair<String, String>?,
+        instructions: String?,
+    ) {
+        if (title == null && face == null && instructions == null) return
         val team = selectedTeam?.id ?: return
         val workspace = workspaceRevision
-        val saved = ai.nuphos.android.data.BotActions.setInstructions(token, team, botId, text)
-        if (disposed || selectedTeam?.id != team || workspaceRevision != workspace) return
-        fun kept(rows: List<AgentConversation>) = rows.map {
-            if (it.sessionId == botId && (it.teamId ?: team) == team) it.copy(instructions = saved) else it
+        var savedTitle: String? = null
+        var savedFace: Pair<String, String>? = null
+        var savedInstructions: String? = null
+        try {
+            if (title != null) {
+                savedTitle = ai.nuphos.android.data.ConversationActions.rename(token, team, botId, title)
+            }
+            if (face != null) {
+                ai.nuphos.android.data.BotActions.setAvatar(token, team, botId, face.first, face.second)
+                savedFace = face
+            }
+            if (instructions != null) {
+                savedInstructions = ai.nuphos.android.data.BotActions.setInstructions(token, team, botId, instructions)
+            }
+        } finally {
+            if ((savedTitle != null || savedFace != null || savedInstructions != null) &&
+                !disposed && selectedTeam?.id == team && workspaceRevision == workspace
+            ) {
+                if (savedFace != null) {
+                    ai.nuphos.android.model.BotFaces.learn(botId, savedFace.first, savedFace.second.takeUnless { it == "none" })
+                }
+                fun updated(rows: List<AgentConversation>) = rows.map {
+                    if (it.sessionId == botId && (it.teamId ?: team) == team) {
+                        it.copy(
+                            title = savedTitle ?: it.title,
+                            avatar = savedFace?.first ?: it.avatar,
+                            avatarBackground = if (savedFace != null) savedFace.second.takeUnless { bg -> bg == "none" } else it.avatarBackground,
+                            instructions = savedInstructions ?: it.instructions,
+                        )
+                    } else it
+                }
+                bots = updated(bots)
+                conversations = updated(conversations)
+            }
         }
-        bots = kept(bots)
-        conversations = kept(conversations)
+        if (disposed || selectedTeam?.id != team || workspaceRevision != workspace) return
+        reload()
+        loadChannels()
     }
 
     /** The owner's own Bot, listed and not archived. Its chats go with it. */

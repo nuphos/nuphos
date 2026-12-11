@@ -40,12 +40,12 @@ export const OWNER_DECISION_NOTE =
 
 /** The same rule as `OWNER_DECISION_NOTE`, short enough to lead every turn (#6575). */
 export const OWNER_QUESTION_LINE =
-  'A question or next-step offer for your owner goes in a request_user_decision card, not a post.'
+  "Ask your owner, even a next-step offer, in a request_user_decision card or channel_post's `decision`, not in a post."
 
 /** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
 export const OWNER_QUESTION_HINT =
   'This post ends on a question or an offer for your owner, and you opened no request_user_decision card this turn. ' +
-  'If you need their answer to go on, open one now and keep the post to a pointer: a question in a post never reaches their Inbox. ' +
+  'If you need their answer to go on, open one now and keep the post to a pointer (next time, pass it as `decision` with the post): a question in a post never reaches their Inbox. ' +
   'If you do not, carry on.'
 
 /**

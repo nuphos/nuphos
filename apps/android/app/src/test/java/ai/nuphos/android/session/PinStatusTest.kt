@@ -52,27 +52,47 @@ class PinStatusTest {
         assertEquals(PinShelfMetrics.BUBBLE_EDGE, pinBubbleReach(adjacent, 1, -1), 0.01f)
     }
 
-    @Test fun shouldShowPinBubbleRespectsTypingStateAndMineFlag() {
+    @Test fun shouldShowPinBubbleRespectsTypingUnreadAndMineFlag() {
         val reply = bot.copy(lastMessage = JsonValue.parse("""{"text":"Ready to ship","mine":false}"""))
         val own = bot.copy(lastMessage = JsonValue.parse("""{"text":"My own note","mine":true}"""))
         val attachment = bot.copy(lastMessage = JsonValue.parse("""{"text":"","mine":false}"""))
         val noMessage = bot.copy(lastMessage = null)
+        val read = reply.copy(unread = JsonValue.Bool(false))
 
         assertEquals(false, reply.lastPost?.mine)
         assertEquals(true, own.lastPost?.mine)
         assertNull(bot.copy(lastMessage = JsonValue.parse("""{"text":"No mine field"}""")).lastPost?.mine)
 
-        assertTrue(shouldShowPinBubble(reply, PinStatus.Unread, typing = false))
-        assertTrue(shouldShowPinBubble(reply, PinStatus.Waiting, typing = false))
-        assertTrue(shouldShowPinBubble(attachment, PinStatus.Unread, typing = false))
-        assertFalse(shouldShowPinBubble(own, PinStatus.Unread, typing = false))
-        assertFalse(shouldShowPinBubble(own, PinStatus.Waiting, typing = false))
-        assertFalse(shouldShowPinBubble(noMessage, PinStatus.Unread, typing = false))
-        assertFalse(shouldShowPinBubble(reply, PinStatus.Running, typing = false))
-        assertFalse(shouldShowPinBubble(reply, null, typing = false))
+        assertTrue(shouldShowPinBubble(reply, typing = false))
+        assertTrue(shouldShowPinBubble(attachment, typing = false))
+        assertFalse(shouldShowPinBubble(own, typing = false))
+        assertFalse(shouldShowPinBubble(noMessage, typing = false))
+        assertFalse(shouldShowPinBubble(read, typing = false))
         // Typing always displays the bubble with typing dots.
-        assertTrue(shouldShowPinBubble(own, null, typing = true))
-        assertTrue(shouldShowPinBubble(noMessage, PinStatus.Running, typing = true))
+        assertTrue(shouldShowPinBubble(own, typing = true))
+        assertTrue(shouldShowPinBubble(read.copy(lastMessage = null), typing = true))
+    }
+
+    @Test fun aQuestionLeavesTheBubbleToTheInboxButNeverHidesAnUnreadReply() {
+        val question = listOf(InputRequest("question"))
+        val asked = bot.copy(unread = JsonValue.Bool(false), inputRequests = question,
+            lastMessage = JsonValue.parse("""{"text":"Which region?","mine":false}"""))
+        val askedThenPosted = asked.copy(unread = JsonValue.Bool(true),
+            lastMessage = JsonValue.parse("""{"text":"Also, the deploy finished.","mine":false}"""))
+
+        assertEquals(PinStatus.Waiting, pinStatus(asked, listOf(asked)))
+        assertFalse(shouldShowPinBubble(asked, typing = false))
+        // Waiting wins the status, yet the unread reply still bubbles.
+        assertEquals(PinStatus.Waiting, pinStatus(askedThenPosted, listOf(askedThenPosted)))
+        assertTrue(shouldShowPinBubble(askedThenPosted, typing = false))
+    }
+
+    @Test fun aBotAtWorkStillBubblesAnUnreadReply() {
+        val working = bot.copy(runtimeState = JsonValue.parse("""{"state":"active","phase":"working"}"""),
+            lastMessage = JsonValue.parse("""{"text":"Found 3 launches","mine":false}"""))
+        assertEquals(PinStatus.Running, pinStatus(working, listOf(working)))
+        assertTrue(shouldShowPinBubble(working, typing = false))
+        assertFalse(shouldShowPinBubble(working.copy(unread = JsonValue.Bool(false)), typing = false))
     }
 
     @Test fun breakablePinLabelInsertsBreakOpportunityAfterSeparatorsOnly() {

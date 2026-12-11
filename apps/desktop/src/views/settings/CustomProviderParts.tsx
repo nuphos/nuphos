@@ -10,6 +10,7 @@ const NAMES: Record<CustomProviderAgent, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
+  antigravity: 'Antigravity',
 }
 
 const Line = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
@@ -52,7 +53,9 @@ export function CheckResult({
         )
       : provider === 'opencode'
         ? t('This URL doesn’t answer as an OpenAI-compatible API does. Check the base URL.')
-        : t('This URL doesn’t answer as the Anthropic API does. Check the base URL.')
+        : provider === 'antigravity'
+          ? t('This URL doesn’t answer as the Gemini API does. Check the base URL.')
+          : t('This URL doesn’t answer as the Anthropic API does. Check the base URL.')
 
   return (
     <div
