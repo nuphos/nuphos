@@ -11,6 +11,8 @@ import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
+import { requeueTurnQueue } from '@/lib/agent/session-released'
+import { refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
@@ -173,15 +175,8 @@ export async function nuphosAsk(
   // A prompt sent while this session is already running is handed to the turn
   // in flight instead of being refused: the agent sees it at its next step and
   // decides whether to ignore it, finish first, or change course.
-  const claim = await claimAgentRunOrEnqueue({
-    userId: ownerUserId,
-    sessionId,
-    message: buildPendingUserMessage({
-      renderedText,
-      source: 'mcp',
-      actorUserId: ctx.userId,
-    }),
-  })
+  const own = buildPendingUserMessage({ renderedText, source: 'mcp', actorUserId: ctx.userId })
+  const claim = await claimAgentRunOrEnqueue({ userId: ownerUserId, sessionId, message: own })
 
   if (claim.mode === 'dropped') {
     return toolResult({
@@ -246,6 +241,17 @@ export async function nuphosAsk(
         ...(start.bot ? { parentSessionId: start.bot.sessionId } : {}),
         ...(start.webhookId ? { webhookId: start.webhookId } : {}),
       })
+
+      return true
+    } catch (error) {
+      // The runtime takes no message yet, as while it loads the session: like any queued
+      // turn, the messages wait at the head of the session's queue, which sends them again.
+      if (!existing || !refusedForNow(error)) throw error
+      const [first, ...rest] = [...claim.carried, own]
+
+      await requeueTurnQueue(ownerUserId, sessionId, rest, first)
+
+      return false
     } finally {
       release()
     }
@@ -268,7 +274,7 @@ export async function nuphosAsk(
   }
 
   try {
-    await run
+    if (!(await run)) return toolResult(await queuedReply(ownerUserId, sessionId))
   } catch (err) {
     return toolResult({
       status: 'failed',
