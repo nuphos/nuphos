@@ -33,20 +33,30 @@ export const ownerDecision = z
   })
   .strict()
   .describe(
-    'A question for your owner, opened as a request_user_decision card below this post, which then only points to it.',
+    'A question for your owner, opened as a request_user_decision card with this post, which then only points to it.',
   )
 
-/** Opens the card for a post's `decision` as request_user_decision does, and says how it went. */
+/**
+ * Opens the card for a post's `decision` as request_user_decision does, and says how it went.
+ * The post has gone out by then, so a failure says not to post again. The card's label is
+ * its question: request_user_decision drops the label, and a post's may be longer than it takes.
+ */
 export async function askOwner(
   ctx: PreviewToolContext,
-  label: string,
   decision: z.infer<typeof ownerDecision>,
 ): Promise<unknown> {
   const { request_user_decision: ask } = decisionToolModule().handlers(ctx)
-  const result = ask ? await ask({ label, ...decision }) : toolError('No decision card here.')
+  const result = ask
+    ? await ask({ label: decision.question, ...decision }).catch((err: unknown) =>
+        toolError(err instanceof Error ? err.message : String(err)),
+      )
+    : toolError('No decision card here.')
 
   return result.isError
-    ? { error: result.content.map((part) => (part.type === 'text' ? part.text : '')).join('') }
+    ? {
+        error: result.content.map((part) => (part.type === 'text' ? part.text : '')).join(''),
+        next: 'The post went out. Ask with request_user_decision; do not post again.',
+      }
     : result.structuredContent
 }
 

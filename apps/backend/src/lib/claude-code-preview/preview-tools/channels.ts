@@ -265,7 +265,7 @@ export function channelToolModule(): PreviewToolModule {
         const parsed = post.safeParse(args)
 
         if (!parsed.success) return toolError(parsed.error.message)
-        const { label: step, channelId: id, text, files = [], replyTo, decision } = parsed.data
+        const { channelId: id, text, files = [], replyTo, decision } = parsed.data
 
         return answer(
           speakerIn(ctx, id).then(async ({ channel, self, speaker }) => {
@@ -275,8 +275,8 @@ export function channelToolModule(): PreviewToolModule {
             await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
             const posted = { posted: true, channelId: id, files: files.length }
 
-            // Below the post, which points to it; the post stands even if the card fails.
-            if (decision) return { ...posted, decision: await askOwner(ctx, step, decision) }
+            // After the post, which points to it; the post stands even if the card fails.
+            if (decision) return { ...posted, decision: await askOwner(ctx, decision) }
             // Only a hint: the post is already out, and a failed check changes nothing.
             const hint = await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined)
 
