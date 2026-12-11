@@ -16,6 +16,7 @@ type TgUser = {
   last_name?: string
   username?: string
 }
+type TgEntity = { type: string; offset: number; length: number }
 type TgChat = { id: number; type: TelegramChat['chatType']; title?: string }
 export type TgMessage = {
   message_id: number
@@ -25,6 +26,8 @@ export type TgMessage = {
   chat: TgChat
   text?: string
   caption?: string
+  entities?: TgEntity[]
+  caption_entities?: TgEntity[]
   reply_to_message?: { message_id: number; from?: TgUser }
 }
 export type TgUpdate = {
@@ -39,22 +42,28 @@ const GROUPS = new Set<TelegramChat['chatType']>(['group', 'supergroup'])
 const topicOf = (m: TgMessage) => (m.is_topic_message ? (m.message_thread_id ?? 0) : 0)
 
 /**
- * Whether a message is for the bot: a private chat always is; in a group only an
- * @mention, a reply to the bot's own message, or a /command. A forum topic's
- * messages all "reply" to the topic's first message, which is not a reply to anyone.
+ * Whether a message is for the bot. Only a group counts: an @mention of exactly this
+ * bot, a reply to the bot's own message, or a /command not aimed at another bot. A forum
+ * topic's messages all "reply" to the topic's first message, which is not a reply to anyone.
  */
 export function isAddressed(m: TgMessage, bot: Pick<TelegramBot, 'botId' | 'username'>): boolean {
-  if (m.chat.type === 'private') return true
-  const text = (m.text ?? m.caption ?? '').toLowerCase()
-  const handle = `@${bot.username.toLowerCase()}`
+  if (!GROUPS.has(m.chat.type)) return false
+  const text = m.text ?? m.caption ?? ''
+  const entities = m.text === undefined ? m.caption_entities : m.entities
+  const handle = `@${bot.username}`.toLowerCase()
   const reply = m.reply_to_message
   const isTopicRoot = reply?.message_id === m.message_thread_id
+  const word = (e: TgEntity) => text.slice(e.offset, e.offset + e.length).toLowerCase()
+  const mentioned = entities?.some((e) => e.type === 'mention' && word(e) === handle)
+  // `/status` or `/status@this_bot`; `/status@other_bot` is for someone else.
+  const commanded = entities?.some((e) => {
+    if (e.type !== 'bot_command' || e.offset !== 0) return false
+    const target = word(e).split('@')[1]
 
-  return (
-    (handle.length > 1 && text.includes(handle)) ||
-    (!isTopicRoot && String(reply?.from?.id) === bot.botId) ||
-    text.startsWith('/')
-  )
+    return target === undefined || `@${target}` === handle
+  })
+
+  return !!mentioned || !!commanded || (!isTopicRoot && String(reply?.from?.id) === bot.botId)
 }
 
 const senderName = (u: TgUser) =>
@@ -71,6 +80,15 @@ async function discoverChat(bot: TelegramBot, chat: TgChat, threadId: number): P
     },
     { upsert: true },
   )
+}
+
+/** A connected topic's own mapping wins; otherwise the whole chat's. */
+export async function pickMapping(
+  topic: TelegramChat | null,
+  threadId: number,
+  wholeChat: () => Promise<TelegramChat | null>,
+): Promise<TelegramChat | null> {
+  return topic?.externalChatId || !threadId ? topic : await wholeChat()
 }
 
 /** One update from Telegram. Never throws for an update it cannot use. */
@@ -102,12 +120,11 @@ export async function handleTelegramUpdate(bot: TelegramBot, update: TgUpdate): 
   const threadId = topicOf(message)
 
   await discoverChat(bot, message.chat, threadId)
-  // A connected topic's own mapping wins; otherwise the whole chat's.
-  const topic = await telegramChats().findOne({ botId: bot.botId, chatId, threadId })
-  const mapped =
-    topic?.externalChatId || !threadId
-      ? topic
-      : await telegramChats().findOne({ botId: bot.botId, chatId, threadId: 0 })
+  const mapped = await pickMapping(
+    await telegramChats().findOne({ botId: bot.botId, chatId, threadId }),
+    threadId,
+    () => telegramChats().findOne({ botId: bot.botId, chatId, threadId: 0 }),
+  )
 
   if (!mapped?.externalChatId) return
   const record = await getConversationBySessionId(mapped.externalChatId)

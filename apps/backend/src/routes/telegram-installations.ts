@@ -82,13 +82,8 @@ telegramInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c)
   const existing = await getTelegramBotForTeam(teamId)
   const secret = randomBytes(32).toString('base64url')
 
-  try {
-    await client.setWebhook(webhookUrlFor(botId), secret)
-  } catch {
-    throw new AppError(502, 'telegram_webhook_failed', 'Telegram did not accept the webhook')
-  }
-  // A different bot starts clean: the old one's chats are not this bot's.
-  if (existing && existing.botId !== botId) await dropTelegramChats(existing.botId)
+  // Written before the webhook is set: a team that lost a race for this bot fails on the
+  // unique index without having touched the winner's webhook.
   await telegramBots().updateOne(
     { teamId },
     {
@@ -103,6 +98,21 @@ telegramInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c)
     },
     { upsert: true },
   )
+  try {
+    await client.setWebhook(webhookUrlFor(botId), secret)
+  } catch {
+    if (existing) await telegramBots().replaceOne({ teamId }, existing)
+    else await telegramBots().deleteOne({ teamId })
+    throw new AppError(502, 'telegram_webhook_failed', 'Telegram did not accept the webhook')
+  }
+  // A different bot starts clean: the old one's chats are not this bot's, and its
+  // webhook must stop pointing at us.
+  if (existing && existing.botId !== botId) {
+    await clientForBot(existing)
+      .deleteWebhook()
+      .catch(() => {})
+    await dropTelegramChats(existing.botId)
+  }
   const bot = await getTelegramBotForTeam(teamId)
 
   return c.json({ bot: publicTelegramBot(bot!) })

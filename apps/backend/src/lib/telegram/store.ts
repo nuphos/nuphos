@@ -37,17 +37,11 @@ export type TelegramChat = {
   createdAt: Date
 }
 
-/** A Telegram update is handled once: its id is claimed before it is acted on. */
-export type TelegramUpdateClaim = { botId: string; updateId: number; at: Date }
-
 export const telegramBots = (): Collection<TelegramBot> =>
   db().collection<TelegramBot>('telegram_bots')
 
 export const telegramChats = (): Collection<TelegramChat> =>
   db().collection<TelegramChat>('telegram_chats')
-
-const telegramUpdates = (): Collection<TelegramUpdateClaim> =>
-  db().collection<TelegramUpdateClaim>('telegram_updates')
 
 export async function setupTelegramIndexes(): Promise<void> {
   await telegramBots().createIndex({ teamId: 1 }, { unique: true, background: true })
@@ -57,23 +51,6 @@ export async function setupTelegramIndexes(): Promise<void> {
     { unique: true, background: true },
   )
   await telegramChats().createIndex({ externalChatId: 1 }, { sparse: true, background: true })
-  await telegramUpdates().createIndex({ botId: 1, updateId: 1 }, { unique: true, background: true })
-  await telegramUpdates().createIndex({ at: 1 }, { expireAfterSeconds: 7 * 24 * 3600 })
 }
 
 /** True the first time an update is seen; Telegram redelivers until it gets a 200. */
-export async function claimTelegramUpdate(botId: string, updateId: number): Promise<boolean> {
-  try {
-    await telegramUpdates().insertOne({ botId, updateId, at: new Date() })
-
-    return true
-  } catch (err) {
-    if ((err as { code?: number }).code === 11000) return false
-    throw err
-  }
-}
-
-/** Lets Telegram's redelivery be processed again after a failed attempt. */
-export async function releaseTelegramUpdate(botId: string, updateId: number): Promise<void> {
-  await telegramUpdates().deleteOne({ botId, updateId })
-}

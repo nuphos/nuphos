@@ -6,7 +6,6 @@ import { sealers } from '@/lib/byos/secrets'
 import { logError } from '@/lib/observability'
 import { handleTelegramUpdate } from '@/lib/telegram/inbound'
 import { getTelegramBotById } from '@/lib/telegram/installations'
-import { claimTelegramUpdate, releaseTelegramUpdate } from '@/lib/telegram/store'
 
 import type { TgUpdate } from '@/lib/telegram/inbound'
 
@@ -35,15 +34,13 @@ telegramRoutes.post('/webhook/:botId', async (c) => {
   const update = (await c.req.json().catch(() => null)) as TgUpdate | null
 
   if (!update || typeof update.update_id !== 'number') return c.body(null, 200)
-  // Telegram redelivers until it gets a 200: an update is acted on once.
-  if (!(await claimTelegramUpdate(bot.botId, update.update_id))) return c.body(null, 200)
+  // Telegram redelivers until it gets a 200; a message is stored under its own id, so a
+  // redelivered one is not recorded twice.
   try {
     await handleTelegramUpdate(bot, update)
   } catch (err) {
-    // Ids only: never the message text. Release the claim and answer 500 so
-    // Telegram redelivers the update rather than losing it.
+    // Ids only: never the message text. Answer 500 so Telegram redelivers the update.
     logError('telegram.update.error', err, { team_id: bot.teamId, bot_id: bot.botId })
-    await releaseTelegramUpdate(bot.botId, update.update_id).catch(() => undefined)
 
     return c.json({ error: 'retry' }, 500)
   }
