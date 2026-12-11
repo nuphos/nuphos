@@ -2,6 +2,7 @@
 import { agentEvents } from './agent-log.ts'
 import { inboxDismissAllScenario } from './inbox-dismiss-all-scenario.ts'
 import { artifacts, until } from './processes.ts'
+import { questionFileScenarios } from './question-file-scenarios.ts'
 import { newTask, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -58,4 +59,5 @@ export const inboxScenarios: Scenario[] = [
     },
   },
   inboxDismissAllScenario,
+  ...questionFileScenarios,
 ]

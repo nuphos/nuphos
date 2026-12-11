@@ -14,7 +14,7 @@ const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const IMAGE = resolve(import.meta.dirname, '../../apps/ios/tests/fixtures/media/wide.png')
 
 /** A finalized transfer group holding `bytes`, as an agent's transfer-push.sh leaves it. */
-async function pushed(stack: Stack, fileName: string, bytes: Buffer): Promise<string> {
+export async function pushed(stack: Stack, fileName: string, bytes: Buffer): Promise<string> {
   const call = client(stack.apiUrl, stack.token)
   const transfers = `/teams/${stack.teamId}/file-transfers`
   const { groupId, files } = (

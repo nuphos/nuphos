@@ -10,7 +10,7 @@ import { SnoozeMenu } from '../../../views/inbox/SnoozeMenu'
 import { Button } from '../../ui/button'
 import { MessageResponse } from '../MessageResponse'
 
-import { ConnectCardContext } from './connectCardContext'
+import { CardConversationContext, ConnectCardContext } from './connectCardContext'
 import { DecisionAnswersContext } from './decisionAnswers'
 import { clickOptions, formQuestions, ownBody } from './decisionFormModel'
 import { DecisionOptions, PILL } from './DecisionOptions'
@@ -240,6 +240,8 @@ export function DecisionBody({ text, full = false }: { text: string | undefined;
   const ref = useRef<HTMLDivElement>(null)
   const [cut, setCut] = useState(false)
   const [expanded, setExpanded] = useState(full)
+  // A file the body cites is read with the team's access, as in a reply.
+  const teamId = useContext(CardConversationContext)?.teamId
 
   // Measured whenever its size changes, so a card laid out while hidden still finds out.
   useEffect(() => {
@@ -261,6 +263,7 @@ export function DecisionBody({ text, full = false }: { text: string | undefined;
         <MessageResponse
           className="selectable text-[13.5px] leading-[22px] text-secondary"
           streaming={false}
+          teamId={teamId}
         >
           {text}
         </MessageResponse>

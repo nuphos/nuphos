@@ -118,6 +118,7 @@ export function DecisionCard({
               <MessageResponse
                 className="selectable mt-3 text-[13.5px] text-secondary"
                 streaming={false}
+                teamId={teamId}
               >
                 {page.body}
               </MessageResponse>
