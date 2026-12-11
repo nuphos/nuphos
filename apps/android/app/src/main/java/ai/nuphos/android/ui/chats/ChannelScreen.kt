@@ -455,7 +455,9 @@ private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, grou
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val end by animateDpAsState(if (pending.total > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
-            Row(Modifier.fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag).padding(start = 6.dp, end = end),
+            // The name gives way to the count, which is measured first: a long name or a large font can't push it off.
+            Row(Modifier.weight(1f, fill = false).fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag)
+                .padding(start = 6.dp, end = end),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChatIcon(faces, title, 32.dp, groupPhoto)
                 Column {

@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -193,6 +194,8 @@ internal fun BotInboxPanel(session: ChannelSession, tasks: List<AgentConversatio
             val questions = session.questions
             // Answering the question in view brings the next one into its place.
             var index by rememberSaveable { mutableIntStateOf(0) }
+            // Each question keeps its typed answer or form while another is in view.
+            val drafts = rememberSaveableStateHolder()
             val at = index.coerceIn(0, questions.lastIndex.coerceAtLeast(0))
             // Content arrives once the panel has started to grow, and leaves smaller, towards the capsule.
             Column(Modifier.graphicsLayer {
@@ -230,14 +233,14 @@ internal fun BotInboxPanel(session: ChannelSession, tasks: List<AgentConversatio
                         if (question == null) Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) { SummaryNote(stringResource(R.string.chat_summary_no_questions)) }
                         // The card shares the panel with the Tasks and the keyboard: the dense text and pills, on a 40dp touch target.
                         else CompositionLocalProvider(LocalDenseQuestions provides true, LocalMinimumInteractiveComponentSize provides 40.dp) {
-                            ClearOfKeyboard {
+                            ClearOfKeyboard { drafts.SaveableStateProvider(question.id) {
                                 BotQuestionCard(question, onOpen = { close { onLink(question.link(session.teamId)) } },
                                     onAnswer = { option -> if (allowed()) session.answer(question, option, answers) },
                                     onForm = { body -> if (allowed()) session.answer(question, body, answers) },
                                     showsFrom = question.sessionId != session.questionsBotId, onLink = onLink,
                                     failure = session.answerFailure(question), onConnect = { connect(question) }, answersInPlace = true, lettered = true,
                                     onDismiss = { if (allowed()) session.dismiss(question, answers) })
-                            }
+                            } }
                         }
                     }
                     if (tasks.isNotEmpty()) SummaryCard {

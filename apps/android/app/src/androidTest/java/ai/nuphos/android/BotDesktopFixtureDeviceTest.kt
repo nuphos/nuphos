@@ -58,6 +58,8 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var dispatched = false
     /** A second Task asks too, with options to pick from. */
     @Volatile private var choices = false
+    /** chat-plain's Bot name, long enough to fill the header when set. */
+    @Volatile private var plainTitle = "Release notes"
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
     @Volatile private var linkedPr = false
     /** The Bot's instructions save is refused with the server's reason (#4084). */
@@ -95,10 +97,10 @@ class BotDesktopFixtureDeviceTest {
 
     /** chat-box is the 1:1 of a Bot whose Box has a desktop; chat-plain's Bot has none. */
     private data class Bot(val id: String, val title: String, val avatar: String, val desktop: Boolean, val asked: String, val answer: String)
-    private val bots = mapOf(
+    private val bots get() = mapOf(
         "chat-box" to Bot("bot-box", "Sign-in helper", "05-rembrandt", true,
             "Sign in to the staging dashboard for me.", "I opened the sign-in page in a browser on my Box. Open my desktop to type your password."),
-        "chat-plain" to Bot("bot-plain", "Release notes", "02-leonardo", false,
+        "chat-plain" to Bot("bot-plain", plainTitle, "02-leonardo", false,
             "Draft the 0.26 release notes.", "Here is a first draft of the 0.26 release notes."),
     )
 
@@ -717,7 +719,15 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-inbox-position").assertTextEquals("1/2")
         compose.onAllNodes(hasTestTag("bot-question") and inPanel).assertCountEquals(1)
         compose.onNodeWithTag("bot-inbox-previous").assertIsNotEnabled()
-        compose.onNodeWithTag("bot-inbox-next").performClick()
+        // Whichever question comes first, an answer typed into one survives paging away and back.
+        val typedFirst = compose.onAllNodes(hasText("Ship 0.26 on Friday?") and inPanel).fetchSemanticsNodes().isNotEmpty()
+        if (!typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
+        compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
+        compose.onNodeWithTag(if (typedFirst) "bot-inbox-next" else "bot-inbox-previous").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().size == 2 }
+        compose.onNodeWithTag(if (typedFirst) "bot-inbox-previous" else "bot-inbox-next").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and inPanel and hasText("Friday works")).fetchSemanticsNodes().isNotEmpty() }
+        if (typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
         compose.onNodeWithTag("bot-inbox-position").assertTextEquals("2/2")
         compose.onNodeWithTag("bot-inbox-next").assertIsNotEnabled()
         // Whichever question came first, the one with options is at most a step back.
@@ -732,6 +742,20 @@ class BotDesktopFixtureDeviceTest {
         // The question left takes its place, and there is nothing to page.
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox-position").fetchSemanticsNodes().isEmpty() }
         compose.onNode(hasText("Ship 0.26 on Friday?") and inPanel).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and inPanel and hasText("Friday works")).assertIsDisplayed()
+    }
+
+    /** A long name gives way on the capsule: the count, the inbox's only way in, keeps its width and opens it. */
+    @Test fun aLongBotNameLeavesTheCountOnTheCapsule() {
+        dispatched = true
+        plainTitle = "Release notes for the spring platform and documentation update"
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("bot-details-entry").assertIsDisplayed()
+        compose.onNodeWithTag("bot-inbox-entry").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+        capture("16-bot-inbox-long-name")
+        openInbox()
     }
 
     /** Back, a swipe up, the close button and a tap outside each shrink the inbox away and leave the chat under it. */
