@@ -1,13 +1,17 @@
 import SwiftUI
 
-/// The team's connectors: what is bound, grouped the way the desktop's
-/// catalog groups it, plus the "Add connector" entry point. Administrators
-/// can connect from here; everyone else reads.
+/// Connectors, split as the desktop's Manage connections is: "My connections", the member's own
+/// accounts, which any member manages; and "Shared with the team", what is bound, grouped the way
+/// the desktop's catalog groups it, plus the "Add connector" entry point. Administrators can add a
+/// team connector from here; everyone else reads, and is told who can add one.
 struct ConnectorsPage: View {
+    enum Tab: Hashable { case mine, shared }
+
     @Environment(AgentStore.self) private var store
     @Environment(ConnectorsStore.self) private var connectors
 
     @State private var adding = false
+    @State private var tab: Tab = .mine
 
     private var team: Team? { store.selectedTeam }
     private var canConnect: Bool { team?.isAdministrator == true }
@@ -15,7 +19,7 @@ struct ConnectorsPage: View {
     var body: some View {
         @Bindable var connectors = connectors
 
-        content
+        tabs
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.canvas)
             .sheet(isPresented: $adding) {
@@ -36,6 +40,31 @@ struct ConnectorsPage: View {
             .refreshable {
                 if let id = team?.id { await connectors.load(teamId: id, force: true) }
             }
+    }
+
+    private var tabs: some View {
+        VStack(spacing: 0) {
+            Picker("Connections", selection: $tab) {
+                Text("My connections").tag(Tab.mine)
+                Text("Shared with the team").tag(Tab.shared)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
+            switch tab {
+            case .mine:
+                if let id = team?.id {
+                    PersonalConnectionsList(teamId: id)
+                        .frame(maxHeight: .infinity)
+                } else {
+                    Spacer()
+                }
+            case .shared:
+                content
+                    .frame(maxHeight: .infinity)
+            }
+        }
     }
 
     /// A reload failure with a list already on screen keeps the list: the
@@ -107,6 +136,10 @@ struct ConnectorsPage: View {
                         }
                     }
                     .listRowBackground(Theme.surface)
+                } else {
+                    Section {} footer: {
+                        Text("A team administrator can connect cloud accounts and integrations.")
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
