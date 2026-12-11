@@ -59,6 +59,30 @@ private struct CachedAvatarImage<Placeholder: View>: View {
     }
 }
 
+/// `AsyncImage` that keeps what it loaded, for pictures a list shows again and again: the
+/// first frame of a row that scrolls back in already has its picture (#6513).
+struct CachedAsyncImage<Content: View, Placeholder: View>: View {
+    let url: URL?
+    @ViewBuilder let content: (Image) -> Content
+    @ViewBuilder let placeholder: () -> Placeholder
+
+    @State private var loaded: Image?
+
+    var body: some View {
+        Group {
+            if let url, let image = loaded ?? AvatarImageCache.shared.image(for: url) {
+                content(image)
+            } else {
+                placeholder()
+            }
+        }
+        .task(id: url) {
+            guard let url, AvatarImageCache.shared.image(for: url) == nil else { return }
+            loaded = await AvatarImageCache.shared.load(url)
+        }
+    }
+}
+
 /// Small in-memory cache. Avatars are few, tiny, and re-shown constantly;
 /// `URLCache` alone still costs a decode and a frame of placeholder.
 @MainActor

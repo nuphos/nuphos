@@ -41,7 +41,6 @@ struct HomeView: View {
     @State private var showNewGroupChat = false
     @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
-    @State private var titleCollapsed = false
     @State private var store: AgentStore?
     @State private var plans: PlansStore?
     @State private var connectors: ConnectorsStore?
@@ -288,7 +287,6 @@ struct HomeView: View {
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
         .environment(\.desktopBeside, desktopBeside)
         .tint(Theme.heading)
-        .animation(.easeOut(duration: 0.2), value: titleCollapsed)
         .onAppear {
             var token = session.token
             #if DEBUG
@@ -571,7 +569,7 @@ struct HomeView: View {
 
     private func homeList(_ tab: HomePage) -> some View {
         AgentPage(page: .constant(tab),
-                  titleCollapsed: $titleCollapsed, openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
+                  openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
                   insetSelection: usesCompactWorkspaceSwitcher)
 
     }

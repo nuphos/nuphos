@@ -55,9 +55,6 @@ struct ProfileSheet: View {
                             session.signOut()
                         }
                     }
-                    if let token = session.token, let user = session.user {
-                        NavigationLink("Vault") { VaultView(token: token, userId: user.id) }
-                    }
                     NavigationLink("Two-factor authentication") { twoFactor }
                 }
                 .listRowBackground(Theme.surface)
@@ -165,7 +162,8 @@ struct ProfileSheet: View {
             .navigationDestination(isPresented: $showTwoFactor) { twoFactor }
             .onAppear { if openTwoFactor { showTwoFactor = true } }
             .sheet(isPresented: $editing) { EditProfileSheet(user: currentUser) }
-            .refreshable { await session.refreshUser() }
+            // Once as the page appears: the plan and account details are read here, nowhere else.
+            .task { await session.refreshUser() }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

@@ -55,7 +55,7 @@ struct TeamAvatar: View {
     var size: CGFloat = 24
 
     var body: some View {
-        AsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
+        CachedAsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             ZStack {

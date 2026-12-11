@@ -20,7 +20,6 @@ struct InboxPage: View {
             .padding(.top, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.canvas)
-            .refreshable { await inbox?.refresh() }
             .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
     }
 

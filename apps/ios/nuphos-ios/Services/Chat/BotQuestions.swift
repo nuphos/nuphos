@@ -180,10 +180,16 @@ extension BotQuestion {
 
     private static func date(_ raw: String?) -> Date? {
         guard let raw else { return nil }
+        return fractionalISO.date(from: raw) ?? plainISO.date(from: raw)
+    }
+
+    // Made once: a formatter is costly to build, and the Inbox reads these on every poll and sort (#6513).
+    private static let fractionalISO: ISO8601DateFormatter = {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
-    }
+        return iso
+    }()
+    private static let plainISO = ISO8601DateFormatter()
 
     /// The conversation that asked, opened in the app like any Nuphos link.
     func link(team: String) -> URL {

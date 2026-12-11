@@ -143,10 +143,17 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
 
     func isMine(viewerId: String?) -> Bool { !isAgent && senderId == viewerId }
 
-    private static func parseDate(_ raw: String) -> Date? {
+    /// Built once: a formatter costs about a millisecond to make, and every post of a
+    /// transcript is parsed with one (#6513).
+    private static let fractionalISO: ISO8601DateFormatter = {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
+        return iso
+    }()
+    private static let plainISO = ISO8601DateFormatter()
+
+    private static func parseDate(_ raw: String) -> Date? {
+        fractionalISO.date(from: raw) ?? plainISO.date(from: raw)
     }
 }
 
