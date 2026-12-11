@@ -548,10 +548,21 @@ fun ConversationScreen(
                             QueueNotices(serverQueue, onRefresh = { queueScope.launch { serverQueue.refresh() } }, onRestore = { serverQueue.restoreRecovered(recall) })
                         }),
                     )
+                    val runtimeChipTitle = when {
+                        session.isNew -> null
+                        session.agentRuntime == null && session.runtimeDeviceLabel == null -> stringResource(R.string.agent_choose_runtime)
+                        else -> ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, session.runtimeDeviceLabel)
+                    }
                     ChatComposer(
                         promptSuggestion = { session.promptSuggestion },
                         modelSettings = session.modelSettings,
                         followsBot = session.followsBot,
+                        agentProvider = if (session.isNew) null else session.agentRuntime,
+                        agentLabel = runtimeChipTitle,
+                        agentDescription = runtimeChipTitle?.let { stringResource(R.string.composer_switch_runtime_label, it) },
+                        agentEnabled = session.loaded && draftAuth.aiAllowed && !session.isStreaming &&
+                            !session.runtimeTurnActive && !session.movingAgent,
+                        onChooseAgent = if (session.isNew) null else ({ showAgent = true }),
                         recalledFiles = recalledFiles,
                         onRecalledFilesRestored = { recalledFiles = emptyList() },
                         mentions = if (store.selectedTeam?.id != draftTeam) null else remember(store, draftTeam, sessionId) {
@@ -590,6 +601,7 @@ fun ConversationScreen(
                         onStop = if (session.canCancel) session::stop else null,
                 stopsRuntimeTurn = session.isNative,
                         showControls = session.canManage,
+                        taskComposer = true,
                         selection = (session.credentialAccess ?: ai.nuphos.android.model.CredentialSelection())
                             .reaching(store.credentialCatalog),
                         onSelectionChange = session::updateCredentials,
