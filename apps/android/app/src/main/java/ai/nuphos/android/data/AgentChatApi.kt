@@ -282,7 +282,7 @@ object AgentChatApi {
         if (runtimeId == null) return null
         if (runtimeId.startsWith("local_")) {
             val deviceId = runtimes?.firstOrNull { it.id == runtimeId }?.local?.deviceId
-            val manages = devices?.firstOrNull { it.id == deviceId }?.let { it.access != "use" } == true
+            val manages = devices?.firstOrNull { it.id == deviceId }?.canManage == true
             return if (manages) null else Words(R.string.convtext_ask_owner)
         }
         return if (isAdministrator) null else Words(R.string.convtext_ask_admin)

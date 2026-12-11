@@ -336,6 +336,11 @@ struct ConversationView: View {
                 await store.loadRuntimes()
             }
         }
+        // Whether the viewer manages a signed-out agent's computer reads the devices, which a chat may not have read yet.
+        .task(id: RuntimeInstance.devicesToRead(session.runtimeId ?? session.runtime?.id, runtimes: store.runtimes, error: session.error)) {
+            guard RuntimeInstance.devicesToRead(session.runtimeId ?? session.runtime?.id, runtimes: store.runtimes, error: session.error) != nil else { return }
+            await store.loadAgentDevices(metrics: false)
+        }
         .task {
             if session.isNew, let initialPrompt, !didSendInitial {
                 didSendInitial = true
@@ -822,8 +827,6 @@ private struct UploadSweep: View {
     }
 }
 
-/// A message the server never took, kept where it was sent as messaging apps
-/// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 extension ChatRow {
     /// Whether the row offers to ask whoever can sign the agent in: the signed-out error line, or the
     /// message that error refused, which shows in place of the line (#6055).
@@ -842,6 +845,8 @@ extension ChatRow {
     }
 }
 
+/// A message the server never took, kept where it was sent as messaging apps
+/// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 struct FailedBubble: View {
     let submission: ComposerSubmission
     let reason: String?

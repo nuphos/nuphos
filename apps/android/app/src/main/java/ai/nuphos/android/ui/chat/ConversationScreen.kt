@@ -719,28 +719,10 @@ private fun ChatRowView(
                     Text(stringResource(if (copied) R.string.failed_turn_copied else R.string.failed_turn_copy))
                 }
             }
-            // A signed-out agent the viewer can't sign in: whoever can is asked through their Inbox.
-            val runtimeId = session.runtimeId
-            val block = session.runtimeBlock?.takeIf { row.isError }
-            val agents = LocalAgentStore.current
-            // Whether the viewer manages its computer reads the devices, which a chat may not have read yet.
-            if (block?.signedOut == true) LaunchedEffect(runtimeId) { agents.refreshRuntimeDevices() }
-            val askLabel = if (block?.signedOut == true) AgentChatApi.signInAsk(runtimeId, agents.creationRuntimes, agents.agentDevices,
-                agents.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true) else null
-            val ask = session.signInAsk?.takeIf { askLabel != null && it.runtimeId == runtimeId }
-            if (ask != null) Text(ask.status, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall)
-            val switch = onSwitchRuntime?.takeIf { block != null || row.id == "runtime-offline" }
-            if ((askLabel != null && ask?.asked != true) || switch != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (askLabel != null && runtimeId != null && ask?.asked != true) {
-                    val scope = rememberCoroutineScope()
-                    Button(onClick = { scope.launch { session.askSignIn(runtimeId) } },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                        Text(askLabel, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                // A runtime that can't take the turn: moving the conversation is the way on.
-                if (switch != null) SwitchRuntimeButton(switch)
-            }
+            // A signed-out agent the viewer can't sign in: whoever can is asked through their Inbox, as from the refused message.
+            val switch = onSwitchRuntime?.takeIf { (session.runtimeBlock != null && row.isError) || row.id == "runtime-offline" }
+            // A runtime that can't take the turn: moving the conversation is the way on.
+            SignInAskButton(session, row, trailing = switch?.let { { SwitchRuntimeButton(it) } })
         }
         is ChatRow.Failed -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
@@ -840,9 +822,12 @@ internal fun FailedSubmission(row: ChatRow.Failed, canRetry: Boolean, onRetry: (
     }
 }
 
-/** Asks whoever can sign the conversation's signed-out agent in, when the viewer can't; once asked, says so. */
+/**
+ * Asks whoever can sign the conversation's signed-out agent in, when the viewer can't; once asked, says so.
+ * [trailing] sits beside the ask, and shows without it.
+ */
 @Composable
-private fun SignInAskButton(session: ChatSession, row: ChatRow) {
+private fun SignInAskButton(session: ChatSession, row: ChatRow, trailing: (@Composable () -> Unit)? = null) {
     val runtimeId = session.runtimeId
     val agents = LocalAgentStore.current
     val signedOut = session.runtimeBlock?.signedOut == true
@@ -851,12 +836,16 @@ private fun SignInAskButton(session: ChatSession, row: ChatRow) {
         agents.teams.firstOrNull { it.id == session.teamId }?.isAdministrator == true)
     val ask = session.signInAsk?.takeIf { askLabel != null && it.runtimeId == runtimeId }
     if (ask != null) Text(ask.status, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-    if (askLabel != null && runtimeId != null && ask?.asked != true) {
-        val scope = rememberCoroutineScope()
-        Button(onClick = { scope.launch { session.askSignIn(runtimeId) } },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-            Text(askLabel, style = MaterialTheme.typography.labelMedium)
+    val asking = runtimeId?.takeIf { askLabel != null && ask?.asked != true }
+    if (asking != null || trailing != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (asking != null && askLabel != null) {
+            val scope = rememberCoroutineScope()
+            Button(onClick = { scope.launch { session.askSignIn(asking) } },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                Text(askLabel, style = MaterialTheme.typography.labelMedium)
+            }
         }
+        trailing?.invoke()
     }
 }
 

@@ -59,6 +59,48 @@ enum LocalAgentTests {
         override func stopLoading() {}
     }
 
+    /// #6055: a manager opening a signed-out agent's chat before any page read the devices,
+    /// as from a push or the Inbox, is not told to ask the owner.
+    @Test(.timeLimit(.minutes(1))) @MainActor static func readsTheDevicesForAManagerWhoOpensTheChat() async {
+        URLProtocol.registerClass(ManagedComputer.self)
+        defer { URLProtocol.unregisterClass(ManagedComputer.self) }
+        let store = AgentStore(token: "token", loadsHistory: false)
+        store.select(team: try! JSONDecoder().decode(Team.self, from: Data(#"{"id":"team-6055","name":"Demo Studio"}"#.utf8)))
+        for _ in 0..<200 where !store.runtimesLoaded { try? await Task.sleep(for: .milliseconds(25)) }
+        let runtime = store.runtimes.first?.id
+        #expect(runtime == "local_u2_dev1_claude-code")
+        #expect(!store.agentDevicesLoaded, "The chat opens before any page read the devices")
+        // What the chat's devices task does.
+        if RuntimeInstance.devicesToRead(runtime, runtimes: store.runtimes, error: nil) != nil {
+            await store.loadAgentDevices(metrics: false)
+        }
+        let ask = ChatRow.failed.signInAsk(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription, runtimeId: runtime,
+                                           runtimes: store.runtimes, devices: store.agentDevicesLoaded ? store.agentDevices : nil,
+                                           isAdministrator: false)
+        #expect(ask == nil, "Someone who manages the computer signs it in")
+    }
+
+    /// The team `team-6055`: an online computer whose agent is signed out, which the viewer manages.
+    final class ManagedComputer: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool {
+            request.url?.absoluteString.contains("team-6055") == true
+        }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let body = switch request.url!.lastPathComponent {
+            case "agent-runtimes": #"{"runtimes":[{"id":"local_u2_dev1_claude-code","provider":"claude-code","label":"Claude Code","status":"active","kind":"local","local":{"ownerUserId":"u2","deviceId":"dev1","deviceLabel":"Studio Mac","online":true,"signedIn":false}}]}"#
+            case "devices": #"{"devices":[{"deviceId":"dev1","label":"Studio Mac","access":"manage"}]}"#
+            default: ""
+            }
+            let response = HTTPURLResponse(url: request.url!, statusCode: body.isEmpty ? 404 : 200, httpVersion: "HTTP/1.1",
+                                           headerFields: ["Content-Type": "application/json"])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data((body.isEmpty ? "{}" : body).utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
     private static func asksOnTheRefusedMessage() {
         // #6055: a send the signed-out agent refused shows as the Not sent bubble, in place of the error line, so it asks there.
         let runtime = "local_u2_dev1_claude-code"

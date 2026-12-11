@@ -80,11 +80,20 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// not listed yet, the viewer does not manage.
     static func signInAsk(_ runtimeId: String?, runtimes: [RuntimeInstance], devices: [AgentDevice]?, isAdministrator: Bool) -> String? {
         guard let runtimeId else { return nil }
-        if isLocalAgent(runtimeId) {
-            let deviceId = runtimes.first { $0.id == runtimeId }?.local?.deviceId
-            return devices?.first { $0.deviceId == deviceId }?.canManage == true ? nil : String(localized: "Ask owner")
-        }
-        return isAdministrator ? nil : String(localized: "Ask an admin")
+        let local = isLocalAgent(runtimeId)
+        let deviceId = runtimes.first { $0.id == runtimeId }?.local?.deviceId
+        let device = devices?.first { $0.deviceId == deviceId }
+        if SelectorBox.canSignIn(local: local, device: device, administrator: isAdministrator) { return nil }
+        return local ? String(localized: "Ask owner") : String(localized: "Ask an admin")
+    }
+
+    /// The signed-out computer's agent whose chat reads the devices `signInAsk` decides from: a chat
+    /// opened straight from a push or the Inbox has not read them on another page. Nil otherwise.
+    static func devicesToRead(_ runtimeId: String?, runtimes: [RuntimeInstance], error: String?) -> String? {
+        guard isLocalAgent(runtimeId) else { return nil }
+        let signedOut = runtimes.first { $0.id == runtimeId }?.local?.signedIn == false
+            || error == AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription
+        return signedOut ? runtimeId : nil
     }
 
     var providerName: String { Provider.name(provider.rawValue) }

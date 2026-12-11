@@ -825,7 +825,7 @@ final class ChatSession {
     func askSignIn(runtimeId: String) async {
         do {
             let name = try await AgentChatAPI.runtimeSignInAsk(token: token, teamId: teamId, runtimeId: runtimeId, sessionId: sessionId)
-            signInAsk = SignInAsk(runtimeId: runtimeId, status: "Asked \(name). You can send once they sign it in.", asked: true)
+            signInAsk = SignInAsk(runtimeId: runtimeId, status: String(localized: "Asked \(name). You can send once they sign it in."), asked: true)
         } catch {
             signInAsk = SignInAsk(runtimeId: runtimeId, status: error.localizedDescription, asked: false)
         }
