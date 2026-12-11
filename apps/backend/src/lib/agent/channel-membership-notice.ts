@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { logError } from '@/lib/observability'
 
+import { channelKind } from './db/channel-notes'
 import { agentConversations } from './db/shared'
 import { systemSender } from './message-metadata'
 
@@ -14,7 +15,7 @@ export const membershipNotice = (
   channel: Pick<AgentConversation, 'sessionId' | 'external'>,
   joined: boolean,
 ) => {
-  const name = `${channel.external === 'slack' ? 'a Slack channel' : 'a Nuphos channel'} (channelId ${channel.sessionId})`
+  const name = `${channelKind(channel)} (channelId ${channel.sessionId})`
 
   return joined
     ? `You were added to ${name}. channel_post now reaches the people there.`

@@ -67,9 +67,9 @@ export type ChannelPostPreview = {
 
 export type MessageMention = { id: string; displayName: string }
 
-const CHANNELS = ['slack', 'discord', 'lark', 'whatsapp'] as const
+const CHANNELS = ['slack', 'discord', 'lark', 'whatsapp', 'telegram'] as const
 const SOURCES = ['nuphos', ...CHANNELS, 'agent.thread', 'agent.resource'] as const
-const UNATTESTED = new Set<string>(['discord', 'slack']) // Bridges with unverified authors.
+const UNATTESTED = new Set<string>(['discord', 'slack', 'telegram']) // Bridges with unverified authors.
 
 export type MessageDevice = { label: string; platform: string }
 

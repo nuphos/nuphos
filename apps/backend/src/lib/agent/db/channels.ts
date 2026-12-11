@@ -21,10 +21,10 @@ export type ChannelFields = {
   /** Absent is an ordinary agent conversation. */
   kind?: 'channel'
   /**
-   * A Slack channel's hidden record (#3702): the Bots talk in Slack, and no
+   * A Slack channel's or Telegram chat's hidden record (#3702): the Bots talk there, and no
    * person ever sees it in Nuphos, so no listing returns it.
    */
-  external?: 'slack'
+  external?: 'slack' | 'telegram'
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
   /** Small, server-encoded WebP shared only through authorized conversation reads. */

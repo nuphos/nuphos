@@ -1095,5 +1095,12 @@
   "PATCH /agent/conversations/:sessionId/visibility": "user",
   "PUT /whatsapp": "user",
   "DELETE /whatsapp": "user",
-  "GET /whatsapp": "user"
+  "GET /whatsapp": "user",
+  "POST /telegram/webhook/:botId": "public",
+  "GET /teams/:teamId/telegram": "member",
+  "PUT /teams/:teamId/telegram": "admin",
+  "DELETE /teams/:teamId/telegram": "admin",
+  "PUT /teams/:teamId/telegram/chats/:chatId": "admin",
+  "DELETE /teams/:teamId/telegram/chats/:chatId": "admin",
+  "POST /teams/:teamId/telegram/chats/:chatId/bots": "member"
 }
