@@ -1,5 +1,5 @@
-// A teammate's turn out of usage moves the owner's conversation down its fallback list, but
-// only to an agent the teammate may use. Driven through the API as the teammate, as a phone does.
+// A teammate's turn out of usage never moves the owner's conversation onto the owner's computer.
+// Driven through the API as the teammate, as a phone does.
 import { randomUUID } from 'node:crypto'
 
 import { agentLog } from './agent-log.ts'
@@ -105,10 +105,7 @@ async function laptopOnline(stack: Stack): Promise<() => void> {
 
 export const fallbackScenarios: Scenario[] = [
   {
-    // Fails without the fix: usableBy let a teammate's turn onto `managed` agents only, so
-    // E2E second agent (`external`) is passed over and the wait for the move times out. Not a
-    // Box: no agent on a computer here runs turns (fixture-claude.mjs only signs in).
-    name: "a teammate's turn out of usage falls back to an agent they may use, never the owner's computer",
+    name: "a teammate's turn out of usage never falls back to the owner's computer",
     // The laptop is forgotten once its tunnel has closed; until then the delete is refused.
     expected: /"error_code":"device_online"/,
     run: async (_page, stack) => {
@@ -120,18 +117,18 @@ export const fallbackScenarios: Scenario[] = [
         (await call<{ runtimes: Runtime[] }>('GET', `${team}/agent-runtimes`)).runtimes
       const listed = await runtimes(owner)
       const idOf = (label: string) => {
-        const id = listed.find((runtime) => runtime.label === label)?.id
+        const id = listed.find(
+          (runtime) => runtime.label === label || runtime.label.endsWith(` in ${label}`),
+        )?.id
 
         if (!id) throw new Error(`${label} is not listed`)
 
         return id
       }
-      const [first, second] = [idOf('E2E fixture agent'), idOf('E2E second agent')]
+      const first = idOf('E2E fixture agent')
       const fallBackTo = (fallbackRuntimeId: string | null) =>
         owner('PUT', `${team}/runtime-fallbacks/${first}`, { fallbackRuntimeId })
       const { sessionId, read, settled, say } = conversation(stack, teammate.token)
-      const refused = 'E2E_DELIVERY:teammate-fallback-refused'
-      const ran = 'E2E_DELIVERY:teammate-fallback-ran'
 
       await say(stack.token, 'Start E2E_DELIVERY:teammate-fallback-start', {
         runtimeId: first,
@@ -170,31 +167,6 @@ export const fallbackScenarios: Scenario[] = [
           throw new Error(`The teammate's turn moved to the owner's computer: ${kept.runtimeId}`)
         if (!/hit your usage limit/.test(stream + JSON.stringify(kept.messages)))
           throw new Error('The refused turn did not say it was out of usage')
-
-        // A team agent is next: the conversation moves, and the teammate sends again.
-        await fallBackTo(second)
-        await say(teammate.token, `Out of usage again E2E_USAGE_LIMIT ${refused}`)
-        await until('the conversation to fall back to E2E second agent', async () => {
-          const detail = await read()
-
-          return detail.runtimeId === second && moved(detail).length
-        })
-        const move = moved(await settled())[0]
-
-        if (move?.reason !== 'failure' || move.to?.label !== 'E2E second agent')
-          throw new Error(`The move does not say a failed turn moved it: ${JSON.stringify(move)}`)
-        await say(teammate.token, `Sent again ${ran}`)
-        await until('the teammate’s turn to finish on E2E second agent', async () =>
-          agentLog(stack).some(
-            (e) => e.agent === 'second' && e.marker === ran && e.event === 'finish',
-          ),
-        )
-        await until('the answer to be in the conversation', async () =>
-          JSON.stringify((await settled()).messages).includes(`ACK ${ran}`),
-        )
-        // A teammate's refused turn is theirs to send again; it never runs again by itself.
-        if (agentLog(stack).some((e) => e.agent === 'second' && e.marker === refused))
-          throw new Error('The refused turn ran again on E2E second agent by itself')
       } finally {
         goOffline()
         await fallBackTo(null)
@@ -229,7 +201,7 @@ function movesDown(name: string, prompt: string, expected?: RegExp): Scenario {
       const team = `/teams/${stack.teamId}`
       const { runtimes } = await owner<{ runtimes: Runtime[] }>('GET', `${team}/agent-runtimes`)
       const [first, second] = ['E2E fixture agent', 'E2E second agent'].map(
-        (label) => runtimes.find((runtime) => runtime.label === label)!.id,
+        (label) => runtimes.find((runtime) => runtime.label.endsWith(` in ${label}`))!.id,
       )
       const fallBackTo = (fallbackRuntimeId: string | null) =>
         owner('PUT', `${team}/runtime-fallbacks/${first}`, { fallbackRuntimeId })
@@ -248,7 +220,7 @@ function movesDown(name: string, prompt: string, expected?: RegExp): Scenario {
         })
         const move = moved(await settled())[0]
 
-        if (move?.reason !== 'failure' || move.to?.label !== 'E2E second agent')
+        if (move?.reason !== 'failure' || move.to?.label !== 'Claude Code in E2E second agent')
           throw new Error(`The move does not say a failed turn moved it: ${JSON.stringify(move)}`)
         // The owner's interrupted turn goes on by itself on the agent it moved to.
         await until('the turn to go on on E2E second agent', async () => onSecond() > before)

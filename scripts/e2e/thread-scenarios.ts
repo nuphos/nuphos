@@ -60,17 +60,14 @@ export const threadScenarios: Scenario[] = [
       const chip = () => page.getByRole('button', { name: /^Model settings/ }).click()
       // The parent picks an effort while its agent offers effort levels; the thread's session
       // then has none, as a model without effort levels does. The rest still carries over.
-      const stopOffering = stack.offerDefaultStandIn()
-      const took = (detail: string) => {
-        const parent = agentLog(stack).find(
-          (entry) => entry.marker === 'E2E_DELIVERY:inherit-parent',
-        )?.sessionId
-
-        return agentLog(stack).some(
+      const stopOffering = await stack.offerDefaultStandIn()
+      const parent = () =>
+        agentLog(stack).find((entry) => entry.marker === 'E2E_DELIVERY:inherit-parent')?.sessionId
+      const took = (detail: string) =>
+        agentLog(stack).some(
           (entry) =>
-            entry.event === 'setting' && entry.sessionId === parent && entry.detail === detail,
+            entry.event === 'setting' && entry.sessionId === parent() && entry.detail === detail,
         )
-      }
 
       try {
         await newTask(page)
@@ -84,6 +81,12 @@ export const threadScenarios: Scenario[] = [
         await chip()
         await page.getByRole('slider').press('End')
         await page.waitForTimeout(500)
+
+        // The latest Task may have left fast mode on.
+        if (await page.getByRole('button', { name: 'Turn off fast mode' }).isVisible()) {
+          await page.getByRole('button', { name: 'Turn off fast mode' }).click()
+        }
+
         await page.getByRole('button', { name: 'Turn on fast mode' }).click()
         await page.keyboard.press('Escape')
         // Picked right after a reply, before the Desktop hears the runtime is idle, they wait
@@ -91,29 +94,38 @@ export const threadScenarios: Scenario[] = [
         await until("the parent's session to take the picks", async () =>
           ['model=fixture-small', 'fast=on'].every(took),
         )
-      } finally {
-        stopOffering()
-      }
-      await send(page, 'Start a thread E2E_INHERIT E2E_DELIVERY:inherit')
-      await until('the thread with no pick to finish', async () =>
-        delegatedTurn(stack, 'E2E_DELIVERY:inherit-child'),
-      )
-      const turn = delegatedTurn(stack, 'E2E_DELIVERY:inherit-child')
-      const session = agentLog(stack).find(
-        (entry) => entry.event === 'session' && entry.sessionId === turn?.sessionId,
-      )
-
-      if (session?.defaults?.model !== 'fixture-small' || session.defaults.fast !== 'on') {
-        throw new Error(
-          `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
+        await send(page, 'Start a thread E2E_INHERIT E2E_DELIVERY:inherit')
+        await until('the thread with no pick to finish', async () =>
+          delegatedTurn(stack, 'E2E_DELIVERY:inherit-child'),
         )
+        const turn = delegatedTurn(stack, 'E2E_DELIVERY:inherit-child')
+        const session = agentLog(stack).find(
+          (entry) => entry.event === 'session' && entry.sessionId === turn?.sessionId,
+        )
+
+        if (session?.defaults?.model !== 'fixture-small' || session.defaults.fast !== 'on') {
+          throw new Error(
+            `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
+          )
+        }
+        // The thread's own turns end before anything is restarted under them.
+        await until('the thread to finish its turns', async () =>
+          agentLog(stack).some(
+            (entry) =>
+              entry.sessionId === turn?.sessionId &&
+              entry.marker === 'E2E_DELIVERY:missing' &&
+              entry.event === 'finish',
+          ),
+        )
+        // Fast mode goes back off, as later scenarios expect.
+        await chip()
+        await page.getByRole('button', { name: 'Turn off fast mode' }).click()
+        await page.keyboard.press('Escape')
+        // The same wait: the next scenario's message must not overtake this pick either (#4394).
+        await until("the parent's session to turn fast mode off", async () => took('fast=off'))
+      } finally {
+        await stopOffering()
       }
-      // Fast mode stays this person's pick for new Tasks; later scenarios start with it off.
-      await chip()
-      await page.getByRole('button', { name: 'Turn off fast mode' }).click()
-      await page.keyboard.press('Escape')
-      // The same wait: the next scenario's message must not overtake this pick either (#4394).
-      await until("the parent's session to turn fast mode off", async () => took('fast=off'))
     },
   },
   {
@@ -123,12 +135,12 @@ export const threadScenarios: Scenario[] = [
       const turn = (marker: string) =>
         agentLog(stack).find((entry) => entry.event === 'start' && entry.marker === marker)
 
-      // In the Task the scenario before left open: a new Task would take one more of the
-      // agent host's four sessions, and the thread a later scenario starts gets none.
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Pick your own model E2E_DELIVERY:self-start')
       await page.getByText('ACK E2E_DELIVERY:self-start').waitFor()
       const task = (await listedConversations(stack)).find((row) =>
-        row.title?.includes('Before the pick'),
+        row.title?.includes('Pick your own model'),
       )
       // Pick whichever model the Task is not on.
       const before = turn('E2E_DELIVERY:self-start')?.model
