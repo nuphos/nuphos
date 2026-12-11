@@ -1,9 +1,11 @@
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import clsx from 'clsx'
 
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
+import { isMac } from '../../../lib/platform'
 import { Button } from '../../../components/ui/button'
+import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuTrigger } from '../../../components/ui/menu'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { agentProvider } from '../../../types/runtime'
@@ -156,7 +158,10 @@ export function FirstBotPage({
   )
 }
 
-/** Where the first Bot works: one of this computer's runtimes, or OpenCode on the free computer. */
+/**
+ * Where the first Bot works, as the composer's runtime selector looks: a plain chip opening a menu
+ * of the computers, this one's runtimes first, then OpenCode on the free computer from us.
+ */
 function RuntimePicker({
   choices,
   value,
@@ -168,32 +173,41 @@ function RuntimePicker({
   disabled: boolean
   onPick: (choice: StarterChoice) => void
 }) {
-  return (
-    <div role="radiogroup" aria-label={t('Runtime')} className="flex flex-wrap justify-center gap-2">
-      {choices.map((choice) => {
-        const selected = choice === value
+  const label = agentProvider(value).label
+  const groups = [
+    { id: 'local', title: isMac ? t('This Mac') : t('This computer'), items: choices.filter((c) => c !== 'opencode') },
+    { id: 'box', title: 'Computer 1', items: choices.filter((c) => c === 'opencode') },
+  ].filter((group) => group.items.length > 0)
 
-        return (
-          <button
-            key={choice}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={disabled}
-            onClick={() => onPick(choice)}
-            className={clsx(
-              'flex items-center gap-2 rounded-full border px-3.5 py-2 text-left text-[13px] text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
-              selected ? 'border-line-focus bg-surface-raised' : 'border-line-control hover:bg-state-hover',
-            )}
-          >
-            <AgentProviderIcon provider={choice} className="h-4 w-4" aria-hidden />
-            <span className="font-medium">{agentProvider(choice).label}</span>
-            <span className="text-[12px] text-tertiary">
-              {choice === 'opencode' ? t('Free computer from us') : t('This computer')}
-            </span>
-          </button>
-        )
-      })}
-    </div>
+  return (
+    <Menu>
+      <MenuTrigger
+        disabled={disabled}
+        aria-label={t('Runtime: {label}', { label })}
+        className="flex h-8 max-w-fit items-center gap-1.5 rounded-full px-2.5 text-[12px] text-secondary transition-colors hover:bg-state-hover hover:text-main disabled:opacity-50"
+      >
+        <AgentProviderIcon provider={value} className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
+        <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
+      </MenuTrigger>
+      <MenuContent side="bottom" align="center" className="w-64">
+        {groups.map((group, index) => (
+          <MenuGroup key={group.id}>
+            {index > 0 && <MenuSeparator />}
+            <MenuGroupLabel>{group.title}</MenuGroupLabel>
+            {group.items.map((choice) => (
+              <MenuItem
+                key={choice}
+                selected={choice === value}
+                icon={<AgentProviderIcon provider={choice} className="h-3.5 w-3.5" />}
+                onClick={() => onPick(choice)}
+              >
+                {agentProvider(choice).label}
+              </MenuItem>
+            ))}
+          </MenuGroup>
+        ))}
+      </MenuContent>
+    </Menu>
   )
 }
