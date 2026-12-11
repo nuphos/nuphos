@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="invitations_title">Undangan tim</string>
-    <string name="invitations_banner">Anda punya undangan tim yang menunggu.</string>
-    <string name="invitations_view">Lihat</string>
-    <string name="invitations_invited_as">Diundang sebagai %1$s</string>
+    <string name="invitations_banner_one">%1$s mengundang Anda</string>
+    <plurals name="invitations_count">
+        <item quantity="other">%1$d undangan tim</item>
+    </plurals>
+    <string name="invitations_review">Tinjau</string>
+    <string name="invitations_retry">Coba lagi</string>
+    <string name="invitations_empty_hint">Undangan baru akan muncul di sini.</string>
     <string name="invitations_accept">Terima</string>
     <string name="invitations_reject">Tolak</string>
     <string name="invitations_none">Tidak ada undangan yang tertunda.</string>

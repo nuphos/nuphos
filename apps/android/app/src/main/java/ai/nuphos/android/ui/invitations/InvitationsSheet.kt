@@ -1,20 +1,37 @@
 package ai.nuphos.android.ui.invitations
 
+import android.text.format.DateUtils
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.R
+import ai.nuphos.android.data.Instants
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.session.InvitationsStore
 import ai.nuphos.android.ui.profile.TeamAvatar
+import ai.nuphos.android.ui.theme.NuphosRadius
 
 /** The role an invitation gives, in words. */
 @Composable
@@ -24,51 +41,153 @@ internal fun roleLabel(role: String?): String = stringResource(when (role) {
     else -> R.string.team_role_editor
 })
 
-/** The strip on Home that says an invitation is waiting; it is shown only when one is. */
+private fun teamOf(invitation: TeamInvitation) =
+    Team(id = invitation.teamId, name = invitation.teamName, avatarUrl = invitation.team?.avatarUrl)
+
+/** "Editor · 2 days ago"; the age is left out when the backend sent no usable time. */
+@Composable
+private fun invitationSubtitle(invitation: TeamInvitation): String {
+    val role = roleLabel(invitation.role)
+    val invitedAt = Instants.parse(invitation.invitedAt) ?: return role
+    val now = System.currentTimeMillis()
+    val age = DateUtils.getRelativeTimeSpanString(minOf(invitedAt.toEpochMilli(), now), now, DateUtils.MINUTE_IN_MILLIS)
+    return stringResource(R.string.invitations_subtitle, role, age.toString())
+}
+
+/** The card on Home that says an invitation is waiting; it is shown only when one is. */
 @Composable
 fun InvitationsBanner(store: InvitationsStore, onOpen: () -> Unit) {
-    if (store.pendingCount == 0) return
+    val invitations = store.state.invitations
+    if (invitations.isEmpty()) return
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.fillMaxWidth().testTag("invitations-banner"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = NuphosRadius.card,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("invitations-banner"),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.invitations_banner), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onOpen) { Text(stringResource(R.string.invitations_view)) }
+        Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+                invitations.take(3).reversed().forEach { invitation ->
+                    TeamAvatar(teamOf(invitation), size = 36.dp,
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp)).padding(2.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                if (invitations.size == 1) stringResource(R.string.invitations_banner_one, invitations.first().teamName)
+                else pluralStringResource(R.plurals.invitations_count, invitations.size, invitations.size),
+                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.invitations_review)) }
         }
     }
 }
 
-/** The invitations waiting for an answer, each with Accept and Reject. */
+/** The invitations waiting for an answer, one card each, with Accept and Reject. */
 @Composable
 fun InvitationRows(store: InvitationsStore, enabled: Boolean = true) {
     val state = store.state
-    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (state.refreshing && !state.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (state.loaded && state.invitations.isEmpty()) Text(stringResource(R.string.invitations_none))
-    state.invitations.forEach { invitation ->
-        InvitationRow(invitation, busy = state.busyId != null || !enabled, working = state.busyId == invitation.id,
-            onAccept = { store.accept(invitation) }, onReject = { store.reject(invitation) })
+    // A message for an invitation that has left the list (answered, then the read back failed) has no card to sit on.
+    val listError = state.error?.takeIf { state.errorId == null || state.invitations.none { it.id == state.errorId } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        listError?.let { message ->
+            Row(Modifier.fillMaxWidth().testTag("invitations-error"), verticalAlignment = Alignment.CenterVertically) {
+                Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                if (!state.loaded) TextButton(onClick = { store.retry(null) }) { Text(stringResource(R.string.invitations_retry)) }
+            }
+        }
+        if (state.refreshing && !state.loaded) {
+            InvitationSkeleton(); InvitationSkeleton()
+        }
+        if (state.loaded && state.invitations.isEmpty()) InvitationsEmpty()
+        state.invitations.forEach { invitation ->
+            InvitationCard(
+                invitation,
+                busy = state.busyId != null || !enabled,
+                working = state.busyId == invitation.id,
+                error = state.error.takeIf { state.errorId == invitation.id },
+                onAccept = { store.accept(invitation) },
+                onReject = { store.reject(invitation) },
+                onRetry = { store.retry(invitation) },
+            )
+        }
     }
 }
 
 @Composable
-private fun InvitationRow(invitation: TeamInvitation, busy: Boolean, working: Boolean, onAccept: () -> Unit, onReject: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("invitation:${invitation.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TeamAvatar(Team(id = invitation.teamId, name = invitation.teamName, avatarUrl = invitation.team?.avatarUrl), size = 40.dp)
-            Column(Modifier.weight(1f)) {
-                Text(invitation.teamName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(stringResource(R.string.invitations_invited_as, roleLabel(invitation.role)),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun InvitationCard(
+    invitation: TeamInvitation, busy: Boolean, working: Boolean, error: String?,
+    onAccept: () -> Unit, onReject: () -> Unit, onRetry: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = NuphosRadius.card,
+        modifier = Modifier.fillMaxWidth().testTag("invitation:${invitation.id}"),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TeamAvatar(teamOf(invitation), size = 48.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(invitation.teamName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(invitationSubtitle(invitation), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (working) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            if (error != null) {
+                Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("invitation-error:${invitation.id}"))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onReject, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text(stringResource(R.string.invitations_reject))
+                }
+                Button(onClick = if (error != null) onRetry else onAccept, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
+                    // The label stays in place under the spinner so the button keeps its width while it works.
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(stringResource(if (error != null) R.string.invitations_retry else R.string.invitations_accept),
+                            Modifier.alpha(if (working) 0f else 1f))
+                        if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onAccept, enabled = !busy) { Text(stringResource(R.string.invitations_accept)) }
-            OutlinedButton(onClick = onReject, enabled = !busy) { Text(stringResource(R.string.invitations_reject)) }
+    }
+}
+
+/** A card-shaped placeholder while the first read of the list is in flight. */
+@Composable
+private fun InvitationSkeleton() {
+    val pulse by rememberInfiniteTransition(label = "invitation-skeleton").animateFloat(
+        initialValue = 0.4f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha",
+    )
+    val bar = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = NuphosRadius.card,
+        modifier = Modifier.fillMaxWidth().alpha(pulse).testTag("invitation-skeleton")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(bar))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.height(14.dp).width(140.dp).clip(CircleShape).background(bar))
+                    Box(Modifier.height(10.dp).width(96.dp).clip(CircleShape).background(bar))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                Box(Modifier.height(36.dp).width(72.dp).clip(CircleShape).background(bar))
+                Box(Modifier.height(36.dp).width(88.dp).clip(CircleShape).background(bar))
+            }
         }
+    }
+}
+
+@Composable
+private fun InvitationsEmpty() {
+    Column(Modifier.fillMaxWidth().padding(vertical = 32.dp).testTag("invitations-empty"),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Outlined.Email, contentDescription = null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.invitations_none), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.invitations_empty_hint), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -77,10 +196,9 @@ private fun InvitationRow(invitation: TeamInvitation, busy: Boolean, working: Bo
 fun InvitationsSheet(store: InvitationsStore, onDismiss: () -> Unit) {
     LaunchedEffect(store) { store.refresh() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.invitations_title), style = MaterialTheme.typography.headlineSmall)
             InvitationRows(store)
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.shell_close)) }
             Spacer(Modifier.height(16.dp))
         }
     }

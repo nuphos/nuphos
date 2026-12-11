@@ -121,4 +121,33 @@ class InvitationsStoreTest {
         invites.wait!!.complete(Unit); advanceUntilIdle()
         assertEquals(0, applies); assertNull(store.state.busyId)
     }
+
+    @Test fun failedAnswerPutsTheErrorOnItsOwnInvitation() = runTest {
+        val invites = Invites(listOf(invitation, other)); invites.error = IOException("offline")
+        val store = InvitationsStore(invites, Teams(listOf(joined)), this, { true }, { _, _ -> true }, {})
+        store.refresh(); advanceUntilIdle()
+        store.reject(other); advanceUntilIdle()
+        assertEquals("inv2", store.state.errorId); assertNotNull(store.state.error)
+        store.reject(invitation); runCurrent()
+        assertNull(store.state.error); assertNull(store.state.errorId)
+    }
+
+    @Test fun retrySendsTheAnswerThatFailedAgain() = runTest {
+        val invites = Invites(listOf(invitation)); invites.error = IOException("offline")
+        val teams = Teams(listOf(joined))
+        val store = InvitationsStore(invites, teams, this, { true }, { _, _ -> true }, {})
+        store.refresh(); advanceUntilIdle()
+        store.reject(invitation); advanceUntilIdle()
+        invites.error = null
+        store.retry(invitation); advanceUntilIdle()
+        assertEquals(listOf("reject:inv1", "reject:inv1"), invites.answered)
+        assertEquals(0, store.pendingCount); assertEquals(0, teams.reads)
+    }
+
+    @Test fun retryWithoutAnInvitationReadsTheListAgain() = runTest {
+        val invites = Invites(listOf(invitation))
+        val store = InvitationsStore(invites, Teams(emptyList()), this, { true }, { _, _ -> true }, {})
+        store.retry(null); advanceUntilIdle()
+        assertTrue(store.state.loaded); assertEquals(1, store.pendingCount)
+    }
 }

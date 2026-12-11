@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="invitations_title">팀 초대</string>
-    <string name="invitations_banner">대기 중인 팀 초대가 있습니다.</string>
-    <string name="invitations_view">보기</string>
-    <string name="invitations_invited_as">%1$s(으)로 초대됨</string>
+    <string name="invitations_banner_one">%1$s 팀에서 초대했습니다</string>
+    <plurals name="invitations_count">
+        <item quantity="other">팀 초대 %1$d개</item>
+    </plurals>
+    <string name="invitations_review">확인</string>
+    <string name="invitations_retry">다시 시도</string>
+    <string name="invitations_empty_hint">새 초대가 여기에 표시됩니다.</string>
     <string name="invitations_accept">수락</string>
     <string name="invitations_reject">거절</string>
     <string name="invitations_none">대기 중인 초대가 없습니다.</string>

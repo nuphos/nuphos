@@ -23,6 +23,8 @@ data class InvitationsState(
     val busyId: String? = null,
     val refreshing: Boolean = false,
     val error: String? = null,
+    /** The invitation [error] belongs to, so its card shows the message and a Retry; null when it is the list's. */
+    val errorId: String? = null,
 )
 
 /**
@@ -43,6 +45,7 @@ class InvitationsStore(
         private set
     private var generation = 0L
     private var job: Job? = null
+    private var failedAccept = true
     private fun text(id: Int, vararg args: Any): String = strings?.getString(id, *args).orEmpty()
     private fun current(ticket: Long) = generation == ticket && sourceCurrent()
 
@@ -51,7 +54,7 @@ class InvitationsStore(
     fun refresh() {
         if (state.busyId != null || state.refreshing || !sourceCurrent()) return
         val ticket = ++generation
-        state = state.copy(refreshing = true, error = null)
+        state = state.copy(refreshing = true, error = null, errorId = null)
         job = scope.launch {
             try {
                 val pending = api.pending()
@@ -69,6 +72,11 @@ class InvitationsStore(
 
     fun reject(invitation: TeamInvitation) = answer(invitation, accept = false)
 
+    /** Sends the answer that failed again; for a failed list read, reads the list again. */
+    fun retry(invitation: TeamInvitation?) {
+        if (invitation == null) refresh() else answer(invitation, failedAccept)
+    }
+
     fun close() {
         generation++
         job?.cancel(); job = null
@@ -78,7 +86,8 @@ class InvitationsStore(
     private fun answer(invitation: TeamInvitation, accept: Boolean) {
         if (state.busyId != null || !sourceCurrent()) return
         val ticket = ++generation
-        state = state.copy(busyId = invitation.id, refreshing = false, error = null)
+        failedAccept = accept
+        state = state.copy(busyId = invitation.id, refreshing = false, error = null, errorId = null)
         job = scope.launch {
             try {
                 // An invitation that is already gone was answered elsewhere; either way it is off the list.
@@ -94,7 +103,7 @@ class InvitationsStore(
                 if (accept) join(ticket, invitation.teamId)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (current(ticket)) fail(e)
+                if (current(ticket)) fail(e, invitation.id)
             } finally {
                 if (current(ticket)) state = state.copy(busyId = null)
             }
@@ -108,9 +117,9 @@ class InvitationsStore(
         applyMemberships(saved, saved.firstOrNull { it.id == teamId })
     }
 
-    private fun fail(e: Exception) {
+    private fun fail(e: Exception, invitationId: String? = null) {
         if (e is NuphosApi.Failure.Unauthorized) expired()
-        else state = state.copy(error = errorText(e))
+        else state = state.copy(error = errorText(e), errorId = invitationId)
     }
 
     private fun errorText(e: Exception): String = when {
