@@ -11,7 +11,6 @@ import { boardFolders, ensureBoardFolderIndexes } from '@/models/board-folders'
 import { boardOrderLocks } from '@/models/board-order-locks'
 import { boards, ensureBoardIndexes } from '@/models/boards'
 
-import { boardArrangeRoutes } from './board-arrange'
 import { boardFoldersRoutes } from './board-folders'
 import { boardsRoutes } from './boards'
 import { teamAgentChanges } from './teams/agent-changes'
@@ -36,7 +35,6 @@ app.use('*', async (c, next) => {
 })
 scoped.use('*', requireTeamMember())
 scoped.route('/board-folders', boardFoldersRoutes)
-scoped.route('/boards', boardArrangeRoutes)
 scoped.route('/boards', boardsRoutes)
 scoped.get('/agent-changes', teamAgentChanges)
 app.route('/teams/:teamId', scoped)
