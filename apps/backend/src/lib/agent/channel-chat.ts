@@ -239,6 +239,7 @@ async function startNotice(
   // The channel already has its line: runTurn reports a notice it could not run.
   run.catch((error: unknown) => {
     logError('agent.channel.turn_failed', error, {
+      team_id: channel.teamId,
       channel_id: channel.sessionId,
       session_id: agent.sessionId,
     })

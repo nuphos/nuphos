@@ -1,3 +1,4 @@
+import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
 import { isRuntimeRefusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
@@ -11,12 +12,13 @@ import type { AgentRunTrace } from './types'
 /**
  * The agent's own state or the user's own setup, which the app already names, or undefined
  * for a fault: busy (the message waits for the turn ahead), offline, out of usage, signed
- * out, a conversation too long for the model, a model the endpoint does not serve, an
- * agent CLI that cannot start, or a computer that cannot reach the model API.
+ * out, throttled by its provider, a conversation too long for the model, a model the endpoint
+ * does not serve, an agent CLI that cannot start, or a computer that cannot reach the model API.
  * The state probe keeps the original failure as its cause.
  */
 function agentState(error: unknown): string | undefined {
   if (isRuntimeRefusal(error)) return 'busy'
+  if (isUpstreamRateLimit(error)) return 'rate_limited'
   const setup = userSetupFailure(error)
 
   if (setup) return setup

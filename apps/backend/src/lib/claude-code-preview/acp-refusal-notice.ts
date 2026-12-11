@@ -125,3 +125,30 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
 
   return `This agent’s provider account has no usage left${detail}. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.`
 }
+
+/**
+ * The provider throttled or could not serve the request: HTTP 429, a rate limit, or an overload
+ * (Anthropic's `overloaded_error`, 529). It clears on its own, so it is not a fault of ours. Only
+ * errors from outside the backend count.
+ */
+const PROVIDER_THROTTLED = [
+  /\b(?:status|HTTP|error:?)\s*(?:429|529)\b/iu,
+  /\b429 Too Many Requests\b/iu,
+  /\brate[_ -]?limit(?:ed|_error| exceeded| reached)?\b/iu,
+  /\boverloaded_error\b/iu,
+]
+
+export function isUpstreamRateLimit(error: unknown): boolean {
+  let cause: unknown = error
+
+  while (cause instanceof Error) {
+    const { message } = cause
+
+    // The backend's own error (it has an HTTP `status` and a `code`) keeps its own severity.
+    if ('status' in cause && 'code' in cause) return false
+    if (PROVIDER_THROTTLED.some((pattern) => pattern.test(message))) return true
+    cause = cause.cause
+  }
+
+  return false
+}

@@ -5,6 +5,7 @@ import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
+import { getConversationBySessionId } from './db'
 import { enqueuePendingUserMessage } from './pending-messages'
 import {
   hasQueuedTranscriptMessage,
@@ -40,7 +41,7 @@ function start(userId: string, sessionId: string, released = false): void {
   if (!run || isShuttingDown()) return
   void (async () => {
     if (await hasQueuedTranscriptMessage(userId, sessionId)) await run(userId, sessionId, released)
-  })().catch((error: unknown) => {
+  })().catch(async (error: unknown) => {
     const fields = { user_id: userId, session_id: sessionId }
 
     // Expected, and already reported to whoever sent the messages (runTurn).
@@ -49,7 +50,15 @@ function start(userId: string, sessionId: string, released = false): void {
     // A move holds the session and refuses it for now; its own release starts the queue there.
     else if (error instanceof AppError && error.code === 'runtime_not_accepting_message')
       logEvent('info', 'agent.pending_messages.queued_turn_moving', fields)
-    else logError('agent.pending_messages.queued_turn_failed', error, fields)
+    else {
+      // Best effort: a failed lookup must not hide the failure being logged.
+      const team = await getConversationBySessionId(sessionId).catch(() => null)
+
+      logError('agent.pending_messages.queued_turn_failed', error, {
+        ...fields,
+        team_id: team?.teamId,
+      })
+    }
   })
 }
 
