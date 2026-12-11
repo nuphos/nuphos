@@ -85,9 +85,10 @@ internal fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?)
     val cut = long && !expanded
     val card = questionCardColor()
     // In the secondary text color, as on iOS, so the question stands out above it.
+    val dense = if (LocalDenseQuestions.current) MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant) else null
     Box { MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = MaterialTheme.colorScheme.onSurfaceVariant)) {
         QuestionMarkdown(text, (if (cut) Modifier.heightIn(max = 84.dp).clipToBounds().clickable { expanded = true } else Modifier)
-            .testTag("bot-question-body"), onLink = onLink, compact = true) }
+            .testTag("bot-question-body"), onLink = onLink, compact = true, bodyStyle = dense) }
         if (cut) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
             .background(Brush.verticalGradient(listOf(card.copy(alpha = 0f), card))))
     }

@@ -42,6 +42,8 @@
     <string name="chats_new_bot_name_too_long">Use 120 characters or fewer.</string>
     <string name="chats_new_bot_full_access">A new Bot starts with full access, so it can act without asking first.</string>
     <string name="chats_back">Back</string>
+    <!-- A Bot chat's count, read aloud: what waits on you plus the Tasks still running. -->
+    <string name="chats_bot_inbox_entry">Inbox, %1$d pending</string>
     <string name="chats_desktop">Desktop</string>
     <string name="chats_empty_chat_body">Everyone here sees each message and decides for themselves whether to reply, as in any group chat.</string>
     <string name="chats_scroll_to_latest">Scroll to latest</string>

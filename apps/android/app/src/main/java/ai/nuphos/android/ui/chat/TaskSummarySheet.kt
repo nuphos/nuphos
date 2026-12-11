@@ -382,12 +382,12 @@ private fun SummaryRow(
 
 /** A card's title: iOS's 15sp semibold. */
 @Composable
-private fun SectionTitle(@StringRes title: Int) =
+internal fun SectionTitle(@StringRes title: Int) =
     Text(stringResource(title), style = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
 
 /** A card's plain line, in the panel's 13sp footnote and body colour. */
 @Composable
-private fun SummaryNote(text: String) = Text(text, style = IosText.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun SummaryNote(text: String) = Text(text, style = IosText.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * iOS's `ContentUnavailableView` under a Task's cards: a 32dp mark, the title and what will appear here.
@@ -453,7 +453,7 @@ private fun WaitingDot() {
 
 /** A Task a Bot dispatched, as its details list it: what it is doing at a glance. */
 @Composable
-private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
+internal fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
     val state = LocalAgentStore.current.taskState(task)
     val needsInput = stringResource(R.string.chat_summary_needs_input)
     Row(
