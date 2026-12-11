@@ -69,7 +69,7 @@ fun ToolCardView(card: ToolCard) {
         onClick = { open = true },
         shape = shape,
         color = IosColor.raised,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+        border = BorderStroke(1.dp, IosColor.outline),
         modifier = Modifier
             .widthIn(max = 520.dp)
             .fillMaxWidth()
@@ -135,7 +135,7 @@ private fun OpenBadge() {
     // 28 high, radius 6, caption in the muted color with Lucide panel-right (12dp), as iOS (`ToolCard.swift:50-59`).
     Surface(
         shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+        border = BorderStroke(1.dp, IosColor.outline),
         color = Color.Transparent,
     ) {
         Row(
@@ -296,11 +296,13 @@ private fun ChartBody(chart: ToolCard.Chart, modifier: Modifier) {
     val values = remember(chart) { chart.rows.map { row -> chart.series.map { (key, _) -> row[key]?.numberValue } } }
     val scale = remember(chart) { niceChartScale(chart.bounds) }
     val tickLabels = remember(scale) { scale.ticks.map(::formatChartTick) }
+    val measuredTicks = remember(tickLabels, labelStyle, measurer) {
+        tickLabels.map { measurer.measure(it, labelStyle, maxLines = 1) }
+    }
     val xLabels = remember(chart) { chart.rows.map { row -> row[chart.xKey]?.let(::axisText).orEmpty() } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Canvas(Modifier.fillMaxWidth().weight(1f).testTag("chart-canvas")) {
-            val measuredTicks = tickLabels.map { measurer.measure(it, labelStyle, maxLines = 1) }
             val maxTickWidth = measuredTicks.maxOfOrNull { it.size.width } ?: 0
             val maxTickHeight = measuredTicks.maxOfOrNull { it.size.height } ?: 0
             val yLabelGap = 6.dp.toPx()

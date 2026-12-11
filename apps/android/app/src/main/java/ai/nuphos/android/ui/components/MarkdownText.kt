@@ -3,7 +3,6 @@ package ai.nuphos.android.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -94,7 +92,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
@@ -114,6 +111,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
+import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.compose.LocalMarkdownDimens
 import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
 import com.mikepenz.markdown.compose.components.MarkdownComponent
@@ -136,7 +134,6 @@ import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownPadding
 import com.mikepenz.markdown.model.MarkdownTypography
-import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
@@ -257,7 +254,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 colors = it.colors,
                 typography = it.typography,
                 padding = it.padding,
-                imageTransformer = NoOpImageTransformerImpl(),
+                imageTransformer = Coil3ImageTransformerImpl,
                 animations = it.animations,
                 components = it.components,
                 annotator = it.annotator,
@@ -276,7 +273,7 @@ private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Bo
             colors = it.colors,
             typography = it.typography,
             padding = it.padding,
-            imageTransformer = NoOpImageTransformerImpl(),
+            imageTransformer = Coil3ImageTransformerImpl,
             animations = it.animations,
             components = it.components,
             annotator = it.annotator,
@@ -308,12 +305,12 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val codeShade = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
     val colors = markdownColor(text = textColor, codeBackground = codeShade, inlineCodeBackground = codeShade)
-    // Shared design token `text.link` (`IosColor.link`) with underline so links stand out clearly from prose.
+    // Shared design token `text.link` (`IosColor.link`) without an underline, matching iOS AssistantMarkdown.
     val linkColor = IosColor.link
     val linkStyles = remember(linkColor) {
         TextLinkStyles(
-            style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
-            pressedStyle = SpanStyle(color = linkColor.copy(alpha = 0.7f), textDecoration = TextDecoration.Underline),
+            style = SpanStyle(color = linkColor),
+            pressedStyle = SpanStyle(color = linkColor.copy(alpha = 0.7f)),
         )
     }
     val heading = body.copy(fontWeight = FontWeight.SemiBold, lineHeight = if (bodyStyle == null) IosText.body.lineHeight else body.lineHeight)
@@ -523,8 +520,8 @@ private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle, c
 /**
  * Code block aligned with iOS MarkdownView `CodeView`: 8dp continuous corners (`NuphosShapes.extraSmall`),
  * translucent shaded body (`5%` black light / `10%` white dark) with the same layer stacked on the header
- * bar, 1dp warm hairline border (`IosColor.separator`), monospace 13sp/18sp code with horizontal scroll,
- * and Copy button with 1.5s checkmark confirmation.
+ * bar (no outer border or divider), monospace 13sp/18sp code with horizontal scroll, and Copy button with
+ * 1.5s checkmark confirmation.
  */
 @Composable
 private fun CodeBlockBody(code: String, language: String?, style: TextStyle, codeShade: Color, textColor: Color) {
@@ -543,7 +540,6 @@ private fun CodeBlockBody(code: String, language: String?, style: TextStyle, cod
     Surface(
         shape = MaterialTheme.shapes.extraSmall,
         color = codeShade,
-        border = BorderStroke(1.dp, IosColor.separator),
         modifier = Modifier.fillMaxWidth().testTag("markdown-code-block"),
     ) {
         Column(Modifier.fillMaxWidth()) {
@@ -584,7 +580,6 @@ private fun CodeBlockBody(code: String, language: String?, style: TextStyle, cod
                         )
                     }
                 }
-                HorizontalDivider(thickness = 1.dp, color = IosColor.separator)
             }
             val codeText: @Composable () -> Unit = {
                 Text(
@@ -654,10 +649,7 @@ private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Un
                 is AsyncImagePainter.State.Error -> {
                     Text(
                         text = url,
-                        style = IosText.body.copy(
-                            color = IosColor.link,
-                            textDecoration = TextDecoration.Underline,
-                        ),
+                        style = IosText.body.copy(color = IosColor.link),
                         modifier = Modifier
                             .clickable(role = Role.Button) { onLink(url) }
                             .testTag("markdown-image-error"),
@@ -832,7 +824,6 @@ internal fun bareUrlEnd(literal: String): Int =
 private val MARKDOWN_IMAGE_PATTERN = """!\[([^\]\n]*)\]\((https://[^\s()]+)\)"""
 private val IMAGE_TOKEN = Regex("""\[$MARKDOWN_IMAGE_PATTERN\]\([^)\s]*\)|$MARKDOWN_IMAGE_PATTERN|<img\b[^>\n]*>""", RegexOption.IGNORE_CASE)
 private val MARKDOWN_IMAGE_PARTS = Regex(MARKDOWN_IMAGE_PATTERN, RegexOption.IGNORE_CASE)
-private val IMG_TAG = Regex("""<img\b[^>\n]*>""", RegexOption.IGNORE_CASE)
 private val IMG_SOURCE = Regex("""\bsrc\s*=\s*["'](https://[^"'\s]+)["']""", RegexOption.IGNORE_CASE)
 private val IMG_ALT = Regex("""\balt\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')""", RegexOption.IGNORE_CASE)
 private val CODE_SPAN = Regex("""(`+).+?\1""")
@@ -960,41 +951,6 @@ private fun parseImageToken(token: String): LinePiece.Image? {
     val alt = parts.groupValues[1]
     val src = parts.groupValues[2].replace("&amp;", "&")
     return LinePiece.Image(src, alt)
-}
-
-/**
- * Rewrites `<img src="https://…">` tags outside code blocks and inline code to `![alt](https://…)`.
- * Kept alongside [splitMarkdownSegments] for unit-level compatibility.
- */
-internal fun htmlImagesAsMarkdown(text: String): String {
-    if (!text.contains("<img", ignoreCase = true)) return text
-    var fence: String? = null
-    return text.split("\n").joinToString("\n") { line ->
-        val trimmed = line.trimStart(' ')
-        val shallow = line.length - trimmed.length < 4
-        val run = if (shallow) FENCE_RUN.find(trimmed)?.value else null
-        val open = fence
-        when {
-            open != null -> {
-                if (run != null && run[0] == open[0] && run.length >= open.length && trimmed.trimEnd() == run) fence = null
-                line
-            }
-            run != null -> { fence = run; line }
-            !shallow -> line
-            else -> {
-                val code = CODE_SPAN.findAll(line).map { it.range }.toList()
-                IMG_TAG.replace(line) { tag ->
-                    val source = IMG_SOURCE.find(tag.value)?.groupValues?.get(1)
-                    if (source == null || code.any { it.first <= tag.range.last && tag.range.first <= it.last }) return@replace tag.value
-                    val altMatch = IMG_ALT.find(tag.value)
-                    val rawAlt = altMatch?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
-                        ?: altMatch?.groupValues?.get(2).orEmpty()
-                    val alt = rawAlt.replace(Regex("""[\\\[\]]"""), """\\$0""")
-                    "![$alt](${source.replace("&amp;", "&").replace("(", "%28").replace(")", "%29")})"
-                }
-            }
-        }
-    }
 }
 
 internal sealed class MarkdownStreamUpdate {

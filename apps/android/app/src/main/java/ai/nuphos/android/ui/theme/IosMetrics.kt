@@ -49,6 +49,8 @@ object IosColor {
     val destructive: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
     /** Subtle warm hairline divider matching `Theme.hairline` / `line.control`. */
     val separator: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outlineVariant
+    /** `Theme.outline` (`heading.opacity(0.12)`): card and badge outlines. */
+    val outline: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     /** `Theme.raised` (`surface.raised`): cards lifted off the chat canvas. */
     val raised: Color @Composable @ReadOnlyComposable get() = if (dark) RaisedDark else RaisedLight
     /** Swift Charts default categorical palette on iOS (light / dark system hues). */

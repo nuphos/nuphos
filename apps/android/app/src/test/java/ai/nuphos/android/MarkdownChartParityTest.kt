@@ -3,7 +3,6 @@ package ai.nuphos.android
 import ai.nuphos.android.ui.chat.formatChartTick
 import ai.nuphos.android.ui.chat.niceChartScale
 import ai.nuphos.android.ui.components.MarkdownSegment
-import ai.nuphos.android.ui.components.htmlImagesAsMarkdown
 import ai.nuphos.android.ui.components.splitMarkdownSegments
 import ai.nuphos.android.ui.theme.ChartSeriesDark
 import ai.nuphos.android.ui.theme.ChartSeriesLight
@@ -11,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Unit tests for Wave 2b Task Markdown image segmentation and Chart Y-axis scaling (#6603). */
+/** Unit tests for Task Markdown image segmentation and Chart Y-axis scaling (#6603). */
 class MarkdownChartParityTest {
     private val imgA = "https://example.com/a.png"
     private val imgB = "https://example.com/b.png"
@@ -27,6 +26,10 @@ class MarkdownChartParityTest {
                 MarkdownSegment.Markdown("after."),
             ),
             splitMarkdownSegments(text),
+        )
+        assertEquals(
+            listOf(MarkdownSegment.Image(imgA, "A [1]")),
+            splitMarkdownSegments("<IMG alt=\"A [1]\" src='$imgA' />"),
         )
     }
 
@@ -51,24 +54,33 @@ class MarkdownChartParityTest {
 
     @Test fun leavesCodeFencesIndentedCodeInlineCodeAndHttpUntouched() {
         val md = """
-            Inline `<img src="$imgA">` and http <img src="http://example.com/x.png">
+            Inline `<img src="$imgA">` and http <img src="http://example.com/x.png"> and <img width="10">
 
                 <img src="$imgA">
 
             ```html
             <img src="$imgA">
             ```
+
+            ~~~~
+            ```
+            <img src="$imgA">
+            ~~~~
         """.trimIndent()
         assertEquals(listOf(MarkdownSegment.Markdown(md)), splitMarkdownSegments(md))
     }
 
-    @Test fun decodesAmpersandsAndSingleQuotedAltInHtmlImg() {
-        val raw = "<img src=\"https://example.com/img?a=1&amp;b=2\" alt='Two &amp; more'>"
+    @Test fun extractsTagAfterClosedFenceAndDecodesAmpersandsAndParentheses() {
+        val afterFence = "```\ncode\n```\n<img src=\"$imgA\">"
         assertEquals(
-            listOf(MarkdownSegment.Image("https://example.com/img?a=1&b=2", "Two &amp; more")),
+            listOf(MarkdownSegment.Markdown("```\ncode\n```"), MarkdownSegment.Image(imgA, "")),
+            splitMarkdownSegments(afterFence),
+        )
+        val raw = "<img src=\"https://example.com/a(1).png?w=1&amp;h=2\" alt='Two &amp; more'>"
+        assertEquals(
+            listOf(MarkdownSegment.Image("https://example.com/a(1).png?w=1&h=2", "Two &amp; more")),
             splitMarkdownSegments(raw),
         )
-        assertEquals("![Two &amp; more](https://example.com/img?a=1&b=2)", htmlImagesAsMarkdown(raw))
     }
 
     @Test fun niceChartScaleMatchesIosTripBudgetTicks() {

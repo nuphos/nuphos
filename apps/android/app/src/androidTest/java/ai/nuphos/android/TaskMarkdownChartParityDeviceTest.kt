@@ -26,7 +26,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,6 +42,7 @@ import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chat.ConversationScreen
 import ai.nuphos.android.ui.chat.ToolCardView
+import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.theme.BrandTextDark
 import ai.nuphos.android.ui.theme.BrandTextLight
@@ -101,6 +101,25 @@ class TaskMarkdownChartParityDeviceTest {
     private val goodImg = "https://example.com/assets/diagram.png"
     private val brokenImg = "https://example.com/assets/broken.png"
     private val slowImg = "https://example.com/assets/slow.png"
+    private val nestedImg = "https://example.com/assets/nested.png"
+
+    private val channelReply = """
+        ### Channel rollout
+
+        Read the [release notes](https://example.com/notes) and check:
+
+        ```sh
+        kubectl rollout status deploy/api
+        ```
+
+        1. Smoke test staging
+        2. Monitor error rates
+    """.trimIndent()
+
+    private val channelConversation get() = """{"sessionId":"chat-md","kind":"channel","title":"Release channel","isOwner":true,"transcriptUpdatedAt":"t","messageCount":2,"activitySeq":2,"readSeq":2,
+        "faces":[{"id":"bot-rel","name":"Release Bot","agent":{"avatar":"05-rembrandt"}}],"messages":[
+        {"id":"cu1","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"viewer","displayName":"Preview User"},"sentAt":"2026-11-08T09:55:00Z"},"parts":[{"type":"text","text":"Post the rollout checklist."}]},
+        {"id":"ca1","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"bot-rel","displayName":"Release Bot"},"sourceSessionId":"bot-rel","sentAt":"2026-11-08T09:56:00Z"},"parts":[{"type":"text","text":${jsonString(channelReply)}}]}]}"""
 
     private val markdownReply = """
         ### Rollout summary
@@ -191,6 +210,7 @@ class TaskMarkdownChartParityDeviceTest {
             val body = when {
                 path.endsWith("/agent/conversations/task-md") -> markdownConversation
                 path.endsWith("/agent/conversations/task-chart") -> tripConversation
+                path.endsWith("/agent/conversations/chat-md") -> channelConversation
                 path.endsWith("/queue") -> """{"messages":[]}"""
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"viewer","email":"viewer@example.com","name":"Preview User"}"""
@@ -247,7 +267,7 @@ class TaskMarkdownChartParityDeviceTest {
                 compose.onAllNodesWithTag("markdown-image-error", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Verify link uses IosColor.link and TextDecoration.Underline.
+        // Verify link uses IosColor.link without underline, matching iOS AssistantMarkdown.
         val linkNode = compose.onNodeWithText("Nuphos docs", substring = true, useUnmergedTree = true)
         val layouts = mutableListOf<TextLayoutResult>()
         linkNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
@@ -255,7 +275,7 @@ class TaskMarkdownChartParityDeviceTest {
         val docsLink = linkAnnotations.first { (it.item as? LinkAnnotation.Url)?.url == "https://example.com/docs" }
         val style = (docsLink.item as LinkAnnotation.Url).styles?.style
         assertEquals(if (dark) BrandTextDark else BrandTextLight, style?.color)
-        assertEquals(TextDecoration.Underline, style?.textDecoration)
+        assertEquals(null, style?.textDecoration)
 
         // Verify code block header & copy feedback.
         compose.onNodeWithTag("markdown-code-block", useUnmergedTree = true).assertIsDisplayed()
@@ -327,6 +347,34 @@ class TaskMarkdownChartParityDeviceTest {
         compose.onNodeWithTag("markdown-image", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("markdown-image-preview").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("markdown-image-preview-close").performClick()
+    }
+
+    @Test fun indentedListItemImageStillLoadsThroughCoilFallback() {
+        val md = "- Parent item\n    - ![Nested diagram]($nestedImg)"
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                Column(Modifier.fillMaxSize().background(LocalChatCanvas.current).padding(16.dp)) {
+                    MarkdownText(md)
+                }
+            }
+        }
+        compose.waitUntil(5_000) { nestedImg in requestedImages }
+        assertTrue("Indented list-item image should still load via Coil3ImageTransformerImpl", nestedImg in requestedImages)
+    }
+
+    @Test fun channelPostMarkdownCapture() {
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                    ChannelScreen("chat-md", onBack = {}, onLink = {})
+                }
+            }
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Channel rollout", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("markdown-code-block", useUnmergedTree = true).assertIsDisplayed()
+        capture("channel-markdown")
     }
 
     @Test fun chartTaskAndOpenPanelCapture() {
