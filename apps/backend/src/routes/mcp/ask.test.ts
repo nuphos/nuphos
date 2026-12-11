@@ -676,6 +676,10 @@ describe('nuphos_ask the runtime refuses for now', () => {
       source: 'mcp',
       actorUserId: ME,
     })
+    // The message the turn saved, so sending it again does not save it twice.
+    const saved = runs[0]?.messages as { id: string }[]
+
+    expect(requeued[0]?.queued?.id).toBe(saved.at(-1)?.id)
   })
 
   test('the messages the turn carried keep their place ahead of the caller’s', async () => {

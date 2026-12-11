@@ -207,7 +207,8 @@ export async function nuphosAsk(
       parts: [{ type: 'text', text: message.renderedText }],
     })),
     {
-      id: randomUUID(),
+      // The queued copy's id, so a refused turn sent again is saved once.
+      id: own.id,
       role: 'user',
       metadata: attribution,
       parts: [{ type: 'text', text: renderedText }],
