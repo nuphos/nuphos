@@ -5,8 +5,8 @@
 //! follow Info-ZIP: 0 ok, 1 warnings (an entry was skipped), 9 the archive cannot be read,
 //! 10 bad options, 11 no entry matched. There is no terminal to prompt on, so an existing file
 //! is left alone and reported unless `-o` (overwrite) or `-n` (keep, silently) is given.
-//! Entries are only ever written under DIR: names that would leave it, and symlinks that would
-//! point out of it, are skipped.
+//! Entries are only ever written under DIR: names that would leave it, symlinks that would
+//! point out of it, and entries whose path goes through a symlink already under DIR are skipped.
 
 use std::io::Read;
 use std::io::Write;
@@ -147,6 +147,25 @@ fn link_stays_inside(link: &Path, target: &str) -> bool {
     true
 }
 
+/// The first path under `root` on the way to `rel` that is a symlink, if any: its ancestors, and
+/// `rel` itself when `whole` is set. Entries are never created through such a path, so an entry's
+/// real location is always its archive path and `link_stays_inside` holds for links extracted
+/// earlier in the same run.
+fn through_symlink(root: &Path, rel: &Path, whole: bool) -> Option<PathBuf> {
+    let parts: Vec<_> = rel.components().collect();
+    let n = if whole { parts.len() } else { parts.len().saturating_sub(1) };
+    let mut p = root.to_path_buf();
+    for c in &parts[..n] {
+        p.push(c);
+        match std::fs::symlink_metadata(&p) {
+            Ok(m) if m.file_type().is_symlink() => return Some(p),
+            Ok(_) => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
 /// Runs `unzip` with `args` (without the program name). Messages go to `out` like Info-ZIP's;
 /// errors to `err`.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> c_int {
@@ -268,6 +287,10 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> c_int {
             rel
         };
         let dest = root.join(&rel);
+        if let Some(link) = through_symlink(&root, &rel, entry.is_dir()) {
+            warn(err, format!("{name}: path goes through the symlink {}, skipped", link.display()));
+            continue;
+        }
         if entry.is_dir() {
             if let Err(e) = std::fs::create_dir_all(&dest) {
                 warn(err, format!("{name}: {e}"));
@@ -439,6 +462,28 @@ mod tests {
         assert!(std::fs::symlink_metadata(out.join("link")).is_err());
         assert_eq!(std::fs::read_link(out.join("inner")).unwrap(), Path::new("ok.txt"));
         assert_eq!(std::fs::read(out.join("ok.txt")).unwrap(), b"ok");
+
+        // A chain of links that each look inside on their own: a -> ., then a/b -> .. (really
+        // out/b -> out/..), then a file written through b.
+        let chain = d.join("chain.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&chain).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        w.add_symlink("a", ".", opts).unwrap();
+        w.add_symlink("a/b", "..", opts).unwrap();
+        w.start_file("b/pwned.txt", opts).unwrap();
+        w.write_all(b"escaped").unwrap();
+        w.add_directory("a/c", opts).unwrap();
+        w.finish().unwrap();
+        let out = d.join("chain");
+        let (code, _, stderr) = unzip(&["-q", chain.to_str().unwrap(), "-d", out.to_str().unwrap()]);
+        assert_eq!(code, 1, "{stderr}");
+        assert!(!d.join("pwned.txt").exists(), "{stderr}");
+        assert!(!out.join("../pwned.txt").exists(), "{stderr}");
+        // a/b is refused, so b/pwned.txt lands in a real directory inside out.
+        assert!(std::fs::symlink_metadata(out.join("b")).unwrap().is_dir(), "{stderr}");
+        assert_eq!(std::fs::read(out.join("b/pwned.txt")).unwrap(), b"escaped");
+        assert!(!out.join("c").exists(), "{stderr}");
+        assert_eq!(std::fs::read_link(out.join("a")).unwrap(), Path::new("."));
     }
 
     #[test]
