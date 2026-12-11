@@ -830,7 +830,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         val gap = if (wide) 20.dp else 16.dp
         val inRun = if (wide) 8.dp else 6.dp
         val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
-            sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() })
+            sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
+            wakeLine = { session.showsWakeLine(it.id) })
         LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap) } }
@@ -887,9 +888,10 @@ internal val MEETING_GAP = 2.dp
 /** From this width the transcript spaces its rows for a wide screen. */
 private val WIDE_SCREEN = 600.dp
 
-/** What shows around a post besides what it holds: the reactions on screen, and files it is still sending. */
+/** What shows around a post besides what it holds: the reactions on screen, files it is still sending, and the wake line above it. */
 internal class AroundPost(val reactions: (ChannelPost) -> List<MessageReaction> = { it.reactions },
-                          val sendingFiles: (ChannelPost) -> Boolean = { false })
+                          val sendingFiles: (ChannelPost) -> Boolean = { false },
+                          val wakeLine: (ChannelPost) -> Boolean = { false })
 
 /**
  * The space under a transcript row, given the newer row below it, the space where the sender changes and the
@@ -906,13 +908,13 @@ internal fun rowGap(row: ChannelItem, newer: ChannelItem?, gap: Dp, inRun: Dp, a
 private fun sameRun(row: ChannelItem?, newer: ChannelItem?) =
     row is ChannelItem.Post && newer is ChannelItem.Post && !newer.first && newer.post.senderId == row.post.senderId
 
-/** One post's bubble sits right on the next one's in the run: no files, reactions or upload bar between them. */
+/** One post's bubble sits right on the next one's in the run: no files, reactions, upload bar or wake line between them. */
 internal fun bubblesMeet(row: ChannelItem?, newer: ChannelItem?, around: AroundPost = AroundPost()): Boolean {
     if (!sameRun(row, newer)) return false
     val above = (row as ChannelItem.Post).post
     val below = (newer as ChannelItem.Post).post
     return above.bubbled && below.bubbled && above.downloads.isEmpty() && around.reactions(above).isEmpty() &&
-        below.uploads.isEmpty() && !around.sendingFiles(above) && !around.sendingFiles(below)
+        below.uploads.isEmpty() && !around.sendingFiles(above) && !around.sendingFiles(below) && !around.wakeLine(below)
 }
 
 private val ChannelPost.bubbled get() = text.isNotEmpty() || replyTo != null

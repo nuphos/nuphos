@@ -67,6 +67,17 @@ class RowGapTest {
         assertEquals(inRun, rowGap(bare[1], bare[0], gap, inRun))
     }
 
+    @Test fun theWakeLineOverTheNewerPostKeepsTheRunsGap() {
+        val plain = rows(post("p1", "diana", 0), post("p2", "diana", 1))
+        // The line sits over its own post's bubble, so only a line on the newer post comes between the two.
+        val overNewer = AroundPost(wakeLine = { it.id == "p2" })
+        assertFalse(bubblesMeet(plain[1], plain[0], overNewer))
+        assertEquals(inRun, rowGap(plain[1], plain[0], gap, inRun, overNewer))
+        val overOlder = AroundPost(wakeLine = { it.id == "p1" })
+        assertTrue(bubblesMeet(plain[1], plain[0], overOlder))
+        assertEquals(MEETING_GAP, rowGap(plain[1], plain[0], gap, inRun, overOlder))
+    }
+
     @Test fun theNewestRowAndAnsweredInInboxKeepTheirOwnSpace() {
         val rows = rows(post("p1", "diana", 0))
         assertEquals(gap, rowGap(rows[0], null, gap, inRun))
