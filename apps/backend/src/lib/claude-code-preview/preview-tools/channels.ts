@@ -25,6 +25,7 @@ import {
   speakerIn,
   teammates,
 } from './channel-members'
+import { ownerQuestionHint } from './owner-question'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
@@ -213,8 +214,10 @@ export function channelToolModule(): PreviewToolModule {
           'person, post one short line saying what you will do before going further, then post ' +
           'results as they come in instead of staying silent until the end. No headings or long tables; attach images as files, not inside ' +
           'tables. Post only when it has to do with you. A choice, approval or information ' +
-          'you need from your owner (the person you work for) goes in a request_user_decision ' +
-          'card, with at most one short post pointing to it; ask other members in a post.',
+          'you need from your owner (the person you work for), even a small choice or an offer ' +
+          'of a next step ("Want me to also run the tests?"), goes in a request_user_decision ' +
+          'card, with at most one short post pointing to it, never a post that ends on the ' +
+          'question; ask other members in a post.',
         inputSchema: toolInputJsonSchema(post),
       },
       {
@@ -263,13 +266,15 @@ export function channelToolModule(): PreviewToolModule {
         const { channelId: id, text, files = [], replyTo } = parsed.data
 
         return answer(
-          speakerIn(ctx, id).then(async ({ self, speaker }) => {
+          speakerIn(ctx, id).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
 
             await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
+            // Only a hint: the post is already out, and a failed check changes nothing.
+            const hint = await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined)
 
-            return { posted: true, channelId: id, files: files.length }
+            return { posted: true, channelId: id, files: files.length, ...(hint ? { hint } : {}) }
           }),
         )
       },
