@@ -1,6 +1,6 @@
-// A pull request opened with its session's `Nuphos-Session` trailer is linked to that session
-// (#6665), so failing CI wakes the agent that opened it. One from someone who cannot push, or
-// without the trailer, stays unlinked. Real backend, Redis queue and OpenAB runtime; GitHub is a stub.
+// A pull request opened with its session's signed `Nuphos-Session` trailer is linked to that
+// session (#6665), so failing CI wakes the agent that opened it. One from someone who cannot push,
+// with a bare, replayed or foreign trailer, or from a fork, stays unlinked. Real backend, Redis queue and OpenAB runtime; GitHub is a stub.
 import { createHmac, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
@@ -14,7 +14,7 @@ const { MongoClient, ObjectId } = (await import(
 const SECRET = randomUUID()
 const sha = 'e'.repeat(40)
 let failed = false
-let trailer = ''
+const messages = new Map<string, string>()
 
 const check = (label: string, ok: boolean) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`)
@@ -34,8 +34,9 @@ const github = Bun.serve({
       return Response.json({ permission: 'write' })
     if (path.endsWith('/collaborators/stranger/permission'))
       return Response.json({ permission: 'read' })
-    if (path.endsWith('/commits'))
-      return Response.json([{ commit: { message: `Change\n\n${trailer}` } }])
+    const commit = /\/commits\/([0-9a-f]{40})$/.exec(path)
+
+    if (commit) return Response.json({ commit: { message: messages.get(commit[1] ?? '') ?? '' } })
     const pull = /^\/repos\/acme\/app\/pulls\/(\d+)$/.exec(path)
 
     if (pull)
@@ -88,7 +89,6 @@ try {
   })
 
   must(started.status === 200, `chat to start, got ${started.status}`)
-  trailer = `Nuphos-Session: ${id}`
   await db
     .collection<{ githubInstallations: Record<string, unknown>[] }>('team_byos_bindings')
     .updateOne(
@@ -132,12 +132,26 @@ try {
 
     must(response.status === 204, `the webhook to be accepted, got ${response.status}`)
   }
-  const opened = (number: number, login: string) =>
-    send('pull_request', {
+  // The trailer the backend signs for a session, repository and branch (same HMAC as the app).
+  const signed = (session: string, branch: string) =>
+    `Nuphos-Session: ${session}.${createHmac('sha256', SECRET)
+      .update(`session-trailer\n${session}\nacme/app\n${branch}`)
+      .digest('hex')
+      .slice(0, 32)}`
+  const opened = (number: number, login: string, branch: string, trailer: string, fork = false) => {
+    const headSha = number.toString(16).padStart(40, '0')
+
+    messages.set(headSha, `Change\n\n${trailer}`)
+
+    return send('pull_request', {
       action: 'opened',
       sender: { type: 'User', login },
-      pull_request: { number },
+      pull_request: {
+        number,
+        head: { sha: headSha, ref: branch, repo: { full_name: fork ? 'fork/app' : 'acme/app' } },
+      },
     })
+  }
   const linked = async () =>
     ((await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources ??
       []) as { number: number }[]
@@ -146,17 +160,24 @@ try {
       .map((message) => JSON.stringify(message))
       .filter((message) => message.includes('GitHub CI finished'))
 
-  // A stranger naming the session, and a PR without the trailer, link nothing.
-  await opened(8, 'stranger')
-  trailer = 'Plain commit'
-  await opened(9, 'pusher')
+  // Everything that names the session without proof, or that cannot be trusted, links nothing.
+  await opened(8, 'stranger', 'b8', signed(id, 'b8'))
+  await opened(9, 'pusher', 'b9', `Nuphos-Session: ${id}`)
+  await opened(10, 'pusher', 'b10', signed(id, 'another-branch'))
+  await opened(11, 'pusher', 'b11', signed(randomUUID(), 'b11'))
+  await opened(12, 'pusher', 'b12', signed(id, 'b12'), true)
   await Bun.sleep(5_000)
-  check('a PR from someone who cannot push stays unlinked', (await linked()).length === 0)
+  check(
+    'a stranger, a bare id, a replay, a foreign session and a fork link nothing',
+    (await linked()).length === 0,
+  )
 
-  trailer = `Nuphos-Session: ${id}`
-  await opened(7, 'pusher')
+  await opened(7, 'pusher', 'fix-ci', signed(id, 'fix-ci'))
   await until('the PR to be linked', async () => (await linked()).length > 0)
-  check('a PR with the session trailer is linked to it', (await linked())[0]?.number === 7)
+  check(
+    'a PR whose head commit has the signed session trailer is linked',
+    (await linked())[0]?.number === 7,
+  )
   check('and it is the only one', (await linked()).length === 1)
 
   await send('check_suite', {

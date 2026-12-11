@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { agentConversations, getConversationBySessionId } from './db'
 import { commitPullKeys } from './github-commit-pulls'
-import { bindPullToTrailerSession, canPush } from './github-pull-autobind'
+import { bindOpenedPull, canPush, pullHead } from './github-pull-autobind'
 import { mergedAtOf } from './merged-at'
 import {
   githubHealthTargets,
@@ -39,6 +39,7 @@ const payloadSchema = z.object({
       merged: z.boolean().optional(),
       draft: z.boolean().optional(),
       merged_at: z.string().nullable().optional(),
+      head: pullHead.optional(),
     })
     .optional(),
   issue: pr.extend({ pull_request: z.unknown().optional() }).optional(),
@@ -187,14 +188,16 @@ async function autoBindOpenedPull(event: string, payload: unknown) {
   if (event !== 'pull_request' || !parsed.success || parsed.data.action !== 'opened') return
   const { installation, repository, pull_request: pull, sender } = parsed.data
 
-  if (!pull || !sender || !repository.full_name) return
-  // Otherwise a stranger's PR could name another session.
-  if (
-    !ownEvent(parsed.data) &&
-    !(await canPush(installation.id, repository.full_name, sender.login))
+  if (!pull?.head || !sender || !repository.full_name) return
+  await bindOpenedPull(
+    installation.id,
+    repository.full_name,
+    { ...pull, head: pull.head },
+    async () =>
+      ownEvent(parsed.data)
+        ? true
+        : await canPush(installation.id, repository.full_name!, sender.login),
   )
-    return
-  await bindPullToTrailerSession(installation.id, repository.full_name, pull.number)
 }
 
 export type ResourceTurn = {

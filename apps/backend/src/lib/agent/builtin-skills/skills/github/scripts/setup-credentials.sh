@@ -7,7 +7,7 @@ fi
 
 usage() {
   cat >&2 <<EOF
-Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit] [--team]
+Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit [--repo OWNER/REPO --branch NAME]] [--team]
 
   teamId          Nuphos team id (24-char hex)
   installationId  Numeric GitHub App installation id (from
@@ -15,7 +15,9 @@ Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit] [-
                   conversation owner's own GitHub account when this conversation
                   selected it (no team installation needed)
 
-  --for-commit    Require and print the current Nuphos participant co-author trailer and the session trailer.
+  --for-commit    Require and print the current Nuphos participant co-author trailer.
+                  With --repo and --branch, also print this session's signed trailer for
+                  commits on that branch, which links its PR to the session when opened.
   --team          Use the team's App identity even when the turn's member connected
                   a Personal Credential (their own GitHub account is the default).
 
@@ -39,10 +41,15 @@ EOF
 if [ "$#" -lt 2 ]; then usage; fi
 for_commit=""
 identity_query=""
-for arg in "${@:3}"; do
-  case "$arg" in
+trailer_repo=""
+trailer_branch=""
+args=("${@:3}")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in
     --for-commit) for_commit=1 ;;
     --team) identity_query="?identity=team" ;;
+    --repo) i=$((i + 1)); trailer_repo="${args[i]:-}" ;;
+    --branch) i=$((i + 1)); trailer_branch="${args[i]:-}" ;;
     *) usage ;;
   esac
 done
@@ -187,5 +194,8 @@ if not isinstance(email, str) or not re.fullmatch(r"[^\s<>@\x00-\x1f\x7f]+@[^\s<
 print(f"Co-authored-by: {name.strip()} <{email}>")
 '
   # Names this session on the PR, so its CI wakes it without a manual bind.
-  if [ -n "${NUPHOS_SESSION_ID:-}" ]; then echo "Nuphos-Session: $NUPHOS_SESSION_ID"; fi
+  if [ -n "$trailer_repo" ] && [ -n "$trailer_branch" ]; then
+    team_get "github-installations/session-trailer?repository=${trailer_repo}&branch=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$trailer_branch")" 2>/dev/null |
+      python3 -c 'import json, sys; print(json.load(sys.stdin).get("trailer") or "")' | grep . || true
+  fi
 fi

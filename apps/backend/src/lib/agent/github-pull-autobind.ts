@@ -1,6 +1,11 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+import { z } from 'zod'
+
 import { getConversationBySessionId } from './db'
 import { bindSessionResource } from './session-resources'
 
+import { config } from '@/config'
 import { getInstallationToken } from '@/lib/byos/github'
 import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
 import { logEvent } from '@/lib/observability'
@@ -31,43 +36,81 @@ export async function canPush(installationId: number, repository: string, login:
   return permission === 'admin' || permission === 'write'
 }
 
-const SESSION_TRAILER = /^Nuphos-Session: ([0-9a-f-]{36})$/m
+export const pullHead = z.object({
+  sha: z.string(),
+  ref: z.string(),
+  repo: z.object({ full_name: z.string() }).nullable(),
+})
 
-/** The session whose agent committed to a PR, named by the trailer its commits carry. */
-export function trailerSession(messages: string[]) {
-  for (const message of messages) {
-    const session = SESSION_TRAILER.exec(message)?.[1]
+const SESSION_TRAILER = /^Nuphos-Session: ([0-9a-f-]{36})\.([0-9a-f]{32})$/m
 
-    if (session) return session
-  }
+function trailerSignature(sessionId: string, repository: string, branch: string) {
+  const secret = config.byos.github.webhookSecret
+
+  if (!secret) return null
+
+  return createHmac('sha256', secret)
+    .update(`session-trailer\n${sessionId}\n${repository.toLowerCase()}\n${branch}`)
+    .digest('hex')
+    .slice(0, 32)
 }
 
-/** Links the PR to the session its commits name, as that session's owner would with bind_session_resource. */
-export async function bindPullToTrailerSession(
+/**
+ * The trailer a session puts on the commits of one branch. The server signs it, so only
+ * that session can name itself there, and the signature covers the repository and branch,
+ * so a copy of it on another branch names nothing.
+ */
+export function sessionTrailer(sessionId: string, repository: string, branch: string) {
+  const signature = trailerSignature(sessionId, repository, branch)
+
+  return signature ? `Nuphos-Session: ${sessionId}.${signature}` : null
+}
+
+/** The session a commit message names, if its trailer was signed for this branch. */
+export function trailerSession(message: string, repository: string, branch: string) {
+  const [, sessionId, signature] = SESSION_TRAILER.exec(message) ?? []
+  const expected = sessionId ? trailerSignature(sessionId, repository, branch) : null
+
+  if (!sessionId || !signature || !expected) return
+  const valid = timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+
+  return valid ? sessionId : undefined
+}
+
+/**
+ * Links an opened PR to the session its head commit names, as that session's owner would with
+ * bind_session_resource. The sender must be trusted, or a stranger's PR could name any session,
+ * and the PR must come from the repository itself, since a fork's branch name is its owner's choice.
+ */
+export async function bindOpenedPull(
   installationId: number,
   repository: string,
-  number: number,
+  pull: { number: number; head: z.infer<typeof pullHead> },
+  senderTrusted: () => Promise<boolean>,
 ) {
+  if (pull.head.repo?.full_name.toLowerCase() !== repository.toLowerCase()) return
   try {
     const { token } = await getInstallationToken(installationId)
     const response = await githubFetch(
-      `${GITHUB_API}/repos/${repository}/pulls/${String(number)}/commits?per_page=100`,
-      { headers: githubHeaders(token) },
+      `${GITHUB_API}/repos/${repository}/commits/${pull.head.sha}`,
+      {
+        headers: githubHeaders(token),
+      },
     )
 
     if (!response.ok) return
-    const commits = (await response.json()) as { commit: { message: string } }[]
-    const sessionId = trailerSession(commits.map((entry) => entry.commit.message))
+    const { commit } = (await response.json()) as { commit: { message: string } }
+    const sessionId = trailerSession(commit.message, repository, pull.head.ref)
     const conversation = sessionId ? await getConversationBySessionId(sessionId) : null
 
-    if (!conversation?.teamId) return
+    if (!conversation?.teamId || !(await senderTrusted())) return
     await bindSessionResource(
       {
         userId: conversation.userId,
         teamId: conversation.teamId,
         sessionId: conversation.sessionId,
       },
-      { provider: 'github', installationId, repository, number },
+      { provider: 'github', installationId, repository, number: pull.number },
     )
   } catch (error) {
     // The PR just stays unlinked, as when the agent never binds it.
