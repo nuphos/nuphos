@@ -65,8 +65,6 @@ secrets:
   storageSecretKey: '' # STORAGE_SECRET_KEY
   # One-time token that joins the runtime to a team (`nuphos-admin join-token`). Keep it set.
   runtimeJoinToken: '' # RUNTIME_JOIN_TOKEN
-  # Base64 of 32 random bytes. Seals stored runtime credentials, so changing it disconnects every runtime.
-  runtimeTokenEncryptionKey: '' # RUNTIME_TOKEN_ENCRYPTION_KEY
 
 mongo:
   image:
