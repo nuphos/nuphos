@@ -129,7 +129,8 @@ struct BotQuestionCard: View {
         let long = BotQuestion.isLongBody(text)
         let collapsed = long && !expanded
         VStack(alignment: .leading, spacing: 0) {
-            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) })
+            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) },
+                              resolveTransfer: questions.transferGroup)
                 .frame(maxHeight: collapsed ? 84 : nil, alignment: .top)
                 .clipped()
                 .mask(LinearGradient(

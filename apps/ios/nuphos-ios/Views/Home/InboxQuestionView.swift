@@ -56,7 +56,7 @@ struct InboxQuestionView: View {
                         .padding(.top, 10)
                 }
                 if let body = question.ownBody {
-                    AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: open(link:))
+                    AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: open(link:), resolveTransfer: inbox.transferGroup)
                         .padding(.top, 18)
                         .accessibilityIdentifier("inbox.body")
                 }

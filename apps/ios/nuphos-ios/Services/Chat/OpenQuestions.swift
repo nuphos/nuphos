@@ -21,6 +21,12 @@ final class OpenQuestions {
         self.teamId = teamId
     }
 
+    /// A file group a question's body cites, with fresh links. Team-scoped, so any member who sees
+    /// the question can read it, whichever conversation pushed it.
+    func transferGroup(_ groupId: String) async throws -> TransferDownloadGroup {
+        try await WorkspaceAPI.request("teams/\(teamId)/file-transfers/\(groupId)/download", token: token)
+    }
+
     /// Every open question: the listing, less what was answered here. A chat shows them all.
     var list: [BotQuestion] { listed.filter { !answered.contains($0.id) } }
     /// What the Inbox lists and its badge counts: those not snoozed. One whose time passes is back
