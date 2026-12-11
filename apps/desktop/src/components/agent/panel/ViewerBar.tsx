@@ -28,6 +28,10 @@ const TRIGGER =
   'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-secondary outline-none transition-colors hover:bg-state-hover hover:text-primary focus-visible:ring-2 focus-visible:ring-line-focus data-[popup-open]:bg-state-selected data-[popup-open]:text-primary motion-reduce:transition-none'
 // Menus opened from the viewer must sit above it, not on the usual floating layer.
 const MENU = { side: 'top', sideOffset: 10, positionerClassName: 'z-lightbox' } as const
+// The arrows, the file name and the zoom come and go together. A 528px window (the bar's
+// dock is as wide) fits a group's whole row with part of the name. Narrower, the bar keeps
+// only its buttons, which fit even the narrowest window page zoom allows (900px at 500%).
+const WIDE = 'hidden @[528px]:flex'
 
 function Divider() {
   return <span aria-hidden className="h-5 w-px flex-shrink-0 bg-line-control" />
@@ -165,8 +169,9 @@ function ZoomControls({ zoom }: { zoom: ImageZoom }) {
 
 /**
  * Every viewer control in one bar under the image, so the pointer barely moves
- * between them. It stays dark in either theme, and drops groups as the window
- * narrows: the file name and the zoom first, then copy and download.
+ * between them. It stays dark in either theme. In a narrow window it drops the
+ * arrows, the file name and the zoom at once and keeps the buttons, Close among
+ * them. A single item has no arrows.
  */
 export function ViewerBar({
   items,
@@ -192,44 +197,42 @@ export function ViewerBar({
 }) {
   const count = items.length
   const step = (delta: number) => onSelect((index + delta + count) % count)
-  // The arrows and the zoom need 384px in a group, 288px for a single item.
-  const roomy = count > 1 ? 'hidden @[384px]:flex' : 'hidden @[288px]:flex'
 
   return (
     <div
       role="group"
       aria-label={t('Viewer controls')}
-      className="theme-dark flex w-[min(600px,calc(100cqw_-_2rem))] items-center gap-2 rounded-[10px] border border-line-control bg-elevated p-1 text-secondary shadow-2xl"
+      className="theme-dark flex w-fit items-center gap-2 rounded-[10px] border border-line-control bg-elevated p-1 text-secondary shadow-2xl @[528px]:w-[min(600px,calc(100cqw_-_2rem))]"
     >
-      <div className={clsx(roomy, 'flex-shrink-0 items-center gap-2')}>
-        <div className="flex items-center gap-px">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={ICON_BUTTON}
-            disabled={count < 2}
-            aria-label={t('Previous image')}
-            title={t('Previous image')}
-            onClick={() => step(-1)}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={ICON_BUTTON}
-            disabled={count < 2}
-            aria-label={t('Next image')}
-            title={t('Next image')}
-            onClick={() => step(1)}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+      {count > 1 && (
+        <div className={clsx(WIDE, 'flex-shrink-0 items-center gap-2')}>
+          <div className="flex items-center gap-px">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={ICON_BUTTON}
+              aria-label={t('Previous image')}
+              title={t('Previous image')}
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={ICON_BUTTON}
+              aria-label={t('Next image')}
+              title={t('Next image')}
+              onClick={() => step(1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <Divider />
         </div>
-        <Divider />
-      </div>
-      <div className="flex min-w-0 flex-1">
-        <div className="hidden min-w-0 @[384px]:flex">
+      )}
+      <div className={clsx(WIDE, 'min-w-0 flex-1')}>
+        <div className="min-w-0">
           <FileMenu
             items={items}
             index={index}
@@ -240,12 +243,12 @@ export function ViewerBar({
         </div>
       </div>
       {zoom && (
-        <div className={clsx(roomy, 'flex-shrink-0 items-center gap-2')}>
+        <div className={clsx(WIDE, 'flex-shrink-0 items-center gap-2')}>
           <ZoomControls zoom={zoom} />
           <Divider />
         </div>
       )}
-      <div className="hidden flex-shrink-0 items-center gap-px @[224px]:flex">
+      <div className="flex flex-shrink-0 items-center gap-px">
         {onCopy && (
           <Button
             variant="ghost"

@@ -29,11 +29,25 @@ let unmount: (() => Promise<void>) | undefined
 afterEach(() => unmount?.())
 
 const settle = (ms = 0) => new Promise((done) => setTimeout(done, ms))
-/** What the viewer told the main process about ⌘/Ctrl + = − 0. */
+
+type ZoomStep = 'in' | 'out' | 'reset'
+/** What the viewer told the main process about ⌘/Ctrl + = − 0: true for a claim, false to let go. */
 const zoomKeyClaims: boolean[] = []
+/** A press of those keys, as the main process sends it to the page that claimed them. */
+let pressZoomKey: ((step: ZoomStep) => void) | undefined
 
 Object.assign(dom, {
-  api: { claimPageZoomKeys: (claimed: boolean) => zoomKeyClaims.push(claimed) },
+  api: {
+    claimPageZoomKeys: (onKey: (step: ZoomStep) => void) => {
+      zoomKeyClaims.push(true)
+      pressZoomKey = onKey
+
+      return () => {
+        zoomKeyClaims.push(false)
+        pressZoomKey = undefined
+      }
+    },
+  },
 })
 
 // The viewer opens in a portal, so its controls are looked up in the whole document.
@@ -155,22 +169,49 @@ test('← → and the prev / next buttons step through the group and wrap; ↑ �
   assert.deepEqual(calls.index, [0, 0, 0])
 })
 
-test('a single image keeps prev / next in the bar, greyed out', async () => {
+test('a single image has no prev / next, and ← → do nothing', async () => {
   const { calls, button, key } = await open({ images: images.slice(0, 1), index: 0 })
+  const bar = dom.document.querySelector('[role="group"][aria-label="Viewer controls"]')
 
-  assert.equal(button('Previous image')?.disabled, true)
-  assert.equal(button('Next image')?.disabled, true)
+  assert.equal(button('Previous image'), null)
+  assert.equal(button('Next image'), null)
+  assert.ok(button('Close preview'))
+  assert.ok(!bar?.textContent?.includes('1/1'), 'no position for a single item')
   await key({ key: 'ArrowRight' })
   assert.deepEqual(calls.index, [])
 })
 
-test('⌘/Ctrl with = − 0 zoom the image, and it takes those keys from page zoom while open', async () => {
+test('the ⌘/Ctrl = − 0 presses the main process sends zoom the image while it is open', async () => {
   zoomKeyClaims.length = 0
-  const { popup, key } = await open()
+  const { popup, button } = await open()
   const level = () => popup.querySelector('button[title="Zoom level"]')?.textContent?.trim()
+  const press = (step: ZoomStep) => act(async () => pressZoomKey?.(step))
 
   assert.deepEqual(zoomKeyClaims, [true])
   assert.equal(level(), '100%')
+  await press('in')
+  assert.equal(level(), '150%')
+  await press('in')
+  assert.equal(level(), '225%')
+  await press('out')
+  assert.equal(level(), '150%')
+  await press('reset')
+  assert.equal(level(), '100%')
+  await press('out')
+  assert.equal(level(), '100%', 'zoom out stops at Fit')
+  assert.equal(button('Zoom out')?.disabled, true)
+  const close = unmount
+
+  unmount = undefined
+  await close?.()
+  assert.deepEqual(zoomKeyClaims, [true, false])
+  assert.equal(pressZoomKey, undefined, 'the viewer lets go of the keys when it closes')
+})
+
+test('outside the app, ⌘/Ctrl with = − 0 reach the viewer as keys and zoom the image', async () => {
+  const { popup, key } = await open()
+  const level = () => popup.querySelector('button[title="Zoom level"]')?.textContent?.trim()
+
   await key({ key: '=', metaKey: true })
   assert.equal(level(), '150%')
   await key({ key: '=', ctrlKey: true })
@@ -179,11 +220,6 @@ test('⌘/Ctrl with = − 0 zoom the image, and it takes those keys from page zo
   assert.equal(level(), '150%')
   await key({ key: '0', ctrlKey: true })
   assert.equal(level(), '100%')
-  const close = unmount
-
-  unmount = undefined
-  await close?.()
-  assert.deepEqual(zoomKeyClaims, [true, false])
 })
 
 test('the bar stays faded and inert while the image grows in, then comes alive', async () => {

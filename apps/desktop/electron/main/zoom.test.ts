@@ -16,12 +16,17 @@ mock.module('electron', {
   },
 })
 
-const { pageZoomKeysClaimed, zoomStepForKey } = await import('./zoom.ts')
+const { zoomForKey, zoomStepForKey } = await import('./zoom.ts')
 
+/** A window's page: its zoom level, the steps sent to it, and its navigations. */
 function page() {
   const navigated: (() => void)[] = []
+  const sent: [string, unknown][] = []
 
   return {
+    zoomLevel: 0,
+    sent,
+    send: (channel: string, value: unknown) => sent.push([channel, value]),
     on: (name: string, listener: () => void) => {
       if (name === 'did-navigate') navigated.push(listener)
     },
@@ -41,20 +46,42 @@ test('zoomStepForKey maps = + - 0 and nothing else', () => {
   assert.equal(zoomStepForKey('1'), null)
 })
 
-test('a page holds the zoom keys from its claim until it lets go', () => {
+test('the keys zoom the window until its page claims them, then go to the page as steps', () => {
   const contents = page()
+  const press = (step: 'in' | 'out' | 'reset') => zoomForKey(contents as never, step)
 
-  assert.equal(pageZoomKeysClaimed(contents as never), false)
+  press('in')
+  assert.equal(contents.zoomLevel, 0.5)
   claim(contents, true)
-  assert.equal(pageZoomKeysClaimed(contents as never), true)
-  assert.equal(pageZoomKeysClaimed(page() as never), false)
+  press('in')
+  press('out')
+  press('reset')
+  assert.equal(contents.zoomLevel, 0.5, 'the window keeps its zoom while the page holds the keys')
+  assert.deepEqual(contents.sent, [
+    ['app:pageZoomKey', 'in'],
+    ['app:pageZoomKey', 'out'],
+    ['app:pageZoomKey', 'reset'],
+  ])
   claim(contents, false)
-  assert.equal(pageZoomKeysClaimed(contents as never), false)
-  claim(contents, 'yes')
-  assert.equal(pageZoomKeysClaimed(contents as never), false)
+  press('reset')
+  assert.equal(contents.zoomLevel, 0)
+  assert.equal(contents.sent.length, 3)
 })
 
-test('a reload hands the zoom keys back to page zoom', () => {
+test('only a claim of true holds the keys, and only for the page that sent it', () => {
+  const contents = page()
+  const other = page()
+
+  claim(contents, 'yes')
+  zoomForKey(contents as never, 'in')
+  claim(contents, true)
+  zoomForKey(other as never, 'in')
+  assert.equal(contents.zoomLevel, 0.5)
+  assert.equal(other.zoomLevel, 0.5)
+  assert.deepEqual([contents.sent, other.sent], [[], []])
+})
+
+test('a reload hands the zoom keys back to window zoom', () => {
   const contents = page()
 
   claim(contents, true)
@@ -62,5 +89,7 @@ test('a reload hands the zoom keys back to page zoom', () => {
   claim(contents, true)
   assert.equal(contents.navigateListeners(), 1)
   contents.navigate()
-  assert.equal(pageZoomKeysClaimed(contents as never), false)
+  zoomForKey(contents as never, 'out')
+  assert.equal(contents.zoomLevel, -0.5)
+  assert.deepEqual(contents.sent, [])
 })

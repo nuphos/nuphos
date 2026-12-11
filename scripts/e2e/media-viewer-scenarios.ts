@@ -92,6 +92,32 @@ export const mediaViewerScenarios: Scenario[] = [
       await until('the shown image saved under its name', async () =>
         existsSync(saved) ? readFileSync(saved).equals(bytes) : false,
       )
+      // Page zoom takes a window down to these widths: either side of where the name and
+      // the zoom drop out, and 300 px, where Close once ended up off-screen.
+      const size = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+
+      try {
+        for (const width of [528, 527, 300]) {
+          await page.setViewportSize({ width, height: size.height })
+          await until(`close inside the bar at ${String(width)} px`, async () => {
+            const box = await viewer.getByRole('group', { name: 'Viewer controls' }).boundingBox()
+            const button = await close.boundingBox()
+
+            return Boolean(
+              box &&
+              button &&
+              button.x >= box.x &&
+              button.x + button.width <= box.x + box.width &&
+              box.x + box.width <= width,
+            )
+          })
+        }
+      } finally {
+        await page.setViewportSize(size)
+      }
       // Closed again, so the viewer doesn't cover the page for the next scenario.
       await close.click()
       await viewer.waitFor({ state: 'detached' })

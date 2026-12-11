@@ -153,7 +153,7 @@ export function ImageLightbox({
   const close = () => onIndexChange(null)
 
   // ⌘/Ctrl with = − 0 zoom the image instead of the whole window while it shows.
-  useClaimPageZoomKeys(index !== null && still !== undefined)
+  useClaimPageZoomKeys(index !== null && still !== undefined, zoom.stepZoom)
 
   const dismissOnEmpty = (event: MouseEvent) => {
     if (event.target === event.currentTarget) close()

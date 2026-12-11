@@ -23,6 +23,7 @@ export function zoom(contents: WebContents, step: ZoomStep) {
 
 // Renderers showing something that zooms on its own, such as the image viewer,
 // which take ⌘= / ⌘- / ⌘0 from page zoom until they let go or the page reloads.
+// The keys never reach their page as keys: zoomForKey sends it the step instead.
 const claimed = new WeakSet<WebContents>()
 const tracked = new WeakSet<WebContents>()
 
@@ -40,8 +41,13 @@ ipcMain.on('app:pageZoomKeysClaimed', (event, value: unknown) => {
   contents.on('did-navigate', () => claimed.delete(contents))
 })
 
-export function pageZoomKeysClaimed(contents: WebContents) {
-  return claimed.has(contents)
+/**
+ * ⌘= / ⌘- / ⌘0, already kept from the page and the View menu's accelerators by the
+ * caller: the window zooms, unless its page claimed the keys, which gets the step.
+ */
+export function zoomForKey(contents: WebContents, step: ZoomStep) {
+  if (claimed.has(contents)) contents.send('app:pageZoomKey', step)
+  else zoom(contents, step)
 }
 
 /** ⌘= / ⌘+ / ⌘- / ⌘0, with the modifier already checked by the caller. */

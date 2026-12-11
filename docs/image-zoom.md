@@ -8,23 +8,26 @@ and fades it otherwise; the blur and scrim drop at once. Without a thumbnail
 the viewer simply fades in.
 
 Every control sits in one bar under the image, so the cursor stays in one
-place: previous/next (greyed with a single image), the file name with a menu
-(the gallery's images, Copy image, Download, Copy file name), zoom out/in, a %
+place: previous/next (for a gallery only), the file name with a menu (the
+gallery's images, Copy image, Download, Copy file name), zoom out/in, a %
 menu (Zoom to fit and fixed steps from 25% to 800%), Copy and Download where
 the image offers them, a details panel listing the gallery, and close. The bar
 is dark in both themes, at most 600 px wide and 16 px above the window's
-bottom edge. On a narrow window the name goes first, then the zoom and the
-arrows, then Copy, Download and Details; close always stays. It is faded and
-inert while the image grows in or shrinks away. At fit size the image is laid
-out above the bar, never under it.
+bottom edge. Below a 528 px window, where the whole row no longer fits, the
+arrows, the name and the zoom go together and the bar shrinks around Copy,
+Download, Details and close, which fit at any window size. It is faded and inert
+while the image grows in or shrinks away. At fit size the image is laid out
+above the bar, never under it.
 
 ZoomableImage keeps the zoom and pan from the earlier toolbar. A click toggles
 between fit and a zoom of actual size, or twice the fitted size when it
 already fits; so do Enter and Space on the focused image. − and + step by
-×1.5 up to 800%. ⌘/Ctrl with + or =, − and 0 zoom in, out and back to fit
-instead of zooming the whole window while a still image is open (the
-renderer claims those keys from Electron's page zoom). The bare +, −, 0 and 1
-keys still work. Ctrl/⌘ + wheel and a trackpad or touch pinch zoom toward the
+×1.5 up to 800%, and zooming out to the fitted size is fit again, which
+follows the window. ⌘/Ctrl with + or =, − and 0 zoom in, out and back to fit
+instead of zooming the whole window while a still image is open: the viewer
+claims those keys, and the main process then keeps them from the page and the
+View menu and sends each press to the viewer. The bare +, −, 0 and 1 keys
+still work. Ctrl/⌘ + wheel and a trackpad or touch pinch zoom toward the
 pointer; mouse drag and ordinary scroll pan; arrows pan 40 px while the
 focused image is enlarged. Otherwise ← and → step through the gallery.
 Switching images resets zoom. Esc, the Back shortcut (⌘[ on macOS, Alt+←

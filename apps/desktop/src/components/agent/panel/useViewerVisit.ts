@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
+
+import type { PageZoomStep } from '../../../api/window-shell'
 
 /** An image still loading by then gets its bar anyway, and appears without the grow. */
 const LANDING_MS = 1000
@@ -26,16 +28,16 @@ export function useGrowing(visit: Visit, still: boolean) {
   return { growing, land: () => setLanded(visit.id) }
 }
 
-/** While `claimed`, ⌘/Ctrl with = − 0 reach the page instead of zooming the window. */
-export function useClaimPageZoomKeys(claimed: boolean) {
+/** While `claimed`, ⌘/Ctrl with = − 0 come to `onKey` instead of zooming the window. */
+export function useClaimPageZoomKeys(claimed: boolean, onKey: (step: PageZoomStep) => void) {
+  const press = useEffectEvent(onKey)
+
   useEffect(() => {
     if (!claimed) return
     // Missing outside Electron, as in component tests.
     const shell = window.api as Partial<Window['api']> | undefined
 
-    shell?.claimPageZoomKeys?.(true)
-
-    return () => shell?.claimPageZoomKeys?.(false)
+    return shell?.claimPageZoomKeys?.((step) => press(step))
   }, [claimed])
 }
 

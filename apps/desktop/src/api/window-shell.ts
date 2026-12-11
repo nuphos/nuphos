@@ -35,6 +35,9 @@ export type AppShortcutAction =
   | SessionShortcutAction
   | RegionShortcutAction
 
+/** One press of ⌘/Ctrl with = (or +), − or 0. */
+export type PageZoomStep = 'in' | 'out' | 'reset'
+
 /** What one pane shows, saved so a relaunch reopens it. */
 export type PaneSurface = {
   sessionId: string | null
@@ -125,8 +128,11 @@ export type WindowShellApi = {
   suspendAppShortcuts(suspended: boolean): void
   /** A visible chat owns the session shortcuts, so the main process may swallow them. */
   setSessionShortcutsActive(active: boolean): void
-  /** ⌘/Ctrl with = − 0 go to the page, which zooms something of its own, instead of zooming the window. */
-  claimPageZoomKeys(claimed: boolean): void
+  /**
+   * Until the returned function runs, ⌘/Ctrl with = − 0 stop zooming the window: the main
+   * process keeps them from the page and the menu, and sends each press to `onKey`.
+   */
+  claimPageZoomKeys(onKey: (step: PageZoomStep) => void): () => void
   k8sStartPortForward(
     context: string,
     ns: string,

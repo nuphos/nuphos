@@ -12,13 +12,24 @@ export function imageFitScale(
 /** The most the viewer zooms. Fit never passes 100%, so 4× Fit never passes this. */
 export const MAX_ZOOM = 8
 
+/** How close to the fitted size still counts as it. */
+export const FIT_SLACK = 0.00001
+
 export function imageZoomScale(scale: number, fit: number) {
   return Math.max(fit, Math.min(MAX_ZOOM, scale))
 }
 
+/** The zoom to keep for `scale`: null, Fit, at or below the fitted size, so it follows the window. */
+export function keptZoom(scale: number | null, fit: number) {
+  if (scale === null) return null
+  const kept = imageZoomScale(scale, fit)
+
+  return kept > fit + FIT_SLACK ? kept : null
+}
+
 /** The viewer's % menu: fixed steps from the fitted size up to the 800% limit. */
 export function zoomPresets(fit: number) {
-  return [0.25, 0.5, 1, 2, 4, MAX_ZOOM].filter((preset) => preset >= fit - 0.00001)
+  return [0.25, 0.5, 1, 2, 4, MAX_ZOOM].filter((preset) => preset >= fit - FIT_SLACK)
 }
 
 /** Where a click on the fitted image zooms to: actual size, and at least twice the fitted size. */

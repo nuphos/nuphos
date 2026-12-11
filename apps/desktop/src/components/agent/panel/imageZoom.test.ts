@@ -5,6 +5,7 @@ import {
   clickZoomScale,
   imageFitScale,
   imageZoomScale,
+  keptZoom,
   thumbnailFlight,
   wheelZoomFactor,
   zoomPresets,
@@ -18,6 +19,18 @@ test('a tall screenshot fits on open and can grow to readable actual size', () =
   assert.equal(imageZoomScale(1, fit), 1)
   assert.equal(imageZoomScale(0.001, fit), fit)
   assert.equal(imageZoomScale(100, fit), 8)
+})
+
+test('a zoom down to the fitted size is kept as Fit, which follows the window', () => {
+  const fit = 0.4
+
+  assert.equal(keptZoom(null, fit), null)
+  assert.equal(keptZoom(fit / 1.5, fit), null, 'zoom out at Fit')
+  assert.equal(keptZoom(fit, fit), null)
+  assert.equal(keptZoom(fit + 0.000001, fit), null)
+  assert.equal(keptZoom(0.6, fit), 0.6)
+  assert.equal(keptZoom(20, fit), 8)
+  assert.equal(keptZoom(1, 1), null, 'actual size of an image that fits is Fit')
 })
 
 test('a click zooms a fitted image to actual size, or to twice its size when it already fits', () => {

@@ -3,12 +3,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { reducedMotion, settleZoom } from './imageFlight'
 import {
   clickZoomScale,
+  FIT_SLACK,
   imageFitScale,
   imageZoomScale,
+  keptZoom,
   wheelZoomFactor,
   zoomScrollOffset,
 } from './imageZoom'
 
+import type { PageZoomStep } from '../../../api/window-shell'
 import type { KeyboardEvent } from 'react'
 
 type Point = { x: number; y: number }
@@ -48,7 +51,7 @@ export function useImageZoom(source: string | undefined) {
   }
   const fit = imageFitScale(size.width, size.height, view.width, view.height)
   const scale = zoom === null ? fit : imageZoomScale(zoom, fit)
-  const enlarged = scale > fit + 0.00001
+  const enlarged = scale > fit + FIT_SLACK
 
   const attachViewport = useCallback((element: HTMLDivElement | null) => {
     node.current = element
@@ -99,7 +102,7 @@ export function useImageZoom(source: string | undefined) {
   const changeZoom = useCallback(
     (value: number | null, point?: Point, ease = false) => {
       const element = node.current
-      const next = value === null ? null : imageZoomScale(value, fit)
+      const next = keptZoom(value, fit)
 
       if (next === zoom) return
       anchor.current =
@@ -152,12 +155,19 @@ export function useImageZoom(source: string | undefined) {
     }
   }, [viewport, changeZoom, scale])
 
+  /** One step in or out, or back to Fit, eased. */
+  const stepZoom = (step: PageZoomStep) => {
+    const factor = step === 'in' ? 1.5 : 1 / 1.5
+
+    changeZoom(step === 'reset' ? null : scale * factor, undefined, true)
+  }
+
   /** `⌘/Ctrl` with `+ = - 0`, the same keys bare, and `1` for actual size; true when used. */
   const handleKey = (event: KeyboardEvent) => {
     if (event.altKey) return false
-    if (event.key === '+' || event.key === '=') changeZoom(scale * 1.5, undefined, true)
-    else if (event.key === '-') changeZoom(scale / 1.5, undefined, true)
-    else if (event.key === '0') changeZoom(null, undefined, true)
+    if (event.key === '+' || event.key === '=') stepZoom('in')
+    else if (event.key === '-') stepZoom('out')
+    else if (event.key === '0') stepZoom('reset')
     else if (event.key === '1' && !event.metaKey && !event.ctrlKey) changeZoom(1, undefined, true)
     else return false
 
@@ -187,6 +197,7 @@ export function useImageZoom(source: string | undefined) {
     enlarged,
     changeZoom,
     toggleZoom,
+    stepZoom,
     handleKey,
     handleViewportKey,
   }
