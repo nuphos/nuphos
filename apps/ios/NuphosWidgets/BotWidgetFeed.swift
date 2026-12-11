@@ -11,7 +11,7 @@ enum BotWidgetFeed {
             let id: String
             let agent: Agent?
         }
-        struct LastMessage: Decodable { let text: String }
+        struct LastMessage: Decodable { let text: String; let mine: Bool? }
         struct Question: Decodable { let category: String? }
         struct Run: Decodable {}
 
@@ -64,7 +64,7 @@ enum BotWidgetFeed {
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: bot.name,
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt ?? .distantPast,
-                lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) }, state: state)
+                lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) }, state: state)
         }
     }
 

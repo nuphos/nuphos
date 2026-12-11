@@ -16,5 +16,4 @@
     <string name="widget_working">กำลังทำงาน…</string>
     <string name="widget_new_post">โพสต์ใหม่</string>
     <string name="widget_no_new_posts">ไม่มีโพสต์ใหม่</string>
-    <string name="widget_no_posts_yet">ยังไม่มีโพสต์</string>
 </resources>

@@ -325,6 +325,13 @@ describe('who added an agent', () => {
     expect((await getAgentDevice('u1', 'mac-1'))?.addedAgents).toEqual([])
   })
 
+  test('a host that reports its inventory is noted as listing its agents', async () => {
+    await recordDeviceAgents('u1', 'mac-1', { agents: {}, instances: [] })
+    expect((await getAgentDevice('u1', 'mac-1'))?.listsAgents).toBeUndefined()
+    await recordDeviceAgents('u1', 'mac-1', { agents: {}, instances: [], agentInventory: [] })
+    expect((await getAgentDevice('u1', 'mac-1'))?.listsAgents).toBe(true)
+  })
+
   test('an addition noted while a report is being written survives it', async () => {
     const fresh = {
       instanceId: '55555555-5555-4555-8555-555555555555',

@@ -112,7 +112,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           s=apps/ios/runtime/scripts
-          for b in build-openssl build-libssh2 build-dash build-jq build-curl build-git fetch-ios-system; do bash "$s/$b.sh"; done
+          for b in build-openssl build-libssh2 build-dash build-jq build-curl build-git build-ripgrep fetch-ios-system; do bash "$s/$b.sh"; done
       - name: Package
         env:
           GITHUB_TOKEN: ${{ github.token }}

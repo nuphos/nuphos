@@ -261,8 +261,9 @@ export const installScenarios: Scenario[] = [
       try {
         await openComputers(page)
         await page.getByRole('button', { name: `New runtime on ${label}` }).click()
-        // Antigravity has no settings step: picking it adds it, which starts its install.
+        // Antigravity asks for its name like any runtime: Continue adds it, which starts its install.
         await page.getByRole('menuitem', { name: 'Antigravity', exact: true }).click()
+        await page.getByRole('button', { name: 'Continue' }).click()
         await page.getByText('Installing Antigravity', { exact: true }).waitFor({ timeout: 60_000 })
         await page.getByText('antigravity.google', { exact: true }).waitFor({ timeout: 10_000 })
         await shot(page, 'agy-1-installing')
