@@ -126,6 +126,10 @@ async function open(
     .locator('[data-sidebar-row]')
     .filter({ hasText: chat.title })
     .first()
+
+  // A press on the chat already shown is no switch, and takes the composer's focus (#5692).
+  if (by === 'row' && (await row.getAttribute('aria-current')) === 'page')
+    throw new Error(`${name}: ${chat.title} was already shown before its row was pressed`)
   const watch = await watchSwitch(page, by === 'tab' ? tab : row, texts)
   const requests = readsFor(chat.sessionId, watch.clickedAt, watch.shownAt ?? Date.now())
 
