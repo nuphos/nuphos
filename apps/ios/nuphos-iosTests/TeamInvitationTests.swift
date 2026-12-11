@@ -25,7 +25,7 @@ enum TeamInvitationTests {
     @Test static func detailNamesTheRoleAndHowLongAgo() throws {
         let now = Date(timeIntervalSince1970: 1_796_115_600 + 2 * 86_400)
         let both = try decode(#"{"id":"i1","teamId":"t1","role":"EDITOR","invitedAt":"2026-12-01T09:00:00.000Z"}"#)
-        check(TeamInvitationText.detail(for: both, now: now)?.hasPrefix("Editor") == true, "Role first: \(String(describing: TeamInvitationText.detail(for: both, now: now)))")
+        check(TeamInvitationText.detail(for: both, now: now) == "Editor · invited 2 days ago", "Role first: \(String(describing: TeamInvitationText.detail(for: both, now: now)))")
         check(TeamInvitationText.detail(for: try decode(#"{"id":"i2","teamId":"t1","role":"VIEWER"}"#)) == "Viewer", "Role alone")
         check(TeamInvitationText.detail(for: try decode(#"{"id":"i3","teamId":"t1"}"#)) == nil, "Nothing known, nothing shown")
     }

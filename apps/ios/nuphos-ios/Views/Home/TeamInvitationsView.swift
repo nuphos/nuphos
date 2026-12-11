@@ -10,13 +10,8 @@ struct TeamInvitationsList: View {
     /// Called with an invitation once it is no longer pending, and the team when this account joined it.
     var onAnswered: (TeamInvitation, Team?) -> Void
     @State private var answering: String?
-    @State private var failures: [String: Failure] = [:]
-
-    /// What went wrong with one invitation's answer, and which answer to try again.
-    private struct Failure {
-        let accept: Bool
-        let message: String
-    }
+    /// What went wrong with one invitation's answer. Tapping Accept or Reject again is the retry.
+    @State private var failures: [String: String] = [:]
 
     var body: some View {
         VStack(spacing: 12) {
@@ -29,9 +24,8 @@ struct TeamInvitationsList: View {
                     invitation: invitation,
                     busy: answering == invitation.id,
                     locked: answering != nil,
-                    failure: failures[invitation.id]?.message,
-                    onAnswer: { answer(invitation, accept: $0) },
-                    onRetry: { answer(invitation, accept: failures[invitation.id]?.accept ?? true) }
+                    failure: failures[invitation.id],
+                    onAnswer: { answer(invitation, accept: $0) }
                 )
             }
         }
@@ -48,7 +42,7 @@ struct TeamInvitationsList: View {
             } catch {
                 // Answered or withdrawn meanwhile: the list is stale, not the action wrong.
                 guard case AgentChatAPI.Conflict.other(let code, _, _) = error, code == "invitation_not_found" else {
-                    failures[invitation.id] = Failure(accept: accept, message: error.localizedDescription)
+                    failures[invitation.id] = error.localizedDescription
                     return
                 }
                 answeredElsewhere = true
@@ -59,7 +53,7 @@ struct TeamInvitationsList: View {
             // A reload that failed, or joined one begun before the accept, leaves the team out. Keep the
             // card: accepting it again answers 404, which drops it and reads the teams once more.
             if let team { store.select(team: team) } else if !answeredElsewhere {
-                failures[invitation.id] = Failure(accept: true, message: String(localized: "Couldn't refresh your teams. Try again."))
+                failures[invitation.id] = String(localized: "Couldn't refresh your teams. Try again.")
                 return
             }
             onAnswered(invitation, team)
@@ -75,7 +69,6 @@ private struct TeamInvitationCard: View {
     let locked: Bool
     let failure: String?
     var onAnswer: (Bool) -> Void
-    var onRetry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -109,11 +102,11 @@ private struct TeamInvitationCard: View {
             .disabled(locked)
     }
 
-    /// Keeps its size while the answer is out, so the card does not jump; after a failure it tries again.
+    /// Keeps its size while the answer is out, so the card does not jump.
     private var accept: some View {
-        Button { if failure == nil { onAnswer(true) } else { onRetry() } } label: {
+        Button { onAnswer(true) } label: {
             ZStack {
-                Group { if failure == nil { Text("Accept") } else { Text("Retry") } }.opacity(busy ? 0 : 1)
+                Text("Accept").opacity(busy ? 0 : 1)
                 if busy { ProgressView().tint(Theme.surface) }
             }
             .frame(maxWidth: .infinity)
