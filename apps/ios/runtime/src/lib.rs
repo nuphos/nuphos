@@ -10,6 +10,9 @@ mod codex;
 mod login;
 #[cfg(target_os = "ios")]
 mod commands;
+// Used only by `shell`; built everywhere so the host tests cover it.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod exit_status;
 #[cfg(target_os = "ios")]
 mod shell;
 mod nuphos;
