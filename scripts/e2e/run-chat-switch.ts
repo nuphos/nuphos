@@ -120,12 +120,17 @@ async function open(
 ) {
   const tab = page.getByRole('tab', { name: chat.tab })
 
-  if (by === 'row') await tab.click()
+  // Only to reach the row: a tab click also reopens the chat it showed last.
+  if (by === 'row' && (await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
   const row = page
     .getByRole('tabpanel', { name: chat.tab })
     .locator('[data-sidebar-row]')
     .filter({ hasText: chat.title })
     .first()
+
+  // A press on the chat already shown is no switch, and takes the composer's focus (#5692).
+  if (by === 'row' && (await row.locator('[aria-current="page"]').count()) > 0)
+    throw new Error(`${name}: ${chat.title} was already shown before its row was pressed`)
   const watch = await watchSwitch(page, by === 'tab' ? tab : row, texts)
   const requests = readsFor(chat.sessionId, watch.clickedAt, watch.shownAt ?? Date.now())
 
