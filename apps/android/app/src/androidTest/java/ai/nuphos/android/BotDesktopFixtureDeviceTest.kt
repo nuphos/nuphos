@@ -648,6 +648,13 @@ class BotDesktopFixtureDeviceTest {
         val order = compose.onAllNodesWithTag("bot-task-row").fetchSemanticsNodes()
             .map { node -> node.config[SemanticsProperties.Text].first().text }
         assertEquals(listOf("Confirm the release date", "Collect merged PRs", "Draft the changelog", "Prune stale branches"), order)
+        // The waiting Task says what it waits on, its question's first line; its dot still says that it waits.
+        val statuses = compose.onAllNodesWithTag("bot-task-status", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { node -> node.config[SemanticsProperties.Text].first().text }
+        assertEquals("Ship 0.26 on Friday?", statuses.first())
+        compose.onAllNodesWithText(inst.targetContext.getString(R.string.chat_summary_needs_input)).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription(inst.targetContext.getString(R.string.chat_summary_needs_input), useUnmergedTree = true)
+            .assertCountEquals(1)
         capture("9-bot-details")
         compose.onNodeWithTag("task-summary").performScrollToNode(hasText(inst.targetContext.getString(R.string.chat_bot_details_no_triggers)))
             .performTouchInput { swipeUp() }
