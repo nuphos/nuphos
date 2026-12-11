@@ -12,7 +12,7 @@ import {
   rmSync,
   symlinkSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
@@ -49,10 +49,7 @@ async function shot(page: Page, name: string) {
 /** Adds `agent` named `label` on this computer, its provider filled in by `fill`. */
 async function add(page: Page, agent: string, label: string, fill: () => Promise<void>) {
   await openComputers(page)
-  await page
-    .getByRole('button', { name: /^New runtime on / })
-    .first()
-    .click()
+  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
   await page.getByRole('menuitem', { name: agent, exact: true }).click()
   await page.getByLabel('Runtime name').fill(label)
   await fill()
@@ -145,8 +142,7 @@ export const agentProviderScenarios: Scenario[] = [
         await openComputers(page)
         const computer = (
           (await page
-            .getByRole('button', { name: /^New runtime on / })
-            .first()
+            .getByRole('button', { name: `New runtime on ${hostname()}` })
             .getAttribute('aria-label')) ?? ''
         ).replace('New runtime on ', '')
 

@@ -28,7 +28,7 @@ export const effortCardScenarios: Scenario[] = [
   {
     name: 'a Task opens the same picker, with effort, before it starts and during its first reply',
     run: async (page, stack) => {
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
       const theme = await page.evaluate(() => {
         const previous = document.documentElement.className
 
@@ -65,7 +65,7 @@ export const effortCardScenarios: Scenario[] = [
         )
         if (!started) throw new Error('A started Task opened the picker without its effort slider')
       } finally {
-        stopOffering()
+        await stopOffering()
         await page.evaluate((previous) => {
           document.documentElement.className = previous
         }, theme)

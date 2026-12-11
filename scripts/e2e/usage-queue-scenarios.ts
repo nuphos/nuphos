@@ -67,7 +67,7 @@ export const usageQueueScenarios: Scenario[] = [
         'GET',
         `/teams/${stack.teamId}/agent-runtimes`,
       )
-      const second = runtimes.find((runtime) => runtime.label === 'E2E second agent')?.id
+      const second = runtimes.find((runtime) => runtime.label.endsWith(' in E2E second agent'))?.id
 
       if (!second) throw new Error('E2E second agent is not listed')
       await api('POST', `/agent/conversations/${sessionId}/runtime`, {

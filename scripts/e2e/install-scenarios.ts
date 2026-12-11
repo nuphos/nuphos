@@ -6,8 +6,7 @@ import { join, resolve } from 'node:path'
 
 import { client, joinAsAdmin, must } from './binding-access-scenarios.ts'
 import { artifacts, home, until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
-import { fixtureBundle } from './tunnel-scenarios.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -130,10 +129,7 @@ export const installScenarios: Scenario[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1280, height: 880 })
       await openComputers(page)
-      await page
-        .getByRole('button', { name: /^New runtime on / })
-        .first()
-        .click()
+      await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
       await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
       await shot(page, 'local-1-new-runtime')
       await page.getByRole('button', { name: 'Continue' }).click()

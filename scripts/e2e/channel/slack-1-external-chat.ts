@@ -9,6 +9,7 @@ import { joinTeam } from '../dashboard-scenarios.ts'
 import { addSlackUser, sealSlackToken, sendSlackEvent, slackPosts } from '../slack-stub.ts'
 import { verifyConversationMapping } from '../slack-conversation-auth.ts'
 import { shootSettings, verifySlackReplyLocations } from '../slack-reply-locations.ts'
+import { startMemberComputer } from '../second-computer.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
@@ -223,6 +224,8 @@ export default {
       await page.screenshot({ path: `${artifacts}/slack-settings-admin-connect-light.png` })
       // A teammate's Bot waits while the viewer's is there, and comes in once it is out.
       const teammate = await joinTeam(stack, 'slack-teammate')
+
+      await startMemberComputer(stack, teammate)
 
       mongo(
         stack,
