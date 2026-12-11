@@ -118,12 +118,12 @@ test('tools/ collects every build part licences, the applet list and the pinned 
     mkdirSync(path.join(out, part, 'licenses', file), { recursive: true })
     writeFileSync(path.join(out, part, 'licenses', file, 'LICENSE'), file)
   }
-  writeFileSync(path.join(out, 'android-runtime-musl', 'busybox-applets.txt'), 'awk\nwget\n')
+  writeFileSync(path.join(out, 'android-runtime-musl', 'busybox-applets.txt'), 'awk\nvi\n')
   const tools = path.join(tempDir(t), 'tools')
   stageTools(tools, out)
   assert.equal(readFileSync(path.join(tools, 'licenses/busybox/LICENSE'), 'utf8'), 'busybox')
   assert.equal(readFileSync(path.join(tools, 'licenses/git/LICENSE'), 'utf8'), 'git')
-  assert.equal(readFileSync(path.join(tools, 'busybox-applets.txt'), 'utf8'), 'awk\nwget\n')
+  assert.equal(readFileSync(path.join(tools, 'busybox-applets.txt'), 'utf8'), 'awk\nvi\n')
   const sources = readFileSync(path.join(tools, 'SOURCES.txt'), 'utf8')
   assert.match(
     sources,
@@ -131,6 +131,15 @@ test('tools/ collects every build part licences, the applet list and the pinned 
   )
   assert.match(sources, /^libbusybox\.so\t.*built from pinned sources/m)
   assert.match(readFileSync(path.join(tools, 'NOTICE'), 'utf8'), /BusyBox/)
+})
+
+test('tools/ refuses a BusyBox build that still has wget or ssl_client', (t) => {
+  for (const applet of ['wget', 'ssl_client']) {
+    const out = tempDir(t)
+    mkdirSync(path.join(out, 'android-runtime-musl'), { recursive: true })
+    writeFileSync(path.join(out, 'android-runtime-musl', 'busybox-applets.txt'), `awk\n${applet}\nvi\n`)
+    assert.throws(() => stageTools(path.join(tempDir(t), 'tools'), out), new RegExp(`BusyBox still has ${applet}`))
+  }
 })
 
 /** A desktop runtime with Codex and the other adapters, sign-in wrappers and jobs. */
