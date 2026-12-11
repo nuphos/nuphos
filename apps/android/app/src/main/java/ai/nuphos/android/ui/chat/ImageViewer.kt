@@ -67,7 +67,9 @@ import ai.nuphos.android.ui.theme.LocalDarkTheme
 import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -153,7 +155,11 @@ internal class ViewerZoomState(private val scope: CoroutineScope) {
     }
 
     fun pan(by: Offset) { offset = boundedPan(offset + by, image, level, view) }
-    fun reset() { glide?.cancel(); level = ViewerZoom.FIT; offset = Offset.Zero }
+    /**
+     * Back to fit for a new page, forgetting the last page's measure until this one's arrives, so a
+     * tap while it loads finds no image to zoom.
+     */
+    fun reset() { glide?.cancel(); level = ViewerZoom.FIT; offset = Offset.Zero; image = Size.Zero; view = Size.Zero }
 
     /** Where the image is drawn now, from the middle of its view; null before it is measured. */
     fun drawn(): Rect? = if (image == Size.Zero) null
@@ -236,38 +242,43 @@ internal fun MessageImagePager(images: List<String>, initialIndex: Int, onPage: 
             val pager = rememberPagerState(initialPage = first) { images.size }
             val scope = rememberCoroutineScope()
             val zoom = remember { ViewerZoomState(scope) }
-            LaunchedEffect(pager.currentPage) { zoom.reset(); onPage(pager.currentPage) }
+            LaunchedEffect(pager.currentPage) { onPage(pager.currentPage) }
             val current = images[pager.currentPage]
             val video = current in videos
+            val playing by rememberUpdatedState(video)
             val export = rememberImageExport(current, originalWriter)
-            // It grows out of its thumbnail when it has one on screen, and fades in otherwise; the
-            // scrim fades in with it and the bar waits until it lands.
+            // One effect owns the whole show, so opening and closing never move the same animation at
+            // once: a close first stops the opening wherever it is, even while it waits for the image's
+            // place, and always ends in onDismiss.
             LaunchedEffect(Unit) {
-                val from = openers?.place(first)
-                val landed = if (from == null) null else withTimeoutOrNull(300) {
-                    var rect: Rect? = null
-                    while (rect == null) { withFrameNanos { }; rect = show.landings[first]?.invoke() }
-                    rect
+                // It grows out of its thumbnail when it has one on screen, and fades in otherwise; the
+                // scrim fades in with it and the bar waits until it lands.
+                val opening = launch {
+                    val from = openers?.place(first)
+                    val landed = if (from == null) null else withTimeoutOrNull(300) {
+                        var rect: Rect? = null
+                        while (rect == null) { withFrameNanos { }; rect = show.landings[first]?.invoke() }
+                        rect
+                    }
+                    val flight = if (from != null && landed != null && from.overlaps(show.screen)) ViewerFlight.between(from, landed) else null
+                    if (flight != null) {
+                        show.progress.snapTo(0f)
+                        show.flight = flight
+                        show.fade.snapTo(1f)
+                        launch { show.scrim.animateTo(1f, tween(ViewerMotion.SCRIM_GROW_MS, easing = ViewerMotion.scrimEasing)) }
+                        show.progress.animateTo(1f, tween(ViewerMotion.GROW_MS, easing = ViewerMotion.spring))
+                        show.flight = null
+                        show.settled = true
+                    } else {
+                        show.settled = true
+                        launch { show.scrim.animateTo(1f, tween(ViewerMotion.SCRIM_MS, easing = ViewerMotion.scrimEasing)) }
+                        show.fade.animateTo(1f, tween(ViewerMotion.FADE_MS, easing = LinearOutSlowInEasing))
+                    }
                 }
-                val flight = if (from != null && landed != null && from.overlaps(show.screen)) ViewerFlight.between(from, landed) else null
-                if (flight != null) {
-                    show.progress.snapTo(0f)
-                    show.flight = flight
-                    show.fade.snapTo(1f)
-                    launch { show.scrim.animateTo(1f, tween(ViewerMotion.SCRIM_GROW_MS, easing = ViewerMotion.scrimEasing)) }
-                    show.progress.animateTo(1f, tween(ViewerMotion.GROW_MS, easing = ViewerMotion.spring))
-                    show.flight = null
-                    show.settled = true
-                } else {
-                    show.settled = true
-                    launch { show.scrim.animateTo(1f, tween(ViewerMotion.SCRIM_MS, easing = ViewerMotion.scrimEasing)) }
-                    show.fade.animateTo(1f, tween(ViewerMotion.FADE_MS, easing = LinearOutSlowInEasing))
-                }
-            }
-            // Blur and scrim go at once; an unzoomed image with its thumbnail on screen shrinks back
-            // into it as it fades, and anything else fades out.
-            LaunchedEffect(show.closing) {
-                if (!show.closing) return@LaunchedEffect
+                snapshotFlow { show.closing }.first { it }
+                opening.cancelAndJoin()
+                // Blur and scrim go at once; an unzoomed image with its thumbnail on screen shrinks back
+                // into it as it fades, and anything else fades out.
                 window?.let {
                     it.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     it.attributes = it.attributes.apply { blurBehindRadius = 0 }
@@ -277,7 +288,7 @@ internal fun MessageImagePager(images: List<String>, initialIndex: Int, onPage: 
                 val page = pager.currentPage
                 val to = openers?.place(page)?.takeIf { it.overlaps(show.screen) }
                 val landed = show.landings[page]?.invoke()
-                val flight = if (to != null && landed != null && !video && !zoom.zoomed) ViewerFlight.between(to, landed) else null
+                val flight = if (to != null && landed != null && !playing && !zoom.zoomed) ViewerFlight.between(to, landed) else null
                 if (flight != null) {
                     show.flight = flight
                     coroutineScope {
@@ -319,7 +330,7 @@ internal fun MessageImagePager(images: List<String>, initialIndex: Int, onPage: 
                 }
                 .focusRequester(focus).focusable()) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().graphicsLayer { alpha = show.fade.value }) {
-                    HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = show.settled && !zoom.zoomed, beyondViewportPageCount = 0) { page ->
+                    HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = show.settled && (video || !zoom.zoomed), beyondViewportPageCount = 0) { page ->
                         // Adjacent pages keep only placeholders, preventing multiple full-size decodes.
                         if (page == pager.currentPage) key(page, images[page]) {
                             if (images[page] in videos && videoLoader != null)
@@ -369,6 +380,9 @@ private fun ZoomImage(source: String, index: Int, count: Int, zoom: ViewerZoomSt
     val fit = if (natural == null || view == IntSize.Zero) null
         else ViewerZoom.fit(natural.width.toFloat(), natural.height.toFloat(), (view.width - inset) / density.density, (view.height - inset) / density.density)
     val fitted = if (natural == null || fit == null) null else Size(natural.width * density.density * fit, natural.height * density.density * fit)
+    // Each page starts at fit, with nothing measured: an effect that starts runs before the side
+    // effects of the same composition, so this always comes before the page's own measure below.
+    DisposableEffect(index) { zoom.reset(); onDispose { show.landings.remove(index) } }
     SideEffect {
         if (fit != null && fitted != null) zoom.measure(fit, fitted, view.toSize())
         show.landings[index] = {
@@ -377,7 +391,6 @@ private fun ZoomImage(source: String, index: Int, count: Int, zoom: ViewerZoomSt
             else Rect(at + Offset((view.width - fitted.width) / 2, (view.height - fitted.height) / 2), fitted)
         }
     }
-    DisposableEffect(index) { onDispose { show.landings.remove(index) } }
     val transform = rememberTransformableState { centroid, change, pan, _ ->
         if (!show.settled) return@rememberTransformableState
         val middle = Offset(view.width / 2f, view.height / 2f)

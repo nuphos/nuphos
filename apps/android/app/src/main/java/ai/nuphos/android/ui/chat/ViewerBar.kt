@@ -51,8 +51,14 @@ private val GAP = 8.dp
 private val ROOMY = 560.dp
 /** Narrower than this, the count leaves the bar for the file menu, so the file name keeps its room. */
 private val NAMED = 440.dp
-/** Narrower still, previous, next and the zoom leave the bar; swipes and pinches still do both. */
-private val TIGHT = 300.dp
+/**
+ * Narrower than this, as on a 320dp phone, the bar holds one button fewer, so the file name keeps some
+ * room: a set keeps previous and next and leaves Save to the file menu, which always has it, and a
+ * single image, with nowhere to go, gives up its greyed previous and next instead.
+ */
+private val COMPACT = 336.dp
+/** Narrower still, as in a split screen, previous, next and the zoom leave the bar; swipes and pinches still do both. */
+private val TIGHT = 264.dp
 
 /** The page the bar is about: where it is in the set and, when known, its file name. */
 @Immutable
@@ -71,6 +77,9 @@ internal fun ViewerBar(place: ViewerPlace, zoom: ViewerZoomState?, export: Image
             val width = minOf(BAR_WIDTH, maxWidth - MARGIN * 2)
             val roomy = width >= ROOMY
             val tight = width < TIGHT
+            // With one image there is nowhere to go, so previous and next stay, greyed, where there is room.
+            val arrows = !tight && (place.count > 1 || width >= COMPACT)
+            val saves = width >= COMPACT || !arrows
             val colors = MaterialTheme.colorScheme
             Surface(shape = BAR_SHAPE, color = colors.surfaceContainer, contentColor = colors.onSurface,
                 border = BorderStroke(1.dp, colors.outlineVariant),
@@ -78,8 +87,7 @@ internal fun ViewerBar(place: ViewerPlace, zoom: ViewerZoomState?, export: Image
                     .dropShadow(BAR_SHAPE, Shadow(radius = 50.dp, color = Color.Black.copy(alpha = .25f), spread = (-12).dp, offset = DpOffset(0.dp, 25.dp)))
                     .testTag("viewer-bar").semantics { isTraversalGroup = true }) {
                 Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(if (roomy) GAP else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // With one image there is nowhere to go, so previous and next stay, greyed.
-                    if (!tight) Row {
+                    if (arrows) Row {
                         BarButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.chat_image_previous), enabled = place.count > 1, onClick = onPrevious)
                         BarButton(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.chat_image_next), enabled = place.count > 1, onClick = onNext)
                     }
@@ -90,7 +98,7 @@ internal fun ViewerBar(place: ViewerPlace, zoom: ViewerZoomState?, export: Image
                     Row {
                         if (export != null) {
                             if (roomy) BarButton(Icons.Outlined.Share, stringResource(R.string.chat_image_share), enabled = !export.busy, onClick = export::share)
-                            BarButton(Icons.Outlined.FileDownload, stringResource(R.string.chat_image_save), enabled = !export.busy, onClick = export::save)
+                            if (saves) BarButton(Icons.Outlined.FileDownload, stringResource(R.string.chat_image_save), enabled = !export.busy, onClick = export::save)
                         }
                         BarButton(Icons.Outlined.Close, stringResource(R.string.chat_image_close), onClick = onClose)
                     }

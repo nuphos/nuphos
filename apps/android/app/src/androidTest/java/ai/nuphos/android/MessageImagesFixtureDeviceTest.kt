@@ -6,10 +6,16 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.util.Base64
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
@@ -24,6 +30,12 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import ai.nuphos.android.ui.chat.MessageImages
 import ai.nuphos.android.ui.chat.MessageImageDecoder
 import ai.nuphos.android.ui.chat.MessageImagePager
+import ai.nuphos.android.ui.chat.ImageExports
+import ai.nuphos.android.ui.chat.ViewerBar
+import ai.nuphos.android.ui.chat.ViewerOpeners
+import ai.nuphos.android.ui.chat.ViewerPlace
+import ai.nuphos.android.ui.chat.ViewerZoomState
+import ai.nuphos.android.ui.chat.rememberImageExport
 import ai.nuphos.android.ui.theme.NuphosTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -185,6 +197,60 @@ class MessageImagesFixtureDeviceTest {
         ready(1, 1)
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ESCAPE)
         compose.onNodeWithText("Viewer dismissed").assertIsDisplayed()
+    }
+
+    /**
+     * Back while the viewer still waits to learn where its image lands, to grow it out of its thumbnail,
+     * stops the opening and still dismisses it.
+     */
+    @Test fun backWhileTheImageWaitsToGrowStillDismisses() {
+        val visible = mutableStateOf(true)
+        // Its thumbnail is on screen, but the image never decodes, so where it would land stays unknown.
+        val openers = ViewerOpeners().apply { place(0, Rect(0f, 0f, 240f, 160f)) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { NuphosTheme {
+            if (visible.value) MessageImagePager(listOf(image("WAIT")), 0, loader = { _, _ -> kotlinx.coroutines.awaitCancellation() },
+                openers = openers, onDismiss = { visible.value = false })
+            else Text("Viewer dismissed")
+        } }
+        android.os.SystemClock.sleep(500) // The dialog's window takes focus, outside the Compose clock.
+        compose.mainClock.advanceTimeBy(100)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        // Past the end of the wait, which used to restart the opening and strand the close.
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Viewer dismissed").assertIsDisplayed()
+    }
+
+    /**
+     * From a 320dp phone down into a split screen, every control the bar keeps sits wholly inside it,
+     * one beside the next; a 320dp phone keeps the zoom, and a set its previous and next.
+     */
+    @Test fun theBarKeepsItsControlsInsideOnNarrowScreens() {
+        val screen = mutableStateOf(320)
+        val count = mutableStateOf(5)
+        compose.setContent { NuphosTheme { Box(Modifier.width(screen.value.dp)) {
+            val scope = rememberCoroutineScope()
+            val zoom = remember { ViewerZoomState(scope) }
+            ViewerBar(ViewerPlace(0, count.value, "synthetic-chart-with-a-long-name.png"), zoom,
+                rememberImageExport(image("BAR"), ImageExports::writeInline), onPrevious = {}, onNext = {}, onClose = {})
+        } } }
+        for (images in listOf(5, 1)) for (width in 320 downTo 240 step 4) {
+            compose.runOnIdle { count.value = images; screen.value = width }
+            compose.waitForIdle()
+            val bar = compose.onNodeWithTag("viewer-bar").fetchSemanticsNode().boundsInRoot
+            val controls = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("viewer-bar")))
+                .fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.left }
+            val at = "$images images on a ${width}dp screen"
+            assertTrue("$at: no controls", controls.size >= 3)
+            controls.forEach { assertTrue("$at: $it is outside $bar", it.left >= bar.left - 1 && it.right <= bar.right + 1) }
+            controls.zipWithNext { a, b -> assertTrue("$at: $a overlaps $b", a.right <= b.left + 1) }
+            bar("Close").assertExists()
+            if (width >= 288) {
+                bar("Zoom level").assertExists()
+                if (images > 1) { bar("Previous").assertExists(); bar("Next").assertExists() }
+            }
+        }
     }
 
     @Test fun aTapBesideTheImageClosesTheViewer() {
