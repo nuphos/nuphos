@@ -9,7 +9,7 @@ Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
  .../code-mode-runtime/src/cell_actor/mod.rs   |    4 +-
  codex-rs/code-mode-runtime/src/lib.rs         |    9 +
  .../code-mode-runtime/src/runtime/jsc/ffi.rs  |  144 +++
- .../code-mode-runtime/src/runtime/jsc/mod.rs  | 1047 +++++++++++++++++
+ .../code-mode-runtime/src/runtime/jsc/mod.rs  | 1090 +++++++++++++++++
  .../src/runtime/jsc/prelude.js                |  240 ++++
  .../src/runtime/mcp_result.rs                 |    3 +
  codex-rs/code-mode-runtime/src/runtime/mod.rs |   43 +
@@ -17,7 +17,7 @@ Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
  codex-rs/code-mode-runtime/src/v8_stub.rs     |   21 +
  .../code-mode-runtime/tests/array_sort.rs     |    1 +
  codex-rs/code-mode-runtime/tests/jit.rs       |    1 +
- 13 files changed, 1529 insertions(+), 4 deletions(-)
+ 13 files changed, 1572 insertions(+), 4 deletions(-)
  create mode 100644 codex-rs/code-mode-runtime/build.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
@@ -269,10 +269,10 @@ index 0000000000..ba882c78de
 +}
 diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
 new file mode 100644
-index 0000000000..1fd02d43fe
+index 0000000000..3fc4d23da7
 --- /dev/null
 +++ b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
-@@ -0,0 +1,1047 @@
+@@ -0,0 +1,1090 @@
 +//! Code-mode cells on JavaScriptCore, for platforms where V8 cannot run (iOS: no JIT, no
 +//! process spawning). Same events and commands as the V8 runtime; the JS-facing globals live
 +//! in `prelude.js` and reach Rust through one native `host` function.
@@ -319,7 +319,9 @@ index 0000000000..1fd02d43fe
 +const MAX_PRELOAD_BINDING_CHARS: usize = 96;
 +/// How long a terminated cell may take to unwind before its result is reported without it.
 +const TERMINATION_GRACE: Duration = Duration::from_millis(250);
-+/// Abandoned runtime threads (each keeps a core busy) allowed before new cells are refused.
++/// New cells are refused while this many abandoned runtime threads (each keeps a core busy)
++/// are still spinning. This limits new cells, not abandonment: cells that were already running
++/// when they were terminated are still abandoned, so more threads than this can spin at once.
 +/// Unlimited under test, where terminated pure-JavaScript loops accumulate in one process.
 +const MAX_RUNAWAY_THREADS: usize = if cfg!(test) { usize::MAX } else { 2 };
 +const RUNAWAY_LIMIT_ERROR: &str = "code mode is unavailable: earlier cells are still running JavaScript that could not be stopped; restart the app to run more";
@@ -342,7 +344,7 @@ index 0000000000..1fd02d43fe
 +/// `TERMINATION_GRACE` passes, the result is reported without it and the runtime thread is
 +/// abandoned with its context (each cell creates its own context, in its own context group,
 +/// so nothing is reused), so the cell still ends. An abandoned thread keeps a core busy until
-+/// the process exits; `MAX_RUNAWAY_THREADS` bounds how many can accumulate.
++/// the process exits; while `MAX_RUNAWAY_THREADS` of them spin, no new cell starts.
 +#[derive(Clone)]
 +pub(crate) struct TerminateHandle(Arc<Finish>);
 +
@@ -457,8 +459,8 @@ index 0000000000..1fd02d43fe
 +    }
 +}
 +
-+/// Fails while `max` abandoned runtime threads are still spinning, so cells that cannot be
-+/// interrupted keep at most `max` cores busy instead of one more per terminated cell.
++/// Fails while `max` abandoned runtime threads are still spinning, so new cells do not start
++/// while earlier ones keep cores busy. Cells already running can still be abandoned past `max`.
 +fn admit(runaways: &AtomicUsize, max: usize) -> Result<(), String> {
 +    if runaways.load(Ordering::SeqCst) >= max {
 +        return Err(RUNAWAY_LIMIT_ERROR.to_string());
@@ -1306,6 +1308,47 @@ index 0000000000..1fd02d43fe
 +        assert!(error_text.is_some());
 +        assert!(stored_value_writes.contains_key("k"));
 +        assert_silent(&mut event_rx).await;
++    }
++
++    /// A cell parked on a tool call ends when terminated the way the session terminates it: the
++    /// stream closes, with at most one result.
++    #[tokio::test(flavor = "multi_thread")]
++    async fn terminates_a_cell_waiting_on_a_tool_call() {
++        let tool = codex_code_mode_protocol::EnabledToolMetadata {
++            signature: None,
++            tool_name: codex_protocol::ToolName::plain("alpha"),
++            global_name: "alpha".to_string(),
++            description: String::new(),
++            kind: codex_code_mode_protocol::CodeModeToolKind::Function,
++        };
++        let request = CreateCellRequest {
++            tool_call_id: "call_1".to_string(),
++            enabled_tools: Arc::from(vec![Arc::new(tool)]),
++            tool_preloads: &[],
++            source: r#"await tools.alpha({}); text("unreachable");"#.to_string(),
++            output_truncation: codex_code_mode_protocol::CodeModeOutputTruncation::Client,
++        };
++        let (event_tx, mut event_rx) = mpsc::unbounded_channel();
++        let (commands, control, handle) =
++            spawn_runtime(HashMap::new(), request, event_tx, PendingRuntimeMode::Continue, None)
++                .unwrap();
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Started));
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::ToolCall { .. }));
++        assert!(matches!(next(&mut event_rx).await, RuntimeEvent::Pending));
++
++        let _ = commands.send(RuntimeCommand::Terminate);
++        let _ = control.send(RuntimeControlCommand::Terminate);
++        assert!(handle.terminate_execution());
++        let mut results = 0;
++        loop {
++            match tokio::time::timeout(Duration::from_secs(2), event_rx.recv()).await {
++                Ok(Some(RuntimeEvent::Result { .. })) => results += 1,
++                Ok(Some(other)) => panic!("unexpected event after termination: {other:?}"),
++                Ok(None) => break,
++                Err(_) => panic!("the event stream did not end after termination"),
++            }
++        }
++        assert!(results <= 1);
 +    }
 +
 +    /// `exit()` completes the cell even when script catches it and never returns.
