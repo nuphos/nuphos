@@ -147,6 +147,28 @@ final class InboxUITests: XCTestCase {
                       "The asking conversation did not open")
     }
 
+    /// A file the body cites (`![…](https://nuphos.ai/_reply-images/<groupId>)`) shows as the
+    /// group's files, read with the viewer's access, not as an image link nothing can load.
+    func testAQuestionBodyShowsTheFilesItCites() throws {
+        let group = "0123456789abcdef01234567"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        var cited = deploy
+        var request = (cited["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["body"] = "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/\(group))"
+        cited["inputRequests"] = [request]
+        try listQuestions([cited])
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+
+        XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The cited image never showed")
+        XCTAssertFalse(app.buttons["https://nuphos.ai/_reply-images/\(group)"].exists, "The citation showed as a link")
+        shot("inbox-cited-file")
+    }
+
     /// Snooze sets a question aside until one of its times: it leaves the list for the Snoozed section,
     /// which says when it comes back, and Unsnooze brings it back now. Dismiss asks for an optional
     /// reason for the agent, and is sent at once.

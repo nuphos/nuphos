@@ -663,7 +663,7 @@ struct ConversationView: View {
         case .event(_, let event):
             EventLine(event: event, onLink: open(link:), teamId: session.teamId)
         case .answered(_, let question):
-            AnsweredLine(question: question, onLink: open(link:))
+            AnsweredLine(question: question, onLink: open(link:), resolveTransfer: { try await session.transferGroup($0) })
         case .channel:
             EmptyView()
         }

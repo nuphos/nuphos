@@ -23,12 +23,33 @@ export function currentUid(
 export const TOOL_LIBRARIES: readonly (readonly [string, string])[] = [
   ['node', 'libnodeexec.so'],
   ['rg', 'librg.so'],
+  ['jq', 'libjq.so'],
+  ['npm', 'libnpm.so'],
   ['git', 'libgit.so'],
   ['busybox', 'libbusybox.so'],
   ['curl', 'libcurlcli.so'],
   ['git-remote-http', 'libgitremotehttp.so'],
   ['git-remote-https', 'libgitremotehttp.so'],
 ]
+
+/**
+ * npm's settings for the agent's commands. The `npm` command (libnpm.so) runs `npmDir`/bin/npm-cli.js.
+ * The cache is disposable, so it goes under TMPDIR; global installs go to `prefix`. Registry TLS uses
+ * Android's CA bundle, as git and curl do. Install scripts do not run: they would need package
+ * executables, which Android does not run from app data, and native builds have no compiler.
+ */
+export function npmEnv(npmDir: string, prefix: string, tmp: string, certFile: string | undefined) {
+  return {
+    NUPHOS_NPM_DIR: npmDir,
+    npm_config_prefix: prefix,
+    npm_config_cache: tmp + '/npm',
+    ...(certFile ? { npm_config_cafile: certFile } : {}),
+    npm_config_ignore_scripts: 'true',
+    npm_config_update_notifier: 'false',
+    npm_config_fund: 'false',
+    npm_config_audit: 'false',
+  }
+}
 
 /** git and curl trust Android's CA bundle; git offers only Basic auth to the loopback proxy. */
 export function tlsEnv(certFile: string | undefined): Record<string, string> {

@@ -47,13 +47,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # busybox and ripgrep are static aarch64 musl builds: native on an arm64 runner.
+          # busybox, ripgrep, jq and the npm launcher are static aarch64 musl builds: native on an arm64 runner.
+          # npm itself comes from the pinned Node.js source tarball.
           - name: musl
-            parts: busybox ripgrep
+            parts: busybox ripgrep jq npm
             runs-on: ubuntu-24.04-arm
             timeout: 60
-            pins: '^(ALPINE_IMAGE|RUST_ALPINE_IMAGE|SOURCE_DATE_EPOCH|BUSYBOX_|RIPGREP_)'
-            inputs: scripts/common.sh scripts/build-all.sh scripts/container/busybox.sh scripts/container/ripgrep.sh
+            pins: '^(ALPINE_IMAGE|RUST_ALPINE_IMAGE|SOURCE_DATE_EPOCH|BUSYBOX_|RIPGREP_|JQ_|NODE_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/busybox.sh scripts/container/ripgrep.sh scripts/container/jq.sh scripts/container/npm.sh scripts/container/npm-launcher.c
           # The NDK has only an x86_64 Linux host. curl, git and openab.
           - name: ndk
             parts: ndk
