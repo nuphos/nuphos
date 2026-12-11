@@ -124,6 +124,18 @@ export function agentsStatus(codex: {
 }
 
 /**
+ * The phone's status report. Codex is built into the phone runtime and is its only agent, so the
+ * phone lists it in its inventory whether it is signed in or not: the backend lists a host's
+ * never-signed-in agent only when the host names it there (#6501), and Codex signs in from that row.
+ */
+export function runtimeStatus(codex: { authenticated: boolean; apiKey: boolean; version: string }): {
+  agents: Record<string, unknown>
+  agentInventory: ['codex']
+} {
+  return { agents: agentsStatus(codex), agentInventory: ['codex'] }
+}
+
+/**
  * The x-atlas-client header for the runtime's requests: the one the app's own requests send
  * (nuphos-android/<version>), passed in the start message, so the backend logs the app's version.
  */

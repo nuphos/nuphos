@@ -13,6 +13,7 @@ import {
   codexBundle,
   currentUid,
   npmEnv,
+  runtimeStatus,
   tlsEnv,
 } from '../phone-lib.ts'
 
@@ -87,6 +88,18 @@ test('the status lists Codex with its sign-in', () => {
   assert.deepEqual(agentsStatus({ authenticated: true, apiKey: false, version: '0.173.0' }), {
     codex: { cli: { installed: true, loggedIn: true, apiKey: false }, version: '0.173.0' },
   })
+})
+
+test('the status names Codex in the inventory, signed in or not (#6621)', () => {
+  // Without it the backend hides a Codex that was never signed in, and there is no row to sign in from.
+  for (const authenticated of [false, true]) {
+    const status = runtimeStatus({ authenticated, apiKey: false, version: '0.173.0' })
+
+    assert.deepEqual(status.agentInventory, ['codex'])
+    assert.deepEqual(status.agents, {
+      codex: { cli: { installed: true, loggedIn: authenticated, apiKey: false }, version: '0.173.0' },
+    })
+  }
 })
 
 test('only the tools the build ships are linked onto PATH', () => {

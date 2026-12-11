@@ -55,9 +55,18 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Error
 import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material3.Button
@@ -554,6 +563,9 @@ fun ConversationScreen(
                         followsBot = session.followsBot,
                         recalledFiles = recalledFiles,
                         onRecalledFilesRestored = { recalledFiles = emptyList() },
+                        slashCommands = session.runtimeObservation?.snapshot.let { snapshot ->
+                            remember(snapshot, session.runtimeId) { SlashCommands.offered(snapshot, session.runtimeId) }
+                        },
                         mentions = if (store.selectedTeam?.id != draftTeam) null else remember(store, draftTeam, sessionId) {
                             SessionMentionSource(draftTeam, sessionId) {
                                 store.mentionableSessions(draftTeam)
@@ -886,6 +898,8 @@ internal fun ActivityText(
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
     tag: String? = "activity-live",
+    /** How long the band takes to cross, in ms. */
+    period: Int = 1400,
 ) {
     val base = color
     val overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -895,7 +909,7 @@ internal fun ActivityText(
     val band = rememberInfiniteTransition(label = "activity").animateFloat(
         initialValue = -0.3f, targetValue = 1.3f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
+            androidx.compose.animation.core.tween(period, easing = androidx.compose.animation.core.LinearEasing)),
         label = "activity-band",
     )
     Text(text, color = base, style = style, maxLines = maxLines, overflow = overflow, modifier = modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier)
@@ -914,11 +928,9 @@ internal fun ActivityText(
         })
 }
 
-/** iOS system tints (`.blue`, `.orange`, `.green`) in light and dark. */
+/** iOS system tint `.orange` in light and dark. */
 private val dark @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-private val IosBlue @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFF0A84FF else 0xFF007AFF)
 private val IosOrange @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFFFF9F0A else 0xFFFF9500)
-private val IosGreen @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFF30D158 else 0xFF34C759)
 
 /** The empty space above the composer's rounded card: the transcript can show through it. */
 private val COMPOSER_TOP_MARGIN = 8.dp
@@ -936,7 +948,7 @@ internal fun UserMessageContent(sender: MessageAttribution?, text: String, selec
 
 @Composable
 private fun UserAttachments(row: ChatRow.User, session: ChatSession) {
-    MessageImages(row.images, row.messageId, alignEnd = true)
+    MessageImages(row.images, row.messageId, alignEnd = true, names = row.imageNames)
     row.uploads.forEach { attachment ->
         key(attachment.groupId, session) {
             TransferCard(attachment, { session.transferGroup(attachment.groupId) }, session.canReadAttachments, { session.canReadAttachments })
@@ -944,7 +956,10 @@ private fun UserAttachments(row: ChatRow.User, session: ChatSession) {
     }
 }
 
-/** iOS `ReasoningTile`: "Thought for 12s" and the summary's first line; the summary beside a rule once opened. */
+/**
+ * Thinking in the work trace: one muted line, "Thought for 12s" and the summary's first line, that opens to
+ * the summary as written, in italics. Steps carry a kind icon and darker text, so the two read apart.
+ */
 @Composable
 private fun ReasoningTile(part: ChatPart.Reasoning) {
     var expanded by remember { mutableStateOf(false) }
@@ -962,26 +977,104 @@ private fun ReasoningTile(part: ChatPart.Reasoning) {
     }
     val headline = remember(part.text) { ai.nuphos.android.model.ReasoningText.headline(part.text) }
     Column(Modifier.testTag("reasoning-tile")) {
-        DisclosureLine(expanded, { expanded = !expanded }) {
-            Icon(painterResource(R.drawable.chat_lucide_brain), null, Modifier.size(11.dp), tint = muted)
-            ActivityText(title, live = thinking, style = IosText.footnote, color = muted, maxLines = 1, tag = null)
-            headline?.let { Text(it, Modifier.weight(1f, fill = false), style = IosText.footnote, color = muted.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            DisclosureChevron(expanded)
+        DisclosureLine(expanded, { expanded = !expanded }, Modifier.heightIn(min = TRACE_ROW_HEIGHT), spacing = 0.dp) {
+            Icon(painterResource(R.drawable.chat_lucide_brain), null, Modifier.size(TRACE_ICON_SIZE), tint = muted)
+            Row(Modifier.weight(1f).padding(start = TRACE_ICON_GAP), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ActivityText(title, live = thinking, style = IosText.footnote, color = muted, maxLines = 1, tag = null)
+                headline?.let { Text(it, Modifier.weight(1f, fill = false), style = IosText.footnote, color = muted.copy(alpha = 0.8f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                DisclosureChevron(expanded)
+            }
         }
         if (expanded) SelectionContainer {
-            Text(part.text, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).railed(), style = IosText.footnote,
-                color = MaterialTheme.colorScheme.secondary)
+            Text(part.text, Modifier.fillMaxWidth().padding(start = TRACE_ICON_SIZE + TRACE_ICON_GAP, bottom = 6.dp),
+                style = IosText.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = MaterialTheme.colorScheme.secondary)
+        }
+    }
+}
+
+/**
+ * The work trace's shared measures, as a compact timeline: a 26 dp line, a 14 dp icon and 8 dp to the label.
+ * A tappable line still takes touches 48 dp tall, reaching over its neighbours rather than spacing them out.
+ */
+private val TRACE_ROW_HEIGHT = 26.dp
+private val TRACE_ICON_SIZE = 14.dp
+private val TRACE_ICON_GAP = 8.dp
+private val TRACE_RAIL_SLOT = 16.dp
+
+/** An open run's calls sit one step in, on a rail under the run's own icon, so it's clear where the run ends. */
+private val TRACE_NEST_INDENT = 18.dp
+
+/** A step's kind as a 16 dp icon, so a read, a command and an edit tell apart before their labels are read. */
+private fun toolKindIcon(part: ChatPart.Tool): androidx.compose.ui.graphics.vector.ImageVector = when (part.kind) {
+    ChatPart.Tool.Kind.Terminal -> Icons.Outlined.Terminal
+    ChatPart.Tool.Kind.Read -> Icons.Outlined.Description
+    ChatPart.Tool.Kind.Write, ChatPart.Tool.Kind.Edit -> Icons.Outlined.EditNote
+    ChatPart.Tool.Kind.Search -> Icons.Outlined.Search
+    ChatPart.Tool.Kind.Fetch -> Icons.Outlined.Language
+    ChatPart.Tool.Kind.Todos, ChatPart.Tool.Kind.Plan -> Icons.Outlined.Checklist
+    ChatPart.Tool.Kind.Task -> Icons.Outlined.AccountTree
+    ChatPart.Tool.Kind.Memory -> Icons.Outlined.Memory
+    ChatPart.Tool.Kind.Skill -> Icons.Outlined.AutoAwesome
+    ChatPart.Tool.Kind.Question -> Icons.AutoMirrored.Outlined.HelpOutline
+    ChatPart.Tool.Kind.Chart -> Icons.Outlined.BarChart
+    ChatPart.Tool.Kind.Generic -> Icons.Outlined.Handyman
+}
+
+/** A failed or declined step keeps its row, with the state in place of the kind icon. */
+@Composable
+private fun StepIcon(part: ChatPart.Tool) {
+    val failed = part.state == ChatPart.Tool.State.OutputError
+    Icon(if (failed) Icons.Outlined.Error else toolKindIcon(part), null, Modifier.size(TRACE_ICON_SIZE),
+        tint = if (failed) MaterialTheme.colorScheme.error else LocalMuted.current)
+}
+
+/** A step's seconds, right after its label in the muted colour, so a row is only as wide as what it says. */
+@Composable
+private fun TraceTime(text: String) {
+    Text(text, Modifier.testTag("elapsed-badge"), style = IosText.caption2Mono,
+        color = LocalMuted.current.copy(alpha = 0.8f), maxLines = 1, softWrap = false)
+}
+
+/**
+ * One step of the work trace, the same for a lone call, a call in a run and a run's header: a 26 dp line,
+ * a 14 dp kind icon, the label, its [time] right after it, then anything [after] such as a count.
+ */
+@Composable
+private fun StepRow(
+    label: String,
+    live: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    onClickLabel: String? = null,
+    expanded: Boolean? = null,
+    after: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    time: @Composable () -> Unit = {},
+) {
+    val state = expanded?.let { stringResource(if (it) R.string.chat_expanded else R.string.chat_collapsed) }
+    Row(modifier.fillMaxWidth().heightIn(min = TRACE_ROW_HEIGHT).clickable(onClickLabel = onClickLabel, onClick = onClick)
+        .semantics(mergeDescendants = true) { state?.let { stateDescription = it } },
+        verticalAlignment = Alignment.CenterVertically) {
+        icon()
+        Row(Modifier.weight(1f).padding(start = TRACE_ICON_GAP), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ActivityText(label, live = live, modifier = Modifier.weight(1f, fill = false), style = IosText.footnote,
+                color = MaterialTheme.colorScheme.secondary, maxLines = 1, tag = null)
+            time()
+            after()
         }
     }
 }
 
 /** A tappable line with a disclosure chevron, as iOS draws its folds: the row's own content and the chevron 6 dp apart. */
 @Composable
-private fun DisclosureLine(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun DisclosureLine(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, spacing: androidx.compose.ui.unit.Dp = 6.dp, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     val expandedState = stringResource(if (expanded) R.string.chat_expanded else R.string.chat_collapsed)
     Row(modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (expanded) R.string.chat_collapse else R.string.chat_expand), onClick = onClick)
         .semantics(mergeDescendants = true) { stateDescription = expandedState },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing), content = content)
 }
 
 /** iOS: `chevron-right` at caption2 bold, turned a quarter when open, faint when closed. */
@@ -992,10 +1085,16 @@ private fun DisclosureChevron(expanded: Boolean) {
         Modifier.size(11.dp).graphicsLayer { rotationZ = turn; alpha = if (expanded) 0.6f else 0.35f }, tint = LocalMuted.current)
 }
 
-/** iOS: children 12 dp in, beside a 2 dp hairline rule 3 dp from the edge. */
-private fun Modifier.railed(): Modifier = composed {
-    val hairline = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-    drawBehind { drawRect(hairline, topLeft = Offset(3.dp.toPx(), 0f), size = Size(2.dp.toPx(), size.height)) }.padding(start = 12.dp)
+/** A 1 dp rail [railAt] from the start with the children [indent] in: by default the middle of a 16 dp slot, 24 dp in. */
+private fun Modifier.railed(
+    railAt: androidx.compose.ui.unit.Dp = TRACE_RAIL_SLOT / 2,
+    indent: androidx.compose.ui.unit.Dp = TRACE_RAIL_SLOT + TRACE_ICON_GAP,
+): Modifier = composed {
+    val hairline = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    drawBehind {
+        val width = 1.dp.toPx()
+        drawRect(hairline, topLeft = Offset(railAt.toPx() - width / 2, 0f), size = Size(width, size.height))
+    }.padding(start = indent)
 }
 
 /** iOS `ElapsedBadge`: seconds a call has run, ticking while live; nothing while it waits for approval or after a denial. */
@@ -1009,8 +1108,7 @@ private fun ElapsedBadge(part: ChatPart.Tool) {
         while (end == null) { tick(); value = System.currentTimeMillis().toDouble() }
     }
     val seconds = (((end ?: now) - start) / 1000).toInt().coerceAtLeast(0)
-    Text(stringResource(R.string.chat_duration_seconds, seconds), Modifier.testTag("elapsed-badge"), style = IosText.caption2Mono,
-        color = LocalMuted.current.copy(alpha = 0.8f), maxLines = 1, softWrap = false)
+    TraceTime(stringResource(R.string.chat_duration_seconds, seconds))
 }
 
 /** iOS `ToolLineRow.label`: what the call is doing, on one line. */
@@ -1020,16 +1118,13 @@ private fun toolLineLabel(part: ChatPart.Tool): String =
         stringResource(if (part.command == null) R.string.chat_tool_preparing else R.string.chat_tool_preparing_command)
     else ChatRow.toolLineLabel(part.displayLabel)
 
-/** iOS `ToolLineRow`: a call as a single line, label and elapsed time; tap for its input and output. */
+/** iOS `ToolLineRow`: a call as one step row, label and elapsed time; tap for its input and output. */
 @Composable
 private fun ToolLineRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSession, onOpen: (ChatPart.Tool) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().clickable { onOpen(part) }.testTag("tool-line:${part.toolCallId}"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ActivityText(toolLineLabel(part), live = !part.isFinished && part.state != ChatPart.Tool.State.ApprovalRequested,
-                modifier = Modifier.weight(1f, fill = false), style = IosText.footnote, color = MaterialTheme.colorScheme.secondary, maxLines = 1, tag = null)
-            ElapsedBadge(part)
-        }
+    Column {
+        StepRow(toolLineLabel(part), live = !part.isFinished && part.state != ChatPart.Tool.State.ApprovalRequested,
+            onClick = { onOpen(part) }, modifier = Modifier.testTag("tool-line:${part.toolCallId}"),
+            icon = { StepIcon(part) }, time = { ElapsedBadge(part) })
         if (part.state == ChatPart.Tool.State.ApprovalRequested) ApprovalActions(part, canDecide, session)
         else {
             val note = when {
@@ -1037,7 +1132,8 @@ private fun ToolLineRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSe
                 part.approval?.approved == true -> stringResource(R.string.chat_tool_you_approved)
                 else -> null
             }
-            note?.let { Text(it, style = IosText.caption, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = LocalMuted.current) }
+            note?.let { Text(it, Modifier.padding(start = TRACE_ICON_SIZE + TRACE_ICON_GAP, bottom = 4.dp), style = IosText.caption,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = LocalMuted.current) }
         }
     }
 }
@@ -1089,28 +1185,27 @@ private fun ApprovalActions(part: ChatPart.Tool, enabled: Boolean, session: Chat
     }
 }
 
-/** iOS `ToolCallRow`: a call that stands on its own, tinted by its state. */
+/**
+ * iOS `ToolCallRow`: a call that stands on its own. It is the same step row as a call in a run; only a
+ * call that waits for approval or failed keeps the tinted card with its command.
+ */
 @Composable
 private fun ToolCallRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSession, onOpen: (ChatPart.Tool) -> Unit) {
     val tint = when (part.state) {
-        ChatPart.Tool.State.InputStreaming, ChatPart.Tool.State.InputAvailable, ChatPart.Tool.State.ApprovalResponded -> IosBlue
         ChatPart.Tool.State.ApprovalRequested -> IosOrange
-        ChatPart.Tool.State.OutputAvailable -> IosGreen
         ChatPart.Tool.State.OutputError -> MaterialTheme.colorScheme.error
-        ChatPart.Tool.State.OutputDenied -> LocalMuted.current
+        else -> null
     }
     val shape = RoundedCornerShape(12.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.fillMaxWidth().clip(shape).background(tint.copy(alpha = 0.10f)).border(1.dp, tint.copy(alpha = 0.18f), shape)
+    Column(Modifier.testTag("tool-call:${part.toolCallId}"), verticalArrangement = Arrangement.spacedBy(if (tint == null) 0.dp else 10.dp)) {
+        if (tint == null) StepRow(toolLineLabel(part), live = !part.isFinished, onClick = { onOpen(part) },
+            icon = { StepIcon(part) }, time = { ElapsedBadge(part) })
+        else Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(shape).background(tint.copy(alpha = 0.10f))
+            .border(1.dp, tint.copy(alpha = 0.18f), shape)
             .clickable { onOpen(part) }.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(when (part.state) {
-                    ChatPart.Tool.State.ApprovalRequested -> Icons.Outlined.PanTool
-                    ChatPart.Tool.State.OutputAvailable -> Icons.Outlined.CheckCircle
-                    ChatPart.Tool.State.OutputError -> Icons.Outlined.Error
-                    else -> Icons.Outlined.Handyman
-                }, null, tint = tint, modifier = Modifier.size(16.dp))
-                Text(toolLineLabel(part), Modifier.weight(1f), style = IosText.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                Icon(if (tint == IosOrange) Icons.Outlined.PanTool else Icons.Outlined.Error, null, tint = tint, modifier = Modifier.size(TRACE_ICON_SIZE))
+                Text(toolLineLabel(part), Modifier.weight(1f), style = IosText.subheadline.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
                     color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ElapsedBadge(part)
             }
@@ -1135,7 +1230,8 @@ private fun ToolCallRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSe
                 }
                 else -> null
             }
-            note?.let { Text(it, Modifier.padding(start = 4.dp), style = IosText.caption, color = LocalMuted.current) }
+            note?.let { Text(it, Modifier.padding(start = if (tint == null) TRACE_ICON_SIZE + TRACE_ICON_GAP else 4.dp, bottom = 8.dp),
+                style = IosText.caption, color = LocalMuted.current) }
         }
         part.planId?.let { InlinePlanCard(it, session) }
     }
@@ -1154,15 +1250,17 @@ private fun ToolRunGroup(row: ChatRow.ToolRun, session: ChatSession, onOpenTool:
     var userOpen by remember(row.id, if (waiting) latest.toolCallId else null) { mutableStateOf<Boolean?>(null) }
     val open = userOpen ?: waiting
     Column(Modifier.testTag("tool-run:${row.id}")) {
-        DisclosureLine(open, { userOpen = !open }) {
-            ActivityText(toolLineLabel(latest), live = !latest.isFinished && !waiting, modifier = Modifier.weight(1f, fill = false),
-                style = IosText.footnote, color = MaterialTheme.colorScheme.secondary, maxLines = 1, tag = null)
-            ElapsedBadge(latest)
-            if (calls.size > 1) Text(pluralStringResource(R.plurals.chat_tool_run_calls, calls.size, calls.size),
-                style = IosText.footnote, color = LocalMuted.current, maxLines = 1, softWrap = false)
-            DisclosureChevron(open)
-        }
-        if (open) Column(Modifier.padding(top = 8.dp).railed(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepRow(toolLineLabel(latest), live = !latest.isFinished && !waiting, onClick = { userOpen = !open },
+            onClickLabel = stringResource(if (open) R.string.chat_collapse else R.string.chat_expand), expanded = open,
+            icon = { StepIcon(latest) },
+            after = {
+                if (calls.size > 1) Text(pluralStringResource(R.plurals.chat_tool_run_calls, calls.size, calls.size),
+                    style = IosText.footnote, color = LocalMuted.current, maxLines = 1, softWrap = false)
+                DisclosureChevron(open)
+            },
+            time = { ElapsedBadge(latest) })
+        // The calls hang one step in from the header, on a rail down from its icon, inside "Worked for" too.
+        if (open) Column(Modifier.railed(railAt = TRACE_ICON_SIZE / 2, indent = TRACE_NEST_INDENT)) {
             row.rows.forEach { child ->
                 key(child.id) {
                     when (child) {
@@ -1176,7 +1274,10 @@ private fun ToolRunGroup(row: ChatRow.ToolRun, session: ChatSession, onOpenTool:
     }
 }
 
-/** iOS `WorkGroup`: the turn's finished work folded under a "Worked for Xs" chapter rule. */
+/**
+ * iOS `WorkGroup`: the turn's finished work folded under a "Worked for Xs" chapter rule. Open, its steps
+ * sit on one rail 24 dp in, edge to edge in their 26 dp lines (an open run's calls one step further), anything else 6 dp apart.
+ */
 @Composable
 private fun WorkGroup(row: ChatRow.Work, content: @Composable (ChatRow) -> Unit) {
     var expanded by remember(row.id) { mutableStateOf(false) }
@@ -1187,8 +1288,13 @@ private fun WorkGroup(row: ChatRow.Work, content: @Composable (ChatRow) -> Unit)
             DisclosureChevron(expanded)
             Box(Modifier.padding(start = 6.dp).weight(1f).height(1.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)))
         }
-        if (expanded) Column(Modifier.padding(start = 6.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.rows.forEach { child -> key(child.id) { content(child) } }
+        if (expanded) Column(Modifier.fillMaxWidth().railed()) {
+            row.rows.forEach { child ->
+                key(child.id) {
+                    val step = child is ChatRow.Reasoning || child is ChatRow.ToolRun || child is ChatRow.Tool
+                    Box(Modifier.padding(vertical = if (step) 0.dp else 6.dp)) { content(child) }
+                }
+            }
         }
     }
 }

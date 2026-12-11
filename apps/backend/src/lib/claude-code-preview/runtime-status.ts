@@ -1,7 +1,6 @@
 // Runtime-status probe for the Settings > Agent card: what the backend knows
-// about the Team's Claude Code runtime — registered runtimes, workspace
-// selection, reachability, the sandbox's /statusz, and this process's
-// connection state.
+// about the Team's Claude Code runtime — reachability, the sandbox's /statusz,
+// and this process's connection state.
 
 import { controlRegistry } from './agent-chat-registry'
 import { previewRuntimeObservability } from './agent-chat-runtime'
@@ -117,13 +116,10 @@ export async function claudeCodePreviewRuntimeStatus(
   provider: OpenAbProvider = 'claude-code',
   runtimeId?: string,
 ): Promise<PreviewRuntimeStatus> {
-  const endpoints: TeamRuntimeEndpoint[] = []
   const development = developmentRuntimeEndpoint(provider)
-
-  if (development && runtimeId === development.runtimeId) endpoints.push(development)
-  const registered = runtimeId
-    ? endpoints.filter((endpoint) => endpoint.runtimeId === runtimeId)
-    : endpoints
+  // Only the development runtime is an endpoint of its own; a computer reports through its own channel.
+  const registered: TeamRuntimeEndpoint[] =
+    development && runtimeId === development.runtimeId ? [development] : []
   const observed = previewRuntimeObservability(
     teamId,
     provider,
@@ -131,18 +127,12 @@ export async function claudeCodePreviewRuntimeStatus(
   )
   const configured = registered.length > 0
   const selected = (await getTeamAgentRuntime(teamId)) === provider
-  const controls: TeamRuntimeEndpoint[] = []
-
-  if (development && runtimeId === development.runtimeId) {
-    const control = developmentRuntimeEndpoint(provider, 'control')
-
-    if (control) controls.push(control)
-  }
   const snapshots = await Promise.allSettled(
     registered.map(async (endpoint) => {
-      const control = controls.find((candidate) => candidate.url === endpoint.url)
+      const control = developmentRuntimeEndpoint(provider, 'control')
 
-      if (!control) throw new Error('Runtime operator credential is unavailable')
+      if (control?.url !== endpoint.url)
+        throw new Error('Runtime operator credential is unavailable')
       const client = await controlRegistry.acquire(teamId, control)
       const inventory = await client.getRuntimeExecutionState()
 
