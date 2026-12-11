@@ -18,12 +18,20 @@ extension NuphosAPI {
         return envelope.teams
     }
 
-    /// `GET /invitations`: how many invitations to a workspace this account has not answered yet.
-    static func pendingInvitations(token: String, timeout: TimeInterval = 20) async throws -> Int {
-        struct Invitation: Decodable { let acceptedAt: String?; let rejectedAt: String? }
-        struct Envelope: Decodable { let invitations: [Invitation]? }
+    /// `GET /invitations`: the invitations to this account's email that nobody has answered yet. One
+    /// to a team that is gone comes back without it and can never be accepted, so it is left out.
+    static func pendingInvitations(token: String, timeout: TimeInterval = 20) async throws -> [TeamInvitation] {
+        struct Envelope: Decodable { let invitations: [TeamInvitation]? }
         let envelope: Envelope = try await get("invitations", token: token, timeout: timeout)
-        return (envelope.invitations ?? []).filter { $0.acceptedAt == nil && $0.rejectedAt == nil }.count
+        return (envelope.invitations ?? []).filter { $0.isPending && $0.team != nil }
+    }
+
+    /// `POST /invitations/:id/accept` joins the team; `.../reject` declines. A 404 `invitation_not_found`
+    /// means it was answered or withdrawn meanwhile.
+    static func answerInvitation(token: String, id: String, accept: Bool) async throws {
+        let _: JSONValue = try await WorkspaceAPI.request(
+            "invitations/\(id)/\(accept ? "accept" : "reject")", token: token, method: "POST", body: .object([:])
+        )
     }
 
     /// `GET /teams/:id/members?includeRemoved=true`. Removed members are
