@@ -41,7 +41,7 @@ export const providerMoveScenarios: Scenario[] = [
   {
     name: 'a Task moved to Codex and back names its model and effort, and its sessions start on them',
     run: async (page, stack) => {
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
       const theme = await page.evaluate(() => {
         const previous = document.documentElement.className
 
@@ -72,7 +72,9 @@ export const providerMoveScenarios: Scenario[] = [
         // Claude Code → Codex: the Codex agent's own effort, named, never a blank "Default".
         await pickAgent(page, 'E2E Codex agent', 'Codex')
         await page
-          .getByText('moved this task from E2E fixture agent to E2E Codex agent')
+          .getByText(
+            'moved this task from Claude Code in E2E fixture agent to Codex in E2E Codex agent',
+          )
           .filter({ visible: true })
           .waitFor()
         await namedSettings(page, 'provider-move-codex', /Low/)
@@ -100,7 +102,9 @@ export const providerMoveScenarios: Scenario[] = [
         // Codex → Claude Code: Claude Code's effort, named, and stored for its next session.
         await pickAgent(page, 'E2E fixture agent')
         await page
-          .getByText('moved this task from E2E Codex agent to E2E fixture agent')
+          .getByText(
+            'moved this task from Codex in E2E Codex agent to Claude Code in E2E fixture agent',
+          )
           .filter({ visible: true })
           .waitFor()
         await namedSettings(page, 'provider-move-back', /Low/)
@@ -111,7 +115,7 @@ export const providerMoveScenarios: Scenario[] = [
         if (!back.effort)
           throw new Error(`The session after moving back has no effort: ${JSON.stringify(back)}`)
       } finally {
-        stopOffering()
+        await stopOffering()
         await page.evaluate((previous) => {
           document.documentElement.className = previous
         }, theme)

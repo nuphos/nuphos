@@ -10,10 +10,9 @@ import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, logPath, stopAll, until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { ended, leftover, signedIn, stopLeftovers, withCodex } from './session-home-fixtures.ts'
 import { startStack } from './stack.ts'
-import { fixtureBundle } from './tunnel-scenarios.ts'
 
 import type { Stack } from './stack.ts'
 

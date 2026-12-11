@@ -198,6 +198,7 @@ export const dashboardUiScenarios: Scenario[] = [
     // #4168: a panel no agent could run said "bring one online" to someone whose agents were.
     // This stack has no Boxes, so an Administrator is not offered one to rent.
     name: 'a panel no agent can run says why, and offers no Box on a backend without Boxes',
+    expected: /"event":"dashboard\.panel\.exec_failed".*"kind":"no_runtime"/,
     run: async (page, stack) => {
       const owner = api(stack, stack.token)
       const created = await owner('POST', `/teams/${stack.teamId}/dashboards`, {

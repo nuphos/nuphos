@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { resolve } from 'node:path'
 
 import { artifacts, until } from '../processes.ts'
 import { newTask, send } from '../ui.ts'
@@ -206,33 +204,6 @@ const scenario: Scenario = {
     await shoot(page, 'reloaded')
     // Another team starts from the default layout; returning restores this team's.
     const other = await api(stack, 'POST', '/teams', { name: 'Layout Second Team' })
-    const fixtureUrl = execFileSync(
-      'bun',
-      [
-        '-e',
-        `
-      import { MongoClient } from 'mongodb'
-      const client = await new MongoClient(process.argv[1]).connect()
-      const runtime = await client.db('nuphos_e2e').collection('claude_code_runtimes')
-        .findOne({ teamId: process.argv[2], label: 'E2E fixture agent' })
-      console.log(runtime.url)
-      await client.close()`,
-        stack.mongoUri,
-        stack.teamId,
-      ],
-      { cwd: resolve(import.meta.dirname, '../../../apps/backend') },
-    )
-      .toString()
-      .trim()
-
-    assert.equal(new URL(fixtureUrl).hostname, '127.0.0.1')
-    await api(stack, 'POST', `/teams/${other.team.id}/agent-runtimes/external`, {
-      url: fixtureUrl,
-      provider: 'claude-code',
-      label: 'Layout fixture agent',
-      authKey: 'local-e2e-openab-transport-key-123456789',
-      controlKey: 'local-e2e-openab-control-key-123456789',
-    })
     const switchTeam = async (name: string) => {
       await page
         .getByText(/^(?:E2E|Layout Second Team)$/)

@@ -210,11 +210,18 @@
     <string name="chat_summary_idle_since">Inactivo · %1$s</string>
     <string name="chat_bot_details_no_triggers">Pide aquí que se programen trabajos recurrentes.</string>
     <string name="chat_summary_paused">En pausa</string>
-    <string name="chat_bot_instructions">Instrucciones del bot</string>
-    <string name="chat_bot_instructions_edit">Editar instrucciones</string>
-    <string name="chat_bot_instructions_none">Todavía ninguno</string>
     <string name="chat_dock_browser_tabs">Dock</string>
     <string name="chat_dock_open_address">Abrir %1$s</string>
     <string name="chat_dock_untitled_tab">Sin título</string>
     <string name="chat_dock_close_tab">Cerrar pestaña</string>
+    <string name="chat_bot_edit">Editar bot</string>
+    <string name="chat_bot_access">Acceso</string>
+    <string name="chat_bot_access_all">Todos</string>
+    <string name="chat_bot_read_only">Solo lectura</string>
+    <string name="chat_bot_edit_name">Nombre</string>
+    <string name="chat_bot_edit_character">Personaje</string>
+    <string name="chat_bot_edit_background">Fondo</string>
+    <string name="chat_bot_edit_instructions">Instrucciones</string>
+    <string name="chat_bot_edit_instructions_placeholder">Dile a este Bot cómo trabajar…</string>
+    <string name="chat_bot_edit_save_failed">No se pudo guardar el Bot</string>
 </resources>

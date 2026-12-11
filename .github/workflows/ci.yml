@@ -832,7 +832,6 @@ jobs:
         if: steps.plan.outputs.run == 'true' && (matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/real-disk-shots
-          OPENAB: ${{ github.workspace }}/apps/desktop/build/local-runtime/linux-x64/openab
         run: |
           set -euo pipefail
           workdir=$(mktemp -d "$RUNNER_TEMP/nuphos-e2e-disk.XXXXXX")

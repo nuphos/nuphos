@@ -1246,12 +1246,13 @@
   html.light .sidebar-surface {
     background-color: rgba(var(--color-appBg), 0.65);
   }
-  /* Docked in light mode, the partial alpha lets the window's vibrancy through.
-     Floating over the content while collapsed there is no vibrancy behind it —
-     only the page, which then ghosts through the panel. Keep that state opaque. */
+  /* Collapsed, the panel peeks as a card under the titlebar. Raised, edged and
+     shadowed, so it stands off the content in both themes; opaque, since there
+     is no vibrancy behind it, only the page, which would ghost through. */
   .sidebar-surface.is-floating,
   html.light .sidebar-surface.is-floating {
-    background-color: rgb(var(--color-appBg));
+    background-color: rgb(var(--color-surface-raised));
+    @apply overflow-hidden rounded-xl border border-line-control shadow-2xl shadow-black/50;
   }
 
   /*

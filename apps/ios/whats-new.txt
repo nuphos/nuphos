@@ -1,1 +1,1 @@
-Feature: show and add emoji reactions on messages, paste from and copy to your phone in the remote desktop view, and open integration questions as cards in the chat.
+Feature: Nuphos Vault is now on your iPhone, Canva connector support is available, tapping URLs in inline code opens them, and Bots stay off Live Activities.

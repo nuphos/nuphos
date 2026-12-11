@@ -16,7 +16,7 @@ pub mod lineworks_flex;
 pub mod runtime_console;
 pub mod runtime_console_ui;
 pub mod runtime_credentials;
-pub mod runtime_pairing;
+pub mod request_limit;
 #[cfg(feature = "teams")]
 pub mod teams;
 #[cfg(feature = "telegram")]

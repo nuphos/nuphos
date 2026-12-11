@@ -21,7 +21,7 @@ data class MessageAttribution(
 
     companion object {
         private const val CHANNEL_PREFIX = "channel:"
-        private val sources = setOf("nuphos", "slack", "discord", "lark", "agent.thread", "agent.resource")
+        private val sources = setOf("nuphos", "slack", "discord", "lark", "whatsapp", "agent.thread", "agent.resource")
 
         fun parse(metadata: JsonValue?): MessageAttribution? {
             if (metadata?.get("version")?.numberValue != 1.0) return null
