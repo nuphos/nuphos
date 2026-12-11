@@ -15,7 +15,7 @@ import { isThisComputer } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
 import { isCustomProviderAgent, ownSignIn, pendingInstance } from './agentPresentation'
-import { Starting, Stepper } from './BoxAgentSetupParts'
+import { Stepper } from './BoxAgentSetupParts'
 import { agentNameTaken, defaultAgentName } from './boxPresentation'
 import { draftIncomplete, draftValue, providerDraft } from './customProviderDraft'
 import { CustomProviderFields } from './CustomProviderFields'
@@ -35,10 +35,9 @@ const FORM = 'box-agent-setup-form'
  * A new agent on a Box, in one dialog: its settings, then its sign-in. It exists only once
  * signed in: made pending when the settings are confirmed, and removed again unless the
  * sign-in succeeds. `onDone` gets its runtime id when it does. An OpenCode on this computer may
- * take a provider of its own instead, which saved there stands in for the sign-in. Antigravity is
- * the computer's own, with one shared sign-in: it takes no name, so the computer installs it and
- * its sign-in starts at once, and leaving never removes it. On this computer, the sign-in its own
- * Claude Code or Codex CLI has is one way to sign in: it lists that agent again instead (#6501).
+ * take a provider of its own instead, which saved there stands in for the sign-in. On this
+ * computer, the sign-in its own Claude Code or Codex CLI has is one way to sign in: it lists that
+ * agent again instead (#6501).
  */
 export function BoxAgentSetup({
   teamId,
@@ -82,17 +81,13 @@ export function BoxAgentSetup({
     true,
   )
   const taken = agentNameTaken(agents, name)
-  const remove = (instanceId: string | undefined) => {
-    // The computer's own Antigravity has no instance: it was installed, not added.
-    if (instanceId)
-      void api
-        .boxRemoveAgent(deviceId, teamId, instanceId)
-        .catch((cause: unknown) =>
-          toast.apiError(t('Could not remove the unfinished runtime'), cause),
-        )
+  const remove = (instanceId: string) => {
+    void api
+      .boxRemoveAgent(deviceId, teamId, instanceId)
+      .catch((cause: unknown) =>
+        toast.apiError(t('Could not remove the unfinished runtime'), cause),
+      )
   }
-  // The computer's own Antigravity takes no name: there is nothing to choose before adding it.
-  const own = provider === 'antigravity'
 
   const create = async () => {
     const chosen = name.trim()
@@ -104,7 +99,7 @@ export function BoxAgentSetup({
         deviceId,
         teamId,
         provider,
-        own || chosen === label ? undefined : chosen,
+        chosen === label ? undefined : chosen,
       )
 
       if (left.current) remove(agent.instanceId)
@@ -112,8 +107,6 @@ export function BoxAgentSetup({
       else setCreated(agent)
     } catch (cause) {
       if (!left.current) toast.apiError(t('Could not add {name}', { name: label }), cause)
-      // With no form to try again from, a refusal closes the dialog.
-      if (own && !left.current) onDone(null)
     } finally {
       setCreating(false)
     }
@@ -164,16 +157,6 @@ export function BoxAgentSetup({
     onDone(null)
   }
 
-  const started = useRef(false)
-
-  useEffect(() => {
-    if (!own || started.current) return
-    started.current = true
-    void create()
-    // Once, when the dialog opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   // Continue unmounts with step 1, so focus moves into the sign-in.
   useEffect(() => {
     if (created) body.current?.focus()
@@ -212,12 +195,10 @@ export function BoxAgentSetup({
             <Button size="sm" variant="secondary" onClick={() => void leave()}>
               {t('Cancel')}
             </Button>
-            {!own && (
-              <Button size="sm" type="submit" form={FORM} disabled={blocked}>
-                {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {creating ? t('Starting {name}…', { name: label }) : t('Continue')}
-              </Button>
-            )}
+            <Button size="sm" type="submit" form={FORM} disabled={blocked}>
+              {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {creating ? t('Starting {name}…', { name: label }) : t('Continue')}
+            </Button>
           </div>
         )
       }
@@ -250,8 +231,6 @@ export function BoxAgentSetup({
             {...(ownable ? { onOwnSignIn: () => void linkOwnSignIn() } : {})}
           />
         </div>
-      ) : own ? (
-        <Starting name={label} />
       ) : (
         <form
           id={FORM}
