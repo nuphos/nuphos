@@ -16,5 +16,4 @@
     <string name="widget_working">處理中…</string>
     <string name="widget_new_post">新貼文</string>
     <string name="widget_no_new_posts">沒有新貼文</string>
-    <string name="widget_no_posts_yet">還沒有貼文</string>
 </resources>
