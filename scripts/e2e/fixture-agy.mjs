@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// The `agy` the Antigravity provider scenario puts on its computer, signed in with Google. As
-// `agy acp` does, it asks the Gemini API only when its settings.json switches to it and the key
-// is in its environment, at GOOGLE_GEMINI_BASE_URL with the key in `x-goog-api-key`.
+// The scenario's `agy`, signed in with Google: as `agy acp` does, it asks the Gemini API only
+// when settings.json switches to it and GEMINI_API_KEY is set, at GOOGLE_GEMINI_BASE_URL.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'

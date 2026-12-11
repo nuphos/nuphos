@@ -184,9 +184,9 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await shots(page, 'antigravity-provider-2-saved')
 
         // agy reads the switch from its settings.json, and the key and URL from its launch.
-        const { workspace = '' } = await page.evaluate(() => window.api.localRuntimeGetState())
+        const { workspace } = await page.evaluate(() => window.api.localRuntimeGetState())
         const settings = join(
-          dirname(workspace),
+          dirname(workspace ?? ''),
           'antigravity-home',
           '.gemini',
           'antigravity-cli',
