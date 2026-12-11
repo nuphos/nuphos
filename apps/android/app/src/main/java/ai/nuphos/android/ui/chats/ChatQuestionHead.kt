@@ -1,13 +1,13 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.R
+import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.model.ReplyFiles
 import ai.nuphos.android.model.TransferUpload
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
-import ai.nuphos.android.ui.chat.TransferCard
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.theme.IosText
@@ -120,25 +120,29 @@ private fun QuestionMarkdown(text: String, modifier: Modifier, onLink: ((String)
         segments.forEach { segment ->
             when (segment) {
                 is ReplyFiles.Segment.Text -> MarkdownText(segment.text, onLink = onLink, compact = compact, bodyStyle = bodyStyle)
-                is ReplyFiles.Segment.Files -> QuestionFile(segment.groupId)
+                is ReplyFiles.Segment.Files -> QuestionFileGroups(listOf(segment.groupId))
             }
         }
     }
 }
 
-/** The files the agent attached to decide from (`files`), each group's card under the body. */
+/** The files the agent attached to decide from (`files`), under the body. */
 @Composable
 internal fun QuestionFiles(question: BotQuestion, modifier: Modifier = Modifier) {
     val files = question.request.files.orEmpty()
-    if (files.isNotEmpty()) Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { files.forEach { QuestionFile(it) } }
+    if (files.isNotEmpty()) Box(modifier) { QuestionFileGroups(files) }
 }
 
-/** One group's card, read with the viewer's access to the team, as a reply's are. */
+/**
+ * Groups of files read with the viewer's access to the team, as a reply's are, and drawn as a channel post's:
+ * images and videos in one grid that opens the pager, where a video plays.
+ */
 @Composable
-private fun QuestionFile(groupId: String) {
+private fun QuestionFileGroups(groupIds: List<String>) {
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val teamId = store.selectedTeam?.id ?: return
-    val allowed = { auth.aiAllowed && store.selectedTeam?.id == teamId }
-    TransferCard(TransferUpload(groupId, emptyList()), { store.transferGroup(teamId, groupId) }, allowed(), allowed, compact = true)
+    val downloads = remember { TransferDownloads() }
+    ChannelFiles(groupIds.map { TransferUpload(it, emptyList()) }, mine = false, { store.transferGroup(teamId, it) },
+        { auth.aiAllowed && store.selectedTeam?.id == teamId }, downloads)
 }

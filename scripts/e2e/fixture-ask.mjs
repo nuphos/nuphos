@@ -16,18 +16,18 @@ import { toolsServer } from './fixture-mcp.mjs'
     if (kind === 'E2E_ASK_PERSONAL') return askPersonal({ call, log, refused }, sessionId, text)
     const secret = kind === 'E2E_ASK_SECRET'
     const credential = secret || kind === 'E2E_ASK_CREDENTIAL'
-    // E2E_CITE:<groupId> asks about a header its body cites; E2E_FILES:<groupId> attaches it.
+    // E2E_CITE:<groupId> asks about a header its body cites; each E2E_FILES:<groupId> attaches its group.
     const cited = /E2E_CITE:([a-f0-9]{24})/.exec(text)?.[1]
-    const attached = /E2E_FILES:([a-f0-9]{24})/.exec(text)?.[1]
+    const attached = [...text.matchAll(/E2E_FILES:([a-f0-9]{24})/g)].map((m) => m[1])
     const header = cited
       ? `The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/${cited})`
       : 'The new header, as built.'
     const asked =
-      cited || attached
+      cited || attached.length
         ? {
-            question: attached ? 'Ship the attached header?' : 'Ship the new header?',
+            question: attached.length ? 'Ship the attached header?' : 'Ship the new header?',
             body: header,
-            ...(attached ? { files: [attached] } : {}),
+            ...(attached.length ? { files: attached } : {}),
           }
         : {
             question: secret

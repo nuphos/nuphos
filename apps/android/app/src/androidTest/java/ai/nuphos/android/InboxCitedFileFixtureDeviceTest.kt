@@ -3,6 +3,7 @@ package ai.nuphos.android
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.compose.rememberNavController
@@ -36,19 +37,23 @@ class InboxCitedFileFixtureDeviceTest {
     private val token = "inbox-cited-file-fixture-no-credentials"
     private val team = "0123456789abcdef0123abcd"
     private val group = "0123456789abcdef01234567"
+    private val clip = "0123456789abcdef01234568"
     private var savedAccess: Any? = null
     private lateinit var store: AgentStore
     @Suppress("UNCHECKED_CAST") private fun state(target: Any, name: String, delegated: Boolean = true) =
         target.javaClass.getDeclaredField(name + if (delegated) "\$delegate" else "").also { it.isAccessible = true }.get(target) as MutableState<Any?>
-    private val files = TransferDownloadGroup(group, "2099-01-01T00:00:00Z",
-        listOf(TransferDownloadFile("f1", "header.png", "ready", "image/png", "https://storage.example.test/header.png", 18)), "2026-12-04T09:00:00Z")
+    private val groups = mapOf(
+        group to TransferDownloadGroup(group, "2099-01-01T00:00:00Z",
+            listOf(TransferDownloadFile("f1", "header.png", "ready", "image/png", "https://storage.example.test/header.png", 18)), "2026-12-04T09:00:00Z"),
+        clip to TransferDownloadGroup(clip, "2099-01-01T00:00:00Z",
+            listOf(TransferDownloadFile("f2", "clip.mp4", "ready", "video/mp4", "https://storage.example.test/clip.mp4", 18)), "2026-12-04T09:00:00Z"))
     private val network = object : ExternalResource() {
         override fun before() {
             inst.runOnMainSync { savedAccess = state(AiAccess, "state", false).value; AiAccess.activate(token) }
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request(); requests += request
-                val body = if (request.url.encodedPath == "/teams/$team/file-transfers/$group/download")
-                    Http.json.encodeToString(TransferDownloadGroup.serializer(), files) else null
+                val body = groups.entries.firstOrNull { request.url.encodedPath == "/teams/$team/file-transfers/${it.key}/download" }
+                    ?.let { Http.json.encodeToString(TransferDownloadGroup.serializer(), it.value) }
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (body == null) 500 else 200)
                     .message("fixture").body((body ?: "{}").toResponseBody(Http.jsonMedia)).build()
             }.build()
@@ -78,25 +83,31 @@ class InboxCitedFileFixtureDeviceTest {
 
     @Test fun aQuestionBodyShowsTheFileItCites() {
         open(InputRequest("q-header", "preference", "Ship the new header?", listOf("Ship", "Wait"), "2026-12-04T09:00:00Z",
-            "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner."), "inbox-cited-file")
+            "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner."), "inbox-cited-file", opens("header.png"))
         compose.onAllNodesWithText("_reply-images", substring = true).assertCountEquals(0)
-        val card = compose.onNodeWithContentDescription("Save header.png").fetchSemanticsNode().boundsInRoot
+        val card = compose.onNode(opens("header.png")).fetchSemanticsNode().boundsInRoot
         val before = compose.onNodeWithText("The new header, as built:", substring = true).fetchSemanticsNode().boundsInRoot
         val after = compose.onNodeWithText("It replaces the old banner.", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue("The card sits where the body cites it", before.bottom <= card.top && card.bottom <= after.top)
     }
 
-    /** Files the agent attaches to a question (`files`) show under its body. */
+    /** Files the agent attaches to a question (`files`) show under its body, an image and a video as a channel post's. */
     @Test fun aQuestionShowsTheFilesAttachedToIt() {
         open(InputRequest("q-header", "preference", "Ship the new header?", listOf("Ship", "Wait"), "2026-12-04T09:00:00Z",
-            "The new header, as built. It replaces the old banner.", files = listOf(group)), "inbox-question-files")
+            "The new header, as built. It replaces the old banner.", files = listOf(group, clip)), "inbox-question-files", opens("clip.mp4"))
         val body = compose.onNodeWithText("The new header, as built.", substring = true).fetchSemanticsNode().boundsInRoot
-        val card = compose.onNodeWithContentDescription("Save header.png").fetchSemanticsNode().boundsInRoot
-        assertTrue("The files sit under the body", body.bottom <= card.top)
+        for (name in listOf("header.png", "clip.mp4")) {
+            val tile = compose.onNode(hasContentDescription(name) and opens(name)).fetchSemanticsNode().boundsInRoot
+            assertTrue("$name sits under the body", body.bottom <= tile.top)
+        }
+        assertTrue(requests.any { it.url.encodedPath == "/teams/$team/file-transfers/$clip/download" })
     }
 
-    /** Opens [request] in the Inbox once its file card shows, and keeps a screenshot named [shot]. */
-    private fun open(request: InputRequest, shot: String) {
+    /** A file's preview, which opens it in the pager. */
+    private fun opens(name: String) = SemanticsMatcher("opens $name") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open $name" }
+
+    /** Opens [request] in the Inbox once [ready] shows, and keeps a screenshot named [shot]. */
+    private fun open(request: InputRequest, shot: String, ready: SemanticsMatcher) {
         val inbox = OpenQuestions(Source(listOf(AgentConversation(sessionId = "deploy", title = "Docs deploy", isOwner = true,
             inputRequests = listOf(request)))))
         runBlocking { inbox.refresh() }
@@ -115,7 +126,7 @@ class InboxCitedFileFixtureDeviceTest {
             } }
         }
         compose.onNodeWithText(request.question).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Save header.png").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         // Idle is not yet drawn: a slow emulator can still show the previous frame.
         Thread.sleep(1_500)
@@ -125,7 +136,7 @@ class InboxCitedFileFixtureDeviceTest {
             File(dir, "$shot.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
         }
-        compose.onAllNodesWithContentDescription("Save header.png").assertCountEquals(1)
+        compose.onAllNodes(ready).assertCountEquals(1)
         assertTrue(requests.any { it.url.encodedPath == "/teams/$team/file-transfers/$group/download" })
     }
 }
