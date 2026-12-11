@@ -1,7 +1,4 @@
-import {
-  isUpstreamRateLimit,
-  runtimeUsageExhaustedMessage,
-} from '@/lib/claude-code-preview/acp-refusal-notice'
+import { runtimeUsageExhaustedMessage } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { normalizeError, sanitizeProperties } from '@/lib/observability-sanitize'
 import { recordTelemetryEvent } from '@/lib/telemetry/window'
 
@@ -67,11 +64,8 @@ export function logError(
   properties?: ObservabilityProperties & { context?: Context },
   level: 'warn' | 'error' = 'error',
 ): void {
-  // An agent out of usage or throttled by its provider is an expected condition that clears on
-  // its own, not a failure to page on.
-  const expected = runtimeUsageExhaustedMessage(error) || isUpstreamRateLimit(error)
-
-  logEvent(expected ? 'warn' : level, event, {
+  // An agent out of usage is an expected condition the user resolves, not a failure to page on.
+  logEvent(runtimeUsageExhaustedMessage(error) ? 'warn' : level, event, {
     ...normalizeError(error),
     ...requestContext(properties?.context),
     ...properties,

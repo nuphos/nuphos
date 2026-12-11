@@ -242,31 +242,3 @@ describe('an agent out of usage', () => {
     }
   })
 })
-
-describe('an agent throttled by its model provider', () => {
-  test('is logged as a warning, while internal and AppError failures stay errors', () => {
-    const throttled = [
-      new OpenAbRpcError('Internal error: API Error: 429 Too Many Requests', -32603),
-      new OpenAbRpcError('The model provider refused the request (status 429 Too Many Requests)'),
-      new Error('wrapped', { cause: new Error('rate_limit_error: slow down') }),
-      new Error('overloaded_error'),
-    ]
-    const faults = [
-      new Error('disk full'),
-      new AppError(429, 'rate_limited', 'Too many requests to this backend'),
-      new Error('Mongo connection refused'),
-    ]
-    const warn = spyOn(console, 'warn').mockImplementation(() => null)
-    const error = spyOn(console, 'error').mockImplementation(() => null)
-
-    try {
-      for (const failure of [...throttled, ...faults]) logError('agent.example.failed', failure)
-
-      expect(warn.mock.calls).toHaveLength(throttled.length)
-      expect(error.mock.calls).toHaveLength(faults.length)
-    } finally {
-      warn.mockRestore()
-      error.mockRestore()
-    }
-  })
-})

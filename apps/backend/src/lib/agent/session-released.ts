@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
@@ -54,10 +55,12 @@ function start(userId: string, sessionId: string, released = false): void {
       // Best effort: a failed lookup must not hide the failure being logged.
       const team = await getConversationBySessionId(sessionId).catch(() => null)
 
-      logError('agent.pending_messages.queued_turn_failed', error, {
-        ...fields,
-        team_id: team?.teamId,
-      })
+      logError(
+        'agent.pending_messages.queued_turn_failed',
+        error,
+        { ...fields, team_id: team?.teamId },
+        isUpstreamRateLimit(error) ? 'warn' : 'error',
+      )
     }
   })
 }
