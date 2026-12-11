@@ -19,7 +19,7 @@
     <string name="stop">Stop</string>
     <string name="coming_soon">Coming soon to the Nuphos app.</string>
     <string name="no_chats">No tasks yet</string>
-    <string name="no_chats_body">Start a task from the bar below.</string>
+    <string name="no_chats_body">Tasks you start, and the ones your Bots start, show up here. Tap + to start one.</string>
     <string name="couldnt_load_chats">Couldn\'t load tasks</string>
     <string name="couldnt_load_plans">Couldn\'t load plans</string>
     <string name="couldnt_load_teams">Couldn\'t load teams</string>

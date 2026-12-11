@@ -337,7 +337,8 @@ class HomeNavigationFixtureDeviceTest {
         try {
             shell("settings put secure show_ime_with_hard_keyboard 1")
             render(newTask = true)
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
             compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(hasSetTextAction()).performClick()
@@ -398,8 +399,9 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         shot("new-task-entry")
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
         shot("new-task-open")
@@ -407,7 +409,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Synthetic new task draft")
         compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.onNodeWithTag("home-create").performClick()
         shot("new-task-draft")
         compose.onNodeWithText("Synthetic new task draft").assertIsDisplayed()
         noWrites()
@@ -443,8 +445,9 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnIdle { state(auth, "state").value = AuthSession.State.SignedIn(NuphosUser.preview.copy(name = "")) }
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
         // Which greeting is chosen, not where it lands: with the keyboard up, a short screen
         // squeezes the centred greeting out of view, so being on screen depends on the emulator.
@@ -458,7 +461,8 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNode(hasSetTextAction()).performTextClearance()
         compose.onNode(hasSetTextAction()).performTextInput("Synthetic submitted task")
         compose.onNodeWithContentDescription(app.getString(R.string.send)).performClick()
@@ -471,11 +475,13 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Team A private draft")
         compose.runOnIdle { agent.select(b) }
         compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNodeWithText("Team A private draft").assertDoesNotExist()
         noWrites()
     }

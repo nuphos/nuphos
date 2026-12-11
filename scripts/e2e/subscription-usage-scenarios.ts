@@ -117,7 +117,7 @@ export const subscriptionUsageScenarios: Scenario[] = [
         'GET',
         `/teams/${stack.teamId}/agent-runtimes`,
       )
-      const fallback = runtimes.find((runtime) => runtime.label === 'E2E second agent')
+      const fallback = runtimes.find((runtime) => runtime.label.endsWith(' in E2E second agent'))
       const runtimeIds = computers.map(({ deviceId }) => {
         const id = runtimes.find((runtime) => runtime.id.includes(deviceId))?.id
 

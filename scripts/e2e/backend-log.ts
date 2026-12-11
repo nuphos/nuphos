@@ -49,3 +49,28 @@ export function backendFailures(from: number, expected?: RegExp): string[] {
       !expected?.test(line),
   )
 }
+
+/** The device the app itself opened a tunnel for, among the fixture agents' computers. */
+export function appDeviceId(stack: { agentDeviceIds: () => string[] }): string | undefined {
+  const ids = stack.agentDeviceIds()
+
+  return backendLog()
+    .map((line) => /"agent\.local_runtime\.tunnel_opened".*"device_id":"([^"]+)"/.exec(line)?.[1])
+    .find((id) => id && !ids.includes(id))
+}
+
+/** The runtime of a fixture computer's agent, for a Bot or Task that must run on it. */
+export async function fixtureRuntimeId(
+  stack: { apiUrl: string; teamId: string; token: string },
+  computer = 'E2E fixture agent',
+) {
+  const response = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/agent-runtimes`, {
+    headers: { authorization: `Bearer ${stack.token}` },
+  })
+  const { runtimes } = (await response.json()) as { runtimes: { id: string; label: string }[] }
+  const id = runtimes.find((runtime) => runtime.label.endsWith(` in ${computer}`))?.id
+
+  if (!id) throw new Error(`No agent on ${computer}, got ${response.status}`)
+
+  return id
+}

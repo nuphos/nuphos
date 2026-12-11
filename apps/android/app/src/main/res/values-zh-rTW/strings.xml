@@ -18,7 +18,7 @@
     <string name="stop">停止</string>
     <string name="coming_soon">即將在 Nuphos App 推出。</string>
     <string name="no_chats">還沒有任務</string>
-    <string name="no_chats_body">從下方的輸入列開始一個任務。</string>
+    <string name="no_chats_body">你和你的 Bot 開始的任務都會顯示在這裡。點按 + 開始一個任務。</string>
     <string name="couldnt_load_chats">無法載入任務</string>
     <string name="couldnt_load_plans">無法載入計畫</string>
     <string name="couldnt_load_teams">無法載入團隊</string>

@@ -18,7 +18,7 @@
     <string name="stop">หยุด</string>
     <string name="coming_soon">เร็ว ๆ นี้ในแอป Nuphos</string>
     <string name="no_chats">ยังไม่มีงาน</string>
-    <string name="no_chats_body">เริ่มงานจากแถบด้านล่าง</string>
+    <string name="no_chats_body">งานที่คุณเริ่มและงานที่บอทของคุณเริ่มจะแสดงที่นี่ แตะ + เพื่อเริ่มงาน</string>
     <string name="couldnt_load_chats">โหลดงานไม่ได้</string>
     <string name="couldnt_load_plans">โหลดแผนไม่ได้</string>
     <string name="couldnt_load_teams">โหลดทีมไม่ได้</string>

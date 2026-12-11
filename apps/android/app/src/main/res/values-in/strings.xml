@@ -18,7 +18,7 @@
     <string name="stop">Hentikan</string>
     <string name="coming_soon">Segera hadir di aplikasi Nuphos.</string>
     <string name="no_chats">Belum ada tugas</string>
-    <string name="no_chats_body">Mulai tugas dari bilah di bawah.</string>
+    <string name="no_chats_body">Tugas yang Anda mulai, dan yang dimulai Bot Anda, muncul di sini. Ketuk + untuk memulai.</string>
     <string name="couldnt_load_chats">Tidak dapat memuat tugas</string>
     <string name="couldnt_load_plans">Tidak dapat memuat rencana</string>
     <string name="couldnt_load_teams">Tidak dapat memuat tim</string>
