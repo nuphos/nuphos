@@ -222,17 +222,15 @@ struct TeamInvitationsBanner: View {
         return String(localized: "\(invitations.count) team invitations")
     }
 
-    /// The team's own avatar for one invitation; the first few, overlapping, for several.
+    /// The team's own avatar for one invitation; a plain team glyph for several, so no initials overlap.
     @ViewBuilder private var avatars: some View {
         if invitations.count == 1, let invitation = invitations.first {
             TeamAvatar(team: invitation.asTeam, size: 32, tint: Theme.sunken, ringed: true)
         } else {
-            HStack(spacing: -10) {
-                ForEach(Array(invitations.prefix(3).enumerated()), id: \.element.id) { _, invitation in
-                    TeamAvatar(team: invitation.asTeam, size: 28, tint: Theme.sunken, ringed: true)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.raised, lineWidth: 2))
-                }
-            }
+            LucideIcon("users", size: 18).foregroundStyle(Theme.muted)
+                .frame(width: 32, height: 32)
+                .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
         }
     }
 }
