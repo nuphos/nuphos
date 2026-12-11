@@ -64,6 +64,12 @@ routing events. Enable the corresponding events on the installed GitHub App:
   when the repository has a linked PR the router asks GitHub which open PRs have
   that commit as their head; pending statuses are ignored.
 
+A PR whose commits carry a `Nuphos-Session: <sessionId>` trailer (the GitHub skill's
+setup script prints it with `--for-commit`) is linked to that session when it is
+opened, so its CI wakes the session without a manual bind. The sender must be the
+Nuphos App or someone with write access, and the session's owner must be allowed to
+use the installation. A PR without the trailer stays unlinked until bound.
+
 The router matches the installation ID, stable repository ID and PR number.
 Events without an associated PR do not wake sessions. Write access is read from
 GitHub's collaborator permission API, because `author_association` reports

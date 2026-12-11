@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { config } from '@/config'
 
+import { trailerSession } from './github-pull-autobind'
 import { githubPullState, githubResourceEvents, githubStatusCommit } from './resource-webhook'
 import { githubHealthTargets } from './resource-webhook-health'
+
+import { config } from '@/config'
 
 const base = { installation: { id: 12 }, repository: { id: 34, full_name: 'acme/app' } }
 
@@ -324,4 +326,19 @@ test('pushes, finished CI and reviews refresh a linked PR tag, our own included'
   } finally {
     config.byos.github.appSlug = previous
   }
+})
+
+describe('PR session trailer', () => {
+  const id = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b'
+
+  test('names the session from any commit of the PR', () => {
+    expect(trailerSession(['fix', `fix\n\nNuphos-Session: ${id}\nSigned-off-by: A <a@b.c>`])).toBe(
+      id,
+    )
+  })
+  test('ignores a trailer that is not on its own line or not a session id', () => {
+    expect(
+      trailerSession([`see Nuphos-Session: ${id} here`, 'Nuphos-Session: ../x']),
+    ).toBeUndefined()
+  })
 })

@@ -15,7 +15,7 @@ Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit] [-
                   conversation owner's own GitHub account when this conversation
                   selected it (no team installation needed)
 
-  --for-commit    Require and print the current Nuphos participant co-author trailer.
+  --for-commit    Require and print the current Nuphos participant co-author trailer and the session trailer.
   --team          Use the team's App identity even when the turn's member connected
                   a Personal Credential (their own GitHub account is the default).
 
@@ -186,4 +186,6 @@ if not isinstance(email, str) or not re.fullmatch(r"[^\s<>@\x00-\x1f\x7f]+@[^\s<
     sys.exit("Missing or invalid Nuphos participant email; stop before committing")
 print(f"Co-authored-by: {name.strip()} <{email}>")
 '
+  # Names this session on the PR, so its CI wakes it without a manual bind.
+  if [ -n "${NUPHOS_SESSION_ID:-}" ]; then echo "Nuphos-Session: $NUPHOS_SESSION_ID"; fi
 fi
