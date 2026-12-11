@@ -127,7 +127,7 @@ test('native IPC shortcuts use the current order and unsubscribe on unmount', as
   }
 })
 
-test('Bots unread counts stay neutral while Tasks and Inbox counts call for attention', async () => {
+test('Bots, Tasks and Inbox counts all call for attention', async () => {
   const { Window } = await import('happy-dom')
   const dom = new Window()
 
@@ -138,11 +138,11 @@ test('Bots unread counts stay neutral while Tasks and Inbox counts call for atte
   const tasks = dom.document.getElementById('sidebar-tasks-tab')!
   const inbox = dom.document.getElementById('sidebar-inbox-tab')!
 
-  assert.equal(bots.querySelector('.bg-action-primary')?.textContent, '2')
-  assert.equal(bots.querySelector('.bg-status-attention'), null)
+  assert.equal(bots.querySelector('.bg-status-attention')?.textContent, '2')
   assert.equal(tasks.querySelector('.bg-status-attention')?.textContent, '3')
   assert.equal(inbox.querySelector('.bg-status-attention')?.textContent, '5')
   assert.equal(tasks.querySelector('.bg-action-primary'), null)
   assert.equal(inbox.querySelector('.bg-action-primary'), null)
+  assert.equal(bots.querySelector('.bg-action-primary'), null)
   await dom.happyDOM.close()
 })

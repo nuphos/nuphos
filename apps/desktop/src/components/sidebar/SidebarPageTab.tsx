@@ -122,7 +122,6 @@ export function SidebarPageTab({
           <CountBadge
             count={count}
             size="sm"
-            tone={page === 0 ? 'unread' : 'attention'}
             className="absolute -right-1 -top-1"
           />
         )}
