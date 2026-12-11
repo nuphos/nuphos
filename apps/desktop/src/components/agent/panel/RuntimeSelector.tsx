@@ -104,6 +104,7 @@ export function RuntimeSelector({
   onClear,
   asRow,
   asField,
+  side,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
   menuOpen?: boolean
@@ -118,6 +119,8 @@ export function RuntimeSelector({
   asRow?: boolean
   /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
   asField?: boolean
+  /** Which side of the chip the list opens on; a dialog's chip opens it below. */
+  side?: 'top' | 'bottom'
 }) {
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
@@ -230,7 +233,7 @@ export function RuntimeSelector({
           </MenuTrigger>
         )}
         <MenuContent
-          side={asRow ? 'bottom' : 'top'}
+          side={side ?? (asRow ? 'bottom' : 'top')}
           align={asField ? 'start' : 'end'}
           className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
         >

@@ -259,6 +259,7 @@ export function BotDetailsPanel({
               }
               onEdited={onEdited}
               onEditTrigger={onEditTrigger}
+              runtime={runtime}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
             <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />

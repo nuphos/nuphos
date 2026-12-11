@@ -5622,6 +5622,7 @@
   "When {name} cannot run a turn": "เมื่อ {name} ทำงานรอบนี้ไม่ได้",
   "Where Frida works": "ที่ที่ Frida ทำงาน",
   "Where should Nuphos report?": "จะให้ Nuphos รายงานไปที่ใด",
+  "Where this Bot works. Moving it takes effect right away, without Save.": "ที่ที่ Bot นี้ทำงาน การย้ายมีผลทันที โดยไม่ต้องบันทึก",
   "Where this runtime landed": "ตำแหน่งที่ Pod นี้ทำงานอยู่",
   "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน",
   "Which runtimes did the work, by share of work time.": "รันไทม์ใดทำงาน ตามสัดส่วนเวลาทำงาน",

@@ -14,6 +14,7 @@ import { IconButton } from '../ui/icon-button'
 import { toast } from '../ui/toast'
 
 import type { AgentFace } from '../../api/agent-types'
+import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 
 /** The Bot itself, first in its chat's details: who it is, and its Task and Desktop. */
 export function BotDetailsCard({
@@ -27,6 +28,7 @@ export function BotDetailsCard({
   canOpenDesktop,
   onEdited,
   onEditTrigger,
+  runtime,
   onClose,
 }: {
   teamId: string
@@ -40,6 +42,8 @@ export function BotDetailsCard({
   onEdited: () => void
   /** Starts this message to the Bot in the chat's composer. */
   onEditTrigger?: (message: string) => void
+  /** The owner's control of the Bot's runtime, changed in Edit Bot. */
+  runtime?: RuntimeControl
   /** Hides the details; the chat's heading opens them again. */
   onClose?: () => void
 }) {
@@ -105,6 +109,7 @@ export function BotDetailsCard({
           teamId={teamId}
           title={title}
           onEditTrigger={onEditTrigger}
+          runtime={runtime}
           onClose={() => {
             setEditing(false)
             onEdited()

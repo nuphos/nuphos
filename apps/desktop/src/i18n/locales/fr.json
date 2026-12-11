@@ -5622,6 +5622,7 @@
   "When {name} cannot run a turn": "Quand {name} ne peut pas exécuter un tour",
   "Where Frida works": "Où Frida travaille",
   "Where should Nuphos report?": "Où Nuphos doit-il rendre compte ?",
+  "Where this Bot works. Moving it takes effect right away, without Save.": "Où ce Bot travaille. Le déplacement prend effet immédiatement, sans Enregistrer.",
   "Where this runtime landed": "Où cet environnement d’exécution s’est installé",
   "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas, puis changez votre mot de passe.",
   "Which runtimes did the work, by share of work time.": "Les environnements d’exécution qui ont effectué le travail, par part du temps de travail.",
