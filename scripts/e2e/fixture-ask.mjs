@@ -16,14 +16,24 @@ import { toolsServer } from './fixture-mcp.mjs'
     if (kind === 'E2E_ASK_PERSONAL') return askPersonal({ call, log, refused }, sessionId, text)
     const secret = kind === 'E2E_ASK_SECRET'
     const credential = secret || kind === 'E2E_ASK_CREDENTIAL'
+    // E2E_CITE:<groupId> asks about a header whose body cites that transfer group.
+    const cited = /E2E_CITE:([a-f0-9]{24})/.exec(text)?.[1]
+    const asked = cited
+      ? {
+          question: 'Ship the new header?',
+          body: `The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/${cited})`,
+        }
+      : {
+          question: secret
+            ? 'Which API key should the fixture use?'
+            : 'Which marker should the fixture use?',
+          // A link the app can open without leaving this computer.
+          body: `Background is at ${new URL(toolsServer(sessionId).url).origin}/health/ready`,
+        }
     const message = await call(sessionId, 'request_user_decision', {
       label: 'Ask which marker to use',
       category: credential ? 'credential' : 'preference',
-      question: secret
-        ? 'Which API key should the fixture use?'
-        : 'Which marker should the fixture use?',
-      // A link the app can open without leaving this computer.
-      body: `Background is at ${new URL(toolsServer(sessionId).url).origin}/health/ready`,
+      ...asked,
       ...(secret
         ? { secretName: 'E2E_API_KEY' }
         : { options: ['E2E_DELIVERY:answered', 'E2E_DELIVERY:other'] }),
