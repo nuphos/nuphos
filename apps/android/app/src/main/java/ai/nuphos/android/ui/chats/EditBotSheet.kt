@@ -10,10 +10,11 @@ import ai.nuphos.android.ui.theme.avatarBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -66,7 +67,7 @@ import kotlinx.coroutines.launch
  * Mirrors iOS `EditBotSheet.swift`: lets a Bot's owner edit its name, character,
  * background tint, and standing instructions. Save sends only what changed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun EditBotSheet(
     title: String,
@@ -224,10 +225,10 @@ internal fun EditBotSheet(
                 }
 
                 EditBotField(stringResource(R.string.chat_bot_edit_background)) {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         AvatarBackgroundOrder.forEach { option ->
                             val isSelected = option == tint

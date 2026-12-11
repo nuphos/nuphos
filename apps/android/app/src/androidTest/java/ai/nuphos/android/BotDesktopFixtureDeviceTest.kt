@@ -736,12 +736,13 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithText("Claude Code · Fixture Box").assertIsDisplayed()
         // As on iOS, the read-only rows carry no note of their own and Access rows are locked.
         compose.onNodeWithText("Only the owner can change model settings.").assertDoesNotExist()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_needs_input)).assertIsDisplayed()
-        compose.onNodeWithTag("bot-details-access-credentials").assertHasNoClickAction()
-        compose.onNodeWithTag("bot-details-access-computers").assertHasNoClickAction()
-        compose.onNodeWithTag("bot-details-mode").assertHasNoClickAction()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_needs_input)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("bot-details-access-credentials").performScrollTo().assertHasNoClickAction()
+        compose.onNodeWithTag("bot-details-access-computers").performScrollTo().assertHasNoClickAction()
+        compose.onNodeWithTag("bot-details-mode").performScrollTo().assertHasNoClickAction()
         compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_triggers)).assertDoesNotExist()
         assertEquals(0, triggerRequests.get())
+        compose.onNodeWithTag("bot-details-title").performScrollTo()
         captureComposer("bot-details-android-member")
     }
 
@@ -795,14 +796,14 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-task-entry").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithTag("bot-desktop-entry").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithTag("bot-details-usage").assertTextContains("62% left", substring = true)
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_needs_input)).assertIsDisplayed()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_no_questions)).assertIsDisplayed()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_bot_access)).assertIsDisplayed()
-        compose.onNodeWithTag("bot-details-access-credentials").assertHasClickAction()
-        compose.onNodeWithTag("bot-details-access-computers").assertHasClickAction()
-        compose.onNodeWithTag("bot-details-mode").assertHasClickAction()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.auto_mode)).assertIsDisplayed()
         captureComposer("bot-details-android-owner-aligned")
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_needs_input)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_no_questions)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_bot_access)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("bot-details-access-credentials").performScrollTo().assertHasClickAction()
+        compose.onNodeWithTag("bot-details-access-computers").performScrollTo().assertHasClickAction()
+        compose.onNodeWithTag("bot-details-mode").performScrollTo().assertHasClickAction()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.auto_mode)).performScrollTo().assertIsDisplayed()
     }
 
     /** Tapping Desktop inside Bot details closes the sheet and opens the desktop viewer. */
@@ -861,6 +862,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("edit-bot-name").assertIsDisplayed()
         captureComposer("edit-bot-android-initial")
         compose.onNodeWithTag("edit-bot-name").performTextReplacement("Release notes v2")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.onNodeWithTag("edit-bot-bg:sky").performScrollTo().performClick()
         compose.onNodeWithTag("edit-bot-instructions").performScrollTo().performTextReplacement("Be brief.")
         compose.waitUntil(5_000) {
