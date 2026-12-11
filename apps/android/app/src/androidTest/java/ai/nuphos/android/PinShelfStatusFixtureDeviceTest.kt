@@ -35,4 +35,25 @@ class PinShelfStatusFixtureDeviceTest {
         compose.onNodeWithTag("pinned-bot:waiting").assertContentDescriptionEquals("Scribe, Needs your input")
         compose.onNodeWithTag("pinned-bot:unread").assertContentDescriptionEquals("Vermeer, Unread posts")
     }
+
+    /** A question waits in the Inbox: a read, waiting Bot says nothing over its face, but one that posted since still does. */
+    @Test fun aWaitingBotBubblesOnlyAnUnreadReply() {
+        val question = listOf(InputRequest("question"))
+        val asked = AgentConversation("asked", title = "Scribe", avatar = "02-leonardo", agentRuntime = "codex",
+            inputRequests = question, unread = JsonValue.Bool(false),
+            lastMessage = JsonValue.parse("""{"text":"Which region?","mine":false}"""))
+        val posted = AgentConversation("posted", title = "Vermeer", avatar = "01-vermeer-girl", agentRuntime = "codex",
+            inputRequests = question, unread = JsonValue.Bool(true),
+            lastMessage = JsonValue.parse("""{"text":"Also, the deploy finished.","mine":false}"""))
+        val rows = listOf(asked, posted)
+        compose.setContent {
+            NuphosTheme { PinShelf(rows, status = { pinStatus(it, rows) }, enabled = true, onOpen = {}, onUnpin = {}, typing = { false }) }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pin-bubble:posted").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("pin-bubble:asked").assertDoesNotExist()
+        compose.onNodeWithText("Which region?", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Also, the deploy finished.", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("pinned-bot:asked").assertContentDescriptionEquals("Scribe, Needs your input")
+        compose.onNodeWithTag("pinned-bot:posted").assertContentDescriptionEquals("Vermeer, Needs your input")
+    }
 }
