@@ -84,6 +84,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let askedAt: String?
         /// Markdown the agent wrote to decide from: context, findings, links, risks.
         var body: String? = nil
+        /// Transfer groups the agent attached to decide from, shown as file cards under the body.
+        var files: [String]? = nil
         /// The plan an approval decides: answered with its Approve or Reject, never in words.
         var planId: String? = nil
         /// An integration question's providers (any access answers it), or the exact credentials it names.

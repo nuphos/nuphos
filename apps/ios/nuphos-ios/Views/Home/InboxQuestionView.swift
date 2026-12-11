@@ -60,6 +60,10 @@ struct InboxQuestionView: View {
                         .padding(.top, 18)
                         .accessibilityIdentifier("inbox.body")
                 }
+                if let files = question.request.files, !files.isEmpty {
+                    TransferCard(groupIds: files, fromUser: false, resolve: inbox.transferGroup)
+                        .padding(.top, 18)
+                }
                 if let desktop = question.request.desktop {
                     ComputerPreview(teamId: inbox.teamId, sessionId: question.sessionId, desktop: desktop) {
                         answer(DecisionAnswer(choices: [question.request.options?.first ?? "I'm done"]))
