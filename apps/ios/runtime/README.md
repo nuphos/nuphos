@@ -12,6 +12,8 @@ everything a desktop runtime would start as a child process runs in-process here
   `git push` over HTTPS to github.com uses the GitHub account the person selected for the
   conversation: lg2 asks the runtime (`src/git_credential.rs`), which fetches the token from
   Nuphos and keeps it in memory. No token goes into git config, the remote URL or the shell.
+  The conversation is picked by the command's `CODEX_THREAD_ID`, which the shell can set, so
+  this is not a boundary between conversations on one device.
   The command table lists only commands that ship: ios_system's network commands (`ssh`,
   `scp`, `nc`, `ping`, …), `bc`/`dc` and `open` are left out, so the shell reports
   them as not found. `scripts/check-commands.sh` fails the packaging step when the table names a command

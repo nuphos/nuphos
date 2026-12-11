@@ -11,7 +11,12 @@
 //!   that thread registered its mount with [`bind`].
 //! - Tokens live in memory until `expiresAt` minus a margin, and are dropped by [`clear`]
 //!   (`stop`, `cleanup`) or when the thread's mount changes.
-//! - Nothing here logs the token, the `Authorization` header or the response body.
+//! - Nothing here logs the token, the `Authorization` header or the response body. Cached
+//!   tokens are overwritten when dropped.
+//! - Limit: `CODEX_THREAD_ID` is an ordinary environment variable, so a command can name another
+//!   conversation's thread on the same device and push with that conversation's selected account.
+//!   It still never sees the token. Selection is per conversation for agents that keep the
+//!   variable they were given, not a boundary between conversations on one device.
 
 use std::collections::HashMap;
 use std::ffi::CStr;
@@ -54,6 +59,15 @@ pub(crate) struct Credential {
     pub token: String,
     /// None: valid until the runtime stops.
     pub expires: Option<Instant>,
+}
+
+impl Drop for Credential {
+    fn drop(&mut self) {
+        // SAFETY: only zero bytes are written, which keeps the string valid UTF-8.
+        for b in unsafe { self.token.as_bytes_mut() } {
+            unsafe { std::ptr::write_volatile(b, 0) };
+        }
+    }
 }
 
 impl std::fmt::Debug for Credential {
@@ -129,10 +143,12 @@ fn source_for(thread: Option<&str>) -> Option<Source> {
     })
 }
 
-/// The host of an `https://` URL, lowercased.
+/// The host of an `https://` URL on port 443, lowercased.
 pub(crate) fn https_host(url: &str) -> Option<String> {
     let url = url::Url::parse(url).ok()?;
-    (url.scheme() == "https").then(|| url.host_str().map(str::to_ascii_lowercase)).flatten()
+    (url.scheme() == "https" && url.port_or_known_default() == Some(443))
+        .then(|| url.host_str().map(str::to_ascii_lowercase))
+        .flatten()
 }
 
 /// Why no credential came back; the text is what lg2 prints.
@@ -164,7 +180,11 @@ pub(crate) fn parse(status: u16, body: &str, now: Instant, wall: u64) -> Result<
         None => None,
         Some(at) => {
             let at = unix_seconds(at).ok_or_else(|| unavailable("unexpected response"))?;
-            Some(now + Duration::from_secs(at.saturating_sub(wall)))
+            let left = Duration::from_secs(at.saturating_sub(wall));
+            if left <= MARGIN {
+                return Err(unavailable("the token expires too soon"));
+            }
+            Some(now + left)
         }
     };
     Ok(Credential { login: login.to_string(), token: token.to_string(), expires })
@@ -270,6 +290,14 @@ pub unsafe extern "C" fn nuphos_git_credential(
                 *user = c_string(&c.login);
                 *pass = c_string(&c.token);
                 if (*user).is_null() || (*pass).is_null() {
+                    for out in [user, pass] {
+                        let p = *out;
+                        if !p.is_null() {
+                            std::ptr::write_bytes(p, 0, libc::strlen(p));
+                            libc::free(p.cast());
+                        }
+                        *out = std::ptr::null_mut();
+                    }
                     *message = c_string("lg2: could not get a GitHub credential from Nuphos (unexpected response). Retry later.");
                     return 1;
                 }
@@ -319,6 +347,7 @@ mod tests {
         assert_eq!(https_host("https://github.com/o/r.git").as_deref(), Some("github.com"));
         assert_eq!(https_host("https://x@GitHub.com:443/o/r").as_deref(), Some("github.com"));
         assert_eq!(https_host("http://github.com/o/r"), None);
+        assert_eq!(https_host("https://github.com:8443/o/r"), None);
         assert_eq!(credential("https://gitlab.com/o/r.git", None), Err(Failure(OTHER_HOST.into())));
         assert_eq!(credential("https://github.com.evil.test/o/r.git", None), Err(Failure(OTHER_HOST.into())));
     }
@@ -350,6 +379,9 @@ mod tests {
         assert_eq!(parse(502, "<html>", now, wall), generic("502"));
         assert_eq!(parse(200, r#"{"login":"octo"}"#, now, wall), generic("unexpected response"));
         assert_eq!(parse(200, r#"{"token":"t","login":"o","expiresAt":"soon"}"#, now, wall), generic("unexpected response"));
+        for at in ["2026-12-11T09:00:00.000Z", "2026-12-11T10:04:00.000Z"] {
+            assert_eq!(parse(200, &format!(r#"{{"token":"t","login":"o","expiresAt":"{at}"}}"#), now, wall), generic("the token expires too soon"), "{at}");
+        }
     }
 
     #[test]
@@ -358,7 +390,9 @@ mod tests {
         let c = |left: u64| Credential { login: "o".into(), token: "t".into(), expires: Some(now + Duration::from_secs(left)) };
         assert!(fresh(&c(3600), now));
         assert!(!fresh(&c(60), now));
-        assert!(fresh(&Credential { expires: None, ..c(0) }, now));
+        let mut forever = c(0);
+        forever.expires = None;
+        assert!(fresh(&forever, now));
     }
 
     #[test]

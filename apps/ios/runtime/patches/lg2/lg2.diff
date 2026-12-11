@@ -12,11 +12,10 @@ prompt that reads /dev/null, and an invalid TLS certificate is refused without a
  #include <limits.h>
  
  #include <git2_features.h>
-@@ -438,7 +439,50 @@
- 	free(suggestions);
+@@ -439,7 +440,55 @@
  
  	return result;
-+}
+ }
 +
 +#if TARGET_OS_IPHONE
 +/*
@@ -28,16 +27,19 @@ prompt that reads /dev/null, and an invalid TLS certificate is refused without a
 +typedef int (*nuphos_git_credential_fn)(const char *url, const char *thread,
 +		char **user, char **pass, char **message);
 +
-+/* Set once a credential was supplied: a second request in the same command means it was rejected. */
-+static __thread int nuphos_credential_supplied;
-+
++/*
++ * The URL a credential was last supplied for. Another request for the same URL in the same
++ * command means it was rejected; a different github.com URL (another submodule) gets its own.
++ */
++static __thread char *nuphos_supplied_url;
+ 
 +static int nuphos_https_credential(git_credential **out, const char *url)
 +{
 +	nuphos_git_credential_fn fn;
 +	char *user = NULL, *pass = NULL, *message = NULL;
 +	int error;
 +
-+	if (nuphos_credential_supplied) {
++	if (nuphos_supplied_url != NULL && strcmp(nuphos_supplied_url, url) == 0) {
 +		fprintf(stderr, "lg2: GitHub rejected the selected account's credential, or it lacks access to this repository.\n");
 +		return GIT_EUSER;
 +	}
@@ -52,18 +54,21 @@ prompt that reads /dev/null, and an invalid TLS certificate is refused without a
 +		return GIT_EUSER;
 +	}
 +	error = git_credential_userpass_plaintext_new(out, user, pass);
-+	if (error == 0)
-+		nuphos_credential_supplied = 1;
++	if (error == 0) {
++		free(nuphos_supplied_url);
++		nuphos_supplied_url = strdup(url);
++	}
 +	memset(pass, 0, strlen(pass));
 +	free(pass);
 +	free(user);
 +	return error;
- }
++}
 +#endif
- 
++
  int cred_acquire_cb(git_credential **out,
  		const char *url,
-@@ -453,6 +497,11 @@
+ 		const char *username_from_url,
+@@ -453,6 +502,11 @@
  	git_config_entry *entry = NULL;
  
  	UNUSED(url);
@@ -75,7 +80,7 @@ prompt that reads /dev/null, and an invalid TLS certificate is refused without a
  	/* Get username, password, identityFile from config */
  	if (repo != NULL)
  		error = git_repository_config(&cfg, repo);
-@@ -932,6 +981,13 @@
+@@ -932,6 +986,13 @@
  	}
  #endif
  
