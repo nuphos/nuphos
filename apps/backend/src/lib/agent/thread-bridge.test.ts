@@ -142,7 +142,7 @@ useRuntimeCatalog({
       provider: 'codex',
       label: 'Other',
       status: 'active',
-      kind: 'external',
+      kind: 'development',
       createdAt: '',
     },
     ...(userId

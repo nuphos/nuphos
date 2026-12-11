@@ -40,11 +40,7 @@ export async function nuphosListRuntimes(
       agent: runtime.provider,
       kind: runtime.kind,
       // Only an active, reachable agent takes a new conversation; a computer must be online.
-      available:
-        runtime.status === 'active' &&
-        !runtime.deletion &&
-        runtime.local?.online !== false &&
-        runtime.local?.signedIn !== false,
+      available: runtime.local?.online !== false && runtime.local?.signedIn !== false,
       ...(runtime.local ? { computer: runtime.local.deviceLabel } : {}),
     })),
   })

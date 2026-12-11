@@ -46,7 +46,7 @@ useRuntimeCatalog({
       provider: 'claude-code',
       label: id,
       status: 'active',
-      kind: 'external',
+      kind: 'development',
       createdAt: '',
     } as never
   },

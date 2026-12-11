@@ -75,8 +75,6 @@ export async function requireLoginInstance(
       'runtime_login_unavailable',
       'Sign in on the host that manages this agent',
     )
-  if (instance.status !== 'active')
-    throw new AppError(409, 'runtime_disabled', 'Enable this agent before signing in')
 }
 
 /** Tells a computer's host its agent signed in; an older host refuses this for its own agent. */

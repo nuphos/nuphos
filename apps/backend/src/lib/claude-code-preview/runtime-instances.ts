@@ -5,10 +5,9 @@ export type RuntimeInstance = {
   id: string
   provider: OpenAbProvider
   label: string
-  status: 'active' | 'disabled'
-  kind: 'external' | 'development' | 'local'
+  status: 'active'
+  kind: 'development' | 'local'
   /** Set for `local`: one of the requesting user's own computers. */
   local?: LocalRuntimeSummary
-  deletion?: { state: 'deleting'; error?: string }
   createdAt: string
 }

@@ -99,7 +99,7 @@ useRuntimeCatalog({
     provider: 'codex',
     label: 'Codex',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
   }),
   developmentRuntimeEndpoint: () => ({ runtimeId: 'new', url: 'wss://new', authKey: 'k' }),
 })

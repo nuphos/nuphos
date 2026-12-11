@@ -11,7 +11,7 @@ const cloud: RuntimeInstance = {
   provider: 'claude-code',
   label: 'Claude Code',
   status: 'active',
-  kind: 'external',
+  kind: 'development',
   createdAt: '2026-11-01T00:00:00.000Z',
 }
 const computer = (local: Partial<NonNullable<RuntimeInstance['local']>> = {}): RuntimeInstance => ({
@@ -68,17 +68,6 @@ describe('a Bot that cannot reply is offline, with why', () => {
 
   test('its runtime, or the computer it ran on, is gone', () => {
     expect(presence({})).toEqual({ state: 'offline', reason: 'runtime_deleted' })
-  })
-
-  test('its runtime is disabled or being deleted', () => {
-    expect(presence({ instance: { ...cloud, status: 'disabled' } })).toEqual({
-      state: 'offline',
-      reason: 'runtime_disabled',
-    })
-    expect(presence({ instance: { ...cloud, deletion: { state: 'deleting' } } })).toEqual({
-      state: 'offline',
-      reason: 'runtime_disabled',
-    })
   })
 
   test('its computer is offline, even mid-turn', () => {

@@ -263,15 +263,12 @@ test('a Codex window is anchored to when that computer asked, not to this reques
   expect(quota.fetchedAt).toBe(readAt)
 })
 
-test('a computer that reported no usage says why, and disabled agents are never probed', async () => {
+test('a computer that reported no usage says why', async () => {
   expect((await fetchRuntimeQuota(onOwnComputer(undefined, false), {})).reason).toBe(
     'Sign in to Claude Code from the Runtimes page',
   )
   expect((await fetchRuntimeQuota(onOwnComputer(), {})).reason).toBe(
     'That computer has not reported usage yet',
-  )
-  expect((await fetchRuntimeQuota({ ...codex, status: 'disabled' }, {})).reason).toBe(
-    'Agent is disabled',
   )
 })
 

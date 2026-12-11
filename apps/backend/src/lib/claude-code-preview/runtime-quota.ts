@@ -83,8 +83,6 @@ export function fetchRuntimeQuota(
       ),
     )
   if (instance.kind === 'local') return Promise.resolve(localQuota(instance, deps))
-  if (instance.status === 'disabled')
-    return Promise.resolve(unavailable(instance, new Date().toISOString(), 'Agent is disabled'))
 
   return Promise.resolve(
     unavailable(instance, new Date().toISOString(), 'Usage is read from a computer'),

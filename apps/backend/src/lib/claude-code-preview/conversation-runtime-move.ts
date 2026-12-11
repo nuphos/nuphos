@@ -41,8 +41,6 @@ export async function moveConversationRuntime(
   const sourceUrl = conversation.claudeCodePreview?.runtimeUrl
   const target = await requireRuntimeInstance(teamId, targetId, userId)
 
-  if (target.status !== 'active')
-    throw new AppError(409, 'runtime_unavailable', 'Choose an agent that is enabled.')
   // Only the conversation history moves: it reaches a freshly created inner
   // session as the plain-text preamble previewHistoryPreamble builds from the
   // stored transcript, so Claude Code ↔ Codex is just another move. Files stay
@@ -93,14 +91,7 @@ export async function moveConversationRuntime(
         'conversation_busy',
         'The current response has not stopped yet. Try the move again.',
       )
-    const latestTarget = await requireRuntimeInstance(teamId, target.id, userId)
-
-    if (latestTarget.status !== 'active')
-      throw new AppError(
-        409,
-        'runtime_unavailable',
-        'The destination was disabled during the move. Choose another agent and retry.',
-      )
+    await requireRuntimeInstance(teamId, target.id, userId)
     const latest = await agentConversations().findOne({
       sessionId: conversation.sessionId,
       teamId,
