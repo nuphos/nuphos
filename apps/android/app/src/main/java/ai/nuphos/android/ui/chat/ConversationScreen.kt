@@ -943,7 +943,7 @@ internal fun UserMessageContent(sender: MessageAttribution?, text: String, selec
 
 @Composable
 private fun UserAttachments(row: ChatRow.User, session: ChatSession) {
-    MessageImages(row.images, row.messageId, alignEnd = true)
+    MessageImages(row.images, row.messageId, alignEnd = true, names = row.imageNames)
     row.uploads.forEach { attachment ->
         key(attachment.groupId, session) {
             TransferCard(attachment, { session.transferGroup(attachment.groupId) }, session.canReadAttachments, { session.canReadAttachments })

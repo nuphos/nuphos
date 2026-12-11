@@ -74,6 +74,11 @@
     <string name="chat_image_next">次へ</string>
     <string name="chat_image_zoom_in">拡大</string>
     <string name="chat_image_zoom_percent">ズーム %1$d%%</string>
+    <string name="chat_image_zoom_out">縮小</string>
+    <string name="chat_image_zoom_level">ズーム倍率</string>
+    <string name="chat_image_zoom_fit">全体表示</string>
+    <string name="chat_image_file_options">ファイルのオプション</string>
+    <string name="chat_image_copy_name">ファイル名をコピー</string>
     <string name="chat_video_position">動画 %1$d / %2$d</string>
     <string name="chat_video_ready">再生できます</string>
     <string name="chat_video_loading">動画を読み込み中</string>

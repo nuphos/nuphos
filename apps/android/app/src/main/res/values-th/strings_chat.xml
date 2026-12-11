@@ -74,6 +74,11 @@
     <string name="chat_image_next">ถัดไป</string>
     <string name="chat_image_zoom_in">ซูมเข้า</string>
     <string name="chat_image_zoom_percent">ซูม %1$d%%</string>
+    <string name="chat_image_zoom_out">ซูมออก</string>
+    <string name="chat_image_zoom_level">ระดับการซูม</string>
+    <string name="chat_image_zoom_fit">ซูมให้พอดี</string>
+    <string name="chat_image_file_options">ตัวเลือกไฟล์</string>
+    <string name="chat_image_copy_name">คัดลอกชื่อไฟล์</string>
     <string name="chat_video_position">วิดีโอที่ %1$d จาก %2$d</string>
     <string name="chat_video_ready">พร้อมเล่น</string>
     <string name="chat_video_loading">กำลังโหลดวิดีโอ</string>

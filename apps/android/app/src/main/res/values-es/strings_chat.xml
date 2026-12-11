@@ -74,6 +74,11 @@
     <string name="chat_image_next">Siguiente</string>
     <string name="chat_image_zoom_in">Acercar</string>
     <string name="chat_image_zoom_percent">Zoom al %1$d %%</string>
+    <string name="chat_image_zoom_out">Alejar</string>
+    <string name="chat_image_zoom_level">Nivel de zoom</string>
+    <string name="chat_image_zoom_fit">Ajustar a la vista</string>
+    <string name="chat_image_file_options">Opciones del archivo</string>
+    <string name="chat_image_copy_name">Copiar nombre del archivo</string>
     <string name="chat_video_position">Video %1$d de %2$d</string>
     <string name="chat_video_ready">Listo para reproducir</string>
     <string name="chat_video_loading">Cargando video</string>
