@@ -46,7 +46,7 @@ describe('getMe', () => {
 
     expect(err).toBeInstanceOf(TelegramError)
     expect((err as TelegramError).failure).toBe('invalid_token')
-    expect(String((err as Error).message)).not.toContain(TOKEN)
+    expect((err as Error).message).not.toContain(TOKEN)
   })
 
   test('a network failure is unavailable without the URL in the error', async () => {
