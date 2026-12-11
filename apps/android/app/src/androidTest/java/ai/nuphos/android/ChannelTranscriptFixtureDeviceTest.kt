@@ -244,8 +244,8 @@ class ChannelTranscriptFixtureDeviceTest {
     }
 
     /**
-     * A Bot's 1:1 chat as iOS draws it (ChannelView.swift:446-452, 505, 713-731): no name above the Bot's own
-     * posts, 16 below every row, and a quoted post as a filled block of at most 240 inside the bubble.
+     * A Bot's 1:1 chat (iOS ChannelView.swift:446-452, 505, 713-731): no name above the Bot's own posts, 2 between
+     * the bubbles of one sender's run and 16 where the sender changes, and a quoted post as a block of at most 240.
      */
     @Test fun aBotsChatNamesNobodyAndSpacesRowsAsIos() {
         val session = ChannelSession("team", "chat-bot", "Release ops", Transport()).apply { botId = "agent-ops" }
@@ -262,25 +262,28 @@ class ChannelTranscriptFixtureDeviceTest {
         val density = compose.density
         val bubbles = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
         assertEquals(3, bubbles.size)
-        bubbles.zipWithNext().forEach { (above, below) ->
-            assertEquals("16 between rows in a Bot's chat", 16f, with(density) { (below.top - above.bottom).toDp().value }, 1f)
-        }
+        val gaps = bubbles.zipWithNext().map { (above, below) -> with(density) { (below.top - above.bottom).toDp().value } }
+        assertEquals("2 where the Bot's bubbles meet", 2f, gaps[0], 1f)
+        assertEquals("16 where the sender changes in a Bot's chat", 16f, gaps[1], 1f)
         val quote = compose.onNodeWithTag("channel-reply-quote", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("quote=$quote bubble=${bubbles[2]}", quote.top >= bubbles[2].top && quote.bottom <= bubbles[2].bottom)
         assertTrue("quote at most 240 wide", with(density) { quote.width.toDp().value } <= 240.5f)
     }
 
-    /** A group chat keeps 12 below every row, a run's later posts included, as iOS. */
-    @Test fun aGroupChatSpacesRowsTwelveApart() {
+    /** A group chat on a phone keeps 16 where the sender changes, and 2 where one sender's bubbles meet. */
+    @Test fun aGroupChatSpacesSendersSixteenApartAndARunTwoApart() {
         val session = ChannelSession("team", "chat-group", "release-planning", Transport())
         val posts = listOf(
             message("g1", "diana", "Diana Prince", "2026-11-03T12:10:00Z", "Back from lunch."),
             message("g2", "diana", "Diana Prince", "2026-11-03T12:11:00Z", "Any update on the build?"),
+            message("g3", "me", "Bruce Wayne", "2026-11-03T12:12:00Z", "Still processing."),
         )
         show { ChannelTranscript(session, ChannelPost.items(posts, emptyList(), emptyList()), viewerId = "me", onLink = {}) }
         compose.waitForIdle()
         compose.onAllNodesWithTag("channel-sender", useUnmergedTree = true).assertCountEquals(1)
         val bubbles = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
-        assertEquals(12f, with(compose.density) { (bubbles[1].top - bubbles[0].bottom).toDp().value }, 1f)
+        assertEquals(3, bubbles.size)
+        assertEquals("2 where Diana's bubbles meet", 2f, with(compose.density) { (bubbles[1].top - bubbles[0].bottom).toDp().value }, 1f)
+        assertEquals("16 where the sender changes", 16f, with(compose.density) { (bubbles[2].top - bubbles[1].bottom).toDp().value }, 1f)
     }
 }

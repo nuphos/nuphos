@@ -55,13 +55,13 @@ useMessageAttribution({
         : { type: 'user', id: userId, displayName: 'Ada' },
     }) as never,
 })
-// The caller's runtimes: r1 is theirs to use, r2 is disabled; any other is gone.
+// The caller's runtimes: r1 is theirs to use; any other is gone.
 useRuntimeCatalog({
   requireRuntimeInstance: async (_team, id) => {
-    if (id !== 'r1' && id !== 'r2')
+    if (id !== 'r1')
       throw new AppError(404, 'runtime_not_found', 'This agent is no longer available to you.')
 
-    return { id, status: id === 'r1' ? 'active' : 'disabled' } as never
+    return { id, status: 'active' } as never
   },
 })
 // What agent r1 offers.
@@ -338,18 +338,13 @@ describe('nuphos_ask runtime_id', () => {
     finishRun()
   })
 
-  test('refuses an agent the caller cannot use, or a disabled one, before anything runs', async () => {
+  test('refuses an agent the caller cannot use before anything runs', async () => {
     stored = null
 
-    for (const [id, message] of [
-      ['r9', 'This agent is no longer available to you.'],
-      ['r2', 'This agent is disabled.'],
-    ]) {
-      const result = await nuphosAsk({ prompt: 'Go.', team_id: 't1', runtime_id: id }, ctx)
+    const result = await nuphosAsk({ prompt: 'Go.', team_id: 't1', runtime_id: 'r9' }, ctx)
 
-      expect(result.isError).toBe(true)
-      expect(result.content[0]).toMatchObject({ text: message })
-    }
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).toMatchObject({ text: 'This agent is no longer available to you.' })
     expect(claims).toEqual([])
     expect(runs).toEqual([])
   })

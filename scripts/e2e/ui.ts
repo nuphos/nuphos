@@ -78,12 +78,19 @@ export function botDetailsToggle(page: Page) {
   return page.getByRole('button', { name: 'Bot details', exact: true })
 }
 
-/** Opens or closes the Bot chat's details, whichever they are now. */
+/** Opens or closes the Bot chat's details. They can change between the look and the press: a
+ *  floating panel closes once the pointer leaves it, a post naming the Bot opens it (#6675). */
 export async function setBotDetails(page: Page, open: boolean) {
   const toggle = botDetailsToggle(page)
 
-  if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
-  await page.locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`).waitFor()
+  await until(`Bot details to be ${open ? 'open' : 'closed'}`, async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
+    await page
+      .locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`)
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
 }
 
 /** Opens the composer's model chip. The menu opens a frame after the press, and a press while

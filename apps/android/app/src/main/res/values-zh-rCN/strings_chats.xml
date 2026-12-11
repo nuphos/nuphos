@@ -40,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">请使用不超过 120 个字符。</string>
     <string name="chats_new_bot_full_access">新 Bot 一开始就拥有完全访问权限，因此可以不先询问就直接行动。</string>
     <string name="chats_back">后退</string>
+    <string name="chats_bot_inbox_entry">收件箱，%1$d 项待处理</string>
     <string name="chats_desktop">桌面</string>
     <string name="chats_empty_chat_body">这里的每个人都会看到每条消息，并自己决定要不要回复，就像普通的群聊。</string>
     <string name="chats_scroll_to_latest">滚动到最新消息</string>
@@ -108,4 +109,5 @@
     <string name="chat_integration_owner_hint">任务所有者可以为此任务选择凭据。</string>
     <string name="chat_integration_connect_hint_admin">账号还没连接？请先在连接器中添加，再回到这里选择。</string>
     <string name="chat_integration_connect_hint_member">账号还没连接？请让团队管理员在连接器中添加，再回到这里选择。</string>
+    <string name="chats_working_open">打开任务</string>
 </resources>

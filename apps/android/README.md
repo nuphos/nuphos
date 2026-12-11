@@ -502,7 +502,29 @@ field implementation. Never install the fixture over the Play package.
 
 ### Image sharing and saving
 
-The full-screen message image pager offers Share image and Save image. Both use
+The full-screen message image pager grows out of the tapped thumbnail over a
+4dp blur of the conversation and a black scrim (32% dark, 12% light), and
+shrinks back into it on close when the image is not zoomed and the thumbnail is
+still on screen; otherwise it fades. Channel files have no thumbnail to grow
+from and fade. Every control sits in one dark bar, at most 600dp wide, under the
+image, which it never covers at fit: previous and next (greyed with one image),
+the file name and place in the set (its menu has Share image, Save image and
+Copy file name), − and + with the zoom level and its menu, Save image, and
+Close. The bar is hidden and takes no touches while the image grows or shrinks.
+The zoom level at fit reads the fit's own percentage. A bar narrower than 560dp
+moves − and + into the zoom level's menu and Share image into the file menu, and
+closes up its groups so the name has the room; below 440dp the place in the set
+moves under the name in the file menu, and a long name loses its middle, keeping
+its start and extension; below 300dp previous, next and the zoom leave the bar,
+and swipes and pinches still do both.
+
+The zoom reads as a percentage of the image's own pixels. Fit shows the whole
+image, never above 100%; − and + step by half again, up to 800%; a tap on the
+image toggles between fit and its own pixels (at least twice fit), a tap beside
+it closes the pager, and pinch or Ctrl + wheel zooms around the fingers or the
+pointer. With a keyboard, Ctrl + = and Ctrl + − step the zoom, Ctrl + 0 fits,
+arrows pan a zoomed image or else go to the previous or next image, and Enter or
+Space toggle the zoom. Back and Esc close the pager. Share and save use
 original bytes, never the sampled display bitmap. Inline data images are decoded
 locally; transfer images refresh their scoped group and use the existing
 credential-free storage downloader. Unsupported remote inline URLs remain

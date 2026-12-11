@@ -70,6 +70,7 @@ import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import kotlinx.coroutines.Job
 import androidx.compose.foundation.text.KeyboardOptions
@@ -111,6 +112,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -189,6 +192,8 @@ fun ChatComposer(
     draft: ai.nuphos.android.session.ComposerDrafts.Lease? = null,
     mentions: SessionMentionSource? = null,
     devices: DeviceMentionSource? = null,
+    /** The agent's own commands, offered when `/` starts a word, as Desktop's `/` menu. */
+    slashCommands: List<AgentCommand> = emptyList(),
     draftingEnabled: Boolean = true,
     rejectedSubmission: ComposerSubmission? = null,
     promptSuggestion: () -> String? = { null },
@@ -255,6 +260,8 @@ fun ChatComposer(
         TextFieldState(initial, TextRange(initial.length))
     }
     val text = fieldState.text.toString()
+    // Where the `/` menu was closed with Back; it stays closed until that `/` goes or the text is replaced.
+    var slashDismissedAt by remember(draft) { mutableIntStateOf(-1) }
     fun updateText(value: String) {
         if (!effectiveDraftingEnabled || savingSend) return
         try { draft?.key?.let { incomingShares.writeText(it, value) } }
@@ -263,6 +270,7 @@ fun ChatComposer(
             replace(0, length, value)
             this.selection = TextRange(value.length)
         }
+        slashDismissedAt = -1
         if (draft != null) draft.write(value) else localText = value
     }
     val externalText = if (effectiveDraftingEnabled) draft?.let { incomingShares.text(it.key) ?: it.text } ?: localText else ""
@@ -273,6 +281,7 @@ fun ChatComposer(
                 replace(0, length, externalText)
                 this.selection = TextRange(externalText.length)
             }
+            slashDismissedAt = -1
         }
     }
     val fieldValue = TextFieldValue(text, fieldState.selection)
@@ -309,6 +318,10 @@ fun ChatComposer(
         }
     }
     val deviceRows = listedDevices.orEmpty()
+    // The `/` menu: the agent's commands matching what follows a `/` at the caret.
+    val slashQuery = if (effectiveDraftingEnabled && focused && slashCommands.isNotEmpty()) SlashCommands.query(fieldValue) else null
+    val activeSlash = slashQuery?.takeUnless { text.lastIndexOf('/') == slashDismissedAt || activeMention != null }
+    val slashRows = activeSlash?.let { SlashCommands.matches(slashCommands, it) }.orEmpty()
     val attachments = remember(draft, effectiveDraftingEnabled) {
         mutableStateListOf<ComposerAttachment>().apply { if (effectiveDraftingEnabled) draft?.key?.let { addAll(incomingShares.attachments(it)) } }
     }
@@ -549,6 +562,7 @@ fun ChatComposer(
                         if (receivingJob.isActive && effectiveDraftingEnabled && store.selectedTeam?.id == lease.key.teamId &&
                             attachments.map { it.id } == before.map { it.id } && lease.write(merged)) {
                             fieldState.edit { replace(0, length, merged); this.selection = TextRange(merged.length) }
+                            slashDismissedAt = -1
                             attachments.clear()
                             attachments.addAll(staged)
                             incomingShares.releaseLater(before.filter { old -> staged.none { it === old } })
@@ -599,6 +613,8 @@ fun ChatComposer(
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     if (draft != null) draft.submitted(true, submittedText) else localText = ""
                     mentionLinks.clear()
+                    // The sent message took the `/`, even when the draft sync already emptied the field.
+                    slashDismissedAt = -1
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
                     attachments.removeAll { file -> submittedFiles.any { it.id == file.id } }
                 } else request?.refused()
@@ -626,6 +642,9 @@ fun ChatComposer(
 
     BackHandler(enabled = activeMention != null) {
         dismissedAt = text.lastIndexOf('@')
+    }
+    BackHandler(enabled = slashRows.isNotEmpty()) {
+        slashDismissedAt = text.lastIndexOf('/')
     }
 
     val colors = MaterialTheme.colorScheme
@@ -720,6 +739,16 @@ fun ChatComposer(
                     }
                 }
             }
+            if (slashRows.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-slash")) {
+                    slashRows.forEach { command ->
+                        SlashRow(command) {
+                            // Recheck the current draft; never write a command over a replaced query.
+                            if (SlashCommands.query(fieldValue) == activeSlash && effectiveDraftingEnabled) updateText(SlashCommands.insert(text, command))
+                        }
+                    }
+                }
+            }
             if (devicePickFailed) Text(stringResource(R.string.composer_computer_pick_failed), style = IosText.footnote,
                 color = colors.error, modifier = Modifier.padding(horizontal = 16.dp))
             if (picking) Text(stringResource(R.string.composer_reading_files), modifier = Modifier.padding(horizontal = 12.dp))
@@ -790,6 +819,7 @@ fun ChatComposer(
                         else {
                             val value = asCharSequence().toString()
                             if (SessionMention.query(value) == null) dismissedAt = -1
+                            if (SlashCommands.query(value) == null) slashDismissedAt = -1
                             try {
                                 draft?.key?.let { incomingShares.writeText(it, value) }
                                 if (draft != null) draft.write(value) else localText = value
@@ -824,6 +854,13 @@ fun ChatComposer(
                             contentDescription = fieldLabel
                         },
                     textStyle = fieldStyle,
+                    // A command the agent knows, opening the message, reads as one token, as the menu wrote it.
+                    outputTransformation = OutputTransformation {
+                        SlashCommands.leading(asCharSequence().toString(), slashCommands)?.let { range ->
+                            addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = colors.primary, background = colors.primary.copy(alpha = 0.12f)),
+                                range.first, range.last + 1)
+                        }
+                    },
                     cursorBrush = SolidColor(colors.primary),
                     // Keep the scroll orientation stable when focus or payload changes.
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (expanded) 8 else 1),
@@ -989,6 +1026,25 @@ private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = tr
         Text(title, Modifier.weight(1f, fill = false), style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         detail?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1) }
+    }
+}
+
+/** A `/` menu row, 48dp at least: the command in monospace with its hint, and what it does on one line under it. */
+@Composable
+private fun SlashRow(command: AgentCommand, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp).testTag("composer-slash-row"),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("/" + command.name, Modifier.weight(1f, fill = false), style = IosText.subheadline, fontFamily = FontFamily.Monospace,
+                color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            command.hint?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (command.description.isNotBlank()) Text(command.description, style = IosText.footnote, color = colors.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

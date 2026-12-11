@@ -1,6 +1,10 @@
 package ai.nuphos.android.ui.chats
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -16,6 +20,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,8 +48,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -51,9 +60,11 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -74,15 +85,18 @@ import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.TextStyle
+import ai.nuphos.android.ui.theme.NuphosMotion
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.model.ChatRow
 import ai.nuphos.android.session.RuntimeObservation
 import ai.nuphos.android.ui.chat.ActivityText
 import ai.nuphos.android.model.ChannelPostJump
@@ -90,6 +104,7 @@ import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
 import ai.nuphos.android.model.ChannelPost
 import ai.nuphos.android.model.ChannelReply
+import ai.nuphos.android.model.MessageReaction
 import ai.nuphos.android.model.ChatTime
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.model.ToolCard
@@ -106,6 +121,7 @@ import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.components.containsMarkdownTable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import ai.nuphos.android.R
@@ -210,6 +226,11 @@ fun ChannelScreen(
     val pausedBox = ChannelWake.pausedBox(botPresence, ownsBot && store.selectedTeam?.id == session.teamId, bot?.runtimeId,
         store.creationRuntimes, store.agentDevices)
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
+    // The Bot's inbox, over its chat: its count sits beside the name, never under it (#6496).
+    var inboxOpen by remember(session.channelId) { mutableStateOf(false) }
+    val pending = if (botFace == null) BotInboxCount.None else BotInboxCount.of(session.questions.size, tasks.map(store::taskState))
+    val inboxScope = rememberCoroutineScope()
+    var pill by remember { mutableStateOf(Rect.Zero) }
     // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
     var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
     // One of your Bots tapped among a group chat's members: its details open over the chat once the members
@@ -309,6 +330,8 @@ fun ChannelScreen(
     ai.nuphos.android.desktop.ConversationDesktopLayout(desktopBot ?: bot, store, desktopBot != null, onClose = { desktopBot = null }) {
     val canvas = LocalChatCanvas.current
     Scaffold(
+        // The inbox panel floats over the chat in the same window, so the chat leaves the accessibility tree while it is open.
+        modifier = if (inboxOpen) Modifier.clearAndSetSemantics {} else Modifier,
         containerColor = canvas,
         topBar = {
             CenterAlignedTopAppBar(
@@ -317,7 +340,8 @@ fun ChannelScreen(
                     val group = botFace == null
                     // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
                     ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
-                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry") {
+                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry",
+                        pending = pending, onPlaced = { pill = it }, onInbox = { inboxOpen = true }) {
                         if (group) showMembers = true else detailsOpen = true
                     }
                 },
@@ -362,7 +386,8 @@ fun ChannelScreen(
                     val consent = AiAccess.revision
                     ChannelTranscript(session, items, viewerId, onLink, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
-                    }, viewer = auth.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) })
+                    }, viewer = auth.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) },
+                        workOf = { id -> openBotTask?.takeIf { id == botFace?.id } })
                 }
             }
             // A word as the chat opens, as when a new group chat couldn't bring everyone in; gone after 5 s.
@@ -414,28 +439,67 @@ fun ChannelScreen(
         }
         }
     }
+    if (inboxOpen && botFace != null) {
+        val consent = AiAccess.revision
+        BotInboxPanel(session, tasks, pill, inboxScope, allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed },
+            onLink = onLink, onOpenTask = ::openTask) { inboxOpen = false }
+    }
     }
 }
 
 /** iOS `caption2`: 11. */
 private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
 
-/** The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name. */
+/**
+ * The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name.
+ * A Bot with something pending gets a second tap zone on the same capsule: the count, which opens its inbox ([onInbox]).
+ */
 @Composable
 private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, groupPhoto: String?, title: String, state: String?,
-                             enabled: Boolean, tag: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.height(44.dp).testTag(tag), shape = CircleShape,
+                             enabled: Boolean, tag: String, pending: BotInboxCount = BotInboxCount.None, onPlaced: (Rect) -> Unit = {},
+                             onInbox: () -> Unit = {}, onClick: () -> Unit) {
+    // The inbox panel grows out of these bounds.
+    Surface(modifier = Modifier.height(44.dp).onGloballyPositioned { onPlaced(it.boundsInRoot()) }, shape = CircleShape,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
-        Row(Modifier.padding(start = 6.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChatIcon(faces, title, 32.dp, groupPhoto)
-            Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary)
-                state?.let { text ->
-                    Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val end by animateDpAsState(if (pending.total > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
+            // The name gives way to the count, which is measured first: a long name or a large font can't push it off.
+            Row(Modifier.weight(1f, fill = false).fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag)
+                .padding(start = 6.dp, end = end),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChatIcon(faces, title, 32.dp, groupPhoto)
+                Column {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary)
+                    state?.let { text ->
+                        Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
+                    }
                 }
             }
+            // The count grows out of the capsule and fades; the last count stays on it while it leaves.
+            AnimatedContent(pending.takeIf { it.total > 0 }, contentKey = { it != null }, label = "bot-inbox-entry", transitionSpec = {
+                fadeIn(NuphosMotion.settle(NuphosMotion.CONTENT)) togetherWith fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)) using
+                    SizeTransform { _, _ -> NuphosMotion.settle(NuphosMotion.CONTENT) }
+            }) { count -> if (count != null) BotInboxEntry(count, onInbox) }
         }
+    }
+}
+
+/** The count on a Bot's capsule, in the attention colour while a question waits, and a chevron: its inbox opens below. */
+@Composable
+private fun BotInboxEntry(count: BotInboxCount, onClick: () -> Unit) {
+    val label = stringResource(R.string.chats_bot_inbox_entry, count.total)
+    val ink = MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).testTag("bot-inbox-entry").semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(1.dp, 20.dp).background(ink.copy(alpha = 0.08f)))
+        Box(Modifier.padding(start = 10.dp, end = 4.dp).defaultMinSize(18.dp, 18.dp)
+            .background(if (count.questions > 0) LocalAttention.current else ink.copy(alpha = 0.1f), CircleShape).padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center) {
+            Text(count.label, style = Caption2, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {},
+                color = if (count.questions > 0) MaterialTheme.colorScheme.surface else ink)
+        }
+        Icon(painterResource(R.drawable.home_toolbar_chevron_down), null, Modifier.padding(end = 12.dp).size(12.dp), tint = LocalMuted.current)
     }
 }
 
@@ -770,7 +834,8 @@ private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: Stri
 /** Newest at the bottom; the list opens there and keeps the reader's place while reading older posts. */
 @Composable
 internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>, viewerId: String?, onLink: (String) -> Unit, allowed: () -> Boolean = { true },
-                                downloads: TransferDownloads = remember { TransferDownloads() }, viewer: ai.nuphos.android.model.Reactor? = null) {
+                                downloads: TransferDownloads = remember { TransferDownloads() }, viewer: ai.nuphos.android.model.Reactor? = null,
+                                workOf: (String) -> (() -> Unit)? = { null }) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(session.open, allowed)
@@ -821,19 +886,24 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
     Box(Modifier.fillMaxSize()) {
-        // Every row has the same space below it, 16 in a Bot's chat and 12 elsewhere, and the rows keep
-        // to a 720 reading width, as iOS (ChannelView.swift:446-452).
-        val gap = if (session.botId == null) 12.dp else 16.dp
+        // 16 where the sender changes and 6 between the pieces of one sender's run, 20 and 8 on a wide screen;
+        // bubbles that meet sit 2 apart (rowGap). The rows keep to a 720 reading width.
+        val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_SCREEN
+        val gap = if (wide) 20.dp else 16.dp
+        val inRun = if (wide) 8.dp else 6.dp
+        val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
+            sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
+            wakeLine = { session.showsWakeLine(it.id) })
         LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap) } }
+            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
                 // New rows fade in and rise a little as the rows on screen slide up to make room.
                 // The list keeps a reader's place by key, so someone reading older posts sees nothing move.
                 // Snapped, not switched off: the list keeps tracking positions, so nothing slides when this ends.
                 val motion = if (returning) Modifier.animateItem(fadeInSpec = snap(), placementSpec = snap(), fadeOutSpec = snap()) else Modifier.animateItem()
-                // "Answered in Inbox" tucks under the answer it follows, inside that row's space.
-                val below = if (reversed.getOrNull(index - 1) is ChannelItem.AnsweredInInbox) gap - 8.dp else gap
+                val newer = reversed.getOrNull(index - 1)
+                val below = rowGap(item, newer, gap, inRun, around)
                 Box(motion.arrival(item.key in arrivals && !returning).widthIn(max = READABLE_WIDTH).fillMaxWidth().padding(bottom = below)) {
                     when (item) {
                         // A Bot's 1:1 chat names nobody: the header already says who answers.
@@ -841,7 +911,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             WakeRow(session, item.post.id, scope)
                             PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
-                                flashed = flashed == item.post.id, onQuote = jump, viewer = viewer)
+                                flashed = flashed == item.post.id, onQuote = jump, viewer = viewer,
+                                meets = Meets(bubblesMeet(reversed.getOrNull(index + 1), item, around), bubblesMeet(item, newer, around)))
                         }
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
@@ -873,12 +944,52 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     }
 }
 
+/** The space between two of one sender's bubbles that meet. */
+internal val MEETING_GAP = 2.dp
+
+/** From this width the transcript spaces its rows for a wide screen. */
+private val WIDE_SCREEN = 600.dp
+
+/** What shows around a post besides what it holds: the reactions on screen, files it is still sending, and the wake line above it. */
+internal class AroundPost(val reactions: (ChannelPost) -> List<MessageReaction> = { it.reactions },
+                          val sendingFiles: (ChannelPost) -> Boolean = { false },
+                          val wakeLine: (ChannelPost) -> Boolean = { false })
+
+/**
+ * The space under a transcript row, given the newer row below it, the space where the sender changes and the
+ * space between the pieces of one run.
+ */
+internal fun rowGap(row: ChannelItem, newer: ChannelItem?, gap: Dp, inRun: Dp, around: AroundPost = AroundPost()): Dp = when {
+    // "Answered in Inbox" tucks under the answer it follows, inside that row's space.
+    newer is ChannelItem.AnsweredInInbox -> gap - 8.dp
+    bubblesMeet(row, newer, around) -> MEETING_GAP
+    sameRun(row, newer) -> inRun
+    else -> gap
+}
+
+private fun sameRun(row: ChannelItem?, newer: ChannelItem?) =
+    row is ChannelItem.Post && newer is ChannelItem.Post && !newer.first && newer.post.senderId == row.post.senderId
+
+/** One post's bubble sits right on the next one's in the run: no files, reactions, upload bar or wake line between them. */
+internal fun bubblesMeet(row: ChannelItem?, newer: ChannelItem?, around: AroundPost = AroundPost()): Boolean {
+    if (!sameRun(row, newer)) return false
+    val above = (row as ChannelItem.Post).post
+    val below = (newer as ChannelItem.Post).post
+    return above.bubbled && below.bubbled && above.downloads.isEmpty() && around.reactions(above).isEmpty() &&
+        below.uploads.isEmpty() && !around.sendingFiles(above) && !around.sendingFiles(below) && !around.wakeLine(below)
+}
+
+private val ChannelPost.bubbled get() = text.isNotEmpty() || replyTo != null
+
+/** Whether a post's bubble meets the one above it and the one below it in its run. */
+internal data class Meets(val above: Boolean = false, val below: Boolean = false)
+
 /** Yours on the right; everyone else's on the left under their avatar and name, once per run. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, mine: Boolean, onLink: (String) -> Unit, allowed: () -> Boolean,
                     downloads: TransferDownloads, flashed: Boolean = false, onQuote: (ChannelReply) -> Unit = {},
-                    viewer: ai.nuphos.android.model.Reactor? = null) {
+                    viewer: ai.nuphos.android.model.Reactor? = null, meets: Meets = Meets()) {
     // Long-press opens the post's menu: Reply where the viewer can post, Select Text and Copy, as on iOS.
     var menu by remember { mutableStateOf(false) }
     // Select Text makes the words selectable, so a long-press there picks a passage instead of opening the menu.
@@ -945,10 +1056,10 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
             // its renderer can't answer the intrinsic measurement that sizing to the words needs.
             // iOS (ChannelView.swift:763-778): yours in ink at 14%, others' sunken, ink at 30% while a quote's jump
-            // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble.
+            // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble, and 4 where bubbles meet.
             if (post.text.isNotEmpty() || post.replyTo != null) Surface(
                 modifier = (if (remember(post.text) { containsMarkdownTable(post.text) }) Modifier else Modifier.width(IntrinsicSize.Max)).testTag("channel-bubble"),
-                shape = bubbleShape(first, mine),
+                shape = bubbleShape(first, mine, meets),
                 color = bubbleColor(flashed, mine)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // The post this one answers, at the top of its bubble; tapping it goes there.
@@ -985,8 +1096,13 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
 /** The widest a transcript row reads, as iOS `readableWidth()`. */
 internal val READABLE_WIDTH = 720.dp
 
-internal fun bubbleShape(first: Boolean, mine: Boolean) = RoundedCornerShape(
-    topStart = if (!mine && first) 6.dp else 18.dp, topEnd = if (mine && first) 6.dp else 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+/** 18 corners; on the sender's side, 6 at the top of a run's first bubble and 4 wherever it meets another. */
+internal fun bubbleShape(first: Boolean, mine: Boolean, meets: Meets = Meets()): RoundedCornerShape {
+    val top = when { meets.above -> 4.dp; first -> 6.dp; else -> 18.dp }
+    val bottom = if (meets.below) 4.dp else 18.dp
+    return if (mine) RoundedCornerShape(topStart = 18.dp, topEnd = top, bottomEnd = bottom, bottomStart = 18.dp)
+    else RoundedCornerShape(topStart = top, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = bottom)
+}
 
 @Composable
 internal fun bubbleColor(flashed: Boolean, mine: Boolean) = when {
@@ -1080,15 +1196,26 @@ private fun Modifier.arrival(new: Boolean): Modifier {
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
-internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp) {
-    var leaving by remember { mutableStateOf(agents) }
-    SideEffect { if (agents.isNotEmpty()) leaving = agents }
+internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp, workOf: (String) -> (() -> Unit)? = { null }) {
+    var last by remember { mutableStateOf(agents) }
+    SideEffect { if (agents.isNotEmpty()) last = agents }
+    // It waits WORK_LINE_SETTLE_MS before it comes and before it goes, so a turn that flickers neither flashes nor blinks.
+    // The row sees only that settled line: through a shorter gap it keeps the last agents and stays open.
+    val working = agents.isNotEmpty()
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(working) { if (shown != working) { delay(WORK_LINE_SETTLE_MS); shown = working } }
+    val rise = with(LocalDensity.current) { WORK_LINE_RISE.roundToPx() }
+    val fade = tween<Float>(WORK_LINE_MOTION_MS)
+    val move = tween<androidx.compose.ui.unit.IntOffset>(WORK_LINE_MOTION_MS)
+    val grow = tween<androidx.compose.ui.unit.IntSize>(WORK_LINE_MOTION_MS)
     Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
         AnimatedVisibility(
-            visible = agents.isNotEmpty(),
-            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top) + scaleOut(targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { leaving }, open = agents.isNotEmpty()) } }
+            visible = shown,
+            enter = fadeIn(fade) + slideInVertically(move) { rise } + expandVertically(grow, expandFrom = Alignment.Top) +
+                scaleIn(fade, initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
+            exit = fadeOut(fade) + slideOutVertically(move) { rise } + shrinkVertically(grow, shrinkTowards = Alignment.Top) +
+                scaleOut(fade, targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
+        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { last }, open = shown, workOf) } }
     }
 }
 
@@ -1098,7 +1225,7 @@ internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.uni
  * Several at once are named instead: one step cannot speak for all of them.
  */
 @Composable
-private fun TypingRow(agents: List<ChannelAgent>, open: Boolean) {
+private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String) -> (() -> Unit)?) {
     val store = LocalAgentStore.current
     val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
     val crew = agents.joinToString(" ") { it.sessionId }
@@ -1108,6 +1235,9 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean) {
     // A line that closed forgets its words, as on Desktop. The row stays composed while it leaves, so a
     // turn that starts before it has gone would otherwise begin with the last turn's words.
     var closed by remember { mutableStateOf(false) }
+    // Each turn counts; a new one shows its first words at once, not after the last turn's hold.
+    var turn by remember { mutableIntStateOf(0) }
+    val thisTurn = if (open && closed) turn + 1 else turn
     val previous = if (held.first == crew && !(open && closed)) held.second else ""
     val words = when {
         names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
@@ -1118,19 +1248,64 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean) {
     SideEffect {
         if (held != crew to words) held = crew to words
         if (closed == open) closed = !open
+        if (turn != thisTurn) turn = thisTurn
     }
     // Named for who is at work rather than for the step, which changes every few seconds.
     val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
     val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
+    val alone = agents.singleOrNull()
+    val elapsed = workElapsed(alone?.let { store.runStartedAt(it.sessionId) }, live = open)
+    // One agent's own work, which this viewer may open, makes the line a capsule that opens it.
+    val onOpen = alone?.let { workOf(it.sessionId) }?.takeIf { open }
+    val shape = CircleShape
+    val opens = if (onOpen == null) Modifier else Modifier.clip(shape)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+        .clickable(onClickLabel = stringResource(R.string.chats_working_open), role = Role.Button, onClick = onOpen)
+        .heightIn(min = 40.dp).padding(start = 6.dp, end = 10.dp)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label }) {
+        modifier = Modifier.testTag("channel-work-line").then(opens).semantics(mergeDescendants = true) { contentDescription = label }) {
         // 28 as iOS (ChannelView.swift:848-849).
         ChatIcon(faces, names.firstOrNull().orEmpty(), 28.dp)
         // Until the agent says what it is at, the line says it is thinking.
-        ActivityText(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, live = true,
-            modifier = Modifier.weight(1f), maxLines = 1)
+        ActivityText(heldAtLeast(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, WORK_STEP_HOLD_MS, thisTurn),
+            live = true, modifier = Modifier.weight(1f), maxLines = 1, period = WORK_SHIMMER_MS)
+        if (elapsed != null) Text(elapsed, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("channel-work-elapsed"))
+        if (onOpen != null) Icon(painterResource(R.drawable.chats_lucide_chevron_right), null, Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** The latest [value], each shown at least [millis]: steps that come quicker are skipped. A new [turn] starts over. */
+@Composable
+private fun heldAtLeast(value: String, millis: Long, turn: Int): String {
+    var shown by remember(turn) { mutableStateOf(value) }
+    val latest by rememberUpdatedState(value)
+    LaunchedEffect(turn) { snapshotFlow { latest }.conflate().collect { shown = it; delay(millis) } }
+    return shown
+}
+
+/** The working line waits this long before it shows or goes, and each step it names stays at least [WORK_STEP_HOLD_MS]. */
+internal const val WORK_LINE_SETTLE_MS = 400L
+internal const val WORK_STEP_HOLD_MS = 600L
+/** It rises [WORK_LINE_RISE] as it grows from 0.8 in, and sinks back as it goes; its words shimmer every 2 s. */
+private const val WORK_LINE_MOTION_MS = 300
+private val WORK_LINE_RISE = 8.dp
+private const val WORK_SHIMMER_MS = 2_000
+
+/** How long a run has gone on, counted each second while the line shows; held once it leaves. */
+@Composable
+private fun workElapsed(since: Instant?, live: Boolean): String? {
+    if (since == null) return null
+    val seconds by produceState(workSeconds(since, Instant.now()), since, live) {
+        while (live) { value = workSeconds(since, Instant.now()); delay(1_000) }
+    }
+    return ChatRow.formatWorkDuration(seconds)
+}
+
+/** Whole seconds since a run started; a start ahead of this device's clock counts as none. */
+internal fun workSeconds(since: Instant, now: Instant): Int =
+    java.time.Duration.between(since, now).seconds.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
 /** Three dots that brighten in a wave. With system animations off, the transition holds them still. */
 @Composable
