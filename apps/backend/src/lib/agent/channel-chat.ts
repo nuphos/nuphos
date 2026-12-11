@@ -127,6 +127,8 @@ export async function postAsAgent(
   cliTokenId?: string,
   /** The Task that wrote the post in the Bot's name. */
   via?: string,
+  /** Answer in a thread under the post answered, where the channel is in Slack. */
+  inThread?: boolean,
 ): Promise<string | undefined> {
   const channel = await getConversationBySessionId(channelId)
 
@@ -138,7 +140,7 @@ export async function postAsAgent(
   const shown = quote && (channel.external || (await agentMessages().findOne(later)))
   // An external chat's people are in Slack or Telegram: the post is a message there, or nothing.
   const { id, telegramThreadId } = channel.external
-    ? await externalPost(channel, agent, text, files, quote)
+    ? await externalPost(channel, agent, text, files, quote, inThread === true)
     : { id: randomUUID() }
   const createdTriggers = await takeCreatedTriggers(channel.sessionId, agent.sessionId)
 
