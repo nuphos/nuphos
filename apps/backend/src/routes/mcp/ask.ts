@@ -12,7 +12,7 @@ import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
-import { refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
+import { resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
@@ -245,13 +245,15 @@ export async function nuphosAsk(
         ...(start.pick ? { initialSessionConfig: start.pick } : {}),
         ...(start.bot ? { parentSessionId: start.bot.sessionId } : {}),
         ...(start.webhookId ? { webhookId: start.webhookId } : {}),
+        // A Task's queue sends a refused turn again, so the turn does not record it as failed.
+        ...(existing ? { clientResendsRefusal: true } : {}),
       })
 
       return true
     } catch (error) {
       // The runtime takes no message yet, as while it loads the session: like any queued
       // turn, the messages wait at the head of the session's queue, which sends them again.
-      if (!existing || !refusedForNow(error)) throw error
+      if (!existing || !resentAfter(error, { clientResendsRefusal: true })) throw error
       const [first, ...rest] = [...claim.carried, own]
 
       await requeueTurnQueue(ownerUserId, sessionId, rest, first)

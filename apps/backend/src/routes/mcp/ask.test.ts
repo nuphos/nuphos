@@ -333,6 +333,8 @@ describe('nuphos_ask runtime_id', () => {
     stored = session()
     expect(body(await starting).status).toBe('running')
     expect(runs[0]).toMatchObject({ runtimeId: 'r1' })
+    // No queue holds a new session yet to send a refused first turn again.
+    expect(runs[0]?.clientResendsRefusal).toBeUndefined()
     finishRun()
   })
 
@@ -664,6 +666,8 @@ describe('nuphos_ask the runtime refuses for now', () => {
     )
 
     expect(sent).toMatchObject({ status: 'running', session_id: 's1' })
+    // The turn leaves the refusal unrecorded, for the queue to send again.
+    expect(runs[0]).toMatchObject({ clientResendsRefusal: true })
     await Bun.sleep(0)
     expect(requeued).toHaveLength(1)
     expect(requeued[0]?.carried).toEqual([])
