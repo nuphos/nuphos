@@ -5,7 +5,10 @@
 //                      codex-login.mjs and a manifest.json listing only Codex), without openab, which
 //                      the app ships as libopenab.so, plus the phone's patches (bundle-patches.mjs)
 //   tools/             busybox-applets.txt, licences and SOURCES.txt for the executables in executables.json,
-//                      and the licences of the Codex adapter's npm packages (licenses/npm/)
+//                      and the licences of the npm packages in the Codex adapter (licenses/npm/) and in
+//                      npm itself (licenses/npm-cli-packages/)
+//   npm/               npm from the pinned Node.js source (../scripts/container/npm.sh), which the
+//                      `npm` command (libnpm.so) runs with the bundled node
 //
 //   node bundle.mjs --out bundle.zip [--executables-out <dir>] [--phone <phone.cjs>]
 //
@@ -108,10 +111,10 @@ function apacheTerms() {
  * The licence of every npm package in the Codex adapter, under tools/licenses/npm/<name>@<version>/,
  * and a list of them with their declared licences in tools/licenses/npm/PACKAGES.txt. A package
  * that ships no licence file gets the Apache-2.0 terms when it declares Apache-2.0 (@openai/codex
- * does), and fails the build otherwise.
+ * does), and fails the build otherwise, unless `withoutText` names the package with that licence.
  */
-export function stageNpmLicenses(adapter, tools) {
-  const dest = join(tools, 'licenses', 'npm')
+export function stageNpmLicenses(adapter, tools, group = 'npm', withoutText = {}) {
+  const dest = join(tools, 'licenses', group)
   mkdirSync(dest, { recursive: true })
   const lines = []
   for (const file of walk(adapter)) {
@@ -125,17 +128,26 @@ export function stageNpmLicenses(adapter, tools) {
     const texts = readdirSync(dir).filter((name) => /^(licen[cs]e|copying|notice)/i.test(name))
     mkdirSync(join(dest, id), { recursive: true })
     for (const name of texts) cpSync(join(dir, name), join(dest, id, name), { recursive: true })
-    if (texts.length === 0) {
-      if (license !== 'Apache-2.0') throw new Error(`Phone bundle: ${id} ships no licence text`)
+    let note = texts.join(' ')
+    if (texts.length === 0 && license === 'Apache-2.0') {
       writeFileSync(join(dest, id, 'LICENSE'), apacheTerms())
+      note = 'LICENSE (Apache-2.0 terms)'
+    } else if (texts.length === 0) {
+      if (withoutText[pkg.name] !== license)
+        throw new Error(`Phone bundle: ${id} ships no licence text`)
+      note = 'none: the package ships no licence text'
     }
-    lines.push(`${id}\t${license}\t${texts.length ? texts.join(' ') : 'LICENSE (Apache-2.0 terms)'}`)
+    lines.push(`${id}\t${license}\t${note}`)
   }
   writeFileSync(join(dest, 'PACKAGES.txt'), `${[...new Set(lines)].sort().join('\n')}\n`)
 }
 
-/** Licences, the BusyBox applet list and the sources of every packaged executable. */
+/**
+ * Licences, the BusyBox applet list and the sources of every packaged executable. Returns the npm
+ * tree the build produced, if any.
+ */
 export function stageTools(tools, executablesOut) {
+  let npm
   mkdirSync(join(tools, 'licenses'), { recursive: true })
   const outs = executablesOut
     ? [executablesOut, ...readdirSync(executablesOut).map((name) => join(executablesOut, name))]
@@ -146,6 +158,7 @@ export function stageTools(tools, executablesOut) {
       cpSync(join(out, 'licenses'), join(tools, 'licenses'), { recursive: true })
     if (existsSync(join(out, 'busybox-applets.txt')))
       cpSync(join(out, 'busybox-applets.txt'), join(tools, 'busybox-applets.txt'))
+    if (existsSync(join(out, 'npm', 'bin', 'npm-cli.js'))) npm = join(out, 'npm')
   }
   cpSync(join(runtimeDir, 'NOTICE'), join(tools, 'NOTICE'))
   const manifest = JSON.parse(readFileSync(join(runtimeDir, 'executables.json'), 'utf8'))
@@ -157,6 +170,28 @@ export function stageTools(tools, executablesOut) {
     return `${e.name}\t${e.component} ${e.version ?? ''}\t${e.license}\tsha256 ${e.sha256}\t${source}`
   })
   writeFileSync(join(tools, 'SOURCES.txt'), `${lines.join('\n')}\n`)
+  return npm
+}
+
+/**
+ * Packages in npm that publish no licence file, with the licence they declare. They ship in the
+ * Node.js source tarball the same way. A new one, or a changed licence, fails the build.
+ */
+export const NPM_WITHOUT_LICENSE_TEXT = {
+  '@npmcli/agent': 'ISC',
+  'spdx-exceptions': 'CC-BY-3.0',
+  'spdx-license-ids': 'CC0-1.0',
+}
+
+/** npm, for the `npm` command, with the licences of the packages it bundles. */
+export function stageNpm(npm, stage) {
+  cpSync(npm, join(stage, 'npm'), { recursive: true })
+  stageNpmLicenses(
+    join(stage, 'npm'),
+    join(stage, 'tools'),
+    'npm-cli-packages',
+    NPM_WITHOUT_LICENSE_TEXT,
+  )
 }
 
 function writeZip(stage, out, epoch) {
@@ -202,7 +237,8 @@ export function assemble({ out, executablesOut, phone }) {
     const rt = join(stage, 'rt')
     stageRuntime(join(desktop, 'build', 'local-runtime', 'linux-arm64'), rt)
     patchRuntime(rt)
-    stageTools(join(stage, 'tools'), executablesOut)
+    const npm = stageTools(join(stage, 'tools'), executablesOut)
+    if (npm) stageNpm(npm, stage)
     stageNpmLicenses(join(rt, 'adapters', 'codex'), join(stage, 'tools'))
     const epoch = /^SOURCE_DATE_EPOCH=(\d+)$/m.exec(
       readFileSync(join(runtimeDir, 'upstream.env'), 'utf8'),
