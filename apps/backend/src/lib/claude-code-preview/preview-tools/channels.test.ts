@@ -902,7 +902,10 @@ test('a card that fails after its post says so, and not to post again', async ()
   })) as { structuredContent: { posted: boolean; decision: { error: string; next: string } } }
 
   expect(appended).toHaveLength(1)
-  expect(result.structuredContent).toMatchObject({ posted: true, decision: { error: 'store down' } })
+  expect(result.structuredContent).toMatchObject({
+    posted: true,
+    decision: { error: 'store down' },
+  })
   expect(result.structuredContent.decision.next).toContain('do not post again')
   module.mockRestore()
 })
