@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 
-import { api, isNetworkError, isSessionRejected } from '../../api'
+import { api, isNetworkError, isSessionRejected, onForbidden } from '../../api'
 import { readAccountStorage, writeAccountStorage } from '../../app/accountStorage'
 import { restoreNavigation } from '../../app/workspaceTabFactory'
 import { LAST_TEAM_STORAGE_KEY } from '../../app/workspaceTabState'
@@ -15,6 +15,8 @@ import type { WorkspaceShellStateResult } from './useWorkspaceShellState'
 import type { WorkspaceTabSyncResult } from './useWorkspaceTabSync'
 import type { WorkspaceProps } from './workspaceProps'
 import type { AtlasTeam } from '../../types'
+
+const FORBIDDEN_RELIST_MS = 30_000
 
 type Args = WorkspaceProps &
   WorkspaceShellStateResult &
@@ -143,6 +145,24 @@ export function useWorkspaceTeams(a: Args) {
       if (retryTimer.current != null) window.clearTimeout(retryTimer.current)
     }
   }, [loadTeams, loadTeamsTokenRef, backendRetryTimerRef])
+
+  // Removal by another admin reaches this account only as `forbidden` on the
+  // team's polls. Listing the teams again drops the lost team's tabs, and their
+  // polls with them. A refusal for want of a role lists the same teams, so one
+  // listing per interval is enough.
+  useEffect(() => {
+    let listedAt = -Infinity
+
+    onForbidden(() => {
+      const now = performance.now()
+
+      if (now - listedAt < FORBIDDEN_RELIST_MS) return
+      listedAt = now
+      void loadTeams()
+    })
+
+    return () => onForbidden(null)
+  }, [loadTeams])
 
   return {
     navigateHistory,
