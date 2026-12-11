@@ -44,6 +44,8 @@
         <item quantity="many">Masquer %1$d sous-tâches</item>
         <item quantity="other">Masquer %1$d sous-tâches</item>
     </plurals>
+    <string name="agent_needs_your_input">En attente de votre réponse</string>
+    <string name="agent_background_task_running">Tâche en arrière-plan en cours</string>
     <string name="agent_unread_reply">Réponse non lue</string>
     <string name="agent_archived">Archives</string>
     <string name="agent_no_project">Aucun projet</string>

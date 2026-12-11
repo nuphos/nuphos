@@ -300,6 +300,21 @@ class AgentStore(
     /** The Bots page: every chat, and each Bot without one yet. */
     val botsList: List<AgentConversation> get() = botsList(channels, bots)
 
+    /**
+     * What the Tasks list shows, matching iOS `AgentStore.listedConversations` (#6551):
+     * excludes Bots and any thread dispatched by a Bot at any ancestor depth.
+     */
+    val listedConversations: List<AgentConversation>
+        get() = ConversationNesting.listedTasks(conversations, bots)
+
+    /**
+     * Unread Tasks for the bottom-bar Tasks badge, matching iOS `AgentStore.unreadTaskCount`:
+     * excludes Bots, Bot-dispatched threads, open Inbox questions, archived rows, and the
+     * conversation currently open on screen.
+     */
+    fun unreadTaskCount(readingSessionId: String? = null): Int =
+        ConversationNesting.unreadTaskCount(conversations, bots, selectedTeam?.id, readingSessionId)
+
     /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
         get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()

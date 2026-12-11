@@ -27,7 +27,7 @@ export async function send(page: Page, text: string) {
 /** Moves the open conversation to `label`'s Claude Code runtime. */
 export async function pickAgent(page: Page, label: string, provider = 'Claude Code') {
   await page.getByRole('button', { name: /^Runtime:/ }).click()
-  await pickInRow(page, label, new RegExp(`^${label}.*${provider}`))
+  await pickInRow(page, label, new RegExp(`^${provider}`))
 }
 
 /** Hovers a computer's row, then takes the runtime by key without pressing its action chips. */

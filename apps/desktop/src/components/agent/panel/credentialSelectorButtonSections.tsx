@@ -1,15 +1,8 @@
-import { Fragment } from 'react'
-
-import { CloudLogo } from '../../CloudLogo'
-import { MenuCheckboxItem } from '../../ui/menu'
-
 import { CredentialSectionGroup } from './CredentialSectionGroup'
-import { GOOGLE_PROVIDERS } from '../../../types'
+import { TEAM_SCOPED_PROVIDERS } from '../../../types'
 
-import { OwnAccountLabel } from './OwnAccountLabel'
-import { OwnAccountReconnectItems } from './OwnAccountReconnectItems'
+import { OwnCredentialRow } from './OwnCredentialRow'
 import { PersonalIdentityItem } from './PersonalIdentityItem'
-import { setPersonalOnly } from './personalIdentity'
 
 import type { CredentialSection, CredentialSelectorControl } from './credentialSections'
 import type { useCredentialSections } from './credentialSelectorButtonHooks'
@@ -36,27 +29,16 @@ export function CredentialSelectorSectionList({
   }[]
   onChange: CredentialSelectorControl['onChange']
 }) {
-  // The member's own credential is what the agent may use as itself, binding or not.
-  const ownRow = (provider: PersonalCredentialProvider) => {
-    const own = personal ? ownCredentials.filter((c) => c.provider === provider) : []
-
-    if (own.length === 0) return null
-
-    return (
-      <Fragment key={provider}>
-        <MenuCheckboxItem
-          checked={(value.personalCredentialIds ?? []).includes(provider)}
-          onCheckedChange={(checked) => onChange(setPersonalOnly(value, provider, checked))}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <CloudLogo provider={provider} size={14} />
-            <OwnAccountLabel provider={provider} accounts={own} />
-          </span>
-        </MenuCheckboxItem>
-        <OwnAccountReconnectItems provider={provider} own={own} personal={personal ?? []} />
-      </Fragment>
-    )
-  }
+  const ownRow = (provider: PersonalCredentialProvider) => (
+    <OwnCredentialRow
+      key={provider}
+      provider={provider}
+      value={value}
+      personal={personal}
+      ownCredentials={ownCredentials}
+      onChange={onChange}
+    />
+  )
   const identityRow = (provider: 'github' | 'linear', providerSections: CredentialSection[]) => {
     if (!personal) return null
 
@@ -270,6 +252,12 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, vercelIntegrationIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.canvaSections}
+        selectedIds={value.canvaIntegrationIds}
+        newIds={unseen?.canvaIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, canvaIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}
@@ -293,7 +281,7 @@ export function CredentialSelectorSectionList({
         newIds={unseen?.mcpServerIds}
         onChangeIds={(ids) => onChange({ ...value, mcpServerIds: ids })}
       />
-      {GOOGLE_PROVIDERS.map(ownRow)}
+      {TEAM_SCOPED_PROVIDERS.map(ownRow)}
     </>
   )
 }

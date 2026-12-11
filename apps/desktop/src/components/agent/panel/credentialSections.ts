@@ -49,6 +49,7 @@ export type CredentialSection = {
     | 'figma'
     | 'supabase'
     | 'vercel'
+    | 'canva'
     | 'upstash'
     | 'cloudflare'
     | 'device'
@@ -256,8 +257,7 @@ export function buildVolcengineCredentialSections(
   ]
 }
 
-// Every device the user ever registered is listed, offline or not. Show the usable
-// ones, plus a selected one that is away so it can still be unticked.
+// Show usable devices, plus a selected one that is away so it can still be unticked.
 export function shownDevices(devices: AgentCredentialOptions['devices'], selectedIds: string[]) {
   return devices.filter(
     (device) => device.available !== false || selectedIds.includes(device.deviceId),

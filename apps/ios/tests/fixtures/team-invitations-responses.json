@@ -1,0 +1,18 @@
+{
+  "GET /teams": { "status": 200, "body": { "teams": [] } },
+  "GET /teams/discoverable": { "status": 200, "body": { "teams": [] } },
+  "POST /push/devices": { "status": 200, "body": { "ok": true } },
+  "GET /invitations": {
+    "status": 200,
+    "body": {
+      "invitations": [
+        { "id": "i1", "teamId": "t1", "team": { "id": "t1", "name": "Pied Piper" }, "role": "EDITOR", "invitedAt": "2026-12-01T09:00:00.000Z" },
+        { "id": "i2", "teamId": "t2", "team": { "id": "t2", "name": "Hooli" }, "role": "VIEWER", "invitedAt": "2026-12-02T09:00:00.000Z" },
+        { "id": "gone", "teamId": "t3", "team": { "id": "t3", "name": "Raviga" }, "role": "EDITOR", "invitedAt": "2026-12-03T09:00:00.000Z" }
+      ]
+    }
+  },
+  "POST /invitations/i1/accept": { "status": 200, "body": { "invitation": { "id": "i1" } } },
+  "POST /invitations/i2/reject": { "status": 200, "body": { "invitation": { "id": "i2" } } },
+  "POST /invitations/gone/accept": { "status": 404, "body": { "error": { "code": "invitation_not_found", "message": "Invitation not found" } } }
+}

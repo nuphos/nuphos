@@ -25,6 +25,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   figma: ['figma'],
   supabase: ['supabase'],
   vercel: ['vercel'],
+  canva: ['canva'],
   notion: ['notion'],
   plaud: ['plaud'],
   posthog: ['posthog'],
@@ -39,6 +40,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   vanta: ['vanta'],
   zeabur: ['zeabur'],
   'google-workspace': ['gmail', 'google-drive', 'google-calendar'],
+  'microsoft-365': ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams'],
 }
 
 /** The provider skills a conversation with these selected credentials does not list. */

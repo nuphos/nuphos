@@ -84,6 +84,24 @@ test('a runtime out of disk space names the fix and keeps the raw cause in detai
   expect(JSON.stringify(frame.details)).toContain('ENOSPC')
 })
 
+test('a message over the runtime frame limit says how to send it instead of retrying it', () => {
+  const raw = 'Frame too large: 1281329 exceeds the 1048576-byte limit for `session/prompt`'
+  const frame = agentStreamErrorFrame(new OpenAbRpcError(raw, -32000), undefined)
+
+  expect(frame.errorCode).toBe('message_too_large')
+  expect(frame.details).toMatchObject({ acp_error_code: -32000 })
+  expect(frame.errorText).toContain('Shorten it, or attach the text as a file')
+  expect(frame.errorText).not.toContain('session/prompt')
+  expect(JSON.stringify(frame.details)).toContain('1281329')
+})
+
+test('a resume frame over the limit is not blamed on the message', () => {
+  const raw = 'Frame too large: 1281329 exceeds the 1048576-byte limit for `session/resume`'
+  const frame = agentStreamErrorFrame(new OpenAbRpcError(raw, -32000), undefined)
+
+  expect(frame.errorCode).toBeUndefined()
+})
+
 test('an internal error with no cause says what to try instead of the JSON-RPC wrapper', () => {
   for (const message of [
     'JSON-RPC error -32603: Internal error',

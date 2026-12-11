@@ -23,6 +23,8 @@
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Nuphos asks for Face ID or your passcode before it opens a Vault item.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nuphos records your voice only while you dictate a message, then sends it to OpenAI to transcribe.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

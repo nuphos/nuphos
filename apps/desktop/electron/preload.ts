@@ -23,6 +23,7 @@ import { mcpServersApi } from './preload-parts/api-mcp-servers'
 import { supabaseApi } from './preload-parts/api-supabase'
 import { whatsappApi } from './preload-parts/api-whatsapp'
 import { vercelApi } from './preload-parts/api-vercel'
+import { canvaApi } from './preload-parts/api-canva'
 import { plaudApi } from './preload-parts/api-plaud'
 import { posthogApi } from './preload-parts/api-posthog'
 import { sessionAccessApi } from './preload-parts/api-session-access'
@@ -57,6 +58,7 @@ const api = {
   ...supabaseApi,
   ...whatsappApi,
   ...vercelApi,
+  ...canvaApi,
   ...vpsApi,
   ...bindingAccessApi,
   ...sessionAccessApi,

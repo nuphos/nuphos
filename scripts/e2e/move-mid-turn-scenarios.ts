@@ -18,7 +18,9 @@ export const moveMidTurnScenarios: Scenario[] = [
       )
       await pickAgent(page, 'E2E second agent')
       await page
-        .getByText('moved this task from E2E fixture agent to E2E second agent')
+        .getByText(
+          'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+        )
         .filter({ visible: true })
         .waitFor()
       await page.getByText('Turn stopped').filter({ visible: true }).waitFor()

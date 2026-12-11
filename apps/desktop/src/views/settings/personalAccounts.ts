@@ -1,4 +1,4 @@
-import { isGoogle } from '../../types/personal-credentials.ts'
+import { isGoogle, isTeamScoped } from '../../types/personal-credentials.ts'
 
 import type { PersonalCredential, PersonalCredentialProvider } from '../../types'
 
@@ -12,6 +12,29 @@ export function credentialsFor(
   teamId: string | undefined,
 ): PersonalCredential[] {
   return (credentials ?? []).filter(
-    (c) => c.provider === provider && (!isGoogle(provider) || c.teamId === teamId),
+    (c) => c.provider === provider && (!isTeamScoped(provider) || c.teamId === teamId),
   )
+}
+
+// Personal connectors that also appear in the team integration catalog.
+export const PERSONAL_CATEGORY: Record<string, string> = {
+  gmail: 'messaging',
+  outlook: 'messaging',
+  'microsoft-teams': 'messaging',
+  'google-drive': 'document',
+  onedrive: 'document',
+  'google-calendar': 'project-management',
+  'outlook-calendar': 'project-management',
+}
+
+/**
+ * Which confirmation text a disconnect shows: GitHub and Linear name the account, Google
+ * explains its shared grant, and every other provider gets the neutral sentence.
+ */
+export function disconnectCopy(
+  provider: PersonalCredentialProvider,
+): 'account' | 'google' | 'neutral' {
+  if (provider === 'github' || provider === 'linear') return 'account'
+
+  return isGoogle(provider) ? 'google' : 'neutral'
 }

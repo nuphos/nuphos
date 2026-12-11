@@ -91,17 +91,17 @@ export function isPendingRemoval(
   )
 }
 
-/**
- * Whether a computer's record still has this agent. An added agent leaves it when it is
- * removed, so no report will bring that one back; a computer's default agent never does.
- */
+/** Whether a computer's record still has this agent. One leaves it when it is removed, so no
+ *  report will bring it back. */
 export function keepsAgent(
-  agent: Pick<RegisteredAgent, 'instanceId'>,
+  agent: Pick<RegisteredAgent, 'provider' | 'instanceId'>,
   { agents = [], addedAgents = [] }: DeviceAgentRecords,
 ): boolean {
+  const key = registryKey(agent)
+
   return (
-    !agent.instanceId ||
-    [...agents, ...addedAgents].some((entry) => entry.instanceId === agent.instanceId)
+    agents.some((entry) => registryKey(entry) === key) ||
+    addedAgents.some((entry) => entry.instanceId === key)
   )
 }
 
@@ -164,8 +164,14 @@ export function signedOutAgents(
 export function mergeAgentRegistry(
   registered: RegisteredAgent[],
   reported: RegisteredAgent[],
+  status?: LocalRuntimeStatus,
 ): RegisteredAgent[] | null {
-  const merged = new Map(registered.map((agent) => [registryKey(agent), agent]))
+  // A host with an inventory names every agent of its own it lists, so one it leaves out is gone.
+  const listed = registered.filter(
+    (agent) =>
+      agent.instanceId || !status?.agentInventory || status.agentInventory.includes(agent.provider),
+  )
+  const merged = new Map(listed.map((agent) => [registryKey(agent), agent]))
 
   for (const agent of reported) {
     const key = registryKey(agent)

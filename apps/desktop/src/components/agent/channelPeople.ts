@@ -6,9 +6,10 @@ import { ownAgents } from '../channels/channelShared'
 
 import { announceTimelineChange } from './panel/timelineEvents'
 
-import type { AgentConversationParticipant, ChannelAgent } from '../../api/agent-types'
-import type { ConversationAccessState } from '../../api/window-session-access'
 import type { Pickable } from './PersonFace'
+import type { AgentConversationParticipant, ChannelAgent } from '../../api/agent-types'
+import type { TeamDirectoryMember } from '../../api/bot-directory-types'
+import type { ConversationAccessState } from '../../api/window-session-access'
 
 /** A channel's agents as the Share card's people; the viewer may take out their own, or any if they own the channel. */
 export function agentPeople(
@@ -52,6 +53,31 @@ export function addableAgents(
         provider: agent.agentRuntime,
       },
     }))
+}
+
+/**
+ * Teammates' public Bots that are not in the channel yet, as Bots to pick, each named
+ * with its owner. The viewer's own Bots are `addableAgents`; a private Bot is never listed.
+ */
+export function teammateBots(
+  directory: TeamDirectoryMember[] | undefined,
+  viewerId: string,
+  agents: ChannelAgent[],
+): Pickable[] {
+  const inChannel = new Set(agents.map((agent) => agent.sessionId))
+
+  return (directory ?? [])
+    .filter((member) => member.id !== viewerId)
+    .flatMap((member) =>
+      member.bots
+        .filter((bot) => bot.public && !inChannel.has(bot.sessionId))
+        .map((bot) => ({
+          id: bot.sessionId,
+          name: `${bot.name} · ${member.name}`,
+          email: member.email,
+          agent: { avatar: bot.avatar },
+        })),
+    )
 }
 
 /** Takes people out of a session, a channel's agents by their own route; each person's answer is the new state. */

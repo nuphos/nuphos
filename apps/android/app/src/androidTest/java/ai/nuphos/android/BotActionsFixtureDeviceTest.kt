@@ -92,7 +92,8 @@ class BotActionsFixtureDeviceTest {
         append("}")
     }
     private fun chat(id: String, bot: String) = buildString {
-        append("""{"sessionId":"$id","title":"","kind":"channel","lastActiveAt":"2026-11-03T12:30:00Z","isOwner":true,""")
+        val activeAt = if (id.startsWith("filler-")) "2026-11-03T11:00:00Z" else "2026-11-03T12:30:00Z"
+        append("""{"sessionId":"$id","title":"","kind":"channel","lastActiveAt":"$activeAt","isOwner":true,""")
         append(""""faces":[{"id":"$bot","name":"Grace"${if (bot in bots) ""","agent":{"avatar":"05-rembrandt"}""" else ""}}]""")
         if (id in archived) append(""","archivedAt":"2026-11-03T13:00:00Z"""")
         append("}")
@@ -196,7 +197,7 @@ class BotActionsFixtureDeviceTest {
     }
 
     private fun render(page: @Composable (NavHostController) -> Unit = { nav ->
-        AgentPage(nav = nav, newChatComposer = { Text("Synthetic composer") })
+        AgentPage(nav = nav)
     }) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
         val session = AuthSession(app, app.tokenStore).also { auth = it }
@@ -224,9 +225,10 @@ class BotActionsFixtureDeviceTest {
     private fun settle() { Thread.sleep(800); compose.waitForIdle() }
     private fun archiveWrites() = writes.filter { it.endsWith("/archive") }
     private fun hold(key: String) = CountDownLatch(1).also { held[key] = it; entered[key] = CountDownLatch(1) }
-    private fun archiveFromTasks() {
-        menu("bot-1")
-        compose.onNodeWithTag("menu-archive:bot-1").assertTextContains("Archive Bot").performClick()
+    private fun archiveFromBots(row: String = "chat-bot1") {
+        botsPage(row)
+        longPress(row)
+        compose.onNodeWithTag("bot-menu-archive:$row").assertTextEquals("Archive").performClick()
         waitText("Archive Bot?")
         compose.onNodeWithText("Archive").performClick()
     }
@@ -241,15 +243,10 @@ class BotActionsFixtureDeviceTest {
         assertEquals(listOf("POST /agent/conversations/task-1/bot", "POST /agent/channels", "POST /agent/conversations/chat-new/agents"), writes)
     }
 
-    @Test fun aBotTurnsBackIntoATaskAndNothingOpens() {
+    @Test fun botsAreHiddenFromTheTasksList() {
         render()
-        menu("bot-1")
-        compose.onNodeWithTag("menu-bot:bot-1").assertTextContains("Turn into a Task").performClick()
-        settle()
-        assertEquals(listOf("PATCH /agent/conversations/bot-1/avatar"), writes)
-        compose.onNodeWithText("Opened", substring = true).assertDoesNotExist()
-        menu("bot-1")
-        compose.onNodeWithTag("menu-bot:bot-1").assertTextContains("Make this a Bot")
+        waitTag("conversation-row:task-1")
+        compose.onNodeWithTag("conversation-row:bot-1").assertDoesNotExist()
     }
 
     @Test fun aTeammatesTaskOffersNeither() {
@@ -261,23 +258,11 @@ class BotActionsFixtureDeviceTest {
 
     // MARK: Archive Bot
 
-    @Test fun archiveBotFromTasksArchivesItsChatThenTheBot() {
-        render()
-        archiveFromTasks()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:bot-1").fetchSemanticsNodes().isEmpty() }
-        assertEquals(listOf("PATCH /agent/conversations/chat-bot1/archive", "PATCH /agent/conversations/bot-1/archive"), archiveWrites())
-        assertNull(BotArchiveIssues.of(token))
-    }
-
     @Test fun archiveBotFromALongPressOnBots() {
-        render { nav -> ChatsPage(nav) }
-        waitTag("chat-row:chat-bot1")
-        compose.onNodeWithTag("chat-row:chat-bot1").performTouchInput { longClick() }
-        compose.onNodeWithTag("bot-menu-archive:chat-bot1").assertTextEquals("Archive").performClick()
-        waitText("Archive Bot?")
-        compose.onNodeWithText("Archive").performClick()
+        archiveFromBots()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat-row:chat-bot1").fetchSemanticsNodes().isEmpty() }
         assertEquals(listOf("PATCH /agent/conversations/chat-bot1/archive", "PATCH /agent/conversations/bot-1/archive"), archiveWrites())
+        assertNull(BotArchiveIssues.of(token))
     }
 
     // MARK: The Bots row menu and swipes, as iOS's (AgentPage.swift rowActions, swipeActions)
@@ -436,16 +421,14 @@ class BotActionsFixtureDeviceTest {
 
     @Test fun aChatPastTheFirstHundredGoesToo() {
         manyChats = true
-        render()
-        archiveFromTasks()
+        archiveFromBots("bot-1")
         compose.waitUntil(8_000) { archiveWrites().size == 2 }
         assertEquals("chat-bot1 is on the second page", "PATCH /agent/conversations/chat-bot1/archive", archiveWrites().first())
     }
 
     @Test fun theBotFailingRestoresTheChatAndTryAgainFinishes() {
         archiveAnswers["bot-1 true"] = 500
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         waitText(BotArchive.FAILED)
         assertEquals(listOf("PATCH /agent/conversations/chat-bot1/archive", "PATCH /agent/conversations/bot-1/archive",
             "PATCH /agent/conversations/chat-bot1/archive"), archiveWrites())
@@ -460,8 +443,7 @@ class BotActionsFixtureDeviceTest {
     @Test fun aRestoreThatFailsSaysWhatIsLeftAndRestoreChatsReadsFirst() {
         archiveAnswers["bot-1 true"] = 500
         archiveAnswers["chat-bot1 false"] = 500
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         waitText("Archive Bot didn't finish")
         compose.onNodeWithText(BotArchive.NOT_RESTORED).assertExists()
         compose.onNodeWithText("“Grace”: not archived.").assertExists()
@@ -477,8 +459,7 @@ class BotActionsFixtureDeviceTest {
 
     @Test fun refusedForAccessSendsNoRestore() {
         archiveAnswers["bot-1 true"] = 403
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         waitText(BotArchive.NO_ACCESS)
         assertEquals("No restore after a 403", 2, archiveWrites().size)
         compose.onNodeWithText("Your chats with it: 1 archived.").assertExists()
@@ -486,8 +467,7 @@ class BotActionsFixtureDeviceTest {
 
     @Test fun withdrawingConsentAfterTheFirstWriteSendsNothingMore() {
         val release = hold("chat-bot1 true")
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         assertTrue(entered.getValue("chat-bot1 true").await(5, TimeUnit.SECONDS))
         compose.runOnIdle { AiAccess.revoke() }
         release.countDown()
@@ -514,8 +494,7 @@ class BotActionsFixtureDeviceTest {
 
     @Test fun signingOutWhileAWriteIsHeldLeavesNoReportAndSendsNothingMore() {
         val release = hold("chat-bot1 true")
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         assertTrue(entered.getValue("chat-bot1 true").await(5, TimeUnit.SECONDS))
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
         // Signing out clears identity state, then the account's store goes away.
@@ -528,8 +507,7 @@ class BotActionsFixtureDeviceTest {
 
     @Test fun switchingTeamAfterTheFirstWriteStopsAndReportsOnlyBackInThatTeam() {
         val release = hold("chat-bot1 true")
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         assertTrue(entered.getValue("chat-bot1 true").await(5, TimeUnit.SECONDS))
         compose.runOnIdle { store.select(teamB) }
         release.countDown()
@@ -543,8 +521,7 @@ class BotActionsFixtureDeviceTest {
     @Test fun switchingTeamBeforeAnyWriteSendsNothingAndSaysNothing() {
         val release = CountDownLatch(1)
         searchHeld = release
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         assertTrue(searchEntered.await(5, TimeUnit.SECONDS))
         compose.runOnIdle { store.select(teamB) }
         release.countDown()
@@ -555,8 +532,7 @@ class BotActionsFixtureDeviceTest {
 
     @Test fun signingOutForgetsTheReport() {
         archiveAnswers["bot-1 true"] = 403
-        render()
-        archiveFromTasks()
+        archiveFromBots()
         waitText(BotArchive.NO_ACCESS)
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
         compose.runOnIdle { app.authSession.onIdentityReset() }

@@ -14,7 +14,7 @@ import { useRuntimeStatusQuery } from '../../lib/query/runtime'
 import { agentProvider } from '../../types/runtime'
 
 import { AgentAddedBy, AgentSignedInBy } from './AgentAddedBy'
-import { agentName, managesRuntime, ownSignedInCli } from './agentPresentation'
+import { agentName, managesRuntime } from './agentPresentation'
 import { CustomProviderSettings } from './CustomProviderSettings'
 import { LocalAgentSignInRow } from './LocalAgentSignInRow'
 import { PreviewTag } from './PreviewTag'
@@ -260,17 +260,6 @@ export function RuntimeInstanceCard({
             </div>
             <RuntimeSessionList teamId={teamId} instance={instance} />
             {hosted && enabled && <RuntimeMetricsCharts teamId={teamId} runtimeId={instance.id} />}
-            {instance.local && ownSignedInCli(instance) && (
-              <p className="px-5 py-4 text-xs leading-relaxed text-tertiary">
-                {t(
-                  'This runtime is the {provider} already signed in on {device}, so it cannot be removed from Nuphos.',
-                  {
-                    provider: agentProvider(instance.provider).label,
-                    device: instance.local.deviceLabel,
-                  },
-                )}
-              </p>
-            )}
           </>
         )}
       </div>

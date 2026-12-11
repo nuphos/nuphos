@@ -49,7 +49,7 @@ export async function recordDeviceAgents(
       !isPendingRemoval(agent, device.removedAgents ?? []) &&
       !(agent.instanceId && shared.has(agent.instanceId)),
   )
-  const next = mergeAgentRegistry(device.agents ?? [], reported)
+  const next = mergeAgentRegistry(device.agents ?? [], reported, status)
   // Pulled by id, so an addition noted since the read above is never overwritten.
   const gone = goneAdditions(device.addedAgents ?? [], next ?? device.agents ?? [], status)
 
@@ -140,15 +140,13 @@ export async function forgetAgentAddition(
 
 /**
  * Drops one agent from a computer's registry, the only way a signed-in agent leaves it.
- * A default agent is its provider's entry without an instance id (null also matches absent).
- * Its host removing it deletes its accounts, so its sign-in goes too; a person's own default
- * agent is only forgotten (`forgetOnly`) while its CLI keeps the login, so its record stays.
+ * A computer's own agent is its provider's entry without an instance id (null also matches
+ * absent). Its host removing it deletes its accounts, so its sign-in goes too.
  */
 export async function removeDeviceAgent(
   userId: string,
   deviceId: string,
   agent: RemovableAgent,
-  { forgetOnly = false }: { forgetOnly?: boolean } = {},
 ): Promise<void> {
   const key = 'instanceId' in agent ? agent.instanceId : agent.provider
 
@@ -158,7 +156,7 @@ export async function removeDeviceAgent(
       $pull: {
         agents: { instanceId: null, ...agent },
         ...('instanceId' in agent ? { addedAgents: { instanceId: agent.instanceId } } : {}),
-        ...(forgetOnly ? {} : { signIns: { agent: key } }),
+        signIns: { agent: key },
       },
     },
   )

@@ -35,6 +35,12 @@ struct RootView: View {
         .background(Theme.canvas.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.25), value: isSignedIn)
         .task { await session.restore() }
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        // This iPhone as a computer follows the signed-in account (off unless the build has the runtime).
+        .task(id: "\(session.token ?? "")\n\(session.user?.id ?? "")") {
+            ThisIPhone.shared.signedIn(token: session.token, userId: session.user?.id)
+        }
+        #endif
         // nuphos.ai's "Open in Nuphos" hands the page over as nuphos://open.
         .onOpenURL { PushNotifications.shared.open($0) }
         .onChange(of: scenePhase, initial: true) { _, phase in
