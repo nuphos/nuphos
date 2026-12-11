@@ -1,8 +1,10 @@
-// A pull request opened with its session's signed `Nuphos-Session` trailer is linked to that
+// A pull request opened with its session's sealed `Nuphos-Link` trailer is linked to that
 // session (#6665), so failing CI wakes the agent that opened it. One from someone who cannot push,
 // with a bare, replayed or foreign trailer, or from a fork, stays unlinked. Real backend, Redis queue and OpenAB runtime; GitHub is a stub.
 import { createHmac, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
+
+import { sealTrailer } from '../../apps/backend/src/lib/agent/session-trailer.ts'
 
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, freePorts, stopAll, until } from './processes.ts'
@@ -132,12 +134,9 @@ try {
 
     must(response.status === 204, `the webhook to be accepted, got ${response.status}`)
   }
-  // The trailer the backend signs for a session, repository and branch (same HMAC as the app).
+  // The trailer the backend seals for a session, repository and branch.
   const signed = (session: string, branch: string) =>
-    `Nuphos-Session: ${session}.${createHmac('sha256', SECRET)
-      .update(`session-trailer\n${session}\nacme/app\n${branch}`)
-      .digest('hex')
-      .slice(0, 32)}`
+    sealTrailer(SECRET, session, 'acme/app', branch)
   const opened = (number: number, login: string, branch: string, trailer: string, fork = false) => {
     const headSha = number.toString(16).padStart(40, '0')
 
@@ -162,7 +161,7 @@ try {
 
   // Everything that names the session without proof, or that cannot be trusted, links nothing.
   await opened(8, 'stranger', 'b8', signed(id, 'b8'))
-  await opened(9, 'pusher', 'b9', `Nuphos-Session: ${id}`)
+  await opened(9, 'pusher', 'b9', `Nuphos-Link: ${id}`)
   await opened(10, 'pusher', 'b10', signed(id, 'another-branch'))
   await opened(11, 'pusher', 'b11', signed(randomUUID(), 'b11'))
   await opened(12, 'pusher', 'b12', signed(id, 'b12'), true)
@@ -175,7 +174,7 @@ try {
   await opened(7, 'pusher', 'fix-ci', signed(id, 'fix-ci'))
   await until('the PR to be linked', async () => (await linked()).length > 0)
   check(
-    'a PR whose head commit has the signed session trailer is linked',
+    'a PR whose head commit has the sealed session trailer is linked',
     (await linked())[0]?.number === 7,
   )
   check('and it is the only one', (await linked()).length === 1)

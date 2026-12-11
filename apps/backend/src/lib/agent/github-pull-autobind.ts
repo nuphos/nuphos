@@ -1,9 +1,8 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
-
 import { z } from 'zod'
 
 import { getConversationBySessionId } from './db'
 import { bindSessionResource } from './session-resources'
+import { openTrailer, sealTrailer } from './session-trailer'
 
 import { config } from '@/config'
 import { getInstallationToken } from '@/lib/byos/github'
@@ -42,39 +41,17 @@ export const pullHead = z.object({
   repo: z.object({ full_name: z.string() }).nullable(),
 })
 
-const SESSION_TRAILER = /^Nuphos-Session: ([0-9a-f-]{36})\.([0-9a-f]{32})$/m
-
-function trailerSignature(sessionId: string, repository: string, branch: string) {
+/** The trailer this session puts on commits of the branch; null when the server has no key. */
+export function sessionTrailer(sessionId: string, repository: string, branch: string) {
   const secret = config.byos.github.webhookSecret
 
-  if (!secret) return null
-
-  return createHmac('sha256', secret)
-    .update(`session-trailer\n${sessionId}\n${repository.toLowerCase()}\n${branch}`)
-    .digest('hex')
-    .slice(0, 32)
+  return secret ? sealTrailer(secret, sessionId, repository, branch) : null
 }
 
-/**
- * The trailer a session puts on the commits of one branch. The server signs it, so only
- * that session can name itself there, and the signature covers the repository and branch,
- * so a copy of it on another branch names nothing.
- */
-export function sessionTrailer(sessionId: string, repository: string, branch: string) {
-  const signature = trailerSignature(sessionId, repository, branch)
+function trailerSession(message: string, repository: string, branch: string) {
+  const secret = config.byos.github.webhookSecret
 
-  return signature ? `Nuphos-Session: ${sessionId}.${signature}` : null
-}
-
-/** The session a commit message names, if its trailer was signed for this branch. */
-export function trailerSession(message: string, repository: string, branch: string) {
-  const [, sessionId, signature] = SESSION_TRAILER.exec(message) ?? []
-  const expected = sessionId ? trailerSignature(sessionId, repository, branch) : null
-
-  if (!sessionId || !signature || !expected) return
-  const valid = timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
-
-  return valid ? sessionId : undefined
+  return secret ? openTrailer(secret, message, repository, branch) : undefined
 }
 
 /**

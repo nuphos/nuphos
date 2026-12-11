@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 
-import { sessionTrailer, trailerSession } from './github-pull-autobind'
 import { githubPullState, githubResourceEvents, githubStatusCommit } from './resource-webhook'
 import { githubHealthTargets } from './resource-webhook-health'
+import { openTrailer, sealTrailer } from './session-trailer'
 
 import { config } from '@/config'
 
@@ -329,32 +329,31 @@ test('pushes, finished CI and reviews refresh a linked PR tag, our own included'
 
 describe('PR session trailer', () => {
   const id = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b'
-  const previous = config.byos.github.webhookSecret
-  const trailer = () => sessionTrailer(id, 'acme/app', 'fix-ci') ?? ''
+  const secret = 'test-secret'
+  const trailer = sealTrailer(secret, id, 'acme/app', 'fix-ci')
 
-  beforeAll(() => {
-    config.byos.github.webhookSecret = 'test-secret'
-  })
-  afterAll(() => {
-    config.byos.github.webhookSecret = previous
-  })
-
-  test('names the session on the branch it was signed for', () => {
+  test('names the session on the branch it was sealed for, without showing its id', () => {
+    expect(trailer).not.toContain(id)
     expect(
-      trailerSession(`fix\n\n${trailer()}\nSigned-off-by: A <a@b.c>`, 'acme/app', 'fix-ci'),
+      openTrailer(secret, `fix\n\n${trailer}\nSigned-off-by: A <a@b.c>`, 'acme/app', 'fix-ci'),
     ).toBe(id)
-    expect(trailerSession(trailer(), 'ACME/app', 'fix-ci')).toBe(id)
+    expect(openTrailer(secret, trailer, 'ACME/app', 'fix-ci')).toBe(id)
   })
-  test('names nothing on another branch or repository, or without a signature', () => {
-    expect(trailerSession(trailer(), 'acme/app', 'other')).toBeUndefined()
-    expect(trailerSession(trailer(), 'acme/other', 'fix-ci')).toBeUndefined()
-    expect(trailerSession(`Nuphos-Session: ${id}`, 'acme/app', 'fix-ci')).toBeUndefined()
+  test('names nothing on another branch or repository, under another key, expired or tampered', () => {
+    expect(openTrailer(secret, trailer, 'acme/app', 'other')).toBeUndefined()
+    expect(openTrailer(secret, trailer, 'acme/other', 'fix-ci')).toBeUndefined()
+    expect(openTrailer('other-secret', trailer, 'acme/app', 'fix-ci')).toBeUndefined()
     expect(
-      trailerSession(
-        trailer().replace(/.$/, (c) => (c === '0' ? '1' : '0')),
+      openTrailer(secret, trailer, 'acme/app', 'fix-ci', Date.now() + 91 * 24 * 3600 * 1000),
+    ).toBeUndefined()
+    expect(
+      openTrailer(
+        secret,
+        trailer.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')),
         'acme/app',
         'fix-ci',
       ),
     ).toBeUndefined()
+    expect(openTrailer(secret, `Nuphos-Session: ${id}`, 'acme/app', 'fix-ci')).toBeUndefined()
   })
 })

@@ -16,7 +16,7 @@ Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit [--
                   selected it (no team installation needed)
 
   --for-commit    Require and print the current Nuphos participant co-author trailer.
-                  With --repo and --branch, also print this session's signed trailer for
+                  With --repo and --branch, also print this session's sealed trailer for
                   commits on that branch, which links its PR to the session when opened.
   --team          Use the team's App identity even when the turn's member connected
                   a Personal Credential (their own GitHub account is the default).
