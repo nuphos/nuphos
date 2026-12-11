@@ -12,8 +12,13 @@ const ASKS = [
   /[?？]$/u,
   /[嗎吗]$/u,
   /^(?:want me to|should i|shall i|would you like|do you want)\b/iu,
-  /\b(?:let me know (?:if|whether)|if you(?:'d| would)? (?:like|want))\b/iu,
-  /要不要|需不需要|如果需要|需要的[話话]|^(?:需要我|要我)/u,
+  /\blet me know (?:if|whether)\b/iu,
+  // "If you want" offers only when it ends the sentence or leads to what I would do:
+  // "If you would like the details, they are in the PR." offers nothing.
+  /\bif you(?:'d| would)? (?:like|want)(?: me to)?[.!]?$/iu,
+  /^if you(?:'d| would)? (?:like|want)\b.*\bi(?:'ll| can| could| will)\b/iu,
+  /要不要|需不需要|^(?:需要我|要我)/u,
+  /^(?:如果|若)?[你您]?需要.*我[可能再來来]/u,
 ]
 // What may trail a sentence's own last character: spaces, emoji, closing marks.
 const TRAILING = /[\s\p{Extended_Pictographic}️)"'”’」』*_~]/u

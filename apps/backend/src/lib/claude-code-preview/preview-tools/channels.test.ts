@@ -739,12 +739,14 @@ test('a post that asks or offers something ends on an ask, a statement does not'
     'The fix is ready. Want me to open an issue for it too?',
     'Done. Should I also run the tests',
     'If you want, I can open a PR for it.',
+    'I can open a PR if you want.',
     'Let me know if I should deploy it.',
     'I found the cause. Shall I fix it? 🙂',
     '修好了，要不要我順便開 issue？',
     '需要我先跑一次測試嗎',
     '如果需要，我可以再開一個 PR。',
     '要我先回滾嗎？',
+    '需要的話我再開一個 PR。',
   ])
     expect([text, endsOnAsk(text)]).toEqual([text, true])
   for (const text of [
@@ -754,6 +756,8 @@ test('a post that asks or offers something ends on an ask, a statement does not'
     '這是你需要我整理的報告。',
     '部署完成，已確認是否有錯誤：沒有。',
     'Deployed v1.2.3.',
+    'If you would like the details, they are in the PR.',
+    '如果需要細節，都在 PR 裡。',
   ])
     expect([text, endsOnAsk(text)]).toEqual([text, false])
 })

@@ -74,7 +74,8 @@ export async function nuphosToolsMcp(
  * A short hash of the tools' names, descriptions, input schemas and `_meta`: a new
  * parameter on an existing tool counts too, and so does a tool Claude Code must stop
  * deferring, or a reworded description a long session would otherwise never read (#6575).
- * Descriptions carry no per-turn data, so the hash stays put from turn to turn.
+ * Descriptions carry no per-turn data, so the hash stays put from turn to turn. A deploy that
+ * rewords any description therefore respawns every idle agent once, as a schema change does.
  */
 export function toolsHash(definitions: readonly unknown[]): string {
   const tools = definitions.map((definition) => {
