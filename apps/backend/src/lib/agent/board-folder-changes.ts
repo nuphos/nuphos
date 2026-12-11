@@ -13,6 +13,7 @@ export const onBoardFolderChange = teamChangeWatcher<BoardFolder, string>(
             $or: [
               { operationType: { $in: ['insert', 'replace'] } },
               { 'updateDescription.updatedFields.updatedAt': { $exists: true } },
+              { 'updateDescription.updatedFields.position': { $exists: true } },
             ],
           },
         },

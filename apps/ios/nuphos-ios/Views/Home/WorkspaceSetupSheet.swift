@@ -12,6 +12,7 @@ struct WorkspaceSetupSheet: View {
     @State private var name = "My team"
     @State private var checkedDiscoverable = false
     @State private var discoverable: [Team] = []
+    @State private var invitations: [TeamInvitation] = []
     @State private var busy = false
     @State private var error: String?
 
@@ -91,17 +92,23 @@ struct WorkspaceSetupSheet: View {
                     Text("No other workspaces are available to join.")
                         .font(.footnote).foregroundStyle(Theme.muted)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Already invited? Accept the invitation from your email, then refresh your teams.").font(.footnote).foregroundStyle(Theme.body)
-                    Button("Refresh teams") {
-                        Task {
-                            await store.loadTeams()
-                            if onDraft == nil, let team = store.selectedTeam { complete(team) }
-                            await loadDiscoverable()
+                if !invitations.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Team invitations").font(.footnote.weight(.medium)).foregroundStyle(Theme.muted)
+                        TeamInvitationsList(invitations: invitations) { answered, joined in
+                            invitations.removeAll { $0.id == answered.id }
+                            if let joined { complete(joined) }
                         }
                     }
-                        .font(.callout.weight(.medium)).foregroundStyle(Theme.link).frame(minHeight: 44)
                 }
+                Button("Refresh teams") {
+                    Task {
+                        await store.loadTeams()
+                        if onDraft == nil, let team = store.selectedTeam { complete(team) }
+                        await loadDiscoverable()
+                    }
+                }
+                    .font(.callout.weight(.medium)).foregroundStyle(Theme.link).frame(minHeight: 44)
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.attention) }
                 if busy { ProgressView() }
             }.padding(24).frame(maxWidth: 560).frame(maxWidth: .infinity)
@@ -118,6 +125,7 @@ struct WorkspaceSetupSheet: View {
 
     private func loadDiscoverable() async {
         guard let token = auth.token else { return }
+        invitations = (try? await NuphosAPI.pendingInvitations(token: token)) ?? invitations
         do {
             let result: WorkspaceAPI.TeamsEnvelope = try await WorkspaceAPI.request("teams/discoverable", token: token)
             try Task.checkCancellation()

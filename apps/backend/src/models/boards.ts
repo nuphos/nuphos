@@ -16,6 +16,10 @@ export type Board = {
   html: string
   botId: string | null
   folderId?: string | null
+  /** Team-shared place within its folder, or at the top level. Absent on boards never moved. */
+  position?: number
+  /** When the board was pinned for the whole team. Absent when it is not pinned. */
+  pinnedAt?: Date
   items: BoardItem[]
   createdAt: Date
   updatedAt: Date
