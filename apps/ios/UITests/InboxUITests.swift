@@ -182,8 +182,10 @@ final class InboxUITests: XCTestCase {
         request["files"] = [group]
         attached["inputRequests"] = [request]
         try listQuestions([attached])
+        defer { XCUIDevice.shared.appearance = .light }
         for style in ["Light", "Dark"] {
-            app = launch(page: "inbox", extra: ["-AppleInterfaceStyle", style])
+            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+            app = launch(page: "inbox")
             openQuestion("Roll out 1.4 to production?")
             XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The attached image never showed")
             shot("inbox-question-files-\(style.lowercased())")
