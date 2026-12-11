@@ -305,14 +305,8 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val codeShade = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
     val colors = markdownColor(text = textColor, codeBackground = codeShade, inlineCodeBackground = codeShade)
-    // Shared design token `text.link` (`IosColor.link`) without an underline, matching iOS AssistantMarkdown.
-    val linkColor = IosColor.link
-    val linkStyles = remember(linkColor) {
-        TextLinkStyles(
-            style = SpanStyle(color = linkColor),
-            pressedStyle = SpanStyle(color = linkColor.copy(alpha = 0.7f)),
-        )
-    }
+    // Links take the accent colour without an underline, as on iOS.
+    val linkStyles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary))
     val heading = body.copy(fontWeight = FontWeight.SemiBold, lineHeight = if (bodyStyle == null) IosText.body.lineHeight else body.lineHeight)
     val typography = markdownTypography(
         h1 = heading,
@@ -649,7 +643,7 @@ private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Un
                 is AsyncImagePainter.State.Error -> {
                     Text(
                         text = url,
-                        style = IosText.body.copy(color = IosColor.link),
+                        style = IosText.body.copy(color = MaterialTheme.colorScheme.primary),
                         modifier = Modifier
                             .clickable(role = Role.Button) { onLink(url) }
                             .testTag("markdown-image-error"),
