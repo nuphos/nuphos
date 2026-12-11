@@ -60,11 +60,14 @@ class ChannelMotionFixtureDeviceTest {
     @Volatile private var count = 40
     @Volatile private var echoSends = true
     @Volatile private var turn = false
+    /** Every listed post is the viewer's own, on the right. */
+    @Volatile private var mine = false
 
     private fun post(id: String, who: String, name: String, minute: Int, text: String) =
         """{"id":"$id","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"$who","displayName":"$name"},"sentAt":"2026-11-03T${"%02d".format(9 + minute / 60)}:${"%02d".format(minute % 60)}:00Z"},"parts":[{"type":"text","text":"$text"}]}"""
     private fun detail(): String {
-        val rows = (1..count).map { post("p$it", if (it % 2 == 0) "diana" else "clark", if (it % 2 == 0) "Diana Prince" else "Clark Kent", it, "Post $it") } +
+        val rows = (1..count).map { if (mine) post("p$it", "me", "Bruce Wayne", it, "Post $it")
+            else post("p$it", if (it % 2 == 0) "diana" else "clark", if (it % 2 == 0) "Diana Prince" else "Clark Kent", it, "Post $it") } +
             (if (echoSends) posted.mapIndexed { index, text -> post(ids[index], "me", "Bruce Wayne", count + index + 1, text) } else emptyList())
         val total = rows.size
         return """{"kind":"channel","title":"chat-a","transcriptUpdatedAt":"t$total","messageCount":$total,"activitySeq":$total,"messages":[${rows.joinToString(",")}]}"""
@@ -158,6 +161,18 @@ class ChannelMotionFixtureDeviceTest {
         assertTrue("button=$button list=$list", button.top >= list.bottom - 0.5f)
         assertTrue("button=$button composer=$composerTop", button.bottom <= composerTop + 0.5f)
     }
+    // Wherever the button sits, no post's words are under it.
+    private fun assertNoPostUnderTheJump() {
+        val button = jump.fetchSemanticsNode().boundsInRoot
+        val under = compose.onAllNodes(hasText("Post ", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.filter { it.overlaps(button) }
+        assertTrue("button=$button covers $under", under.isEmpty())
+    }
+    @Suppress("UNCHECKED_CAST")
+    private fun signedInAsMe() = inst.runOnMainSync {
+        val field = AuthSession::class.java.getDeclaredField("state\$delegate").also { it.isAccessible = true }
+        (field.get(auth) as MutableState<AuthSession.State>).value = AuthSession.State.SignedIn(ai.nuphos.android.model.NuphosUser("me", name = "Bruce Wayne"))
+    }
     private fun assertAtTheEnd(newest: String) {
         compose.onNodeWithText(newest).assertIsDisplayed()
         jump.assertDoesNotExist()
@@ -242,6 +257,36 @@ class ChannelMotionFixtureDeviceTest {
         val button = jump.fetchSemanticsNode().boundsInRoot
         val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("badge=$badge button=$button", badge.left >= button.left && badge.right <= button.right && badge.top >= button.top && badge.bottom <= button.bottom)
+    }
+
+    @Test fun readingBackThroughYourOwnPostsTheJumpSitsOnNone() {
+        signedInAsMe()
+        mine = true
+        render()
+        readOlder()
+        assertNoPostUnderTheJump()
+    }
+
+    /** Your post on its way stays the newest row, so the posts that land behind it count as well. */
+    @Test fun postsThatLandBehindYourPostStillSendingAreCounted() {
+        render()
+        settle()
+        echoSends = false
+        val session = store.channelSession("chat-a")!!
+        compose.runOnIdle { session.send(ai.nuphos.android.model.ComposerSubmission("Still on its way", emptyList()), "me", "Bruce Wayne", null, kotlinx.coroutines.MainScope()) }
+        waitFor("Still on its way")
+        settle()
+        readOlder()
+        val reads = detailReads()
+        count = 42
+        compose.waitUntil(12_000) { detailReads() > reads + 1 }
+        settle()
+        assertTrue("The post is still on its way", session.sending.any { it.text == "Still on its way" })
+        jump.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 new posts"))
+        jump.performClick()
+        waitFor("Still on its way")
+        settle()
+        assertAtTheEnd("Still on its way")
     }
 
     @Test fun aDragThatBringsTheJumpInMovesThePostsOnlyWithTheFinger() {

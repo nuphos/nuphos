@@ -789,15 +789,15 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     LaunchedEffect(newest) { if (wasAtLatest && reversed.isNotEmpty()) state.scrollToItem(0) }
     // Others' posts that land below while the reader is back in the transcript; reaching the end clears them.
     var below by remember(session) { mutableStateOf(emptySet<String>()) }
-    var lastNewest by remember(session) { mutableStateOf(newest) }
     LaunchedEffect(atLatest) { wasAtLatest = atLatest; if (atLatest) below = emptySet() }
     // What is new to this open transcript: never a first read, or a row scrolled back into view.
     val known = remember(session) { reversed.mapTo(mutableSetOf()) { it.key } }
     val arrivals = reversed.filter { it.key !in known }.mapTo(mutableSetOf()) { it.key }
     SideEffect {
         known += arrivals
-        if (newest != lastNewest && !wasAtLatest) below = below + arrivedBelow(reversed, lastNewest, viewerId)
-        lastNewest = newest
+        // The last layout's bottom row: what arrived ahead of it landed out of view, even behind a post still sending.
+        if (arrivals.isNotEmpty() && !wasAtLatest)
+            below = below + arrivedBelow(reversed, arrivals, state.layoutInfo.visibleItemsInfo.firstOrNull()?.key, viewerId)
     }
     // Posts that came while the app was away are simply there on return, as on iOS. Rows from the
     // first good read must be laid out before motion resumes, hence the two frames.
@@ -842,7 +842,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         var holdPlace = false
         snapshotFlow { strip }.collect { height ->
             if (last == 0) holdPlace = dragged
-            if (holdPlace && height != last) state.dispatchRawDelta((height - last).toFloat())
+            // Only while it opens: it closes at the end, where there is no place to hold.
+            if (holdPlace && height > last) state.dispatchRawDelta((height - last).toFloat())
             last = height
         }
     }
@@ -917,11 +918,11 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     }
 }
 
-/** Others' posts ahead of [before], the newest row the reader last had; none on a first read or once it is gone. */
-internal fun arrivedBelow(newestFirst: List<ChannelItem>, before: String?, viewerId: String?): List<String> {
-    val end = newestFirst.indexOfFirst { it.key == before }
+/** Others' posts among [arrivals] that sort ahead of [bottomRow], the newest row the reader had on screen. */
+internal fun arrivedBelow(newestFirst: List<ChannelItem>, arrivals: Set<String>, bottomRow: Any?, viewerId: String?): List<String> {
+    val end = newestFirst.indexOfFirst { it.key == bottomRow }
     if (end <= 0) return emptyList()
-    return newestFirst.take(end).filter { it is ChannelItem.Post && !it.post.isMine(viewerId) }.map { it.key }
+    return newestFirst.take(end).filter { it.key in arrivals && it is ChannelItem.Post && !it.post.isMine(viewerId) }.map { it.key }
 }
 
 /** The jump button's count, held to two digits. */

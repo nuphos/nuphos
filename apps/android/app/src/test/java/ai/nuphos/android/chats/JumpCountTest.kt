@@ -15,20 +15,31 @@ class JumpCountTest {
     // Newest first, as the transcript lays them out.
     private val read = listOf(post("p3", "diana"), ChannelItem.Time("time.p3", Instant.parse("2026-11-03T09:00:00Z")), post("p2", "clark"), post("p1", "diana"))
 
-    @Test fun postsAheadOfTheNewestTheReaderHadAreCounted() {
-        val now = listOf(post("p5", "atlas", agent = true), post("p4", "clark")) + read
-        assertEquals(listOf("post.p5", "post.p4"), arrivedBelow(now, "post.p3", viewerId = "me"))
+    private fun keys(vararg rows: ChannelItem) = rows.mapTo(mutableSetOf()) { it.key }
+
+    @Test fun newPostsAheadOfTheBottomRowOnScreenAreCounted() {
+        val p5 = post("p5", "atlas", agent = true); val p4 = post("p4", "clark")
+        assertEquals(listOf("post.p5", "post.p4"), arrivedBelow(listOf(p5, p4) + read, keys(p5, p4), "post.p3", viewerId = "me"))
+        assertEquals(listOf("post.p4"), arrivedBelow(listOf(p5, p4) + read, keys(p4), "post.p3", viewerId = "me"))
     }
 
     @Test fun yourOwnPostsAndLinesThatAreNotPostsAreNot() {
-        val now = listOf(post("p6", "me"), ChannelItem.Record("record.1", "Diana answered"), post("p4", "clark")) + read
-        assertEquals(listOf("post.p4"), arrivedBelow(now, "post.p3", viewerId = "me"))
+        val p6 = post("p6", "me"); val record = ChannelItem.Record("record.1", "Diana answered"); val p4 = post("p4", "clark")
+        assertEquals(listOf("post.p4"), arrivedBelow(listOf(p6, record, p4) + read, keys(p6, record, p4), "post.p3", viewerId = "me"))
     }
 
-    @Test fun aFirstReadOlderPostsOrANewestThatIsGoneCountNothing() {
-        assertEquals(emptyList<String>(), arrivedBelow(read, null, viewerId = "me"))
-        assertEquals(emptyList<String>(), arrivedBelow(read + post("p0", "clark"), "post.p3", viewerId = "me"))
-        assertEquals(emptyList<String>(), arrivedBelow(listOf(post("p4", "clark")) + read, "post.sending", viewerId = "me"))
+    @Test fun postsThatLandBehindYourPostStillSendingAreCounted() {
+        val sending = ChannelItem.Post(ChannelPost("local-1", "me", false, "me", text = "On its way", sentAt = null, sending = true), first = true)
+        val p4 = post("p4", "clark")
+        assertEquals(listOf("post.p4"), arrivedBelow(listOf(sending, p4) + read, keys(p4), "post.p3", viewerId = "me"))
+    }
+
+    @Test fun aFirstReadOlderPostsOrABottomRowThatIsGoneCountNothing() {
+        val p0 = post("p0", "clark"); val p4 = post("p4", "clark")
+        assertEquals(emptyList<String>(), arrivedBelow(read, emptySet(), "post.p1", viewerId = "me"))
+        assertEquals(emptyList<String>(), arrivedBelow(read + p0, keys(p0), "post.p3", viewerId = "me"))
+        assertEquals(emptyList<String>(), arrivedBelow(listOf(p4) + read, keys(p4), "post.gone", viewerId = "me"))
+        assertEquals(emptyList<String>(), arrivedBelow(listOf(p4) + read, keys(p4), null, viewerId = "me"))
     }
 
     @Test fun theCountKeepsToTwoDigits() {
