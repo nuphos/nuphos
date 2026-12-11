@@ -48,6 +48,13 @@ export async function askOverMcp(tool: Tool, teamId: string, marker: string): Pr
     typeof sessionId === 'string',
     `nuphos_ask to return a session, got ${asked.content[0].text}`,
   )
+  await acknowledged(tool, sessionId, marker)
+
+  return sessionId
+}
+
+/** Polls `nuphos_check` until the Task's latest reply acknowledges `marker`. */
+export async function acknowledged(tool: Tool, sessionId: string, marker: string) {
   await until(`nuphos_check to return the reply to ${marker}`, async () => {
     const checked = await tool<{ status: string; answer?: string }>('nuphos_check', {
       session_id: sessionId,
@@ -61,8 +68,6 @@ export async function askOverMcp(tool: Tool, teamId: string, marker: string): Pr
 
     return true
   })
-
-  return sessionId
 }
 
 export const mcpScenarios: Scenario[] = [

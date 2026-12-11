@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { prepareAgentHome } from './agent-home.ts'
+import { antigravitySettings } from './custom-provider-antigravity.ts'
 import { openabConfigToml, openabEnv } from './config.ts'
 import {
   CLAUDE_PROVIDER_ENV,
   CODEX_PROVIDER_ENV,
+  GEMINI_PROVIDER_ENV,
   hostProviderEnv,
+  VERTEX_PROVIDER_ENV,
   withHostProvider,
 } from './host-provider.ts'
 
@@ -153,8 +156,98 @@ test('the CLI service forwards exactly the variables the host reads', () => {
   )
   const list = /const PROVIDER: \[&str; \d+\] = \[([^\]]*)\]/u.exec(service)?.[1] ?? ''
 
+  const all = [CLAUDE_PROVIDER_ENV, CODEX_PROVIDER_ENV, VERTEX_PROVIDER_ENV, GEMINI_PROVIDER_ENV]
+
   assert.deepEqual(
     [...list.matchAll(/"(\w+)"/gu)].map(([, name]) => name).sort(),
-    [...CLAUDE_PROVIDER_ENV, ...CODEX_PROVIDER_ENV].sort(),
+    [...new Set(all.flat())].sort(),
   )
+})
+
+const gemini = {
+  PATH: '/usr/bin',
+  GEMINI_API_KEY: 'gemini-secret',
+  GOOGLE_GEMINI_BASE_URL: 'https://gateway.example/gemini',
+  GOOGLE_CLOUD_PROJECT: 'unused-project',
+}
+const vertex = {
+  PATH: '/usr/bin',
+  AGY_ADC_AUTH: 'true',
+  GOOGLE_CLOUD_PROJECT: 'my-project',
+  GOOGLE_CLOUD_LOCATION: 'global',
+  GOOGLE_APPLICATION_CREDENTIALS: '/keys/agent.json',
+  GEMINI_API_KEY: 'gemini-secret',
+}
+
+test('Antigravity gets Vertex AI or the Gemini API, never both', async () => {
+  assert.deepEqual(hostProviderEnv('antigravity', gemini), {
+    GEMINI_API_KEY: 'gemini-secret',
+    GOOGLE_GEMINI_BASE_URL: 'https://gateway.example/gemini',
+  })
+  assert.deepEqual(hostProviderEnv('antigravity', vertex), {
+    AGY_ADC_AUTH: 'true',
+    GOOGLE_CLOUD_PROJECT: 'my-project',
+    GOOGLE_CLOUD_LOCATION: 'global',
+    GOOGLE_APPLICATION_CREDENTIALS: '/keys/agent.json',
+  })
+  // A Go boolean that is false, as `agy` reads it, leaves the Gemini API.
+  assert.deepEqual(Object.keys(hostProviderEnv('antigravity', { ...vertex, AGY_ADC_AUTH: '0' })), [
+    'GEMINI_API_KEY',
+  ])
+  assert.deepEqual(hostProviderEnv('antigravity', { GOOGLE_GEMINI_BASE_URL: 'https://x' }), {})
+  assert.deepEqual(hostProviderEnv('claude-code', gemini), {})
+
+  for (const [env, customProvider] of [
+    [gemini, 'gateway.example'],
+    [vertex, 'Google Vertex AI'],
+    [{ GEMINI_API_KEY: 'k' }, 'Gemini API'],
+  ] as const)
+    assert.deepEqual(await hostDeps(env).deps.probeCli('antigravity', {}, '/h'), {
+      ...signedOut,
+      loggedIn: true,
+      customProvider,
+    })
+  const { printed } = hostDeps(vertex)
+
+  assert.match(
+    printed[0] ?? '',
+    /antigravity: Google Vertex AI \(AGY_ADC_AUTH, GOOGLE_APPLICATION_CREDENTIALS, GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION\)/u,
+  )
+  assert.doesNotMatch(printed[0] ?? '', /gemini-secret|agent\.json/u)
+})
+
+test("Vertex AI falls back to gcloud's Application Default Credentials of this computer", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'host-provider-'))
+  const file = path.join(dir, 'application_default_credentials.json')
+  const { GOOGLE_APPLICATION_CREDENTIALS: _set, ...adc } = vertex
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  assert.equal(
+    hostProviderEnv('antigravity', { ...adc, CLOUDSDK_CONFIG: dir }).GOOGLE_APPLICATION_CREDENTIALS,
+    undefined,
+  )
+  writeFileSync(file, '{}')
+  assert.equal(
+    hostProviderEnv('antigravity', { ...adc, CLOUDSDK_CONFIG: dir }).GOOGLE_APPLICATION_CREDENTIALS,
+    file,
+  )
+  assert.equal(
+    hostProviderEnv('antigravity', { ...vertex, CLOUDSDK_CONFIG: dir })
+      .GOOGLE_APPLICATION_CREDENTIALS,
+    '/keys/agent.json',
+  )
+})
+
+test('an Antigravity home is switched to the Gemini API with a key, and back for Vertex AI', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'host-provider-'))
+  const runtimeEnv = { HOME: dir }
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const home = hostDeps(gemini).deps.prepareAgentHome('antigravity', dir, dir, runtimeEnv) ?? ''
+  const settings = () => readFileSync(antigravitySettings(home), 'utf8')
+
+  assert.deepEqual(JSON.parse(settings()), { modelProvider: 'gemini' })
+  assert.doesNotMatch(settings(), /secret|gateway/u)
+  hostDeps(vertex).deps.prepareAgentHome('antigravity', dir, dir, runtimeEnv)
+  assert.deepEqual(JSON.parse(settings()), {})
 })

@@ -223,7 +223,10 @@ class AgentStore(
     private var devicesListing: kotlinx.coroutines.Job? = null
 
     fun refreshRuntimes() = listRuntimes(force = true)
-    /** A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS (ChannelView.swift:210-214). */
+    /**
+     * A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS
+     * (ChannelView.swift:210-214); a signed-out agent's chat, for whether the viewer manages its computer.
+     */
     fun refreshRuntimeDevices() {
         if (runtimesListing?.isActive == true) return
         listRuntimes(force = true, devices = true)
@@ -646,6 +649,7 @@ class AgentStore(
                 .also { session ->
                     val row = channel(sessionId)
                     session.faces = row?.faces.orEmpty()
+                    session.groupPhoto = row?.groupPhoto
                     session.botId = row?.botId
                 }
         }

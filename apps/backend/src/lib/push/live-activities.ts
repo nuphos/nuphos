@@ -5,7 +5,7 @@ import { logError, logEvent } from '@/lib/observability'
 import { apnsCredentials, isDeadToken, sendApns } from './apns'
 import { beginLiveActivityStart, pushDeviceStore, takeLiveActivityPending } from './devices'
 import { isActive, liveActivityCard } from './live-activity-card'
-import { idleWindow, scheduleIdleEnd } from './live-activity-idle'
+import { cardIcon, idleWindow, scheduleIdleEnd } from './live-activity-idle'
 import { liveActivityStore } from './live-activity-store'
 import { conversationTitle } from './turn-outcome'
 import { watcherCanRead } from './watchers'
@@ -59,10 +59,6 @@ export type LiveActivityDeps = {
   now: () => number
   schedule: (work: () => void, delayMs: number) => void
 }
-
-/** The app icon the phone showing this card picked, for the card's mark. */
-const cardIcon = async (deps: LiveActivityDeps, { userId, deviceId }: LiveActivityToken) =>
-  deviceId ? (await deps.devices(userId)).find((d) => d.deviceId === deviceId)?.appIcon : null
 
 /** Sends each token its whole card as an update: the card stays up between
  *  turns so the next one reuses it, and ends once it has sat idle (see

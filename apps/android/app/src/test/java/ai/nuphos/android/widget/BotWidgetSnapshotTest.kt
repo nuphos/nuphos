@@ -77,6 +77,16 @@ class BotWidgetSnapshotTest {
         ), rows)
     }
 
+    @Test fun theViewersOwnLastMessageIsNotTheBotsPost() {
+        val ada = AgentConversation("ada-bot", title = "Ada", avatar = "07-ada")
+        fun chat(lastMessage: String) = AgentConversation("ada-chat", kind = "channel",
+            faces = listOf(ChatFace("ada-bot", "Ada", agent = ChatFace.Agent("07-ada"))), lastMessage = JsonValue.parse(lastMessage))
+        fun post(lastMessage: String) = BotWidgetSnapshot.bots("t", listOf(chat(lastMessage)), listOf(ada), listOf(ada)).single().lastMessage
+        assertNull(post("""{"text":"Thanks!","mine":true}"""))
+        assertEquals("Done.", post("""{"text":"**Done.**"}"""))
+        assertEquals("Done.", post("""{"text":"Done.","mine":false}"""))
+    }
+
     @Test fun aPushPatchesOneBotOnlyWhileASnapshotExistsAndSignOutDeletesIt() {
         val file = folder.root.resolve("widgets/bots.json")
         assertFalse(BotWidgetFiles.received(file, "t", "read-new", "Hello"))

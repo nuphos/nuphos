@@ -6,6 +6,8 @@ import type { OpenAbProvider } from '../claude-code-preview/runtime-provider.ts'
 
 export type PushConversation = Parameters<typeof watcherCanRead>[0] & {
   kind?: 'channel'
+  /** The managing conversation: for a Bot's Task, the Bot. */
+  parentSessionId?: string
   avatar?: string
   avatarBackground?: string
   agentRuntime?: string

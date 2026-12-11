@@ -185,11 +185,12 @@ stops it until the next sign-in, and removing the plist as well stops it for goo
 
 ### Your own model provider
 
-Claude Code and Codex can bill your own provider instead of a Claude or
-ChatGPT sign-in: Amazon Bedrock, Google Vertex AI, Microsoft Foundry, Azure
-OpenAI, or any Anthropic- or OpenAI-compatible gateway. Set the variables each
-CLI already reads where you run `nuphos agent`; it passes on only the ones in
-the list below, and only when set. The service keeps them with its other
+Claude Code, Codex and Antigravity can bill your own provider instead of a
+Claude, ChatGPT or Google sign-in: Amazon Bedrock, Google Vertex AI, Microsoft
+Foundry, Azure OpenAI, the Gemini API, or any Anthropic-, OpenAI- or
+Gemini-compatible gateway. Set the variables each CLI already reads where you
+run `nuphos agent`; it passes on only the ones in the list below, and only when
+set. The service keeps them with its other
 variables (`~/.config/nuphos/agent.env` or the LaunchAgent plist, both readable
 only by you), so run `nuphos agent` again from a shell with the new values to
 change or remove them. A container or a hand-written unit just sets them in the
@@ -202,11 +203,14 @@ environment of `nuphos agent`.
 | Claude Code | Microsoft Foundry                | `CLAUDE_CODE_USE_FOUNDRY=1`, `ANTHROPIC_FOUNDRY_RESOURCE` or `ANTHROPIC_FOUNDRY_BASE_URL`, `ANTHROPIC_FOUNDRY_API_KEY`                                                                          |
 | Claude Code | Gateway or API key               | `ANTHROPIC_BASE_URL`, and `ANTHROPIC_AUTH_TOKEN` (sent as a bearer token) or `ANTHROPIC_API_KEY`                                                                                                |
 | Codex       | Azure OpenAI, gateway or API key | `OPENAI_API_KEY`, and `OPENAI_BASE_URL` (for Azure OpenAI `https://<resource>.openai.azure.com/openai/v1`)                                                                                      |
+| Antigravity | Google Vertex AI                 | `AGY_ADC_AUTH=1`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, and `GOOGLE_APPLICATION_CREDENTIALS` (else gcloud's `application-default login` file); `GOOGLE_CLOUD_QUOTA_PROJECT`          |
+| Antigravity | Gemini API or gateway            | `GEMINI_API_KEY`, and `GOOGLE_GEMINI_BASE_URL` for a gateway serving the Gemini API                                                                                                             |
 
 Claude Code also takes `ANTHROPIC_MODEL` and `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL`
 for the model ids of your provider. Codex sends the model you pick in Nuphos, so
-name an Azure OpenAI deployment after the model (`gpt-5.5`). Every agent on the
-computer uses the provider, which counts as its sign-in: Nuphos lists the agent
+name an Azure OpenAI deployment after the model (`gpt-5.5`). Antigravity offers
+its own Gemini models, so a gateway must serve them under the same names. Every
+agent on the computer uses the provider, which counts as its sign-in: Nuphos lists the agent
 as signed in, shows no plan usage for it, and `nuphos agent` does not ask you to
 sign Claude Code in.
 On start `nuphos agent` prints which variables it passes, by name; no value is

@@ -52,7 +52,7 @@ export type VaultTokens = {
 }
 
 export type DeviceAgentInstance = {
-  instanceId?: string // None for the computer's own Antigravity: installed, not added.
+  instanceId: string
   provider: LocalAgentProvider
   label: string
   runtimeId: string
@@ -126,8 +126,8 @@ export type LocalRuntimeState = {
   machineDeviceIds?: string[]
 }
 
-/** The agents a custom provider can stand in for: the CLI sign-ins, and OpenCode per runtime. */
-export type CustomProviderAgent = CliLoginProvider | 'opencode'
+/** The agents a custom provider can stand in for: the CLI sign-ins, OpenCode and Antigravity. */
+export type CustomProviderAgent = CliLoginProvider | 'opencode' | 'antigravity'
 /** `azure`: an Azure OpenAI resource at `https://<resource>.openai.azure.com`; OpenCode only. */
 export type CustomProviderSaved = { baseUrl: string; models: string[]; type?: 'azure' }
 /** What Save and Test connection send; no key keeps the stored one. */

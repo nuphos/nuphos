@@ -6,10 +6,12 @@ import {
   recordLiveActivityState,
   registerLiveActivityToken,
 } from './live-activities'
+import { isActive } from './live-activity-card'
 import {
   forgetLiveActivityToken,
   LIVE_ACTIVITY_IDLE_S,
   LIVE_ACTIVITY_OFFLINE_S,
+  sweepIdleLiveActivities,
 } from './live-activity-idle'
 import { devicesShowingSession } from './live-activity-quiet'
 
@@ -105,6 +107,13 @@ const store: LiveActivityStore = {
       .filter((s) => s.tokens.some((t) => t.token === listed))
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .map(copy)
+  },
+  async idleTokens(before) {
+    const tokens = [...sessions.values()]
+      .filter((s) => s.phase && !isActive(s.phase) && s.updatedAt < before)
+      .flatMap((s) => s.tokens)
+
+    return [...new Map(tokens.map((t) => [t.token, t])).values()]
   },
   async tokensForUser(userId) {
     const tokens = [...sessions.values()]
@@ -236,10 +245,41 @@ describe('Live Activity pushes', () => {
       timestamp: 100,
       event: 'end',
       'content-state': card([['session-1', 'One', 'done']], 0),
-      'dismissal-date': 100,
+      'dismissal-date': 40,
     })
     expect(tokensOf('session-1')).toEqual([])
     expect(tokensOf('session-2')).toEqual(['la-other'])
+  })
+
+  test('a restart that lost the end timer still ends the idle card', async () => {
+    await record('session-1', IDLE)
+    scheduled = [] // the timers died with the process
+    sent = []
+
+    await sweepIdleLiveActivities({ ...deps, now: () => 100_000 })
+    expect(sent).toEqual([])
+
+    await sweepIdleLiveActivities({ ...deps, now: () => (LIVE_ACTIVITY_IDLE_S + 10) * 1000 })
+    expect(sent.map((r) => r.deviceToken).sort((a, b) => a.localeCompare(b))).toEqual([
+      'la-1',
+      'la-2',
+    ])
+    expect(contentOf('la-1')).toMatchObject({
+      event: 'end',
+      'dismissal-date': LIVE_ACTIVITY_IDLE_S + 10 - 60,
+    })
+    expect(tokensOf('session-1')).toEqual([])
+    expect(tokensOf('session-2')).toEqual(['la-other'])
+  })
+
+  test('the sweep leaves a card with a running conversation alone', async () => {
+    await record('session-1', IDLE)
+    await store.addToken('session-3', token('la-1'), row('Three'))
+    await record('session-3', RUNNING)
+    sent = []
+
+    await sweepIdleLiveActivities({ ...deps, now: () => (LIVE_ACTIVITY_IDLE_S + 10) * 1000 })
+    expect(sent.map((r) => r.deviceToken)).not.toContain('la-1')
   })
 
   test('a turn starting within the idle window keeps the card', async () => {
