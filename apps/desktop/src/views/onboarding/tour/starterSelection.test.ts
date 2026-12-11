@@ -146,9 +146,10 @@ const signedIn = { installed: true, loggedIn: true }
 
 test('the first Bot always has OpenCode to pick when there is a Box, even with nothing here', () => {
   assert.deepEqual(starterChoices(null, true), ['opencode'])
-  assert.deepEqual(starterChoices({ deviceId: HERE, agents: {} } as unknown as LocalRuntimeState, true), [
-    'opencode',
-  ])
+  assert.deepEqual(
+    starterChoices({ deviceId: HERE, agents: {} } as unknown as LocalRuntimeState, true),
+    ['opencode'],
+  )
 })
 
 test('this computer’s usable runtimes come first, best first, then OpenCode', () => {
@@ -174,4 +175,12 @@ test('a picked runtime decides whether the Bot starts on this computer', () => {
   assert.equal(localStarterDevice(state, 'codex'), HERE)
   assert.equal(localStarterDevice(state, 'opencode'), undefined)
   assert.equal(localStarterDevice(state, 'grok'), undefined)
+})
+
+test('a pick is never swapped for a better runtime that is also usable', () => {
+  const both = [runtime('claude-code'), runtime('codex')]
+
+  assert.equal(pickLocalStarter(both, HERE, 'codex')?.agentRuntime, 'codex')
+  assert.equal(pickLocalStarter(both, HERE)?.agentRuntime, 'claude-code')
+  assert.equal(pickLocalStarter([runtime('claude-code')], HERE, 'codex'), null)
 })

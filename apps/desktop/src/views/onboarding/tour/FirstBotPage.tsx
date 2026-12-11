@@ -1,11 +1,18 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { isMac } from '../../../lib/platform'
 import { Button } from '../../../components/ui/button'
-import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuTrigger } from '../../../components/ui/menu'
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '../../../components/ui/menu'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { agentProvider } from '../../../types/runtime'
@@ -49,7 +56,8 @@ export function FirstBotPage({
   const [error, setError] = useState<string | null>(null)
   const cancelled = useRef(false)
   const team = useRef<string | undefined>(undefined)
-  const runtime = useRef<StarterRuntime | undefined>(undefined)
+  // Found for one pick; a different pick finds its own.
+  const runtime = useRef<{ choice?: StarterChoice; found: StarterRuntime } | undefined>(undefined)
   const suggested = defaultBotName(face)
   const local = useLocalRuntimeState()
   const choices = starterChoices(local, boxAvailable)
@@ -82,10 +90,14 @@ export function FirstBotPage({
 
         return
       }
-      runtime.current ??= await starterRuntime(team.current, () => cancelled.current, choice)
+      if (runtime.current?.choice !== choice) runtime.current = undefined
+      runtime.current ??= {
+        choice,
+        found: await starterRuntime(team.current, () => cancelled.current, choice),
+      }
       const channelId = await createStarterBot({
         teamId: team.current,
-        runtime: runtime.current,
+        runtime: runtime.current.found,
         name: name.trim() || suggested,
         avatar: face,
         picks,
@@ -175,7 +187,11 @@ function RuntimePicker({
 }) {
   const label = agentProvider(value).label
   const groups = [
-    { id: 'local', title: isMac ? t('This Mac') : t('This computer'), items: choices.filter((c) => c !== 'opencode') },
+    {
+      id: 'local',
+      title: isMac ? t('This Mac') : t('This computer'),
+      items: choices.filter((c) => c !== 'opencode'),
+    },
     { id: 'box', title: 'Computer 1', items: choices.filter((c) => c === 'opencode') },
   ].filter((group) => group.items.length > 0)
 

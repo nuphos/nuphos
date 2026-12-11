@@ -30,12 +30,16 @@ export function usableRuntime(
   )
 }
 
-/** Claude Code, then Codex, then Grok Build on this computer; null sends the Bot to the Box. */
+/**
+ * Claude Code, then Codex, then Grok Build on this computer; null sends the Bot to the Box. With
+ * `only`, just that runtime counts, so a pick is never swapped for another one.
+ */
 export function pickLocalStarter(
   runtimes: readonly RuntimeInstance[],
   deviceId: string,
+  only?: LocalAgentProvider,
 ): StarterRuntime | null {
-  for (const provider of STARTER_LOCAL_PROVIDERS) {
+  for (const provider of only ? [only] : STARTER_LOCAL_PROVIDERS) {
     const match = runtimes.find((instance) => usableRuntime(instance, deviceId, provider))
 
     if (match) return { runtimeId: match.id, agentRuntime: provider }
@@ -117,12 +121,18 @@ export async function waitForLocalStarter(
     waitMs = 10_000,
     pollMs = 2_000,
     cancelled = () => false,
-  }: { waitMs?: number; pollMs?: number; cancelled?: () => boolean } = {},
+    only,
+  }: {
+    waitMs?: number
+    pollMs?: number
+    cancelled?: () => boolean
+    only?: LocalAgentProvider
+  } = {},
 ): Promise<StarterRuntime> {
   const started = Date.now()
 
   for (;;) {
-    const match = pickLocalStarter(await list().catch(() => []), deviceId)
+    const match = pickLocalStarter(await list().catch(() => []), deviceId, only)
 
     if (match) return match
     if (cancelled()) throw new DOMException('Cancelled', 'AbortError')

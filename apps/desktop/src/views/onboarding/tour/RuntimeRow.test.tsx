@@ -25,6 +25,8 @@ let rescans = 0
 let deviceId: string | undefined = 'device-here'
 const dialogs: { teamId: string; instanceId: string; onClose: () => void }[] = []
 
+mock.module('../../settings/InstallAgentButton', () => ({ InstallButton: () => null }))
+
 mock.module('../../../api', () => ({
   api: {
     atlasListTeams: async () => [

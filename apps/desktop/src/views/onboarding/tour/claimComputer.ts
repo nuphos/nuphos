@@ -1,6 +1,7 @@
 import { api } from '../../../api'
 
 import {
+  LocalStarterUnavailable,
   localStarterDevice,
   plannedLocalProvider,
   usableRuntime,
@@ -34,12 +35,13 @@ export async function starterRuntime(
 ): Promise<StarterRuntime> {
   const state = await api.localRuntimeGetState().catch(() => null)
   const deviceId = localStarterDevice(state, choice)
+  const picked = choice && choice !== 'opencode' ? choice : undefined
+
+  // A pick on this computer that is not usable now never falls through to the Box.
+  if (picked && !deviceId) throw new LocalStarterUnavailable()
 
   if (deviceId) {
-    const provider =
-      choice && choice !== 'opencode'
-        ? choice
-        : plannedLocalProvider((agent) => state?.agents[agent]?.cli)
+    const provider = picked ?? plannedLocalProvider((agent) => state?.agents[agent]?.cli)
 
     // A CLI signed in after this computer first listed its agents is imported now (#6501); one
     // that cannot be leaves the wait to fail, so Retry shows.
@@ -48,6 +50,7 @@ export async function starterRuntime(
 
     return waitForLocalStarter(() => api.atlasListRuntimeInstances(teamId), deviceId, {
       cancelled,
+      only: picked,
     })
   }
 

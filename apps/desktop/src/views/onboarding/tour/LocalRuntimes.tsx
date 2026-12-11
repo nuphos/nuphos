@@ -93,11 +93,17 @@ export function RuntimeGroups({ statuses }: { statuses: RuntimeStatuses }) {
         <p className="px-4 py-3 text-[12.5px] text-secondary">{t('No runtimes yet.')}</p>
       ) : (
         groups.map((group, index) => (
-          <section key={group.title()} className={clsx(index > 0 && 'border-t border-line-control')}>
+          <section
+            key={group.title()}
+            className={clsx(index > 0 && 'border-t border-line-control')}
+          >
             {group.title() && (
               <h3 className="px-4 pt-3 text-[12px] font-medium text-tertiary">{group.title()}</h3>
             )}
-            <ul aria-label={group.title() || t('Runtimes')} className="divide-y divide-line-control">
+            <ul
+              aria-label={group.title() || t('Runtimes')}
+              className="divide-y divide-line-control"
+            >
               {group.providers.map((provider) =>
                 statuses[provider] === 'missing' ? (
                   <MissingRuntimeRow key={provider} provider={provider} />
