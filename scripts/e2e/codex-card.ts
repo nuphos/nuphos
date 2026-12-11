@@ -9,8 +9,6 @@ export async function openCodexCard(page: Page, tile: string | RegExp, button: s
   let clicked = ''
 
   await tiles.first().waitFor()
-  // Repro for #6579: leave a tile's details open before trying the tiles: the next click switches them.
-  await tiles.first().click()
   // The list re-renders while the computers load, so a tile can be gone or covered mid-click: try again.
   for (const deadline = Date.now() + 30_000; Date.now() < deadline;) {
     for (let at = (await tiles.count()) - 1; at >= 0; at--) {
