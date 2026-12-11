@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.model.*
@@ -45,6 +46,11 @@ class MessageAttributionFixtureDeviceTest {
                         AgentEventRow(ChatRow.Event("thread", ChatRow.User("thread-content", "thread-message",
                             "Android checks finished\nThe source session supplied this update.", emptyList(),
                             sender = MessageAttribution("session", "Android Agent", "agent", "agent.thread"))), {})
+                        AgentEventRow(ChatRow.Event("raw", ChatRow.User("raw-content", "raw-message",
+                            "<nuphos_message_metadata>\n{\"version\":1,\"source\":\"agent.thread\"}\n</nuphos_message_metadata>\n\n" +
+                                "Fixture reply after the block\nIts second line.", emptyList(),
+                            sender = MessageAttribution("fixture-bot", "Fixture Bot", "agent", "agent.thread",
+                                sourceSessionId = "fixture-session", sentAt = "2026-10-22T00:00:00Z"))), {})
                         Text("An ordinary user message stays ordinary.")
                     }
                 }
@@ -68,10 +74,37 @@ class MessageAttributionFixtureDeviceTest {
         compose.onNodeWithText("CI completed").performClick()
         compose.onNodeWithText("Fixture attachment preserved").assertIsDisplayed()
         compose.onNodeWithText("Full event details stay readable.", substring = true).assertExists()
+        // Without a raw block there is nothing more to unfold.
+        compose.onAllNodesWithText("Technical details").assertCountEquals(0)
         capture("attribution-expanded-light.png")
-        compose.onNodeWithContentDescription("Collapse event").performClick()
+        // The whole row folds it again: no separate chevron to aim for.
+        compose.onNodeWithText("GitHub").assertHasClickAction().performClick()
         compose.onNodeWithText("Fixture attachment preserved").assertDoesNotExist()
         compose.onNodeWithText("Android checks finished").assertIsDisplayed()
+    }
+
+    @Test fun anAgentMessageIsOneLineAndFoldsItsRawMetadata() {
+        render()
+        // Sender and preview share one 48 dp line.
+        val row = compose.onNodeWithText("Android Agent").getUnclippedBoundsInRoot()
+        assertTrue("The row is ${row.height}", row.height >= 48.dp)
+        val name = compose.onNodeWithText("Android Agent", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val preview = compose.onNodeWithText("Android checks finished", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(name.center.y, preview.center.y, 1f)
+        assertTrue(preview.left > name.right)
+        compose.onNodeWithText("Android Agent").assert(SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Collapsed"))
+        // A raw metadata block meant for the agent stays out of the line and the opened text.
+        compose.onNodeWithText("Fixture reply after the block").assertIsDisplayed()
+        compose.onNodeWithText("nuphos_message_metadata", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Fixture Bot").performClick()
+        compose.onNodeWithText("Its second line.", substring = true).assertExists()
+        compose.onNodeWithText("nuphos_message_metadata", substring = true).assertDoesNotExist()
+        compose.onAllNodesWithTag("agent-message-metadata").assertCountEquals(0)
+        // It is one fold further down, with the fields people may need to report a problem.
+        compose.onNodeWithText("Technical details").performClick()
+        compose.onNodeWithTag("agent-message-metadata").assertTextContains("session: fixture-session", substring = true)
+        compose.onNodeWithTag("agent-message-metadata").assertTextContains("\"source\":\"agent.thread\"", substring = true)
     }
 
     private fun image(): String {

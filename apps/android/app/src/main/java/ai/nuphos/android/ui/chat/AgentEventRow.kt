@@ -4,26 +4,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,11 +38,15 @@ import androidx.compose.ui.platform.testTag
 import ai.nuphos.android.model.ChannelPostJump
 import ai.nuphos.android.model.ChannelPostPreview
 import ai.nuphos.android.model.MessageAttribution
+import ai.nuphos.android.model.MessageEnvelope
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.ui.components.MarkdownText
+import ai.nuphos.android.ui.components.TechnicalDetails
+import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -87,30 +89,59 @@ internal fun AgentEventRow(
     }
     var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
     val expandedState = stringResource(if (expanded) R.string.chat_expanded else R.string.chat_collapsed)
-    Column(Modifier.fillMaxWidth()) {
-        Surface(
-            onClick = { expanded = !expanded },
-            modifier = Modifier.fillMaxWidth().semantics { stateDescription = expandedState },
-            color = MaterialTheme.colorScheme.surface,
+    val toggle = stringResource(if (expanded) R.string.chat_event_collapse else R.string.chat_event_expand)
+    val (envelope, body) = remember(content.text) { MessageEnvelope.split(content.text) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().testTag("agent-message")) {
+        // One line: who wrote, then what they said, cut to fit. The whole row opens and closes it.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = EVENT_ROW_HEIGHT)
+                .clickable(onClickLabel = toggle) { expanded = !expanded }
+                .semantics(mergeDescendants = true) { stateDescription = expandedState },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EVENT_AVATAR_GAP),
         ) {
-            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(content.sender?.label.orEmpty(), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                Text(content.text.trim().lineSequence().firstOrNull().orEmpty(),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(2f).padding(start = 8.dp))
-                Icon(if (expanded) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,
-                    contentDescription = if (expanded) stringResource(R.string.chat_event_collapse) else stringResource(R.string.chat_event_expand))
-            }
+            sender?.let { EventSenderMark(it) }
+            Text(sender?.label.orEmpty(), style = IosText.subheadline, color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = EVENT_NAME_MAX_WIDTH))
+            if (!expanded) Text(MessageEnvelope.preview(body), style = IosText.subheadline, color = muted, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("agent-message-preview"))
         }
         if (expanded) {
-            Surface(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape = MaterialTheme.shapes.medium) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    MarkdownText(content.text, streaming = false, onLink = onLink)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { attachments() }
+            Column(Modifier.fillMaxWidth().padding(start = EVENT_AVATAR_SIZE + EVENT_AVATAR_GAP, bottom = 8.dp)) {
+                MarkdownText(body, streaming = false, onLink = onLink)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { attachments() }
+                if (sender != null && envelope != null) TechnicalDetails("${row.id}:metadata") {
+                    val fields = listOfNotNull("source" to sender.source, "sender" to sender.id,
+                        sender.sourceSessionId?.let { "session" to it }, sender.sentAt?.let { "sentAt" to it })
+                    val raw = fields.joinToString("\n") { (key, value) -> "$key: $value" } + "\n\n" + envelope
+                    Text(raw, style = IosText.caption2Mono, color = muted, modifier = Modifier.testTag("agent-message-metadata"))
                 }
             }
+        }
+    }
+}
+
+private val EVENT_ROW_HEIGHT = 48.dp
+private val EVENT_AVATAR_SIZE = 20.dp
+private val EVENT_AVATAR_GAP = 8.dp
+private val EVENT_NAME_MAX_WIDTH = 180.dp
+
+/** The sender's face: an agent's own, a linked service's logo, else the name's initial. */
+@Composable
+private fun EventSenderMark(sender: MessageAttribution) {
+    val logo = when (sender.id.lowercase()) {
+        "github" -> R.drawable.ic_resource_github
+        "linear" -> R.drawable.ic_resource_linear
+        else -> null
+    }
+    androidx.compose.foundation.layout.Box(Modifier.size(EVENT_AVATAR_SIZE).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        when {
+            sender.source == "agent.thread" ->
+                AgentAvatar(sender.sourceSessionId ?: sender.id, sender.agentRuntime, size = EVENT_AVATAR_SIZE, showBadge = false)
+            sender.source == "agent.resource" && logo != null ->
+                Icon(painterResource(logo), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+            else -> NuphosAvatar(NuphosUser(id = sender.id, name = sender.name, avatarURL = sender.avatarURL.orEmpty()), size = EVENT_AVATAR_SIZE)
         }
     }
 }
