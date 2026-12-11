@@ -306,8 +306,8 @@ final class BotPinsUITests: XCTestCase {
 
     /// An unread pin says its newest post in a bubble over its face, borrowing a
     /// free neighbour's tile. A question waits in the Inbox, so a waiting pin says
-    /// nothing; neither does a Bot at work, or an unread pin with no newest post,
-    /// so each lends its tile too.
+    /// nothing; neither does a Bot at work with nothing unread, or an unread pin with
+    /// no newest post, so each lends its tile too. A Bot at work still says an unread post.
     func testUnreadPinsSayTheirNewestPost() throws {
         let long = "I checked all three pricing pages and the annual discount is wrong on two of them."
         let cases: [(String, [String: (state: String, text: String)])] = [
@@ -317,6 +317,7 @@ final class BotPinsUITests: XCTestCase {
             ("pin-bubble-waiting-running", ["desk": ("waiting", "Approve the v2.4 release notes?"), "scout": ("running", "Still checking the pricing pages.")]),
             ("pin-bubble-beside-running", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("running", "Still checking the pricing pages."),
                                            "scout": ("quiet", "")]),
+            ("pin-bubble-running-unread", ["scout": ("running-unread", "Found 3 competitor launches this week.")]),
             ("pin-bubble-attachment", ["herald": ("unread", "")]),
             ("pin-bubble-full-row", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans."),
                                      "scout": ("unread", "Found 3 competitor launches this week."), "herald": ("unread", "")]),
@@ -332,9 +333,11 @@ final class BotPinsUITests: XCTestCase {
                 XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Needs your input", "A waiting Bot still says so to VoiceOver")
                 XCTAssertFalse(app.staticTexts[state.text].exists, "A waiting Bot says its question over its face")
             }
-            for (id, state) in states where state.state == "running" {
+            for (id, state) in states where state.state.hasPrefix("running") {
                 XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Running", "A Bot at work still says so to VoiceOver")
-                XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work says nothing over its face")
+            }
+            for (_, state) in states where state.state == "running" {
+                XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work with nothing unread says something over its face")
             }
             for (id, state) in states where state.state == "quiet" {
                 XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Unread posts", "A quiet pin still says so to VoiceOver")
@@ -584,7 +587,10 @@ final class BotPinsUITests: XCTestCase {
             case "waiting-unread":
                 row["readSeq"] = 1
                 row["inputRequests"] = [["id": "q-\(id)", "question": "Which region?", "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
-            default: row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
+            default:
+                // A Bot at work that posted before the viewer read its chat.
+                if state.state == "running-unread" { row["readSeq"] = 1 }
+                row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
             }
             return row
         }

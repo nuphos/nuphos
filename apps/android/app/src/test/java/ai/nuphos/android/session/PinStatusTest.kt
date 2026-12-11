@@ -87,6 +87,14 @@ class PinStatusTest {
         assertTrue(shouldShowPinBubble(askedThenPosted, typing = false))
     }
 
+    @Test fun aBotAtWorkStillBubblesAnUnreadReply() {
+        val working = bot.copy(runtimeState = JsonValue.parse("""{"state":"active","phase":"working"}"""),
+            lastMessage = JsonValue.parse("""{"text":"Found 3 launches","mine":false}"""))
+        assertEquals(PinStatus.Running, pinStatus(working, listOf(working)))
+        assertTrue(shouldShowPinBubble(working, typing = false))
+        assertFalse(shouldShowPinBubble(working.copy(unread = JsonValue.Bool(false)), typing = false))
+    }
+
     @Test fun breakablePinLabelInsertsBreakOpportunityAfterSeparatorsOnly() {
         assertEquals("release-\u200Bplanning", breakablePinLabel("release-planning"))
         assertEquals("ops/\u200Bbot_\u200Bv2", breakablePinLabel("ops/bot_v2"))
