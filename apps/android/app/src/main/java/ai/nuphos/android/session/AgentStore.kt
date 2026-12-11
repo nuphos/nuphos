@@ -649,6 +649,7 @@ class AgentStore(
                 .also { session ->
                     val row = channel(sessionId)
                     session.faces = row?.faces.orEmpty()
+                    session.groupPhoto = row?.groupPhoto
                     session.botId = row?.botId
                 }
         }
