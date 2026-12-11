@@ -20,6 +20,8 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
                           LGPL-2.1-or-later
   curl 8.23.0             curl                      https://curl.se
   OpenSSL 3.6.5           Apache-2.0                https://www.openssl.org
+  Mbed TLS 4.1.2          Apache-2.0 OR             https://www.trustedfirmware.org/projects/mbed-tls
+                          GPL-2.0-or-later
   nghttp2 1.71.0          MIT                       https://nghttp2.org
   libssh2 1.11.1          BSD-3-Clause              https://libssh2.org
   zlib 1.4                Zlib                      https://zlib.net
@@ -35,14 +37,13 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
   openab 0.10.0           MIT                       apps/runtime/openab, from
                                                     https://github.com/zeabur/openab
 
-  OpenSSL and zlib are linked statically into curl, git and Node.js; nghttp2, libssh2 and Expat
-  into curl and git.
-
-  OPEN QUESTION, to be cleared before any build with -PnuphosRuntimeExecutables=true is
-  distributed: git-remote-http (Git, GPL-2.0-only) statically links OpenSSL 3 (Apache-2.0) through
-  libcurl. Apache-2.0 is generally considered incompatible with GPL-2.0-only, and Git carries no
-  OpenSSL exception. Until this is resolved (for example by building git's libcurl with a
-  GPL-2.0-compatible TLS backend), do not distribute an app that contains libgitremotehttp.so.
+  Static linking: the curl executable links curl's libcurl with OpenSSL, nghttp2, libssh2 and
+  zlib; Node.js links OpenSSL and zlib. Git (git and git-remote-http) does not link OpenSSL: Git is
+  built with NO_OPENSSL, and git-remote-http links a separate build of libcurl whose TLS backend is
+  Mbed TLS, with nghttp2, zlib and Expat. Mbed TLS is used under the GPL-2.0-or-later option of its
+  dual licence; its drivers/everest code (Apache-2.0 only) is disabled in the default
+  configuration it is built with. scripts/check_no_openssl.sh fails the build when the symbol
+  table of git or git-remote-http contains OpenSSL or everest symbols.
   ripgrep and openab also statically link Rust crates from crates.io under their own licences
   (each crate's licence is declared in the pinned Cargo.lock).
 
