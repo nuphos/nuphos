@@ -13,6 +13,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
+import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
@@ -195,12 +196,14 @@ export function prepareClaudeHome(userDir: string, workspace: string): string | 
   }
 }
 
-/** A plain home, which for OpenCode also carries the provider saved beside it. */
+/** A plain home, which for OpenCode and Antigravity also carries the provider saved beside it. */
 function prepareOwnHome(provider: LocalAgentProvider, userDir: string): string | undefined {
   const home = prepareShimHome(provider, userDir)
 
   try {
     if (home && provider === 'opencode') applyOpenCodeProvider(userDir, home)
+    if (home && provider === 'antigravity')
+      applyAntigravityProvider(home, Boolean(readCustomProviders(userDir).antigravity))
 
     return home
   } catch {

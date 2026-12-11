@@ -629,10 +629,14 @@ private fun ChatRowView(
         is ChatRow.User -> if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
             UserMessageContent(row.sender, row.text, selectable = selecting) { UserAttachments(row, session) }
         } else UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
-        // A reply's words are not selectable on Android, so its menu offers only a reaction.
-        is ChatRow.AssistantText -> if (row.reactable) MessageActions(row.messageId, session, selectable = false) {
-            MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
-        } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink)
+        is ChatRow.AssistantText -> if (row.reactable) MessageActions(
+            messageId = row.messageId,
+            session = session,
+            selectable = !row.streaming && row.text.isNotBlank(),
+            copyText = row.text.takeIf { !row.streaming && it.isNotBlank() },
+        ) { selecting ->
+            MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = selecting)
+        } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = !row.streaming && row.text.isNotBlank())
         is ChatRow.Downloads -> {
             val agents = LocalAgentStore.current
             val auth = LocalAuthSession.current
@@ -766,20 +770,34 @@ private fun MessageReactionsRow(row: ChatRow.Reactions, session: ChatSession) {
 }
 
 /**
- * A long press on a finished message opens its menu, as on a channel post: Add reaction, and Select Text on a person's
- * message, whose words were selectable before. Select Text makes them selectable, so a long press there picks a passage
- * instead of opening the menu.
+ * A long press on a finished message opens its menu, as on a channel post: Add reaction, Copy (when provided),
+ * and Select Text. Select Text enables text selection on the message so a long press picks a passage instead
+ * of opening the menu, while quick taps still dispatch links/images and exit selection mode.
  */
 @Composable
-private fun MessageActions(messageId: String, session: ChatSession, selectable: Boolean, content: @Composable (selecting: Boolean) -> Unit) {
+private fun MessageActions(
+    messageId: String,
+    session: ChatSession,
+    selectable: Boolean,
+    copyText: String? = null,
+    content: @Composable (selecting: Boolean) -> Unit,
+) {
     val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
     val haptics = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember(messageId) { mutableStateOf(false) }
     var picking by remember(messageId) { mutableStateOf(false) }
     var selecting by remember(messageId) { mutableStateOf(false) }
     val set = rememberReactionSetter { emoji, add -> viewer != null && session.react(messageId, emoji, viewer, add) }
     val add = stringResource(R.string.reactions_add)
     val selectText = stringResource(R.string.chats_select_text)
+    val copy = stringResource(R.string.chats_copy)
+    val copyToClipboard = {
+        copyText?.let { text ->
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(copy, text))
+        }
+    }
     Box(Modifier
         .pointerInput(selecting) {
             if (selecting) {
@@ -795,8 +813,11 @@ private fun MessageActions(messageId: String, session: ChatSession, selectable: 
             })
         }
         .semantics {
-            customActions = listOfNotNull(CustomAccessibilityAction(add) { picking = true; true },
-                if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null)
+            customActions = listOfNotNull(
+                CustomAccessibilityAction(add) { picking = true; true },
+                if (copyText != null) CustomAccessibilityAction(copy) { copyToClipboard(); true } else null,
+                if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
+            )
         }
         .testTag("message-actions:$messageId")) {
         content(selecting)
@@ -804,6 +825,12 @@ private fun MessageActions(messageId: String, session: ChatSession, selectable: 
             DropdownMenuItem(text = { Text(add) },
                 leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                 onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+            if (copyText != null) DropdownMenuItem(
+                text = { Text(copy) },
+                leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
+                onClick = { menu = false; copyToClipboard() },
+                modifier = Modifier.testTag("message-copy-text"),
+            )
             if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                 onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
         }

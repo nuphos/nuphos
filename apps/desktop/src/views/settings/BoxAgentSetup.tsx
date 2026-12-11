@@ -66,8 +66,11 @@ export function BoxAgentSetup({
   const here = useThisComputer()
   const { deviceId } = device
   const onThisComputer = isThisComputer(here, { userId: device.ownerUserId, deviceId })
+  // The computer's own Antigravity takes no name: there is nothing to choose before adding it.
+  const own = provider === 'antigravity'
   // On this computer, a provider of the runtime's own can stand in for its sign-in.
-  const ownProvider = isCustomProviderAgent(provider) && onThisComputer ? provider : undefined
+  const ownProvider =
+    isCustomProviderAgent(provider) && !own && onThisComputer ? provider : undefined
   const ownable = ownSignIn(useLocalRuntimeState(), provider) && onThisComputer
   const custom = draft.kind === 'none' ? undefined : ownProvider
   const blocked = creating || !name.trim() || (custom !== undefined && draftIncomplete(draft))
@@ -91,9 +94,6 @@ export function BoxAgentSetup({
           toast.apiError(t('Could not remove the unfinished runtime'), cause),
         )
   }
-  // The computer's own Antigravity takes no name: there is nothing to choose before adding it.
-  const own = provider === 'antigravity'
-
   const create = async () => {
     const chosen = name.trim()
 
