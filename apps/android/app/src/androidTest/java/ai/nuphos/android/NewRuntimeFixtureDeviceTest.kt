@@ -54,8 +54,8 @@ class NewRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("new-runtime-use-only").assertDoesNotExist()
         shot("new-runtime-owner-instruction.png")
     }
-    /** Antigravity's sign-in is the computer's own: the list offers to install it, or to sign it in again, never a second one. */
-    @Test fun antigravityIsListedUnlessSignedIn() {
+    /** Each Antigravity has an account of its own: the list offers it where it is missing, to add another where one is signed in, and to sign in again where it is signed out. */
+    @Test fun antigravityIsListedOnEveryComputer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext
         val zh = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("zh-CN")) })
@@ -95,14 +95,15 @@ class NewRuntimeFixtureDeviceTest {
             shot("new-runtime-antigravity-$name.png")
             compose.onAllNodesWithTag("new-runtime-provider-antigravity").fetchSemanticsNodes().size
         }
-        assertEquals("A computer without Antigravity cannot add it", 1, rows["no-antigravity"])
-        assertEquals("A signed-in Antigravity is listed again", 0, rows["signed-in"])
+        assertEquals("A computer without Antigravity is offered it", 1, rows["no-antigravity"])
+        assertEquals("A computer with a signed-in Antigravity is offered another", 1, rows["signed-in"])
+        assertEquals("A signed-out Antigravity is offered its sign-in", 1, rows["signed-out"])
         compose.runOnIdle { state = "signed-out" }
         compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().assertIsEnabled()
         compose.onNodeWithText(zh.getString(R.string.new_runtime_sign_in, "Antigravity")).assertIsDisplayed()
     }
-    /** A computer without Antigravity installs it from the list at once: there is no name to choose, and nothing to remove. */
-    @Test fun antigravityWithoutItInstallsAtOnce() {
+    /** A new Antigravity is named like any other runtime, then taken to its sign-in; leaving it removes the new instance. */
+    @Test fun aNewAntigravityIsNamedThenSignedIn() {
         val device = RuntimeDevice("host", "Synthetic Studio", true, null, "unavailable", null, null, null, "manage")
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         var dark by mutableStateOf(false)
@@ -110,7 +111,7 @@ class NewRuntimeFixtureDeviceTest {
             val scope = rememberCoroutineScope()
             store = remember { NewRuntimeStore(object : RuntimeCreationTransport {
                 override suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime {
-                    creates++; gate.await(); return CreatedRuntime(null, "local_owner_host_antigravity", "Antigravity")
+                    creates++; gate.await(); return CreatedRuntime(instanceId, "local_owner_host_antigravity", label)
                 }
                 override suspend fun discard(deviceId: String, instanceId: String) { deletes++ }
             }, scope, device, { emptyList() }, { true }, {}, { finished = true }) }
@@ -132,19 +133,22 @@ class NewRuntimeFixtureDeviceTest {
         }
         compose.runOnIdle { dark = false }
         compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().performClick()
-        compose.waitUntil { creates == 1 }
-        compose.onNodeWithTag("new-runtime-name").assertDoesNotExist()
-        compose.onNodeWithTag("new-runtime-continue").assertIsNotEnabled()
+        compose.onNodeWithTag("new-runtime-name").assertTextContains("Antigravity")
+        compose.runOnIdle { assertEquals("Antigravity is not created before it is named", 0, creates) }
         for (theme in listOf("light", "dark")) {
             compose.runOnIdle { dark = theme == "dark" }
-            shot("new-runtime-antigravity-installing-$theme.png")
+            shot("new-runtime-antigravity-name-$theme.png")
         }
+        compose.runOnIdle { dark = false }
+        compose.onNodeWithTag("new-runtime-continue").performClick()
+        compose.waitUntil { creates == 1 }
+        compose.onNodeWithTag("new-runtime-continue").assertIsNotEnabled()
         gate.complete(Unit)
         compose.waitUntil { store.runtime != null }
         assertEquals("local_owner_host_antigravity", store.runtime?.id)
         compose.runOnIdle { store.close() }
-        compose.waitForIdle()
-        assertEquals(1, creates); assertEquals(0, deletes)
+        compose.waitUntil { deletes == 1 }
+        assertEquals(1, creates)
     }
     @Test fun chooseNameCreateThenCancelCleansOnlyNewRuntime() {
         val device = RuntimeDevice("host", "Synthetic Laptop", true, null, "unavailable", null, null, null, "manage")

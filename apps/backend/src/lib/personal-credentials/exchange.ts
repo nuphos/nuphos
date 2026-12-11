@@ -21,6 +21,10 @@ export const NAMES: Record<PersonalCredentialProvider, string> = {
   gmail: 'Gmail',
   'google-drive': 'Google Drive',
   'google-calendar': 'Google Calendar',
+  outlook: 'Outlook',
+  'outlook-calendar': 'Outlook Calendar',
+  onedrive: 'OneDrive',
+  'microsoft-teams': 'Microsoft Teams',
 }
 
 /** The callback is on the backend's public origin (NUPHOS_PUBLIC_BACKEND_URL). */

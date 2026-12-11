@@ -55,6 +55,9 @@ struct ProfileSheet: View {
                             session.signOut()
                         }
                     }
+                    if let token = session.token, let user = session.user {
+                        NavigationLink("Vault") { VaultView(token: token, userId: user.id) }
+                    }
                     NavigationLink("Two-factor authentication") { twoFactor }
                 }
                 .listRowBackground(Theme.surface)

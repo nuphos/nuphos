@@ -9,7 +9,21 @@ import { accountSignal, signedIn, stillCurrent } from '../account-request.ts'
 
 import { buildAtlasError } from './error.ts'
 
+import type { SignedIn } from '../account-request.ts'
 import type { IpcMainInvokeEvent } from 'electron'
+
+// The 120 s budget covers the download too. Before the response, fetch
+// rejects with a TimeoutError; a body already streaming ends with an AbortError
+// instead, so the signal's reason is the one to read. Neither has a backend
+// code, so the export toast would drop it; give it one.
+function timedOut(account: SignedIn, signal: AbortSignal, error: unknown) {
+  const cause: unknown = signal.aborted ? signal.reason : error
+
+  if (cause instanceof Error && cause.name === 'TimeoutError' && !account.signal.aborted)
+    return buildAtlasError('The export timed out after 2 minutes', 'migration_timeout')
+
+  return error
+}
 
 export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string): Promise<boolean> {
   if (!/^[a-f0-9]{24}$/.test(teamId)) throw new Error('Invalid team ID')
@@ -23,10 +37,13 @@ export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string):
 
   stillCurrent(account)
   if (chosen.canceled || !chosen.filePath) return false
+  const signal = accountSignal(account, 120_000)
   const response = await fetch(`${account.api}/teams/${teamId}/migration/export`, {
     method: 'POST',
     headers: { authorization: `Bearer ${account.token}` },
-    signal: accountSignal(account, 120_000),
+    signal,
+  }).catch((error: unknown) => {
+    throw timedOut(account, signal, error)
   })
 
   stillCurrent(account)
@@ -41,7 +58,10 @@ export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string):
     )
   }
   if (!response.body || !response.headers.get('content-type')?.startsWith('application/zip'))
-    throw new Error('The server did not return a team ZIP archive')
+    throw buildAtlasError(
+      'The server did not return a team ZIP archive',
+      'invalid_migration_archive',
+    )
   const temporary = `${chosen.filePath}.${crypto.randomUUID()}.partial`
   let bytes = 0
   const bound = new Transform({
@@ -49,7 +69,7 @@ export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string):
       try {
         stillCurrent(account)
         bytes += chunk.byteLength
-        if (bytes > 100_000_000) throw new Error('Team ZIP exceeds 100 MB')
+        if (bytes > 100_000_000) throw buildAtlasError('Team ZIP exceeds 100 MB', 'migration_limit')
         callback(null, chunk)
       } catch (error) {
         callback(error as Error)
@@ -67,6 +87,8 @@ export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string):
     await rename(temporary, chosen.filePath)
 
     return true
+  } catch (error) {
+    throw timedOut(account, signal, error)
   } finally {
     await rm(temporary, { force: true })
   }

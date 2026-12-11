@@ -129,12 +129,14 @@ fun MarkdownText(
         if (streaming) streamLatch.value = true
     }
 
+    val markdown = remember(text) { htmlImagesAsMarkdown(text) }
+
     CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalMarkdownStreaming provides streaming) {
         val documentModifier = modifier.fillMaxWidth()
         if (streamLatch.value) {
-            StreamingMarkdownDocument(text, documentModifier, compact, bodyStyle)
+            StreamingMarkdownDocument(markdown, documentModifier, compact, bodyStyle)
         } else {
-            StaticMarkdownDocument(text, documentModifier, compact, bodyStyle)
+            StaticMarkdownDocument(markdown, documentModifier, compact, bodyStyle)
         }
     }
 }
@@ -484,6 +486,45 @@ internal fun containsMarkdownTable(markdown: String): Boolean {
  */
 internal fun bareUrlEnd(literal: String): Int =
     literal.indexOfFirst { it.code > 0x7F && it.category.code[0] in "PZ" }.takeIf { it >= 0 } ?: literal.length
+
+private val IMG_TAG = Regex("""<img\b[^>\n]*>""", RegexOption.IGNORE_CASE)
+private val IMG_SOURCE = Regex("""\bsrc\s*=\s*["'](https://[^"'\s]+)["']""", RegexOption.IGNORE_CASE)
+private val IMG_ALT = Regex("""\balt\s*=\s*"([^"\n]*)"""", RegexOption.IGNORE_CASE)
+private val CODE_SPAN = Regex("""(`+).+?\1""")
+private val FENCE_RUN = Regex("""^(`{3,}|~{3,})""")
+
+/**
+ * The renderer drops HTML, so an `<img src="https://…">` tag, on its own line or in a table cell, would show
+ * nothing. Each one becomes `![alt](https://…)`, as iOS shows it (#6426). An http source, and a tag in a code
+ * block or inline code, stay as written; width and height are not kept.
+ */
+internal fun htmlImagesAsMarkdown(text: String): String {
+    if (!text.contains("<img", ignoreCase = true)) return text
+    var fence: String? = null
+    return text.split("\n").joinToString("\n") { line ->
+        val trimmed = line.trimStart(' ')
+        val shallow = line.length - trimmed.length < 4
+        val run = if (shallow) FENCE_RUN.find(trimmed)?.value else null
+        val open = fence
+        when {
+            open != null -> {
+                if (run != null && run[0] == open[0] && run.length >= open.length && trimmed.trimEnd() == run) fence = null
+                line
+            }
+            run != null -> { fence = run; line }
+            !shallow -> line
+            else -> {
+                val code = CODE_SPAN.findAll(line).map { it.range }.toList()
+                IMG_TAG.replace(line) { tag ->
+                    val source = IMG_SOURCE.find(tag.value)?.groupValues?.get(1)
+                    if (source == null || code.any { it.first <= tag.range.last && tag.range.first <= it.last }) return@replace tag.value
+                    val alt = IMG_ALT.find(tag.value)?.groupValues?.get(1).orEmpty().replace(Regex("""[\\\[\]]"""), """\\$0""")
+                    "![$alt](${source.replace("&amp;", "&").replace("(", "%28").replace(")", "%29")})"
+                }
+            }
+        }
+    }
+}
 
 internal sealed class MarkdownStreamUpdate {
     data object None : MarkdownStreamUpdate()

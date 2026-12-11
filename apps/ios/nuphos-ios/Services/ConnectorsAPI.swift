@@ -90,14 +90,14 @@ enum ConnectorsAPI {
 
     // MARK: - Transport
 
-    private struct Empty: Encodable {}
+    struct Empty: Encodable {}
 
     private struct ErrorEnvelope: Decodable {
         struct Inner: Decodable { let message: String? }
         let error: Inner?
     }
 
-    private static func send<B: Encodable, T: Decodable>(
+    static func send<B: Encodable, T: Decodable>(
         _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval = 30
     ) async throws -> T {
         let data = try await raw(method, path, token: token, body: body, timeout: timeout)
@@ -106,7 +106,7 @@ enum ConnectorsAPI {
 
     /// For the binds and teardowns whose response the app never reads — several
     /// of them answer 204, which no decoder can turn into a value.
-    private static func sendIgnoringResponse<B: Encodable>(
+    static func sendIgnoringResponse<B: Encodable>(
         _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval = 30
     ) async throws {
         _ = try await raw(method, path, token: token, body: body, timeout: timeout)

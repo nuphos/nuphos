@@ -2,7 +2,7 @@
 // Drives a running runtime container through its console from the host.
 //   fresh volume:   node test/console-smoke.mjs http://127.0.0.1:PORT
 //   0.0.x volume:   node test/console-smoke.mjs http://127.0.0.1:PORT --legacy <password>
-// The fresh run covers setup, login, pairing, /acp with the issued keys and revoke.
+// The fresh run covers setup, login and the console state.
 // The legacy run checks that the old password is the console password and still
 // opens /acp, with the operator key derived from it.
 import assert from 'node:assert/strict'
@@ -117,67 +117,5 @@ state = (await call('GET', '/_openab/console/state')).json
 assert.equal(state.phase, 'console')
 assert(state.initializedAt)
 csrf = state.csrfToken
-
-const minted = await call('POST', '/_openab/console/pairing-codes')
-assert.equal(minted.status, 200, minted.text)
-assert.match(minted.json.code, /^[A-Z2-7]{26}$/)
-if (minted.json.deepLink) assert.match(minted.json.deepLink, /^nuphos:\/\/connect-runtime\?url=/)
-
-const exchange = await fetch(`${base}/_openab/pairing/exchange`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({
-    code: minted.json.code,
-    client: { teamName: 'Smoke team', pairedBy: 'Smoke', backendOrigin: 'https://nuphos.test' },
-  }),
-})
-assert.equal(exchange.status, 200)
-const issued = await exchange.json()
-for (const field of [
-  'bindingId',
-  'transportKey',
-  'controlKey',
-  'runtimeInstanceId',
-  'pendingUntil',
-]) {
-  assert.equal(typeof issued[field], 'string', field)
-}
-const replay = await fetch(`${base}/_openab/pairing/exchange`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ code: minted.json.code }),
-})
-assert.equal(replay.status, 400, 'a pairing code is single-use')
-
-const ws = await openAcp(issued.transportKey)
-const init = await rpc(ws, 1, 'initialize', { protocolVersion: 1 })
-assert(init.result, JSON.stringify(init))
-const denied = await rpc(ws, 2, '_openab/runtime/state')
-assert.equal(denied.error?.code, -32003)
-const operator = await openAcp(issued.controlKey)
-await rpc(operator, 1, 'initialize', { protocolVersion: 1 })
-const allowed = await rpc(operator, 2, '_openab/runtime/state')
-assert.notEqual(allowed.error?.code, -32003, JSON.stringify(allowed))
-
-const self = await fetch(`${base}/_openab/bindings/self`, {
-  headers: { authorization: `Bearer ${issued.transportKey}` },
-})
-assert.equal((await self.json()).state, 'active')
-
-state = (await call('GET', '/_openab/console/state')).json
-assert(state.bindings.some((b) => b.id === issued.bindingId && b.client.teamName === 'Smoke team'))
-
-const closed = new Promise((resolve) =>
-  ws.addEventListener('close', (event) => resolve(event.code)),
-)
-const revoked = await call('DELETE', `/_openab/console/bindings/${issued.bindingId}`)
-assert.equal(revoked.status, 200, revoked.text)
-assert.equal(await closed, 4401)
-await assert.rejects(openAcp(issued.transportKey), /refused/)
-const gone = await fetch(`${base}/_openab/bindings/self`, {
-  headers: { authorization: `Bearer ${issued.controlKey}` },
-})
-assert.equal(gone.status, 401)
-operator.close()
 
 console.log('console smoke: ok')

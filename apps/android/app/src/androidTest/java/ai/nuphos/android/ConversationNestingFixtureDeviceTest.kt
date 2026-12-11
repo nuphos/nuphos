@@ -196,11 +196,11 @@ class ConversationNestingFixtureDeviceTest {
         val indent = with(compose.density) { 32.dp.toPx() }
         assertEquals(indent, left("Summarize standup notes") - left("No project"), 0.5f)
         assertEquals(indent, left("Refresh landing page") - left("site"), 0.5f)
-        // An unread Task's dot stays in the gutter at the list's edge, clear of the tree lines.
+        // An unread Task's dot stays in the 26dp gutter at the list's edge, clear of the tree lines.
         val rowLeft = compose.onNodeWithTag("task-project:project:/work/api").fetchSemanticsNode().boundsInRoot.left
         val dot = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(
             androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Unread reply"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("dot at ${dot.left - rowLeft}..${dot.right - rowLeft}", dot.left >= rowLeft && dot.right - rowLeft <= with(compose.density) { 16.dp.toPx() })
+        assertTrue("dot at ${dot.left - rowLeft}..${dot.right - rowLeft}", dot.left >= rowLeft && dot.right - rowLeft <= with(compose.density) { 26.dp.toPx() })
         shot("projects")
         compose.onNodeWithTag("task-project:project:/work/site").performClick()
         compose.onNodeWithText("Refresh landing page").assertDoesNotExist()

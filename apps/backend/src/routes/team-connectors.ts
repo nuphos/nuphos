@@ -21,6 +21,7 @@ import { publicView as cloudflareAccountView } from '@/routes/cloudflare-account
 import { publicView as figmaIntegrationView } from '@/routes/figma-integrations'
 import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
 import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
+import { publicView as canvaIntegrationView } from '@/routes/canva-integrations'
 import { gcpProjectsView } from '@/routes/gcp-projects'
 import { publicView as githubInstallationView } from '@/routes/github-installations'
 import { publicView as gitlabBindingView } from '@/routes/gitlab-bindings'
@@ -128,6 +129,7 @@ teamConnectorsRoutes.get('/', async (c) => {
     figma: connectorViews('figma', doc?.figmaIntegrations, figmaIntegrationView),
     supabase: connectorViews('supabase', doc?.supabaseIntegrations, supabaseIntegrationView),
     vercel: connectorViews('vercel', doc?.vercelIntegrations, vercelIntegrationView),
+    canva: connectorViews('canva', doc?.canvaIntegrations, canvaIntegrationView),
     resend: connectorViews('resend', doc?.resendIntegrations, resendIntegrationView),
     trello: connectorViews('trello', doc?.trelloIntegrations, trelloIntegrationView),
     posthog: connectorViews('posthog', doc?.posthogIntegrations, posthogPublicView),

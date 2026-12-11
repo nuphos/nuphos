@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { getReadableConversation } from '@/lib/agent/db'
+import { isBot } from '@/lib/agent/db/access'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { AppError } from '@/lib/errors'
@@ -123,7 +124,7 @@ export type ReadConversation = (
   userId: string,
   teamId: string,
   sessionId: string,
-) => Promise<{ title?: string; runtimeState?: SessionExecutionState | null } | null>
+) => Promise<{ title?: string; runtimeState?: SessionExecutionState | null; bot?: boolean } | null>
 
 /** Puts a conversation on the phone's Live Activity, so its turns reach the Lock Screen. */
 export function createLiveActivityRoutes(
@@ -145,6 +146,9 @@ export function createLiveActivityRoutes(
     const conversation = await readConversation(userId, teamId, sessionId)
 
     if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
+    // A Bot never goes on the card (see `join`), though a card an older backend
+    // started may list one. Accepted, so the app does not send it again.
+    if (conversation.bot) return c.json({ ok: true })
     await register(
       sessionId,
       { token: token.toLowerCase(), userId, environment, ...(deviceId ? { deviceId } : {}) },
@@ -177,7 +181,7 @@ async function readConversation(userId: string, teamId: string, sessionId: strin
   const openabSessionId = liveAttachment(conversation)?.openabSessionId
   const [runtimeState] = await readRuntimeStates(teamId, [openabSessionId])
 
-  return { title: conversation.title, runtimeState }
+  return { title: conversation.title, runtimeState, bot: isBot(conversation) }
 }
 
 export function createComputerSubscriptionRoutes(

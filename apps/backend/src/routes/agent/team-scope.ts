@@ -197,6 +197,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'supabaseIntegrationIds',
     ),
     vercelIntegrationIds: normalizeObjectIdList(raw.vercelIntegrationIds, 'vercelIntegrationIds'),
+    canvaIntegrationIds: normalizeObjectIdList(raw.canvaIntegrationIds, 'canvaIntegrationIds'),
     deviceIds: normalizeStringList(raw.deviceIds, 'deviceIds'),
     // Opt-in. Absent and [] both select nothing; this is not a team-wide connector.
     mcpServerIds: normalizeObjectIdList(raw.mcpServerIds, 'mcpServerIds'),

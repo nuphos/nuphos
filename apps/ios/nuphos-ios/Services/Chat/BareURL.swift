@@ -13,6 +13,15 @@ enum BareURL {
         return (String(literal[..<end]), String(literal[end...]))
     }
 
+    /// Whether `text` is one http or https address with nothing around it: the rule
+    /// Desktop `isWebUrl` follows too.
+    static func isWhole(_ text: String) -> Bool {
+        guard !text.contains(where: \.isWhitespace), let url = URL(string: text),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https"
+        else { return false }
+        return url.host?.isEmpty == false
+    }
+
     private static func breaks(_ scalar: Unicode.Scalar) -> Bool {
         guard !scalar.isASCII else { return false }
         switch scalar.properties.generalCategory {

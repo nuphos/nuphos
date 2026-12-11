@@ -230,6 +230,7 @@ function ConnectorsList({
       figmaIntegrations={accounts?.figma ?? []}
       supabaseIntegrations={accounts?.supabase ?? []}
       vercelIntegrations={accounts?.vercel ?? []}
+      canvaIntegrations={accounts?.canva ?? []}
       onpremClusters={accounts?.onprem ?? []}
       upstashAccounts={accounts?.upstash ?? []}
       resendIntegrations={accounts?.resend ?? []}

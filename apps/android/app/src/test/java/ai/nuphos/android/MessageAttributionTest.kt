@@ -72,6 +72,13 @@ class MessageAttributionTest {
         assertNull(MessageAttribution.parse(metadata(source = "agent.resource", type = "system"))?.channelPost)
     }
 
+    @Test fun everyChannelBridgeNamesItsSender() {
+        for (source in listOf("slack", "discord", "lark", "whatsapp")) {
+            val row = ChatRow.rows(listOf(message(metadata(source)))).filterIsInstance<ChatRow.User>().single()
+            assertEquals(source, "Test Bot", row.sender?.label)
+        }
+    }
+
     @Test fun viaMustHaveAnIdentityAndOnlyAppliesToNuphos() {
         assertNull(MessageAttribution.parse(metadata(type = "agent", via = """, "onBehalfOf":{"displayName":"Can"}""")))
         val external = metadata("slack", "user", """, "onBehalfOf":{"id":"owner","displayName":"Can"}""")

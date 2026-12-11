@@ -40,6 +40,7 @@ const emptyAccess: AgentCredentialSelection = {
   figmaIntegrationIds: [],
   supabaseIntegrationIds: [],
   vercelIntegrationIds: [],
+  canvaIntegrationIds: [],
   upstashAccountIds: [],
   cloudflareAccountIds: [],
 }
@@ -82,6 +83,7 @@ const options: AgentCredentialOptions = {
   figmaIntegrations: [],
   supabaseIntegrations: [],
   vercelIntegrations: [],
+  canvaIntegrations: [],
   upstashAccounts: [],
   cloudflareAccounts: [],
 }

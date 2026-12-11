@@ -1,0 +1,83 @@
+diff -ruN a/ios_system.m b/ios_system.m
+--- a/ios_system.m	2026-11-22 05:02:01
++++ b/ios_system.m	2026-12-07 13:43:09
+@@ -3175,8 +3175,18 @@
+     // delete information associated with current session:
+     if (sessionList == nil) return;
+     id sessionKey = @((NSUInteger)sessionId);
++    sessionParameters* closed = NULL;
+     @synchronized(sessionList) {
++        closed = (sessionParameters*)[[sessionList objectForKey: sessionKey] pointerValue];
+         [sessionList removeObjectForKey: sessionKey];
++    }
++    // The dictionary holds the session as a raw pointer, so removing it freed nothing: each
++    // closed session leaked its parameters (about 6 KB). Callers close a session only after its
++    // commands have ended.
++    if (closed != NULL) {
++        for (int i = 0; i < closed->numCommandsAllocated; i++) free(closed->commandName[i]);
++        free(closed->commandName);
++        free(closed);
+     }
+     currentSession = NULL;
+ }
+diff -ruN a/libc_replacement.c b/libc_replacement.c
+--- a/libc_replacement.c	2026-11-22 05:02:01
++++ b/libc_replacement.c	2026-12-07 13:45:02
+@@ -191,6 +191,11 @@
+ static pthread_mutex_t thread_completion_mutex = PTHREAD_MUTEX_INITIALIZER;
+ static pthread_cond_t thread_completed = PTHREAD_COND_INITIALIZER;
+ 
++static void unlock_thread_completion_mutex(void *unused) {
++    (void)unused;
++    pthread_mutex_unlock(&thread_completion_mutex);
++}
++
+ static void notify_thread_completion(void) {
+     pthread_mutex_lock(&thread_completion_mutex);
+     pthread_cond_broadcast(&thread_completed);
+@@ -291,6 +296,7 @@
+ 
+ // We do not recycle process ids too quickly to avoid collisions.
+ void storeEnvironment(char* envp[]);
++void resetEnvironment(pid_t pid);
+ extern void ios_resetPidWorkerState(pid_t pid);
+ static inline const pid_t ios_nextAvailablePid(void) {
+     ios_cleanupWait(); // Don't start a command while another is ending.
+@@ -305,6 +311,9 @@
+         command_status[current_pid] = 130; // Cancellation before a recorded exit.
+         ios_resetPidWorkerState(current_pid);
+         thread_ids[current_pid] = -1; // Not yet started
++        // Free the copy the slot's previous command left behind (ios_releaseThread keeps it, see there);
++        // dropping the pointer leaked one environment per command. Not when the slot is the parent's.
++        if (current_pid != previousPidId) resetEnvironment(current_pid);
+         numVariablesSet[current_pid] = 0;
+         environment[current_pid] = NULL;
+         storeEnvironment(currentEnvironment); // duplicate the environment variables
+@@ -346,6 +355,9 @@
+             command_status[current_pid] = 130; // Cancellation before a recorded exit.
+             ios_resetPidWorkerState(current_pid);
+             thread_ids[current_pid] = -1; // Not yet started
++            // Free the copy the slot's previous command left behind (ios_releaseThread keeps it, see there);
++            // dropping the pointer leaked one environment per command. Not when the slot is the parent's.
++            if (current_pid != previousPidId) resetEnvironment(current_pid);
+             numVariablesSet[current_pid] = 0;
+             environment[current_pid] = NULL;
+             storeEnvironment(currentEnvironment); // duplicate the environment variables
+@@ -727,10 +739,16 @@
+     // ios_system detaches command threads, so pthread_join cannot wait for them.
+     // Include the allocated-but-not-started (-1) state and recheck under the
+     // notification mutex to avoid losing an exit between the check and wait.
++    // pthread_cond_wait is a cancellation point and re-acquires the mutex before the
++    // cancellation cleanup handlers run. Without this handler a cancelled waiter (e.g. a
++    // shell cancelled while waiting for a pipeline stage) keeps thread_completion_mutex
++    // forever: every ending command then blocks in notify_thread_completion, the cleanup
++    // counter never returns to zero, and no new command can get a pid.
+     pthread_mutex_lock(&thread_completion_mutex);
++    pthread_cleanup_push(unlock_thread_completion_mutex, NULL);
+     while (atomic_load(&thread_ids[pid]) != 0)
+         pthread_cond_wait(&thread_completed, &thread_completion_mutex);
+-    pthread_mutex_unlock(&thread_completion_mutex);
++    pthread_cleanup_pop(1);
+     // fprintf(stderr, "Returning from ios_waitpid for %d \n", pid);
+     return;
+ }
