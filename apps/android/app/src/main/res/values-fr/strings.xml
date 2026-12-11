@@ -31,6 +31,6 @@
     <string name="approve_once">Approuver une fois</string>
     <string name="deny">Refuser</string>
     <string name="auto_mode">Mode automatique</string>
-    <string name="bypass_permissions">Ignorer les autorisations</string>
+    <string name="bypass_permissions">Accès complet</string>
     <string name="shell_desktop_trackpad">Faites glisser pour déplacer le pointeur. Touchez pour cliquer, faites glisser à deux doigts pour défiler.</string>
 </resources>

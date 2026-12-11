@@ -210,11 +210,18 @@
     <string name="chat_summary_idle_since">Idle · %1$s</string>
     <string name="chat_bot_details_no_triggers">Ask here to schedule recurring work.</string>
     <string name="chat_summary_paused">Paused</string>
-    <string name="chat_bot_instructions">Bot instructions</string>
-    <string name="chat_bot_instructions_edit">Edit instructions</string>
-    <string name="chat_bot_instructions_none">None yet</string>
     <string name="chat_dock_browser_tabs">Dock</string>
     <string name="chat_dock_open_address">Open %1$s</string>
     <string name="chat_dock_untitled_tab">Untitled</string>
     <string name="chat_dock_close_tab">Close tab</string>
+    <string name="chat_bot_edit">Edit Bot</string>
+    <string name="chat_bot_access">Access</string>
+    <string name="chat_bot_access_all">All</string>
+    <string name="chat_bot_read_only">Read-only</string>
+    <string name="chat_bot_edit_name">Name</string>
+    <string name="chat_bot_edit_character">Character</string>
+    <string name="chat_bot_edit_background">Background</string>
+    <string name="chat_bot_edit_instructions">Instructions</string>
+    <string name="chat_bot_edit_instructions_placeholder">Tell this Bot how to work…</string>
+    <string name="chat_bot_edit_save_failed">Could not save Bot</string>
 </resources>

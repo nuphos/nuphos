@@ -206,11 +206,18 @@
     <string name="chat_summary_idle_since">待機中 · %1$s</string>
     <string name="chat_bot_details_no_triggers">定期的な作業はここで依頼してください。</string>
     <string name="chat_summary_paused">一時停止中</string>
-    <string name="chat_bot_instructions">ボットの指示</string>
-    <string name="chat_bot_instructions_edit">指示を編集</string>
-    <string name="chat_bot_instructions_none">まだなし</string>
     <string name="chat_dock_browser_tabs">ドック</string>
     <string name="chat_dock_open_address">%1$s を開く</string>
     <string name="chat_dock_untitled_tab">無題</string>
     <string name="chat_dock_close_tab">タブを閉じる</string>
+    <string name="chat_bot_edit">ボットを編集</string>
+    <string name="chat_bot_access">アクセス</string>
+    <string name="chat_bot_access_all">すべて</string>
+    <string name="chat_bot_read_only">読み取り専用</string>
+    <string name="chat_bot_edit_name">名前</string>
+    <string name="chat_bot_edit_character">キャラクター</string>
+    <string name="chat_bot_edit_background">背景</string>
+    <string name="chat_bot_edit_instructions">指示</string>
+    <string name="chat_bot_edit_instructions_placeholder">この Bot の働き方を伝えてください…</string>
+    <string name="chat_bot_edit_save_failed">Bot を保存できませんでした</string>
 </resources>

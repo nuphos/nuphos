@@ -2,6 +2,7 @@
 // its sign-in popup on screen without a window of its own, and the person switching away from it
 // or closing it hands the browser back, so the conversation wakes on its own to carry on.
 import { writeFileSync } from 'node:fs'
+import { appDeviceId } from './backend-log.ts'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
@@ -35,7 +36,7 @@ export const browserHandBackScenarios: Scenario[] = [
 
         await send(
           page,
-          `Browse E2E_CALL local_browser ${JSON.stringify({ label: 'Sign in', ...args })} E2E_DELIVERY:${marker}`,
+          `Browse E2E_CALL local_browser ${JSON.stringify({ label: 'Sign in', device: appDeviceId(stack), ...args })} E2E_DELIVERY:${marker}`,
         )
         await page.getByText(`ACK E2E_DELIVERY:${marker}`).waitFor()
         const call = agentLog(stack)

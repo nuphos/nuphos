@@ -68,7 +68,8 @@ const CHILD = 'Child task'
 /** Starts a sub-agent on an agent other than this one, in fast mode when asked. */
 async function delegate(sessionId, fast) {
   const listed = await call(sessionId, 'list_agent_runtimes', { label: 'List the agents' })
-  const other = listed.result?.structuredContent?.runtimes?.find((runtime) => !runtime.current)
+  const all = listed.result?.structuredContent?.runtimes
+  const other = all?.find((runtime) => runtime.label?.endsWith(' in E2E second agent'))
   const start = (prompt, speed) =>
     call(sessionId, 'create_thread', {
       label: 'Delegate to another agent',
@@ -87,7 +88,6 @@ async function delegate(sessionId, fast) {
   // A speed the agent does not offer is refused, and the refusal names the ones it does.
   if (fast) log({ sessionId, event: 'refused', detail: detail(await start(CHILD, 'warp')) })
 }
-
 const permission = (...args) => askPermission({ send, log }, ...args)
 
 // Sessions whose answer the first agent refuses as out of usage (#3055).

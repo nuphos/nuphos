@@ -31,6 +31,6 @@
     <string name="approve_once">อนุมัติครั้งเดียว</string>
     <string name="deny">ปฏิเสธ</string>
     <string name="auto_mode">โหมดอัตโนมัติ</string>
-    <string name="bypass_permissions">ข้ามการขอสิทธิ์</string>
+    <string name="bypass_permissions">สิทธิ์เต็ม</string>
     <string name="shell_desktop_trackpad">ลากเพื่อเลื่อนตัวชี้ แตะเพื่อคลิก ใช้สองนิ้วเพื่อเลื่อน</string>
 </resources>

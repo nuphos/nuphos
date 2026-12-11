@@ -26,6 +26,49 @@ test.each(['VIEWER', 'EDITOR'] as const)(
   },
 )
 
+test.each([
+  '/agent-runtimes/external',
+  '/agent-runtimes/pair',
+  '/claude-code-runtimes',
+  '/codex-runtimes',
+])('registering a runtime at %s answers 410, for administrators only', async (path) => {
+  const { Hono } = await import('hono')
+  const { registerAgentRuntimeRoutes } = await import('./agent-runtimes')
+  const { AppError } = await import('@/lib/errors')
+
+  for (const [role, status] of [
+    ['ADMINISTRATOR', 410],
+    ['EDITOR', 403],
+  ] as const) {
+    const app = new Hono<{ Variables: TeamAuthVariables }>()
+
+    app.use('*', async (c, next) => {
+      c.set('teamRole', role)
+      c.set('teamId', 'team')
+      c.set('userId', 'user')
+      await next()
+    })
+    app.onError((error, c) =>
+      c.json(
+        { code: error instanceof AppError ? error.code : 'unknown' },
+        error instanceof AppError ? error.status : 500,
+      ),
+    )
+    registerAgentRuntimeRoutes(app)
+    for (const body of [JSON.stringify({ url: 'wss://agent.example.com/acp' }), 'invalid json']) {
+      const response = await app.request(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      })
+
+      expect(response.status).toBe(status)
+      if (status === 410)
+        expect(await response.json()).toEqual({ code: 'runtime_registration_removed' })
+    }
+  }
+})
+
 test("a computer's agent is not changed or removed as a team runtime", async () => {
   const { Hono } = await import('hono')
   const { registerAgentRuntimeRoutes } = await import('./agent-runtimes')

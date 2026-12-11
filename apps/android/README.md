@@ -16,7 +16,7 @@ never in the repository.
 ## Requirements
 
 - Android Studio or Android SDK command-line tools.
-- JDK 21 to start Gradle. Gradle uses a JDK 17 Kotlin toolchain.
+- JDK 21 to run Gradle.
 - Android SDK platform 37 and platform-tools. Accept the SDK licenses first.
 - Android 14 (API 34) or later on a device or emulator.
 - Python 3.10 or later for the optional live-test runner.
@@ -31,10 +31,10 @@ cd apps/android
 adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The Gradle toolchain resolver can download JDK 17. Gradle downloads build tools
-once the SDK licenses are accepted. The debug APK is for development and uses a
-local debug signing key. It is not a signed store release. An installed APK must
-use the same signing key to update without removing app data.
+Gradle downloads build tools once the SDK licenses are accepted. The debug APK is
+for development and uses a local debug signing key. It is not a signed store
+release. An installed APK must use the same signing key to update without
+removing app data.
 
 For repeat device builds, keep an existing development key in a stable local
 `ANDROID_USER_HOME` and set that directory explicitly for every build. Verify

@@ -123,6 +123,15 @@ describe('Antigravity tools', () => {
     expect(await dispatch({ tool: 'probe', arguments: 'pong' })).toMatchObject({ isError: true })
   })
 
+  // #6575: Antigravity reads a tool's description only once it asks for that tool, so the
+  // decision card rule is said where it looks first, in the one declaration it always sees.
+  test('say in the dispatcher itself that a question for the user is a decision card', () => {
+    const [dispatcher] = nuphosToolsSurface(antigravity(), 'antigravity').toolDefinitions
+
+    expect((dispatcher as Definition).description).toContain('`request_user_decision` card')
+    expect((dispatcher as Definition).description).toContain('offer of a next step')
+  })
+
   test('fit in its tool budget with both servers instructions', () => {
     const measured = measuredBytes()
 

@@ -206,11 +206,18 @@
     <string name="chat_summary_idle_since">空闲 · %1$s</string>
     <string name="chat_bot_details_no_triggers">请在这里要求安排定期执行的工作。</string>
     <string name="chat_summary_paused">已暂停</string>
-    <string name="chat_bot_instructions">Bot 指令</string>
-    <string name="chat_bot_instructions_edit">编辑指令</string>
-    <string name="chat_bot_instructions_none">暂无</string>
     <string name="chat_dock_browser_tabs">Dock</string>
     <string name="chat_dock_open_address">打开 %1$s</string>
     <string name="chat_dock_untitled_tab">无标题</string>
     <string name="chat_dock_close_tab">关闭标签页</string>
+    <string name="chat_bot_edit">编辑 Bot</string>
+    <string name="chat_bot_access">访问权限</string>
+    <string name="chat_bot_access_all">全部</string>
+    <string name="chat_bot_read_only">只读</string>
+    <string name="chat_bot_edit_name">名称</string>
+    <string name="chat_bot_edit_character">角色</string>
+    <string name="chat_bot_edit_background">背景</string>
+    <string name="chat_bot_edit_instructions">指令</string>
+    <string name="chat_bot_edit_instructions_placeholder">告诉这个 Bot 该如何工作…</string>
+    <string name="chat_bot_edit_save_failed">无法保存 Bot</string>
 </resources>

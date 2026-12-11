@@ -20,7 +20,7 @@ const SUB_AGENTS =
 const DECISIONS =
   'When progress needs an answer only the user can provide, use request_user_decision ' +
   'with the question as one short line, its context in `body`, and optional choices; its answer ' +
-  'arrives as a new message. ' +
+  'arrives as a new message. That includes a small choice or an offer of a next step. ' +
   'This registers the question in Needs your input; a question written only in chat does not. '
 
 const CALLS =
@@ -71,20 +71,23 @@ export async function nuphosToolsMcp(
 }
 
 /**
- * A short hash of the tools' names, input schemas and `_meta`: a new parameter on
- * an existing tool counts too, and so does a tool Claude Code must stop deferring.
- * Descriptions are left out, as they embed per-turn data (the date, the selected
- * credentials) that would respawn every turn.
+ * A short hash of the tools' names, descriptions, input schemas and `_meta`: a new
+ * parameter on an existing tool counts too, and so does a tool Claude Code must stop
+ * deferring, or a reworded description a long session would otherwise never read (#6575).
+ * Descriptions carry no per-turn data, so the hash stays put from turn to turn. A deploy that
+ * rewords any description therefore respawns every idle agent once, as a schema change does.
  */
 export function toolsHash(definitions: readonly unknown[]): string {
   const tools = definitions.map((definition) => {
-    const { name, inputSchema, _meta } = definition as {
+    const { name, description, inputSchema, _meta } = definition as {
       name: string
+      description?: string
       inputSchema?: unknown
       _meta?: unknown
     }
+    const tool = [name, description ?? null, inputSchema ?? null]
 
-    return JSON.stringify(_meta ? [name, inputSchema ?? null, _meta] : [name, inputSchema ?? null])
+    return JSON.stringify(_meta ? [...tool, _meta] : tool)
   })
 
   return createHash('sha256').update(tools.join('\n')).digest('hex').slice(0, 12)

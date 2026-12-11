@@ -25,6 +25,7 @@ part_ndk() {
   fetch "$NGHTTP2_URL" "$NGHTTP2_SHA256" >/dev/null
   fetch "$LIBSSH2_URL" "$LIBSSH2_SHA256" >/dev/null
   fetch "$CURL_URL" "$CURL_SHA256" >/dev/null
+  fetch "$MBEDTLS_URL" "$MBEDTLS_SHA256" >/dev/null
   fetch "$EXPAT_URL" "$EXPAT_SHA256" >/dev/null
   fetch "$GIT_URL" "$GIT_SHA256" >/dev/null
   in_container "$NDK_IMAGE" linux/amd64 ndk.sh
