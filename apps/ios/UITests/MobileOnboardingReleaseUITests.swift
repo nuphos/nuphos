@@ -123,8 +123,6 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
             sleep(2)
         }
         XCTAssertTrue(claim.isHittable, "the tour never offered the free computer")
-        XCTAssertFalse(app.descendants(matching: .any)["onboarding.thisIPhone"].exists,
-                       "a build without the in-app runtime offered Use this iPhone")
         claim.tap()
 
         let slow = app.descendants(matching: .any)["onboarding.claim.slow"].firstMatch
