@@ -14,7 +14,7 @@ lib=libnuphos_ios_runtime.a
 mkdir -p "$OUT"
 
 # The runtime's own commands (src/commands.rs), resolved from the app executable by ios_system.
-MAIN_COMMANDS="seq cut mktemp timeout shasum sha1sum sha256sum which yes base64"
+MAIN_COMMANDS="seq cut mktemp timeout shasum sha1sum sha256sum which yes base64 unzip"
 # ios_system commands left out of the table; see the bundle step below.
 UNSHIPPED_COMMANDS="bc dc dig host ifconfig nc nslookup open openurl ping rlogin scp sftp ssh ssh-keygen telnet whois wol"
 

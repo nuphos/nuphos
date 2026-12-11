@@ -14,6 +14,8 @@ mod commands;
 mod shell;
 mod nuphos;
 mod tunnel;
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod unzip;
 
 use std::collections::VecDeque;
 use std::ffi::CStr;
