@@ -9,6 +9,10 @@ everything a desktop runtime would start as a child process runs in-process here
 - **Shell**: `dash` on top of `ios_system`, with the command sets (`ls`, `grep`, `sed`,
   `awk`, `tar`, …), `jq`, `curl` and `git` (libgit2's `lg2`) as dynamic frameworks that
   run as functions on a command thread.
+  The command table lists only commands that ship: ios_system's network commands (`ssh`,
+  `scp`, `nc`, `ping`, …), `bc`/`dc` and `open` are left out, so the shell reports
+  them as not found. `scripts/check-commands.sh` fails the packaging step when the table names a command
+  whose framework or entry point is not in the bundle.
 - **Code mode**: JavaScriptCore instead of V8.
 - **Connection**: the same runtime tunnel to Nuphos as the desktop runtime.
 

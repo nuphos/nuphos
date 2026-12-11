@@ -15,6 +15,8 @@ mkdir -p "$OUT"
 
 # The runtime's own commands (src/commands.rs), resolved from the app executable by ios_system.
 MAIN_COMMANDS="seq cut mktemp timeout shasum sha1sum sha256sum which yes base64"
+# ios_system commands left out of the table; see the bundle step below.
+UNSHIPPED_COMMANDS="bc dc dig host ifconfig nc nslookup open openurl ping rlogin scp sftp ssh ssh-keygen telnet whois wol"
 
 bash "$S/fetch-ios-system.sh"
 [ -d "$DASH_OUT/dash.xcframework" ] || bash "$S/build-dash.sh"
@@ -74,6 +76,10 @@ for sdk in $built; do
   for c in basename dirname realpath sleep id; do add "$c" "[\"shell.framework/shell\",\"${c}_main\",\"\",\"file\"]"; done
   add chksum '["files.framework/files","chksum_main","","file"]'
   for c in $MAIN_COMMANDS; do add "$c" "[\"MAIN\",\"nr_cmd_${c}\",\"\",\"no\"]"; done
+  # Listed by ios_system but not shipped: their frameworks (network_ios, ssh_cmd, bc_ios) are not
+  # bundled, and shell.framework does not export open/openurl. Left in the table, `which` would
+  # report them and the agent would only find out when one failed to load.
+  for c in $UNSHIPPED_COMMANDS; do plutil -remove "$c" "$P" 2>/dev/null || true; done
 
   want=$([ "$sdk" = iphonesimulator ] && echo 7 || echo 2)   # LC_BUILD_VERSION platform
   for f in "$FW"/*.framework; do
@@ -82,6 +88,7 @@ for sdk in $built; do
     load=$(otool -l "$exe")
     grep -A4 LC_BUILD_VERSION <<<"$load" | grep -q "platform $want" || die "$f: not built for $sdk"
   done
+  bash "$S/check-commands.sh" "$B" >/dev/null
   log "bundle-$sdk: $(ls "$FW" | wc -l | tr -d ' ') frameworks, $(du -sh "$FW" | cut -f1), $(plutil -convert json -o - "$P" | python3 -I -c 'import json,sys;print(len(json.load(sys.stdin)))') commands"
 done
 
