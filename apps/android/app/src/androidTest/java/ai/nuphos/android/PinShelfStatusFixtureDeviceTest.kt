@@ -27,7 +27,7 @@ class PinShelfStatusFixtureDeviceTest {
             unread = JsonValue.Bool(true))
         val rows = listOf(running, waiting, unread)
         compose.setContent {
-            NuphosTheme { PinShelf(rows, status = { pinStatus(it, rows) }, enabled = true, onOpen = {}, onUnpin = {}) }
+            NuphosTheme { PinShelf(rows, status = { pinStatus(it, rows) }, enabled = true, onOpen = {}, onUnpin = {}, typing = { false }) }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pinned-bot:running").fetchSemanticsNodes().isNotEmpty() }
         for (row in rows) compose.onNodeWithTag("pin-status:${row.sessionId}", useUnmergedTree = true).assertDoesNotExist()
