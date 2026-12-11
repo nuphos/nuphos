@@ -51,7 +51,7 @@ struct AgentPage: View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if page == .chats, !invitations.isEmpty {
-                    TeamInvitationsBanner(count: invitations.count) { showInvitations = true }
+                    TeamInvitationsBanner(invitations: invitations) { showInvitations = true }
                 }
             }
             .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
