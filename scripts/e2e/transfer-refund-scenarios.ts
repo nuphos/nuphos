@@ -5,6 +5,7 @@ import { chmodSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
+import { appDeviceId } from './backend-log.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
@@ -59,7 +60,7 @@ export const transferRefundScenarios: Scenario[] = [
         const before = stored(stack, hourKey)
 
         await newTask(page)
-        const args = JSON.stringify({ label: 'Upload the file', path })
+        const args = JSON.stringify({ label: 'Upload the file', path, device: appDeviceId(stack) })
 
         await send(page, `Bring it in E2E_CALL local_upload ${args} E2E_DELIVERY:refunded`)
         await page.getByText('ACK E2E_DELIVERY:refunded').waitFor()

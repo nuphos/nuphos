@@ -12,7 +12,7 @@ import {
   symlinkSync,
 } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { artifacts, home, until } from './processes.ts'
@@ -91,10 +91,7 @@ async function shot(page: Page, name: string) {
 /** Adds an OpenCode named `label` on this computer, its provider chosen in the same dialog. */
 async function addOpenCode(page: Page, label: string, baseUrl: string, model: string) {
   await openComputers(page)
-  await page
-    .getByRole('button', { name: /^New runtime on / })
-    .first()
-    .click()
+  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
   await page.getByRole('menuitem', { name: 'OpenCode', exact: true }).click()
   await page.getByLabel('Runtime name').fill(label)
   await page.getByRole('combobox', { name: 'Provider' }).click()
@@ -172,8 +169,7 @@ export const opencodeProviderScenarios: Scenario[] = [
         await openComputers(page)
         const computer = (
           (await page
-            .getByRole('button', { name: /^New runtime on / })
-            .first()
+            .getByRole('button', { name: `New runtime on ${hostname()}` })
             .getAttribute('aria-label')) ?? ''
         ).replace('New runtime on ', '')
 

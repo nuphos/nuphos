@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
+import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
@@ -102,11 +103,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         )
         await openComputers(page)
         // Signed out, its tile reads "Open Codex · Sign in details".
-        await page
-          .getByRole('button', { name: /^Open Codex\b/u })
-          .first()
-          .click()
-        const card = page.getByRole('complementary', { name: /Codex/ })
+        const card = await openCodexCard(page, /^Open Codex\b/u, 'Sign in with Codex')
 
         // Account or key: the key one, a turned-down key first.
         await card.getByRole('button', { name: 'Sign in with Codex' }).click()
