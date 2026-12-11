@@ -1,62 +1,112 @@
 package ai.nuphos.android.voice
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.ensureActive
-import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalChatCanvas
+import ai.nuphos.android.ui.theme.LocalMuted
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 
-/** The mic beside the field, an iOS `attachButton` (ChatComposerBar.swift:552-557): 34, a 17 glyph in the body colour. */
+/** The mic beside the field, an iOS `micButton` (ChatComposerBar.swift:393-409): 34, a 17 Lucide glyph in `Theme.body`. */
 @Composable
-fun VoiceMic(enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
-        Icon(Icons.Outlined.Mic, contentDescription = stringResource(R.string.shell_voice_input), modifier = Modifier.size(17.dp))
+fun VoiceMic(enabled: Boolean, taskComposer: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(34.dp),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
+    ) {
+        Icon(
+            if (taskComposer) painterResource(R.drawable.composer_lucide_mic) else rememberVectorPainter(Icons.Outlined.Mic),
+            contentDescription = stringResource(R.string.shell_voice_input),
+            modifier = Modifier.size(17.dp),
+        )
     }
 }
 
 /** One of the recording bar's 34 discs (ChatComposerBar.swift:412-460). */
 @Composable
-private fun VoiceDisc(icon: ImageVector, label: String, enabled: Boolean, container: Color, content: Color, onClick: () -> Unit) {
-    FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = container, contentColor = content,
-            disabledContainerColor = container.copy(alpha = container.alpha * 0.5f), disabledContentColor = content.copy(alpha = 0.5f))) {
-        Icon(icon, label, Modifier.size(15.dp))
+private fun VoiceDisc(icon: Painter, taskComposer: Boolean, label: String, enabled: Boolean, container: Color, content: Color, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(34.dp),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = container.copy(alpha = container.alpha * 0.5f),
+            disabledContentColor = content.copy(alpha = 0.5f),
+        ),
+    ) {
+        Icon(icon, label, Modifier.size(if (taskComposer) 14.dp else 15.dp))
     }
 }
 
 /**
  * iOS `dictationBar` (ChatComposerBar.swift:412-460): Cancel, the waveform and a running timer in
  * `.subheadline` with monospaced digits, Finish, and Send, 10 apart. Cancel and Finish are muted 25%
- * discs with heading glyphs; Send is the heading disc with a canvas glyph.
+ * discs with heading glyphs; Send is the heading disc with a chatCanvas glyph.
  */
 @Composable
-fun VoiceRecordingBar(input: VoiceInput, canSend: Boolean = false, onSendReady: () -> Unit = {}) {
+fun VoiceRecordingBar(input: VoiceInput, canSend: Boolean = false, taskComposer: Boolean, onSendReady: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
-    val muted = colors.onSurfaceVariant
+    val muted = if (taskComposer) LocalMuted.current else colors.onSurfaceVariant
     val heading = colors.onSurface
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        VoiceDisc(Icons.Outlined.Close, stringResource(R.string.shell_voice_cancel), true, muted.copy(alpha = 0.25f), heading, input::cancel)
+    val chatCanvas = if (taskComposer) LocalChatCanvas.current else colors.surface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .testTag("composer-voice-bar"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        VoiceDisc(
+            if (taskComposer) painterResource(R.drawable.dock_lucide_x) else rememberVectorPainter(Icons.Outlined.Close),
+            taskComposer,
+            stringResource(R.string.shell_voice_cancel),
+            true,
+            muted.copy(alpha = 0.25f),
+            heading,
+            input::cancel,
+        )
         if (input.phase == VoiceInput.Phase.Transcribing) {
             CircularProgressIndicator(Modifier.size(16.dp), color = muted, strokeWidth = 2.dp)
             Text(stringResource(R.string.shell_voice_transcribing), Modifier.weight(1f), style = IosText.subheadline, color = muted)
@@ -75,17 +125,36 @@ fun VoiceRecordingBar(input: VoiceInput, canSend: Boolean = false, onSendReady: 
                 repeat(count) { index ->
                     val level = if (index < blank) 0f else recorded[index - blank]
                     val height = maxOf(bar, level * size.height)
-                    drawRoundRect(if (index < blank) blankColor else heading, Offset(index * step, (size.height - height) / 2),
-                        Size(bar, height), CornerRadius(bar / 2))
+                    drawRoundRect(
+                        if (index < blank) blankColor else heading,
+                        Offset(index * step, (size.height - height) / 2),
+                        Size(bar, height),
+                        CornerRadius(bar / 2),
+                    )
                 }
             }
-            Text("%d:%02d".format(input.seconds / 60, input.seconds % 60),
-                style = IosText.subheadline.copy(fontFeatureSettings = "tnum"), color = muted)
+            Text(
+                "%d:%02d".format(input.seconds / 60, input.seconds % 60),
+                style = IosText.subheadline.copy(fontFeatureSettings = "tnum"),
+                color = muted,
+            )
         }
-        VoiceDisc(Icons.Rounded.Stop, stringResource(R.string.shell_voice_transcribe_edit), input.phase == VoiceInput.Phase.Recording,
-            muted.copy(alpha = 0.25f), heading) { input.finish() }
-        VoiceDisc(Icons.Rounded.ArrowUpward, stringResource(R.string.shell_voice_transcribe_send), input.phase == VoiceInput.Phase.Recording && canSend,
-            heading, colors.surface) { input.finish(onSendReady) }
+        VoiceDisc(
+            if (taskComposer) painterResource(R.drawable.composer_lucide_square) else rememberVectorPainter(Icons.Rounded.Stop),
+            taskComposer,
+            stringResource(R.string.shell_voice_transcribe_edit),
+            input.phase == VoiceInput.Phase.Recording,
+            muted.copy(alpha = 0.25f),
+            heading,
+        ) { input.finish() }
+        VoiceDisc(
+            if (taskComposer) painterResource(R.drawable.composer_lucide_arrow_up) else rememberVectorPainter(Icons.Rounded.ArrowUpward),
+            taskComposer,
+            stringResource(R.string.shell_voice_transcribe_send),
+            input.phase == VoiceInput.Phase.Recording && canSend,
+            heading,
+            chatCanvas,
+        ) { input.finish(onSendReady) }
     }
 }
 
