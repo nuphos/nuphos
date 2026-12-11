@@ -158,12 +158,76 @@ object ConversationNesting {
     /** Only visible folded roots retain hidden rows, so total retained descendants stays O(n). */
     fun status(row: Row, label: (AgentConversation) -> String?): String? {
         // Labels are in the app's language, so they rank by the same words, not English.
+        val waiting = Words(R.string.agent_needs_your_input)
         val running = Words(R.string.convtext_status_running)
         val paused = Words(R.string.convtext_status_paused)
         val background = Words(R.string.convtext_status_background_tools)
         return (sequenceOf(row.conversation) + row.hidden.asSequence())
-            .mapNotNull { label(it) ?: if (HistoryStatus.unread(it)) "Unread" else null }
-            .maxByOrNull { when (it) { running -> 4; paused -> 3; background -> 2; else -> 1 } }
+            .mapNotNull {
+                when {
+                    it.isWaiting -> waiting
+                    else -> label(it) ?: if (HistoryStatus.unread(it)) "Unread" else null
+                }
+            }
+            .maxByOrNull { when (it) { waiting -> 5; running -> 4; paused -> 3; background -> 2; else -> 1 } }
+    }
+
+    /**
+     * The Bot each loaded thread works for, matching iOS `ConversationNesting.botOwners`:
+     * walks `parentSessionId` up through `rows` (with cycle protection) and maps every
+     * non-Bot conversation dispatched by a Bot at any depth to that owning Bot's session ID.
+     */
+    fun botOwners(rows: List<AgentConversation>): Map<String, String> {
+        val byId = LinkedHashMap<String, AgentConversation>(rows.size)
+        for (row in rows) byId.putIfAbsent(row.sessionId, row)
+        val owners = mutableMapOf<String, String>()
+        for (row in rows) {
+            if (row.isBot) continue
+            val seen = mutableSetOf(row.sessionId)
+            var next = row.parentSessionId
+            while (next != null && seen.add(next)) {
+                val up = byId[next] ?: break
+                if (up.isBot) {
+                    owners[row.sessionId] = next
+                    break
+                }
+                next = up.parentSessionId
+            }
+        }
+        return owners
+    }
+
+    /**
+     * What Tasks lists, matching iOS `AgentStore.listedConversations` (#6551):
+     * excludes Bots and any thread dispatched by a Bot at any ancestor depth.
+     */
+    fun listedTasks(
+        conversations: List<AgentConversation>,
+        bots: List<AgentConversation>,
+    ): List<AgentConversation> {
+        val owners = botOwners(conversations + bots)
+        return conversations.filter { !it.isBot && owners[it.sessionId] == null }
+    }
+
+    /**
+     * Unread Tasks that ask for the viewer, matching iOS `AgentStore.unreadTaskCount`:
+     * counts owned unread Tasks in [listedTasks] (which excludes Bots, Bot-dispatched threads
+     * at any depth, channels, and archived rows) while also excluding the conversation currently
+     * open on screen ([readingSessionId]) and Tasks waiting on an open question (counted in the
+     * Inbox badge instead).
+     */
+    fun unreadTaskCount(
+        conversations: List<AgentConversation>,
+        bots: List<AgentConversation>,
+        teamId: String?,
+        readingSessionId: String? = null,
+    ): Int {
+        if (teamId == null) return 0
+        return listedTasks(conversations, bots).count { row ->
+            row.sessionId != readingSessionId &&
+                !row.isWaiting &&
+                HistoryStatus.unread(row)
+        }
     }
 
 }

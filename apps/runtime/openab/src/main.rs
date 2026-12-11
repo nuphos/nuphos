@@ -3,6 +3,7 @@ mod acp_tunnel;
 #[cfg(feature = "acp")]
 mod acp_tunnel_source;
 mod ctl;
+mod listen_report;
 #[cfg(any(
     feature = "telegram",
     feature = "line",
@@ -336,6 +337,7 @@ async fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| "openab=info".into()),
         )
         .init();
+    listen_report::take_from_env();
 
     let cmd = Cli::parse()
         .command
@@ -1741,10 +1743,28 @@ async fn main() -> anyhow::Result<()> {
                         Ok(l) => l,
                         Err(e) => {
                             error!(addr = %listen_addr, error = %e, "unified webhook server bind failed");
+                            // A launcher waiting for the address would otherwise wait for nothing.
+                            if listen_report::enabled() {
+                                std::process::exit(1);
+                            }
                             return;
                         }
                     };
-                    info!(addr = %listen_addr, "unified webhook server listening");
+                    match listener.local_addr() {
+                        Ok(addr) => {
+                            info!(addr = %addr, "unified webhook server listening");
+                            if let Err(e) = listen_report::report(addr) {
+                                error!(error = %e, "could not report the listen address");
+                                std::process::exit(1);
+                            }
+                        }
+                        Err(e) => {
+                            error!(error = %e, "unified webhook server has no local address");
+                            if listen_report::enabled() {
+                                std::process::exit(1);
+                            }
+                        }
+                    }
                     if let Err(e) = axum::serve(listener, app).await {
                         error!(error = %e, "unified webhook server error");
                     }

@@ -95,9 +95,9 @@ class NewRuntimeFixtureDeviceTest {
             shot("new-runtime-antigravity-$name.png")
             compose.onAllNodesWithTag("new-runtime-provider-antigravity").fetchSemanticsNodes().size
         }
-        assertEquals("A computer without Antigravity cannot add it", 1, rows["no-antigravity"])
-        assertEquals("A computer with a signed-in Antigravity is not offered another", 1, rows["signed-in"])
-        assertEquals("A signed-out Antigravity is not offered its sign-in", 1, rows["signed-out"])
+        assertEquals("A computer without Antigravity is offered it", 1, rows["no-antigravity"])
+        assertEquals("A computer with a signed-in Antigravity is offered another", 1, rows["signed-in"])
+        assertEquals("A signed-out Antigravity is offered its sign-in", 1, rows["signed-out"])
         compose.runOnIdle { state = "signed-out" }
         compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().assertIsEnabled()
         compose.onNodeWithText(zh.getString(R.string.new_runtime_sign_in, "Antigravity")).assertIsDisplayed()
@@ -134,7 +134,7 @@ class NewRuntimeFixtureDeviceTest {
         compose.runOnIdle { dark = false }
         compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().performClick()
         compose.onNodeWithTag("new-runtime-name").assertTextContains("Antigravity")
-        compose.runOnIdle { assertEquals("Antigravity was created before it was named", 0, creates) }
+        compose.runOnIdle { assertEquals("Antigravity is not created before it is named", 0, creates) }
         for (theme in listOf("light", "dark")) {
             compose.runOnIdle { dark = theme == "dark" }
             shot("new-runtime-antigravity-name-$theme.png")

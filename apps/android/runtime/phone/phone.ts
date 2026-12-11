@@ -24,6 +24,8 @@ import {
   codexAuthWatcher,
   codexBundle,
   currentUid,
+  runtimeAdapter,
+  startGateway,
   tlsEnv,
 } from './phone-lib.ts'
 
@@ -510,14 +512,7 @@ async function start(msg: { base: string; token: string; label: string; client?:
   const headers = { authorization: 'Bearer ' + msg.token, 'x-atlas-client': clientHeader(msg.client) }
   await register(msg, headers, id)
   const authKey = randomBytes(32).toString('hex')
-  const reservation = net.createServer()
-  const port = await listen(reservation)
-  await new Promise<void>((resolve) => reservation.close(() => resolve()))
-  const adapter = {
-    entry: path.join(asset, 'adapter/node_modules/@agentclientprotocol/codex-acp/dist/index.js'),
-    bridge: path.join(asset, 'adapter/mcp-http-bridge.mjs'),
-    version: '1.1.4',
-  }
+  const adapter = runtimeAdapter(path.join(asset, 'rt'), 'codex')
   const hostUrl = await startCodeModeHost()
   writeCodexConfig(hostUrl)
   emit({ notice: hostUrl ? 'Code mode host ready.' : 'Codex tools run without code mode.' })
@@ -530,7 +525,8 @@ async function start(msg: { base: string; token: string; label: string; client?:
     agentHome: home,
     workspace,
     openabHome: gatewayHome,
-    port,
+    // Replaced by the port startGateway configures (0: the gateway binds one and reports it).
+    port: 0,
     authKey,
     env: withoutProxy(cliEnv()),
     secretEnv: {
@@ -543,39 +539,33 @@ async function start(msg: { base: string; token: string; label: string; client?:
     },
   }
   const cfg = path.join(gatewayHome, 'config.toml')
-  fs.writeFileSync(cfg, openabConfigToml(launch), { mode: 0o600 })
-  const env = openabEnv(launch)
-  delete env.OPENAB_RUNTIME_TERMINAL_CWD
-  delete env.OPENAB_RUNTIME_TERMINAL_HOME
-  const gateway = track(
-    spawn(launch.bundle.openab, ['run', '-c', cfg], {
-      env,
-      cwd: workspace,
-      detached: true,
-      stdio: 'ignore',
-    }),
-  )
-  gateway.on('error', () => {
-    emit({ notice: 'Gateway failed to start.' })
-    stop()
-  })
-  gateway.on('exit', () => {
-    if (!stopping) {
-      emit({ notice: 'Gateway stopped.' })
+  // The port is used only once the gateway itself reports it, so no readiness probe is needed.
+  const { port } = await startGateway((listenPort) => {
+    fs.writeFileSync(cfg, openabConfigToml({ ...launch, port: listenPort }), { mode: 0o600 })
+    const env = openabEnv({ ...launch, port: listenPort })
+    delete env.OPENAB_RUNTIME_TERMINAL_CWD
+    delete env.OPENAB_RUNTIME_TERMINAL_HOME
+    env.OPENAB_LISTEN_REPORT_FD = '3'
+    const gateway = track(
+      spawn(launch.bundle.openab, ['run', '-c', cfg], {
+        env,
+        cwd: workspace,
+        detached: true,
+        stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
+      }),
+    )
+    gateway.on('error', () => {
+      emit({ notice: 'Gateway failed to start.' })
       stop()
-    }
+    })
+    gateway.on('exit', () => {
+      if (!stopping) {
+        emit({ notice: 'Gateway stopped.' })
+        stop()
+      }
+    })
+    return gateway
   })
-  let ready = false
-  for (let i = 0; i < 60; i++) {
-    try {
-      await fetch('http://127.0.0.1:' + port + '/')
-      ready = true
-      break
-    } catch {
-      await new Promise((r) => setTimeout(r, 100))
-    }
-  }
-  if (!ready) throw Error('Gateway did not start')
   tunnel = new RuntimeTunnelClient({
     connectBackend(reclaim) {
       return quiet(

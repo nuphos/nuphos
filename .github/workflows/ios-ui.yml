@@ -20,7 +20,7 @@ on:
         description: The nightly run on main, which reports its failures in an issue
         type: boolean
         default: false
-  # On approval rather than every push: a run takes an hour of a scarce macOS runner.
+  # On approval rather than every push: a run takes three hours of a scarce macOS runner.
   # Review events cannot filter by path, so the `scope` job checks the files.
   pull_request_review:
     types: [submitted]
@@ -98,7 +98,9 @@ jobs:
       group: ios-ui-shared-${{ needs.scope.outputs.lane }}
       queue: max
     runs-on: xcode-27
-    timeout-minutes: 200
+    # The full suite took 170 minutes on main and ran past 200 on a slower runner (#6546).
+    # A hosted job stops at 360.
+    timeout-minutes: 300
     permissions:
       contents: read
       # To download main's latest nightly results on a pull request.

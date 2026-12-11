@@ -1,7 +1,9 @@
 // Pure pieces of the phone runtime (phone.ts), kept apart so they can be tested on any machine.
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { Readable } from 'node:stream'
 
 /**
  * The app's own uid. Node built for Android has no process.getuid, so this falls back to the
@@ -44,6 +46,19 @@ export function codexBundle<A>(asset: string, bin: string, adapter: A) {
     root: path.join(asset, 'rt'),
     openab: path.join(bin, 'libopenab.so'),
     adapters: { codex: adapter },
+  }
+}
+
+/** An agent's adapter in the bundled desktop runtime (rt/), as its manifest.json lists it. */
+export function runtimeAdapter(rt: string, provider: string) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(rt, 'manifest.json'), 'utf8'))
+  const listed = manifest.adapters?.[provider]
+  if (!listed) throw new Error(`The bundled runtime has no ${provider} adapter`)
+  const dir = path.join(rt, 'adapters', provider)
+  return {
+    entry: path.join(dir, listed.entry),
+    bridge: path.join(dir, 'mcp-http-bridge.mjs'),
+    version: String(listed.version),
   }
 }
 
@@ -95,4 +110,75 @@ export function clientHeader(value: unknown): string {
   return typeof value === 'string' && /^nuphos-android\/[\w.+-]+$/.test(value)
     ? value
     : 'nuphos-android/unknown'
+}
+
+/** How long the gateway gets to bind and report its port. A cold start on a phone is slow. */
+export const GATEWAY_REPORT_TIMEOUT_MS = 15_000
+const GATEWAY_REPORT_LINE = /^openab-listen 127\.0\.0\.1:(\d{1,5})\n$/
+const GATEWAY_REPORT_MAX = 64
+
+/**
+ * Waits for the gateway to report the port it bound. openab is started with
+ * GATEWAY_LISTEN=127.0.0.1:0 and OPENAB_LISTEN_REPORT_FD pointing at `report`, a pipe only it
+ * holds; it writes `openab-listen 127.0.0.1:<port>` once the listener is bound and closes the pipe.
+ * Anything else ends the start: the child exiting first, no report in time, or a malformed report.
+ * There is no fallback to picking a port up front, which would leave a gap before the bind.
+ */
+export function waitForGatewayPort(
+  child: { once(event: 'exit', fn: () => void): unknown; off(event: 'exit', fn: () => void): unknown },
+  report: NodeJS.ReadableStream & { destroy(): void },
+  timeoutMs = GATEWAY_REPORT_TIMEOUT_MS,
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    let text = ''
+    let settled = false
+    const finish = (error: Error | undefined, port?: number) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.off('exit', exited)
+      report.removeListener('data', data)
+      report.removeListener('end', ended)
+      report.removeListener('error', ended)
+      report.destroy()
+      if (error) reject(error)
+      else resolve(port!)
+    }
+    const exited = () => finish(Error('Gateway stopped before it was ready'))
+    const malformed = () => finish(Error('Gateway reported an unexpected address'))
+    const data = (chunk: Buffer | string) => {
+      text += String(chunk)
+      if (text.length > GATEWAY_REPORT_MAX) return malformed()
+      const newline = text.indexOf('\n')
+      if (newline < 0) return
+      if (newline !== text.length - 1) return malformed()
+      const match = GATEWAY_REPORT_LINE.exec(text)
+      const port = match ? Number(match[1]) : 0
+      if (port < 1 || port > 65535) return malformed()
+      finish(undefined, port)
+    }
+    // The pipe closes when the gateway reports (after the line) or exits; a close without a
+    // complete line means it never reported.
+    const ended = () => (text ? malformed() : exited())
+    const timer = setTimeout(() => finish(Error('Gateway did not report its port in time')), timeoutMs)
+    child.once('exit', exited)
+    report.on('data', data)
+    report.on('end', ended)
+    report.on('error', ended)
+  })
+}
+
+/**
+ * Starts the gateway and resolves with the loopback port it is listening on. `spawnGateway`
+ * configures the gateway with the port it is given and starts it with the report pipe on fd 3.
+ * The port is 0, so the gateway binds a free port itself, and it is only used once the gateway
+ * has reported it (waitForGatewayPort).
+ */
+export async function startGateway<C extends ChildProcess>(
+  spawnGateway: (port: number) => C,
+  timeoutMs = GATEWAY_REPORT_TIMEOUT_MS,
+): Promise<{ gateway: C; port: number }> {
+  const gateway = spawnGateway(0)
+  const port = await waitForGatewayPort(gateway, gateway.stdio[3] as Readable, timeoutMs)
+  return { gateway, port }
 }

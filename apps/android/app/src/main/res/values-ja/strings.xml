@@ -18,7 +18,7 @@
     <string name="stop">停止</string>
     <string name="coming_soon">Nuphos アプリに近日登場します。</string>
     <string name="no_chats">タスクはまだありません</string>
-    <string name="no_chats_body">下のバーからタスクを開始します。</string>
+    <string name="no_chats_body">あなたやボットが始めたタスクがここに表示されます。+ をタップして始めましょう。</string>
     <string name="couldnt_load_chats">タスクを読み込めませんでした</string>
     <string name="couldnt_load_plans">プランを読み込めませんでした</string>
     <string name="couldnt_load_teams">チームを読み込めませんでした</string>

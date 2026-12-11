@@ -40,6 +40,8 @@
     <plurals name="agent_hide_sub_agents">
         <item quantity="other">隐藏 %1$d 个子任务</item>
     </plurals>
+    <string name="agent_needs_your_input">需要你的回复</string>
+    <string name="agent_background_task_running">后台任务运行中</string>
     <string name="agent_unread_reply">未读回复</string>
     <string name="agent_archived">已归档</string>
     <string name="agent_no_project">无项目</string>

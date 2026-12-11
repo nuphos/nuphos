@@ -29,6 +29,7 @@ require(releaseVersionName.matches(Regex("[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}"))) {
     "nuphosVersionName must contain 1-64 filename-safe characters"
 }
 
+// Packages the phone runtime (#6349) and turns it on (#6328), in debug builds only.
 val runtimeExecutables = providers.gradleProperty("nuphosRuntimeExecutables").orNull == "true"
 
 val enabledIsolationFlags = providers.gradlePropertiesPrefixedBy("nuphosIsolated").get()
@@ -53,6 +54,7 @@ android {
         manifestPlaceholders["contentInputFixtureAuthority"] = "ai.nuphos.content-input-fixture"
         buildConfigField("String", "PUSH_BASE_URL", "\"https://api.nuphos.ai\"")
         buildConfigField("String", "API_BASE_URL", "\"https://api.nuphos.ai\"")
+        buildConfigField("boolean", "PHONE_RUNTIME", "false")
     }
 
     buildTypes {
@@ -67,8 +69,10 @@ android {
             }
             buildConfigField("String", "PUSH_BASE_URL", "\"$debugPushBaseUrl\"")
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+            buildConfigField("boolean", "PHONE_RUNTIME", runtimeExecutables.toString())
         }
         release {
+            buildConfigField("boolean", "PHONE_RUNTIME", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -122,14 +126,44 @@ abstract class FetchRuntimeExecutables @Inject constructor(private val exec: Exe
     }
 }
 
+/**
+ * The phone runtime's JavaScript (#6349), as `phone/bundle.zip` in the assets: runtime/phone/bundle.mjs
+ * builds it, and NUPHOS_PHONE_BUNDLE points at the result. Only with -PnuphosRuntimeExecutables=true.
+ */
+abstract class StagePhoneBundle : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val bundle: RegularFileProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun stage() {
+        val target = outputDir.get().dir("phone").asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        bundle.get().asFile.copyTo(target.resolve("bundle.zip"))
+    }
+}
+
 if (runtimeExecutables) {
     androidComponents.onVariants { variant ->
+        if (variant.buildType != "debug") {
+            // Fails only this variant's build, so a debug build in the same invocation still runs.
+            val refuse = tasks.register("refuse${variant.name.replaceFirstChar(Char::uppercase)}RuntimeExecutables") {
+                doLast { throw GradleException("Runtime executables are debug-only for now; build ${variant.name} without -PnuphosRuntimeExecutables=true") }
+            }
+            tasks.matching { it.name == "pre${variant.name.replaceFirstChar(Char::uppercase)}Build" }.configureEach { dependsOn(refuse) }
+            return@onVariants
+        }
         val fetch = tasks.register<FetchRuntimeExecutables>("fetch${variant.name.replaceFirstChar(Char::uppercase)}RuntimeExecutables") {
             manifest.set(rootProject.layout.projectDirectory.file("runtime/executables.json"))
             script.set(rootProject.layout.projectDirectory.file("scripts/fetch_runtime_executables.py"))
             localDir.set(providers.environmentVariable("NUPHOS_RUNTIME_LOCAL_DIR").orElse(""))
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(fetch, FetchRuntimeExecutables::outputDir)
+        val phoneBundle = tasks.register<StagePhoneBundle>("stage${variant.name.replaceFirstChar(Char::uppercase)}PhoneBundle") {
+            bundle.fileProvider(providers.environmentVariable("NUPHOS_PHONE_BUNDLE").map { File(it) }
+                .orElse(providers.provider { error("Set NUPHOS_PHONE_BUNDLE to the zip runtime/phone/bundle.mjs builds") }))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(phoneBundle, StagePhoneBundle::outputDir)
     }
 }
 
@@ -186,6 +220,7 @@ tasks.withType<Test>().configureEach {
     maxParallelForks = 1
     // Off a device, [ai.nuphos.android.model.Words] reads the English strings from here.
     systemProperty("nuphos.strings", file("src/main/res/values").absolutePath)
+    systemProperty("nuphos.runtimeExecutables", runtimeExecutables.toString())
     inputs.dir("src/main/res").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
@@ -199,6 +234,22 @@ val verifyReleaseFirebaseConfig by tasks.registering {
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(verifyReleaseFirebaseConfig)
+}
+
+// Release builds never run the phone runtime (#6328). The switch is a compile-time constant, so check the
+// generated value before release code compiles against it.
+val verifyReleasePhoneRuntimeOff by tasks.registering {
+    dependsOn("generateReleaseBuildConfig")
+    val config = layout.buildDirectory.file("generated/source/buildConfig/release/ai/nuphos/android/BuildConfig.java")
+    inputs.files(config)
+    doLast {
+        check(config.get().asFile.readLines().any { it.trim() == "public static final boolean PHONE_RUNTIME = false;" }) {
+            "Release builds must have the phone runtime off"
+        }
+    }
+}
+tasks.matching { it.name == "compileReleaseKotlin" }.configureEach {
+    dependsOn(verifyReleasePhoneRuntimeOff)
 }
 
 // WorkManager (pulled in by Glance) creates these by reflection on their no-arg constructors, so R8
