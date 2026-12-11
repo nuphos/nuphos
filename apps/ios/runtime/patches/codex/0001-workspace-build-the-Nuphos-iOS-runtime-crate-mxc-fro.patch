@@ -5,9 +5,9 @@ Subject: [PATCH 1/7] workspace: build the Nuphos iOS runtime crate; mxc from a
  local patched checkout
 
 ---
- codex-rs/Cargo.lock | 41 +++++++++++++++++++++++++++++++++++++++--
+ codex-rs/Cargo.lock | 42 ++++++++++++++++++++++++++++++++++++++++--
  codex-rs/Cargo.toml |  5 +++--
- 2 files changed, 42 insertions(+), 4 deletions(-)
+ 2 files changed, 43 insertions(+), 4 deletions(-)
 
 diff --git a/codex-rs/Cargo.lock b/codex-rs/Cargo.lock
 index 9bd47e795c..e870511594 100644
@@ -29,7 +29,7 @@ index 9bd47e795c..e870511594 100644
  dependencies = [
   "anyhow",
   "base64 0.22.1",
-@@ -11419,6 +11419,39 @@ version = "0.2.4"
+@@ -11419,6 +11419,40 @@ version = "0.2.4"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "6aa2c4e539b869820a2b82e1aef6ff40aa85e65decdd5185e83fb4b1249cd00f"
  
@@ -64,12 +64,13 @@ index 9bd47e795c..e870511594 100644
 + "tokio-tungstenite",
 + "url",
 + "uuid",
++ "zip",
 +]
 +
  [[package]]
  name = "oai-statsig-rust-client"
  version = "0.1.1"
-@@ -16535,10 +16568,12 @@ source = "git+https://github.com/openai-oss-forks/tokio-tungstenite?rev=7a920470
+@@ -16535,10 +16569,12 @@ source = "git+https://github.com/openai-oss-forks/tokio-tungstenite?rev=7a920470
  dependencies = [
   "futures-util",
   "log",
@@ -82,7 +83,7 @@ index 9bd47e795c..e870511594 100644
   "tokio-rustls",
   "tungstenite",
  ]
-@@ -17033,6 +17068,7 @@ dependencies = [
+@@ -17033,6 +17069,7 @@ dependencies = [
   "http 1.4.0",
   "httparse",
   "log",
@@ -90,7 +91,7 @@ index 9bd47e795c..e870511594 100644
   "rand 0.9.3",
   "rustls",
   "rustls-pki-types",
-@@ -17324,7 +17360,8 @@ dependencies = [
+@@ -17324,7 +17361,8 @@ dependencies = [
  [[package]]
  name = "v8"
  version = "152.2.0"

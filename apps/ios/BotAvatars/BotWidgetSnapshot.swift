@@ -96,6 +96,9 @@ struct BotWidgetSnapshot: Codable, Equatable {
         reload()
     }
 
+    /// A chat's newest message as the Bot's bubble shows it: the viewer's own is not the Bot speaking.
+    static func post(_ text: String, mine: Bool?) -> String? { mine == true ? nil : plain(text) }
+
     /// Markdown reduced to its first paragraph of plain text.
     static func plain(_ markdown: String) -> String {
         let paragraph = markdown.components(separatedBy: "\n\n").first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? ""

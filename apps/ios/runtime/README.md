@@ -7,8 +7,12 @@ everything a desktop runtime would start as a child process runs in-process here
 - **Agent**: Codex, linked as a Rust library and driven over the Agent Client Protocol
   (ACP) in memory.
 - **Shell**: `dash` on top of `ios_system`, with the command sets (`ls`, `grep`, `sed`,
-  `awk`, `tar`, …), `jq`, `curl` and `git` (libgit2's `lg2`) as dynamic frameworks that
+  `awk`, `tar`, …), `jq`, `curl`, `git` (libgit2's `lg2`) and `rg` (ripgrep) as dynamic frameworks that
   run as functions on a command thread.
+  The command table lists only commands that ship: ios_system's network commands (`ssh`,
+  `scp`, `nc`, `ping`, …), `bc`/`dc` and `open` are left out, so the shell reports
+  them as not found. `scripts/check-commands.sh` fails the packaging step when the table names a command
+  whose framework or entry point is not in the bundle.
 - **Code mode**: JavaScriptCore instead of V8.
 - **Connection**: the same runtime tunnel to Nuphos as the desktop runtime.
 
@@ -41,6 +45,7 @@ being sent upstream.
 | `patches/dash_iOS/` | holzschu/dash_iOS at `DASH_REV` | `git apply` |
 | `patches/ios_system/` | the ios_system source dash_iOS's build unpacks | its build script |
 | `patches/curl/` | the curl release tarball | `patch -p1` |
+| `patches/ripgrep/` | the ripgrep release tag's source archive | `patch -p1` |
 | `patches/ios-stdio.h` | force-included into curl, libgit2 and lg2 | `-include` |
 
 To change a codex patch, edit the checkout under `.build/codex`, commit there, and

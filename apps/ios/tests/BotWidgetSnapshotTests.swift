@@ -40,6 +40,9 @@ enum BotWidgetSnapshotTests {
         // The bubble shows the first paragraph as plain text.
         precondition(BotWidgetSnapshot.plain("**Q4 brief** is [ready](https://example.com).\n\nDetails follow.") == "Q4 brief is ready.")
         precondition(BotWidgetSnapshot.plain(String(repeating: "a", count: 400)).count == 280)
+        // The viewer's own message is never the Bot's post (#6570).
+        precondition(BotWidgetSnapshot.post("**Done**", mine: nil) == "Done" && BotWidgetSnapshot.post("**Done**", mine: false) == "Done")
+        precondition(BotWidgetSnapshot.post("Thanks!", mine: true) == nil)
         print("Bot widget snapshot passed")
     }
 }

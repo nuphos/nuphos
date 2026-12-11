@@ -15,6 +15,7 @@ import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useMessageAttribution } from '@/lib/test/doubles/message-attribution'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
+import { useSessionReleased } from '@/lib/test/doubles/session-released'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 import { useTriggerRunExecute } from '@/lib/test/doubles/trigger-run-execute'
 
@@ -38,6 +39,11 @@ let bots: Record<string, AgentConversation>
 // The caller's most recent standalone Task, as the app's next new chat would start from it.
 let last: AgentConversation | null
 let lastQuery: Record<string, unknown> | undefined
+// The runtime refuses the next run, as admission does while it loads the session.
+let refuseRun: AppError | undefined
+// What the claim took from the queue for this turn.
+let carried: PendingUserMessage[]
+let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
@@ -93,7 +99,7 @@ useClaimOrEnqueue({
     claims.push({ userId, actorUserId: message.actorUserId })
     if (queuedBehind) return { mode: 'queued' }
 
-    return { mode: 'run', release: () => undefined, carried: [] }
+    return { mode: 'run', release: () => undefined, carried }
   },
 })
 useAutoModeStore({
@@ -103,10 +109,17 @@ useAutoModeStore({
 })
 const runtimeRequests = useFakeRuntimeRequests()
 
+useSessionReleased({
+  requeueTurnQueue: async (_userId, _sessionId, rest, queued) => {
+    requeued.push({ carried: rest, queued })
+  },
+})
+
 useTriggerRunExecute({
   executeAgentForTrigger: async (params) => {
     steps.push(`run ${params.sessionId}`)
     runs.push(params as unknown as Record<string, unknown>)
+    if (refuseRun) throw refuseRun
     await new Promise<void>((resolve) => {
       finishRun = resolve
     })
@@ -161,6 +174,9 @@ beforeEach(() => {
   last = null
   lastQuery = undefined
   finishRun = () => undefined
+  refuseRun = undefined
+  requeued = []
+  carried = []
 })
 
 describe('nuphos_ask request_id', () => {
@@ -317,6 +333,8 @@ describe('nuphos_ask runtime_id', () => {
     stored = session()
     expect(body(await starting).status).toBe('running')
     expect(runs[0]).toMatchObject({ runtimeId: 'r1' })
+    // No queue holds a new session yet to send a refused first turn again.
+    expect(runs[0]?.clientResendsRefusal).toBeUndefined()
     finishRun()
   })
 
@@ -635,5 +653,71 @@ describe('nuphos_ask parent_session_id', () => {
       text: expect.stringContaining('Change Full Access on the Bot'),
     })
     expect(runs).toEqual([])
+  })
+})
+
+describe('nuphos_ask the runtime refuses for now', () => {
+  // #4302: admission refused a second ask 300 ms after the first turn ended, and the ask was lost.
+  test('the message waits in the session queue, which sends it again', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+
+    const sent = body(
+      await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx),
+    )
+
+    expect(sent).toMatchObject({ status: 'running', session_id: 's1' })
+    // The turn leaves the refusal unrecorded, for the queue to send again.
+    expect(runs[0]).toMatchObject({ clientResendsRefusal: true })
+    await Bun.sleep(0)
+    expect(requeued).toHaveLength(1)
+    expect(requeued[0]?.carried).toEqual([])
+    expect(requeued[0]?.queued).toMatchObject({
+      renderedText: 'Next.',
+      source: 'mcp',
+      actorUserId: ME,
+    })
+    // The message the turn saved, so sending it again does not save it twice.
+    const saved = runs[0]?.messages as { id: string }[]
+
+    expect(requeued[0]?.queued?.id).toBe(saved.at(-1)?.id)
+  })
+
+  test('the messages the turn carried keep their place ahead of the caller’s', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+    carried = [
+      { id: 'm1', renderedText: 'First.' },
+      { id: 'm2', renderedText: 'Second.' },
+    ] as never
+
+    await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx)
+    await Bun.sleep(0)
+
+    expect(requeued[0]?.queued).toMatchObject({ id: 'm1' })
+    expect(requeued[0]?.carried.map((message) => message.renderedText)).toEqual([
+      'Second.',
+      'Next.',
+    ])
+    // Still the caller's message, as the run would have recorded it.
+    expect(requeued[0]?.carried[1]?.metadata).toMatchObject({ sender: { id: ME } })
+  })
+
+  test('a caller who waits hears the prompt is queued, not that it failed', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+
+    const result = body(await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1' }, ctx))
+
+    expect(result).toMatchObject({ status: 'running', session_id: 's1' })
+    expect(requeued).toHaveLength(1)
+  })
+
+  test('another failure is not requeued', async () => {
+    refuseRun = new AppError(500, 'boom', 'Broken.')
+
+    expect(
+      body(await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1' }, ctx)),
+    ).toMatchObject({
+      status: 'failed',
+    })
+    expect(requeued).toEqual([])
   })
 })

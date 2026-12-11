@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy_code">Salin kode</string>
+    <string name="markdown_code_copied">Disalin</string>
+    <string name="markdown_image_alt">Gambar</string>
+</resources>
