@@ -155,7 +155,7 @@ class WorkspaceSetupFixtureDeviceTest {
         }
     }
     @get:Rule val rules: RuleChain = RuleChain.outerRule(network).around(compose)
-    private fun renderSheet(withInvitation: Boolean = false) {
+    private fun renderSheet(withInvitation: Boolean = false, dark: Boolean = false) {
         pendingInvitation = withInvitation
         compose.runOnIdle {
             val expected = sourceGeneration
@@ -166,7 +166,7 @@ class WorkspaceSetupFixtureDeviceTest {
                 strings = compose.activity.resources)
             compose.activity.setContent {
                 var visible by remember { mutableStateOf(true) }
-                NuphosTheme { if (visible) WorkspaceSetupSheet(setup, invitations) { visible = false } }
+                NuphosTheme(darkTheme = dark) { if (visible) WorkspaceSetupSheet(setup, invitations) { visible = false } }
             }
         }
         waitText("Team name")
@@ -188,6 +188,18 @@ class WorkspaceSetupFixtureDeviceTest {
         waitText("Team selected: Fixture Alpha")
         assertEquals(a, selected); assertEquals(1, posts())
         assertTrue(requests.last { it.url.encodedPath == "/teams" }.method == "GET")
+    }
+    /** Pictures of the setup sheet with an invitation card, written only when the run has an output directory. */
+    @Test fun setupSheetShowsTheInvitationCard() {
+        for ((name, dark) in listOf("light" to false, "dark" to true)) {
+            renderSheet(withInvitation = true, dark = dark); waitText("Fixture Gamma")
+            compose.waitForIdle()
+            val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: continue
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync(); Thread.sleep(400)
+            java.io.File(dir, "setup-sheet-invitation-$name.png").outputStream().use {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
     }
     @Test fun invitationStillAnswersAfterTheSheetCreatesATeam() {
         renderSheet(withInvitation = true); waitText("Fixture Gamma")
