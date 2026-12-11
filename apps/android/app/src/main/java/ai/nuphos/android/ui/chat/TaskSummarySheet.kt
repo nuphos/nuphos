@@ -313,8 +313,10 @@ internal fun TaskSummarySheet(
                                 child.activeRun != null && child.activeRun != JsonValue.Null -> stringResource(R.string.chat_summary_running)
                                 else -> stringResource(R.string.chat_summary_idle)
                             }
+                            // A waiting sub-task names its question, so its dot says that it waits, as in Bot details.
+                            val waiting = asked?.let { @Composable { Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { WaitingDot() } } }
                             SummaryRow(child.displayTitle, status, painterResource(R.drawable.ic_task_summary_layers),
-                                Modifier.clickable { if (allowed()) onOpen(child.sessionId) }.testTag("summary-task"))
+                                Modifier.clickable { if (allowed()) onOpen(child.sessionId) }.testTag("summary-task"), trailing = waiting)
                         }
                     }
                 }
@@ -442,6 +444,13 @@ internal fun SummaryCard(
 internal fun questionLine(question: String): String? =
     question.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
 
+/** A Task waiting on the viewer: a dot that reads "Needs your input", whatever the row's words say. */
+@Composable
+private fun WaitingDot() {
+    val needsInput = stringResource(R.string.chat_summary_needs_input)
+    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape).semantics { contentDescription = needsInput })
+}
+
 /** A Task a Bot dispatched, as its details list it: what it is doing at a glance. */
 @Composable
 private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
@@ -470,8 +479,7 @@ private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
         // One slot for the dot and the spinner, so the states line up.
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
             when (state) {
-                AgentStore.TaskState.Waiting -> Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape)
-                    .semantics { contentDescription = needsInput })
+                AgentStore.TaskState.Waiting -> WaitingDot()
                 // On its track, so a frame early in the sweep still reads as a spinner.
                 AgentStore.TaskState.Running -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp,
                     color = LocalMuted.current, trackColor = MaterialTheme.colorScheme.outlineVariant)
