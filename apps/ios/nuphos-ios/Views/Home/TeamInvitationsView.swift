@@ -189,14 +189,20 @@ struct TeamInvitationSkeleton: View {
 struct TeamInvitationsBanner: View {
     let invitations: [TeamInvitation]
     var action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 avatars
-                Text(title).font(.callout.weight(.medium)).foregroundStyle(Theme.heading).lineLimit(2)
+                // At accessibility sizes the title gets the room: the chevron alone says it opens.
+                Text(title).font(.callout.weight(.medium)).foregroundStyle(Theme.heading)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Text("Review").font(.callout.weight(.medium)).foregroundStyle(Theme.link)
+                if !typeSize.isAccessibilitySize {
+                    Text("Review").font(.callout.weight(.medium)).foregroundStyle(Theme.link).fixedSize()
+                }
                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.muted).accessibilityHidden(true)
             }
             .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 56)
