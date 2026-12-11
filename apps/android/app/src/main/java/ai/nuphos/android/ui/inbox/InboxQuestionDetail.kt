@@ -8,6 +8,7 @@ import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.ui.chat.AskedSecretCard
 import ai.nuphos.android.ui.chats.DismissReason
 import ai.nuphos.android.ui.chats.QuestionBodyFull
+import ai.nuphos.android.ui.chats.QuestionFiles
 import ai.nuphos.android.ui.chats.QuestionFormBody
 import ai.nuphos.android.ui.chats.QuestionFormFooter
 import ai.nuphos.android.ui.chats.QuestionOptions
@@ -120,6 +121,7 @@ internal fun InboxQuestionDetail(
             Row(verticalAlignment = Alignment.CenterVertically) { QuestionSourceRow(question, onOpen, prominent = false) }
             if (secret == null) DetailTitle(question)
             question.ownBody?.let { QuestionBodyFull(it, Modifier.padding(top = DetailMetrics.bodyTop)) }
+            QuestionFiles(question, Modifier.padding(top = DetailMetrics.bodyTop))
             DetailComputer(question)
             if (!instant) Column(Modifier.padding(top = DetailMetrics.answersTop)) {
                 if (form != null) QuestionFormBody(form, entries, onForm)

@@ -69,6 +69,10 @@ export const questionsField = z
   .describe(
     'Two to four related questions answered together in one card, each with its own options. `question` is then the headline over them.',
   )
+export const filesField = z
+  .array(z.string().min(1))
+  .max(10)
+  .describe('Transfer group ids you pushed (e.g. with transfer-push.sh), shown as file cards.')
 export const requestIdField = z
   .string()
   .min(1)

@@ -17,6 +17,7 @@ import { DecisionOptions, PILL } from '../../components/agent/panel/DecisionOpti
 import { DecisionTitle } from '../../components/agent/panel/DecisionTitle'
 import { botChatQuestion } from '../../components/channels/botChatQuestion'
 import { BotChatQuestion } from '../../components/channels/BotChatQuestions'
+import { PushedFiles } from '../../components/channels/ChannelFiles'
 import { useBotCredentials } from '../../components/channels/useBotCredentials'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
@@ -123,6 +124,11 @@ export function DecisionCard({
                 {page.body}
               </MessageResponse>
             )}
+            {page.files && (
+              <div className="mt-3 flex flex-col">
+                <PushedFiles teamId={teamId} groupIds={page.files} />
+              </div>
+            )}
             <div className="mt-2">
               <DecisionOptions
                 key={request.id}
@@ -222,6 +228,7 @@ function pageChoice(request: AgentInputRequest, input: unknown, typed: boolean) 
   return {
     questions,
     body: ownBody(choice.body, choice.questions),
+    files: choice.files,
     keyOptions: clicked?.length ? clicked : undefined,
   }
 }

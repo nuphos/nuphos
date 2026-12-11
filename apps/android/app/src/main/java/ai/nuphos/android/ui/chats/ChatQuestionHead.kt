@@ -49,6 +49,7 @@ internal fun ChatQuestionHead(question: BotQuestion, showsFrom: Boolean, onOpen:
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp), fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface)
         question.ownBody?.let { Spacer(Modifier.height(4.dp)); QuestionBody(question.id, it, onLink) }
+        QuestionFiles(question, Modifier.padding(top = 12.dp))
     }
 }
 
@@ -115,19 +116,29 @@ private fun QuestionMarkdown(text: String, modifier: Modifier, onLink: ((String)
     val segments = remember(text) { ReplyFiles.segments(text) }
     val only = segments.singleOrNull() as? ReplyFiles.Segment.Text
     if (only != null) return MarkdownText(only.text, modifier, onLink = onLink, compact = compact, bodyStyle = bodyStyle)
-    val store = LocalAgentStore.current
-    val auth = LocalAuthSession.current
-    val teamId = store.selectedTeam?.id
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         segments.forEach { segment ->
             when (segment) {
                 is ReplyFiles.Segment.Text -> MarkdownText(segment.text, onLink = onLink, compact = compact, bodyStyle = bodyStyle)
-                is ReplyFiles.Segment.Files -> if (teamId != null) {
-                    val allowed = { auth.aiAllowed && store.selectedTeam?.id == teamId }
-                    TransferCard(TransferUpload(segment.groupId, emptyList()), { store.transferGroup(teamId, segment.groupId) },
-                        allowed(), allowed, compact = true)
-                }
+                is ReplyFiles.Segment.Files -> QuestionFile(segment.groupId)
             }
         }
     }
+}
+
+/** The files the agent attached to decide from (`files`), each group's card under the body. */
+@Composable
+internal fun QuestionFiles(question: BotQuestion, modifier: Modifier = Modifier) {
+    val files = question.request.files.orEmpty()
+    if (files.isNotEmpty()) Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { files.forEach { QuestionFile(it) } }
+}
+
+/** One group's card, read with the viewer's access to the team, as a reply's are. */
+@Composable
+private fun QuestionFile(groupId: String) {
+    val store = LocalAgentStore.current
+    val auth = LocalAuthSession.current
+    val teamId = store.selectedTeam?.id ?: return
+    val allowed = { auth.aiAllowed && store.selectedTeam?.id == teamId }
+    TransferCard(TransferUpload(groupId, emptyList()), { store.transferGroup(teamId, groupId) }, allowed(), allowed, compact = true)
 }

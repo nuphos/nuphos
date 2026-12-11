@@ -7,6 +7,7 @@ import { snoozedUntil } from '../../../lib/agentInputRequests'
 import { comboText } from '../../../lib/platform'
 import { returnTime } from '../../../views/inbox/snooze'
 import { SnoozeMenu } from '../../../views/inbox/SnoozeMenu'
+import { PushedFiles } from '../../channels/ChannelFiles'
 import { Button } from '../../ui/button'
 import { MessageResponse } from '../MessageResponse'
 
@@ -43,6 +44,7 @@ export function ChoiceCard({
   options,
   multiSelect,
   questions,
+  files,
   state,
   selectOnly,
 }: {
@@ -55,12 +57,15 @@ export function ChoiceCard({
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: DecisionQuestion[]
+  /** Files the agent attached to decide from. */
+  files?: string[]
   /** Whether the viewer may answer this question now, and if not, why. */
   state: CardAnswerState
   /** Still open, and only selecting what it names answers it: no option or words, which the server refuses. */
   selectOnly?: boolean
 }) {
   const ctx = useContext(ConnectCardContext)
+  const teamId = useContext(CardConversationContext)?.teamId
   // What the server recorded when it woke the agent with the answer, read from the transcript.
   const recorded = useContext(DecisionAnswersContext).get(toolCallId)?.option
   const card = { toolCallId, question, options }
@@ -120,6 +125,11 @@ export function ChoiceCard({
         {question}
       </DecisionTitle>
       <DecisionBody text={ownBody(body, questions)} full={ctx?.fullBody} />
+      {files && teamId && (
+        <div className="flex flex-col pt-2">
+          <PushedFiles teamId={teamId} groupIds={files} />
+        </div>
+      )}
       <AnswerStatus
         recorded={recorded}
         failed={failed}

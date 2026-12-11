@@ -169,6 +169,28 @@ final class InboxUITests: XCTestCase {
         shot("inbox-cited-file")
     }
 
+    /// Files the agent attaches to a question (`files`) show under its body, in light and dark.
+    func testAQuestionShowsTheFilesAttachedToIt() throws {
+        let group = "0123456789abcdef89abcdef"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        var attached = deploy
+        var request = (attached["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["files"] = [group]
+        attached["inputRequests"] = [request]
+        try listQuestions([attached])
+        for style in ["Light", "Dark"] {
+            app = launch(page: "inbox", extra: ["-AppleInterfaceStyle", style])
+            openQuestion("Roll out 1.4 to production?")
+            XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The attached image never showed")
+            shot("inbox-question-files-\(style.lowercased())")
+            app.terminate()
+        }
+    }
+
     /// Snooze sets a question aside until one of its times: it leaves the list for the Snoozed section,
     /// which says when it comes back, and Unsnooze brings it back now. Dismiss asks for an optional
     /// reason for the agent, and is sent at once.
