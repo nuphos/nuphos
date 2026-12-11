@@ -127,6 +127,14 @@ class ChatRowTest {
         assertEquals(null, ai.nuphos.android.model.ReasoningText.headline("  \n "))
     }
 
+    /** The work trace shows the whole summary, so it reads as thought rather than as markup. */
+    @Test fun reasoningPlainTextKeepsParagraphsAndDropsMarkup() {
+        val plain = ai.nuphos.android.model.ReasoningText.plain(
+            "\n## **Checking** the pods\nthen the [logs](https://example.test/logs)\n\n\n`kubectl` next\n")
+        assertEquals("Checking the pods then the logs\nkubectl next", plain)
+        assertEquals("", ai.nuphos.android.model.ReasoningText.plain("  \n "))
+    }
+
     @Test fun anIntegrationQuestionNamedByALabelStaysItsOwnRow() {
         val ask = tool("ask").copy(toolName = "Request user decision", input = JsonValue.Obj(mapOf(
             "category" to JsonValue.Str("integration"), "question" to JsonValue.Str("Connect Trello?"),
