@@ -38,7 +38,9 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
 
         fun parse(value: String): ConversationLink? = runCatching {
             val uri = URI(value)
-            if (uri.scheme != "https" || uri.rawAuthority != URI(ai.nuphos.android.data.NuphosWeb.SITE_URL).rawAuthority ||
+            // The site's own scheme: always https, except a debug build's local http backend.
+            val site = URI(ai.nuphos.android.data.NuphosWeb.SITE_URL)
+            if (uri.scheme != site.scheme || site.scheme !in setOf("https", "http") || uri.rawAuthority != site.rawAuthority ||
                 uri.rawQuery != null || uri.rawFragment != null) return null
             val match = path.matchEntire(uri.rawPath ?: return null) ?: return null
             ConversationLink(match.groupValues[1], match.groupValues[2])

@@ -955,10 +955,13 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
                     if (post.text.isNotEmpty()) {
                         val store = LocalAgentStore.current
-                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
-                        if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                            MarkdownText(shown, onLink = onLink, compact = true)
-                        } else MarkdownText(shown, onLink = onLink, compact = true)
+                        // Links to other conversations on their own closing lines show as cards under the words.
+                        val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
+                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
+                        if (shown.isNotEmpty() && selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
+                            MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead)
+                        } else if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead)
+                        links.forEach { ConversationLinkRow(it, onLink) }
                     }
                 }
             }
