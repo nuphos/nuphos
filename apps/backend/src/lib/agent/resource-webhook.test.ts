@@ -331,6 +331,11 @@ describe('PR session trailer', () => {
   const id = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b'
   const secret = 'test-secret'
   const trailer = sealTrailer(secret, id, 'acme/app', 'fix-ci')
+  // Flips a whole byte of the ciphertext; the last base64 character may carry only padding bits.
+  const raw = Buffer.from(trailer.replace('Nuphos-Link: ', ''), 'base64url')
+
+  raw[raw.length - 1] = (raw.at(-1) ?? 0) ^ 0xff
+  const tampered = `Nuphos-Link: ${raw.toString('base64url')}`
 
   test('names the session on the branch it was sealed for, without showing its id', () => {
     expect(trailer).not.toContain(id)
@@ -346,14 +351,7 @@ describe('PR session trailer', () => {
     expect(
       openTrailer(secret, trailer, 'acme/app', 'fix-ci', Date.now() + 91 * 24 * 3600 * 1000),
     ).toBeUndefined()
-    expect(
-      openTrailer(
-        secret,
-        trailer.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')),
-        'acme/app',
-        'fix-ci',
-      ),
-    ).toBeUndefined()
+    expect(openTrailer(secret, tampered, 'acme/app', 'fix-ci')).toBeUndefined()
     expect(openTrailer(secret, `Nuphos-Session: ${id}`, 'acme/app', 'fix-ci')).toBeUndefined()
   })
 })
