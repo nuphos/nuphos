@@ -87,7 +87,7 @@ export type CustomProviderCheck =
 /** What one request with this key finds at a provider already checked by parseCustomProvider. */
 export async function checkWithKey(
   provider: Agent,
-  { baseUrl, models, type }: { baseUrl: string; models: string[]; type?: 'azure' },
+  { baseUrl, models, type }: { baseUrl: string; models: string[]; type?: 'azure' | 'google-cloud' },
   key: string,
 ): Promise<CustomProviderCheck> {
   const host = new URL(baseUrl).host

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 
-import { authorizePrompt, runAntigravityLogin } from '../image/antigravity-login.mjs'
+import { authorizePrompt, failureDetail, runAntigravityLogin } from '../image/antigravity-login.mjs'
 import { antigravityStatus } from '../image/antigravity-status.mjs'
 
 const AUTHORIZE =
@@ -26,7 +26,10 @@ if (JSON.stringify(args) !== JSON.stringify(['acp', '--login'])) process.exit(2)
 if (process.env.NUPHOS_TOKEN) process.exit(3)
 process.stderr.write('Open this link in a browser to log in with Google:\\n\\n  ${AUTHORIZE}\\n\\nThen paste the authorization code:\\n')
 require('node:readline').createInterface({ input: process.stdin }).on('line', (code) => {
-  if (code === 'denied') { console.error('secret-provider-output'); process.exit(1) }
+  if (code === 'denied') {
+    console.error('couldn\\'t log in: token exchange failed: oauth2: "invalid_grant" "Bad Request"')
+    process.exit(1)
+  }
   fs.writeFileSync(process.env.HOME + '/cli-owned-login', code)
   fs.writeFileSync(process.env.HOME + '/token-storage', process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE ?? '')
   process.exit(0)
@@ -78,6 +81,23 @@ test('the official CLI receives the code and owns the sign-in; no credential lea
   })
 })
 
+test('the CLI says why its sign-in failed, without an address or a token', () => {
+  assert.equal(
+    failureDetail(
+      `Open: ${AUTHORIZE}\n\nPaste the code:\n\x1b[31mlogin cancelled: no authorization code was entered\x1b[0m\n`,
+    ),
+    'login cancelled: no authorization code was entered',
+  )
+  assert.equal(
+    failureDetail(
+      'Error: invalid callback https://antigravity.google/oauth-callback?code=4/0Abc for 4/0AVGzR1Bx7yZaQ3kLmN0pQrStUvWxYz012345',
+    ),
+    'Error: invalid callback [address] for [redacted]',
+  )
+  assert.equal(failureDetail('x'.repeat(20).concat(' ', 'y '.repeat(400))).length, 300)
+  assert.equal(failureDetail('\n \n'), undefined)
+})
+
 test('denied and cancelled sign-ins never report authenticated', async () => {
   await withCli(async ({ home, executable }) => {
     for (const cancel of [false, true]) {
@@ -96,7 +116,17 @@ test('denied and cancelled sign-ins never report authenticated', async () => {
             else input.write('denied\n')
           },
         }),
-        /did not complete/,
+        (error) => {
+          assert.match(error.message, /did not complete/)
+          // A sign-in stopped here has nothing of the CLI's to report.
+          assert.equal(
+            error.detail,
+            cancel
+              ? undefined
+              : 'couldn\'t log in: token exchange failed: oauth2: "invalid_grant" "Bad Request"',
+          )
+          return true
+        },
       )
       assert.deepEqual(
         frames.map((frame) => frame.type),
