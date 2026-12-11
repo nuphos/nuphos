@@ -418,6 +418,7 @@ test('ordinary onboarding learns purpose and persists it', async () => {
 
   expect(response.status).toBe(201)
   expect(shells[0]?.instructions).toContain('one focused question')
+  expect(shells[0]?.instructions).toContain('never as a question at the end of a chat post')
   expect(shells[0]?.instructions).toContain('update_self')
 })
 

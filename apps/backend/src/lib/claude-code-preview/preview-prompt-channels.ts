@@ -1,6 +1,7 @@
 // The channels a conversation is in. They change while its session runs, so they lead each
 // turn (`withPageContext`) rather than sit in the system prompt a running agent reads once (#6232).
 
+import { OWNER_QUESTION_LINE } from '@/lib/agent/db/channel-notes'
 import { agentConversations } from '@/lib/agent/db/shared'
 
 /** The channels this conversation is in, Slack's marked. */
@@ -25,6 +26,8 @@ export async function channelsLine(sessionId: string): Promise<string | undefine
     `Channels you are in: ${ids(channels)}.`,
     slack.length ? `Slack channels among them: ${ids(slack)}.` : '',
     'Only channel_post reaches the people there.',
+    // The rule most often lost once the system prompt is compacted or never given (#6575).
+    OWNER_QUESTION_LINE,
   ]
     .filter(Boolean)
     .join(' ')
