@@ -49,6 +49,11 @@ class MessageAttributionTest {
         val text = "<nuphos_message_metadata>\n{\"version\":1}\n</nuphos_message_metadata>\n\nThanks. Fix both.\nThen tell me."
         assertEquals("{\"version\":1}" to "Thanks. Fix both.\nThen tell me.", MessageEnvelope.split(text))
         assertEquals("Thanks. Fix both.", MessageEnvelope.preview(MessageEnvelope.split(text).second))
+        // Only the blank lines after the block go: an indented code block keeps its indentation.
+        val code = "<nuphos_message_metadata>{}</nuphos_message_metadata>\n\n    print(1)\n    print(2)"
+        assertEquals("{}" to "    print(1)\n    print(2)", MessageEnvelope.split(code))
+        val tabbed = "<nuphos_message_metadata>{}</nuphos_message_metadata>  \r\n \n\tprint(1)"
+        assertEquals("{}" to "\tprint(1)", MessageEnvelope.split(tabbed))
         // A block quoted later in the text is part of what was said.
         val quoted = "See this:\n<nuphos_message_metadata>{}</nuphos_message_metadata>"
         assertEquals(null to quoted, MessageEnvelope.split(quoted))

@@ -59,12 +59,15 @@ data class MessageAttribution(
  * meant for the agent. The block is only shown folded away; attribution never comes from it.
  */
 object MessageEnvelope {
-    private val leading = Regex("""\A\s*<nuphos_message_metadata>(.*?)</nuphos_message_metadata>\s*""", RegexOption.DOT_MATCHES_ALL)
+    private val leading = Regex("""\A\s*<nuphos_message_metadata>(.*?)</nuphos_message_metadata>""", RegexOption.DOT_MATCHES_ALL)
+
+    /** The blank lines after the block; the first line with words keeps its indentation, as a code block's does. */
+    private val separator = Regex("""\A(?:[ \t]*\r?\n)+""")
 
     /** The raw block (null when there is none) and the text people read. */
     fun split(text: String): Pair<String?, String> {
         val match = leading.find(text) ?: return null to text
-        return match.groupValues[1].trim() to text.substring(match.range.last + 1)
+        return match.groupValues[1].trim() to separator.replaceFirst(text.substring(match.range.last + 1), "")
     }
 
     /** The first line with words on it, for a one-line preview. */
