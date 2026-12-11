@@ -8,7 +8,6 @@ import { OpenAbRpcError } from './openab-acp-errors'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { loginFrameReader } from './runtime-login-frames'
 import { runtimeLabel, runtimeProvider } from './runtime-provider'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 import type { RuntimeLoginFrame } from './runtime-login-step'
 import type { RuntimeLoginDoc } from './runtime-login-store'
@@ -42,19 +41,13 @@ async function controlEndpoint(teamId: string, runtimeId: string, userId?: strin
   // being signed in, so being signed out (or not listed yet) is no reason to refuse.
   if (parseLocalRuntimeId(runtimeId) && userId)
     return resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'login')
-  const { provider } = await requireRuntimeInstance(teamId, runtimeId, userId)
-  const endpoint = (await resolveTeamRuntimeEndpoints(teamId, provider, 'control')).find(
-    (candidate) => candidate.runtimeId === runtimeId,
+  await requireRuntimeInstance(teamId, runtimeId, userId)
+
+  throw new AppError(
+    503,
+    'runtime_login_unavailable',
+    'Sign in on the computer that runs this agent.',
   )
-
-  if (!endpoint)
-    throw new AppError(
-      503,
-      'runtime_login_unavailable',
-      'This agent has no operator credential. Add one in its settings, then sign in.',
-    )
-
-  return endpoint
 }
 
 /**
