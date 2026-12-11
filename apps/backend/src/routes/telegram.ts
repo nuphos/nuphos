@@ -6,7 +6,7 @@ import { sealers } from '@/lib/byos/secrets'
 import { logError } from '@/lib/observability'
 import { handleTelegramUpdate } from '@/lib/telegram/inbound'
 import { getTelegramBotById } from '@/lib/telegram/installations'
-import { claimTelegramUpdate } from '@/lib/telegram/store'
+import { claimTelegramUpdate, releaseTelegramUpdate } from '@/lib/telegram/store'
 
 import type { TgUpdate } from '@/lib/telegram/inbound'
 
@@ -40,8 +40,12 @@ telegramRoutes.post('/webhook/:botId', async (c) => {
   try {
     await handleTelegramUpdate(bot, update)
   } catch (err) {
-    // Ids only: never the message text. A retry would only fail the same way.
+    // Ids only: never the message text. Release the claim and answer 500 so
+    // Telegram redelivers the update rather than losing it.
     logError('telegram.update.error', err, { team_id: bot.teamId, bot_id: bot.botId })
+    await releaseTelegramUpdate(bot.botId, update.update_id).catch(() => undefined)
+
+    return c.json({ error: 'retry' }, 500)
   }
 
   return c.body(null, 200)

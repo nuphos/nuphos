@@ -72,3 +72,8 @@ export async function claimTelegramUpdate(botId: string, updateId: number): Prom
     throw err
   }
 }
+
+/** Lets Telegram's redelivery be processed again after a failed attempt. */
+export async function releaseTelegramUpdate(botId: string, updateId: number): Promise<void> {
+  await telegramUpdates().deleteOne({ botId, updateId })
+}

@@ -102,10 +102,12 @@ export async function handleTelegramUpdate(bot: TelegramBot, update: TgUpdate): 
   const threadId = topicOf(message)
 
   await discoverChat(bot, message.chat, threadId)
-  // A topic's own mapping wins; otherwise the whole chat's.
+  // A connected topic's own mapping wins; otherwise the whole chat's.
+  const topic = await telegramChats().findOne({ botId: bot.botId, chatId, threadId })
   const mapped =
-    (await telegramChats().findOne({ botId: bot.botId, chatId, threadId })) ??
-    (threadId ? await telegramChats().findOne({ botId: bot.botId, chatId, threadId: 0 }) : null)
+    topic?.externalChatId || !threadId
+      ? topic
+      : await telegramChats().findOne({ botId: bot.botId, chatId, threadId: 0 })
 
   if (!mapped?.externalChatId) return
   const record = await getConversationBySessionId(mapped.externalChatId)

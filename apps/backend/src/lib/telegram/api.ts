@@ -42,8 +42,17 @@ function failureOf(status: number): TelegramFailure {
 
 export function splitText(text: string): string[] {
   const chunks: string[] = []
+  let i = 0
 
-  for (let i = 0; i < text.length; i += MAX_TEXT) chunks.push(text.slice(i, i + MAX_TEXT))
+  while (i < text.length) {
+    let end = Math.min(i + MAX_TEXT, text.length)
+    const last = text.charCodeAt(end - 1)
+
+    // Never cut between the halves of a surrogate pair.
+    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end -= 1
+    chunks.push(text.slice(i, end))
+    i = end
+  }
 
   return chunks
 }

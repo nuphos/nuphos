@@ -114,3 +114,10 @@ test('splitText cuts at 4096', () => {
   expect(splitText('a'.repeat(4096))).toHaveLength(1)
   expect(splitText('a'.repeat(8193))).toHaveLength(3)
 })
+
+test('splitText keeps a surrogate pair whole', () => {
+  const chunks = splitText('a'.repeat(4095) + '😀')
+
+  expect(chunks).toHaveLength(2)
+  expect(chunks.every((chunk) => chunk.isWellFormed() && chunk.length <= 4096)).toBe(true)
+})
