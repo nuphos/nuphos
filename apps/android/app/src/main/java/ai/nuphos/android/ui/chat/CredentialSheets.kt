@@ -52,6 +52,7 @@ fun CredentialPickerSheet(
     onSelectionChange: (CredentialSelection) -> Unit,
     onDismiss: () -> Unit,
     computersOnly: Boolean = false,
+    credentialsOnly: Boolean = false,
     /** An integration question's providers: only the credentials that answer it are offered. */
     providers: List<String>? = null,
     onConfirm: (() -> Unit)? = null,
@@ -62,10 +63,14 @@ fun CredentialPickerSheet(
     // Every kind for a new conversation or a stored one; a selection of unknown origin keeps to the
     // older kinds, whose empty list never means "all".
     val catalog = store.credentialCatalog?.let { loaded ->
-        if (computersOnly) ai.nuphos.android.model.CredentialCatalog(loaded.sections.filter { it.provider.optionsKey == "devices" })
-        else if (selection.newConversation || selection.stored != null) loaded else ai.nuphos.android.model.CredentialCatalog(
+        val base = if (selection.newConversation || selection.stored != null) loaded else ai.nuphos.android.model.CredentialCatalog(
             loaded.sections.filter { it.provider in ai.nuphos.android.model.CredentialCatalog.PROVIDERS },
         )
+        when {
+            computersOnly -> ai.nuphos.android.model.CredentialCatalog(loaded.sections.filter { it.provider.optionsKey == "devices" })
+            credentialsOnly -> ai.nuphos.android.model.CredentialCatalog(base.sections.filter { it.provider.optionsKey != "devices" })
+            else -> base
+        }
     }?.answering(providers)
     val error = store.credentialCatalogError
     val scope = rememberCoroutineScope()
@@ -113,14 +118,28 @@ fun CredentialPickerSheet(
         } else {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             // Keep the readable title out of the action buttons' measurement.
-            Text(if (computersOnly) stringResource(R.string.composer_choose_computers) else stringResource(R.string.iam),
+            Text(when {
+                computersOnly -> stringResource(R.string.composer_choose_computers)
+                credentialsOnly -> stringResource(R.string.composer_credentials)
+                else -> stringResource(R.string.iam)
+            },
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.fillMaxWidth().testTag("credential-picker-title"))
             Row(Modifier.fillMaxWidth().testTag("credential-picker-actions"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    if (!selection.isEmpty) TextButton(onClick = { onSelectionChange(if (computersOnly) selection.clearComputers() else CredentialSelection()) }) { Text(stringResource(R.string.composer_clear)) }
+                    val hasAny = if (credentialsOnly) selection.allCredentials || selection.count(devices = false) > 0 else !selection.isEmpty
+                    if (hasAny) TextButton(onClick = {
+                        onSelectionChange(when {
+                            computersOnly -> selection.clearComputers()
+                            credentialsOnly -> selection.copy(
+                                ids = selection.ids.filterKeys { it == "deviceIds" },
+                                allCredentials = false,
+                            )
+                            else -> CredentialSelection()
+                        })
+                    }) { Text(stringResource(R.string.composer_clear)) }
                 }
                 if (onConfirm != null) TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 TextButton(onClick = onConfirm ?: onDismiss) { Text(stringResource(R.string.done)) }

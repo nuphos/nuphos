@@ -159,6 +159,12 @@ data class CredentialSelection(
     val isEmpty: Boolean get() = ids.values.all { it.isEmpty() }
     val count: Int get() = ids.values.sumOf { it.size }
 
+    /** Count in one Access scope, matching iOS `CredentialSelection.count(in:)`. */
+    fun count(devices: Boolean): Int {
+        val deviceCount = ids["deviceIds"]?.size ?: 0
+        return if (devices) deviceCount else count - deviceCount
+    }
+
     fun contains(item: CredentialCatalog.Item): Boolean =
         ids[item.provider.selectionKey]?.contains(item.id) == true
 
@@ -243,16 +249,22 @@ data class CredentialSelection(
     )
 
     /**
-     * What a stored selection reaches: each kind the server reads as every one when unset, and that
-     * it left unset, ticked in full, so the picker shows what the agent can use and an edit there
-     * stores it as a list (#4034). The desktop's `TEAM_WIDE_WHEN_UNSET`.
+     * What a stored selection reaches: each kind the server reads as every one when unset, and every
+     * usable row of a scope whose All is on, so the picker shows what the agent can use and an edit
+     * there stores it as a list (#4034). Mirrors iOS `CredentialSelection.reaching(_:)`.
      */
     fun reaching(catalog: CredentialCatalog?): CredentialSelection {
-        val kinds = stored ?: return this
-        val unset = catalog?.allItems.orEmpty()
-            .filter { it.provider.selectionKey in TEAM_WIDE_WHEN_UNSET && it.provider.selectionKey !in kinds }
+        if (catalog == null) return this
+        val extra = catalog.allItems
+            .filter { item ->
+                val key = item.provider.selectionKey
+                val unset = key in TEAM_WIDE_WHEN_UNSET && (stored != null && key !in stored)
+                val all = isAll(key == "deviceIds") && !item.unavailable
+                unset || all
+            }
             .groupBy { it.provider.selectionKey }
-        return copy(ids = ids + unset.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } })
+        if (extra.isEmpty()) return this
+        return copy(ids = ids + extra.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } })
     }
 
     fun pruned(catalog: CredentialCatalog): CredentialSelection {

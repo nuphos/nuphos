@@ -64,5 +64,10 @@ private val AvatarBackgrounds = mapOf(
     "sky" to Color(0xFFD6E6F7), "mint" to Color(0xFFD3EEDF), "sage" to Color(0xFFE1E9D1), "slate" to Color(0xFFE1E4EA),
 )
 
+/** Swatch order in Edit Bot, matching iOS `EditBotSheet.tints` (`"none"` then tints sorted by hex). */
+val AvatarBackgroundOrder: List<String> = listOf(
+    "none", "mint", "sky", "slate", "sage", "lilac", "sand", "rose", "peach",
+)
+
 /** The disc behind a Bot's character; none, unset or a tint this build doesn't know is white. */
 fun avatarBackground(name: String?): Color = name?.let { AvatarBackgrounds[it] } ?: Color.White
