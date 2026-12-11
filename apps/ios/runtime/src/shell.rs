@@ -316,7 +316,7 @@ impl Shell {
                 }
                 Some(_) => {}
             }
-        }
+        };
         let _ = std::fs::remove_file(&out_path);
         let _ = std::fs::remove_file(&err_path);
         match cancel {
