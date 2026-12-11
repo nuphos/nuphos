@@ -4,7 +4,6 @@
 export type ClaudeCodePreviewConfig = {
   developmentControlKey?: string
   codexDevelopmentControlKey?: string
-  tokenEncryptionKey?: string
   codexDevelopmentRuntimeEndpoint?: { url: string; authKey: string }
   /** Development-only endpoint that bypasses computers. */
   developmentRuntimeEndpoint?: {
