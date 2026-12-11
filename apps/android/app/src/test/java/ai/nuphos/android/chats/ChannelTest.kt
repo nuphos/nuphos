@@ -136,7 +136,8 @@ class ChannelTest {
         assertEquals(listOf("time.m1", "post.m1", "post.m2", "time.m3", "post.m3", "time.m4", "post.m4", "post.m5", "time.local", "post.local"),
             items.map { it.key })
         val runs = items.filterIsInstance<ChannelItem.Post>().associate { it.post.id to it.first }
-        assertEquals(mapOf("m1" to true, "m2" to false, "m3" to true, "m4" to true, "m5" to false, "local" to true), runs)
+        // m2 comes 15 minutes on: too soon for a time, but past the 5 minutes that keep a run together.
+        assertEquals(mapOf("m1" to true, "m2" to true, "m3" to true, "m4" to true, "m5" to false, "local" to true), runs)
         assertTrue("Exactly 15 minutes is no pause", items.none { it.key == "time.m2" })
         assertEquals("A post on its way shows its time at once", Instant.parse("2026-11-03T20:00:00Z"),
             (items.first { it.key == "time.local" } as ChannelItem.Time).at)
