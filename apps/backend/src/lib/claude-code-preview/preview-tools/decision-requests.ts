@@ -169,8 +169,8 @@ export async function aboutRefs(
 }
 
 /**
- * The files a question shows, as channel_post takes them: finished groups this
- * session pushed, which any member who sees the question can then read. Or why one is not.
+ * The files a question shows, as channel_post takes them: finished groups pushed in
+ * this team, which any member who sees the question can then read. Or why one is not.
  */
 export async function questionFiles(
   ctx: PreviewToolContext,

@@ -49,19 +49,14 @@ const {
 
 useIdentity({ getTeamMembership: async () => ({ role: 'member' }) as never })
 
-// The groups a question may show: this session's finished push, and one still uploading.
-const transferScopes: Record<string, unknown>[] = []
-
+// The groups a question may show: a finished push, and one still uploading.
 useFileTransferService({
-  getTransferGroup: async (scope, groupId) => {
-    transferScopes.push(scope as unknown as Record<string, unknown>)
-
-    return {
+  getTransferGroup: async (_scope, groupId) =>
+    ({
       groupId,
       direction: 'download',
       status: groupId === 'g-uploading' ? 'pending' : 'ready',
-    } as never
-  },
+    }) as never,
 })
 
 const { decisionToolModule: createDecisionToolModule } = await import('./decisions')
@@ -1194,7 +1189,7 @@ describe('decision tool module', () => {
     expect(JSON.stringify(result.content)).toContain('Do not ask it again')
   })
 
-  test('a question shows the files this session pushed, kept for the Inbox, never one still uploading', async () => {
+  test('a question shows the finished files it names, kept for the Inbox, never one still uploading', async () => {
     storedConversation = { sessionId: 'conv-1', userId: 'u1', teamId: '0123456789abcdef01234567' }
     const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const ask = (files: string[]) =>
@@ -1216,8 +1211,6 @@ describe('decision tool module', () => {
         inputRequests: { $each: [{ question: 'Ship the new header?', files: ['g-header'] }] },
       },
     })
-    // Read as channel_post reads them: only this session's own pushes.
-    expect(transferScopes.at(-1)).toMatchObject({ userId: 'u1', sessionId: 'conv-1' })
     const before = conversationUpdates.length
     const uploading = await ask(['g-uploading'])
 

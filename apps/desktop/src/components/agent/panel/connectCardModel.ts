@@ -207,7 +207,7 @@ export function parseChoiceRequest(value: unknown): {
       : [],
     ...(multiSelect === true ? { multiSelect: true } : {}),
     ...(parsedQuestions ? { questions: parsedQuestions } : {}),
-    // Checked by the server as transfer groups this session pushed.
+    // Checked by the server as finished transfer groups.
     ...(Array.isArray(files) && files.length ? { files: files as string[] } : {}),
   }
 }
