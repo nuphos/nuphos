@@ -128,7 +128,7 @@ class InvitationsStoreTest {
         store.refresh(); advanceUntilIdle()
         store.reject(other); advanceUntilIdle()
         assertEquals("inv2", store.state.errorId); assertNotNull(store.state.error)
-        store.reject(invitation); runCurrent()
+        store.reject(invitation)
         assertNull(store.state.error); assertNull(store.state.errorId)
     }
 
