@@ -11,7 +11,7 @@ set -eu
 . /runtime/upstream.env
 
 apt-get update -qq >/dev/null
-apt-get install -y -qq --no-install-recommends cmake make perl pkg-config unzip xz-utils >/dev/null
+apt-get install -y -qq --no-install-recommends bzip2 cmake make perl pkg-config unzip xz-utils >/dev/null
 
 NDK=/opt/android-ndk-r30
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
