@@ -133,6 +133,6 @@ test('every turn in a channel restates where a question for the owner goes', asy
     },
   )
 
-  expect(await lead('bot')).toContain('request_user_decision card, not a post')
+  expect(await lead('bot')).toContain(OWNER_QUESTION_LINE)
   expect(OWNER_QUESTION_LINE.length).toBeLessThan(120)
 })
