@@ -478,7 +478,7 @@ index e9cfb3b..42e3817 100644
      }
  }
 diff --git a/crates/core/flags/hiargs.rs b/crates/core/flags/hiargs.rs
-index 4acb4b1..bde1dc4 100644
+index 4acb4b1..7022915 100644
 --- a/crates/core/flags/hiargs.rs
 +++ b/crates/core/flags/hiargs.rs
 @@ -171,7 +171,14 @@ impl HiArgs {
@@ -513,6 +513,32 @@ index 4acb4b1..bde1dc4 100644
              is_terminal_stdout: std::io::stdout().is_terminal(),
              stdin_consumed: false,
              cwd,
+@@ -1221,10 +1232,22 @@ impl Paths {
+                          has already been consumed",
+                         input.flag().unwrap_or("input")
+                     );
+-                    let stdin = std::io::stdin();
+-                    let locked = stdin.lock();
+                     state.stdin_consumed = true;
+-                    Self::consume_input(state, locked, input, output)?;
++                    // On iOS the command's stdin is ios_system's stream, not the app's fd 0.
++                    #[cfg(target_os = "ios")]
++                    Self::consume_input(
++                        state,
++                        grep::cli::ios::stdin(),
++                        input,
++                        output,
++                    )?;
++                    #[cfg(not(target_os = "ios"))]
++                    Self::consume_input(
++                        state,
++                        std::io::stdin().lock(),
++                        input,
++                        output,
++                    )?;
+                 } else {
+                     let file = std::fs::File::open(path).map_err(|err| {
+                         std::io::Error::other(format!("{}: {}", input, err))
 diff --git a/crates/core/flags/parse.rs b/crates/core/flags/parse.rs
 index 92e3e9f..05f18e9 100644
 --- a/crates/core/flags/parse.rs
@@ -670,7 +696,7 @@ index 5313227..d0c9eaa 100644
 +    std::io::stdout()
 +}
 diff --git a/crates/core/messages.rs b/crates/core/messages.rs
-index e983711..5197822 100644
+index e983711..ac78e1e 100644
 --- a/crates/core/messages.rs
 +++ b/crates/core/messages.rs
 @@ -24,14 +24,74 @@ use std::{
@@ -792,7 +818,7 @@ index e983711..5197822 100644
  }
  
  /// Indicate that ripgrep has come across a non-fatal error.
-@@ -142,7 +202,7 @@ pub(crate) fn errored() -> bool {
+@@ -142,12 +202,12 @@ pub(crate) fn errored() -> bool {
  /// Callers should not use this directly. Instead, it is called automatically
  /// via the `err_message` macro.
  pub(crate) fn set_errored() {
@@ -801,7 +827,36 @@ index e983711..5197822 100644
  }
  
  /// Return `path` with control characters replaced if stderr is a terminal.
-@@ -220,3 +280,12 @@ mod tests {
+ pub(crate) fn stderr_path(path: &Path) -> Cow<'_, Path> {
+-    if !std::io::stderr().is_terminal() {
++    if !stderr_is_terminal() {
+         return Cow::Borrowed(path);
+     }
+     escape_path(path)
+@@ -155,12 +215,21 @@ pub(crate) fn stderr_path(path: &Path) -> Cow<'_, Path> {
+ 
+ /// Replace control characters in the paths of `err` if stderr is a terminal.
+ pub(crate) fn stderr_error(err: ignore::Error) -> ignore::Error {
+-    if !std::io::stderr().is_terminal() {
++    if !stderr_is_terminal() {
+         return err;
+     }
+     escape_error(err)
+ }
+ 
++/// Whether the command's stderr is a terminal. On iOS that is ios_system's
++/// stream for this command, not the app's fd 2.
++fn stderr_is_terminal() -> bool {
++    #[cfg(target_os = "ios")]
++    return grep::cli::ios::stderr().is_terminal();
++    #[cfg(not(target_os = "ios"))]
++    std::io::stderr().is_terminal()
++}
++
+ /// Replace control characters in `path` with U+FFFD.
+ fn escape_path(path: &Path) -> Cow<'_, Path> {
+     let bytes = Vec::from_path_lossy(path);
+@@ -220,3 +289,12 @@ mod tests {
          assert!(matches!(escape_path(Path::new("a é")), Cow::Borrowed(_)));
      }
  }
