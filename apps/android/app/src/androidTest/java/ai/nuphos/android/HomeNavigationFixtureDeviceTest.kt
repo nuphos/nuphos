@@ -132,6 +132,9 @@ class HomeNavigationFixtureDeviceTest {
                 val credentials = request.method == "GET" && path == "/agent/credential-options"
                 val consent = request.method == "GET" && path == "/auth/ai-consent"
                 val connectors = request.method == "GET" && path in setOf("/teams/${a.id}/connectors", "/teams/${b.id}/connectors")
+                // My connections reads the member's own accounts and whether Google ones can connect.
+                val ownAccounts = request.method == "GET" && path == "/personal-credentials"
+                val googleClient = request.method == "GET" && path in setOf("/teams/${a.id}/google-oauth-client", "/teams/${b.id}/google-oauth-client")
                 val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
@@ -143,7 +146,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -174,6 +177,8 @@ class HomeNavigationFixtureDeviceTest {
                     credentials -> "{}"
                     consent -> """{"version":"2026-11-23","accepted":true}"""
                     connectors -> if (accountConnectorFixture) """{"github":[{"id":"fixture-github","accountLogin":"synthetic-org","accountType":"Organization"}]}""" else "{}"
+                    ownAccounts -> """{"credentials":[]}"""
+                    googleClient -> """{"clientId":"fixture-client"}"""
                     favorites -> """{"entries":[],"revision":0}"""
                     history -> {
                         if (request.url.queryParameter("pendingDecision") == "true")
@@ -542,8 +547,13 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithText(app.getString(R.string.account_connectors)).performScrollTo().performClick()
             compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
             compose.onNodeWithTag("connector-inventory-list").assertIsDisplayed()
-            waitText("synthetic-org")
+            compose.onNodeWithTag("personal-github").assertIsDisplayed()
             shot("account-connectors")
+            // The team's connectors follow My connections, further down the list.
+            compose.waitUntil(8_000) {
+                runCatching { compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("synthetic-org")) }.isSuccess
+            }
+            compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("connector-catalog"))
             compose.onNodeWithTag("connector-catalog").performClick()
             compose.onNodeWithTag("connector-catalog-panel").assertIsDisplayed()
             compose.onNodeWithTag("connector-search").performTextInput("Linear")

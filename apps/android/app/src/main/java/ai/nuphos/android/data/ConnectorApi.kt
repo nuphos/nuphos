@@ -11,14 +11,15 @@ fun interface ConnectorTransport {
 }
 /** The member's own accounts, under `/personal-credentials` rather than a team's path. */
 fun interface PersonalCredentialTransport {
-    suspend fun request(method: String, path: String, body: JsonValue?): JsonValue
+    suspend fun request(method: String, path: String, body: JsonValue?, query: Map<String, String>): JsonValue
 }
 class ConnectorHttpFailure(val code: Int) : Exception("The connector request failed ($code). Refresh connections before retrying.")
 class ConnectorApi(private val token: String) : ConnectorTransport, PersonalCredentialTransport {
     override suspend fun request(method: String, teamId: String, path: String, body: JsonValue?, query: Map<String, String>): JsonValue =
         send(method, listOf("teams", teamId), path, body, query)
 
-    override suspend fun request(method: String, path: String, body: JsonValue?): JsonValue = send(method, emptyList(), path, body, emptyMap())
+    override suspend fun request(method: String, path: String, body: JsonValue?, query: Map<String, String>): JsonValue =
+        send(method, emptyList(), path, body, query)
 
     private suspend fun send(method: String, prefix: List<String>, path: String, body: JsonValue?, query: Map<String, String>): JsonValue = withContext(Dispatchers.IO) {
         val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply { prefix.forEach(::addPathSegment) }.addPathSegments(path).apply {
