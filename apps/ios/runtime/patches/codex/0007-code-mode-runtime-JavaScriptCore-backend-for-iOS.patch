@@ -9,7 +9,7 @@ Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
  .../code-mode-runtime/src/cell_actor/mod.rs   |    4 +-
  codex-rs/code-mode-runtime/src/lib.rs         |    9 +
  .../code-mode-runtime/src/runtime/jsc/ffi.rs  |  144 +++
- .../code-mode-runtime/src/runtime/jsc/mod.rs  | 1037 +++++++++++++++++
+ .../code-mode-runtime/src/runtime/jsc/mod.rs  | 1047 +++++++++++++++++
  .../src/runtime/jsc/prelude.js                |  240 ++++
  .../src/runtime/mcp_result.rs                 |    3 +
  codex-rs/code-mode-runtime/src/runtime/mod.rs |   43 +
@@ -17,7 +17,7 @@ Subject: [PATCH 7/7] code-mode-runtime: JavaScriptCore backend for iOS
  codex-rs/code-mode-runtime/src/v8_stub.rs     |   21 +
  .../code-mode-runtime/tests/array_sort.rs     |    1 +
  codex-rs/code-mode-runtime/tests/jit.rs       |    1 +
- 13 files changed, 1519 insertions(+), 4 deletions(-)
+ 13 files changed, 1529 insertions(+), 4 deletions(-)
  create mode 100644 codex-rs/code-mode-runtime/build.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/ffi.rs
  create mode 100644 codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
@@ -269,10 +269,10 @@ index 0000000000..ba882c78de
 +}
 diff --git a/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
 new file mode 100644
-index 0000000000..a8811c6c3f
+index 0000000000..1fd02d43fe
 --- /dev/null
 +++ b/codex-rs/code-mode-runtime/src/runtime/jsc/mod.rs
-@@ -0,0 +1,1037 @@
+@@ -0,0 +1,1047 @@
 +//! Code-mode cells on JavaScriptCore, for platforms where V8 cannot run (iOS: no JIT, no
 +//! process spawning). Same events and commands as the V8 runtime; the JS-facing globals live
 +//! in `prelude.js` and reach Rust through one native `host` function.
@@ -365,12 +365,17 @@ index 0000000000..a8811c6c3f
 +    terminate: AtomicBool,
 +    fallback_armed: AtomicBool,
 +    outcome: Mutex<Outcome>,
-+    event_tx: RuntimeEventSender,
 +    runaways: &'static AtomicUsize,
 +}
 +
 +#[derive(Default)]
 +struct Outcome {
++    /// Held only until the runtime thread ends or the fallback reports, so the event channel
++    /// still closes when the cell is done.
++    event_tx: Option<RuntimeEventSender>,
++    /// The cell's stored writes so far, so a result reported without the runtime thread keeps
++    /// them.
++    writes: HashMap<String, Arc<JsonValue>>,
 +    result_sent: bool,
 +    thread_done: bool,
 +    abandoned: bool,
@@ -381,8 +386,10 @@ index 0000000000..a8811c6c3f
 +        Self {
 +            terminate: AtomicBool::new(false),
 +            fallback_armed: AtomicBool::new(false),
-+            outcome: Mutex::default(),
-+            event_tx,
++            outcome: Mutex::new(Outcome {
++                event_tx: Some(event_tx),
++                ..Outcome::default()
++            }),
 +            runaways,
 +        }
 +    }
@@ -398,22 +405,24 @@ index 0000000000..a8811c6c3f
 +    }
 +
 +    /// Claims the result for the grace fallback and counts the runtime thread as a runaway,
-+    /// unless that thread already reported or ended.
-+    fn abandon(&self) -> bool {
++    /// unless that thread already reported or ended. Returns the sender and writes to report.
++    fn abandon(&self) -> Option<(RuntimeEventSender, HashMap<String, Arc<JsonValue>>)> {
 +        let mut outcome = self.outcome();
 +        if outcome.result_sent || outcome.thread_done {
-+            return false;
++            return None;
 +        }
++        let event_tx = outcome.event_tx.take()?;
 +        outcome.result_sent = true;
 +        outcome.abandoned = true;
 +        self.runaways.fetch_add(1, Ordering::SeqCst);
-+        true
++        Some((event_tx, std::mem::take(&mut outcome.writes)))
 +    }
 +
 +    /// Called when the runtime thread ends, however it ends.
 +    fn thread_done(&self) {
 +        let mut outcome = self.outcome();
 +        outcome.thread_done = true;
++        outcome.event_tx = None;
 +        if std::mem::take(&mut outcome.abandoned) {
 +            self.runaways.fetch_sub(1, Ordering::SeqCst);
 +        }
@@ -429,9 +438,9 @@ index 0000000000..a8811c6c3f
 +            .name("code-mode-jsc-termination".into())
 +            .spawn(move || {
 +                std::thread::sleep(TERMINATION_GRACE);
-+                if finish.abandon() {
-+                    let _ = finish.event_tx.blocking_send(RuntimeEvent::Result {
-+                        stored_value_writes: HashMap::new(),
++                if let Some((event_tx, stored_value_writes)) = finish.abandon() {
++                    let _ = event_tx.blocking_send(RuntimeEvent::Result {
++                        stored_value_writes,
 +                        error_text,
 +                    });
 +                }
@@ -923,6 +932,7 @@ index 0000000000..a8811c6c3f
 +                if !state.exit_requested {
 +                    let value = Arc::new(value);
 +                    state.stored_values.insert(key.clone(), Arc::clone(&value));
++                    state.finish.outcome().writes.insert(key.clone(), Arc::clone(&value));
 +                    state.stored_value_writes.insert(key, value);
 +                }
 +            });
@@ -1262,7 +1272,7 @@ index 0000000000..a8811c6c3f
 +        let finish = || Finish::new(event_tx.clone().into(), runaways);
 +
 +        let abandoned = finish();
-+        assert!(abandoned.abandon());
++        assert!(abandoned.abandon().is_some());
 +        assert!(!abandoned.claim_result());
 +        assert_eq!(runaways.load(Ordering::SeqCst), 1);
 +        assert_eq!(admit(runaways, 1), Err(RUNAWAY_LIMIT_ERROR.to_string()));
@@ -1273,15 +1283,15 @@ index 0000000000..a8811c6c3f
 +
 +        let reported = finish();
 +        assert!(reported.claim_result());
-+        assert!(!reported.abandon());
++        assert!(reported.abandon().is_none());
 +        let ended = finish();
 +        ended.thread_done();
-+        assert!(!ended.abandon());
++        assert!(ended.abandon().is_none());
 +        assert_eq!(runaways.load(Ordering::SeqCst), 0);
 +    }
 +
 +    /// Host calls throw after termination, so the runtime thread itself unwinds and reports
-+    /// the result (with the cell's stored writes, which the grace fallback does not have).
++    /// the result with the cell's stored writes.
 +    #[tokio::test(flavor = "multi_thread")]
 +    async fn host_calls_unwind_a_terminated_cell() {
 +        let (handle, mut event_rx) =
