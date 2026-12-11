@@ -470,13 +470,16 @@ jobs:
       - name: Test
         run: cargo test --locked
       - name: Test install.sh
+        # The runner image also lists packages.microsoft.com, which sometimes refuses the update
+        # with a 403; the Ubuntu lists still load, and the install fails if a package is missing.
         run: |
-          sudo apt-get update && sudo apt-get install -y zsh
+          sudo apt-get update || true
+          sudo apt-get install -y zsh
           sh install.test.sh
       # The release builds this target; catch a break before a tag does.
       - name: Static Linux build
         run: |
-          sudo apt-get update && sudo apt-get install -y musl-tools
+          sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
           cargo build --release --locked --target x86_64-unknown-linux-musl
 
