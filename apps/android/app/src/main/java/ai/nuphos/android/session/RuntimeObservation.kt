@@ -22,7 +22,7 @@ data class RuntimeObservation(val snapshot: JsonValue, val observedAt: Double) {
         return snapshot["label"]?.stringValue
     }
     companion object {
-        /** A run's `startedAt`, as Desktop's `runStartedAt` reads it: epoch milliseconds or an ISO time. */
+        /** A run's `startedAt`, as Desktop's `runStartedAt` reads it: always a string, an ISO time or the shared run store's epoch milliseconds. */
         fun runStart(raw: String?): java.time.Instant? {
             val text = raw?.trim().orEmpty()
             val at = text.toLongOrNull()?.let(java.time.Instant::ofEpochMilli) ?: runCatching { java.time.Instant.parse(text) }.getOrNull()

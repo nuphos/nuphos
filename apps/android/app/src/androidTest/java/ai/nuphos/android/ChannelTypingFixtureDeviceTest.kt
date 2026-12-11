@@ -234,30 +234,35 @@ class ChannelTypingFixtureDeviceTest {
         }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onNode(dots).assertTextEquals("Drafting the release notes")
-        // The turn ends, and the line starts to leave: a few frames in, it is still there.
+        // The turn ends, and after the wait the line starts to leave: a few frames in, it is still there.
         inst.runOnMainSync { agents.value = emptyList() }
+        compose.mainClock.advanceTimeBy(WORK_LINE_SETTLE_MS)
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
         assertTrue(showing())
         // The next turn starts before the line has gone, and has said nothing yet.
         step = ""
         runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
         inst.runOnMainSync { agents.value = listOf(agent) }
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.advanceTimeBy(WORK_LINE_SETTLE_MS + 100)
         compose.onNode(dots).assertTextEquals("Thinking…")
         capture("channel-line-next-turn")
     }
 
     @Test fun theLineWaitsBeforeItComesOrGoesAndHoldsEachStep() {
         running = true
+        startedAt = java.time.Instant.now().minusSeconds(72).toString()
         step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
         runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
         val agent = ChannelAgent("agent-ops", "Release ops")
         val agents = mutableStateOf(emptyList<ChannelAgent>())
+        val opened = AtomicInteger()
         compose.mainClock.autoAdvance = false
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store) {
-                    Surface(Modifier.fillMaxWidth()) { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { TypingSlot(agents.value) } }
+                    Surface(Modifier.fillMaxWidth()) { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        TypingSlot(agents.value, workOf = { { opened.incrementAndGet(); Unit } })
+                    } }
                 }
             }
         }
@@ -273,7 +278,7 @@ class ChannelTypingFixtureDeviceTest {
         assertFalse(showing())
         compose.mainClock.advanceTimeBy(200)
         assertTrue(showing())
-        compose.onNode(dots).assertTextEquals("Drafting the release notes")
+        compose.onNode(dots).assert(hasText("Drafting the release notes"))
         // Two steps inside the hold: the line skips the first and names the second when the hold ends.
         step = ""","tools":[{"id":"t2","status":"running","description":"Checking the links"}]"""
         runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
@@ -281,15 +286,21 @@ class ChannelTypingFixtureDeviceTest {
         step = ""","tools":[{"id":"t3","status":"running","description":"Writing the summary"}]"""
         runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
         compose.mainClock.advanceTimeBy(100)
-        compose.onNode(dots).assertTextEquals("Drafting the release notes")
+        compose.onNode(dots).assert(hasText("Drafting the release notes"))
         compose.mainClock.advanceTimeBy(WORK_STEP_HOLD_MS)
-        compose.onNode(dots).assertTextEquals("Writing the summary")
-        // A gap shorter than the wait keeps the line where it is.
+        compose.onNode(dots).assert(hasText("Writing the summary"))
+        // A gap shorter than the wait keeps the line as it is: its words through a silent step, its time and its Task.
+        step = ""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
         inst.runOnMainSync { agents.value = emptyList() }
         compose.mainClock.advanceTimeBy(200)
+        compose.onNode(dots).assert(hasText("Writing the summary")).assert(hasText("1m 1", substring = true)).assertHasClickAction()
         inst.runOnMainSync { agents.value = listOf(agent) }
         compose.mainClock.advanceTimeBy(1_000)
         assertTrue(showing())
+        compose.onNode(dots).assert(hasText("Writing the summary")).assert(hasText("1m 1", substring = true)).assertHasClickAction()
+            .performClick()
+        assertEquals(1, opened.get())
     }
 
     @Test fun theReplyArrivesAsTheDotsEndNeverAfter() {

@@ -1087,9 +1087,10 @@ private fun Modifier.arrival(new: Boolean): Modifier {
  */
 @Composable
 internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp, workOf: (String) -> (() -> Unit)? = { null }) {
-    var leaving by remember { mutableStateOf(agents) }
-    SideEffect { if (agents.isNotEmpty()) leaving = agents }
+    var last by remember { mutableStateOf(agents) }
+    SideEffect { if (agents.isNotEmpty()) last = agents }
     // It waits WORK_LINE_SETTLE_MS before it comes and before it goes, so a turn that flickers neither flashes nor blinks.
+    // The row sees only that settled line: through a shorter gap it keeps the last agents and stays open.
     val working = agents.isNotEmpty()
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(working) { if (shown != working) { delay(WORK_LINE_SETTLE_MS); shown = working } }
@@ -1104,7 +1105,7 @@ internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.uni
                 scaleIn(fade, initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
             exit = fadeOut(fade) + slideOutVertically(move) { rise } + shrinkVertically(grow, shrinkTowards = Alignment.Top) +
                 scaleOut(fade, targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { leaving }, open = working, workOf) } }
+        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { last }, open = shown, workOf) } }
     }
 }
 
