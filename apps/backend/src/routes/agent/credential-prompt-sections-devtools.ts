@@ -178,6 +178,20 @@ export function appendVercelIntegrationLines(
   }
 }
 
+export function appendCanvaIntegrationLines(
+  lines: string[],
+  canvaIntegrations: Options['canvaIntegrations'] = [],
+  teamId: string,
+) {
+  if (canvaIntegrations.length === 0) return
+  lines.push('', 'Canva integrations (read and write, via Composio):')
+  for (const integration of canvaIntegrations) {
+    lines.push(
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/canva/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the canva skill to work with designs, folders, assets, comments, exports and imports. The grant includes write access: say what a call will change before making it. Never print credentials.`,
+    )
+  }
+}
+
 export function appendPlaudAccountLines(
   lines: string[],
   plaudAccounts: Options['plaudAccounts'],

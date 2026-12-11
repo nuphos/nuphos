@@ -36,7 +36,7 @@ import { tailscaleScoped } from '@/routes/agent-sessions/tailscale'
 import { sessionScopedConnectors } from '@/routes/agent-sessions/token-connectors'
 import { uptimeKumaScoped } from '@/routes/agent-sessions/uptime-kuma'
 import { zeaburScoped } from '@/routes/agent-sessions/zeabur'
-import { fileTransfersRoutes } from '@/routes/file-transfers'
+import { fileTransfersRoutes, readerDownloads } from '@/routes/file-transfers'
 import { conversationTeamApiPathAllowed } from '@/routes/teams/conversation-api-routes'
 
 import type { AgentRef } from '@/lib/agents/identity'
@@ -108,8 +108,8 @@ const dashboardPanelSessionAuth: MiddlewareHandler<{ Variables: AgentVars }> = a
   await next()
 }
 
-agentSessions.use('*', previewMcpOrSessionAuth)
-agentSessions.use('*', dashboardPanelSessionAuth)
+agentSessions.use('*', previewMcpOrSessionAuth, dashboardPanelSessionAuth)
+agentSessions.get('/:sessionId/teams/:teamId/file-transfers/downloads', readerDownloads)
 
 agentSessions.use('/:sessionId/*', async (c, next) => {
   const sessionId = c.req.param('sessionId')

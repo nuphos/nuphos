@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">This phone\'s runtime</string>
+    <string name="phone_runtime_notification_title">Nuphos is running on this phone</string>
+    <string name="phone_runtime_notification_text">Agents can keep working while Nuphos is in the background.</string>
+    <string name="phone_runtime_this_phone">This phone</string>
+    <string name="phone_runtime_off">Off</string>
+    <string name="phone_runtime_starting">Starting</string>
+    <string name="phone_runtime_connecting">Connecting</string>
+    <string name="phone_runtime_online">Online</string>
+    <string name="phone_runtime_online_sign_in">Online · sign in to Codex below</string>
+    <string name="phone_runtime_paused">Paused until Nuphos opens</string>
+    <string name="phone_runtime_unavailable">Not available</string>
+    <string name="phone_runtime_unavailable_body">This build of Nuphos does not include the phone runtime.</string>
+    <string name="phone_runtime_failed">Couldn\'t start</string>
+    <string name="phone_runtime_failed_body">The phone runtime stopped right after it started. Try again, and report it if this keeps happening.</string>
+    <string name="phone_runtime_use">Use this phone</string>
+    <string name="phone_runtime_use_body">Run agents on this phone. It joins your computers until you stop it.</string>
+    <string name="phone_runtime_stop">Stop</string>
+</resources>

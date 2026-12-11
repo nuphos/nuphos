@@ -20,9 +20,6 @@ struct ChatComposerBar<Controls: View>: View {
     var mentions: MentionSource? = nil
     /// The team voice input transcribes for; nil hides the microphone.
     var voiceTeamId: String? = nil
-    /// Content received by another entry point, imported once without submitting.
-    var initialAttachments: [ComposerAttachment] = []
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     /// Who a message goes to, such as a chat's `#name`; nil asks Nuphos.
     var recipient: String? = nil
     /// Each change raises the keyboard, as choosing to reply does.
@@ -38,7 +35,6 @@ struct ChatComposerBar<Controls: View>: View {
     /// page lowers this composer along with its own keyboard.
     @State private var ownsKeyboard = false
     @State private var attachments: [ComposerAttachment] = []
-    @State private var importedInitialAttachments = false
     @State private var showPhotos = false
     @State private var showFiles = false
     @State private var attachmentError: String?
@@ -77,7 +73,7 @@ struct ChatComposerBar<Controls: View>: View {
     private var hasControls: Bool { Controls.self != EmptyView.self }
     private var mentionQuery: String? { mentions == nil ? nil : SessionMention.query(in: text) }
     /// Nothing until the sessions are listed, so the list never opens part-filled.
-    private var mentionResults: [AgentConversation] {
+    private var mentionResults: [any MentionTarget] {
         guard let query = mentionQuery, let sessions = mentions?.sessions else { return [] }
         return SessionMention.sessions(sessions, matching: query)
     }
@@ -168,16 +164,11 @@ struct ChatComposerBar<Controls: View>: View {
         .animation(.snappy(duration: 0.25), value: attachments)
         .animation(.easeOut(duration: 0.15), value: isStreaming)
         .animation(.snappy(duration: 0.25), value: dictation == nil)
-        .animation(.snappy(duration: 0.25), value: mentionResults)
+        .animation(.snappy(duration: 0.25), value: mentionResults.map(\.sessionId))
         // Listed as the composer appears and again on each focus, so a failed listing is retried
         // and new Bots and Tasks show up before the next `@`.
         .task(id: "\(mentions?.teamId ?? "")|\(focused)") {
             if focused || mentions?.sessions == nil { await mentions?.refresh() }
-        }
-        .onAppear {
-            guard !importedInitialAttachments else { return }
-            importedInitialAttachments = true
-            attachments.append(contentsOf: initialAttachments)
         }
         .onDisappear(perform: cancelDictation)
         .sensoryFeedback(.impact(weight: .light), trigger: sends)
@@ -199,14 +190,14 @@ struct ChatComposerBar<Controls: View>: View {
             photoItems = []
             Task {
                 for item in items {
-                    if let attachment = await ComposerAttachment.load(item, temporaryDirectory: temporaryDirectory) { attachments.append(attachment) }
+                    if let attachment = await ComposerAttachment.load(item) { attachments.append(attachment) }
                     else { attachmentError = String(localized: "Couldn’t prepare this photo or video. Try a different one or choose it from Files.") }
                 }
             }
         }
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result {
-                attachments.append(contentsOf: urls.compactMap { ComposerAttachment.load(fileURL: $0, temporaryDirectory: temporaryDirectory) })
+                attachments.append(contentsOf: urls.compactMap { ComposerAttachment.load(fileURL: $0) })
             }
         }
         .alert("Couldn't send attachment", isPresented: Binding(get: { attachmentError != nil }, set: { if !$0 { attachmentError = nil } })) {
@@ -220,6 +211,10 @@ struct ChatComposerBar<Controls: View>: View {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-focus-composer") { focused = true }
             if args.contains("-preview-attachments"), attachments.isEmpty { attachments = Self.previewAttachments() }
+            // A video as Photos hands one over: a movie file named Video.<ext>.
+            if let video = ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_VIDEO"], attachments.isEmpty {
+                attachments = [ComposerAttachment(name: "Video.mp4", kind: .file(URL(fileURLWithPath: video)))]
+            }
             if args.contains("-open-photos") { showPhotos = true }
             if args.contains("-open-files") { showFiles = true }
         }
@@ -355,7 +350,7 @@ struct ChatComposerBar<Controls: View>: View {
                         .foregroundStyle(Theme.muted)
                 }
             }
-            ForEach(mentionResults) { conversation in
+            ForEach(mentionResults, id: \.sessionId) { conversation in
                 // A Bot wears its face, a Task its runtime mark, as everywhere else.
                 mentionRow(title: conversation.displayTitle) { pickMention(conversation) } icon: {
                     AgentAvatar(agentId: conversation.sessionId, runtime: conversation.agentRuntime, size: 20)
@@ -382,11 +377,12 @@ struct ChatComposerBar<Controls: View>: View {
         .buttonStyle(.plain)
     }
 
-    private func pickMention(_ conversation: AgentConversation) {
-        guard let source = mentions,
-              let link = SessionLink.url(teamId: conversation.teamId ?? source.teamId, sessionId: conversation.sessionId)
-        else { return }
+    private func pickMention(_ conversation: any MentionTarget) {
+        guard let source = mentions else { return }
+        let link = SessionMention.link(for: conversation, in: source)
+        guard link != nil || source.chatAgentIds.contains(conversation.sessionId) else { return }
         let name = "@" + (conversation.title.isEmpty ? conversation.sessionId : conversation.title)
+        // The chat's own agent goes as the name, dropping a link an earlier pick gave it.
         mentionLinks[name] = link
         text = SessionMention.insert(name, into: text)
     }
@@ -545,7 +541,7 @@ struct ChatComposerBar<Controls: View>: View {
                     text += string
                 } else if !allowsAttachments {
                     attachmentError = String(localized: "Send attachments after this turn; it takes text now.")
-                } else if let attachment = await ComposerAttachment.load(pasted: provider, temporaryDirectory: temporaryDirectory) {
+                } else if let attachment = await ComposerAttachment.load(pasted: provider) {
                     attachments.append(attachment)
                 } else {
                     attachmentError = String(localized: "Couldn’t paste this item. Try choosing it from Files.")

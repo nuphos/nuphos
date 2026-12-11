@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -191,6 +191,39 @@ test('remove stops the agent and deletes its directory, Keychain entry and recor
   )
 })
 
+test('remove keeps the host answering while it deletes a large agent directory', async (t) => {
+  const { instances, dirOf } = setup(t)
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  const tree = path.join(dirOf(agent.instanceId), 'users', 'alice', 'workspace')
+
+  for (let d = 0; d < 200; d++) {
+    mkdirSync(path.join(tree, `d${d}`), { recursive: true })
+    for (let f = 0; f < 20; f++) writeFileSync(path.join(tree, `d${d}`, `f${f}`), 'x')
+  }
+  // A sync delete runs between two turns of the event loop, so no turn can see it half done.
+  let sawPartial = false
+  let removing = true
+  const watch = () => {
+    if (!removing) return
+    try {
+      if (readdirSync(tree).length < 200) sawPartial = true
+    } catch {
+      // Already gone.
+    }
+    setImmediate(watch)
+  }
+
+  setImmediate(watch)
+  await instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+  removing = false
+  assert.equal(existsSync(dirOf(agent.instanceId)), false)
+  assert.equal(sawPartial, true)
+})
+
 test('removing an added agent deletes its own custom provider key with its directory', async (t) => {
   const { instances, dirOf, deletedKeys } = setup(t)
 
@@ -337,22 +370,18 @@ test("an instance's state carries its own workspace, never the default agent's",
   )
 })
 
-test('AGY cannot create an instance that would reuse the OS keyring identity', async (t) => {
-  const { instances, inventory } = setup(t)
+test('two Antigravity instances each get their own home for their own account', async (t) => {
+  const { instances, dirOf } = setup(t)
 
   await instances.load('alice')
-  await assert.rejects(
-    instances.request(
-      {
-        method: 'create',
-        instanceId: randomUUID(),
-        provider: 'antigravity',
-        label: 'Second account',
-      },
+  const ids = [randomUUID(), randomUUID()]
+
+  for (const instanceId of ids)
+    await instances.request(
+      { method: 'create', instanceId, provider: 'antigravity', label: 'Account' },
       'alice',
-    ),
-    /shared OS sign-in/,
-  )
-  assert.deepEqual(inventory(), [])
+    )
+  assert.equal(instances.states(false).length, 2)
+  assert.notEqual(dirOf(ids[0]), dirOf(ids[1]))
   await instances.shutdown()
 })

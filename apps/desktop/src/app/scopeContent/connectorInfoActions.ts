@@ -192,6 +192,7 @@ export function connectorInfoActions(
     case 'figma':
     case 'supabase':
     case 'vercel':
+    case 'canva':
     case 'upstash':
     case 'trello':
     case 'resend':
@@ -243,6 +244,7 @@ function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
       figmaIntegrations: accounts.figma,
       supabaseIntegrations: accounts.supabase,
       vercelIntegrations: accounts.vercel,
+      canvaIntegrations: accounts.canva,
       upstashAccounts: accounts.upstash,
       resendIntegrations: accounts.resend,
       trelloIntegrations: accounts.trello,

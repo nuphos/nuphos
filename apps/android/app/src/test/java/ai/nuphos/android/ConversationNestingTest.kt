@@ -1,6 +1,7 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.data.Http
+import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.ConversationWorkspace
 import ai.nuphos.android.model.InputRequest
@@ -126,6 +127,79 @@ class ConversationNestingTest {
         assertEquals("api", ConversationNesting.projectName("/work/api/"))
         assertEquals("/work/site", Http.json.decodeFromString<AgentConversation>("""{"sessionId":"t","workspace":{"path":"/work/site"}}""").workspace?.path)
         assertNull(Http.json.decodeFromString<AgentConversation>("""{"sessionId":"t"}""").workspace)
+    }
+
+    @Test fun botOwnersFindsNestedBotThreadsAndHandlesCycles() {
+        val bot = row("bot-1").copy(avatar = "05")
+        val direct = row("t-direct", parent = "bot-1")
+        val nested = row("t-nested", parent = "t-direct")
+        val standalone = row("t-solo")
+        val soloChild = row("t-solo-child", parent = "t-solo")
+        val cycleA = row("c-a", parent = "c-b")
+        val cycleB = row("c-b", parent = "c-a")
+        val owners = ConversationNesting.botOwners(listOf(bot, direct, nested, standalone, soloChild, cycleA, cycleB))
+        assertEquals(mapOf("t-direct" to "bot-1", "t-nested" to "bot-1"), owners)
+    }
+
+    @Test fun unreadTaskCountMatchesIosRules() {
+        fun unread(id: String, parent: String? = null) =
+            row(id, parent).copy(unread = JsonValue.Bool(true), activitySeq = JsonValue.Number(2.0), readSeq = JsonValue.Number(1.0))
+
+        val bot = unread("bot-1").copy(avatar = "05")
+        val separateBot = row("bot-2").copy(avatar = "08")
+        val botChild = unread("bot-child", parent = "bot-1")
+        val botGrandchild = unread("bot-grandchild", parent = "bot-child")
+        val separateBotChild = unread("sep-bot-child", parent = "bot-2")
+        val counted1 = unread("task-1")
+        val counted2 = unread("task-2", parent = "task-1")
+        val waitingTask = unread("task-waiting").copy(inputRequests = listOf(InputRequest("q1", "approval", "Ship?", null)))
+        val readTask = row("task-read").copy(unread = JsonValue.Bool(false))
+        val sharedTask = unread("task-shared").copy(isOwner = false)
+
+        val all = listOf(
+            bot, botChild, botGrandchild, separateBotChild,
+            counted1, counted2, waitingTask,
+            readTask, sharedTask,
+        )
+        assertEquals(2, ConversationNesting.unreadTaskCount(all, listOf(separateBot), "team"))
+        assertEquals(1, ConversationNesting.unreadTaskCount(all, listOf(separateBot), "team", readingSessionId = "task-1"))
+        assertEquals(0, ConversationNesting.unreadTaskCount(all, listOf(separateBot), null))
+    }
+
+    @Test fun listedTasksHidesBotsAndBotDispatchedThreadsAtAnyDepth() {
+        val botInHistory = row("bot-1").copy(avatar = "05")
+        val botOnlyInBots = row("bot-2").copy(avatar = "08")
+        val botChild = row("bot-child", parent = "bot-1")
+        val botGrandchild = row("bot-grandchild", parent = "bot-child")
+        val separateBotChild = row("sep-bot-child", parent = "bot-2")
+        val separateBotGrandchild = row("sep-bot-grandchild", parent = "sep-bot-child")
+        val task = row("task-1")
+        val taskChild = row("task-child", parent = "task-1")
+        val cycleA = row("cycle-a", parent = "cycle-b")
+        val cycleB = row("cycle-b", parent = "cycle-a")
+
+        val listed = ConversationNesting.listedTasks(
+            conversations = listOf(
+                botInHistory, botChild, botGrandchild,
+                separateBotChild, separateBotGrandchild,
+                task, taskChild, cycleA, cycleB,
+            ),
+            bots = listOf(botOnlyInBots),
+        )
+        assertEquals(listOf("task-1", "task-child", "cycle-a", "cycle-b"), listed.map { it.sessionId })
+    }
+
+    @Test fun statusRanksWaitingAboveRunningPausedBackgroundAndUnread() {
+        val waitingChild = row("child-wait", parent = "root").copy(
+            inputRequests = listOf(InputRequest("q", "approval", "Ship?", null)),
+        )
+        val runningChild = row("child-run", parent = "root")
+        val rows = listOf(row("root"), runningChild, waitingChild)
+        val folded = ConversationNesting.nest(rows, folded = setOf("root")).rows.single()
+        assertEquals(
+            "Needs your input",
+            ConversationNesting.status(folded) { if (it.sessionId == "child-run") "Running" else null },
+        )
     }
 
 }

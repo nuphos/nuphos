@@ -9,10 +9,19 @@ import okhttp3.RequestBody.Companion.toRequestBody
 fun interface ConnectorTransport {
     suspend fun request(method: String, teamId: String, path: String, body: JsonValue?, query: Map<String, String>): JsonValue
 }
+/** The member's own accounts, under `/personal-credentials` rather than a team's path. */
+fun interface PersonalCredentialTransport {
+    suspend fun request(method: String, path: String, body: JsonValue?): JsonValue
+}
 class ConnectorHttpFailure(val code: Int) : Exception("The connector request failed ($code). Refresh connections before retrying.")
-class ConnectorApi(private val token: String) : ConnectorTransport {
-    override suspend fun request(method: String, teamId: String, path: String, body: JsonValue?, query: Map<String, String>): JsonValue = withContext(Dispatchers.IO) {
-        val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().addPathSegment("teams").addPathSegment(teamId).addPathSegments(path).apply {
+class ConnectorApi(private val token: String) : ConnectorTransport, PersonalCredentialTransport {
+    override suspend fun request(method: String, teamId: String, path: String, body: JsonValue?, query: Map<String, String>): JsonValue =
+        send(method, listOf("teams", teamId), path, body, query)
+
+    override suspend fun request(method: String, path: String, body: JsonValue?): JsonValue = send(method, emptyList(), path, body, emptyMap())
+
+    private suspend fun send(method: String, prefix: List<String>, path: String, body: JsonValue?, query: Map<String, String>): JsonValue = withContext(Dispatchers.IO) {
+        val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply { prefix.forEach(::addPathSegment) }.addPathSegments(path).apply {
             query.forEach { (key, value) -> addQueryParameter(key, value) }
         }.build()
         val payload = body?.let { Http.json.encodeToString(JsonValue.serializer(), it).toRequestBody(Http.jsonMedia) }

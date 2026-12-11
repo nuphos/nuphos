@@ -262,7 +262,7 @@ struct SelectorAgentRow: View {
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
-            Text("Signed out · sign in on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
+            Text("Signed out").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         }
         if let quota { QuotaLine(quota: quota) }
     }
@@ -364,14 +364,14 @@ struct ModelSettingsSheet: View {
 
 /// "62% left · resets in 2h 10m" for the window closest to its limit,
 /// or the reason there's nothing to show.
-private struct QuotaLine: View {
+struct QuotaLine: View {
     let quota: RuntimeQuota
 
     var body: some View {
         if let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 44)
-                Text([window.leftPercent == 0 ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), RuntimeQuota.resetsIn(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
+                Text([window.isExhausted ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), RuntimeQuota.resetsIn(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
                     .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(window.labelTint ?? Theme.muted)
@@ -392,7 +392,7 @@ struct QuotaGauge: View {
     var body: some View {
         Gauge(value: Double(window.leftPercent), in: 0...100) { EmptyView() }
             .gaugeStyle(.accessoryLinearCapacity)
-            .tint(window.labelTint ?? Theme.heading)
+            .tint(window.labelTint ?? Theme.link)
             .scaleEffect(y: 0.8)
     }
 }

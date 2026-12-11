@@ -5,13 +5,18 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, db } from '@/lib/db'
+import { OpenAbRpcError } from '@/lib/claude-code-preview/acp-refusal-notice'
+import { forgetAuthRefusal, noteTurnSignIn } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { AppError } from '@/lib/errors'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 
 import { wakeMissedPosts, wakeOnRuntime } from './channel-missed-posts'
 import { setupAgentIndexes } from './db/events'
+import { clearReplyFailed } from './db/participants'
 import { agentConversations, agentMessages } from './db/shared'
 import { deliverWaitingAnswersOn, onDevice } from './deliver-waiting-answers'
+import { noteReplyFailed } from './reply-failed'
+import { settleSignInRequests } from './sign-in-settle'
 
 const TEAM = new ObjectId().toHexString()
 const OWNER = new ObjectId().toHexString()
@@ -35,16 +40,46 @@ const HEARS = `${TEAM}-hears`
 const ALONE = `${TEAM}-alone`
 const BOTS_CHANNEL = `${TEAM}-bots-channel`
 const OWN_CHANNEL = `${TEAM}-own-channel`
+// On a fifth computer: two Bots on a Claude Code whose sign-in expired, behind on a channel.
+const AIR = `local_${OWNER}_air`
+const SIGNED_OUT = [`${TEAM}-signed-out-a`, `${TEAM}-signed-out-b`]
+const AIR_CHANNEL = `${TEAM}-air-channel`
+// On a sixth computer: a Bot whose conversation grew too long for its model (#6296).
+const LAPTOP = `local_${OWNER}_laptop`
+const TOO_LONG = `${TEAM}-too-long`
+const LAPTOP_CHANNEL = `${TEAM}-laptop-channel`
 const woken: string[] = []
 // Whether each wake waits for a running turn to end, as an agent's post does online.
 const fromAgent = new Map<string, boolean>()
 
 useChannelChat({
-  notifyAgent: async (_channel, sessionId, byAgent) => {
+  notifyAgent: async (channel, sessionId, byAgent) => {
     if (sessionId === MOVING)
       throw new AppError(409, 'runtime_moving', 'This conversation is being moved.')
     woken.push(sessionId)
     fromAgent.set(sessionId, byAgent)
+    // Its turn is refused for the sign-in; the post stays unread, so the next wake has it again.
+    if (SIGNED_OUT.includes(sessionId))
+      await noteTurnSignIn(
+        TEAM,
+        AIR,
+        Promise.reject(
+          new OpenAbRpcError(
+            '**Internal Error** (code: -32603)\nInternal error: Failed to authenticate: OAuth session expired and could not be refreshed',
+            -32603,
+          ),
+        ),
+      ).catch(() => undefined)
+    // Every turn of it fails as too long, and the post stays unread.
+    if (sessionId === TOO_LONG)
+      await noteReplyFailed(
+        channel.sessionId,
+        sessionId,
+        new OpenAbRpcError(
+          '**Internal Error** (code: -32603)\nInternal error: The total text input size exceeds 8 MB',
+          -32603,
+        ),
+      )
   },
 })
 
@@ -166,7 +201,45 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
       })),
       behind(BOTS_CHANNEL, TEAM, [HEARS]),
       behind(OWN_CHANNEL, TEAM, [ALONE]),
+      ...SIGNED_OUT.map((sessionId) => ({
+        sessionId,
+        teamId: TEAM,
+        userId: OWNER,
+        title: 'agent',
+        runtimeId: AIR,
+        lastActiveAt: new Date(),
+        createdAt: new Date(),
+      })),
+      behind(AIR_CHANNEL, TEAM, SIGNED_OUT),
+      {
+        sessionId: TOO_LONG,
+        teamId: TEAM,
+        userId: OWNER,
+        title: 'agent',
+        runtimeId: LAPTOP,
+        lastActiveAt: new Date(),
+        createdAt: new Date(),
+      },
+      behind(LAPTOP_CHANNEL, TEAM, [TOO_LONG]),
     ] as never)
+    await agentMessages().insertMany(
+      [AIR_CHANNEL, LAPTOP_CHANNEL].map((sessionId) => ({
+        sessionId,
+        userId: OWNER,
+        messageId: 'missed',
+        index: 1,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Anyone there?' }],
+        metadata: {
+          version: 1,
+          source: 'nuphos',
+          sender: { type: 'user', id: OWNER, displayName: 'Ada' },
+          sentAt: new Date().toISOString(),
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })) as never,
+    )
     // Posts by agents only: another Bot's in one channel, the reader's own in the other.
     await agentMessages().insertMany(
       (
@@ -196,8 +269,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
   afterAll(async () => {
     await agentConversations().deleteMany({ teamId: { $in: [TEAM, OTHER_TEAM] } })
     await agentMessages().deleteMany({
-      sessionId: { $in: [CHANNEL, MINI_CHANNEL, OTHER_CHANNEL, BOTS_CHANNEL, OWN_CHANNEL] },
+      sessionId: {
+        $in: [
+          CHANNEL,
+          MINI_CHANNEL,
+          OTHER_CHANNEL,
+          BOTS_CHANNEL,
+          OWN_CHANNEL,
+          AIR_CHANNEL,
+          LAPTOP_CHANNEL,
+        ],
+      },
     })
+    await forgetAuthRefusal(TEAM, AIR)
     await closeDb()
   })
 
@@ -245,5 +329,64 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
 
     expect(woken).toEqual([HEARS])
     expect(fromAgent.get(HEARS)).toBe(true)
+  })
+
+  // Each connection to a Claude Code whose sign-in expired woke its Bots on the post they could
+  // not answer, and their refused turns left it unread for the next one: a computer reconnecting
+  // every few minutes retried them without end.
+  test('a signed-out runtime’s Bots fail once, not on every reconnect, until it signs in', async () => {
+    woken.length = 0
+    const reconnect = () =>
+      wakeOnRuntime(TEAM, {
+        runtimeId: AIR,
+        url: 'nuphos-device://runtime',
+        authKey: 'transport',
+        local: { userId: OWNER, deviceId: 'air' },
+      })
+
+    for (let i = 0; i < 3; i++) {
+      await reconnect()
+      await wakeMissedPosts(onDevice(OWNER, 'air'))
+    }
+
+    expect(woken).toEqual(SIGNED_OUT)
+
+    woken.length = 0
+    await forgetAuthRefusal(TEAM, AIR)
+    await reconnect()
+
+    expect(woken).toEqual(SIGNED_OUT)
+  })
+
+  // Signing in again is the moment the Bots can answer, so it wakes them for what they missed,
+  // without waiting for the computer's next reconnect (#5915).
+  test('a completed sign-in wakes the runtime’s Bots for what they missed, at once', async () => {
+    await wakeOnRuntime(TEAM, {
+      runtimeId: AIR,
+      url: 'nuphos-device://runtime',
+      authKey: 'transport',
+      local: { userId: OWNER, deviceId: 'air' },
+    })
+    woken.length = 0
+    await settleSignInRequests(TEAM, AIR)
+    for (let i = 0; i < 20 && woken.length < SIGNED_OUT.length; i++) await Bun.sleep(50)
+
+    expect(woken).toEqual(SIGNED_OUT)
+  })
+
+  // A conversation too long for its model fails every turn, and its post stays unread: each
+  // reconnect, on every backend replica, woke it to fail again, without end (#6296).
+  test('a Bot too long for its model fails once, not on every reconnect, until it can answer', async () => {
+    woken.length = 0
+    for (let i = 0; i < 3; i++) await wakeMissedPosts({ teamId: TEAM, runtimeId: LAPTOP })
+
+    expect(woken).toEqual([TOO_LONG])
+
+    // Its couldn't-reply record goes once it answers there, or a move wakes it.
+    woken.length = 0
+    await clearReplyFailed(LAPTOP_CHANNEL, TOO_LONG)
+    await wakeMissedPosts({ teamId: TEAM, runtimeId: LAPTOP })
+
+    expect(woken).toEqual([TOO_LONG])
   })
 })

@@ -35,6 +35,7 @@ jobs:
       ref: ${{ needs.provenance.outputs.sha }}
       no_cache: true
     permissions:
+      actions: read
       contents: read
       pull-requests: read
       attestations: read

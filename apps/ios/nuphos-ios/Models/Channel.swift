@@ -78,6 +78,8 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
     var isRecord = false
     /// The question card this post answers, when its answer was given in the Inbox (#3548).
     var inboxRequest: String?
+    /// The emoji people and agents reacted with, under the post.
+    var reactions: [MessageReaction] = []
 
     init(id: String, senderId: String, isAgent: Bool, name: String, avatar: URL? = nil, runtime: String? = nil,
          text: String, uploads: [TransferUpload] = [], downloads: [String] = [], sentAt: Date?,
@@ -103,7 +105,7 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
         let metadata = message.metadata
         guard let sender = metadata?["sender"], let type = sender["type"]?.stringValue,
               type == "user" || type == "agent" || sender["id"]?.stringValue.map(Self.records.contains) == true,
-              let senderId = metadata?["sourceSessionId"]?.stringValue ?? sender["id"]?.stringValue else { return nil }
+              let senderId = sender["id"]?.stringValue else { return nil }
         let attributed = message.sender
         guard attributed != nil || type == "system" else { return nil }
         let uploads = message.parts.compactMap(TransferUpload.init)
@@ -126,6 +128,7 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
                   text: text, uploads: uploads, downloads: downloads, sentAt: sentAt, replyTo: replyTo)
         isRecord = type == "system"
         inboxRequest = metadata?["answeredIn"]?.stringValue == "inbox" ? metadata?["requestId"]?.stringValue : nil
+        reactions = message.reactions
     }
 
     /// The senders of the records Nuphos leaves in a chat: an answer to a

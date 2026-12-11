@@ -264,6 +264,15 @@
         "cronExpression": "0 10 * * 1",
         "scheduleDescription": "Mondays at 10:00 UTC",
         "canManage": true
+      },
+      {
+        "id": "inbox",
+        "name": "Invoice inbox",
+        "enabled": true,
+        "triggerType": "composio",
+        "scheduleDescription": "When a new email arrives",
+        "canManage": true,
+        "messageTemplate": "File each new invoice email in the finance tracker."
       }
     ]
   },

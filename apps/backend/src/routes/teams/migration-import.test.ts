@@ -120,6 +120,24 @@ test('non-ZIP uploads and oversized declared bodies are refused', async () => {
   ).toBe(413)
 })
 
+const preview = (body: string) =>
+  app().request('/migration/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/zip' },
+    body,
+  })
+
+test('a ZIP over 100 MB is refused with 413, and one of exactly 100 MB reaches the ZIP check', async () => {
+  const over = await preview('x'.repeat(100_000_001))
+  const exact = await preview('x'.repeat(100_000_000))
+
+  expect(over.status).toBe(413)
+  expect(await over.json()).toMatchObject({
+    error: { code: 'migration_limit', message: 'ZIP exceeds 100 MB' },
+  })
+  expect(exact.status).toBe(400)
+})
+
 test('a concurrent request from the same account is refused and the guard releases after failure', async () => {
   let controller!: ReadableStreamDefaultController<Uint8Array>
   let reading!: () => void

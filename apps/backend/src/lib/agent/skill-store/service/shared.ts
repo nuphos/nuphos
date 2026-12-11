@@ -2,13 +2,12 @@ import { promises as fs } from 'node:fs'
 
 import yaml from 'yaml'
 
-import { config } from '@/config'
 import { byCodeUnit } from '@/lib/agent/sort-order'
 import { AppError } from '@/lib/errors'
 
 import { getBuiltinSkillsDirectory } from '../inject'
 import { normalizeSkillScope } from '../scope'
-import { getSkillsStore } from '../skills-s3'
+import { getSkillsStore, isSkillsS3Configured } from '../skills-s3'
 import { syncScope } from '../sync'
 
 import { SKILL_OBJECT_KEY_PREFIX } from './types'
@@ -21,9 +20,7 @@ export function requireSkillsStore(scope?: string): SkillsS3Client {
 }
 
 export function isSkillsStoreConfigured(): boolean {
-  const { bucket, accessKeyId, secretAccessKey } = config.skillsStore.s3
-
-  return Boolean(bucket && accessKeyId && secretAccessKey)
+  return isSkillsS3Configured()
 }
 
 const SKILL_NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/

@@ -88,7 +88,7 @@ class DeviceMentionFixtureDeviceTest {
         snap("synthetic-device-mention-light")
         compose.runOnIdle { dark = true }
         snap("synthetic-device-mention-dark")
-        compose.onNodeWithText("Fixture Offline · Unavailable").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Fixture Offline").performScrollTo().assertIsNotEnabled()
         snap("synthetic-device-mention-unavailable")
         compose.runOnIdle { assertEquals(initial, selection); assertEquals(0, picks) }
         compose.onNodeWithText("Fixture chat").performScrollTo().assertIsDisplayed()
@@ -101,7 +101,7 @@ class DeviceMentionFixtureDeviceTest {
             assertEquals(1, picks); assertEquals(0, sends)
         }
         field().performTextReplacement("@fixture")
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Fixture Mac · Selected").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("…-mac").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("…-mac").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(3, selection.ids["deviceIds"]!!.size) }
         field().performTextReplacement("@fixture")
@@ -113,9 +113,8 @@ class DeviceMentionFixtureDeviceTest {
         Thread.sleep(250)
         assertEquals(before, loads.get())
         field().performTextReplacement("@fixture")
-        compose.onNodeWithContentDescription("Dismiss mentions").performClick()
-        field().performTextInput("x")
-        Thread.sleep(250)
+        // As on iOS, the list has no heading or close button of its own.
+        compose.onNodeWithTag("composer-mentions").assertIsDisplayed()
         compose.onNodeWithContentDescription("Dismiss mentions").assertDoesNotExist()
         assertEquals(0, sends)
     }
@@ -143,11 +142,12 @@ class DeviceMentionFixtureDeviceTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Fixture Mac").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("…-mac").performScrollTo().performClick()
         field().assertTextEquals("@fixture")
-        compose.onNodeWithText("Computer selection unavailable. IAM was not changed.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Computer selection unavailable. IAM was not changed.").assertIsDisplayed()
         snap("synthetic-device-mention-denied")
         compose.runOnIdle { assertEquals(initial, selection); assertEquals(1, picks); devices = DeviceMentionSource(team, { error("Synthetic load failure") }, { error("Must not pick") }) }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not load computers. You can keep typing.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Could not load computers. You can keep typing.").performScrollTo().assertIsDisplayed()
+        // A failed listing shows nothing rather than a status line, as on iOS.
+        Thread.sleep(500)
+        compose.onNodeWithText("Fixture Mac").assertDoesNotExist()
         snap("synthetic-device-mention-error")
         compose.runOnIdle { devices = DeviceMentionSource(team, { started.incrementAndGet(); withContext(NonCancellable) { delay(700); catalog } }, { error("Stale pick") }) }
         compose.waitUntil(5000) { started.get() > 0 }

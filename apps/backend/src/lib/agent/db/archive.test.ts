@@ -256,6 +256,24 @@ describe('a Bot is archived and restored as one thing with its chat', () => {
     expect(['group', 'two-agents'].map(archived)).toEqual([false, false])
   })
 
+  test("a chat named before the group mark is still the Bot's own chat", async () => {
+    // Its stored name, no mark and no guest: the shape of an older Bot chat with history.
+    conversations.docs.push({
+      sessionId: 'old-chat',
+      userId: 'u',
+      teamId: 't',
+      kind: 'channel',
+      title: 'Nuphos FDE',
+      messageCount: 302,
+      agentSessionIds: ['bot'],
+    })
+
+    expect(await setConversationArchived('bot', true, by)).toEqual({
+      sessionIds: ['bot', 'bot-chat', 'old-chat'],
+      botSessionId: 'bot',
+    })
+  })
+
   test('archiving its only chat archives the Bot', async () => {
     conversations.docs = conversations.docs.filter(
       (doc) => doc.sessionId !== 'group' && doc.sessionId !== 'two-agents',

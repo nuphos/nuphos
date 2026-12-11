@@ -38,7 +38,8 @@ struct HomeView: View {
     @State private var resumeTwoFactor = false
     @State private var showNewBot = false
     @State private var showNewTask = false
-    @State private var submittedTask: AgentPage.OpenChat?
+    @State private var showNewGroupChat = false
+    @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
     @State private var titleCollapsed = false
     @State private var store: AgentStore?
@@ -153,9 +154,9 @@ struct HomeView: View {
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-app-icons") { showProfile = true } }
             #endif
             .sheet(isPresented: $showNewTask, onDismiss: {
-                if let submittedTask {
-                    openChat = submittedTask
-                    self.submittedTask = nil
+                if let openAfterSheet {
+                    openChat = openAfterSheet
+                    self.openAfterSheet = nil
                 }
             }) {
                 NavigationStack {
@@ -167,7 +168,7 @@ struct HomeView: View {
                         .frame(maxHeight: .infinity)
                         NewChatComposer(autoFocus: true, openChat: Binding(get: { nil }, set: { chat in
                             guard let chat else { return }
-                            submittedTask = chat
+                            openAfterSheet = chat
                             showNewTask = false
                         }))
                         .readableWidth()
@@ -183,6 +184,17 @@ struct HomeView: View {
                 }
                 .environment(store)
                 .presentationDetents([.large])
+            }
+            // The new chat opens on Bots, where it is listed, once the sheet is gone.
+            .sheet(isPresented: $showNewGroupChat, onDismiss: {
+                if let openAfterSheet {
+                    show(.chats)
+                    openChat = openAfterSheet
+                    self.openAfterSheet = nil
+                }
+            }) {
+                NewGroupChatSheet { openAfterSheet = .init(channel: $0) }
+                    .environment(store)
             }
             .onAppear { if TwoFactorView.takeResume() { resumeTwoFactor = true; showProfile = true } }
             .sheet(isPresented: $showProfile, onDismiss: { resumeTwoFactor = false }) {
@@ -235,12 +247,6 @@ struct HomeView: View {
                 } else if let openChat, let chatSession = openChat.session {
                     ConversationView(session: chatSession, initialPrompt: openChat.prompt, onArchived: { self.openChat = nil })
                         .id(openChat.id)
-                        // A link to a chat opens as a session until its kind is known.
-                        .onChange(of: chatSession.isChannel) { _, isChannel in
-                            guard isChannel, let store else { return }
-                            self.openChat = AgentPage.OpenChat(channel: store.channel(
-                                sessionId: chatSession.sessionId, title: chatSession.title, teamId: chatSession.teamId))
-                        }
                         // Wide layouts expose the same task-creation sheet.
                         .toolbar { newAgentItem }
                 } else if page == .inbox, let inbox, let question = inbox.list.first(where: { $0.id == inbox.selected }) {
@@ -370,6 +376,8 @@ struct HomeView: View {
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
             Analytics.shared.screen(page.rawValue, teamID: teamID)
         }
+        // The widgets show what the Bots page shows, written whenever it changes (#5803).
+        .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
         // Off the lists, a notification or link opens over the list it is on: Tasks lists no Bot,
         // chat or Bot's Task (#2708), so anything but a listed Task returns to Bots.
         .onChange(of: PushNotifications.shared.pendingTarget, initial: true) { _, target in
@@ -496,19 +504,37 @@ struct HomeView: View {
 
     @ViewBuilder
     private var homeActions: some View {
-            Menu {
-                // The sheet lives on the Bots page, where the new Bot is listed (#3947).
-                Button { show(.chats); showNewBot = true } label: {
-                    Label("New Bot", image: "home-tab-bots")
-                }
+            // "+" makes what its tab lists: on Tasks a Task at once, on Bots a Bot or a group
+            // chat, and on Inbox, which lists neither, any of them.
+            if page == .agent {
                 Button { showNewTask = true } label: {
-                    Label("New Task", image: "home-tab-tasks")
+                    LucideIcon("plus", size: 16).frame(width: 36, height: 44)
                 }
-            } label: {
-                LucideIcon("plus", size: 16).frame(width: 36, height: 44)
+                .accessibilityLabel("New Task")
+                .disabled(store?.canStartTask != true)
+            } else {
+                Menu {
+                    // The sheet lives on the Bots page, where the new Bot is listed (#3947).
+                    Button { show(.chats); showNewBot = true } label: {
+                        Label("New Bot", image: "home-tab-bots")
+                    }
+                    // As on Desktop, a team with no Bot yet starts with one.
+                    if store?.botsList.isEmpty == false {
+                        Button { showNewGroupChat = true } label: {
+                            Label("New Group Chat", image: "lucide-users")
+                        }
+                    }
+                    if page == .inbox {
+                        Button { showNewTask = true } label: {
+                            Label("New Task", image: "home-tab-tasks")
+                        }
+                    }
+                } label: {
+                    LucideIcon("plus", size: 16).frame(width: 36, height: 44)
+                }
+                .accessibilityLabel("Create")
+                .disabled(store?.canStartTask != true)
             }
-            .accessibilityLabel("Create")
-            .disabled(store?.canStartTask != true)
             Button { workspacePage = .runtimes } label: {
                 LucideIcon("monitor", size: 16).frame(width: 36, height: 44)
             }
@@ -532,11 +558,10 @@ struct HomeView: View {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
                 withCoverHeader(homeList(.chats))
             }
-            .badge(store?.pageCounts[.chats] ?? 0)
             Tab("Tasks", image: "home-tab-tasks", value: HomePage.agent) {
                 withCoverHeader(homeList(.agent))
             }
-            .badge(store?.pageCounts[.agent] ?? 0)
+            .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
                 withCoverHeader(InboxPage(inbox: inbox, wide: sizeClass == .regular))
             }

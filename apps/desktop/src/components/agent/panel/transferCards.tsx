@@ -18,7 +18,7 @@ const COLLAPSED_ROWS = 5
 
 // Files the agent produced, kept in the transfer store. Images, videos and audio are
 // squares the lightbox opens and plays; any other file is a row saved through a native
-// dialog (HTML and Markdown also open beside the chat), several at once as a zip.
+// dialog (HTML, Markdown and XLSX also open beside the chat), several at once as a zip.
 export function DownloadFilesCard({
   group,
   teamId,

@@ -3,21 +3,27 @@ import { useLayoutEffect, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
 /**
- * Where the chat pane and the panel beside it are while the desktop is held, so the
- * takeover runs to the window edge and leaves the sidebar in view; the whole window outside one.
+ * Where the held desktop goes: the area under the header of the view the card is in, so the
+ * sidebar and that view's header stay in view. Every view draws that area with `HeaderEdge`.
+ * When the view is hidden or squeezed to nothing (an expanded dock), `onHidden` runs: a desktop
+ * no one can see is not held.
  */
-export function useChatPane(host: RefObject<HTMLElement | null>, holding: boolean): CSSProperties {
-  const [rect, setRect] = useState<CSSProperties>({ inset: 0 })
+export function useHostPane(
+  host: RefObject<HTMLElement | null>,
+  holding: boolean,
+  onHidden: () => void,
+): CSSProperties | undefined {
+  const [rect, setRect] = useState<CSSProperties>()
 
   useLayoutEffect(() => {
-    const card = holding ? host.current : null
-    const pane = card?.closest('[data-takeover-area]') ?? card?.closest('[data-chat-pane]')
+    const pane = holding ? host.current?.closest('.header-edge') : null
 
     if (!pane) return
     const measure = () => {
       const { top, left, width, height } = pane.getBoundingClientRect()
 
-      setRect({ top, left, width, height })
+      if (!width || !height) onHidden()
+      else setRect({ top, left, width, height })
     }
     const observer = new ResizeObserver(measure)
 
@@ -27,6 +33,8 @@ export function useChatPane(host: RefObject<HTMLElement | null>, holding: boolea
     return () => {
       observer.disconnect()
     }
+    // onHidden is a new function each render; the pane and the hold are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, holding])
 
   return rect

@@ -7,11 +7,11 @@ struct ConversationView: View {
     /// First message for a brand-new chat, sent once the view appears.
     var initialPrompt: ComposerSubmission?
     var onArchived: (() -> Void)?
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     /// Top-level page that presented this chat, used by navigation diagnostics.
     var sourcePage = HomePage.agent.rawValue
 
     @State private var draft = ""
+    @State private var reactingTo: ReactionTarget?
     @State private var toolDetail: ChatPart.ToolPart?
     @State private var openCard: ToolCard?
     /// A plan link tapped in the transcript.
@@ -64,6 +64,13 @@ struct ConversationView: View {
             }
             if session.loaded && session.shareable {
                 Button { showShare = true } label: { Label("Share", image: "lucide-user-plus") }
+            }
+            // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+            if !session.isNew, let link = SessionLink.url(teamId: session.teamId, sessionId: session.sessionId) {
+                Button { UIPasteboard.general.string = link.absoluteString } label: { Label("Copy link", image: "lucide-link") }
+                Button { UIPasteboard.general.string = session.sessionId } label: {
+                    Label(session.isBot ? "Copy Bot ID" : "Copy task ID", image: "lucide-copy")
+                }
             }
             if let watching = session.isWatching {
                 Button {
@@ -281,6 +288,24 @@ struct ConversationView: View {
             Button("OK") { session.stopNotice = nil }
         }
         .sheet(item: $toolDetail) { ToolDetailSheet(part: $0, session: session) }
+        .sheet(item: $reactingTo) { target in
+            ReactionPicker { emoji in
+                let server = session.messages.last { $0.id == target.id }?.reactions ?? []
+                Task { await session.reactions.pick(emoji, on: target.id, server: server) }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let failure = session.reactions.failure {
+                Text(failure)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.heading)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .glass(in: Capsule())
+                    .padding(.horizontal, 16).padding(.top, 8)
+                    .accessibilityIdentifier("reaction.failure")
+                    .task { try? await Task.sleep(for: .seconds(5)); session.reactions.failure = nil }
+            }
+        }
         .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
         .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
                                  onEdit: { draft = $0 }).presentationDetents([.large]) }
@@ -451,7 +476,6 @@ struct ConversationView: View {
                     }
                 ),
                 voiceTeamId: session.teamId,
-                temporaryDirectory: temporaryDirectory,
                 onSend: { session.send($0) },
                 onStop: { session.stop() }
             ) {
@@ -517,6 +541,40 @@ struct ConversationView: View {
         #endif
     }
 
+    /// Whether the row is the message's last text, where its reactions go.
+    private func isLastText(_ rowId: String, of messageId: String) -> Bool {
+        guard let message = session.messages.last(where: { $0.id == messageId }),
+              let last = message.parts.lastIndex(where: {
+                  if case .text(let p) = $0 { return !p.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                  return false
+              }) else { return false }
+        return rowId == "text.\(messageId).\(last)"
+    }
+
+    /// Whether the agent is still on the message: its turn runs, or a step waits
+    /// for approval. Until it is done, the message takes no reactions.
+    private func inProgress(_ messageId: String) -> Bool {
+        guard let message = session.messages.last(where: { $0.id == messageId }) else { return false }
+        if session.isStreaming, message.id == session.messages.last?.id { return true }
+        return message.parts.contains {
+            if case .tool(let t) = $0 { return t.state == .approvalRequested }
+            return false
+        }
+    }
+
+    /// Opens the picker for the message; nil where the viewer cannot react.
+    private func addReaction(to messageId: String) -> (() -> Void)? {
+        guard session.reactions.viewer != nil else { return nil }
+        return { reactingTo = ReactionTarget(id: messageId) }
+    }
+
+    /// A message's reactions, with a button to add one next to them.
+    private func reactions(on messageId: String, trailing: Bool) -> some View {
+        let server = session.messages.last { $0.id == messageId }?.reactions ?? []
+        return MessageReactionsView(reactions: session.reactions, messageId: messageId, server: server,
+                                    trailing: trailing, onAdd: addReaction(to: messageId))
+    }
+
     private func rowSpacing(_ row: ChatRow) -> CGFloat {
         switch row {
         case .assistantText: 28
@@ -534,17 +592,32 @@ struct ConversationView: View {
         switch row {
         case .timestamp(_, let date):
             TimestampLabel(date: date)
-        case .user(_, _, let text, let images, let sender, let transfers):
-            UserBubble(text: text, images: images, sender: sender, transfers: transfers, session: session)
-        case .assistantText(_, _, let text, let streaming):
-            AssistantMarkdown(text: text, streaming: streaming, onLink: open(link:),
-                              resolveTransfer: { try await session.transferGroup($0) })
-                .frame(maxWidth: .infinity, alignment: .leading)
+        case .user(let id, let messageId, let text, let images, let sender, let transfers):
+            VStack(alignment: .trailing, spacing: 6) {
+                // A steering receipt is part of the agent's message, not one of its own.
+                let reacts = !id.hasPrefix("steering.")
+                UserBubble(text: text, images: images, sender: sender, transfers: transfers, session: session)
+                    .environment(\.addReaction, reacts ? addReaction(to: messageId) : nil)
+                if reacts { reactions(on: messageId, trailing: true) }
+            }
+        case .assistantText(let id, let messageId, let text, let streaming):
+            let done = !inProgress(messageId)
+            VStack(alignment: .leading, spacing: 6) {
+                AssistantMarkdown(text: text, streaming: streaming, onLink: open(link:),
+                                  resolveTransfer: { try await session.transferGroup($0) })
+                    .environment(\.visualizePrompt, { draft = $0 })
+                    .environment(\.addReaction, done ? addReaction(to: messageId) : nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Once, under the answer's last text, as Desktop puts them under the message.
+                if done, isLastText(id, of: messageId) { reactions(on: messageId, trailing: false) }
+            }
         case .reasoning(_, let part):
             ReasoningTile(part: part)
         case .tool(_, let messageId, let part, let canDecide):
             if part.secretRequest != nil {
                 SecretCard(part: part, reply: session.reply(after: messageId), session: session)
+            } else if part.isIntegrationRequest, !session.isAnswered(part) {
+                IntegrationActions(part: part, session: session)
             } else if let reference = ThreadReference(part) {
                 AgentThreadBadge(reference: reference, teamId: session.teamId, agents: referencedAgents, onLink: open(link:))
             } else if let card = ToolCard(part) {
@@ -578,7 +651,7 @@ struct ConversationView: View {
             }
         case .failed:
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, onRetry: session.retryFailed, onEdit: session.editFailed)
+                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
@@ -757,9 +830,10 @@ private struct UploadSweep: View {
 }
 
 /// A message the server never took, kept where it was sent as messaging apps
-/// do: marked as not sent, to send again as it is or take back to edit.
+/// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 struct FailedBubble: View {
     let submission: ComposerSubmission
+    let reason: String?
     let onRetry: () -> Void
     let onEdit: () -> Void
 
@@ -791,6 +865,12 @@ struct FailedBubble: View {
                 Button("Edit", action: onEdit)
             }
             .font(Theme.Text.label)
+            if let reason {
+                Text(reason)
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
@@ -1288,3 +1368,8 @@ extension View {
     }
 }
 #endif
+
+/// The message a reaction is being picked for.
+private struct ReactionTarget: Identifiable {
+    let id: String
+}

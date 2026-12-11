@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url'
 
 import { backendLines, backendLog } from './backend-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
-import { startSecondComputer } from './second-computer.ts'
-import { fixtureBundle, newTaskOn } from './tunnel-scenarios.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
+import { newTaskOn } from './tunnel-scenarios.ts'
 import { send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -19,7 +19,7 @@ export const slowPsScenarios: Scenario[] = [
     run: async (page, stack) => {
       const computer = await startSecondComputer(stack, LABEL, {
         runtimeDir: fixtureBundle(stack, 'slow-ps'),
-        // Each `ps` takes 20 s, longer than the backend waits for a frame (15 s).
+        // Each `ps` takes 20 s, longer than the backend waits for a frame (6 s here, 15 s live).
         env: {
           NODE_OPTIONS: `--import=${pathToFileURL(join(import.meta.dirname, 'slow-ps.mjs')).href}`,
           E2E_PS_DELAY_S: '20',

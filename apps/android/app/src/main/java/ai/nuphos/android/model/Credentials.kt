@@ -69,7 +69,7 @@ data class CredentialCatalog(
             "jira" to "jiraSiteIds", "asana" to "asanaAccountIds", "sentry" to "sentryAccountIds",
             "posthog" to "posthogIntegrationIds", "plaud" to "plaudAccountIds", "grafana" to "grafanaInstanceIds",
             "sonarqube" to "sonarqubeIntegrationIds", "notion" to "notionIntegrationIds", "upstash" to "upstashAccountIds",
-            "resend" to "resendIntegrationIds", "trello" to "trelloIntegrationIds", "figma" to "figmaIntegrationIds", "supabase" to "supabaseIntegrationIds", "vercel" to "vercelIntegrationIds", "cloudflare" to "cloudflareAccountIds",
+            "resend" to "resendIntegrationIds", "trello" to "trelloIntegrationIds", "figma" to "figmaIntegrationIds", "supabase" to "supabaseIntegrationIds", "vercel" to "vercelIntegrationIds", "canva" to "canvaIntegrationIds", "cloudflare" to "cloudflareAccountIds",
             "betterstack" to "betterStackIntegrationIds", "uptime-kuma" to "uptimeKumaInstanceIds",
             "tailscale" to "tailscaleClientIds", "zeabur" to "zeaburIds", "vanta" to "vantaIntegrationIds",
             "secureframe" to "secureframeIntegrationIds", "aws" to "awsRoleIds", "gcp" to "gcpServiceAccountIds",
@@ -100,6 +100,7 @@ data class CredentialCatalog(
             Provider("tencentAccounts", "tencentAccountIds", "Tencent Cloud", "accountId", listOf("label"), listOf("roleArn")),
             Provider("aliyunAccounts", "aliyunAccountIds", "Alibaba Cloud", "accountId", listOf("label"), listOf("roleArn")),
             Provider("volcengineAccounts", "volcengineAccountIds", "Volcengine", "accountId", listOf("label"), listOf("roleTrn")),
+            Provider("huaweiAccounts", "huaweiAccountIds", "Huawei Cloud", "accountId", listOf("label"), listOf("domainId")),
             Provider("zeaburProviders", "zeaburIds", "Zeabur", "zeaburId", listOf("name"), listOf("kind")),
             Provider("onpremClusters", "onpremClusterIds", "Clusters", "clusterId", listOf("label"), listOf("contextName")),
             Provider("tailscaleClients", "tailscaleClientIds", "Tailscale", "clientId", listOf("label"), listOf("oauthClientId")),
@@ -112,6 +113,7 @@ data class CredentialCatalog(
             Provider("figmaIntegrations", "figmaIntegrationIds", "Figma", "integrationId", listOf("label"), listOf("handle")),
             Provider("supabaseIntegrations", "supabaseIntegrationIds", "Supabase", "integrationId", listOf("label"), listOf("handle")),
             Provider("vercelIntegrations", "vercelIntegrationIds", "Vercel", "integrationId", listOf("label"), listOf("handle")),
+            Provider("canvaIntegrations", "canvaIntegrationIds", "Canva", "integrationId", listOf("label"), listOf("handle")),
             Provider("asanaAccounts", "asanaAccountIds", "Asana", "accountId", listOf("label"), listOf("accountEmail")),
             Provider("plaudAccounts", "plaudAccountIds", "Plaud", "bindingId", listOf("label"), emptyList()),
             Provider("vantaIntegrations", "vantaIntegrationIds", "Vanta", "integrationId", listOf("label"), emptyList()),
@@ -157,6 +159,12 @@ data class CredentialSelection(
     val isEmpty: Boolean get() = ids.values.all { it.isEmpty() }
     val count: Int get() = ids.values.sumOf { it.size }
 
+    /** Count in one Access scope, matching iOS `CredentialSelection.count(in:)`. */
+    fun count(devices: Boolean): Int {
+        val deviceCount = ids["deviceIds"]?.size ?: 0
+        return if (devices) deviceCount else count - deviceCount
+    }
+
     fun contains(item: CredentialCatalog.Item): Boolean =
         ids[item.provider.selectionKey]?.contains(item.id) == true
 
@@ -194,6 +202,19 @@ data class CredentialSelection(
 
     fun clearComputers(): CredentialSelection = copy(ids = ids + ("deviceIds" to emptySet()), allDevices = false)
 
+    fun isAll(devices: Boolean): Boolean = if (devices) allDevices else allCredentials
+
+    /**
+     * The picker's All switch, as iOS `setAll` (#6101): every usable one of the scope is ticked either
+     * way, and on also covers ones added later; off leaves the ticks as they are.
+     */
+    fun setAll(on: Boolean, catalog: CredentialCatalog, devices: Boolean): CredentialSelection {
+        val usable = catalog.allItems.filter { (it.provider.optionsKey == "devices") == devices && !it.unavailable }
+            .groupBy { it.provider.selectionKey }
+        val ticked = ids + usable.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } }
+        return if (devices) copy(ids = ticked, allDevices = on) else copy(ids = ticked, allCredentials = on)
+    }
+
     // The flags are sent only when on: the server reads a missing one as off, so a narrowed All is stored as the list.
     val json: JsonValue
         get() = JsonValue.Obj(
@@ -228,16 +249,22 @@ data class CredentialSelection(
     )
 
     /**
-     * What a stored selection reaches: each kind the server reads as every one when unset, and that
-     * it left unset, ticked in full, so the picker shows what the agent can use and an edit there
-     * stores it as a list (#4034). The desktop's `TEAM_WIDE_WHEN_UNSET`.
+     * What a stored selection reaches: each kind the server reads as every one when unset, and every
+     * usable row of a scope whose All is on, so the picker shows what the agent can use and an edit
+     * there stores it as a list (#4034). Mirrors iOS `CredentialSelection.reaching(_:)`.
      */
     fun reaching(catalog: CredentialCatalog?): CredentialSelection {
-        val kinds = stored ?: return this
-        val unset = catalog?.allItems.orEmpty()
-            .filter { it.provider.selectionKey in TEAM_WIDE_WHEN_UNSET && it.provider.selectionKey !in kinds }
+        if (catalog == null) return this
+        val extra = catalog.allItems
+            .filter { item ->
+                val key = item.provider.selectionKey
+                val unset = key in TEAM_WIDE_WHEN_UNSET && (stored != null && key !in stored)
+                val all = isAll(key == "deviceIds") && !item.unavailable
+                unset || all
+            }
             .groupBy { it.provider.selectionKey }
-        return copy(ids = ids + unset.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } })
+        if (extra.isEmpty()) return this
+        return copy(ids = ids + extra.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } })
     }
 
     fun pruned(catalog: CredentialCatalog): CredentialSelection {

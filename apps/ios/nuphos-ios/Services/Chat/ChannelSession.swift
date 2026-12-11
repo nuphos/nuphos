@@ -16,10 +16,17 @@ final class ChannelSession {
     var faces: [ChatFace] = []
     /// The Bot this is the 1:1 chat of; nil in a group chat, even one with only a Bot in it.
     var botId: String?
+    /// The Bot whose questions this chat shows: the backend's choice, named chat or not.
+    private(set) var questionsBotId: String?
     private(set) var stored: [ChannelPost] = []
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
     private(set) var loaded = false
+    /// Reads since the chat was opened, or the app came back to it.
+    private var reads = 0
+    /// Whether new posts arrive on screen: not those the first read finds, which were
+    /// posted while the chat was closed and show as if they had been there all along.
+    var animatesArrivals: Bool { reads > 1 }
     private(set) var loadError: String?
     private(set) var readOnly = false
     /// Posts shown at once, until the chat returns them under the same id.
@@ -41,14 +48,18 @@ final class ChannelSession {
     /// The post the next one answers, quoted above the composer.
     var replying: ChannelReply?
     var sendError: String?
+    /// A passing word over the chat, as Desktop's toast: who could not be added to a new group chat.
+    var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
     /// The signed-in person: whose posts sit on the right.
-    var viewerId: String?
-    var me: ChatMessage.Sender?
+    var viewerId: String? { didSet { updateReactionViewer() } }
+    var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
+    /// The posts' reactions as shown, with the viewer's own changes while they save.
+    let reactions: MessageReactions
 
     private let token: String
-    private var revision: AgentConversationDetail.ChannelRevision?
+    private(set) var revision: AgentConversationDetail.ChannelRevision?
     /// A resend of the same post reuses its id, so a post that did land is not doubled.
     private var retry: (key: String, id: String)?
 
@@ -58,6 +69,7 @@ final class ChannelSession {
         self.channelId = channelId
         self.title = title
         questions = OpenQuestions(token: token, teamId: teamId)
+        reactions = MessageReactions(token: token, teamId: teamId, sessionId: channelId)
         // The chat opens on its last read, as a messaging app does; `refresh` reads it again.
         if let detail = NuphosAPI.cachedConversationDetail(token: token, sessionId: channelId) {
             let agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
@@ -78,6 +90,7 @@ final class ChannelSession {
     /// The server pushes which conversations changed (#3906), so the chat is read the moment it
     /// does and polls only while that stream is down. Its questions are polled either way.
     func poll() async {
+        reads = 0
         let (wakes, wake) = AsyncStream.makeStream(of: Wake.self)
         let ticker = Task {
             while !Task.isCancelled {
@@ -140,9 +153,14 @@ final class ChannelSession {
         }
     }
 
+    private var readsStarted = 0
+    private var lastApplied = 0
+
     /// Who is here, then the probe and the full read when the chat changed; `force` reads
     /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
     func refresh(force: Bool = false, probe: Bool = true) async {
+        readsStarted += 1
+        let ticket = readsStarted
         do {
             // Who is here is read every time: a computer coming back changes their
             // presence but not the chat, so the probe would never see it.
@@ -155,7 +173,15 @@ final class ChannelSession {
             }
             if changed {
                 let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
-                apply(read, agents: try await listed)
+                // A post this device sent replaces its sending row with its files read, so they
+                // never drop out and come back; the rest show first and read theirs after.
+                await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
+                let people = try await listed
+                // A read that started before the one on screen is older, however late it lands.
+                guard ticket > lastApplied else { return }
+                lastApplied = ticket
+                apply(read, agents: people)
+                reads += 1
             } else {
                 let people = try await listed
                 if people != agents { agents = people }
@@ -177,12 +203,19 @@ final class ChannelSession {
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
         for agent in listed { BotFaces.shared.learn(agent.sessionId, avatar: agent.avatar, background: agent.avatarBackground) }
         readOnly = detail.readOnly ?? false
+        updateReactionViewer()
         if let title = detail.title, !title.isEmpty { self.title = title }
         faces = detail.faces
         botId = detail.botId
+        questionsBotId = detail.questionsBotId ?? detail.botId
         revision = detail.channelRevision
         loadError = nil
         loaded = true
+    }
+
+    /// Anyone who may post here may react; a read-only viewer only sees the reactions.
+    private func updateReactionViewer() {
+        reactions.viewer = readOnly ? nil : viewerId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
     }
 
     private func resolveFiles(of posts: [ChannelPost]) async {
@@ -201,6 +234,22 @@ final class ChannelSession {
             }
             // Any other failed read stays out, so the next refresh, or the card itself, tries again.
             for await (id, ready) in group { if let ready { files[id] = ready } }
+        }
+        // The files this device just sent stay on it as their copies, so their cards draw
+        // from the device rather than waiting on a link. A group keeps the order they went up in.
+        for post in posts {
+            guard let upload = sendingUploads[post.id] else { continue }
+            let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
+            for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
+                let local = TransferFiles.path(file)
+                guard !FileManager.default.fileExists(atPath: local.path) else { continue }
+                try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+                switch attachment.kind {
+                case .image(let data): try? data.write(to: local)
+                // A link, not a copy: a long video costs nothing before the post shows.
+                case .file(let url): try? FileManager.default.linkItem(at: url, to: local)
+                }
+            }
         }
     }
 
@@ -224,9 +273,10 @@ final class ChannelSession {
 
     // MARK: - Questions
 
-    /// A Bot's chat reads the pending listing, as the desktop's does; any other chat has none.
+    /// The chat the backend asks a Bot's questions in reads the pending listing, as the desktop's does;
+    /// any other chat has none.
     func refreshQuestions() async {
-        guard let bot = botId else { return }
+        guard let bot = questionsBotId else { return }
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
     }
 
@@ -263,9 +313,7 @@ final class ChannelSession {
         guard !text.isEmpty || !submission.attachments.isEmpty else { return }
         let reply = replying
         replying = nil
-        let key = ([reply?.id ?? "", text] + submission.attachments.map(\.name)).joined(separator: "\n")
-        let id = retry?.key == key ? retry!.id : UUID().uuidString.lowercased()
-        retry = (key, id)
+        let id = postID(text: text, reply: reply, attachments: submission.attachments)
         sending.append(ChannelPost(
             id: id, senderId: viewerId ?? "", isAgent: false, name: me?.name ?? "You", avatar: me?.avatar,
             text: text, sentAt: .now, replyTo: reply, sending: true))
@@ -316,21 +364,28 @@ final class ChannelSession {
         }
     }
 
+    /// The share extension's one post (#5732): returns once the chat has it, or throws.
+    /// `check` is its sign-in, run before the upload, before the post, and between them.
+    func post(_ submission: ComposerSubmission, check: @escaping () throws -> Void) async throws {
+        let text = submission.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let upload = submission.attachments.isEmpty ? nil : SendingUpload(attachments: submission.attachments)
+        let id = postID(text: text, reply: nil, attachments: submission.attachments)
+        try await deliver(id: id, text: text, reply: nil, upload: upload, check: check)
+    }
+
+    /// A post sent again unchanged keeps its id, so the server takes it once.
+    private func postID(text: String, reply: ChannelReply?, attachments: [ComposerAttachment]) -> String {
+        let key = ([reply?.id ?? "", text] + attachments.map(\.name)).joined(separator: "\n")
+        let id = retry?.key == key ? retry!.id : UUID().uuidString.lowercased()
+        retry = (key, id)
+        return id
+    }
+
     private func submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission?) {
         let upload = sendingUploads[id]
         Task {
             do {
-                var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
-                if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
-                if let upload {
-                    let group = try await WorkspaceAPI.upload(
-                        token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
-                    body["upload"] = .string(group.groupId)
-                }
-                _ = try await AgentChatAPI.send(
-                    "POST", "agent/conversations/\(channelId)/channel-messages",
-                    query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
-                retry = nil
+                try await deliver(id: id, text: text, reply: reply, upload: upload)
                 await refresh(force: true)
             } catch {
                 sending.removeAll { $0.id == id }
@@ -339,6 +394,28 @@ final class ChannelSession {
                 unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [])
                 replying = reply
             }
+        }
+    }
+
+    private func deliver(id: String, text: String, reply: ChannelReply?, upload: SendingUpload?,
+                         check: (() throws -> Void)? = nil) async throws {
+        var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
+        if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
+        if let upload {
+            let group = try await SubmissionAdmission.prepare(check: check) {
+                try await WorkspaceAPI.upload(
+                    token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
+            }
+            body["upload"] = .string(group.groupId)
+        }
+        try Task.checkCancellation()
+        try check?()
+        _ = try await AgentChatAPI.send(
+            "POST", "agent/conversations/\(channelId)/channel-messages",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
+        retry = nil
+        if let botId {
+            BotShareSuggestions.donate(botId: botId, name: title, provider: faces.first { $0.id == botId }?.agent?.provider, token: token)
         }
     }
 

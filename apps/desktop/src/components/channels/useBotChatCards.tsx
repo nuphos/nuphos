@@ -58,7 +58,6 @@ export function useBotChatCards(
     sessionId: channelId,
     onOpen,
     now: 0,
-    canAct: false,
     canReply: false,
     canApprove: false,
   }

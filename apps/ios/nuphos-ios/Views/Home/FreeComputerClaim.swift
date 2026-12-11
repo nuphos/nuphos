@@ -8,6 +8,10 @@ enum FreeComputerClaim {
     static let label = "Computer 1"
     /// Seconds the screen waits with no Box at all, or on reads that keep failing, before it gives up.
     static let noComputerLimit: TimeInterval = 180
+    /// Seconds after which a computer that is still starting is called slow: the screen offers to
+    /// continue into the app while the computer keeps starting on its own. A listed Box that is
+    /// still starting never fails, so without this the screen would wait on it indefinitely.
+    static let slowAfter: TimeInterval = 60
 
     enum Step {
         /// OpenCode on this Box can be selected: the claim is done.

@@ -23,13 +23,14 @@ export function readAppIcon(): string {
   return 'B2'
 }
 
+/** The icon's image: electron-builder packs public/ into dist/; dev serves it from public/. */
+export const appIconFile = (icon: string) =>
+  path.join(app.getAppPath(), app.isPackaged ? 'dist' : 'public', 'app-icons', `${icon}.png`)
+
 /** Shows the icon on the running Dock tile. Finder keeps the bundled icon. */
 export function applyAppIcon(icon: string) {
   if (process.platform !== 'darwin') return
-  // electron-builder packs public/ into dist/; dev serves it from public/.
-  app.dock?.setIcon(
-    path.join(app.getAppPath(), app.isPackaged ? 'dist' : 'public', 'app-icons', `${icon}.png`),
-  )
+  app.dock?.setIcon(appIconFile(icon))
 }
 
 /** Shows the number of unread Bots, unread Tasks and open Inbox items on the Dock tile. */

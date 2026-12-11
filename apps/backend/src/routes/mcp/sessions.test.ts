@@ -9,10 +9,12 @@ import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useLiveTurn } from '@/lib/test/doubles/live-turn'
+import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 import { useThreadRuntime } from '@/lib/test/doubles/thread-runtime'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 
 const question = {
   id: 'q1',
@@ -63,6 +65,10 @@ useAutoModeStore({
   },
   modeSource: async (session) => bot ?? session,
 })
+// The session's waiting messages: a head with a usage hold means no turn runs until it lifts.
+let pending: Partial<PendingUserMessage>[] = []
+
+usePendingQueue({ listPendingUserMessages: async () => pending as PendingUserMessage[] })
 useThreadRuntime({
   setThreadModel: async (_session, _user, pick, by) => {
     if (pick.model === 'nope') throw new Error('model "nope" is not offered. Choose one of: opus.')
@@ -110,6 +116,7 @@ beforeEach(() => {
   listed = undefined
   stored = session()
   running = false
+  pending = []
   bypass = false
   bot = undefined
   picked = undefined
@@ -252,6 +259,26 @@ describe('nuphos_check', () => {
       }),
     ])
     expect(result.answer).toBe('Done so far.')
+  })
+
+  test('a session whose queue waits out a usage limit says so instead of reporting a result', async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString()
+
+    pending = [{ usageHold: { until } }]
+    const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(result).toMatchObject({ status: 'running', held: { reason: 'usage_limit', until } })
+    expect(result.progress.message).toContain('No turn is running')
+    expect(result.answer).toBeUndefined()
+  })
+
+  test('an open question comes before a usage-held queue', async () => {
+    stored = session({ inputRequests: [question] })
+    pending = [{ usageHold: {} }]
+    const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(result.status).toBe('waiting_for_input')
+    expect(result.held).toBeUndefined()
   })
 
   test('a running session reports what the turn has done so far', async () => {

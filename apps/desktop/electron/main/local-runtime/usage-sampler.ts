@@ -23,6 +23,8 @@ export function createUsageSampler(
     userEnv: () => Promise<NodeJS.ProcessEnv>
     agentHome?: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => string | undefined
     readUsage: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => Promise<unknown>
+    /** The agents this computer lists; the others are only read for the app, never sampled. */
+    listed?: (provider: LocalAgentProvider) => boolean
   },
   onReading: () => void,
   now: () => number = Date.now,
@@ -43,7 +45,8 @@ export function createUsageSampler(
     timer ??= setInterval(() => {
       for (const p of LOCAL_AGENT_PROVIDERS) void sample(p)
     }, USAGE_SAMPLE_MS).unref()
-    if (!agent.cli?.installed || agent.cli.customProvider) return
+    if (deps.listed?.(provider) === false || !agent.cli?.installed || agent.cli.customProvider)
+      return
     if (agent.cli.loggedIn === false) {
       signedOut.add(provider)
 

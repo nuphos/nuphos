@@ -78,7 +78,7 @@ export async function agentSignedOut(
     deviceId,
     state: `signed_out:${agent.runtimeId}`,
     title: `${agent.label} is signed out on ${device.label}`,
-    body: `${waiting} can't run until you sign it in again on that computer.`,
+    body: `${waiting} can't run until you sign it in again from the Runtimes page.`,
   })
 }
 

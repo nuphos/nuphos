@@ -6,6 +6,7 @@ import { act, createElement } from 'react'
 
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
+import type { CardAnswerState } from './replyTarget'
 import type { DecisionAnswer } from '../../../api/agent-chat-types'
 import type { ReactNode } from 'react'
 
@@ -63,19 +64,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     snooze: () => {},
     source: createElement('span', null, 'Release notes · 5:52 PM'),
   }
-  const render = (value: ConnectCardContextValue | null, canAct = true) =>
+  const render = (value: ConnectCardContextValue | null, state: CardAnswerState = 'open') =>
     act(() =>
       root.render(
         createElement(
           ConnectCardContext.Provider,
           { value },
           createElement(ChoiceCard, {
+            // A fresh card for each state, so a dismiss drawn before doesn't carry over.
+            key: state,
             toolCallId: 'q1',
             category: 'approval',
             question: 'Merge the release branch?',
             body: 'CI is green.',
             options: ['Merge', 'Wait'],
-            canAct,
+            state,
           }),
         ),
       ),
@@ -163,10 +166,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     assert.equal(button('Merge')?.disabled, true)
 
     // A card that cannot be answered here offers neither, and one from this chat names no source.
-    await render({ ...ctx, source: undefined }, false)
+    await render({ ...ctx, source: undefined }, 'offline')
     assert.equal(button('Dismiss'), undefined)
     assert.equal(button('Snooze'), undefined)
     assert.match(container.textContent ?? '', /^Merge the release branch\?/)
+    assert.match(container.textContent ?? '', /You can read this question here but not answer it\./)
+    assert.equal(button('Merge')?.disabled, true)
+    // A question no longer open, as one its agent withdrew, says so beside its disabled options.
+    await render(ctx, 'closed')
+    assert.equal(button('Merge')?.disabled, true)
+    assert.equal(button('Wait')?.disabled, true)
+    assert.match(
+      container.textContent ?? '',
+      /This question is no longer open\. It was answered elsewhere or withdrawn\./,
+    )
+    assert.doesNotMatch(container.textContent ?? '', /Reply below to answer\./)
   } finally {
     await act(() => root.unmount())
     for (const [key, descriptor] of originals)
@@ -222,7 +236,7 @@ test('a single- and a multi-select question are one option row: multiSelect only
             options: ['us-east', 'eu-west', 'ap-northeast'],
             multiSelect,
             questions,
-            canAct: true,
+            state: 'open',
           }),
         ),
       ),
@@ -340,7 +354,7 @@ test('an integration this app has no Connect card for offers no words or option,
             category: 'integration',
             question: 'Connect Slack',
             options: ['Done'],
-            canAct: true,
+            state: 'open',
             selectOnly: true,
           }),
         ),
@@ -353,6 +367,117 @@ test('an integration this app has no Connect card for offers no words or option,
     assert.match(container.textContent ?? '', /credential picker/)
   } finally {
     await act(() => root.unmount())
+    for (const [key, descriptor] of originals)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+  }
+})
+
+test('a card snoozed out of the Inbox says until when, offers Unsnooze, and still takes an answer', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    HTMLInputElement: dom.HTMLInputElement,
+    HTMLTextAreaElement: dom.HTMLTextAreaElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const answers: DecisionAnswer[] = []
+  const snoozed: Date[] = []
+  const unsnoozed: string[] = []
+  const later = new Date(Date.now() + 3_600_000).toISOString()
+  const earlier = new Date(Date.now() - 60_000).toISOString()
+  const ctx = (snoozedUntil: string): ConnectCardContextValue => ({
+    send: () => true,
+    answer: (answer) => {
+      answers.push(answer)
+
+      return true
+    },
+    dismiss: () => Promise.resolve(true),
+    snooze: (_card, until) => void snoozed.push(until),
+    unsnooze: (card) => void unsnoozed.push(card.toolCallId),
+    openQuestions: [
+      { id: 'q1', question: 'Merge the release branch?', options: ['Merge', 'Wait'], snoozedUntil },
+    ],
+  })
+  const render = (value: ConnectCardContextValue) =>
+    act(() =>
+      root.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+  const labels = () => [...container.querySelectorAll('button')].map((item) => item.textContent)
+
+  try {
+    await render(ctx(later))
+    // Snoozed until a time still to come: when it comes back and Unsnooze, in place of Snooze.
+    assert.deepEqual(labels(), ['Merge', 'Wait', 'Other…', 'Unsnooze', 'Dismiss'])
+    assert.match(container.textContent ?? '', /Snoozed until /)
+    assert.equal(container.querySelector('time')?.getAttribute('datetime'), later)
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((item) => item.textContent === 'Unsnooze')
+        ?.click(),
+    )
+    assert.deepEqual(unsnoozed, ['q1'])
+    assert.deepEqual(snoozed, [])
+    // Its options still answer it.
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((item) => item.textContent === 'Wait')
+        ?.click(),
+    )
+    assert.deepEqual(answers, [{ choices: ['Wait'] }])
+
+    // Once its time has passed it is not snoozed: Snooze again, and no time.
+    await act(() => root.unmount())
+    const again = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      again.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value: ctx(earlier) },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+    assert.deepEqual(labels(), ['Merge', 'Wait', 'Other…', 'Snooze', 'Dismiss'])
+    assert.doesNotMatch(container.textContent ?? '', /Snoozed until/)
+    await act(() => again.unmount())
+  } finally {
     for (const [key, descriptor] of originals)
       if (descriptor) Object.defineProperty(globalThis, key, descriptor)
       else Reflect.deleteProperty(globalThis, key)

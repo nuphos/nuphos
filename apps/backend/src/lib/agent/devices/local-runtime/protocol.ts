@@ -19,6 +19,8 @@ export const LOCAL_AGENT_PROVIDERS = [
   'pi',
   'cursor',
   'codebuddy',
+  'minimax',
+  'custom',
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
@@ -57,17 +59,19 @@ const modelControlsSchema = z.object({
   defaultEffort: z.string().max(100).optional(),
 })
 
+export const runtimeModelsSchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(500),
+      name: z.string().min(1).max(200),
+      description: z.string().max(1000).optional(),
+    }),
+  )
+  .max(500)
+
 /** What the computer's agent advertises before any conversation. */
 export const localModelCatalogSchema = z.object({
-  models: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(500),
-        name: z.string().min(1).max(200),
-        description: z.string().max(1000).optional(),
-      }),
-    )
-    .max(200),
+  models: runtimeModelsSchema,
   // Empty on a controls-only report, which names no model to default to.
   defaultModel: z.string().max(500),
   controls: z.record(z.string().max(500), modelControlsSchema),
@@ -124,6 +128,9 @@ export type LocalAgentInstanceStatus = z.infer<typeof localAgentInstanceStatusSc
 
 export const localRuntimeStatusSchema = z.object({
   agentInstances: z.boolean().optional(),
+  /** The computer's own agents it lists, each removable for good, running or not; it reports
+   *  only these. Without it, every installed CLI's default agent (#6501). */
+  agentInventory: z.array(z.string()).optional(),
   agentReset: z.boolean().optional(),
   instances: z
     .array(localAgentInstanceStatusSchema)
@@ -136,6 +143,7 @@ export const localRuntimeStatusSchema = z.object({
     .optional(),
   localAttachments: z.boolean().optional(),
   fileImport: z.boolean().optional(),
+  secureFileRead: z.boolean().optional(),
   localExec: z.boolean().optional(),
   localUpload: z.boolean().optional(),
   localDownload: z.boolean().optional(),
@@ -162,6 +170,11 @@ export const localRuntimeStatusSchema = z.object({
     .catch(undefined),
   /** Whether this computer installs updates by itself when idle; `method: 'autoInstall'` sets it. */
   autoInstall: z.boolean().optional().catch(undefined),
+  /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
+  memoryProtection: z
+    .object({ enabled: z.boolean(), stopDocker: z.boolean() })
+    .optional()
+    .catch(undefined),
   /** Desktops this computer runs for conversations (a Box: its one X display; a Mac: its screen, :0), once per session using it. */
   desktops: z
     .array(
@@ -183,6 +196,8 @@ export const localRuntimeStatusSchema = z.object({
     pi: localAgentStatusSchema.optional(),
     cursor: localAgentStatusSchema.optional(),
     codebuddy: localAgentStatusSchema.optional(),
+    minimax: localAgentStatusSchema.optional(),
+    custom: localAgentStatusSchema.optional(),
   }),
   backendUrl: z.string().url().max(500).optional(),
 })
@@ -228,7 +243,8 @@ export type BackendFrame =
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
-  | { t: 'ping' }
+  /** `every`: the heartbeat in ms, from which the computer derives its own idle timeout. */
+  | { t: 'ping'; every: number }
   | { t: 'metrics'; leaseMs: number }
 
 /** Any replica → the replica holding the device's tunnel. */

@@ -19,6 +19,7 @@ import { asanaAccountsRoutes } from '@/routes/asana-accounts'
 import { awsAccountsRoutes } from '@/routes/aws-accounts'
 import { azureAccountsRoutes } from '@/routes/azure-accounts'
 import { betterStackIntegrationsRoutes } from '@/routes/betterstack-integrations'
+import { boardFoldersRoutes } from '@/routes/board-folders'
 import { boardsRoutes } from '@/routes/boards'
 import { cloudflareAccountsRoutes } from '@/routes/cloudflare-accounts'
 import { teamClusters } from '@/routes/clusters'
@@ -47,7 +48,10 @@ import { linodeAccountsRoutes } from '@/routes/linode-accounts'
 import { monitoringRoutes } from '@/routes/monitoring'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
-import { composioRoutes, personalCredentialTokenRoutes } from '@/routes/personal-credentials'
+import {
+  composioRoutes,
+  personalCredentialTokenRoutes,
+} from '@/routes/personal-credential-handouts'
 import { plaudAccountsRoutes } from '@/routes/plaud-accounts'
 import { posthogIntegrationsRoutes } from '@/routes/posthog-integrations'
 import { runtimeFallbackRoutes } from '@/routes/runtime-fallback'
@@ -63,13 +67,10 @@ import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
 import {
-  registerClaudeCodeRuntimeRoutes,
-  registerExternalRuntimeRoute,
-} from '@/routes/teams/claude-code-runtimes'
-import {
   dispatchConversationTeamApi,
   requireUserOrConversationAuth,
 } from '@/routes/teams/conversation-auth'
+import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
 import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
@@ -138,12 +139,10 @@ registerTeamManagementRoutes(teamScoped)
 registerTeamMigrationRoutes(teamScoped)
 registerBindingShareRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
+registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
-registerExternalRuntimeRoute(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
-registerClaudeCodeRuntimeRoutes(teamScoped, 'codex')
-registerClaudeCodeRuntimeRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(
@@ -229,6 +228,7 @@ teamScoped.route('/grafana-instances', grafanaInstancesRoutes)
 registerTeamRemoteEndpointRoutes(teamScoped)
 teamScoped.route('/architecture-diagrams', architectureDiagramsRoutes)
 teamScoped.route('/designs', designsRoutes)
+teamScoped.route('/board-folders', boardFoldersRoutes)
 teamScoped.route('/boards', boardsRoutes)
 teamScoped.route('/dashboards', nuphosDashboardsRoutes)
 // Alias for desktop builds that predate the Dashboards rename.

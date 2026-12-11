@@ -1,7 +1,9 @@
+import { credentialSource } from '@/lib/agent/db'
+
 import { getAgentCredentialOptions } from './credential-options'
 
 import type { AgentCredentialOptions } from './types'
-import type { AgentCredentialAccess } from '@/lib/agent/db'
+import type { AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
 
 export function allCredentialAccessFromOptions(
   options: AgentCredentialOptions,
@@ -41,6 +43,7 @@ export function allCredentialAccessFromOptions(
       (entry) => entry.integrationId,
     ),
     vercelIntegrationIds: (options.vercelIntegrations ?? []).map((entry) => entry.integrationId),
+    canvaIntegrationIds: (options.canvaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
     // Offline and long-gone registrations are listed too; a default takes only usable ones.
     deviceIds: options.devices
@@ -109,6 +112,22 @@ export async function withAllExpanded(
   if (!access?.allCredentials && !access?.allDevices) return access
 
   return expandAllCredentialAccess(access, await getAgentCredentialOptions(teamId, userId))
+}
+
+/**
+ * The selection `conversation` runs with now: the one it stores (a Task under a
+ * Bot uses the Bot's), with "All" filled in as list_credentials shows it.
+ * Read this, not the stored selection, wherever a credential is checked.
+ */
+export async function effectiveCredentialAccess(
+  conversation: Pick<
+    AgentConversation,
+    'sessionId' | 'userId' | 'teamId' | 'parentSessionId' | 'credentialAccess'
+  >,
+) {
+  const { credentialAccess } = await credentialSource(conversation)
+
+  return withAllExpanded(credentialAccess, conversation.teamId ?? undefined, conversation.userId)
 }
 
 /**
@@ -182,6 +201,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       (options.figmaIntegrations?.length ?? 0) +
       (options.supabaseIntegrations?.length ?? 0) +
       (options.vercelIntegrations?.length ?? 0) +
+      (options.canvaIntegrations?.length ?? 0) +
       options.githubInstallations.length +
       options.gitlabBindings.length +
       options.grafanaInstances.length +
@@ -228,6 +248,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.figmaIntegrationIds?.length ?? 0) +
       (access.supabaseIntegrationIds?.length ?? 0) +
       (access.vercelIntegrationIds?.length ?? 0) +
+      (access.canvaIntegrationIds?.length ?? 0) +
       (access.githubInstallationIds?.length ?? 0) +
       (access.gitlabBindingIds?.length ?? 0) +
       (access.grafanaInstanceIds?.length ?? 0) +
@@ -253,6 +274,7 @@ export function credentialAccessResponse(access: AgentCredentialAccess) {
     figmaIntegrationIds: access.figmaIntegrationIds ?? [],
     supabaseIntegrationIds: access.supabaseIntegrationIds ?? [],
     vercelIntegrationIds: access.vercelIntegrationIds ?? [],
+    canvaIntegrationIds: access.canvaIntegrationIds ?? [],
     plaudAccountIds: access.plaudAccountIds ?? [],
     deviceIds: access.deviceIds ?? [],
     mcpServerIds: access.mcpServerIds ?? [],

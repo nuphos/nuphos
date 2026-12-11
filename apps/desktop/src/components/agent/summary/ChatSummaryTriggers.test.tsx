@@ -21,12 +21,13 @@ const trigger: AgentTrigger = {
   createdAt: '2026-11-01T00:00:00Z',
   updatedAt: '2026-11-01T00:00:00Z',
 }
+let listed: AgentTrigger[] = [trigger]
 const updates: { id: string; patch: unknown }[] = []
 const edits: string[] = []
 
 mock.module('../../../api', () => ({
   api: {
-    agentListTriggers: async () => [trigger],
+    agentListTriggers: async () => listed,
     agentUpdateTrigger: async (id: string, patch: { enabled: boolean }) => {
       updates.push({ id, patch })
 
@@ -59,7 +60,10 @@ Object.defineProperty(dom.HTMLElement.prototype, 'scrollIntoView', {
 })
 
 const { createRoot } = await import('react-dom/client')
+const { zoneLabel } = await import('../../../views/triggers/cronTime')
 const { showBotTrigger } = await import('../../../lib/botDetailsPanel')
+
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const { ChatSummaryTriggers } = await import('./ChatSummaryTriggers')
 const { AdvancedPage } = await import('../EditBotPages')
 
@@ -96,15 +100,27 @@ test('a Trigger row opens its details, and its switch does not', async () => {
   const container = await mount(editBot())
 
   assert.ok(container.textContent?.includes('Runs on day 1 of each month at 01:00 UTC'))
+  assert.doesNotMatch(container.textContent ?? '', /Next:/)
   assert.ok(!container.textContent?.includes('Schedule: 0 1 1 * *'))
   const row = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
 
   assert.ok(row, 'the row is a disclosure button')
+  assert.equal(container.textContent?.includes('Source rule:'), false)
+  if (zone.includes('/'))
+    assert.ok(!container.textContent?.includes(zone), 'the closed row carries no raw zone id')
   assert.equal(row.getAttribute('aria-expanded'), 'false')
   assert.ok(!container.textContent?.includes(trigger.messageTemplate))
 
   await act(async () => row.click())
   assert.equal(row.getAttribute('aria-expanded'), 'true')
+  assert.ok(
+    container.textContent?.includes('Source rule: Runs on day 1 of each month at 01:00 UTC'),
+  )
+  // The zone is named once, above the runs, as a place rather than an id.
+  assert.ok(
+    container.textContent?.includes(`Next runs, your time · ${zoneLabel(zone, new Date())}`),
+    container.textContent ?? '',
+  )
   assert.ok(container.textContent?.includes(trigger.messageTemplate), 'shows what it sends')
   const edit = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Edit')
 
@@ -121,6 +137,20 @@ test('a Trigger row opens its details, and its switch does not', async () => {
   await act(async () => toggle.click())
   assert.deepEqual(updates, [{ id: 'trg-1', patch: { enabled: false } }])
   assert.equal(row.getAttribute('aria-expanded'), 'false', 'the switch leaves the row closed')
+})
+
+test('paused sidebar rows show their rule without upcoming dates', async () => {
+  trigger.enabled = false
+  const container = await mount()
+
+  assert.ok(container.textContent?.includes('Runs on day 1 of each month at 01:00 UTC'))
+  assert.doesNotMatch(container.textContent ?? '', /Scheduled:/)
+  const row = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+
+  assert.ok(row)
+  await act(async () => row.click())
+  assert.doesNotMatch(container.textContent ?? '', /Next runs, your time|Scheduled:/)
+  trigger.enabled = true
 })
 
 test('a Task summary row asks here to change it, with no Edit', async () => {
@@ -182,4 +212,84 @@ test('a zoned schedule stays on one short line, and a paused row says nothing th
   assert.ok(container.textContent?.includes('Mon at 09:00 UTC+8'))
   assert.ok(!container.textContent?.includes('Runs on schedule'))
   assert.ok(!container.textContent?.includes('Turn it on to resume'))
+})
+
+test('an email or calendar Trigger shows its mark and what narrows it, with no next run', async () => {
+  const base = { ...trigger, cronExpression: undefined, nextRunAt: null, enabled: true }
+
+  listed = [
+    {
+      ...base,
+      id: 'trg-mail',
+      name: 'Invoices',
+      triggerType: 'composio',
+      composio: {
+        event: 'gmail.new_message',
+        credentialId: 'c',
+        config: { query: 'subject:invoice' },
+      },
+      payloadFilters: [{ path: 'sender_email', in: ['billing@x.com'], notIn: ['noreply@x.com'] }],
+    },
+    {
+      ...base,
+      id: 'trg-cal',
+      name: 'Standup prep',
+      triggerType: 'composio',
+      composio: {
+        event: 'google-calendar.event_starting_soon',
+        credentialId: 'c',
+        config: { minutesBeforeStart: 10, calendarId: 'team@x.com' },
+      },
+      payloadFilters: [{ path: 'organizer_email', in: ['lead@x.com'] }],
+    },
+  ]
+  const container = await mount()
+  const rows = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+
+  assert.equal(rows.length, 2)
+  assert.ok(rows[0]?.querySelector('svg.lucide-mail'), 'an email Trigger shows a letter')
+  assert.ok(
+    rows[1]?.querySelector('svg.lucide-calendar-days'),
+    'a calendar Trigger shows a calendar',
+  )
+  assert.ok(container.textContent?.includes('Runs when a new email arrives'))
+  assert.ok(container.textContent?.includes('Runs 10 min before a calendar event starts'))
+  assert.ok(!container.textContent?.includes('Waiting for webhook'))
+  // Closed rows keep their conditions to themselves.
+  assert.ok(!container.textContent?.includes('Only from'))
+
+  // One row opens at a time.
+  const opened = async (row: HTMLButtonElement | undefined, lines: string[]) => {
+    await act(async () => row?.click())
+    for (const line of lines) assert.ok(container.textContent?.includes(line), line)
+  }
+
+  await opened(rows[0], [
+    'Only mail matching subject:invoice',
+    'Only from billing@x.com',
+    'Not from noreply@x.com',
+  ])
+  await opened(rows[1], [
+    'Only events on calendar team@x.com',
+    'Only events organized by lead@x.com',
+  ])
+  listed = [trigger]
+})
+
+test('a weekday row shows its recurrence and reveals the next runs when opened', async () => {
+  trigger.cronExpression = '0 14 * * 1-5'
+  trigger.timeZone = 'UTC'
+  trigger.nextRunAt = '2099-01-02T14:00:00Z'
+  trigger.enabled = true
+  const container = await mount()
+
+  assert.ok(container.textContent?.includes('Weekdays at '), container.textContent ?? '')
+  assert.doesNotMatch(container.textContent ?? '', /Next:|Next runs/)
+  const row = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+
+  assert.ok(row)
+  await act(async () => row.click())
+  assert.ok(container.textContent?.includes('Next runs, your time'))
+  assert.equal(container.querySelectorAll('li').length, 3)
+  assert.doesNotMatch(row.textContent ?? '', /Next:/)
 })

@@ -1,6 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 
-import { isConnectAgentLink, parseConnectAgentLink } from '../../src/lib/connectAgentLink'
 import * as agentChatDeepLink from '../agent-chat-deeplink'
 import { captureMain } from '../analytics'
 import * as appOpenDeepLink from '../app-open-deeplink'
@@ -12,6 +11,7 @@ import * as discordInstall from '../discord-install'
 import * as figmaInstall from '../figma-install'
 import * as supabaseInstall from '../supabase-install'
 import * as vercelInstall from '../vercel-install'
+import * as canvaInstall from '../canva-install'
 import * as githubInstall from '../github-install'
 import * as gitlabInstall from '../gitlab-install'
 import * as jiraInstall from '../jira-install'
@@ -41,6 +41,7 @@ const CONNECTOR_CALLBACKS = [
   ['figma_callback', figmaInstall, 'Figma'],
   ['supabase_callback', supabaseInstall, 'Supabase'],
   ['vercel_callback', vercelInstall, 'Vercel'],
+  ['canva_callback', canvaInstall, 'Canva'],
   ['sentry_callback', sentryInstall, 'Sentry'],
   ['plaud_callback', plaudInstall, 'Plaud'],
   ['posthog_callback', posthogInstall, 'PostHog'],
@@ -79,7 +80,6 @@ export function findDeepLinkInArgv(argv: readonly string[]): string | null {
     if (agentChatDeepLink.isAgentChatUrl(arg)) return arg
     if (appOpenDeepLink.isAppOpenUrl(arg)) return arg
     if (personalCredentialDeepLink.isPersonalCredentialUrl(arg)) return arg
-    if (isConnectAgentLink(arg)) return arg
   }
 
   return null
@@ -208,14 +208,6 @@ export function handleDeepLink(url: string) {
       .then((result) => {
         if (result) queueDeepLink('deep-link:personal-credential', result)
       })
-
-    return
-  }
-  if (isConnectAgentLink(url)) {
-    const payload = parseConnectAgentLink(url)
-
-    captureMain('deep_link_opened', { kind: 'connect_agent', valid: Boolean(payload) })
-    if (payload) queueDeepLink('deep-link:connect-agent', payload)
   }
 }
 

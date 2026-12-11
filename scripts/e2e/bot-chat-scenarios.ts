@@ -9,7 +9,7 @@ import { checkDecisionOutline, checkOutgoingChip } from './chat-presentation.ts'
 import { checkDropFrame } from './drop-overlay-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { replyDiskScenario } from './reply-disk-scenario.ts'
-import { send, transcriptPost } from './ui.ts'
+import { newTask, pickAgent, send, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -18,6 +18,11 @@ import type { Scenario } from './ui.ts'
 export const createBotScenario: Scenario = {
   name: 'create a Bot, talk to it in its chat, and answer its question there',
   run: async (page, stack) => {
+    // A new Bot starts on the agent a new Task is set to: the fixture agent, as the second
+    // one stays unused until the runtime scenarios.
+    await newTask(page)
+    await pickAgent(page, 'E2E fixture agent')
+    await page.getByRole('tab', { name: 'Bots' }).click()
     await page.getByRole('button', { name: 'New Bot', exact: true }).click()
     await page.getByRole('textbox', { name: 'Bot name' }).fill('E2E Bot')
     await page.getByRole('button', { name: 'Create', exact: true }).click()

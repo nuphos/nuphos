@@ -9,10 +9,10 @@ import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { errorTelemetryProperties, logError, logEvent } from '@/lib/observability'
+import { logError } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import {
-  disconnectBinding,
+  disconnectComposioBinding,
   requireCanDisconnect,
   requireTeamRole,
   requireFigmaIntegration,
@@ -117,17 +117,13 @@ integrationScoped.delete(
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('figmaAccess'),
   async (c) => {
-    const binding = c.get('figmaBinding')
-
-    await disconnectBinding(c, parseObjectId(c.get('teamId'), 'teamId'), 'figmaIntegrations', {
-      id: binding.id,
-    })
-    // After the guarded pull, so a disconnect that loses to an access change never deletes the
-    // connection the binding still uses. Best effort, like the Asana and Plaud revokes: the
-    // binding is already gone, and a failure only leaves an unreferenced Composio account.
-    await deleteComposioAccount(binding.composioAccountId).catch((cause: unknown) => {
-      logEvent('warn', 'figma.disconnect_cleanup_failed', errorTelemetryProperties(cause))
-    })
+    await disconnectComposioBinding(
+      c,
+      parseObjectId(c.get('teamId'), 'teamId'),
+      'figmaIntegrations',
+      c.get('figmaBinding'),
+      { key: 'figma', name: 'Figma' },
+    )
 
     return c.body(null, 204)
   },

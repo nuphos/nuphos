@@ -7,16 +7,18 @@ import {
   getReadableConversation,
   recordAgentEvent,
 } from '@/lib/agent/db'
-import { answerDecision } from '@/lib/agent/decision-answer'
+import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { AppError } from '@/lib/errors'
-import { getTeamMembership, signNuphosToken } from '@/lib/identity'
+import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
+import { runToken } from '@/routes/mcp/bot-scope'
+import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
 
@@ -24,10 +26,6 @@ import type { AgentConversation } from '@/lib/agent/db'
 import type { ToolResult } from '@/lib/mcp/protocol'
 import type { McpCallContext } from '@/routes/mcp/types'
 import type { UIMessage } from 'ai'
-
-// Token TTL for the minted per-call Nuphos identity. Mirrors executeTrigger's
-// 8h window — long enough to outlive a slow run, short enough to stay bounded.
-const NUPHOS_TOKEN_TTL_SECONDS = 60 * 60 * 8
 
 /**
  * Continuing a session: the caller's own, or one they take part in and may
@@ -65,7 +63,7 @@ async function answerQuestion(
   try {
     const { sender } = await attribute(ctx)
 
-    await answerDecision({
+    await answerWithSameScreen({
       conversation,
       requestId,
       answer: { text },
@@ -196,17 +194,7 @@ export async function nuphosAsk(
       },
     })
   }
-  if (claim.mode === 'queued') {
-    return toolResult({
-      status: 'running',
-      session_id: sessionId,
-      progress: {
-        message:
-          'The Nuphos Agent is already working on this session; your prompt was handed ' +
-          'to the run in progress. Poll nuphos_check for the answer.',
-      },
-    })
-  }
+  if (claim.mode === 'queued') return toolResult(await queuedReply(ownerUserId, sessionId))
   const release = claim.release
 
   // Each waiting message stays its own, with its own sender, ahead of the caller's.
@@ -246,7 +234,7 @@ export async function nuphosAsk(
       await runAgentForTrigger({
         userId: ctx.userId,
         conversationOwnerUserId: ownerUserId,
-        nuphosToken: ctx.cliToken?.token ?? signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS),
+        nuphosToken: runToken(ctx),
         teamId,
         sessionId,
         messages,

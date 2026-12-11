@@ -3,23 +3,24 @@ import { open, writeFile } from 'node:fs/promises'
 import { dialog } from 'electron'
 import { strToU8, zipSync } from 'fflate'
 
-import { accountSignal, stillCurrent } from '../account-request'
+import { accountSignal, stillCurrent } from '../account-request.ts'
 
-import { botTemplateBundle } from './bot-templates'
-import { agentAccount, callJson } from './http'
-import nubie from './nubie-onboarding.json'
-import { starterGreeting } from './starter-greeting'
-import { starterInstructions } from './starter-instructions'
+import { botTemplateBundle } from './bot-templates.ts'
+import { agentAccount, callJson } from './http.ts'
+import nubie from './nubie-onboarding.json' with { type: 'json' }
+import { starterGreeting } from './starter-greeting.ts'
+import { starterInstructions } from './starter-instructions.ts'
 
 import type {
   BotImportPreview,
   BotImportSelection,
+  BotImportStart,
   BotImportTarget,
   StarterBotOptions,
-} from '../../src/api/bot-import-types'
+} from '../../src/api/bot-import-types.ts'
 
-const limit = 100 * 1024 * 1024
-const query = (target: BotImportTarget) => `?${new URLSearchParams(target).toString()}`
+const limit = 100_000_000
+const query = (target: BotImportStart) => `?${new URLSearchParams(target).toString()}`
 
 async function chosenBytes() {
   const chosen = await dialog.showOpenDialog({
@@ -35,7 +36,7 @@ async function chosenBytes() {
   try {
     const stat = await handle.stat()
 
-    if (!stat.isFile() || stat.size > limit) throw new Error('Choose a ZIP smaller than 100 MiB')
+    if (!stat.isFile() || stat.size > limit) throw new Error('Choose a ZIP smaller than 100 MB')
     const stream = handle.createReadStream({ start: 0, end: limit, autoClose: false })
     const chunks: Buffer[] = []
     let bytes = 0
@@ -44,7 +45,7 @@ async function chosenBytes() {
       const data = Buffer.from(chunk as Uint8Array)
 
       bytes += data.length
-      if (bytes > limit) throw new Error('Choose a ZIP smaller than 100 MiB')
+      if (bytes > limit) throw new Error('Choose a ZIP smaller than 100 MB')
       chunks.push(data)
     }
 
@@ -55,7 +56,7 @@ async function chosenBytes() {
 }
 
 export async function chooseBotImport(
-  target: BotImportTarget,
+  target: BotImportStart,
   newCopy: boolean | string = false,
   template?: { id: string; version: string },
 ): Promise<BotImportPreview | null> {
@@ -92,7 +93,7 @@ export function previewStarterBot(target: BotImportTarget, options: StarterBotOp
 }
 
 async function previewBotImport(
-  target: BotImportTarget,
+  target: BotImportStart,
   bytes: Uint8Array,
   newCopy: boolean | string,
 ) {
@@ -117,9 +118,13 @@ async function previewBotImport(
       error?: { message?: string }
     } | null
 
+    // A proxy in front of the server (an ingress body limit, a gateway) answers without the
+    // backend's JSON, so name what it refused instead of blaming the export.
     throw new Error(
       failure?.error?.message ??
-        'The export could not be read. Check its format, size and contents, then try again.',
+        (response.status === 413
+          ? 'This Nuphos server does not accept a ZIP this large. Remove large files from the export, or ask its admin to raise the upload limit.'
+          : `The Nuphos server did not accept the export (HTTP ${String(response.status)}).`),
     )
   }
 

@@ -23,13 +23,16 @@ class NewRuntimeStoreTest {
         }
         override suspend fun discard(deviceId: String, instanceId: String) { discardFailure?.let { throw it }; removed += instanceId }
     }
-    @Test fun providersReuseSignedOutAndRespectSharedAntigravity() {
-        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy"), NewRuntime.providers)
-        assertEquals(setOf("dsh", "pi", "cursor", "codebuddy"), NewRuntime.previews)
+    @Test fun providersReuseSignedOutAndAddAnotherAntigravity() {
+        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"), NewRuntime.providers)
+        assertEquals(setOf("dsh", "pi", "cursor", "codebuddy", "minimax"), NewRuntime.previews)
         assertTrue(NewRuntime.action(listOf(runtime(signedIn = false)), "codex") is NewRuntime.Action.SignIn)
-        // Antigravity's sign-in is the computer's own: without it, or signed in, there is nothing to list.
-        assertNull(NewRuntime.action(emptyList(), "antigravity"))
-        assertNull(NewRuntime.action(listOf(runtime(provider = "antigravity")), "antigravity"))
+        // Each Antigravity has a home and an account of its own, so one already signed in
+        // leaves room for another, as with every other provider.
+        assertEquals("A computer without Antigravity can add it", NewRuntime.Action.Create, NewRuntime.action(emptyList(), "antigravity"))
+        assertEquals(NewRuntime.Action.Create, NewRuntime.action(listOf(runtime()), "antigravity"))
+        assertEquals("A computer with a signed-in Antigravity can add a second one",
+            NewRuntime.Action.Create, NewRuntime.action(listOf(runtime(provider = "antigravity")), "antigravity"))
         assertTrue(NewRuntime.action(listOf(runtime(provider = "antigravity", signedIn = false)), "antigravity") is NewRuntime.Action.SignIn)
         assertEquals("Codex 3", NewRuntime.defaultName(listOf(runtime(), runtime("codex 2")), "codex"))
         assertTrue(NewRuntime.nameTaken(listOf(runtime()), " codEX "))
@@ -80,6 +83,23 @@ class NewRuntimeStoreTest {
         assertEquals(0, done); assertNotNull(store.error)
         api.discardFailure = null; store.cancel(); advanceUntilIdle()
         assertEquals(api.ids, api.removed); assertEquals(1, done)
+    }
+    @Test fun antigravityIsNamedThenCreatedAndRemovedWhenItsSignInIsLeft() = runTest {
+        val api = Api(); var done = 0
+        val store = NewRuntimeStore(api, this, host, { emptyList() }, { true }, {}, { done++ })
+        store.choose("antigravity"); advanceUntilIdle()
+        assertTrue("Antigravity was created before it was named", api.ids.isEmpty())
+        assertEquals("Antigravity", store.name)
+        store.name = "Work"; store.create(); advanceUntilIdle()
+        assertEquals("made", store.runtime?.id)
+        store.cancel(); advanceUntilIdle()
+        assertEquals("Leaving a new Antigravity's sign-in kept its instance", api.ids, api.removed); assertEquals(1, done)
+        // A lost answer is cleaned up with the exact instance asked for, as for any other runtime.
+        val lost = Api(); lost.failure = IOException(); var closed = 0
+        val retry = NewRuntimeStore(lost, this, host, { emptyList() }, { true }, {}, { closed++ })
+        retry.choose("antigravity"); retry.create(); advanceUntilIdle()
+        retry.cancel(); advanceUntilIdle()
+        assertEquals("A lost Antigravity creation was not removed", lost.ids, lost.removed); assertEquals(1, closed)
     }
     @Test fun sourceInvalidatedBeforeDispatchNeverCreates() = runTest {
         val api = Api(); var current = true

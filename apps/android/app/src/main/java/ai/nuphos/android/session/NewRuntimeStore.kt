@@ -9,8 +9,8 @@ import kotlinx.coroutines.*
 import java.util.UUID
 
 object NewRuntime {
-    val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy")
-    val previews = setOf("dsh", "pi", "cursor", "codebuddy")
+    val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax")
+    val previews = setOf("dsh", "pi", "cursor", "codebuddy", "minimax")
     sealed interface Action {
         data object Create : Action
         data class SignIn(val runtime: AgentRuntime) : Action
@@ -24,10 +24,9 @@ object NewRuntime {
         while (nameTaken(existing, name)) { n++; name = "$base $n" }
         return name
     }
-    /** Null when there is nothing to offer: Antigravity's sign-in is the computer's own, so the list leaves it out. */
-    fun action(existing: List<AgentRuntime>, provider: String): Action? =
-        existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) }
-            ?: if (provider == "antigravity") null else Action.Create
+    /** A signed-out runtime of that provider is signed in again rather than doubled; else one is added, which has the computer install the CLI it is missing. */
+    fun action(existing: List<AgentRuntime>, provider: String): Action =
+        existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) } ?: Action.Create
 
 }
 
@@ -61,7 +60,6 @@ class NewRuntimeStore(
         when (val action = NewRuntime.action(existing(), candidate)) {
             NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }
-            null -> Unit
         }
     }
     fun create() {

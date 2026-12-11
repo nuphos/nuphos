@@ -44,6 +44,18 @@ test('bare paths in prose and path-only inline code become file links', () => {
   assert.doesNotMatch(html, /<a[^>]*><code[^>]*>npm i/)
 })
 
+test('inline code that is only a web address links to it', () => {
+  const html = render(
+    '`https://example.com/docs/setup` `see https://example.com/a` `ftp://example.com/f`',
+  )
+
+  assert.equal(html.match(/<a /g)?.length, 1)
+  assert.match(
+    html,
+    /<a href="https:\/\/example\.com\/docs\/setup"><code[^>]*>https:\/\/example\.com\/docs\/setup<\/code><\/a>/,
+  )
+})
+
 test('code blocks render exactly as without file links, even when they hold only paths', () => {
   for (const markdown of [
     '```\n/data/workspace/c.md\n/data/workspace/d.md:12\n```',
@@ -111,4 +123,18 @@ test('markdown, HTML and linked images all reach the img override with their siz
     /data-src="https:\/\/github\.com\/user-attachments\/assets\/b" data-width="320"/,
   )
   assert.match(html, /<a href="https:\/\/example\.com\/c\.gif"><button data-src/)
+})
+
+test('a local file:/// link points at its path, which opens in Files', () => {
+  const html = render('[a](file:///tmp/report.md) [b](file:///tmp/my%20notes.md:3) [c](file:///)')
+
+  assert.match(html, /href="\/tmp\/report\.md"/)
+  assert.match(html, /href="\/tmp\/my%20notes\.md:3"/)
+  assert.doesNotMatch(html, /file:/)
+})
+
+test('a file: link that is not a local path is still stripped', () => {
+  const html = render('[a](file://host/share/x.md) [b](file:///teams/t1/agent) [c](file:////x)')
+
+  assert.doesNotMatch(html, /href=/)
 })

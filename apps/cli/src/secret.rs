@@ -54,8 +54,8 @@ pub(crate) mod imp {
         }
     }
 
-    /// Updates the item in place when it exists: replacing it would reset the
-    /// apps it trusts, and macOS would ask again for each of them.
+    /// Updates the item in place when it exists. `write_session` only passes a
+    /// name it has just deleted, so the CLI creates the item and is its trusted app.
     pub fn set(service: &str, account: &str, token: &str) -> Result<()> {
         SecKeychain::default()?.set_generic_password(service, account, token.as_bytes()).context("writing the keychain")
     }

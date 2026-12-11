@@ -8,20 +8,18 @@ import {
   openCodeCredentials,
   openCodeLogout,
 } from './agent-cli-opencode.ts'
-import { codexOwnerHome } from './agent-home.ts'
 import { agentCliEnv } from './config.ts'
 import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
-export const ANTIGRAVITY_SIGN_OUT =
-  'Sign out with the official Antigravity CLI; this may sign out other local Antigravity apps'
-
 /** The files besides its LOGIN_FILE in which an agent's home keeps a sign-in. */
 const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> = {
   'claude-code': ['.credentials.json', '.nuphos-oauth-token.json'],
   codex: ['auth.json', '.nuphos-auth-revision'],
+  // The CLI's token file: Nuphos forces file storage (AGY_CLI_FORCE_FILE_TOKEN_STORAGE), so it stays in the home.
+  antigravity: ['.gemini/antigravity-cli/antigravity-oauth-token'],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
 }
@@ -74,7 +72,6 @@ function dropJsonKeys(file: string, at: readonly string[], keys: readonly string
  * file here: the caller deletes it.
  */
 export function deleteAgentCredentials(provider: LocalAgentProvider, home: string): void {
-  if (provider === 'antigravity') throw new Error(ANTIGRAVITY_SIGN_OUT)
   const files = [...(CREDENTIAL_FILES[provider] ?? []), LOGIN_FILE[provider] ?? []].flat()
   // Each conversation's home mirrors this one, and Pi copies its login into it.
   const sessions = path.join(home, '.nuphos', 'session-homes')
@@ -91,16 +88,6 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
     // with its entry: OpenCode keeps a configured provider's model even with no key for it.
     dropJsonKeys(config, ['provider'], ['openrouter'])
   }
-}
-
-/** A Box's default agent: also the Codex login its home links to, which a launch would link again. */
-export function deleteDefaultCredentials(
-  provider: LocalAgentProvider,
-  home: string,
-  env: NodeJS.ProcessEnv,
-): void {
-  deleteAgentCredentials(provider, home)
-  if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
 }
 
 const OPENCODE_SIGNED_IN =

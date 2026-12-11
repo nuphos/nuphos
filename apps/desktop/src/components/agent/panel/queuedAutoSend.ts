@@ -1,3 +1,4 @@
+import { parseAtlasError } from '../../../api/errors.ts'
 import { t } from '../../../i18n/index.ts'
 import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
@@ -45,6 +46,20 @@ export function takeSideSend(streamId: string): string | undefined {
   return tabId
 }
 
+// Messages this person took back. A queue read already in flight when they did still
+// lists them, and must not put them back in the strip to be taken back again (a 404).
+// Queue ids are never reused, so remembering them for the app's life is safe.
+const takenBack = new Set<string>()
+
+export function rememberTakenBack(queuedId: string): void {
+  takenBack.add(queuedId)
+}
+
+/** The take-back failed and the message still waits; reads may show it again. */
+export function forgetTakenBack(queuedId: string): void {
+  takenBack.delete(queuedId)
+}
+
 /** Messages still on their way to the server queue; a sync must not drop them. */
 export function sendingDraftIds(): Set<string> {
   return new Set(
@@ -65,9 +80,19 @@ export function syncQueued(
   const sending = sendingDraftIds()
   const local = new Map((tab.queued ?? []).map((item) => [item.id, item]))
   const waiting = server
-    .filter((item) => item.mine)
-    .map((item) => local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] })
+    .filter((item) => item.mine && !takenBack.has(item.id))
+    .map((item) => {
+      // The server holds it, so it was sent after all (a request that threw can still arrive).
+      const { failed: _failed, ...waits } = local.get(item.id) ?? {
+        id: item.id,
+        text: item.text,
+        filePaths: [],
+      }
+
+      return waits
+    })
   const known = new Set(waiting.map((item) => item.id))
+  const inTranscript = new Set(tab.messages.map((message) => message.id))
   // What still waits did not run, so it is not in the transcript (#5430). A turn
   // that took the head keeps it listed until the agent answers, unless the usage
   // limit holds it; nothing behind the head has started.
@@ -83,7 +108,11 @@ export function syncQueued(
     withdrawnFailure: tab.queueHeld && !held ? failureOf(runtime) : tab.withdrawnFailure,
     queued: [
       ...waiting,
-      ...(tab.queued ?? []).filter((item) => sending.has(item.id) && !known.has(item.id)),
+      ...(tab.queued ?? []).filter(
+        (item) =>
+          (sending.has(item.id) || (item.failed && !inTranscript.has(item.id))) &&
+          !known.has(item.id),
+      ),
     ],
   }
 }
@@ -188,8 +217,32 @@ export function canStopTurn(
   return (
     runtimeAllows(tab.runtimeState, 'cancel') ||
     tab.streaming ||
-    (!tab.queueHeld && waitingMessages(tab).length > 0)
+    (!tab.queueHeld && waitingMessages(tab).some((item) => !item.failed))
   )
+}
+
+/** This message swaps places with the one ahead of it in the strip. */
+export function movedUp(tab: Tab, queuedId: string): Tab {
+  const queued = [...(tab.queued ?? [])]
+  const index = queued.findIndex((item) => item.id === queuedId)
+
+  if (index < 1) return tab
+  const ahead = queued[index - 1]!
+
+  queued[index - 1] = queued[index]!
+  queued[index] = ahead
+
+  return { ...tab, queued }
+}
+
+/** A message the server never took: it stays in the strip with why. */
+export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
+  const failed = parseAtlasError(why).message
+
+  return {
+    ...tab,
+    queued: tab.queued?.map((item) => (item.id === queuedId ? { ...item, failed } : item)),
+  }
 }
 
 export function withoutQueued(tab: Tab, queuedId: string): Tab {

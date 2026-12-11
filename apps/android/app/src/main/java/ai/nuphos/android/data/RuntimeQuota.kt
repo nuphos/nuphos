@@ -8,6 +8,9 @@ data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reaso
     val needsSignIn: Boolean get() = !available && reason == "Sign in required"
     val reportsFreeCredit: Boolean get() = windows.any { it.id == FREE_CREDIT_WINDOW }
 
+    /** The window closest to running out decides what a single-line usage bar shows (iOS `RuntimeQuota.tightest`). */
+    val tightest: Window? get() = if (available) windows.maxByOrNull { it.usedPercent } else null
+
     /**
      * The usage as the agent's model spends it: a Box's OpenCode that moved off the gift model no longer
      * spends the free credit, so an empty one says nothing about it (Desktop's `giftQuotas`). Unknown: dropped.
@@ -20,6 +23,9 @@ data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reaso
     data class Window(val label: String, val usedPercent: Double, val resetsAt: String? = null, val id: String? = null) {
         /** Rounded down, as Desktop and iOS do, so every client shows the same figure. */
         val leftPercent: Int get() = kotlin.math.floor(100 - usedPercent).toInt().coerceIn(0, 100)
+
+        /** Used up only at 100%, as Desktop does; "0% left" can still have a little left. */
+        val isExhausted: Boolean get() = usedPercent >= 100
     }
 }
 

@@ -25,7 +25,7 @@ import {
   resumeBox,
 } from '../atlas/boxes.ts'
 import { deviceVaultTokens, setDeviceVaultToken } from '../atlas/device-vault-tokens.ts'
-import { setDeviceAutoInstall } from '../atlas/computer-settings.ts'
+import { setDeviceAutoInstall, setDeviceMemoryProtection } from '../atlas/computer-settings.ts'
 import {
   askRuntimeSignIn,
   decideShareApproval,
@@ -167,7 +167,13 @@ export const boxChannels = {
     teamId: unknown,
     instanceId: unknown,
     token: unknown,
-  ) => setDeviceVaultToken(string(deviceId), string(teamId), string(instanceId), vaultRef(token)),
+  ) =>
+    setDeviceVaultToken(
+      string(deviceId),
+      string(teamId),
+      optionalString(instanceId),
+      vaultRef(token),
+    ),
   'box:renameAgent': (
     _e: unknown,
     deviceId: unknown,
@@ -189,6 +195,14 @@ export const boxChannels = {
     clearBoxCaches(string(deviceId), string(teamId)),
   'box:autoInstall': (_e: unknown, deviceId: unknown, teamId: unknown, enabled: unknown) =>
     setDeviceAutoInstall(string(deviceId), string(teamId), enabled === true),
+  'box:memoryProtection': (_e: unknown, deviceId: unknown, teamId: unknown, prefs: unknown) => {
+    const raw = (prefs ?? {}) as { enabled?: unknown; stopDocker?: unknown }
+
+    return setDeviceMemoryProtection(string(deviceId), string(teamId), {
+      enabled: raw.enabled === true,
+      stopDocker: raw.stopDocker === true,
+    })
+  },
   'box:join-token': () => boxJoinToken(),
   'box:setAccess': (_e: unknown, deviceId: unknown, teamId: unknown, access: unknown) =>
     setBoxAccess(string(deviceId), string(teamId), boxAccess(access)),

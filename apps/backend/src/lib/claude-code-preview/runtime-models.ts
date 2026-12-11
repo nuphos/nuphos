@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { fastChoicesSchema } from '@/lib/agent/devices/local-runtime/protocol'
+import { fastChoicesSchema, runtimeModelsSchema } from '@/lib/agent/devices/local-runtime/protocol'
 
 import { controlRegistry } from './agent-chat-registry'
 import { OpenAbAcpClient } from './openab-acp-client'
@@ -17,15 +17,6 @@ import { parseSessionConfigOptions } from './session-config-options'
 import type { RuntimeInstance } from './runtime-instances'
 import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
-export const runtimeModelsSchema = z
-  .array(
-    z.object({
-      id: z.string().min(1).max(500),
-      name: z.string().min(1).max(200),
-      description: z.string().max(1000).optional(),
-    }),
-  )
-  .max(500)
 export type RuntimeModel = z.infer<typeof runtimeModelsSchema>[number]
 const runtimeModelCatalogSchema = z.object({
   models: runtimeModelsSchema,

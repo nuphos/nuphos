@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
 
@@ -78,16 +79,15 @@ export function deriveControlKey(authKey: string): string {
   return createHmac('sha256', authKey).update('nuphos-runtime-control-v1').digest('hex')
 }
 
-function tomlString(value: string): string {
-  return JSON.stringify(value)
-}
-
 type AgentCliLaunch = Pick<LocalRuntimeLaunch, 'provider' | 'cliPath' | 'agentHome' | 'env'>
 
 /** Nuphos sessions run as the team's agent, never with the owner's personal config or connectors. */
 function providerEnv(launch: AgentCliLaunch): Record<string, string> {
   if (launch.provider === 'codex')
     return { CODEX_PATH: launch.cliPath, CODEX_HOME: launch.agentHome }
+  // Antigravity keeps its token in the OS keyring, shared by every home, unless told to use a file.
+  if (launch.provider === 'antigravity')
+    return { ...shimEnv(launch.cliPath, launch.agentHome), AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }
   if (launch.provider !== 'claude-code') return shimEnv(launch.cliPath, launch.agentHome)
 
   return {
@@ -124,6 +124,7 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
     ...agentCliEnv(launch),
+    ...codexModeEnv(launch.provider),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,
@@ -136,13 +137,13 @@ export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 export function openabConfigToml(launch: LocalRuntimeLaunch): string {
   return [
     '[agent]',
-    `command = ${tomlString(launch.nodeExecPath)}`,
-    `args = [${tomlString(launch.adapter.entry)}]`,
-    `working_dir = ${tomlString(launch.workspace)}`,
+    `command = ${JSON.stringify(launch.nodeExecPath)}`,
+    `args = [${JSON.stringify(launch.adapter.entry)}]`,
+    `working_dir = ${JSON.stringify(launch.workspace)}`,
     `inherit_env = ${JSON.stringify(Object.keys(launch.secretEnv ?? {}))}`,
     '',
     '[agent.env]',
-    ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${tomlString(value)}`),
+    ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${JSON.stringify(value)}`),
     '',
     `[pool]\nsession_ttl_hours = 1\n${launch.provider === 'cursor' ? 'prewarm = true\n' : ''}`, // idle agents (~250 MB each) exit after 1 h, not 4; Cursor keeps one warm (#5158)
   ].join('\n')

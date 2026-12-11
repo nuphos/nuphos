@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
-/// the order of the favorites Desktop shares. A face carries its row's most
-/// pressing state.
+/// the order of the favorites Desktop shares. A face with an unread reply says
+/// its newest post in a bubble, unless it is the viewer's own; a question is
+/// the Inbox's. A face never carries a dot, as on Desktop. While its chat
+/// types, the bubble shows the typing dots, as the list row would.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
@@ -30,13 +32,13 @@ struct PinShelf: View {
             }
             // Over every face, so a bubble may cover the top of a free neighbour.
             .overlay(alignment: .topLeading) {
-                let faces = pins.map(face)
+                let faces = pins.map(bubbled)
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
-                        if faces[i] == .bubble, let last = row.lastMessage {
+                        if faces[i] {
                             let before = Self.reach(faces, i, -1)
                             let after = Self.reach(faces, i, 1)
-                            PinBubble(text: last.text, waiting: state(row) == .waiting,
+                            PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
                                 .offset(x: CGFloat(i) * Self.pitch - before)
@@ -55,27 +57,19 @@ struct PinShelf: View {
     /// How far a bubble may reach past its tile on one side. A neighbour with
     /// nothing on its face lends its whole pitch, shared half and half with a
     /// bubble beyond it; otherwise the bubble keeps its 6pt edge.
-    static func reach(_ faces: [PinFace?], _ i: Int, _ dir: Int) -> CGFloat {
+    static func reach(_ faces: [Bool], _ i: Int, _ dir: Int) -> CGFloat {
         let edge: CGFloat = 6, next = i + dir
-        guard faces.indices.contains(next), faces[next] == nil else { return edge }
-        return faces.indices.contains(next + dir) && faces[next + dir] == .bubble ? pitch / 2 + edge : pitch
+        guard faces.indices.contains(next), !faces[next] else { return edge }
+        return faces.indices.contains(next + dir) && faces[next + dir] ? pitch / 2 + edge : pitch
     }
 
     private func tile(_ row: AgentConversation) -> some View {
         let title = store.title(of: row)
         return VStack(spacing: 6) {
-            Group {
-                if row.isChannel {
-                    ChatIcon(faces: row.faces ?? [], title: title, size: 64)
-                } else {
-                    AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if face(row) == .mark, let state = state(row) {
-                    Circle().fill(state.color).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Theme.canvas, lineWidth: 2))
-                }
+            if row.isChannel {
+                ChatIcon(faces: row.faces ?? [], title: title, size: 64)
+            } else {
+                AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
             }
             Text(title)
                 .font(Theme.Text.caption)
@@ -91,50 +85,37 @@ struct PinShelf: View {
     }
 
     private func statusLabel(_ row: AgentConversation) -> String {
-        switch state(row) {
+        switch store.pinState(row) {
         case .waiting: String(localized: "Needs your input")
         case .running: String(localized: "Running")
         case .unread: String(localized: "Unread posts")
-        case nil: ""
+        case .read: ""
         }
     }
 
-    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
-    private func state(_ row: AgentConversation) -> PinState? {
-        let bot = row.isBot ? row : store.bot(of: row)
-        let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
-        if runs.contains(where: \.isWaiting) { return .waiting }
-        if runs.contains(where: store.inTurn) { return .running }
-        let team = row.teamId ?? store.selectedTeam?.id ?? ""
-        return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
+    /// A chat that types says so over the face, as its row would (#3522). Otherwise an
+    /// unread reply says the newest post, unless it is the viewer's own. A question
+    /// waits in the Inbox, so it neither bubbles nor hides an unread reply.
+    private func bubbled(_ row: AgentConversation) -> Bool {
+        if typing(row) { return true }
+        guard store.unread.contains(team: team(row), session: row.sessionId), let last = row.lastMessage else { return false }
+        return last.mine != true
     }
 
-    /// A question or an unread reply says the newest post over the face; a turn keeps its dot.
-    private func face(_ row: AgentConversation) -> PinFace? {
-        guard let state = state(row) else { return nil }
-        return state != .running && row.lastMessage != nil ? .bubble : .mark
+    private func typing(_ row: AgentConversation) -> Bool {
+        row.botTyping(in: store.observations, team: team(row))
     }
+
+    private func team(_ row: AgentConversation) -> String { row.teamId ?? store.selectedTeam?.id ?? "" }
 }
-
-enum PinState {
-    case waiting, running, unread
-    var color: Color {
-        switch self {
-        case .waiting: Theme.attention
-        case .running: Theme.warning
-        case .unread: Theme.unread
-        }
-    }
-}
-
-/// What a pinned face shows: its newest post, or a dot.
-enum PinFace { case bubble, mark }
 
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.
+/// No text is a chat that types: the dots stand in for the post to come.
 private struct PinBubble: View {
-    let text: String
-    let waiting: Bool
+    let text: String?
+    /// Its face's name, for VoiceOver while it types.
+    let title: String
     let center: CGFloat
     /// A neighbour lent its tile, so an attachment can say its name.
     let roomy: Bool
@@ -143,14 +124,14 @@ private struct PinBubble: View {
     var body: some View {
         BubbleLayout(center: center) {
             HStack(alignment: .top, spacing: 4) {
-                if waiting {
-                    Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
-                }
+                switch text {
+                case nil:
+                    TypingDots(size: 5).frame(height: 15).accessibilityLabel("\(title) is thinking")
                 // A post with only files has no text, as the list's preview line.
-                if text.isEmpty {
+                case ""?:
                     LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
                     if roomy { Text("Attachment").foregroundStyle(Theme.body).fixedSize() }
-                } else {
+                case let text?:
                     Text(text).foregroundStyle(Theme.heading).lineLimit(2)
                 }
             }

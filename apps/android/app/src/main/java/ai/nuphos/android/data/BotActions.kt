@@ -21,9 +21,19 @@ object BotActions {
         return sessionId(request("POST", "agent/bots", token, listOf("teamId" to team), JsonValue.obj(*fields.toTypedArray())))
     }
 
-    /** The start of a Bot's 1:1 chat: an unnamed chat, so it's called by the Bot. */
-    suspend fun createChannel(token: String, team: String, request: Request = AgentChatApi::send): String =
-        sessionId(request("POST", "agent/channels", token, listOf("teamId" to team), JsonValue.obj()))
+    /**
+     * `POST /agent/channels`: a chat. Unnamed, it is called by who is in it, so a Bot's 1:1 chat
+     * is called by the Bot. A [group] chat stays a group chat with only one Bot in it (#5825).
+     */
+    suspend fun createChannel(token: String, team: String, group: Boolean = false, title: String = "",
+        request: Request = AgentChatApi::send,
+    ): String {
+        val fields = listOfNotNull(
+            ("group" to JsonValue.Bool(true)).takeIf { group },
+            ("title" to JsonValue.Str(title)).takeIf { title.isNotEmpty() },
+        )
+        return sessionId(request("POST", "agent/channels", token, listOf("teamId" to team), JsonValue.obj(*fields.toTypedArray())))
+    }
 
     /** The rest of it: the Bot in the chat. A retry adds to the same chat instead of making another. */
     suspend fun addBot(token: String, team: String, channel: String, botId: String, request: Request = AgentChatApi::send) {
@@ -43,6 +53,24 @@ object BotActions {
         val query = listOf("teamId" to team)
         if (bot) request("POST", "$conversation/bot", token, query, JsonValue.obj())
         else request("PATCH", "$conversation/avatar", token, query, JsonValue.obj("avatar" to JsonValue.Null))
+    }
+
+    /** `PATCH …/avatar`: a Bot's face and the tint it sits on; `none` clears the tint. */
+    suspend fun setAvatar(
+        token: String,
+        team: String,
+        session: String,
+        avatar: String,
+        background: String,
+        request: Request = AgentChatApi::send,
+    ) {
+        request(
+            "PATCH",
+            "agent/conversations/${ConversationActions.segment(session)}/avatar",
+            token,
+            listOf("teamId" to team),
+            JsonValue.obj("avatar" to JsonValue.Str(avatar), "background" to JsonValue.Str(background)),
+        )
     }
 
     /** `PATCH …/instructions`: the owner rewrites a Bot's standing instructions; returns them as saved. */

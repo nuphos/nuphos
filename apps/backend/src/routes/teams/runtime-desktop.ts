@@ -1,10 +1,12 @@
 import { upgradeWebSocket } from 'hono/bun'
 import { z } from 'zod'
 
+import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { requestBoxCacheClear } from '@/lib/claude-code-preview/box-clear-caches'
 import {
   requestComputerAppUpdate,
   setComputerAutoInstall,
+  setComputerMemoryProtection,
 } from '@/lib/claude-code-preview/computer-app-update'
 import { openRuntimeDesktop, runtimeDesktopTarget } from '@/lib/claude-code-preview/runtime-desktop'
 import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop-stream'
@@ -23,6 +25,9 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
     display: string,
     device?: string,
   ) => {
+    // Checked first: the target opens the desktop for a viewer who connects.
+    if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
+      throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
     const target = await runtimeDesktopTarget(
       c.get('teamId'),
       c.get('userId'),
@@ -30,10 +35,8 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
       display,
       undefined,
       device,
+      openLocalDesktop,
     )
-
-    if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
-      throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
 
     return upgradeWebSocket(c as unknown as Context, runtimeDesktopEvents(target))
   }
@@ -70,6 +73,21 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
           c.get('userId'),
           c.req.param('deviceId'),
           c.req.valid('json').enabled,
+        ),
+      ),
+  )
+
+  // Whoever manages a computer updates automatic memory protection on it.
+  teamScoped.put(
+    '/computers/:deviceId/memory-protection',
+    zv('json', z.object({ enabled: z.boolean(), stopDocker: z.boolean() }).strict()),
+    async (c) =>
+      c.json(
+        await setComputerMemoryProtection(
+          c.get('teamId'),
+          c.get('userId'),
+          c.req.param('deviceId'),
+          c.req.valid('json'),
         ),
       ),
   )

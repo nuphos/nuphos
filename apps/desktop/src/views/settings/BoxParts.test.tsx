@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { AgentDevice } from '../../api'
 import type { RuntimeInstance } from '../../types/runtime'
@@ -21,12 +21,13 @@ const { NewAgentMenu } = await import('./BoxParts')
 const agent = (provider: RuntimeInstance['provider'], signedIn: boolean) =>
   ({ id: provider, provider, local: { signedIn } }) as RuntimeInstance
 
-function items(agents: RuntimeInstance[]) {
+function items(agents: RuntimeInstance[], here = false) {
   const html = renderToStaticMarkup(
     createElement(NewAgentMenu, {
       device: { label: 'Studio' } as AgentDevice,
       agents,
       busy: false,
+      here,
       onAdd: () => {},
     }),
   )
@@ -43,23 +44,24 @@ function items(agents: RuntimeInstance[]) {
   )
 }
 
-test('a computer without Antigravity does not list it', () => {
+test('a computer without Antigravity offers to install it', () => {
   const rows = items([agent('codex', true)])
 
   assert.ok(rows.some((row) => row.text === 'Codex'))
   assert.equal(
-    rows.find((row) => row.text.includes('Antigravity')),
-    undefined,
+    rows.find((row) => row.text.includes('Antigravity'))?.text,
+    'Antigravity',
+    'A computer without Antigravity cannot add it',
   )
   assert.equal(rows.filter((row) => row.disabled).length, 0)
 })
 
-test('a signed-in Antigravity is already on the card, so the menu leaves it out', () => {
+test('a signed-in Antigravity can still be added again, for another account', () => {
   const rows = items([agent('antigravity', true)])
 
-  assert.equal(
+  assert.deepEqual(
     rows.find((row) => row.text.includes('Antigravity')),
-    undefined,
+    { text: 'Antigravity', disabled: false },
   )
 })
 
@@ -70,4 +72,9 @@ test('a signed-out Antigravity is offered to sign in', () => {
     rows.find((row) => row.text.includes('Antigravity')),
     { text: 'Sign in to Antigravity', disabled: false },
   )
+})
+
+test('the custom ACP item is offered on this computer only', () => {
+  assert.ok(items([], true).some((row) => row.text === 'Custom ACP'))
+  assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
 })

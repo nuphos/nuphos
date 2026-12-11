@@ -12,28 +12,20 @@ import type {
 } from './controller-types.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 
+/** `listed`: the agents this computer lists; the others are only read for the app. */
 export function tunnelStatusOf(
   running: Record<LocalAgentProvider, Agent>,
   backendUrl: string,
+  listed: (provider: LocalAgentProvider) => boolean = () => true,
 ): LocalRuntimeTunnelStatus {
   const agents: LocalRuntimeTunnelStatus['agents'] = {}
+  const agentInventory = LOCAL_AGENT_PROVIDERS.filter(listed)
 
-  for (const provider of LOCAL_AGENT_PROVIDERS) {
+  for (const provider of agentInventory) {
     const agent = running[provider]
 
     if (!agent.runtime || !agent.cli?.installed) {
-      const { install } = agent
-      const failure =
-        install && !agent.cli?.installed
-          ? {
-              cli: {
-                installed: false,
-                loggedIn: false,
-                ...(install.installing ? { installing: true as const } : {}),
-                ...(install.error ? { installError: install.error } : {}),
-              },
-            }
-          : probeFailure(agent.cli)
+      const failure = probeFailure(agent.cli)
 
       if (failure) agents[provider] = failure
       continue
@@ -56,13 +48,14 @@ export function tunnelStatusOf(
 
   const cliVersion = process.env.NUPHOS_CLI_VERSION
 
-  return { agents, backendUrl, ...(cliVersion ? { cliVersion } : {}) }
+  return { agents, backendUrl, agentInventory, ...(cliVersion ? { cliVersion } : {}) }
 }
 
 export function agentStatesOf(
   agents: Record<LocalAgentProvider, Agent>,
   context: {
     available: (provider: LocalAgentProvider) => boolean
+    listed: (provider: LocalAgentProvider) => boolean
     online: boolean
     superseded: boolean
   },
@@ -77,6 +70,7 @@ export function agentStatesOf(
       provider,
       {
         available: context.available(provider),
+        adopted: context.listed(provider),
         online: context.online && agent.runtime !== null,
         ...(error ? { error } : {}),
         cli: agent.cli,
@@ -95,6 +89,7 @@ export function runtimeStateOf(
   userId: string | null,
   instances?: LocalRuntimeState['instances'],
   revoked = false,
+  listed: (provider: LocalAgentProvider) => boolean = () => true,
 ): LocalRuntimeState {
   const bundle = deps.bundle()
 
@@ -103,6 +98,7 @@ export function runtimeStateOf(
     agents: agentStatesOf(agents, {
       online,
       superseded,
+      listed,
       available: (provider) => bundle?.adapters[provider] !== undefined,
     }),
     workspace: userId ? userDir(deps.dataDir(), userId, 'workspace') : null,

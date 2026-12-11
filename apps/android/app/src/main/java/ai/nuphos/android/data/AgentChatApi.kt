@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
@@ -136,6 +137,14 @@ object AgentChatApi {
     }
 
     /**
+     * `PUT` adds and `DELETE` removes the viewer's [emoji] on a message:
+     * `/agent/conversations/:id/messages/:messageId/reactions/:emoji`. The emoji is one path segment.
+     */
+    suspend fun setReaction(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Boolean) {
+        send(if (add) "PUT" else "DELETE", "agent/conversations/$sessionId/messages/$messageId/reactions/$emoji", token, listOf("teamId" to teamId))
+    }
+
+    /**
      * `POST /agent/conversations/:id/secrets`: the value goes to a file on the
      * agent's runtime, and only its path comes back.
      */
@@ -175,19 +184,6 @@ object AgentChatApi {
     }
 
     internal fun snoozeBody(until: Instant?) = JsonValue.obj("until" to (until?.let { JsonValue.Str(it.toString()) } ?: JsonValue.Null))
-
-    suspend fun approveForSession(token: String, sessionId: String, command: String) {
-        send("POST", "agent/auto-mode/session-approvals", token, body = JsonValue.obj(
-            "sessionId" to JsonValue.Str(sessionId),
-            "command" to JsonValue.Str(command),
-        ))
-    }
-
-    suspend fun createPolicyRule(token: String, description: String) {
-        send("POST", "agent/auto-mode/policy/rules", token, body = JsonValue.obj(
-            "description" to JsonValue.Str(description.take(200)),
-        ))
-    }
 
     suspend fun activatePolicyRule(token: String, ruleId: String) {
         send("POST", "agent/auto-mode/policy/rules/$ruleId/activate", token)
@@ -260,7 +256,7 @@ object AgentChatApi {
         }
     }
 
-    /** Said on a phone, where the desktop's Runtimes page is not; the same words as iOS. */
+    /** Said on a phone, which has a Runtimes page of its own; the same words as iOS. */
     private val RUNTIME_BLOCKED = mapOf(
         "runtime_login_required" to R.string.convtext_runtime_signed_out,
         "runtime_disabled" to R.string.convtext_runtime_disabled,
@@ -370,6 +366,10 @@ object AgentChatApi {
         query: List<Pair<String, String>> = emptyList(),
         body: JsonValue? = null,
         encodedPath: Boolean = false,
+        /** A ZIP to send instead of [body], as the Bot import takes (iOS `zipBody`). */
+        zip: ByteArray? = null,
+        /** Overrides the client's read timeout, for a slow call such as applying a Bot import. */
+        timeoutSeconds: Long? = null,
     ): String = withContext(Dispatchers.IO) {
         val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply {
             if (encodedPath) addEncodedPathSegments(path) else addPathSegments(path)
@@ -380,9 +380,11 @@ object AgentChatApi {
             .header("Authorization", "Bearer $token")
             .header("Accept", "application/json")
             .header("x-atlas-client", Http.clientHeader())
-        val payload = body?.let { Http.json.encodeToString(JsonValue.serializer(), it).toRequestBody(Http.jsonMedia) }
+        val payload = zip?.toRequestBody("application/zip".toMediaType())
+            ?: body?.let { Http.json.encodeToString(JsonValue.serializer(), it).toRequestBody(Http.jsonMedia) }
         builder.method(method, if (method == "GET" || method == "HEAD") null else (payload ?: "".toRequestBody(null)))
-        Http.client.newCall(builder.build()).execute().use { response ->
+        val client = timeoutSeconds?.let { Http.client.newBuilder().readTimeout(it, java.util.concurrent.TimeUnit.SECONDS).build() } ?: Http.client
+        client.newCall(builder.build()).execute().use { response ->
             val text = response.body.string()
             when {
                 response.isSuccessful -> text

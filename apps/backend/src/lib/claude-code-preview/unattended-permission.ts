@@ -4,8 +4,8 @@ import { DISPATCH_TOOL } from './preview-tools/antigravity-dispatcher'
 
 import type { OpenAbPermissionRequest } from './openab-acp-session'
 
-/** The tools an unattended turn may use on a channel that woke it: read it, and answer there. */
-const WAKING_CHANNEL_TOOLS = new Set(['channel_read', 'channel_post'])
+/** The tools an unattended turn may use on a channel that woke it: read it, and answer or react there. */
+const WAKING_CHANNEL_TOOLS = new Set(['channel_read', 'channel_post', 'message_react'])
 
 /**
  * Whether an automatic turn may run this call without asking. Only reading the

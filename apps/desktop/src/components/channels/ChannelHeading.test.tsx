@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
@@ -55,4 +56,34 @@ test("a Bot chat's heading is one button that opens its details, and closes them
   assert.equal(isBotDetailsOpen('bot-1'), false)
   setBotDetailsOpen('bot-1', false)
   await act(() => root.unmount())
+})
+
+test('a Slack group owner has no photo editor, while a regular group owner does', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const client = new QueryClient()
+  const render = (external?: 'slack') =>
+    act(() =>
+      root.render(
+        createElement(QueryClientProvider, {
+          client,
+          children: createElement(ChannelHeading, {
+            teamId: 'team-a',
+            chat: { sessionId: 'group', group: true, isOwner: true, external },
+            title: 'Group chat',
+            visible: true,
+          }),
+        }),
+      ),
+    )
+
+  await render('slack')
+  assert.equal(container.querySelector('button[aria-label="Change photo"]'), null)
+  await render()
+  assert.ok(container.querySelector('button[aria-label="Change photo"]'))
+  await act(() => root.unmount())
+  client.clear()
+  container.remove()
 })

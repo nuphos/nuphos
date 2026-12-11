@@ -31,7 +31,7 @@ internal fun NewRuntimeSheet(store: NewRuntimeStore, setup: RuntimeSetupStore) {
             if (store.provider == null) {
                 Text(store.device.label, style = MaterialTheme.typography.titleMedium)
                 NewRuntime.providers.forEach { provider ->
-                    val action = store.action(provider) ?: return@forEach
+                    val action = store.action(provider)
                     OutlinedButton(onClick = { store.choose(provider) },
                         modifier = Modifier.fillMaxWidth().testTag("new-runtime-provider-$provider")) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

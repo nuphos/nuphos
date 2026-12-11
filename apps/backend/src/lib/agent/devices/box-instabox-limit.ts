@@ -135,6 +135,30 @@ async function acquireStartLease(teamId: string): Promise<string | null> {
 }
 
 /**
+ * Runs `fn` holding the team's start lease, which every start of a Box with a limit takes: a
+ * start cannot run alongside it.
+ */
+export async function withStartLease<T>(teamId: string, fn: () => Promise<T>): Promise<T> {
+  const token = await acquireStartLease(teamId)
+
+  if (!token)
+    throw new AppError(
+      409,
+      'box_starting',
+      'Another computer in this team is starting. Try again in a moment.',
+    )
+  try {
+    return await fn()
+  } finally {
+    // Only our own lease: one that expired may already be someone else's.
+    await teams().updateOne(
+      { _id: new ObjectId(teamId), 'boxStartLease.token': token },
+      { $unset: { boxStartLease: '' } },
+    )
+  }
+}
+
+/**
  * Starts a Box, a new one of `vcpus` or the existing `sandboxId`, only within the team's
  * limit. One start per team at a time: the check and the start are not atomic, so two
  * starts must not race.
@@ -147,25 +171,12 @@ export async function startWithinLimit<T>(
   const { limit, own } = await teamVcpuLimit(teamId)
 
   if (limit === undefined) return start()
-  const token = await acquireStartLease(teamId)
 
-  if (!token)
-    throw new AppError(
-      409,
-      'box_starting',
-      'Another computer in this team is starting. Try again in a moment.',
-    )
-  try {
+  return withStartLease(teamId, async () => {
     await checkWithinLimit(teamId, { limit, own }, starting)
 
-    return await start()
-  } finally {
-    // Only our own lease: one that expired may already be someone else's.
-    await teams().updateOne(
-      { _id: new ObjectId(teamId), 'boxStartLease.token': token },
-      { $unset: { boxStartLease: '' } },
-    )
-  }
+    return start()
+  })
 }
 
 /** What the Boxes section shows: use against the limit, the sizes to choose from, and where to upgrade. */

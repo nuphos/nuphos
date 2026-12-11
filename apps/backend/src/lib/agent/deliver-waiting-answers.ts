@@ -1,12 +1,23 @@
 // Every trigger that may let an agent run again calls deliverWaitingAnswers;
-// whoever takes an answer off the list delivers it, once.
+// whoever claims an answer delivers it. The answer leaves the list only once
+// its turn took it, so a backend that stops mid-delivery loses nothing: the
+// claim lapses and the next trigger delivers it again.
 import { randomUUID } from 'node:crypto'
 
 import { logError } from '@/lib/observability'
 
 import { getConversationBySessionId } from './db'
 import { agentConversations } from './db/shared'
+import { activeRunForSession } from './run-admission'
 import { keepWaitingAnswer } from './waiting-answers'
+
+/** How long a claimed answer is left to its deliverer before another trigger takes it over. */
+const CLAIM_LEASE_MS = 5 * 60_000
+/** Deliveries this process is still running, so it never takes over its own lease. */
+const inFlight = new Set<string>()
+
+/** What a restart does to the deliveries this process was running. */
+export const forgetDeliveriesInFlight = () => inFlight.clear()
 
 /** Sends each waiting answer to the conversation's agent, now. Never throws. */
 export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
@@ -16,13 +27,62 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
     if (!conversation?.teamId || !conversation.waitingAnswers?.length) return
     const { startConversationTurn } = await import('./conversation-turn')
 
-    for (const { requestId, message, cause, resetsAt } of conversation.waitingAnswers) {
-      const taken = await agentConversations().updateOne(
-        { sessionId, 'waitingAnswers.requestId': requestId },
-        { $pull: { waitingAnswers: { requestId } } },
+    for (const {
+      requestId,
+      message,
+      cause,
+      resetsAt,
+      deliveringAt: held,
+    } of conversation.waitingAnswers) {
+      const key = `${sessionId}:${requestId}`
+
+      if (inFlight.has(key)) continue
+      // A claim whose lease lapsed is still a delivery while a turn of this agent runs, on
+      // any replica; only a stopped process leaves no run behind.
+      if (held && (await activeRunForSession(conversation.userId, sessionId))) {
+        // Nothing else fires when that run ends, so look again after another lease.
+        const { enqueueAnswerDelivery } = await import('./thread-queue')
+
+        await enqueueAnswerDelivery(
+          sessionId,
+          requestId,
+          new Date(Date.now() + CLAIM_LEASE_MS).toISOString(),
+          'recheck',
+        ).catch((error: unknown) => {
+          logError('agent.waiting_answer.schedule_failed', error, { session_id: sessionId })
+        })
+        continue
+      }
+      const deliveringAt = new Date()
+      const claimed = await agentConversations().updateOne(
+        {
+          sessionId,
+          waitingAnswers: {
+            $elemMatch: {
+              requestId,
+              $or: [
+                { deliveringAt: { $exists: false } },
+                { deliveringAt: { $lt: new Date(deliveringAt.getTime() - CLAIM_LEASE_MS) } },
+              ],
+            },
+          },
+        },
+        { $set: { 'waitingAnswers.$.deliveringAt': deliveringAt } },
       )
 
-      if (!taken.modifiedCount) continue
+      if (!claimed.modifiedCount) continue
+      inFlight.add(key)
+      // A delivery cut short is retried once its lease lapsed, even with no other trigger.
+      const { enqueueAnswerDelivery } = await import('./thread-queue')
+
+      await enqueueAnswerDelivery(
+        sessionId,
+        requestId,
+        new Date(deliveringAt.getTime() + CLAIM_LEASE_MS).toISOString(),
+        'lease',
+      ).catch((error: unknown) => {
+        logError('agent.waiting_answer.schedule_failed', error, { session_id: sessionId })
+      })
       // A turn that fails again for its agent keeps the answer waiting once more.
       await startConversationTurn(
         {
@@ -38,11 +98,34 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
         'agent.resource',
         message.metadata!,
       ).then(
-        ({ run }) => {
-          run.catch(() => {})
+        async ({ status, run }) => {
+          const pull = () =>
+            agentConversations()
+              .updateOne({ sessionId }, { $pull: { waitingAnswers: { requestId, deliveringAt } } })
+              .catch((error: unknown) => {
+                logError('agent.waiting_answer.deliver_failed', error, { session_id: sessionId })
+              })
+          const done = () => {
+            inFlight.delete(key)
+          }
+
+          // Queued, the message is durable now. Started, it is only in memory until the turn
+          // has run (or failed: a failure that keeps the answer waiting released the claim, so
+          // only a turn that reported it undelivered is pulled).
+          if (status === 'queued') {
+            done()
+            await pull()
+          } else
+            void run
+              .catch(() => {})
+              .then(pull)
+              .finally(done)
         },
-        // Not taken by a turn at all: back on the list for the next trigger.
-        () => keepWaitingAnswer(sessionId, message, cause, resetsAt),
+        // Not taken by a turn at all: released for the next trigger.
+        async () => {
+          inFlight.delete(key)
+          await keepWaitingAnswer(sessionId, message, cause, resetsAt, deliveringAt)
+        },
       )
     }
   } catch (error) {

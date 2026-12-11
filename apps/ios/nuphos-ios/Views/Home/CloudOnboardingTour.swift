@@ -813,53 +813,20 @@ private struct ComputerPage: View {
 
 // MARK: - 4 Tools
 
-private struct Tool: Identifiable {
-    let key: String
-    let title: String
-    let logo: String
-    var id: String { key }
-}
+/// The tour's tools come from `OnboardingConnectors.tools`, the same table the first chat's Connect
+/// and Try buttons use. Only the ones a phone can finish connecting are offered (Slack, GitLab and the
+/// like are left for the Connectors page), so every pick gets a Connect button in the first chat.
+private typealias Tool = OnboardingConnectors.Tool
 
 private struct ToolGroup: Identifiable {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     let tools: [Tool]
     var id: String { tools.map(\.key).joined() }
 }
 
-/// The connectors bound by signing in to the provider, which a phone can finish by
-/// itself, in Desktop's categories and order (connectorCategories.ts, personal first).
-/// Ones that need keys, a console or a computer are left for the Connectors page.
-private let toolGroups = [
-    ToolGroup(title: "Personal", tools: [
-        Tool(key: "gmail", title: "Gmail", logo: "logo-gmail"),
-        Tool(key: "google-drive", title: "Google Drive", logo: "logo-google-drive"),
-        Tool(key: "google-calendar", title: "Google Calendar", logo: "logo-google-calendar"),
-    ]),
-    ToolGroup(title: "Communication", tools: [
-        Tool(key: "slack", title: "Slack", logo: "logo-slack"),
-        Tool(key: "discord", title: "Discord", logo: "logo-discord"),
-    ]),
-    ToolGroup(title: "Projects & tasks", tools: [
-        Tool(key: "linear", title: "Linear", logo: "logo-linear"),
-        Tool(key: "jira", title: "Jira", logo: "logo-jira"),
-        Tool(key: "asana", title: "Asana", logo: "logo-asana"),
-        Tool(key: "trello", title: "Trello", logo: "logo-trello"),
-    ]),
-    ToolGroup(title: "Docs & knowledge", tools: [
-        Tool(key: "plaud", title: "Plaud", logo: "logo-plaud"),
-    ]),
-    ToolGroup(title: "Code", tools: [
-        Tool(key: "github", title: "GitHub", logo: "logo-github"),
-        Tool(key: "gitlab", title: "GitLab", logo: "logo-gitlab"),
-    ]),
-    ToolGroup(title: "Cloud", tools: [
-        Tool(key: "cloudflare", title: "Cloudflare", logo: "logo-cloudflare"),
-    ]),
-    ToolGroup(title: "Monitoring", tools: [
-        Tool(key: "sentry", title: "Sentry", logo: "logo-sentry"),
-        Tool(key: "posthog", title: "PostHog", logo: "logo-posthog"),
-    ]),
-]
+private let toolGroups = OnboardingConnectors.tourGroups(connectKeys: CredentialCatalog.connectKeys).map {
+    ToolGroup(title: $0.title, tools: $0.tools)
+}
 
 private struct ToolsPage: View {
     let animate: Bool
@@ -1263,6 +1230,8 @@ private struct ClaimFlow: View {
     @State private var runtime: RuntimeInstance?
     @State private var animationDone = false
     @State private var claimError: String?
+    /// The computer is still starting a minute in: Continue goes into the app while it keeps starting.
+    @State private var slow = false
     @State private var createError: String?
     @State private var creating = false
     @State private var provisionTask: Task<Void, Never>?
@@ -1301,6 +1270,7 @@ private struct ClaimFlow: View {
         if created { return "Your first Bot is on your computer, ready to work." }
         if naming { return "You can change its face and name anytime." }
         if ready { return "Next, give your first Bot a name." }
+        if slow && claimError == nil { return "You can continue now. Your computer keeps starting in the background." }
         if starting { return "While it starts, pick a face for your first Bot." }
         return claimed ? "Unboxing your computer…" : "OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime."
     }
@@ -1322,7 +1292,7 @@ private struct ClaimFlow: View {
     }
 
     private var content: some View {
-        TourLayout(title: title, detail: detail, revealed: claimed ? (ready || claimError != nil) : offered, headerHeight: short ? 84 : 110) {
+        TourLayout(title: title, detail: detail, revealed: claimed ? (ready || claimError != nil || slow) : offered, headerHeight: short ? 84 : 110) {
             VStack(spacing: short ? 12 : 18) {
                 stage
                 // On a phone it always takes its room, so nothing above moves when it arrives or
@@ -1363,6 +1333,7 @@ private struct ClaimFlow: View {
         .animation(.easeInOut(duration: 0.3), value: ready)
         .animation(.easeInOut(duration: 0.3), value: starting)
         .animation(.easeInOut(duration: 0.3), value: claimed)
+        .animation(.easeInOut(duration: 0.3), value: slow)
         .animation(.easeInOut(duration: 0.35), value: created)
         .task {
             await play(animate, steps: [
@@ -1375,6 +1346,14 @@ private struct ClaimFlow: View {
             if startClaimed { claim() }
         }
         .onDisappear { provisionTask?.cancel() }
+        // A Box can stay listed as starting for good, which never fails the claim: a minute in,
+        // Continue goes into the app instead of leaving the screen waiting on it.
+        .task(id: starting) {
+            guard starting, session?.token != nil else { return }
+            try? await Task.sleep(for: .seconds(FreeComputerClaim.slowAfter))
+            guard !Task.isCancelled, !ready, claimError == nil else { return }
+            slow = true
+        }
         .task(id: starting && !ready && claimError == nil) {
             guard starting, !ready, claimError == nil, animate else { return }
             while !Task.isCancelled && !ready && claimError == nil {
@@ -1405,6 +1384,8 @@ private struct ClaimFlow: View {
         else if naming { createBot() }
         else if claimed {
             guard claimError == nil else { return }
+            // Still starting: into the app, and the computer keeps starting there.
+            if slow && !ready { leave(); return }
             picking?.cancel()
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
                 leaving = false
@@ -1541,13 +1522,14 @@ private struct ClaimFlow: View {
                     .contentTransition(.opacity)
             } else {
                 ProgressView().controlSize(.small)
-                Text(Self.checks[min(checked, Self.checks.count - 1)])
+                Text(slow ? "Taking longer than usual" : Self.checks[min(checked, Self.checks.count - 1)])
                     .font(.footnote)
                     .contentTransition(.opacity)
             }
         }
         .foregroundStyle(claimError != nil && !ready ? Theme.attention : Theme.muted)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(slow && !ready && claimError == nil ? "onboarding.claim.slow" : "onboarding.claim.status")
     }
 
     /// The sticker on the box is peeled all the way off and fades where it is; then
@@ -1701,7 +1683,7 @@ private struct ClaimFlow: View {
         guard !creating, !created, let teamId, let runtime else { return }
         let avatar = selectedAvatar
         let selected = Set(toolPicks.split(separator: ",").map(String.init))
-        let connectors = toolGroups.flatMap(\.tools).filter { selected.contains($0.key) }
+        let connectors = Array(selected)
         creating = true
         createError = nil
         Task {
@@ -1709,7 +1691,7 @@ private struct ClaimFlow: View {
             do {
                 let target = try await NubieOnboardingImport.run(
                     token: token, teamId: teamId, runtime: runtime, title: title, avatar: avatar, locale: locale,
-                    connectors: connectors.map { ($0.key, $0.title) }
+                    connectors: connectors
                 )
                 try Task.checkCancellation()
                 onOpenBot(target)

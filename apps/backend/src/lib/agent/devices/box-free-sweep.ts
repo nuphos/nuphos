@@ -3,6 +3,8 @@
 // (agent turns, commands, terminals, desktops), as the replica holding the tunnel records on
 // its presence, or while one of its agents is mid-turn: a tool can run long without output.
 // One replica sweeps each minute: two pausing the same Box raced, and usage was noted twice.
+// Once an hour, where the deployment sets BOX_FREE_DELETE_AFTER_DAYS, it also deletes free Boxes
+// nobody started for that many days (#6122); a returning user gets a new one (box-first-team).
 
 import { Sandbox } from '@insforge/instabox-sdk'
 import { ObjectId } from 'mongodb'
@@ -13,14 +15,23 @@ import { teams } from '@/lib/identity/shared'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
-import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours } from './box-free'
-import { pauseBox } from './box-instabox'
+import { deleteBox } from './box-delete'
+import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './box-free'
+import { killBox, pauseBox } from './box-instabox'
 import { QUICK_TIMEOUT_MS, connection } from './box-instabox-client'
+import { withStartLease } from './box-instabox-limit'
 import { noteBoxUsage } from './box-usage-history'
 import { isRunning } from './box-vcpu'
 import { runtimePresenceStore } from './local-runtime/presence'
+import { agentDevices } from './store'
 
 const SWEEP_MS = 60_000
+const DELETE_SWEEP_MS = 3_600_000
+/** How long the sweep keeps starting deletions under a team's start lease, which lasts 60s. */
+const LEASE_USE_MS = 30_000
+/** At most this many deletions an hour, so a backlog goes in small batches, oldest first. */
+const DELETES_PER_SWEEP = 10
+const DAY_MS = 86_400_000
 
 export type RunningBox = { teamId: string; userId: string; deviceId: string }
 
@@ -46,21 +57,23 @@ export async function runningBoxes(): Promise<RunningBox[]> {
   )
 }
 
+async function subscribedTeams(teamIds: string[]): Promise<Set<string>> {
+  const found = await teams()
+    .find(
+      {
+        _id: { $in: teamIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) },
+        boxVcpuLimit: { $exists: true },
+      },
+      { projection: { _id: 1 } },
+    )
+    .toArray()
+
+  return new Set(found.map((team) => team._id.toHexString()))
+}
+
 const defaultDeps: FreeSweepDeps = {
   running: runningBoxes,
-  subscribed: async (teamIds) => {
-    const found = await teams()
-      .find(
-        {
-          _id: { $in: teamIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) },
-          boxVcpuLimit: { $exists: true },
-        },
-        { projection: { _id: 1 } },
-      )
-      .toArray()
-
-    return new Set(found.map((team) => team._id.toHexString()))
-  },
+  subscribed: subscribedTeams,
   monthVcpuHours,
   usedAt: async (userId, deviceId) => (await runtimePresenceStore().get(userId, deviceId))?.usedAt,
   busy: async (teamId, userId, deviceId) => {
@@ -109,6 +122,127 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
   }
 }
 
+export type FreeBox = { teamId: string; userId: string; deviceId: string }
+
+export type FreeDeleteDeps = {
+  /** Boxes on the deployment's account created before `before`; the plan is checked after. */
+  created: (before: Date) => Promise<FreeBox[]>
+  subscribed: FreeSweepDeps['subscribed']
+  running: FreeSweepDeps['running']
+  /** Whether one of the team's Boxes is running, read now. */
+  teamRunning: (teamId: string) => Promise<boolean>
+  ranVcpuHours: typeof teamVcpuHours
+  /** Runs `fn` holding the team's start lease, which a resume takes too. */
+  lease: <T>(teamId: string, fn: () => Promise<T>) => Promise<T>
+  /** Kills the Box's machine; throws when instabox refuses, so the row stays for the next run. */
+  kill: (userId: string, deviceId: string) => Promise<void>
+  delete: (userId: string, deviceId: string) => Promise<unknown>
+  /** Keeps that the Box was deleted, so the team's Tasks on it can say why it is gone. */
+  record: (teamId: string, deviceId: string, at: Date) => Promise<unknown>
+}
+
+const defaultDeleteDeps: FreeDeleteDeps = {
+  created: async (before) =>
+    (
+      await agentDevices()
+        .find(
+          {
+            'box.provider': 'instabox',
+            'box.accountId': { $exists: false },
+            createdAt: { $lt: before },
+          },
+          { projection: { userId: 1, deviceId: 1, box: 1 }, sort: { createdAt: 1 } },
+        )
+        .toArray()
+    ).flatMap(({ userId, deviceId, box }) =>
+      box ? [{ teamId: box.teamId, userId, deviceId }] : [],
+    ),
+  subscribed: subscribedTeams,
+  running: runningBoxes,
+  teamRunning: async (teamId) =>
+    (await Sandbox.list({ ...connection(QUICK_TIMEOUT_MS), metadata: { teamId } })).some(
+      ({ state }) => isRunning(state),
+    ),
+  ranVcpuHours: teamVcpuHours,
+  // A team with no document cannot resume a Box, and the lease needs one.
+  lease: async (teamId, fn) =>
+    (await teams().countDocuments({ _id: new ObjectId(teamId) }, { limit: 1 }))
+      ? withStartLease(teamId, fn)
+      : fn(),
+  kill: killBox,
+  delete: deleteBox,
+  record: (teamId, deviceId, at) =>
+    teams().updateOne(
+      { _id: new ObjectId(teamId) },
+      { $push: { freeBoxesDeleted: { $each: [{ deviceId, at }], $slice: -5 } } },
+    ),
+}
+
+/**
+ * Deletes a free team's Boxes when none of them ran in the last `freeDeleteAfterDays`: the
+ * usage samples hold every start and pause, so a Box that ran across the window's start counts
+ * as started. Older Boxes only, and none running now, so a Box still starting is never one.
+ */
+export async function deleteUnstartedFreeBoxes(
+  nowMs = Date.now(),
+  deps = defaultDeleteDeps,
+): Promise<void> {
+  const days = config.box.freeDeleteAfterDays
+
+  if (!days || !freeAllowance() || !config.box.instabox) return
+  if (!(await claimRun('agent:free-box-delete', DELETE_SWEEP_MS - 60_000))) return
+  const from = nowMs - days * DAY_MS
+  const byTeam = Map.groupBy(await deps.created(new Date(from)), (box) => box.teamId)
+  const [subscribed, running] = await Promise.all([
+    deps.subscribed([...byTeam.keys()]),
+    deps.running().then((boxes) => new Set(boxes.map((box) => box.deviceId))),
+  ])
+
+  let left = DELETES_PER_SWEEP
+  const unused = async (teamId: string) =>
+    !(await deps.subscribed([teamId])).has(teamId) &&
+    !(await deps.teamRunning(teamId)) &&
+    (await deps.ranVcpuHours(teamId, from, nowMs)) === 0
+
+  for (const [teamId, boxes] of byTeam) {
+    if (subscribed.has(teamId) || boxes.some((box) => running.has(box.deviceId))) continue
+    if ((await deps.ranVcpuHours(teamId, from, nowMs)) > 0) continue
+    if (left <= 0) return
+    try {
+      // The reads above are from the start of the run; a resume since then holds or has held
+      // this lease, so checked again under it, a Box being started is never deleted.
+      await deps.lease(teamId, async () => {
+        // The lease lasts a minute; Boxes past this wait for the next run.
+        const stopAt = Date.now() + LEASE_USE_MS
+
+        if (!(await unused(teamId))) return
+        for (const { userId, deviceId } of boxes) {
+          if (Date.now() > stopAt || left-- <= 0) return
+          try {
+            // Killed first: a machine left running would still count against the team, and with
+            // its row gone nothing would retry, so the team could never get a Box again.
+            await deps.kill(userId, deviceId)
+            await deps.delete(userId, deviceId)
+            logEvent('info', 'agent.box.free_deleted', {
+              team_id: teamId,
+              device_id: deviceId,
+              days,
+            })
+            await deps.record(teamId, deviceId, new Date(nowMs))
+          } catch (error) {
+            logError('agent.box.free_delete_failed', error, {
+              team_id: teamId,
+              device_id: deviceId,
+            })
+          }
+        }
+      })
+    } catch (error) {
+      logError('agent.box.free_delete_failed', error, { team_id: teamId })
+    }
+  }
+}
+
 export function startFreeBoxSweep(): () => void {
   let running = false
   const sweep = async () => {
@@ -116,6 +250,7 @@ export function startFreeBoxSweep(): () => void {
     running = true
     try {
       await sweepFreeBoxes()
+      await deleteUnstartedFreeBoxes()
     } catch (error) {
       logError('agent.box.free_sweep_failed', error)
     } finally {

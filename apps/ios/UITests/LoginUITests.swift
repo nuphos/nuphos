@@ -79,6 +79,81 @@ final class LoginUITests: XCTestCase {
         XCTAssertTrue(email.waitForExistence(timeout: 5))
     }
 
+    /// Nuphos Cloud (the fixture's preview server stands in) opens with the animated welcome and its
+    /// language every time someone signs in: on first launch, when adding an account, and after signing out.
+    func testCloudOpensTheWelcomeOnFirstLaunchAddingAnAccountAndSigningOut() {
+        let fixture = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/accounts-responses.json")
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-login", "-preview-no-push", "-onboardingAnyServer", "YES"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
+        app.launch()
+        let start = app.buttons["Sign in or create an account"]
+        let language = app.descendants(matching: .any)["onboarding.language"].firstMatch
+        let email = app.textFields["login.email"]
+
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "The first launch does not open the welcome")
+        XCTAssertTrue(language.exists, "The welcome does not offer the language")
+        XCTAssertFalse(email.exists)
+        capture("First launch welcome")
+        start.tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertFalse(language.exists, "The sign-in form repeats the welcome's language")
+        XCTAssertTrue(app.buttons["Back"].exists, "The sign-in form opened from the welcome has no Back")
+        capture("Sign-in form from the welcome")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "Back from the sign-in form does not return to the welcome")
+        start.tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        email.tap()
+        email.typeText("richard@piedpiper.example")
+        app.buttons["login.submit"].tap()
+        let code = app.textFields["login.code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.tap()
+        code.typeText("123456")
+
+        let account = app.buttons["Account"]
+        XCTAssertTrue(account.waitForExistence(timeout: 10))
+        account.tap()
+        app.buttons["Add account"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "Adding an account does not open the welcome")
+        XCTAssertTrue(language.exists, "Adding an account does not offer the language")
+        capture("Add account welcome")
+        start.tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Account options for alex@example.com"].exists, "The saved account is not listed")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        app.buttons["Back"].tap()
+        XCTAssertTrue(account.waitForExistence(timeout: 10), "Back from the welcome does not return to the account in use")
+
+        account.tap()
+        app.buttons["Account options for alex@example.com"].tap()
+        app.buttons["Sign out"].firstMatch.tap()
+        app.sheets.buttons["Sign out"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "Signing out does not open the welcome")
+        let sheetGone = expectation(for: NSPredicate(format: "exists == false"),
+                                    evaluatedWith: app.navigationBars["Account"])
+        wait(for: [sheetGone], timeout: 10)
+        XCTAssertTrue(start.isHittable, "The account sheet stays over the welcome after signing out")
+        XCTAssertTrue(language.exists, "Signing out does not offer the language")
+        XCTAssertFalse(app.buttons["Back"].exists, "Signed out, the welcome has nowhere to go back to")
+        capture("Sign-out welcome")
+    }
+
+    /// A self-hosted server (the fixture's, without the stand-in) has no onboarding: no welcome and no
+    /// language, straight to the sign-in form.
+    func testSelfHostedServerOpensTheSignInFormWithoutTheWelcome() {
+        let app = launch(fixtureName: "accounts-responses.json")
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Sign in or create an account"].exists, "A self-hosted server opens the welcome")
+        XCTAssertFalse(app.descendants(matching: .any)["onboarding.language"].firstMatch.exists,
+                       "A self-hosted server offers the onboarding language")
+        XCTAssertFalse(app.buttons["Back"].exists)
+    }
+
     func testVerificationBackPreservesEmail() {
         let app = launch()
         let email = app.textFields["login.email"]

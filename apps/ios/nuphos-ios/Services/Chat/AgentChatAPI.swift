@@ -166,6 +166,15 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PATCH …/avatar` — a Bot's face and the tint it sits on; `none` clears the tint.
+    static func setAvatar(token: String, teamId: String, sessionId: String, avatar: String, background: String) async throws {
+        struct Body: Encodable { let avatar: String; let background: String }
+        _ = try await send(
+            "PATCH", "agent/conversations/\(sessionId)/avatar",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Body(avatar: avatar, background: background)
+        )
+    }
+
     /// `PATCH …/instructions` — the owner rewrites a Bot's standing instructions; returns them as saved.
     static func setBotInstructions(token: String, teamId: String, sessionId: String, instructions: String) async throws -> String {
         struct Body: Codable { let instructions: String }
@@ -187,13 +196,21 @@ enum AgentChatAPI {
         return try JSONDecoder().decode(Created.self, from: data).sessionId
     }
 
-    /// A Bot's 1:1 chat: `POST /agent/channels`, unnamed so it is called by the
-    /// Bot, then `POST …/agents` to bring the Bot in.
+    /// A chat: `POST /agent/channels`. Unnamed, it is called by who is in it.
+    static func createChannel(token: String, teamId: String, group: Bool = false, title: String = "") async throws -> String {
+        var body: [String: JSONValue] = [:]
+        if group { body["group"] = .bool(true) }
+        if !title.isEmpty { body["title"] = .string(title) }
+        let data = try await send("POST", "agent/channels", query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body)
+        return try JSONDecoder().decode(Created.self, from: data).sessionId
+    }
+
+    /// A Bot's 1:1 chat: an unnamed chat, so it is called by the Bot, then
+    /// `POST …/agents` to bring the Bot in.
     static func createBotChannel(token: String, teamId: String, botId: String) async throws -> String {
-        let query = [URLQueryItem(name: "teamId", value: teamId)]
-        let data = try await send("POST", "agent/channels", query: query, token: token, body: [String: String]())
-        let channelId = try JSONDecoder().decode(Created.self, from: data).sessionId
-        _ = try await send("POST", "agent/conversations/\(channelId)/agents", query: query, token: token, body: ["sessionId": botId])
+        let channelId = try await createChannel(token: token, teamId: teamId)
+        _ = try await send("POST", "agent/conversations/\(channelId)/agents",
+                           query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: ["sessionId": botId])
         return channelId
     }
 
@@ -438,6 +455,19 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PUT` (add) or `DELETE` (take back) `…/messages/:id/reactions/:emoji`:
+    /// the viewer's own reaction. `appending(path:)` percent-encodes the emoji.
+    static func react(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Bool) async throws {
+        _ = try await send(
+            add ? "PUT" : "DELETE", reactionPath(sessionId: sessionId, messageId: messageId, emoji: emoji),
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Optional<Int>.none
+        )
+    }
+
+    static func reactionPath(sessionId: String, messageId: String, emoji: String) -> String {
+        "agent/conversations/\(sessionId)/messages/\(messageId)/reactions/\(emoji)"
+    }
+
     // MARK: Auto Mode
 
     /// `GET /agent/auto-mode/bypass?sessionId=` → whether this conversation
@@ -504,7 +534,7 @@ enum AgentChatAPI {
             case .streamConflict: String(localized: "That stream belongs to another task.")
             case .conversationBusy: String(localized: "This chat is busy with another reply.")
             case .runtimeNotReady: String(localized: "The runtime is not ready for a new message yet. Try again in a moment.")
-            case .runtimeLoginRequired: String(localized: "This runtime is signed out. Sign it in from Nuphos on the computer it runs on, or switch to another runtime.")
+            case .runtimeLoginRequired: String(localized: "This runtime is signed out. Sign it in from the Runtimes page, or switch to another runtime.")
             case .runtimeDisabled: String(localized: "This task's runtime is disabled. Switch to another runtime to continue.")
             case .runtimeNotFound: String(localized: "This runtime is no longer available in this team. Switch to another runtime to continue.")
             case .runtimeOffline: String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")

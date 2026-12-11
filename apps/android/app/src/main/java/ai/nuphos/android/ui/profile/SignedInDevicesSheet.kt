@@ -2,6 +2,7 @@ package ai.nuphos.android.ui.profile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -61,7 +62,7 @@ fun SignedInDevicesSheet(onDismiss: () -> Unit) {
         }
     }
     LaunchedEffect(token, generation) { refresh() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PushedPage(stringResource(R.string.profile_devices_title), onDismiss) {
         SignedInDevicesContent(
             load = load,
             busy = busy,
@@ -107,7 +108,6 @@ internal fun SignedInDevicesContent(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.profile_devices_title), style = MaterialTheme.typography.headlineSmall)
         Text(
             stringResource(R.string.profile_devices_intro),
             style = MaterialTheme.typography.bodyMedium,
@@ -188,7 +188,7 @@ private fun DeviceRow(session: SignInSession, now: Instant, enabled: Boolean, on
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (session.current == true) {
-                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
                         Text(
                             stringResource(R.string.profile_devices_this_device),
                             Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

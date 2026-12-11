@@ -1,15 +1,14 @@
 // A real `nuphos agent` host whose Claude Code runtime runs the fixture agent, so its turns go
 // through its tunnel: one whose path goes silent mid-turn and redials (#3366), one whose path is
 // reset as a turn starts (#3648), and one updated from its card mid-turn, which restarts at once.
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { agentEvents } from './agent-log.ts'
 import { backendLines, backendLog } from './backend-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { DESKTOP_DIR, startSecondComputer } from './second-computer.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { proxyTo } from './tcp-proxy.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
@@ -23,51 +22,6 @@ const UPDATED = 'E2E office mini'
 const CLONED = 'E2E cloned mini'
 const UPDATE_RELEASE = join(artifacts, 'update-release')
 const RELEASE = join(artifacts, 'tunnel-release')
-
-/** The app's local-runtime bundle with the fixture agent as Claude Code; E2E_WAIT_RELEASE waits for `release`. */
-export function fixtureBundle(stack: Stack, name = 'tunnel', release = RELEASE): string {
-  const real = join(DESKTOP_DIR, 'build', 'local-runtime', 'linux-x64')
-  const root = join(artifacts, `${name}-bundle`)
-  const neverFile = join(artifacts, `${name}-never`)
-  const adapter = join(root, 'adapters', 'claude-code')
-  const manifest = JSON.parse(readFileSync(join(real, 'manifest.json'), 'utf8')) as {
-    adapters: Record<string, { version: string }>
-  }
-
-  // Copies, not links: the bundle's scripts run only when started by their own path.
-  cpSync(real, root, {
-    recursive: true,
-    filter: (source) => !source.startsWith(join(real, 'adapters')) || source === real,
-  })
-  mkdirSync(adapter, { recursive: true })
-  cpSync(
-    join(real, 'adapters', 'claude-code', 'mcp-http-bridge.mjs'),
-    join(adapter, 'mcp-http-bridge.mjs'),
-  )
-  // OpenAB passes the adapter only the runtime's own environment, so the fixture's is set here.
-  writeFileSync(
-    join(adapter, 'agent.mjs'),
-    [
-      `process.env.E2E_ACP_LOG = ${JSON.stringify(stack.acpLog)}`,
-      `process.env.E2E_AGENT = ${JSON.stringify(name)}`,
-      `process.env.E2E_RELEASE = ${JSON.stringify(release)}`,
-      `process.env.E2E_HOLD_OPENING = ${JSON.stringify(neverFile)}`,
-      `await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, 'acp-fixture.mjs')).href)})`,
-      '',
-    ].join('\n'),
-  )
-  writeFileSync(
-    join(root, 'manifest.json'),
-    JSON.stringify({
-      ...manifest,
-      adapters: {
-        'claude-code': { entry: 'agent.mjs', version: manifest.adapters['claude-code']?.version },
-      },
-    }),
-  )
-
-  return root
-}
 
 /** Adds Claude Code to `label` as a person does (the installer is the fixture's), and starts a Task there. */
 export async function newTaskOn(page: Page, label: string) {

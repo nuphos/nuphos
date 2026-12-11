@@ -37,6 +37,8 @@ const FEATURED = [
   'opencode',
 ]
 const API_KEY = { type: 'api', label: 'API key' }
+// Method types that take a key: 1.x's `api` and 2.x's `key`. Every other type signs in to an account.
+const KEY_TYPES = new Set(['api', 'key'])
 // How long a 2.x attempt is polled when OpenCode does not say when it expires.
 const ATTEMPT_MS = 10 * 60_000
 const BEDROCK = 'amazon-bedrock'
@@ -79,16 +81,29 @@ export function pastedAddress(text, redirect) {
   }
 }
 
-export function providerOptions({ all, connected }) {
+/** How a provider signs in, from the types of its methods: an API key, an account, or either. */
+function signInKind(types) {
+  const key = types.some((type) => KEY_TYPES.has(type))
+  const account = types.some((type) => !KEY_TYPES.has(type))
+  return [key && 'API key', account && 'Account'].filter(Boolean).join(' or ')
+}
+
+/** Each provider by name, with how it signs in (the methods `methodsOf` gives it) and whether it is connected. */
+export function providerOptions({ all, connected }, methodsOf) {
   const rank = (id) => (FEATURED.includes(id) ? FEATURED.indexOf(id) : FEATURED.length)
   return [
     FREE_MODELS,
     ...[...all]
       .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
-      .map(({ id, name }) => ({
-        value: id,
-        label: name,
-        ...(connected.includes(id) ? { hint: 'Connected' } : {}),
+      .map((provider) => ({
+        value: provider.id,
+        label: provider.name,
+        hint: [
+          signInKind(methodsOf(provider).map(({ type }) => type)),
+          connected.includes(provider.id) && 'Connected',
+        ]
+          .filter(Boolean)
+          .join(' · '),
       })),
   ]
 }
@@ -192,7 +207,13 @@ export async function runOpenCodeLogin({
     api('GET', '/provider'),
     api('GET', '/provider/auth'),
   ])
-  const providerID = await choose('Choose a model provider', providerOptions(providers))
+  // Bedrock's methods (BEDROCK_METHODS) both take a key; a provider without methods takes an API key.
+  const methodsOf = (id) =>
+    id === BEDROCK ? [API_KEY] : methods[id]?.length ? methods[id] : [API_KEY]
+  const providerID = await choose(
+    'Choose a model provider',
+    providerOptions(providers, ({ id }) => methodsOf(id)),
+  )
   if (providerID === FREE_MODELS.value) return emit({ type: 'authenticated' })
   const name = providers.all.find((provider) => provider.id === providerID).name
   if (providerID === BEDROCK) {
@@ -216,7 +237,7 @@ export async function runOpenCodeLogin({
     }
     return emit({ type: 'authenticated' })
   }
-  const offered = methods[providerID]?.length ? methods[providerID] : [API_KEY]
+  const offered = methodsOf(providerID)
   const index =
     offered.length === 1
       ? 0
@@ -387,10 +408,14 @@ export async function runOpenCodeLoginV2({
     (integration.methods ?? []).some((method) => method.type !== 'env'),
   )
   const connected = all.filter(({ connections }) => connections?.length).map(({ id }) => id)
-  const integrationID = await choose('Choose a model provider', providerOptions({ all, connected }))
+  const signIns = (integration) => integration.methods.filter((method) => method.type !== 'env')
+  const integrationID = await choose(
+    'Choose a model provider',
+    providerOptions({ all, connected }, signIns),
+  )
   if (integrationID === FREE_MODELS.value) return emit({ type: 'authenticated' })
   const integration = all.find(({ id }) => id === integrationID)
-  const offered = integration.methods.filter((method) => method.type !== 'env')
+  const offered = signIns(integration)
   const choice =
     offered.length === 1
       ? '0'

@@ -13,7 +13,7 @@ import { sessionConfigPickSchema } from '@/lib/claude-code-preview/session-confi
 import { AppError } from '@/lib/errors'
 
 // POSIX or Windows absolute; the runtime checks the folder itself when it spawns.
-function isFolderWorkspace(value: unknown): value is { kind: 'folder'; path: string } {
+export function isFolderWorkspace(value: unknown): value is { kind: 'folder'; path: string } {
   const { kind, path } = (value ?? {}) as Record<string, unknown>
 
   return (

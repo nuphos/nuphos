@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">Entorno de este teléfono</string>
+    <string name="phone_runtime_notification_title">Nuphos se está ejecutando en este teléfono</string>
+    <string name="phone_runtime_notification_text">Los agentes pueden seguir trabajando mientras Nuphos está en segundo plano.</string>
+    <string name="phone_runtime_this_phone">Este teléfono</string>
+    <string name="phone_runtime_off">Desactivado</string>
+    <string name="phone_runtime_starting">Iniciando</string>
+    <string name="phone_runtime_connecting">Conectando</string>
+    <string name="phone_runtime_online">En línea</string>
+    <string name="phone_runtime_online_sign_in">En línea · inicia sesión en Codex abajo</string>
+    <string name="phone_runtime_paused">En pausa hasta que se abra Nuphos</string>
+    <string name="phone_runtime_unavailable">No disponible</string>
+    <string name="phone_runtime_unavailable_body">Esta versión de Nuphos no incluye el runtime del teléfono.</string>
+    <string name="phone_runtime_failed">No se pudo iniciar</string>
+    <string name="phone_runtime_failed_body">El entorno de ejecución del teléfono se detuvo justo después de iniciarse. Vuelve a intentarlo e infórmalo si sigue ocurriendo.</string>
+    <string name="phone_runtime_use">Usar este teléfono</string>
+    <string name="phone_runtime_use_body">Ejecuta agentes en este teléfono. Se une a tus computadoras hasta que lo detengas.</string>
+    <string name="phone_runtime_stop">Detener</string>
+</resources>

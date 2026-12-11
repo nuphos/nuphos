@@ -10,15 +10,25 @@ import {
   removePendingUserMessage,
 } from '@/lib/agent/pending-messages'
 import { listPendingUserMessages } from '@/lib/agent/pending-queue'
+import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { queuedRefusal, refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
+import { useChatPreviewTurn } from '@/lib/test/doubles/chat-preview-turn'
+import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { claimAgentRunOrEnqueue } from './claim-or-enqueue'
 import { answeringIds } from './decision-reply'
+import {
+  appendAgentRunDone,
+  appendAgentRunError,
+  appendAgentRunFrame,
+  finishAgentRun,
+} from './run-frames'
 import { agentRuns, createAgentRun, registerAgentRun } from './run-registry'
 import { queuedChatBody } from './session-queue-body'
 import { queueForOfflineComputer } from './session-queue-offline'
@@ -53,6 +63,9 @@ const installAgentDb = useAgentDb({
     stamped.push(runtimeId)
   },
 })
+const installAgentTranscript = useAgentTranscript({})
+const installPreviewTurn = useChatPreviewTurn({})
+const installPreviewRuntime = useClaudeCodePreviewRuntime({})
 
 useBoxWake({
   wakeOfflineBox: async (runtimeId) => {
@@ -364,6 +377,72 @@ test('everyone in the conversation sees the queue; only the sender takes a messa
   expect((await request(`/conversations/${SESSION}/queue/mine`, 'DELETE')).status).toBe(404)
 })
 
+test('a sender moves their own waiting messages within the places they hold', async () => {
+  const sent = (id: string, actorUserId: string, source = 'app') =>
+    enqueuePendingUserMessage(OWNER, SESSION, {
+      ...buildPendingUserMessage({ renderedText: id, source, actorUserId }),
+      id,
+    })
+  const order = (ids: string[]) =>
+    app.request(`/agent/conversations/${SESSION}/queue/order`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    })
+  const ids = async () => (await listPendingUserMessages(OWNER, SESSION)).map((m) => m.id)
+
+  await sent('a1', OWNER)
+  await sent('b', TEAMMATE)
+  await sent('a2', OWNER, 'mcp')
+  await sent('a3', OWNER)
+
+  // The teammate's message keeps its place between them.
+  expect((await order(['a3', 'a1'])).status).toBe(200)
+  expect(await ids()).toEqual(['a3', 'b', 'a2', 'a1'])
+  expect((await order(['a1', 'a2', 'a3'])).status).toBe(200)
+  expect(await ids()).toEqual(['a1', 'b', 'a2', 'a3'])
+
+  // Only the sender moves a message, and only one that still waits.
+  expect((await order(['b', 'a1'])).status).toBe(403)
+  caller = TEAMMATE
+  expect((await order(['a3', 'a1'])).status).toBe(403)
+  caller = OWNER
+  expect((await order(['gone', 'a1'])).status).toBe(404)
+  expect((await order(['a1', 'a1'])).status).toBe(400)
+  expect((await order([])).status).toBe(400)
+  expect(await ids()).toEqual(['a1', 'b', 'a2', 'a3'])
+
+  // A turn that takes one first wins; the order stays as it was.
+  await removePendingUserMessage(OWNER, SESSION, 'a1')
+  expect((await order(['a3', 'a1'])).status).toBe(404)
+  expect(await ids()).toEqual(['b', 'a2', 'a3'])
+})
+
+test('a queued send whose turn runs cannot be moved', async () => {
+  await enqueuePendingUserMessage(OWNER, SESSION, {
+    ...buildPendingUserMessage({ renderedText: 'running', source: 'app', actorUserId: OWNER }),
+    id: 'running',
+    chat: { streamId: 'stream-busy' } as PendingUserMessage['chat'],
+  })
+  await enqueuePendingUserMessage(OWNER, SESSION, {
+    ...buildPendingUserMessage({ renderedText: 'next', source: 'app', actorUserId: OWNER }),
+    id: 'next',
+  })
+  const done = busy()
+  const response = await app.request(`/agent/conversations/${SESSION}/queue/order`, {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: ['next', 'running'] }),
+  })
+
+  done()
+  expect(response.status).toBe(409)
+  expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => m.id)).toEqual([
+    'running',
+    'next',
+  ])
+})
+
 test('the queue says it is held by the usage limit, with the reset only when known', async () => {
   const head = buildPendingUserMessage({ renderedText: 'later', source: 'app', actorUserId: OWNER })
   const held = async (usageHold?: PendingUserMessage['usageHold']) => {
@@ -501,10 +580,129 @@ test('a message id that could match another message is refused', async () => {
 
 test('a refused start of a queued message tells the client it waits, not that it was refused', () => {
   const refused = refusal('Responding…')
+  const queued = queuedRefusal(refused, true) as Error
 
-  expect(queuedRefusal(refused, true)).toMatchObject({ code: 'message_queued' })
+  expect(queued).toMatchObject({ code: 'message_queued', cause: refused })
   // Nothing was queued: the refusal stands, so the client knows to send again.
   expect(queuedRefusal(refused, false)).toBe(refused)
+})
+
+async function settled(predicate: () => boolean) {
+  for (let attempt = 0; attempt < 50 && !predicate(); attempt++) await Bun.sleep(2)
+  expect(predicate()).toBe(true)
+}
+
+test('a requeued turn avoids attempt 1’s finished stream and keeps queue routes in sync', async () => {
+  const firstInput = message('retry-msg')
+  const secondInput = message('waiting-behind')
+  const burnedStreamId = 'stream-burned'
+  const firstItem = {
+    ...buildPendingUserMessage({ renderedText: 'first', source: 'app' }),
+    id: firstInput.id,
+    actorUserId: OWNER,
+    chat: { streamId: burnedStreamId, message: firstInput, locale: 'en', localTools: true },
+  }
+  const secondItem = {
+    ...buildPendingUserMessage({ renderedText: 'second', source: 'app' }),
+    id: secondInput.id,
+    actorUserId: OWNER,
+    chat: { streamId: 'stream-second', message: secondInput, locale: 'en', localTools: true },
+  }
+
+  // Attempt 1 runs on pod 1 under `stream-burned`, gets refused, and leaves a
+  // finished `message_queued` + `atlas-stream-done` run in pod 1's `agentRuns`.
+  const attempt1 = createAgentRun(OWNER, SESSION, burnedStreamId)
+  let retryStreamId: string | undefined
+  let finishAttempt2: (() => void) | undefined
+
+  registerAgentRun(attempt1)
+  try {
+    appendAgentRunError(attempt1, queuedRefusal(refusal('Loading the session…'), true))
+    appendAgentRunDone(attempt1)
+    finishAgentRun(attempt1)
+    expect(
+      agentRuns.get(`${OWNER}:${burnedStreamId}`)?.frames.some((f) => f.includes('message_queued')),
+    ).toBe(true)
+
+    await enqueuePendingUserMessage(OWNER, SESSION, firstItem)
+    await enqueuePendingUserMessage(OWNER, SESSION, secondItem)
+    await requeueTurnQueue(OWNER, SESSION, [], firstItem, undefined, true)
+
+    // Queue listing reflects the requeued item's stream id; looking it up on pod 1
+    // must NOT hit attempt 1's stale finished `message_queued` run.
+    const listedRes = await request(`/conversations/${SESSION}/queue`)
+
+    expect(listedRes.status).toBe(200)
+    const listed = (await listedRes.json()) as { messages: { id: string; streamId?: string }[] }
+
+    retryStreamId = listed.messages[0]?.streamId
+    expect(retryStreamId).toBeDefined()
+    expect(agentRuns.get(`${OWNER}:${retryStreamId}`)).toBeUndefined()
+
+    const [requeuedHead] = await listPendingUserMessages(OWNER, SESSION)
+    const attempt2Hold = new Promise<void>((resolve) => {
+      finishAttempt2 = resolve
+    })
+    let attempt2Started = false
+    let released = 0
+
+    installAgentDb({
+      agentMessages: () => ({ findOne: () => Promise.resolve(null) }),
+      getConversationWithMessages: async () => ({ conversation, messages: [] }),
+    })
+    installAgentTranscript({
+      persistAcceptedConversationTurn: async () => ({ isNew: false }),
+    })
+    installPreviewRuntime({
+      resolveConversationChatRuntime: async () => ({
+        runtime: 'claude-code',
+        endpoint: { url: 'wss://openab.local/acp', authKey: 'k' },
+      }),
+    })
+    installPreviewTurn({
+      runClaudeCodePreviewChatTurn: async (args) => {
+        appendAgentRunFrame(args.run, 'data: {"type":"text-delta","delta":"attempt-2"}\n\n')
+        attempt2Started = true
+        await attempt2Hold
+      },
+    })
+
+    await launchQueuedChatTurn(
+      conversation,
+      requeuedHead as PendingUserMessage & { chat: NonNullable<PendingUserMessage['chat']> },
+      () => {
+        released++
+      },
+    )
+    await settled(() => attempt2Started)
+
+    // Attempt 2 runs on the queue item's stream id with its own live frames, and
+    // the reorder guard (`PUT /queue/order`) still recognizes it as started.
+    const running = agentRuns.get(`${OWNER}:${retryStreamId}`)
+
+    expect(running?.frames.some((frame) => frame.includes('attempt-2'))).toBe(true)
+    expect(running?.frames.some((frame) => frame.includes('message_queued'))).toBe(false)
+
+    const reorderRes = await app.request(`/agent/conversations/${SESSION}/queue/order`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [secondItem.id, firstItem.id] }),
+    })
+
+    expect(reorderRes.status).toBe(409)
+    expect(await reorderRes.json()).toMatchObject({ error: { code: 'started' } })
+
+    finishAttempt2?.()
+    await settled(() => released === 1)
+  } finally {
+    finishAttempt2?.()
+    agentRuns.delete(attempt1.key)
+    if (retryStreamId) agentRuns.delete(`${OWNER}:${retryStreamId}`)
+    installAgentDb()
+    installAgentTranscript()
+    installPreviewRuntime()
+    installPreviewTurn()
+  }
 })
 
 test('a persisted input from an explicitly refused attempt still reaches the retry handoff', async () => {

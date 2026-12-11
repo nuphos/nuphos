@@ -9,8 +9,6 @@ import { migrationChannels } from './channels-team-migration'
 
 import type {
   AgentProvider,
-  PairExternalRuntimeInput,
-  RegisterExternalRuntimeInput,
   RuntimeQuotaHistoryRange,
   UpdateRuntimeInput,
 } from '../../src/types/runtime'
@@ -43,19 +41,6 @@ export const teamChannels = {
   'atlas:listRuntimeQuotas': (_e: unknown, teamId: string) => atlas.listRuntimeQuotas(teamId),
   'atlas:getRuntimeQuotaHistory': (_e: unknown, teamId: string, range: RuntimeQuotaHistoryRange) =>
     atlas.getRuntimeQuotaHistory(teamId, range),
-  'atlas:probeExternalRuntimeProvider': (
-    _e: unknown,
-    teamId: string,
-    url: string,
-    password: string,
-  ) => atlas.probeExternalRuntimeProvider(teamId, url, password),
-  'atlas:registerExternalRuntime': (
-    _e: unknown,
-    teamId: string,
-    input: RegisterExternalRuntimeInput,
-  ) => atlas.registerExternalRuntime(teamId, input),
-  'atlas:pairExternalRuntime': (_e: unknown, teamId: string, input: PairExternalRuntimeInput) =>
-    atlas.pairExternalRuntime(teamId, input),
   'atlas:updateRuntimeInstance': (
     _e: unknown,
     teamId: string,
@@ -250,4 +235,8 @@ export const teamChannels = {
   'atlas:deleteLarkUserMapping': (_e: unknown, teamId: string, openId: string) =>
     atlas.deleteLarkUserMapping(teamId, openId),
   'atlas:createLarkPairCode': (_e: unknown, teamId: string) => atlas.createLarkPairCode(teamId),
+  'atlas:getWhatsAppStatus': (_e: unknown, teamId: string) => atlas.getWhatsAppStatus(teamId),
+  'atlas:connectWhatsApp': (_e: unknown, teamId: string, apiKey: string) =>
+    atlas.connectWhatsApp(teamId, apiKey),
+  'atlas:disconnectWhatsApp': (_e: unknown, teamId: string) => atlas.disconnectWhatsApp(teamId),
 } as const

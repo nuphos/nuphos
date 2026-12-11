@@ -95,6 +95,18 @@ test('every Personal Credential a question may name draws its personal Connect c
   assert.equal(personalConnectStatus('google-drive', selection(), gmail), 'idle')
 })
 
+// #6511: a refused account is neither connected nor usable, even when All selected it.
+test('a personal row whose every account was refused asks to reconnect', () => {
+  const refused = [{ provider: 'gmail', status: 'reconnect_required' }]
+  const mixed = [...refused, { provider: 'gmail', status: 'connected' }]
+  const all = selection({ personalCredentialIds: ['gmail'] })
+
+  assert.equal(personalConnectStatus('gmail', all, refused), 'reconnect')
+  assert.equal(personalConnectStatus('gmail', selection(), refused), 'reconnect')
+  assert.equal(personalConnectStatus('gmail', all, mixed), 'connected')
+  assert.equal(personalConnectStatus('gmail', selection(), mixed), 'available')
+})
+
 test('an integration naming providers or credentials is answered only by selecting them', () => {
   for (const named of [
     { providers: ['linear'] },

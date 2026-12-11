@@ -44,7 +44,8 @@ class ModelSettingsStore(
     }
     fun cancelPending() { pending = emptyMap(); if (write == null) error = null }
     suspend fun refresh() {
-        if (!valid || !isCurrent() || loading || saving) return
+        // A newer refresh replaces one in flight; its ticket rejects the older result.
+        if (!valid || !isCurrent() || saving) return
         val ticket = ++revision
         loading = true
         try {

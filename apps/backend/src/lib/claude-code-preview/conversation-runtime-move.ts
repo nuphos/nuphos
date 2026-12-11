@@ -60,11 +60,13 @@ export async function moveConversationRuntime(
   if (!endpoint)
     throw new AppError(409, 'runtime_starting', 'The destination agent is not ready yet.')
   const token = randomUUID()
+  // A group chat runs on no agent (its Bots run on their own), so it never moves onto one.
   const locked = await agentConversations().updateOne(
     {
       sessionId: conversation.sessionId,
       teamId,
       userId: ownerId,
+      kind: { $ne: 'channel' },
       runtimeId: conversation.runtimeId ?? { $exists: false },
       $or: [
         { runtimeOperation: { $exists: false } },

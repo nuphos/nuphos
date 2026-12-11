@@ -8,6 +8,7 @@ import {
   getReadableConversation,
   upsertConversationShell,
 } from '@/lib/agent/db'
+import { mayAddChannelAgent } from '@/lib/agent/db/bot-guests'
 import { listChannelAgents } from '@/lib/agent/db/channel-agents'
 import {
   addChannelAgent,
@@ -22,9 +23,11 @@ import { greetFromTask } from '@/lib/agent/bot-onboarding'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { postChannelMessage } from '@/lib/agent/channel-chat'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
+import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 
 import { buildConversationOwnerMap } from './conversation-view'
@@ -106,10 +109,18 @@ channelRoutes.post('/channels', async (c) => {
     firstMessage: '',
     kind: 'channel',
   })
-  if (body.group === true)
+  // A named chat is a group, even with just its owner and one Bot in it.
+  if (body.group === true || title)
     await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
 
   return c.json({ sessionId }, 201)
+})
+
+// Teammates and the Bots a chat can bring in: their public ones and all of the viewer's (#5683).
+channelRoutes.get('/team-directory', async (c) => {
+  const teamId = await requireTeam(c)
+
+  return c.json({ members: await teamDirectory(teamId, c.get('userId'), c.req.query('q') ?? '') })
 })
 
 // The Inbox's channel entries: posts that @mention the viewer, until they reply there.
@@ -151,25 +162,27 @@ channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
   )
 })
 
-// Adding an agent is its owner's word that everyone here may talk to it, so
-// only its owner can, from inside the channel. Approvals stay with the owner.
+// Adding an agent is its owner's word that everyone here may talk to it, so only its
+// owner can, or anyone when its owner made it public. Approvals stay with the owner.
 channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
   const teamId = await requireTeam(c, body)
   const channelId = c.req.param('sessionId')
 
-  channelOrNotFound(await assertConversationSendable(channelId, userId, teamId))
+  const found = channelOrNotFound(await assertConversationSendable(channelId, userId, teamId))
   const agentSessionId = body.sessionId
 
   if (typeof agentSessionId !== 'string' || !agentSessionId)
     throw new AppError(400, 'invalid_request', 'sessionId must name the agent’s conversation')
-  if (!(await ownsChannelAgent(agentSessionId, userId, teamId)))
-    throw new AppError(403, 'forbidden', 'Only its owner can add this agent')
+  if (!(await mayAddChannelAgent(agentSessionId, userId, teamId)))
+    throw new AppError(403, 'forbidden', 'Only its owner can add this private Bot')
 
-  const channel = await addChannelAgent(channelId, agentSessionId)
+  const joins = !found.agentSessionIds?.includes(agentSessionId)
+  const channel = await addChannelAgent(channelId, agentSessionId, userId)
 
   await greetFromTask(userId, teamId, agentSessionId, channel)
+  if (channel && joins) await steerMembershipNotice(agentSessionId, teamId, channel, true)
 
   return c.json(await agentsResponse(channel))
 })
@@ -191,7 +204,10 @@ channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (
       'Only the channel owner or the agent’s owner can remove it',
     )
 
+  const leaves = channel.agentSessionIds?.includes(agentSessionId)
+
   await removeChannelAgent(channelId, agentSessionId)
+  if (leaves) await steerMembershipNotice(agentSessionId, teamId, channel, false)
 
   // Nothing back: the agent's owner may not be allowed to see who else is here.
   return c.body(null, 204)

@@ -44,8 +44,9 @@ export const mcpDefaultsScenarios: Scenario[] = [
         }),
       })
 
-      must(sent.ok, `the app Task to start, got ${String(sent.status)}`)
-      await sent.text()
+      const sentBody = await sent.text()
+
+      must(sent.ok, `the app Task to start, got ${String(sent.status)} ${sentBody}`)
       await until('the app Task to answer', async () => {
         const checked = await tool<{ answer?: string }>('nuphos_check', { session_id: app })
 

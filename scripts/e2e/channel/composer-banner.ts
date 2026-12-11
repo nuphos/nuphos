@@ -13,7 +13,7 @@ const layout = (page: Page) =>
   page.evaluate(() => {
     const front = (el: Element) => !el.closest('[inert]') && (el as HTMLElement).offsetParent
     const scroller = [
-      ...document.querySelectorAll<HTMLElement>('[data-takeover-area] .overflow-y-auto.selectable'),
+      ...document.querySelectorAll<HTMLElement>('.header-edge .overflow-y-auto.selectable'),
     ].find(front)!
 
     scroller.scrollTop = scroller.scrollHeight
@@ -73,7 +73,7 @@ const scenario: Scenario = {
       if (shown.banner === null) throw new Error('No disk banner above the composer')
       if (shown.newest > shown.banner + 1)
         throw new Error(`The banner covers the newest post: ${JSON.stringify(shown)}`)
-      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     } finally {
       forget()
     }

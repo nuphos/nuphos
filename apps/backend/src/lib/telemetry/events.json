@@ -272,7 +272,6 @@
   "onprem.access.unreachable",
   "openab.metrics.sample_failed",
   "openab.runtime.session_stalled",
-  "openab.runtime_pairing.compensation_failed",
   "personal_credential.callback_failed",
   "personal_credential.refresh_failed",
   "personal_credential.revoke_failed",

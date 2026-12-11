@@ -1,6 +1,7 @@
 // A reply preview and a runtime warning must occupy separate space in a real Desktop chat.
 import { join } from 'node:path'
 
+import { fixtureRuntimeId } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { laptopOnline, LAPTOP } from './laptop-fixture.ts'
 import { artifacts } from './processes.ts'
@@ -16,6 +17,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
     title: 'Reply Preview Bot',
     avatar: '07-ada',
     agentRuntime: 'claude-code',
+    runtimeId: await fixtureRuntimeId(stack),
   })
 
   must(created.status === 201, `fixture Bot creation returned ${created.status}`)
@@ -40,7 +42,13 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
 
   await botRow.waitFor({ timeout: 30_000 })
   await botRow.click()
-  await page.getByText('A fictional note to reply to', { exact: true }).waitFor()
+  // The Bot's row previews the same note, so look for it in the chat's posts only.
+  const row = page
+    .locator('.group\\/post:visible')
+    .filter({ hasText: 'A fictional note to reply to' })
+    .last()
+
+  await row.waitFor()
   const online = await laptopOnline(stack, { diskPercent: 91 })
   const originalSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const cdp = await page.context().newCDPSession(page)
@@ -48,10 +56,6 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
   let deletionStatus: number
   let deletionOk: boolean
   const warning = page.getByRole('status').filter({ hasText: 'disk is almost full (91%)' })
-  const row = page
-    .locator('.group\\/post:visible')
-    .filter({ hasText: 'A fictional note to reply to' })
-    .last()
   const cancel = page.getByRole('button', { name: 'Cancel reply' })
   const editor = page.locator('[contenteditable="true"]').last()
   const showReply = async () => {
@@ -113,10 +117,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
     if (switched) {
       await (await settingButton(page, /^Runtime:/)).click()
       await page.getByRole('menu').getByText('E2E fixture agent').first().click()
-      await pickInSubmenu(
-        page,
-        page.getByRole('menuitem', { name: /^E2E fixture agent.*Claude Code/ }).last(),
-      )
+      await pickInSubmenu(page, page.getByRole('menuitem', { name: /^Claude Code/ }).last())
     }
     online()
     const deleted = await fetch(`${stack.apiUrl}/agent/devices/e2e-laptop`, {

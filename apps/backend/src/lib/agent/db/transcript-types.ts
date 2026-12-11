@@ -31,4 +31,5 @@ export type ConversationTranscriptSync = {
   /** A new conversation's parent: the Bot a Task opened over MCP starts under. */
   parentSessionId?: string
   webhookId?: string
+  workspace?: NonNullable<AgentConversation['workspace']>
 }

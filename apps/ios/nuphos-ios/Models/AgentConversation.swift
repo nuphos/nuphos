@@ -55,10 +55,12 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let startedAt: String?
     }
 
-    /// A chat's newest post, as its row previews it. `from` names the sender.
+    /// A chat's newest post, as its row previews it. `from` names the sender;
+    /// `mine` says the viewer sent it.
     struct LastMessage: Codable, Equatable, Hashable, Sendable {
         let text: String
         let from: String?
+        var mine: Bool? = nil
     }
 
     /// A `request_user_decision` still waiting on the owner. List rows carry
@@ -173,7 +175,7 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// Open questions, oldest first; absent when there are none.
     var inputRequests: [InputRequest]?
     var botOnboarding: String?
-    /// A Bot's standing instructions, in full; its owner rewrites them in Bot details (#4084).
+    /// A Bot's standing instructions, in full; its owner rewrites them in Edit Bot.
     var instructions: String?
 
     var id: String { sessionId }
@@ -420,6 +422,8 @@ struct AgentConversationDetail: Decodable, Sendable {
     }
     /// The runtime's guess at what the user will send next.
     let promptSuggestion: String?
+    /// The Bot whose questions the backend asks in this chat, for its owner, named chat or not.
+    let questionsBotId: String?
     /// `channel` for a chat; nil for an agent.
     let avatar: String?
     let kind: String?
@@ -451,7 +455,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, faces, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion
+        case avatar, faces, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
     }
 
     init(from decoder: Decoder) throws {
@@ -483,6 +487,7 @@ struct AgentConversationDetail: Decodable, Sendable {
         timelineEvents = (try? c.decodeIfPresent([TimelineEvent].self, forKey: .timelineEvents)) ?? []
         waitingAnswers = (try? c.decodeIfPresent([WaitingAnswer].self, forKey: .waitingAnswers)) ?? []
         promptSuggestion = try? c.decodeIfPresent(String.self, forKey: .promptSuggestion)
+        questionsBotId = try? c.decodeIfPresent(String.self, forKey: .questionsBotId)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         messageCount = try? c.decodeIfPresent(Int.self, forKey: .messageCount)

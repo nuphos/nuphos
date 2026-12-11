@@ -5,6 +5,7 @@ import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.MarkdownText
+import ai.nuphos.android.ui.theme.IosText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,38 +38,46 @@ import java.time.Instant
 @Composable
 internal fun ChatQuestionHead(question: BotQuestion, showsFrom: Boolean, onOpen: () -> Unit, onLink: ((String) -> Unit)?) {
     Column {
-        if (showsFrom) Source(question, onOpen)
+        if (showsFrom) QuestionSourceRow(question, onOpen)
         Text(question.request.question, Modifier.semantics { heading() }.testTag("bot-question-heading"),
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp), fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface)
-        question.ownBody?.let { Spacer(Modifier.height(4.dp)); Body(question.id, it, onLink) }
+        question.ownBody?.let { Spacer(Modifier.height(4.dp)); QuestionBody(question.id, it, onLink) }
     }
 }
 
-/** The Bot or Task that asked: its face, its name (which opens it), ↗ and "· 15 days", fainter than the name. */
+/**
+ * The Bot or Task that asked, as iOS's `QuestionSource` (prominent): its 16dp face, its name (which opens
+ * it) and ↗ in the heading colour, then "· 15 days" muted, all at 13sp.
+ */
 @Composable
-private fun Source(question: BotQuestion, onOpen: () -> Unit) {
+internal fun QuestionSourceRow(question: BotQuestion, onOpen: () -> Unit, prominent: Boolean = true) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.padding(bottom = 6.dp).clickable(onClick = onOpen).testTag("bot-question-from"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        AgentAvatar(question.sessionId, question.runtime, 14.dp, showBadge = false)
-        Text(question.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = muted,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.Outlined.ArrowOutward, null, Modifier.size(12.dp), tint = muted)
+    val heading = MaterialTheme.colorScheme.onSurface
+    Row(Modifier.padding(bottom = if (prominent) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f, fill = false).clickable(onClick = onOpen).testTag("bot-question-from"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AgentAvatar(question.sessionId, question.runtime, 16.dp, showBadge = false)
+            // On a phone's Inbox detail the name is muted like the time, since the bar's arrow opens it too (iOS `prominent`).
+            Text(question.title, style = IosText.footnote, fontWeight = if (prominent) FontWeight.Medium else FontWeight.Normal,
+                color = if (prominent) heading else muted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (prominent) Icon(Icons.Outlined.ArrowOutward, null, Modifier.size(11.dp), tint = heading)
+        }
         question.request.askedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let {
-            Text("· " + HistoryTime.format(it), Modifier.testTag("bot-question-age"), style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.outline, maxLines = 1)
+            Text("· " + HistoryTime.format(it), Modifier.testTag("bot-question-age"), style = IosText.footnote,
+                color = muted, maxLines = 1)
         }
     }
 }
 
 /** Up to four lines, the last fading out, then a full-width Show more; a tap on the cut body opens it too. */
 @Composable
-private fun Body(id: String, text: String, onLink: ((String) -> Unit)?) {
+internal fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?) {
     val long = isLongBody(text)
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
     val cut = long && !expanded
-    val card = MaterialTheme.colorScheme.surfaceContainerHigh
+    val card = questionCardColor()
     // In the secondary text color, as on iOS, so the question stands out above it.
     Box { MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = MaterialTheme.colorScheme.onSurfaceVariant)) {
         MarkdownText(text, (if (cut) Modifier.heightIn(max = 84.dp).clipToBounds().clickable { expanded = true } else Modifier)
@@ -83,4 +92,10 @@ private fun Body(id: String, text: String, onLink: ((String) -> Unit)?) {
         Spacer(Modifier.width(6.dp))
         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
     }
+}
+
+/** The Inbox page's body: all of it, 15 in the body colour with 18 above, as iOS sets it; no "Show more". */
+@Composable
+internal fun QuestionBodyFull(text: String, modifier: Modifier = Modifier) {
+    Box(modifier) { MarkdownText(text, Modifier.testTag("bot-question-body"), bodyStyle = IosText.subheadline.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) }
 }

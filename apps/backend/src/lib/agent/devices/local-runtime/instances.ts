@@ -7,7 +7,7 @@ import { runtimePresenceStore } from './presence'
 import { agentInstanceSchema } from './protocol'
 import { DeviceRuntimeSocket } from './socket'
 
-import type { AgentInstance, LocalAgentProvider, RemovableAgent } from './protocol'
+import type { AgentInstance, RemovableAgent } from './protocol'
 import type { DeviceRuntimeSocketDeps } from './socket'
 
 /** The Claude Code tokens a computer found among the items shared with it; never a value. */
@@ -54,6 +54,7 @@ const responseSchema = z.discriminatedUnion('ok', [
     instance: agentInstanceSchema.optional(),
     display: z.number().int().min(0).optional(),
     enabled: z.boolean().optional(),
+    stopDocker: z.boolean().optional(),
     vault: vaultTokensSchema.optional(),
     shared: vaultSharedSchema.optional(),
     path: z.string().max(4096).optional(),
@@ -69,7 +70,7 @@ const invalid = () =>
   new AppError(502, 'agent_instance_invalid_response', 'The computer returned an invalid answer.')
 
 /** One request over the device's own tunnel; the host answers once and closes. */
-function requestInstances(
+export function requestInstances(
   target: Target,
   body: {
     method:
@@ -81,6 +82,7 @@ function requestInstances(
       | 'desktop'
       | 'update'
       | 'autoInstall'
+      | 'memoryProtection'
       | 'vaultTokens'
       | 'useVaultToken'
       | 'vaultList'
@@ -166,11 +168,6 @@ export async function commitLocalAgentInstance(
   await requestInstances(target, { method: 'commit', ...agent }, options)
 }
 
-/** Has the computer install its own agent's missing CLI, which runs on after this answers. */
-export async function installLocalDefaultAgent(target: Target, provider: LocalAgentProvider) {
-  await requestInstances(target, { method: 'install', provider }, {})
-}
-
 /** Stops an agent and deletes what it stored. Removing a gone agent succeeds. */
 export async function removeLocalAgentInstance(
   target: Target,
@@ -249,19 +246,20 @@ export async function listLocalVaultTokens(
 }
 
 /**
- * Has an added Claude Code sign in with a Vault item, or with none again (`null`). The
- * computer keeps which item, never its value, and answers once the agent signs in with it.
+ * Has a Claude Code sign in with a Vault item, or with none again (`null`): an added one by
+ * `instanceId`, else the computer's own. The computer keeps which item, never its value, and
+ * answers once the agent signs in with it.
  */
 export async function useLocalVaultToken(
   target: Target,
-  instanceId: string,
+  instanceId: string | undefined,
   token: { owner: string; item: string } | null,
   options: Options = {},
 ): Promise<void> {
   // Restarting the agent waits for it to stop, as removal does.
   await requestInstances(
     target,
-    { method: 'useVaultToken', instanceId, vault: token },
+    { method: 'useVaultToken', ...(instanceId && { instanceId }), vault: token },
     { timeoutMs: 45_000, ...options },
   )
 }

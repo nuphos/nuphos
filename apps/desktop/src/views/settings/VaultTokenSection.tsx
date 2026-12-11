@@ -25,7 +25,7 @@ export function VaultTokenSection({
   /** Opens a sign-in with the account or an API key instead; false for who cannot edit it. */
   edit: false | ((open: true) => void)
 }) {
-  const { deviceId = '', deviceLabel = '', instanceId = '' } = instance.local ?? {}
+  const { deviceId = '', deviceLabel = '', instanceId } = instance.local ?? {}
 
   const me = useCurrentUser()?.id
   const vault = useRuntimeVaultToken(teamId, instance, edit !== false)

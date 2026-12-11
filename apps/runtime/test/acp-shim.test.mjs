@@ -24,6 +24,7 @@ rl.on('line', (line) => {
     GROK_HOME: process.env.GROK_HOME, NUPHOS_AGENT_HOME: process.env.NUPHOS_AGENT_HOME,
     XDG_DATA_HOME: process.env.XDG_DATA_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
     OPENCODE_DISABLE_AUTOUPDATE: process.env.OPENCODE_DISABLE_AUTOUPDATE,
+    OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
     AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE }, cwd: process.cwd() }
@@ -157,6 +158,30 @@ test('a teammate reloading the session restarts the agent in their own home, and
   })
 })
 
+test('OpenCode restarts when the session hides other skills, and only then', async () => {
+  await withShim('opencode', async ({ call }) => {
+    const load = (hidden) => {
+      const params = session('Be Nuphos.')
+      const env = { ...params._meta[SESSION_META].env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
+        sessionId: 's1',
+        _meta: { [SESSION_META]: { ...params._meta[SESSION_META], env } },
+      })
+    }
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load('aws')).result.seen
+    const again = (await load('aws')).result.seen
+    const other = (await load('jira')).result.seen
+    const denied = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission?.skill
+
+    assert.deepEqual(denied(first), { aws: 'deny' })
+    assert.deepEqual(denied(other), { jira: 'deny' })
+    assert.equal(again.pid, first.pid)
+    assert.notEqual(other.pid, first.pid)
+  })
+})
+
 test('opencode shares only its own data directory with the runtime home', async () => {
   await withShim('opencode', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -207,6 +232,52 @@ test('cursor runs `cursor-agent acp` with its file login shared from the runtime
     assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
     assert.equal(prompt[1].text, 'hi')
   })
+})
+
+test("custom runs the owner's program with its arguments, and the instructions lead the first prompt", async () => {
+  const runtimeEnv = {
+    NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent',
+    NUPHOS_AGENT_ARGS: JSON.stringify(['--acp', '--profile', 'work space']),
+  }
+
+  await withShim(
+    'custom',
+    async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, [
+        '/opt/my-agent/bin/agent',
+        '--acp',
+        '--profile',
+        'work space',
+      ])
+      assert.equal(seen.params._meta?.rules, undefined)
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+      assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+      assert.equal(prompt[1].text, 'hi')
+    },
+    undefined,
+    undefined,
+    { runtimeEnv },
+  )
+})
+
+test('custom ignores arguments that are not a JSON array of strings', async () => {
+  await withShim(
+    'custom',
+    async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+
+      assert.deepEqual(children[1].command, ['/opt/my-agent/bin/agent'])
+    },
+    undefined,
+    undefined,
+    { runtimeEnv: { NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent', NUPHOS_AGENT_ARGS: '{' } },
+  )
 })
 
 test('codebuddy runs `codebuddy --acp` with its login file shared from the runtime home', async () => {
@@ -549,12 +620,12 @@ test('a turn grok starts on its own ends with the marker the backend reads', asy
       await new Promise((resolve) => setTimeout(resolve, 200))
 
       const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
-      // The prompt's turn, then the wakeup's: each opens active and closes idle,
-      // and the wakeup's message sits inside its own.
+      // The prompt's turn, then the wakeup's: each opens active and closes idle
+      // before its prompt settles, and the wakeup's message sits inside its own.
       const order = outputs
         .map((m) => (m.id === answerId ? 'answer' : (states(m) ?? m.params?.update?.content?.text)))
         .filter((step) => ['answer', 'active', 'idle', 'hi'].includes(step))
-      assert.deepEqual(order, ['active', 'answer', 'idle', 'active', 'hi', 'idle'])
+      assert.deepEqual(order, ['active', 'idle', 'answer', 'active', 'hi', 'idle'])
     },
     GROK_TURNS,
   )
@@ -594,6 +665,470 @@ test('antigravity takes one prompt at a time per session', async () => {
       )
     },
     SLOW_AGENT,
+  )
+})
+
+test('antigravity signals idle before answering a prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const answerId = 3
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === answerId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      // Idle precedes the prompt response so OpenAB clears request_pending with
+      // provider state already idle instead of leaving a post-response active window.
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    SLOW_AGENT,
+  )
+})
+
+test('antigravity ignores out-of-prompt turn openers instead of wedging active', async () => {
+  const STRAY_UPDATE_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } })
+    setTimeout(() => {
+      send({
+        jsonrpc: '2.0',
+        method: 'session/update',
+        params: {
+          sessionId: 's1',
+          update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'late' } },
+        },
+      })
+    }, 20)
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const transitions = outputs.map(states).filter(Boolean)
+      // A late update after the turn must not re-enter an uncloseable active state
+      // on providers that do not emit turn_completed.
+      assert.deepEqual(transitions, ['active', 'idle'])
+      assert.ok(outputs.some((m) => m.params?.update?.content?.text === 'late'))
+    },
+    STRAY_UPDATE_AGENT,
+  )
+})
+
+// Antigravity native ACP steering: an overlapping session/prompt supersedes the
+// in-flight prompt immediately and takes over finishing the turn.
+const STEERABLE_AGY_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let active = null
+let timer = null
+const seen = []
+const finish = () => {
+  if (!active) return
+  const current = active
+  active = null
+  timer = null
+  send({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: seen.join(' -> ') },
+      },
+    },
+  })
+  send({
+    jsonrpc: '2.0',
+    id: current.id,
+    result: {
+      stopReason: 'end_turn',
+      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    },
+  })
+}
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    const text = m.params.prompt.map((b) => b.text).join('')
+    if (text === 'REJECT_STEER')
+      return send({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'steer rejected' } })
+    seen.push(text)
+    if (active) {
+      const prev = active
+      clearTimeout(timer)
+      send({
+        jsonrpc: '2.0',
+        id: prev.id,
+        result: {
+          stopReason: 'end_turn',
+          usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 },
+        },
+      })
+    }
+    active = { id: m.id, text }
+    timer = setTimeout(finish, 80)
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+
+test('antigravity advertises steering support and injects _session/steering via overlapping prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      const init = await call('initialize', { protocolVersion: 1 })
+      assert.equal(init.result?._meta?.steering?.supported, true)
+
+      await call('session/new', session(''))
+      const promptId = 3
+      let promptSettled = false
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'first' }],
+      }).then((reply) => {
+        promptSettled = true
+        return reply
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'redirect' }],
+        _meta: { steering: { idleBehavior: 'promptRequired' } },
+      })
+      assert.deepEqual(steer.result, { outcome: 'injected' })
+      // The superseded prompt response must NOT settle OpenAB's original prompt yet.
+      assert.equal(promptSettled, false)
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 110,
+        outputTokens: 25,
+        totalTokens: 135,
+      })
+
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['first -> redirect'])
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === promptId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity supports back-to-back steers in the same turn', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer1 = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'steer-1' }],
+      })
+      assert.deepEqual(steer1.result, { outcome: 'injected' })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer2 = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'steer-2' }],
+      })
+      assert.deepEqual(steer2.result, { outcome: 'injected' })
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 210,
+        outputTokens: 45,
+        totalTokens: 255,
+      })
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial -> steer-1 -> steer-2'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity returns promptRequired when steering an idle session and validates params', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+
+      const idle = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'too late' }],
+      })
+      assert.deepEqual(idle.result, { outcome: 'promptRequired', reason: 'noRunningTurn' })
+
+      const invalid = await call('_session/steering', { sessionId: 's1', prompt: [] })
+      assert.equal(invalid.error?.code, -32602)
+
+      // Neither call should have started a turn on the agent.
+      const states = outputs
+        .map((m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state)
+        .filter(Boolean)
+      assert.deepEqual(states, [])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity restores the running turn when the agent rejects a steer prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'keep-going' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const rejected = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+      })
+      assert.equal(rejected.error?.code, -32000)
+      assert.equal(rejected.error?.message, 'steer rejected')
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['keep-going'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity serializes concurrent rejected steers without failing the running turn', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const [steer1, steer2] = await Promise.all([
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+      ])
+      assert.equal(steer1.error?.code, -32000)
+      assert.equal(steer2.error?.code, -32000)
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial'])
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === promptId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity handles mixed concurrent steers when one is accepted and one is rejected', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const [steer1, steer2] = await Promise.all([
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'steer-1' }],
+        }),
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+      ])
+      assert.deepEqual(steer1.result, { outcome: 'injected' })
+      assert.equal(steer2.error?.code, -32000)
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 110,
+        outputTokens: 25,
+        totalTokens: 135,
+      })
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial -> steer-1'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity fails the client prompt id if the agent dies after steering', async () => {
+  const KILLABLE_STEER_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let active = null
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    if (active) {
+      send({ jsonrpc: '2.0', id: active.id, result: { stopReason: 'end_turn' } })
+      setTimeout(() => process.kill(process.pid, 'SIGKILL'), 20)
+    }
+    active = { id: m.id }
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'redirect' }],
+      })
+      assert.deepEqual(steer.result, { outcome: 'injected' })
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.match(
+        reply.error?.message ?? '',
+        /Antigravity stopped unexpectedly \(process terminated by signal SIGKILL\)/,
+      )
+    },
+    KILLABLE_STEER_AGENT,
+  )
+})
+
+test('antigravity handles session/cancel after steering without leaking superseded replies', async () => {
+  const LATE_HANDOFF_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const prompts = []
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/cancel') {
+    if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} })
+    const latest = prompts.pop()
+    const earlier = prompts.pop()
+    if (latest) send({ jsonrpc: '2.0', id: latest.id, result: { stopReason: 'cancelled' } })
+    if (earlier)
+      setTimeout(
+        () => send({ jsonrpc: '2.0', id: earlier.id, result: { stopReason: 'cancelled' } }),
+        20,
+      )
+    return
+  }
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    prompts.push(m)
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer = call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'redirect' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      await call('session/cancel', { sessionId: 's1' })
+
+      const [steerReply, promptReply] = await Promise.all([steer, prompt])
+      assert.deepEqual(steerReply.result, { outcome: 'injected' })
+      assert.equal(promptReply.id, promptId)
+      assert.equal(promptReply.result?.stopReason, 'cancelled')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.equal(
+        outputs.filter((m) => m.id === promptId).length,
+        1,
+        'late superseded response must not emit a duplicate answer for the client prompt id',
+      )
+    },
+    LATE_HANDOFF_AGENT,
   )
 })
 
@@ -1148,4 +1683,26 @@ rl.on('line', line => {
     },
     serverAgent,
   )
+})
+
+test('minimax runs `mcode acp` with its .minimax directory shared from the runtime home', async () => {
+  await withShim('minimax', async ({ call, children, home }) => {
+    await call('initialize', { protocolVersion: 1 })
+    const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+    assert.deepEqual(children[1].command, ['mcode', 'acp'])
+    assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+    assert.equal(
+      await realpath(join(seen.env.HOME, '.minimax')),
+      await realpath(join(home, '.minimax')),
+    )
+    // No system prompt over ACP: the instructions lead the first prompt.
+    assert.equal(seen.params._meta?.rules, undefined)
+    const prompt = (
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+    ).result.seen.params.prompt
+
+    assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+    assert.equal(prompt[1].text, 'hi')
+  })
 })

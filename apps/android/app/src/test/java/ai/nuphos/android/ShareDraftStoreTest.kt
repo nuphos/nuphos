@@ -190,38 +190,17 @@ class ShareDraftStoreTest {
         assertEquals(5, disk.assets.listFiles()!!.size)
     }
 
-    @Test fun expiryClearsLegacyTextBeforeRetiringTheJournalRecord() {
-        var legacy = "old preference text"
-        fun disk() = ShareDraftStore(root, discardLegacyText = { keys ->
-            assertTrue(keys.contains(key())); legacy = ""; true
-        }) { clock }
+    @Test fun expiryRetiresTheJournalRecordAndDropsInMemoryText() {
+        fun disk() = ShareDraftStore(root) { clock }
         val shares = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
         val id = shares.begin("A")!!; val files = shares.prepare(listOf(file()))
         shares.loaded(id, "shared", files); shares.choose(id, key()); shares.consumed(id, key(), "merged", files)
         clock += ShareDraftStore.RETENTION_MS + 1
-        val restored = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
+        val store = disk()
+        val restored = IncomingShares(store) { clock }.also { it.bindAccount("A") }
         assertNull(restored.text(key()))
-        assertEquals("", legacy)
+        assertTrue(key() in store.takeErasedLegacy())
         assertTrue(restored.attachments(key()).isEmpty())
-    }
-    @Test fun failedLegacyCleanupKeepsAnEmptyTombstoneAndRetriesOnNextStart() {
-        var canClear = false
-        var legacy = "older text"
-        fun disk() = ShareDraftStore(root, discardLegacyText = {
-            if (canClear) { legacy = ""; true } else false
-        }) { clock }
-        val shares = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
-        val id = shares.begin("A")!!; val files = shares.prepare(listOf(file()))
-        shares.loaded(id, "shared", files); shares.choose(id, key()); shares.consumed(id, key(), "merged", files)
-        clock += ShareDraftStore.RETENTION_MS + 1
-        val blocked = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
-        assertEquals("", blocked.text(key()))
-        assertTrue(blocked.attachments(key()).isEmpty())
-        assertEquals("older text", legacy)
-        canClear = true
-        val cleared = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
-        assertNull(cleared.text(key()))
-        assertEquals("", legacy)
     }
     @Test fun cancellationDuringACopyRemovesItsPartiallyWrittenPayload() {
         var checks = 0
@@ -234,12 +213,8 @@ class ShareDraftStoreTest {
         assertTrue(store().assets.listFiles().orEmpty().isEmpty())
     }
 
-    @Test fun tombstoneSurvivesAnUnrelatedCancellationThatCannotPublishMetadata() {
-        var canClear = false
-        val legacy = mutableMapOf(key() to "already submitted", key(team = "ordinary") to "ordinary draft")
-        fun disk() = ShareDraftStore(root, discardLegacyText = { keys ->
-            if (canClear) { keys.forEach { legacy.remove(it) }; true } else false
-        }) { clock }
+    @Test fun submittedShareStaysEmptyAfterAnUnrelatedCancellationThatCannotPublishMetadata() {
+        fun disk() = ShareDraftStore(root) { clock }
         val shares = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
         val id = shares.begin("A")!!
         shares.loaded(id, "shared", emptyList()); shares.choose(id, key()); shares.consumed(id, key(), "merged")
@@ -250,19 +225,14 @@ class ShareDraftStoreTest {
         assertFalse(File(root, "state.json").exists())
         File(root, "state.next").deleteRecursively()
         val restored = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
-        assertEquals("", restored.text(key()) ?: legacy[key()])
-        assertEquals("ordinary draft", restored.text(key(team = "ordinary")) ?: legacy[key(team = "ordinary")])
-        assertEquals("already submitted", legacy[key()])
-        canClear = true
-        val cleared = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
-        assertNull(cleared.text(key()) ?: legacy[key()])
-        assertEquals("ordinary draft", legacy[key(team = "ordinary")])
+        assertTrue(restored.text(key()).isNullOrEmpty())
+        assertTrue(restored.attachments(key()).isEmpty())
+        assertNull(restored.state.value)
     }
-    @Test fun deliveredDraftCorruptionCannotFallBackToLegacyTextOrEraseOrdinaryDrafts() {
+    @Test fun deliveredDraftCorruptionNeverRestoresTheSharedText() {
         for (corruption in listOf("missing payload", "changed payload", "invalid metadata", "missing metadata")) {
             root.deleteRecursively(); root.mkdirs()
-            val legacy = mapOf(key() to "stale shared text", key(team = "ordinary") to "ordinary")
-            fun disk() = ShareDraftStore(root, discardLegacyText = { false }) { clock }
+            fun disk() = ShareDraftStore(root) { clock }
             val shares = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
             val id = shares.begin("A")!!; val files = shares.prepare(listOf(file()))
             shares.loaded(id, "shared", files); shares.choose(id, key()); shares.consumed(id, key(), "merged", files)
@@ -273,15 +243,13 @@ class ShareDraftStoreTest {
                 "missing metadata" -> File(root, "state.json").delete()
             }
             val restored = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
-            assertEquals(corruption, "", restored.text(key()) ?: legacy[key()])
+            assertTrue(corruption, restored.text(key()).isNullOrEmpty())
             assertTrue(restored.attachments(key()).isEmpty())
-            assertEquals("ordinary", restored.text(key(team = "ordinary")) ?: legacy[key(team = "ordinary")])
-            restored.writeText(key(), "new manual edit")
-            assertEquals("new manual edit", IncomingShares(disk()) { clock }.also { it.bindAccount("A") }.text(key()))
+            assertNull(restored.text(key(team = "ordinary")))
         }
     }
     @Test fun failedFirstDeliveryDoesNotSuppressAnUnrelatedPreexistingComposerDraft() {
-        val disk = ShareDraftStore(root, discardLegacyText = { false }) { clock }
+        val disk = ShareDraftStore(root) { clock }
         val shares = IncomingShares(disk) { clock }.also { it.bindAccount("A") }
         val id = shares.begin("A")!!; shares.loaded(id, "pending", emptyList()); shares.choose(id, key())
         File(root, "state.next").mkdir(); File(root, "state.next/block").writeText("publication fails after guard")
@@ -290,38 +258,37 @@ class ShareDraftStoreTest {
         File(root, "state.next").deleteRecursively()
         // An unrelated successful commit must not accidentally make that prepared guard authoritative.
         shares.cancel()
-        val restored = IncomingShares(ShareDraftStore(root, discardLegacyText = { false }) { clock }) { clock }.also { it.bindAccount("A") }
+        val restored = IncomingShares(ShareDraftStore(root) { clock }) { clock }.also { it.bindAccount("A") }
         assertNull(restored.state.value)
         assertEquals("ordinary", restored.text(key()) ?: "ordinary")
         assertTrue(File(root, "authorities").listFiles().orEmpty().isEmpty())
     }
-    @Test fun malformedAuthorityFailsClosedWithoutDeletingAnyLegacyPreference() {
+    @Test fun malformedAuthorityFailsClosedWithoutDroppingAnyText() {
         File(root, "authorities").mkdirs()
         File(root, "authorities/unknown.json").writeText("{bad}")
-        var eraseCalls = 0
-        val disk = ShareDraftStore(root, discardLegacyText = { eraseCalls++; true }) { clock }
+        val disk = ShareDraftStore(root) { clock }
         val restored = IncomingShares(disk) { clock }.also { it.bindAccount("A") }
         assertEquals("", restored.text(key()) ?: "must stay hidden")
-        assertEquals(0, eraseCalls)
+        assertTrue(disk.takeErasedLegacy().isEmpty())
         assertTrue(File(root, "authorities/unknown.json").exists())
     }
 
     @Test fun preparedAuthorityOnRestartPreservesTheOrdinaryDraftAndPendingShare() {
-        var erased = false
-        fun disk() = ShareDraftStore(root, discardLegacyText = { erased = true; true }) { clock }
+        fun disk() = ShareDraftStore(root) { clock }
         val shares = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
         val id = shares.begin("A")!!; shares.loaded(id, "pending", emptyList()); shares.choose(id, key())
         File(root, "state.next").mkdir(); File(root, "state.next/block").writeText("publication fails")
         assertThrows(Exception::class.java) { shares.consumed(id, key(), "ordinary plus pending") }
         File(root, "state.next").deleteRecursively()
-        val restored = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
+        val store = disk()
+        val restored = IncomingShares(store) { clock }.also { it.bindAccount("A") }
         assertEquals("pending", restored.state.value!!.text)
         assertNull(restored.text(key()))
-        assertFalse("An uncommitted import must never erase ordinary preferences", erased)
+        assertFalse("An uncommitted import must never drop the ordinary draft", key() in store.takeErasedLegacy())
     }
 
     @Test fun publicationAfterJournalDeletionEstablishesABaselineBeforePreparingAnAuthority() {
-        fun disk() = ShareDraftStore(root, discardLegacyText = { false }) { clock }
+        fun disk() = ShareDraftStore(root) { clock }
         val shares = IncomingShares(disk()) { clock }.also { it.bindAccount("A") }
         var id = shares.begin("A")!!; shares.loaded(id, "first", emptyList())
         File(root, "state.next").mkdir(); File(root, "state.next/block").writeText("delete fallback")
@@ -337,7 +304,7 @@ class ShareDraftStoreTest {
     }
 
     @Test fun failedPreparedMarkerRetirementCannotUnlinkTheProofOfAnUncommittedImport() {
-        val shares = IncomingShares(ShareDraftStore(root, discardLegacyText = { false }) { clock }) { clock }.also { it.bindAccount("A") }
+        val shares = IncomingShares(ShareDraftStore(root) { clock }) { clock }.also { it.bindAccount("A") }
         val id = shares.begin("A")!!; shares.loaded(id, "pending", emptyList()); shares.choose(id, key())
         val baseline = File(root, "state.json").readText()
         File(root, "state.next").mkdir(); File(root, "state.next/block").writeText("unavailable replacement")

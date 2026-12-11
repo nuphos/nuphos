@@ -4,7 +4,7 @@
 
 **The open source Grok Bot alternative for teams.**
 
-<a href="https://nuphos.ai/download"><img alt="Download for macOS" src="assets/download-macos.svg" height="44"></a> <a href="https://apps.apple.com/app/nuphos/id6812533633"><img alt="Download on the App Store" src="assets/download-app-store.svg" height="44"></a> <a href="https://play.google.com/store/apps/details?id=ai.nuphos.android"><img alt="Get it on Google Play" src="assets/get-it-on-google-play.png" height="44"></a> <a href="https://x.com/NuphosAI"><img alt="Follow on X" src="assets/follow-x.svg" height="44"></a> <a href="https://nuphos.ai/dc"><img alt="Join Discord" src="assets/join-discord.svg" height="44"></a>
+<a href="https://nuphos.ai/download"><img alt="Download for macOS" src="assets/download-macos.svg" height="44"></a> <a href="https://apps.apple.com/app/nuphos/id6812533633"><img alt="Download on the App Store" src="assets/download-app-store.svg" height="44"></a> <a href="https://play.google.com/store/apps/details?id=ai.nuphos.android"><img alt="Get it on Google Play" src="assets/get-it-on-google-play.png" height="44"></a> <a href="https://x.com/nuphos"><img alt="Follow on X" src="assets/follow-x.svg" height="44"></a> <a href="https://nuphos.ai/dc"><img alt="Join Discord" src="assets/join-discord.svg" height="44"></a>
 
 Nuphos is an open source (Apache-2.0) alternative to xAI's Grok Bot. It gives
 you always-on Bots that run on the Claude Code or Codex subscription you
@@ -104,7 +104,7 @@ What to know before you plan around it:
 - **One team per deployment.** Teams are the scope for everything — sessions,
   skills, memory, integrations — but the hosted product is where multiple teams
   in one instance live.
-- **The runtime signs in to Claude itself**, once, from its own console. You
+- **The runtime signs in to Claude itself**, once, from the computer view in Settings. You
   supply your own account; there is no key to configure in Nuphos.
 - **Point the clients at your backend from the sign-in screen.** Desktop and
   iOS both have a "Self-hosted? Set API endpoint" link there, Android has
@@ -189,7 +189,7 @@ as the default dev loop.
 ### End-to-end test
 
 ```bash
-bun run e2e
+bun run e2e scripts/e2e/chains/1.ts
 ```
 
 It starts a MongoDB, the backend, OpenAB and the Desktop app, all on free ports
@@ -205,7 +205,8 @@ set `OPENAB` to an existing one), and either `mongod` on the PATH or Docker.
 Logs and a screenshot after each scenario are written to the directory the run
 prints first; set `E2E_ARTIFACTS` to choose it.
 
-The scenarios are in `scripts/e2e/run.ts`. When a flow breaks after merge, the
+The scenarios run in chains, one file each under `scripts/e2e/chains/`, and a
+run takes one chain; CI runs each on a runner of its own. When a flow breaks after merge, the
 pull request that repairs it adds the scenario that would have caught it.
 
 ### Parallel instances
@@ -267,7 +268,7 @@ releases, so:
 - Give every job a `timeout-minutes` and every pull-request workflow a
   `concurrency` group with `cancel-in-progress: true`. A hung simulator or a
   superseded run otherwise holds a runner for hours.
-- Never run a fork's pull request on a self-hosted runner (`instabox-*`). The
+- Never run a fork's pull request on a self-hosted runner. The
   repository is public, so that runner would execute anyone's code.
 
 A workflow added only to capture screenshots or a recording for a pull request

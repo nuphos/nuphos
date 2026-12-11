@@ -126,6 +126,20 @@ async function signIn(answers, { ready = true, home } = {}) {
   return { frames, calls, result }
 }
 
+test('each provider in the list says whether it takes an API key or an account', async () => {
+  const { frames, result } = await signIn([])
+  await result.catch(() => {})
+  const hints = Object.fromEntries(frames[0].options.map(({ value, hint }) => [value, hint]))
+  assert.equal(hints.deepseek, 'API key')
+  assert.equal(hints['nuphos-custom'], 'API key')
+  // Windows has no account sign-in to list.
+  if (process.platform !== 'win32') {
+    assert.equal(hints['anthropic-account'], 'Account')
+    assert.equal(hints['github-copilot'], 'Account')
+  }
+  assert.ok(frames[0].options.every(({ hint }) => hint === 'API key' || hint === 'Account'))
+})
+
 test("Pi signs in with an API key and starts on Pi's default model for the provider", async () => {
   const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
   try {
@@ -392,12 +406,17 @@ function accountPi(home) {
 }
 
 /** Runs the sign-in a computer runs, answering each frame with `answer(frame)`. */
-async function signInOnComputer(home, pi, answer) {
+async function signInOnComputer(home, pi, answer, extraEnv = {}, stopAfterMs) {
   const child = spawn(
     process.execPath,
     [fileURLToPath(new URL('../image/pi-login.mjs', import.meta.url))],
     {
-      env: { PATH: process.env.PATH, NUPHOS_AGENT_EXECUTABLE: pi, NUPHOS_AGENT_HOME: home },
+      env: {
+        PATH: process.env.PATH,
+        NUPHOS_AGENT_EXECUTABLE: pi,
+        NUPHOS_AGENT_HOME: home,
+        ...extraEnv,
+      },
       stdio: ['pipe', 'pipe', 'inherit'],
     },
   )
@@ -414,7 +433,10 @@ async function signInOnComputer(home, pi, answer) {
       if (reply !== undefined) child.stdin.write(`${reply}\n`)
     }
   })
+  // A sign-in that never ends by itself is stopped, as the backend stops one it gave up on.
+  const stop = stopAfterMs && setTimeout(() => child.kill('SIGTERM'), stopAfterMs)
   const code = await new Promise((resolve) => child.once('exit', resolve))
+  clearTimeout(stop)
   return { code, frames }
 }
 
@@ -476,6 +498,80 @@ test('an account sign-in that does not finish leaves the login as it was', async
     assert.equal(code, 1)
     assert.deepEqual(frames.at(-1), { type: 'error', reason: 'failed' })
     assert.deepEqual(readJson(join(dir, 'auth.json')), LOGIN)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a sign-in nobody finishes ends with the reason `timeout`, not `failed`', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
+  try {
+    // Nothing answers the provider choice, so only the timer can end the sign-in.
+    const { code, frames } = await signInOnComputer(
+      home,
+      accountPi(home),
+      () => undefined,
+      {
+        NUPHOS_PI_LOGIN_TIMEOUT_MS: '300',
+      },
+      3000,
+    )
+    assert.equal(code, 1)
+    assert.deepEqual(frames.at(-1), { type: 'error', reason: 'timeout' })
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('Pi sign-in forwards proxy and custom CA env vars without leaking gateway secrets', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
+  const captured = join(home, 'env.txt')
+  try {
+    const pi = join(home, 'pi')
+    writeFileSync(
+      pi,
+      [
+        '#!/bin/sh',
+        'auth="$PI_CODING_AGENT_DIR/auth.json"',
+        'case "$1 $2 $3" in',
+        '  "auth login github-copilot")',
+        '    [ -t 0 ] || exit 1',
+        `    printf 'oauth:%s|%s|%s|%s|%s|%s\\n' "$HTTPS_PROXY" "$http_proxy" "$NO_PROXY" "$NODE_EXTRA_CA_CERTS" "$SSL_CERT_FILE" "$OPENAB_ACP_AUTH_KEY" >> '${captured}'`,
+        '    printf "GitHub Enterprise URL/domain (blank for github.com) (company.ghe.com): "',
+        '    read -r domain',
+        '    echo "Open https://github.com/login/device and enter code: ABCD-1234"',
+        `    echo '{"github-copilot":{"type":"oauth"}}' > "$auth" ;;`,
+        '  "auth check --provider")',
+        `    printf 'check:%s|%s|%s|%s|%s|%s\\n' "$HTTPS_PROXY" "$http_proxy" "$NO_PROXY" "$NODE_EXTRA_CA_CERTS" "$SSL_CERT_FILE" "$OPENAB_ACP_AUTH_KEY" >> '${captured}'`,
+        `    echo '{"status":"ready"}' ;;`,
+        `  "--list-models  ") printf 'provider model\\ngithub-copilot gpt-6.1-sol\\n' ;;`,
+        '  *) exit 1 ;;',
+        'esac',
+        '',
+      ].join('\n'),
+    )
+    chmodSync(pi, 0o755)
+    const { code, frames } = await signInOnComputer(
+      home,
+      pi,
+      (frame) => (frame.type === 'choose' ? 'github-copilot' : undefined),
+      {
+        HTTPS_PROXY: 'http://127.0.0.1:7890',
+        http_proxy: 'http://127.0.0.1:7891',
+        NO_PROXY: 'localhost,127.0.0.1',
+        NODE_EXTRA_CA_CERTS: '/etc/ssl/corp.pem',
+        SSL_CERT_FILE: '/etc/ssl/ca.pem',
+        OPENAB_ACP_AUTH_KEY: 'secret-gateway-key',
+      },
+    )
+    assert.equal(code, 0)
+    assert.deepEqual(frames.at(-1), { type: 'authenticated' })
+    const expected =
+      'http://127.0.0.1:7890|http://127.0.0.1:7891|localhost,127.0.0.1|/etc/ssl/corp.pem|/etc/ssl/ca.pem|'
+    assert.deepEqual(readFileSync(captured, 'utf8').trim().split('\n'), [
+      `oauth:${expected}`,
+      `check:${expected}`,
+    ])
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

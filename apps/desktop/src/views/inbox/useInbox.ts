@@ -4,6 +4,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { parseAtlasError } from '../../api/errors.ts'
 import { api } from '../../api.ts'
 import { cardReplyId } from '../../components/agent/panel/replyTarget.ts'
+import { useAgentSessions } from '../../components/sidebar/agentSessions.ts'
+import { useAgentAvatarPicks, isBotRow } from '../../lib/agentAvatarChoices.ts'
+import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates.ts'
 import { refreshInputRequests } from '../../lib/inputRequestRefresh.ts'
 
 import { answeredIn, inboxCount } from './inboxItems.ts'
@@ -231,13 +234,21 @@ export function useInboxListing(teamId: string, reloadKey?: unknown, includeOnbo
 export function useInboxCount(teamId: string): number {
   const { data: listing, dataUpdatedAt } = useInboxListing(teamId, undefined, true)
   const onDevice = useAnsweredOnDevice()
+  const chats = useAgentSessions(teamId).data
+  const picks = useAgentAvatarPicks()
+  const states = useAgentRuntimeStates()
 
   // On every read, not only a changed one: an answer's hold can expire under the same listing.
   useEffect(() => {
     if (listing) settleAnswers(listing)
   }, [listing, dataUpdatedAt])
 
-  return listing ? inboxCount(listing, onDevice) : 0
+  return listing
+    ? inboxCount(listing, onDevice, undefined, {
+        conversations: (chats ?? []).filter((row) => isBotRow(row, picks.get(row.sessionId))),
+        states,
+      })
+    : 0
 }
 
 /** The questions answered on this device that a listing may still show open. */

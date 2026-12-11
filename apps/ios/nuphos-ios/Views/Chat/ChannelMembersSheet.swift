@@ -7,6 +7,8 @@ struct ChannelMembersSheet: View {
     let channel: ChannelSession
     /// After leaving: the chat is no longer the viewer's to show.
     let onLeft: () -> Void
+    /// A Bot, tapped: its details open once this has closed.
+    let onOpenBot: (String) -> Void
 
     @Environment(AgentStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -91,15 +93,19 @@ struct ChannelMembersSheet: View {
 
     // MARK: - Members
 
+    /// A Bot opens its details, as its post does.
     private func botRow(_ agent: ChannelAgent) -> some View {
+        Button { onOpenBot(agent.sessionId); dismiss() } label: { botLabel(agent) }
+            .accessibilityIdentifier("channel.bot.\(agent.sessionId)")
+    }
+
+    private func botLabel(_ agent: ChannelAgent) -> some View {
         HStack(spacing: 10) {
             AgentAvatar(agentId: agent.sessionId, runtime: agent.provider, size: 28)
             Text(agent.title).foregroundStyle(Theme.heading).lineLimit(1)
             Spacer()
             if pending == agent.sessionId { ProgressView() } else if let presence = agent.presence { PresenceTag(presence: presence) }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("channel.bot.\(agent.sessionId)")
     }
 
     private var peopleSection: some View {

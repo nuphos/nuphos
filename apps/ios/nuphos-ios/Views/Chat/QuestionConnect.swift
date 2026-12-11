@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// An integration question's "Choose credentials", the same in the Inbox and a Bot's chat: the
-/// member's own credentials are added as named, with no picker; otherwise the asking conversation's
-/// picker opens on its own selection, offering only the providers the question asks for. Closing
-/// it saves the selection; the server answers the question it covers, and the card says why if not.
+/// member's own credentials are added as named, with no picker, after signing in to any not
+/// connected yet; otherwise the asking conversation's picker opens on its own selection, offering
+/// only the providers the question asks for. Closing it saves the selection; the server answers
+/// the question it covers, and the card says why if not.
 struct QuestionConnect: View {
     @Environment(AgentStore.self) private var store
+    @Environment(ConnectorsStore.self) private var connectors: ConnectorsStore?
     let questions: OpenQuestions
     let question: BotQuestion
     let height: CGFloat
@@ -25,16 +27,32 @@ struct QuestionConnect: View {
 
     /// "Use your own GitHub" for a question naming the member's own credential; otherwise the picker.
     private var label: String {
-        guard let own = question.personalCredentials else { return String(localized: "Choose credentials") }
-        let names = own.map { $0 == "github" ? "GitHub" : $0 == "linear" ? "Linear" : $0 }
-        return String(localized: "Use your own \(names.joined(separator: " and "))")
+        guard let names = question.personalCredentialNames else { return String(localized: "Choose credentials") }
+        return String(localized: "Use your own \(names)")
     }
 
     private func connect() async {
         if let own = question.personalCredentials {
-            await store.loadCredentialOptions()
-            let connected = store.credentialCatalog.map { catalog in
+            let signedIn = { store.credentialCatalog.map { catalog in
                 Set(catalog.allItems.filter { $0.provider.selectionKey == "personalCredentialIds" }.map(\.id))
+            } }
+            await store.loadCredentialOptions()
+            var connected = signedIn()
+            // One not connected yet is signed in to here, as onboarding does, then selected.
+            if let missing = connected.map({ c in own.filter { !c.contains($0) } }), !missing.isEmpty, let connectors {
+                questions.fail(question, nil)
+                for provider in missing {
+                    connectors.connectError = nil
+                    guard await connectors.connectPersonal(provider: provider, teamId: questions.teamId) else {
+                        // Cancelled says nothing; the card stays to try again.
+                        questions.fail(question, connectors.connectError)
+                        connectors.connectError = nil
+                        return
+                    }
+                }
+                // Reloaded so the next question finds it; counted even if the list lags the sign-in.
+                await store.loadCredentialOptions(force: true)
+                connected = (signedIn() ?? connected)?.union(missing)
             }
             await questions.useOwn(own, for: question, connected: connected)
             return

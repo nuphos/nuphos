@@ -51,6 +51,12 @@ answers a caller whose parent OpenAI signed. Desktop relays each call over the
 device tunnel; approval prompts appear as the conversation's approval card, and
 an app allowed once stays allowed for that conversation.
 
+A keyboard shortcut on Windows is a `press_key` with `modifiers`, not a
+`hotkey`: `hotkey` wants the shortcut's UIA `AcceleratorKey` and otherwise posts
+`WM_KEYDOWN`/`WM_KEYUP`, which a modern XAML app — Notepad and the other inbox
+apps — publishes none of and ignores, while `press_key` goes through
+`SendInput`, which they read.
+
 The workspace's own browser tabs need no Computer Use: the `local_browser`
 tool lists them, opens and navigates pages, runs JavaScript in a page and takes
 screenshots, through each tab's `webContents` (`local-runtime/browser-tabs.ts`).
@@ -60,9 +66,10 @@ device with local exec allowed — and opens no debugging port.
 ### Box desktops
 
 On a Linux Box every conversation gets a `nuphos-desktop` MCP server
-(`local-runtime/desktop-session.mjs`). It claims a display from the pool on its
-first tool call, not when the session starts. Agents open apps from the XFCE
-panel's launchers; their desktop guidance is in the backend runtime prompt, so a
+(`local-runtime/desktop-session.mjs`). They all share the Box's one desktop,
+which the first tool call brings up if it is not running yet, not when a session
+starts. Agents open apps from the XFCE panel's launchers; their desktop guidance
+is in the backend runtime prompt, so a
 Box's `AGENTS.md` needs none. A Box starts from instabox's `agent-browser`
 template, and its install adds grok and the newest CLI, which fetches the
 newest runtime bundle, so nothing is built or kept by hand.

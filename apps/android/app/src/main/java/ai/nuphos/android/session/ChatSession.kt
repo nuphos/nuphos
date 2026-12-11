@@ -20,6 +20,8 @@ import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.model.Plan
+import ai.nuphos.android.model.ReactionDrafts
+import ai.nuphos.android.model.Reactor
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.R
 import kotlinx.coroutines.CancellationException
@@ -119,24 +121,21 @@ class ChatSession(
     val canReadAttachments get() = hasAiAccess
     var downloads by mutableStateOf<List<ai.nuphos.android.data.TransferDownloadGroup>>(emptyList())
         private set
-    var downloadsError by mutableStateOf<String?>(null)
-        private set
     var timelineEvents by mutableStateOf<List<AgentConversationDetail.TimelineEvent>>(emptyList())
         private set
     /** What each answered question still waits for, by request id, already phrased by the backend. */
     var waitingAnswers by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    val canReadDownloads get() = hasAiAccess && loaded && loadError == null && isOwner
+    val canReadDownloads get() = hasAiAccess && loaded && loadError == null
     suspend fun refreshDownloads() {
-        if (!canReadDownloads) { downloads = emptyList(); downloadsError = null; return }
+        if (!canReadDownloads) { downloads = emptyList(); return }
         val generation = detailLoadGeneration
         try {
             val result = ai.nuphos.android.data.TransferDownloads.list(token, teamId, sessionId)
-            if (canReadDownloads && generation == detailLoadGeneration) { downloads = result; downloadsError = null }
+            if (canReadDownloads && generation == detailLoadGeneration) downloads = result
         } catch (error: CancellationException) { throw error }
-        catch (_: Exception) {
-            if (canReadDownloads && generation == detailLoadGeneration) downloadsError = Words(R.string.convtext_downloads_refresh_failed)
-        }
+        // A failed read keeps the last list, as iOS does. The next pull or poll reads again.
+        catch (_: Exception) {}
     }
 
     suspend fun transferGroup(groupId: String): ai.nuphos.android.data.TransferDownloadGroup {
@@ -334,7 +333,9 @@ class ChatSession(
     )
     internal fun activateQueue(current: () -> Boolean) { serverQueue.invalidate(); queueCurrent = current }
     internal fun deactivateQueue() { queueCurrent = { false }; serverQueue.invalidate() }
-    val canSubmit get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
+    /** A message the server rejected waits for Retry or Edit first, as on iOS: sending something else would lose it. */
+    val canSubmit get() = rejectedSubmission == null && canSubmitNow
+    private val canSubmitNow get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
     val canCancel get() = permissions.cancel && !cancelRequested && (if (isNative) runtimeObservation?.allows("cancel", RuntimeObservation.now()) == true else isStreaming)
     val runtimeLabel get() = if (isNative) {
         val observation = runtimeObservation
@@ -556,8 +557,7 @@ class ChatSession(
         return reply.parts.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }
     }
     /** A chat posts through its own route; this session never sends to `/agent/chat` for it. */
-    var isChannel by mutableStateOf(false)
-        private set
+    private var isChannel by mutableStateOf(false)
     var isBot by mutableStateOf(false)
         private set
     /** The conversation is known to exist from its list row, though its own read has not landed. */
@@ -694,6 +694,30 @@ class ChatSession(
 
     fun clearRejectedSubmission() { rejectedSubmission = null }
 
+    /** Retry only dispatches a new turn: while one is live it would queue the text and leave the bubble behind. */
+    val canRetryRejected get() = rejectedSubmission != null && canSubmitNow &&
+        !(isNative && canEnqueueSteering) && !(!isNative && isStreaming)
+
+    /** Sends the rejected message again, with the id it had. */
+    fun retryRejected() {
+        val rejected = rejectedSubmission?.takeIf { canRetryRejected } ?: return
+        rejectedSubmission = null
+        if (!sendPrepared(rejected)) rejectedSubmission = rejected
+    }
+
+    /** Takes the rejected message back to edit it; its reason goes with it. */
+    fun editRejected(): ComposerSubmission? {
+        val rejected = rejectedSubmission ?: return null
+        rejectedSubmission = null
+        error = null
+        blockedError = null
+        return rejected
+    }
+
+    /** Whether a queued message can still be taken back: the first one may already be on its way into the turn. */
+    fun canTakeQueued(index: Int) = permissions.writable && index in queued.indices &&
+        !(index == 0 && (steeringPending || steeringUnconfirmed))
+
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
         if (index in queued.indices) queued = queued.toMutableList().also { it.removeAt(index) }
@@ -723,12 +747,12 @@ class ChatSession(
         startTurn(TurnOptions(streamId = newId(), resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
     }
 
-    enum class ApprovalDecision { Once, Session, Always, Deny }
+    /** iOS `ApprovalDecision`: a call is approved once or denied. */
+    enum class ApprovalDecision { Once, Deny }
 
-    fun decide(toolCallId: String, decision: ApprovalDecision, alwaysRule: String = "") {
+    fun decide(toolCallId: String, decision: ApprovalDecision) {
         observationClock = RuntimeObservation.now()
-        val createsPolicy = decision == ApprovalDecision.Session || decision == ApprovalDecision.Always
-        if (!permissions.writable || (createsPolicy && !canManage) || (isNative && !canReply) || submissionPending) return
+        if (!permissions.writable || (isNative && !canReply) || submissionPending) return
         val found = findTool(toolCallId) ?: return
         val (mi, pi, part) = found
         if (part.state != ChatPart.Tool.State.ApprovalRequested) return
@@ -743,16 +767,11 @@ class ChatSession(
         error = null
         scope.launch {
             try {
-                if (!permissions.writable || (createsPolicy && !canManage)) {
+                if (!permissions.writable) {
                     submissionPending = false
                     replySubmissionPending = false
                     replaceTool(mi, pi, part)
                     return@launch
-                }
-                when (decision) {
-                    ApprovalDecision.Session -> part.command?.let { AgentChatApi.approveForSession(token, sessionId, it) }
-                    ApprovalDecision.Always -> AgentChatApi.createPolicyRule(token, alwaysRule)
-                    else -> Unit
                 }
                 startTurn(TurnOptions(streamId = newId(), continueAfterInterruption = true, resumeReason = "approval-decision"))
             } catch (e: Exception) {
@@ -805,6 +824,21 @@ class ChatSession(
 
     fun requestPlanChanges(reason: String) {
         send(Words(R.string.convtext_plan_changes_requested, reason))
+    }
+
+    /** Whoever may send here may react to any message, as on Desktop; a read-only viewer only sees reactions. */
+    val canReact get() = permissions.writable
+
+    /** The viewer's reactions not yet in the server's copy of the transcript. */
+    val reactionDrafts = ReactionDrafts()
+
+    /** Adds or removes [viewer]'s [emoji] on a message; false when it could not be saved and was taken back. */
+    suspend fun react(messageId: String, emoji: String, viewer: Reactor, add: Boolean): Boolean {
+        if (!canReact) return false
+        val server = messages.firstOrNull { it.id == messageId }?.reactions ?: return false
+        return reactionDrafts.set(messageId, server, emoji, viewer, add) {
+            AgentChatApi.setReaction(token, teamId, sessionId, messageId, emoji, add)
+        }
     }
 
     suspend fun rate(messageId: String, rating: String?) {
@@ -1034,7 +1068,7 @@ class ChatSession(
         timelineEvents = detail.timelineEvents
         waitingAnswers = detail.waitingAnswers.associate { it.requestId to it.note }
         isOwner = detail.isOwner ?: false
-        if (!isOwner) { downloads = emptyList(); downloadsError = null }
+        if (!isOwner) downloads = emptyList()
         manages = detail.canManage ?: isOwner
         archives = detail.canArchive ?: manages
         hasActiveRun = detail.activeRun != null
@@ -1198,6 +1232,16 @@ class ChatSession(
         reconcileSteeringReceipts()
     }
 
+    /**
+     * A reaction changes no message but `transcriptUpdatedAt`, so a read that brings nothing newer
+     * still brings who reacted with what; the messages themselves stay as they are here.
+     */
+    private fun adoptReactions(server: List<ChatMessage>) {
+        val byId = server.associate { it.id to it.reactions }
+        if (messages.none { m -> byId[m.id]?.let { it != m.reactions } == true }) return
+        messages = messages.map { m -> byId[m.id]?.takeIf { it != m.reactions }?.let { m.copy(reactions = it) } ?: m }
+    }
+
     private fun reconcileAdmission(detail: AgentConversationDetail) {
         if (!runtimeRecoveryRequired) return
         val userId = pendingUserMessage?.id ?: return
@@ -1227,6 +1271,7 @@ class ChatSession(
         if (isStreaming) { recallRows = emptySet(); readTranscript = null; return }
         val serverTotal = (detail.messagesFirstIndex ?: 0) + detail.messages.size
         if (isNative || serverTotal >= baseIndex + messages.size) { adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0); keep(detail) }
+        else adoptReactions(detail.messages)
         recordReadTranscript(detail)
         lastSyncedSignature = signature()
     }
@@ -1263,6 +1308,7 @@ class ChatSession(
                     startTurn(follow)
                     continue
                 }
+                if (!isStreaming) adoptReactions(detail.messages)
                 if (!isStreaming && (isNative || (detail.messagesFirstIndex ?: 0) + detail.messages.size > baseIndex + messages.size)) {
                     adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
                     recordReadTranscript(detail)
@@ -1376,7 +1422,9 @@ class ChatSession(
                         if (type == "error") {
                             val code = frame["errorCode"]?.stringValue
                             if (code == "stream_unresumable") endedStreamId = options.streamId
-                            if (code == "stream_unresumable" && sawTurnComplete) return@collect
+                            // The stream is gone, not failed: the server holds what the run did, so the turn ends
+                            // quietly and the transcript is read, as for a run that completed.
+                            if (code == "stream_unresumable" && (sawTurnComplete || isNative)) return@collect
                             // Another turn took the runtime mid-start; the server put the message back at the head of the queue.
                             if (code == "message_queued") { queuedByServer = true; throw Terminal() }
                             lastErrorText = frame["errorText"]?.stringValue ?: Words(R.string.convtext_agent_error)
@@ -1445,6 +1493,11 @@ class ChatSession(
                         }
                         forceFresh = true
                         continue
+                    }
+                    // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                    isNative && conflict is AgentChatApi.Conflict.StreamNotResumable -> {
+                        endedStreamId = options.streamId
+                        return TurnResult.Completed(sawTurnComplete = true, paused = null)
                     }
                     conflict is AgentChatApi.Conflict.TranscriptOutOfSync && !sendFullTranscript -> {
                         if (conflict.storedMessageCount != null && rebaseTo == null) rebaseTo = conflict.storedMessageCount else sendFullTranscript = true
@@ -1745,7 +1798,6 @@ class ChatSession(
         currentLocalSender = { null }
         deactivateQueue()
         downloads = emptyList()
-        downloadsError = null
         timelineEvents = emptyList()
         waitingAnswers = emptyMap()
         modelScopeActive = false

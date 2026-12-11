@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bot_name">Bot</string>
+    <string name="widget_bots_name">Bot</string>
+    <string name="widget_bot_description">Bot 的最新帖子。显示需要你处理的 Bot，也可以自选一个。</string>
+    <string name="widget_bots_description">你的 Bot 的最新帖子，需要你处理的排在前面。</string>
+    <string name="widget_bot_pick_hint">留空则显示需要你处理的 Bot。</string>
+    <string name="widget_bots_pick_hint">留空则优先显示需要你处理的 Bot。</string>
+    <string name="widget_caught_up">全部看完了</string>
+    <string name="widget_bot_not_found">找不到 Bot</string>
+    <string name="widget_pick_another">长按以选择其他 Bot。</string>
+    <string name="widget_no_bots">还没有 Bot</string>
+    <string name="widget_create_bot">在 Nuphos 创建 Bot，即可在这里看到它的最新帖子。</string>
+    <string name="widget_sign_in">登录 Nuphos</string>
+    <string name="widget_signed_out_message">你的 Bot 和它们的最新帖子会显示在这里。</string>
+    <string name="widget_working">处理中…</string>
+    <string name="widget_new_post">新帖子</string>
+    <string name="widget_no_new_posts">没有新帖子</string>
+    <string name="widget_no_posts_yet">还没有帖子</string>
+</resources>

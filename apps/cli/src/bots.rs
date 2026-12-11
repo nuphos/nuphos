@@ -107,7 +107,7 @@ async fn mint_token(ctx: &Ctx, team: &str, name: &str) -> Result<()> {
     }
     let secret = minted["token"].as_str().ok_or_else(|| anyhow!("The server returned no token."))?;
     eprintln!(
-        "A token that is Bot {} in its channels only; it is shown once. Revoke it with: nuphos token revoke {}",
+        "A token that is Bot {} in its channels and its Tasks over MCP, until the Bot is archived; it is shown once. Revoke it with: nuphos token revoke {}",
         shared::conversation_title(bot),
         clean(minted["cliToken"]["id"].as_str().unwrap_or_default())
     );

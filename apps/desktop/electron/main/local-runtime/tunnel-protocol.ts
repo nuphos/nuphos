@@ -28,7 +28,8 @@ export type BackendFrame =
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
-  | { t: 'ping' }
+  /** `every`: how often the backend pings, which older backends leave out. */
+  | { t: 'ping'; every?: number }
 
 /** Why this computer gave up its last tunnel; the backend never sees that close itself. */
 export type TunnelDrop = {
@@ -83,11 +84,15 @@ export type LocalRuntimeTunnelStatus = {
     vault?: true
   } & Partial<NonNullable<LocalRuntimeTunnelStatus['agents']['codex']>>)[]
   backendUrl?: string
+  /** The computer's own agents it lists, running or not, each removable for good (#6501). */
+  agentInventory?: LocalAgentProvider[]
   cliVersion?: string
   /** This Nuphos Desktop and the update it found; its owner restarts into it with `method: 'update'`. */
   app?: AppUpdateStatus
   /** Whether this computer installs updates by itself when idle; the card sets it with `method: 'autoInstall'`. */
   autoInstall?: boolean
+  /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean

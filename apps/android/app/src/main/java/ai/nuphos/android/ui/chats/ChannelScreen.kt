@@ -22,35 +22,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.DesktopWindows
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -60,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -71,13 +65,26 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import ai.nuphos.android.ui.theme.IosColor
+import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.ui.semantics.Role
+import ai.nuphos.android.ui.theme.LocalAttention
+import ai.nuphos.android.ui.theme.LocalChatCanvas
+import ai.nuphos.android.ui.theme.LocalMuted
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.TextStyle
+import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.session.RuntimeObservation
+import ai.nuphos.android.ui.chat.ActivityText
 import ai.nuphos.android.model.ChannelPostJump
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
@@ -91,7 +98,6 @@ import ai.nuphos.android.model.botFace
 import ai.nuphos.android.model.TransferUpload
 import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.session.AiAccess
-import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
@@ -106,10 +112,19 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
-/** A chat opened from the list, a link or a notification. It never runs an agent turn. */
+/**
+ * A chat opened from the list, a link or a notification. It never runs an agent turn. [onboarding]: this
+ * is the first Bot's chat the cloud tour set up, which offers its picked connectors above the composer.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Unit, onOpenTask: ((String) -> Unit)? = null, onOpenConnectors: () -> Unit = {}) {
+fun ChannelScreen(
+    sessionId: String,
+    onBack: () -> Unit,
+    onLink: (String) -> Unit,
+    onOpenTask: ((String) -> Unit)? = null,
+    onboarding: ai.nuphos.android.data.OnboardingBotChat? = null,
+) {
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val teamId = store.selectedTeam?.id
@@ -136,10 +151,13 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             }
         }
     }
-    // The dots follow a read of the chat that started after the change and succeeded. An agent posts
-    // before its turn ends, so its reply and the end of its dots arrive together, never the dots' end first.
+    // The work line follows a read of the chat that started after the change and succeeded. An agent posts
+    // before its turn ends, so its reply and the end of its line arrive together, never the line's end first.
+    // A turn held on a question or a tool approval shows none: its card answers it.
     var typing by remember(session) { mutableStateOf(emptyList<ChannelAgent>()) }
-    val inTurn = session.agents.filter { store.typingIn(it.sessionId, session.channelId) }
+    val inTurn = session.agents.filter {
+        store.typingIn(it.sessionId, session.channelId) && !RuntimeObservation.holdsRequest(store.agentRuntime(it.sessionId))
+    }
     LaunchedEffect(session, lifecycle, inTurn.map { it.sessionId }) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (inTurn.map { it.sessionId } != typing.map { it.sessionId }) {
@@ -183,32 +201,92 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
         }
     }
     val tasks = botFace?.let { store.tasks(under = it.id, teamId = session.teamId) }.orEmpty()
+    // A Bot whose computer is a paused Box its owner can resume: a post wakes it first, as on iOS (ChannelView.swift:42-50).
+    val botPresence = session.agents.firstOrNull { it.sessionId == session.botId }?.presence?.state
+    val ownsBot = viewerId != null && session.agents.any { it.sessionId == session.botId && it.ownerId == viewerId }
+    LaunchedEffect(store, session.botId, botPresence) {
+        if (session.botId != null && botPresence != null) store.refreshRuntimeDevices()
+    }
+    val pausedBox = ChannelWake.pausedBox(botPresence, ownsBot && store.selectedTeam?.id == session.teamId, bot?.runtimeId,
+        store.creationRuntimes, store.agentDevices)
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
-    // The Bot's own agent list: from its details, or after it could not reply, as on its Task screen.
-    var switching by remember(bot) { mutableStateOf(false) }
+    // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
+    var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
+    // One of your Bots tapped among a group chat's members: its details open over the chat once the members
+    // have gone, as iOS (ChannelView.swift:87-90, 216-221).
+    var memberBotId by remember(session.channelId) { mutableStateOf<String?>(null) }
+    val memberBot = remember(store, memberBotId) {
+        memberBotId?.let { id ->
+            store.session(id, session.agents.firstOrNull { it.sessionId == id }?.title.orEmpty())
+                .also { s -> store.botRow(id)?.let(s::seedFromListRow) }
+        }
+    }
+    LaunchedEffect(memberBot) { if (memberBot?.needsLoad == true) memberBot.load() }
     var showMembers by remember(session.channelId) { mutableStateOf(false) }
     val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
-        yourBots = store.bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null },
+        yourBots = store.addableBots,
         teamName = store.selectedTeam?.name, canSend = !session.readOnly,
-        onLeft = { showMembers = false; store.notice = leftNotice; onBack() }) { showMembers = false }
-    if (detailsOpen && bot != null && auth.token != null) {
-        ai.nuphos.android.ui.chat.TaskSummarySheet(bot, auth.token!!, tasks,
+        onLeft = { showMembers = false; store.notice = leftNotice; onBack() },
+        onOpenBot = { id -> showMembers = false; memberBotId = id }) { showMembers = false }
+    val quotas = ai.nuphos.android.ui.agent.rememberRuntimeQuotas(auth.token, session.teamId)
+    var desktopBot by remember(session.channelId, store.workspaceRevision) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
+    var editingBot by remember(session.channelId) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
+    // The Bot's details: this chat's own Bot, or one of yours from a group chat's members.
+    val shown = if (detailsOpen) bot else memberBot
+    if (shown != null && auth.token != null) {
+        val own = shown === bot
+        val agent = session.agents.firstOrNull { it.sessionId == shown.sessionId }
+        val faces = if (own) session.faces else listOfNotNull(agent?.let {
+            ai.nuphos.android.model.ChatFace(it.sessionId, it.title, agent = ai.nuphos.android.model.ChatFace.Agent(it.avatar, it.provider, it.avatarBackground))
+        })
+        val title = if (own) session.title else agent?.title ?: shown.title
+        // A group chat's Bot is listed as openable only when it is yours, and so is its Task.
+        val openShown: (() -> Unit)? = if (own) openBotTask
+            else if (onOpenTask != null && auth.aiAllowed && viewerId != null && agent?.ownerId == viewerId) { { openTask(shown.sessionId) } } else null
+        val ownsShown = shown.loaded && shown.loadError == null && shown.isOwner && !shown.readOnly && auth.aiAllowed
+        val openDesktopShown: (() -> Unit)? = if (shown.canOpenDesktop) { { desktopBot = shown } } else null
+        val close = { detailsOpen = false; memberBotId = null }
+        ai.nuphos.android.ui.chat.TaskSummarySheet(shown, auth.token!!, if (own) tasks else store.tasks(under = shown.sessionId, teamId = session.teamId),
             allowed = { auth.aiAllowed && store.selectedTeam?.id == session.teamId },
-            onOpen = { id -> detailsOpen = false; openTask(id) },
-            onDismiss = { detailsOpen = false },
+            onOpen = { id -> close(); openTask(id) },
+            onDismiss = close,
             lead = {
-                BotDetailsCard(session, openTask = openBotTask?.let { open -> { detailsOpen = false; open() } })
-                BotRuntimeCard(session, bot, onSwitchAgent = { detailsOpen = false; switching = true })
-                BotInstructionsCard(bot.sessionId, onLink = { link -> detailsOpen = false; onLink(link) })
+                BotDetailsCard(
+                    faces = faces,
+                    title = title,
+                    openTask = openShown?.let { open -> { close(); open() } },
+                    openDesktop = openDesktopShown?.let { open -> { close(); open() } },
+                    onEdit = if (ownsShown) { { editingBot = shown } } else null,
+                )
+                BotRuntimeCard(session, shown, quotas, onSwitchAgent = { close(); switchingBot = shown })
             },
-            canManage = bot.canManage)
+            access = {
+                BotAccessCard(shown)
+            },
+            canManage = shown.canManage)
     }
-    var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
-    var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
-    if (dock && bot != null && bot.isOwner && bot.canManage) {
-        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store, onOpenDesktop = { desktop = true }, onOpenConversation = onLink, onOpenConnectors = onOpenConnectors) { dock = false }
+    val editing = editingBot
+    if (editing != null && auth.token != null) {
+        val editingOwn = editing === bot
+        val editingAgent = session.agents.firstOrNull { it.sessionId == editing.sessionId }
+        val editingRow = store.botRow(editing.sessionId)
+        val editingTitle = editingRow?.title?.takeIf { it.isNotBlank() } ?: if (editingOwn) session.title else editingAgent?.title ?: editing.title
+        val editingAvatar = editingRow?.avatar ?: editingAgent?.avatar ?: ""
+        val editingBackground = editingRow?.avatarBackground ?: editingAgent?.avatarBackground
+        EditBotSheet(
+            botId = editing.sessionId,
+            title = editingTitle,
+            avatar = editingAvatar,
+            background = editingBackground,
+            instructions = editingRow?.instructions,
+            onSave = { nextTitle, nextFace, nextInstructions ->
+                store.saveBot(editing.sessionId, nextTitle, nextFace, nextInstructions)
+                session.refresh(force = true)
+            },
+            onDismiss = { editingBot = null },
+        )
     }
     // Posts never carry the Bot's tool calls, so what it made comes from its own conversation,
     // already read and polled above, and only for a viewer who may open it.
@@ -221,47 +299,48 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
         }
     } }
     val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards)
-    val quotas = ai.nuphos.android.ui.agent.rememberRuntimeQuotas(auth.token, session.teamId)
-    if (switching && bot != null && auth.token != null && auth.aiAllowed) {
+    val switching = switchingBot
+    if (switching != null && auth.token != null && auth.aiAllowed) {
         val workspaceRevision = store.workspaceRevision
-        ai.nuphos.android.ui.chat.ConversationAgentSheet(bot, auth.token!!, quotas,
+        ai.nuphos.android.ui.chat.ConversationAgentSheet(switching, auth.token!!, quotas,
             isCurrent = { auth.aiAllowed && store.workspaceRevision == workspaceRevision && store.selectedTeam?.id == session.teamId },
-            onDismiss = { switching = false })
+            onDismiss = { switchingBot = null })
     }
-    ai.nuphos.android.desktop.ConversationDesktopLayout(bot, store, desktop, onClose = { desktop = false }) {
+    ai.nuphos.android.desktop.ConversationDesktopLayout(desktopBot ?: bot, store, desktopBot != null, onClose = { desktopBot = null }) {
+    val canvas = LocalChatCanvas.current
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = canvas,
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    // A Bot's chat opens its details; a group chat, its Members.
+                    // A Bot's chat opens its details; a group chat, its Members, once it has loaded.
                     val group = botFace == null
-                    Row(modifier = Modifier.clickable(enabled = bot != null || group) { if (group) showMembers = true else detailsOpen = true }
-                        .testTag(if (group) "chat-title" else "bot-details-entry"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChatIcon(session.faces, session.title, 28.dp)
-                        Column {
-                            Text(session.title, maxLines = 1, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            BotStateLine(tasks)
-                        }
-                        // The arrow says the title opens the chat's Members.
-                        if (group) Icon(Icons.Outlined.ExpandMore, null,
-                            Modifier.size(20.dp).testTag("chat-bots-entry"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
+                    ChatTitleCapsule(session.faces, session.title, ChannelWake.stateWord(session, pausedBox != null),
+                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry") {
+                        if (group) showMembers = true else detailsOpen = true
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.chats_back)) } },
                 actions = {
-                    // One tap to the Bot's own Task, as on iOS.
-                    if (openBotTask != null) IconButton(onClick = openBotTask, modifier = Modifier.testTag("chat-bot-task")) {
-                        Icon(androidx.compose.ui.res.painterResource(R.drawable.bot_task), stringResource(R.string.chat_task_fallback_title))
-                    }
-                    if (bot != null && bot.isOwner && bot.canManage) {
-                        IconButton(onClick = { dock = true }) {
-                            Icon(Icons.Outlined.Language, stringResource(R.string.chat_dock_browser_tabs))
+                    // One ⋯ for the Bot's own Task and its desktop, as on iOS. The Dock opens from Work tools in the Task's own menu.
+                    val canDesktop = bot?.canOpenDesktop == true
+                    if (openBotTask != null || canDesktop) Box {
+                        var more by remember { mutableStateOf(false) }
+                        IconButton(onClick = { more = true }, modifier = Modifier.testTag("chat-more")) {
+                            Icon(painterResource(R.drawable.chat_lucide_ellipsis), stringResource(R.string.chats_more_actions))
+                        }
+                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                            if (openBotTask != null) DropdownMenuItem(text = { Text(stringResource(R.string.chat_task_fallback_title)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.bot_task), null, Modifier.size(18.dp)) },
+                                onClick = { more = false; openBotTask() }, modifier = Modifier.testTag("chat-bot-task"))
+                            if (canDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chats_desktop)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null, Modifier.size(18.dp)) },
+                                onClick = { more = false; desktopBot = bot }, modifier = Modifier.testTag("chat-desktop"))
                         }
                     }
-                    if (bot?.canOpenDesktop == true) IconButton(onClick = { desktop = true }) { Icon(Icons.Outlined.DesktopWindows, stringResource(R.string.chats_desktop)) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
             )
         },
     ) { padding ->
@@ -269,76 +348,180 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                !session.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                session.loadError != null && items.isEmpty() -> Column(Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(session.loadError.orEmpty())
+                !session.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LocalMuted.current)
+                session.loadError != null && items.isEmpty() -> {
                     val scope = rememberCoroutineScope()
-                    TextButton(onClick = { scope.launch { session.refresh(force = true) } }) { Text(stringResource(R.string.try_again)) }
+                    ai.nuphos.android.ui.chat.ChatLoadFailed(stringResource(R.string.chats_load_failed_title), session.loadError.orEmpty(), Modifier.align(Alignment.Center)) { scope.launch { session.refresh(force = true) } }
                 }
-                // Nothing posted yet: say what kind of place this is, as on iOS.
-                session.loadError == null && items.isEmpty() -> EmptyChat(session.faces, session.title, bot = botFace != null, modifier = Modifier.align(Alignment.CenterStart))
+                // Nothing posted yet: say what kind of place this is, as on iOS. A Bot with earlier work
+                // points to its Task, where that work is.
+                session.loadError == null && items.isEmpty() -> EmptyChat(session.faces, session.title, bot = botFace != null,
+                    onHistory = openBotTask?.takeIf { (botFace?.let { store.botRow(it.id)?.messageCount } ?: 0) > 0 },
+                    modifier = Modifier.align(Alignment.CenterStart))
                 else -> {
                     val consent = AiAccess.revision
                     ChannelTranscript(session, items, viewerId, onLink, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
-                    })
+                    }, viewer = auth.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) })
+                }
+            }
+            // A word as the chat opens, as when a new group chat couldn't bring everyone in; gone after 5 s.
+            session.notice?.let { notice ->
+                LaunchedEffect(session, notice) { delay(5_000); session.notice = null }
+                // A light capsule over the chat, as iOS's glass one.
+                Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 8.dp).testTag("channel-notice"),
+                    shape = CircleShape, color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)), shadowElevation = 2.dp) {
+                    Text(notice, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = IosText.subheadline,
+                        color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                 }
             }
         }
         // Keyed by session: a new workspace, account or consent gets a new composer scope, and the
         // old one's in-flight upload is cancelled with it.
-        if (session.loaded && session.loadError == null && !session.readOnly) key(session) {
+        // The composer is always there, as on iOS (ChannelView.swift:383-395, 461): while the chat loads,
+        // or when it is read-only, it is shown with Send turned off rather than hidden.
+        key(session) {
+            val writable = session.loaded && session.loadError == null && !session.readOnly
             // A Bot whose computer is offline: the strip a Task shows, with its Switch for the Bot's owner.
-            ChannelAgent.offlineStrip(session.agents, session.botId)?.let { text ->
+            // Not while its paused computer is woken by a post instead, nor, for the Bot's owner, before the devices say which it is.
+            val wakeShown = pausedBox != null || session.wakingPostId != null || session.wakeFailed
+            val devicesKnown = !ownsBot || store.agentDevices != null || store.agentDevicesFailed
+            if (writable && !wakeShown && devicesKnown) ChannelAgent.offlineStrip(session.agents, session.botId)?.let { text ->
                 val own = session.agents.any { it.sessionId == bot?.sessionId && it.ownerId == viewerId }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("offline-strip"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    if (own && auth.aiAllowed) ai.nuphos.android.ui.chat.SwitchRuntimeButton { switching = true }
+                    // iOS `HintRow`: a footnote in the muted colour.
+                    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = IosText.footnote)
+                    if (own && auth.aiAllowed) ai.nuphos.android.ui.chat.SwitchRuntimeButton { switchingBot = bot }
                 }
             }
-            session.replying?.let { ReplyChip(it) { session.replying = null } }
-            ChannelComposer(session)
+            if (writable) session.replying?.let { ReplyChip(it) { session.replying = null } }
+            if (writable && onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
+                val scope = rememberCoroutineScope()
+                OnboardingConnectorActions(onboarding, store, checkNotNull(ai.nuphos.android.ui.LocalConnectorsStore.current), auth.token.orEmpty()) { submission ->
+                    val user = auth.user
+                    val generation = auth.generation
+                    val consent = AiAccess.revision
+                    session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed = {
+                        auth.generation == generation && AiAccess.revision == consent && store.selectedTeam?.id == session.teamId &&
+                            auth.aiAllowed && !session.readOnly
+                    })
+                }
+            }
+            ChannelComposer(session, writable && session.wakingPostId == null && !session.wakeFailed,
+                waking = bot?.runtimeId?.takeIf { pausedBox != null }?.let { ChannelSession.BoxWake(it) })
         }
         }
     }
     }
 }
 
-/** Under a Bot's name, what its Tasks are doing: "1 needs input · 1 running", in the attention colour when one waits on you. */
-@Composable
-private fun BotStateLine(tasks: List<AgentConversation>) {
-    val store = LocalAgentStore.current
-    val states = tasks.map { store.taskState(it) }
-    val waiting = states.count { it == AgentStore.TaskState.Waiting }
-    val running = states.count { it == AgentStore.TaskState.Running }
-    val parts = listOfNotNull(
-        waiting.takeIf { it > 0 }?.let { stringResource(R.string.chat_bot_state_waiting, it) },
-        running.takeIf { it > 0 }?.let { stringResource(R.string.chat_bot_state_running, it) },
-    )
-    if (parts.isEmpty()) return
-    Text(parts.joinToString(" · "), maxLines = 1, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("bot-state"),
-        color = if (waiting > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
-}
+/** iOS `caption2`: 11. */
+private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
 
-/** The card that leads a Bot's details, as on Desktop: its face, name, and the way into the Bot's own Task. */
+/** The chat's face and name on a 44dp capsule (ChannelView.swift `header`), with why the Bot cannot answer yet under the name. */
 @Composable
-private fun BotDetailsCard(session: ChannelSession, openTask: (() -> Unit)?) {
-    ai.nuphos.android.ui.chat.SummaryCard(horizontalAlignment = Alignment.CenterHorizontally) {
-        ChatIcon(session.faces, session.title, 64.dp)
-        Text(session.title, maxLines = 2, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (openTask != null) OutlinedButton(onClick = openTask, modifier = Modifier.testTag("bot-task-entry")) {
-            Icon(androidx.compose.ui.res.painterResource(R.drawable.bot_task), null, Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.chat_task_fallback_title))
+private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, title: String, state: String?,
+                             enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.height(44.dp).testTag(tag), shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
+        Row(Modifier.padding(start = 6.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChatIcon(faces, title, 32.dp)
+            Column {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary)
+                state?.let { text ->
+                    Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
+                }
+            }
         }
     }
 }
 
-/** A Bot's runtime and model, where they are picked: its owner opens either picker; anyone else sees what it runs. */
+/** The card that leads a Bot's details, as on Desktop and iOS (`BotDetailsCard.swift`): its face, name, edit pencil, and Task / Desktop actions. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BotRuntimeCard(session: ChannelSession, bot: ai.nuphos.android.session.ChatSession, onSwitchAgent: () -> Unit) {
+private fun BotDetailsCard(
+    faces: List<ai.nuphos.android.model.ChatFace>,
+    title: String,
+    openTask: (() -> Unit)?,
+    openDesktop: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
+) {
+    // As iOS's BotDetailsCard: 8dp between the 64dp face, the 17sp name and the action pills, with an owner-only 44dp pencil in the top-right corner.
+    ai.nuphos.android.ui.chat.SummaryCard(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        spacing = 8.dp,
+        overlay = onEdit?.let { edit ->
+            {
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = edit).testTag("bot-edit-entry"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.bot_instructions_edit),
+                        stringResource(R.string.chat_bot_edit),
+                        Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+    ) {
+        ChatIcon(faces, title, 64.dp)
+        Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center)
+        if (openTask != null || openDesktop != null) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (openTask != null) BotDetailsPill(
+                    icon = R.drawable.bot_task,
+                    label = stringResource(R.string.chat_task_fallback_title),
+                    tag = "bot-task-entry",
+                    onClick = openTask,
+                )
+                if (openDesktop != null) BotDetailsPill(
+                    icon = R.drawable.dock_lucide_monitor,
+                    label = stringResource(R.string.chats_desktop),
+                    tag = "bot-desktop-entry",
+                    onClick = openDesktop,
+                )
+            }
+        }
+    }
+}
+
+/** iOS `.buttonStyle(.bordered)` pill inside BotDetailsCard: tinted fill, 10dp corners, 14dp icon and 13sp footnote. */
+@Composable
+private fun BotDetailsPill(icon: Int, label: String, tag: String, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 34.dp).testTag(tag),
+        shape = NuphosRadius.button,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(14.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = IosText.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A Bot's runtime and model, where they are picked: its owner opens either picker and sees runtime usage; anyone else sees read-only rows. */
+@Composable
+private fun BotRuntimeCard(
+    session: ChannelSession,
+    bot: ai.nuphos.android.session.ChatSession,
+    quotas: Map<String, ai.nuphos.android.data.RuntimeQuota>,
+    onSwitchAgent: () -> Unit,
+) {
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     DisposableEffect(bot, store.workspaceRevision, auth.generation, AiAccess.revision) {
@@ -355,125 +538,239 @@ private fun BotRuntimeCard(session: ChannelSession, bot: ai.nuphos.android.sessi
     // Again once the Bot's own read settles: a model read that failed with it gets another try.
     LaunchedEffect(models, bot.loaded) { models?.refresh() }
     var showModel by remember(models) { mutableStateOf(false) }
-    if (showModel && models != null) ai.nuphos.android.ui.chat.ModelSettingsSheet(models) { showModel = false }
-    // Only once the Bot's own read says so: a failed read leaves the owner unknown, so the row only shows.
-    val owns = bot.loaded && bot.loadError == null && bot.isOwner && auth.aiAllowed
+    // Only once the Bot's own read says so: a failed read or non-owner leaves both Runtime and Model read-only.
+    val owns = bot.loaded && bot.loadError == null && bot.isOwner && !bot.readOnly && auth.aiAllowed
+    if (showModel && owns && models != null) ai.nuphos.android.ui.chat.ModelSettingsSheet(models) { showModel = false }
+    val runtimeId = bot.runtimeId ?: store.botRow(bot.sessionId)?.runtimeId
+    val quota = if (owns) runtimeId?.let(quotas::get) else null
     ai.nuphos.android.ui.chat.SummaryCard {
-        Text(stringResource(R.string.agent_runtime), style = MaterialTheme.typography.titleSmall)
-        BotRuntimeRow({ ai.nuphos.android.ui.components.RuntimeMark(bot.agentRuntime, 18.dp) }, stringResource(R.string.agent_runtime),
-            if (bot.loaded || bot.agentRuntime != null) ai.nuphos.android.model.RuntimeIdentity.detail(bot.agentRuntime, bot.runtimeDeviceLabel) else "",
-            onClick = if (owns) onSwitchAgent else null, tag = "bot-details-runtime")
-        BotRuntimeRow({ Icon(Icons.Outlined.Memory, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }, stringResource(R.string.composer_model),
-            models?.config?.modelTitle ?: "", onClick = models?.let { { showModel = true } }, tag = "bot-details-model")
-        if (bot.loaded && !bot.isOwner) Text(stringResource(R.string.chat_bot_settings_owner_only),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.agent_runtime), style = CardTitle, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.weight(1f))
+            if (quota != null) BotQuotaLine(quota)
+        }
+        BotDetailRow(
+            icon = { ai.nuphos.android.ui.components.RuntimeMark(bot.agentRuntime, 14.dp) },
+            label = stringResource(R.string.agent_runtime),
+            value = if (bot.loaded || bot.agentRuntime != null) ai.nuphos.android.model.RuntimeIdentity.detail(bot.agentRuntime, bot.runtimeDeviceLabel) else "",
+            onClick = if (owns) onSwitchAgent else null,
+            tag = "bot-details-runtime",
+        )
+        BotDetailRow(
+            icon = { Icon(painterResource(R.drawable.bot_runtime_cpu), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            label = stringResource(R.string.composer_model),
+            value = models?.config?.modelTitle ?: "",
+            onClick = if (owns && models != null) { { showModel = true } } else null,
+            tag = "bot-details-model",
+        )
     }
 }
 
-/** A Bot's standing instructions in full, as on Desktop and iOS (#4084). Only the owner sees them,
- *  and rewrites them in place; the server's refusal shows under the field. */
+/**
+ * Mirrors iOS `QuotaLine`: a 44dp capacity bar beside `"62% left · resets in 2h 10m"` (or
+ * `"Limit reached"`), tinted with semantic `IosColor.link` / `LocalAttention` (>=80%) /
+ * `IosColor.destructive` (>=100%), or `"Sign in required"` when credentials expired.
+ */
 @Composable
-private fun BotInstructionsCard(botId: String, onLink: (String) -> Unit) {
+private fun BotQuotaLine(quota: ai.nuphos.android.data.RuntimeQuota) {
+    val window = quota.tightest
+    if (window != null) {
+        val statusTint = when {
+            window.usedPercent >= 100.0 -> IosColor.destructive
+            window.usedPercent >= 80.0 -> LocalAttention.current
+            else -> null
+        }
+        val leftText = if (window.isExhausted) stringResource(R.string.agent_limit_reached)
+            else stringResource(R.string.agent_percent_left, window.leftPercent.toString())
+        val resetText = ai.nuphos.android.ui.agent.resetsInText(ai.nuphos.android.ui.agent.ResetsIn.of(window.resetsAt))
+        val summary = listOfNotNull(leftText, resetText).joinToString(" · ")
+        Row(
+            Modifier.semantics(mergeDescendants = true) {}.testTag("bot-details-usage"),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ai.nuphos.android.ui.agent.ContinuousUsageBar(
+                progress = window.leftPercent / 100f,
+                modifier = Modifier.width(44.dp),
+                color = statusTint ?: IosColor.link,
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            )
+            Text(
+                summary,
+                style = IosText.caption.copy(fontFeatureSettings = "tnum"),
+                color = statusTint ?: LocalMuted.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else if (quota.needsSignIn) {
+        Row(
+            Modifier.semantics(mergeDescendants = true) {}.testTag("bot-details-usage"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.task_circle_alert), null, Modifier.size(12.dp), tint = LocalAttention.current)
+            Text(
+                stringResource(R.string.agent_sign_in_required),
+                style = IosText.caption.copy(fontWeight = FontWeight.Medium),
+                color = LocalAttention.current,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+private enum class AccessPicker { Credentials, Computers }
+
+/**
+ * Mirrors iOS `BotAccessCard` (`BotDetailsCard.swift`): Credentials, Computers, and the
+ * permission mode labeled by the mode itself ("Auto Mode" / "Full Access"). Managers open
+ * the pickers; non-managers see read-only rows with a lock icon.
+ */
+@Composable
+private fun BotAccessCard(bot: ai.nuphos.android.session.ChatSession) {
     val store = LocalAgentStore.current
-    if (!store.ownsBot(botId)) return
-    val instructions = store.botRow(botId)?.instructions.orEmpty()
-    var draft by remember(botId) { mutableStateOf<String?>(null) }
-    var saving by remember(botId) { mutableStateOf(false) }
-    var error by remember(botId) { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    // Cancel and Save stay above the keyboard as it opens, and when a refusal adds a line under the field.
-    val editor = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    val keyboard = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
-    LaunchedEffect(draft != null, keyboard, error) {
-        if (draft != null) editor.bringIntoView()
+    var picking by remember(bot) { mutableStateOf<AccessPicker?>(null) }
+    var showModes by remember(bot) { mutableStateOf(false) }
+    LaunchedEffect(store, store.workspaceRevision) { store.loadCredentialOptions() }
+    val selection = (bot.credentialAccess ?: ai.nuphos.android.model.CredentialSelection()).reaching(store.credentialCatalog)
+    val manageable = bot.canManage
+    val allWord = stringResource(R.string.chat_bot_access_all)
+
+    picking?.let { target ->
+        ai.nuphos.android.ui.chat.CredentialPickerSheet(
+            selection = selection,
+            onSelectionChange = bot::updateCredentials,
+            onDismiss = { picking = null },
+            computersOnly = target == AccessPicker.Computers,
+            credentialsOnly = target == AccessPicker.Credentials,
+        )
     }
+    if (showModes) {
+        ai.nuphos.android.ui.chat.PermissionModeSheet(
+            mode = bot.permissionMode,
+            onSelect = { mode ->
+                bot.updatePermissionMode(mode)
+                showModes = false
+            },
+            onDismiss = { showModes = false },
+        )
+    }
+
     ai.nuphos.android.ui.chat.SummaryCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.chat_bot_instructions), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            if (draft == null) IconButton(onClick = { draft = instructions; error = null }, modifier = Modifier.size(32.dp).testTag("bot-instructions-edit")) {
-                Icon(androidx.compose.ui.res.painterResource(R.drawable.bot_instructions_edit), stringResource(R.string.chat_bot_instructions_edit), Modifier.size(16.dp))
-            }
-        }
-        val text = draft
-        when {
-            text != null -> {
-                // One target for the field and its buttons, so the field's own scroll into view on focus
-                // falls inside this request instead of cancelling it.
-                Column(Modifier.bringIntoViewRequester(editor), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(text, { draft = it; error = null },
-                        Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 320.dp).testTag("bot-instructions-field"),
-                        enabled = !saving, isError = error != null,
-                        supportingText = error?.let { reason -> { Text(reason, Modifier.testTag("bot-instructions-error")) } })
-                    Row(Modifier.fillMaxWidth().testTag("bot-instructions-actions"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { draft = null; error = null }, enabled = !saving) { Text(stringResource(R.string.cancel)) }
-                        Button(onClick = {
-                            saving = true
-                            error = null
-                            scope.launch {
-                                try {
-                                    store.setBotInstructions(botId, text)
-                                    draft = null
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    error = e.message ?: e.toString()
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        }, enabled = text != instructions && !saving, modifier = Modifier.testTag("bot-instructions-save")) {
-                            if (saving) {
-                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            Text(stringResource(R.string.chat_save))
-                        }
-                    }
+        Text(stringResource(R.string.chat_bot_access), style = CardTitle, color = MaterialTheme.colorScheme.onSurface)
+        BotDetailRow(
+            icon = { Icon(painterResource(R.drawable.chat_lucide_shield), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            label = stringResource(R.string.composer_credentials),
+            value = if (selection.allCredentials) allWord else selection.count(devices = false).toString(),
+            onClick = if (manageable) { { picking = AccessPicker.Credentials } } else null,
+            showLockWhenReadOnly = true,
+            tag = "bot-details-access-credentials",
+        )
+        BotDetailRow(
+            icon = { Icon(painterResource(R.drawable.bot_access_laptop), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            label = stringResource(R.string.composer_computers),
+            value = if (selection.allDevices) allWord else selection.count(devices = true).toString(),
+            onClick = if (manageable) { { picking = AccessPicker.Computers } } else null,
+            showLockWhenReadOnly = true,
+            tag = "bot-details-access-computers",
+        )
+        BotDetailRow(
+            icon = {
+                Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.bot_access_sliders), null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-            instructions.isEmpty() -> Text(stringResource(R.string.chat_bot_instructions_none),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // Markdown, as Desktop shows them (#4697), each typed line kept as in a chat post.
-            else -> androidx.compose.foundation.text.selection.SelectionContainer {
-                MarkdownText(instructions, Modifier.testTag("bot-instructions-text"), onLink = onLink, compact = true,
-                    bodyStyle = MaterialTheme.typography.bodyMedium)
-            }
-        }
+            },
+            label = bot.permissionMode.title,
+            value = "",
+            onClick = if (manageable) { { showModes = true } } else null,
+            showLockWhenReadOnly = true,
+            tag = "bot-details-mode",
+        )
     }
 }
 
 @Composable
-private fun BotRuntimeRow(icon: @Composable () -> Unit, label: String, value: String, onClick: (() -> Unit)?, tag: String) {
+private fun BotDetailRow(
+    icon: @Composable () -> Unit,
+    label: String,
+    value: String,
+    onClick: (() -> Unit)?,
+    showLockWhenReadOnly: Boolean = false,
+    tag: String,
+) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 6.dp).testTag(tag),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 3.dp)
+            .testTag(tag),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon()
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        // The value takes the rest of the row and wraps, so a long runtime name is read in full.
-        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        if (onClick != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) { icon() }
+        Text(
+            label,
+            style = IosText.subheadline.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // iOS's Spacer(minLength: 8) between the two, then the value on one line, cut short at its end.
+        Spacer(Modifier.width(8.dp))
+        Text(
+            value,
+            style = IosText.subheadline,
+            textAlign = TextAlign.End,
+            color = LocalMuted.current,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onClick != null) {
+            Icon(painterResource(R.drawable.chat_lucide_chevron_right), null, Modifier.size(14.dp), tint = LocalMuted.current)
+        } else if (showLockWhenReadOnly) {
+            Icon(
+                painterResource(R.drawable.bot_access_lock),
+                stringResource(R.string.chat_bot_read_only),
+                Modifier.size(12.dp),
+                tint = LocalMuted.current,
+            )
+        }
     }
 }
+
+/** A Bot details card's title, as iOS's: 15sp semibold. */
+private val CardTitle = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold)
 
 /** A chat with no posts yet: its icon, its name and how it works, in Desktop's words: a Bot's own chat introduces the Bot. */
 @Composable
-private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: String, bot: Boolean, modifier: Modifier = Modifier) {
+private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: String, bot: Boolean, onHistory: (() -> Unit)? = null,
+                      modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(24.dp).testTag("chat-empty"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChatIcon(faces, title, 44.dp)
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        // iOS `.title3` semibold and `Theme.Text.secondary` (13) in `Theme.body`.
+        Text(title, style = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
         val lines = if (bot) listOf(stringResource(R.string.chats_empty_bot_body, title), stringResource(R.string.chats_empty_bot_start, title))
             else listOf(stringResource(R.string.chats_empty_chat_body))
-        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        lines.forEach { Text(it, style = IosText.footnote, color = MaterialTheme.colorScheme.secondary) }
+        // The Bot's earlier work is in its Task, not in this chat.
+        if (bot && onHistory != null) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onHistory).testTag("chat-empty-history"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.bot_task), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
+            Text(stringResource(R.string.chats_empty_history, title), Modifier.weight(1f), style = IosText.footnote, color = MaterialTheme.colorScheme.secondary)
+            Icon(painterResource(R.drawable.chats_lucide_chevron_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
+        }
     }
 }
 
 /** Newest at the bottom; the list opens there and keeps the reader's place while reading older posts. */
 @Composable
 internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>, viewerId: String?, onLink: (String) -> Unit, allowed: () -> Boolean = { true },
-                                downloads: TransferDownloads = remember { TransferDownloads() }) {
+                                downloads: TransferDownloads = remember { TransferDownloads() }, viewer: ai.nuphos.android.model.Reactor? = null) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(session.open, allowed)
@@ -524,31 +821,41 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
     Box(Modifier.fillMaxSize()) {
+        // Every row has the same space below it, 16 in a Bot's chat and 12 elsewhere, and the rows keep
+        // to a 720 reading width, as iOS (ChannelView.swift:446-452).
+        val gap = if (session.botId == null) 12.dp else 16.dp
         LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-            item(key = "typing") { TypingSlot(typing) }
-            items(reversed, key = { it.key }) { item ->
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap) } }
+            itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
                 // New rows fade in and rise a little as the rows on screen slide up to make room.
                 // The list keeps a reader's place by key, so someone reading older posts sees nothing move.
                 // Snapped, not switched off: the list keeps tracking positions, so nothing slides when this ends.
                 val motion = if (returning) Modifier.animateItem(fadeInSpec = snap(), placementSpec = snap(), fadeOutSpec = snap()) else Modifier.animateItem()
-                Box(motion.arrival(item.key in arrivals && !returning)) {
+                // "Answered in Inbox" tucks under the answer it follows, inside that row's space.
+                val below = if (reversed.getOrNull(index - 1) is ChannelItem.AnsweredInInbox) gap - 8.dp else gap
+                Box(motion.arrival(item.key in arrivals && !returning).widthIn(max = READABLE_WIDTH).fillMaxWidth().padding(bottom = below)) {
                     when (item) {
-                        is ChannelItem.Post -> PostRow(session, item.post, item.first, item.post.isMine(viewerId), onLink, allowed, downloads,
-                            flashed = flashed == item.post.id, onQuote = jump)
+                        // A Bot's 1:1 chat names nobody: the header already says who answers.
+                        // iOS stacks the wake line 6pt over the post it holds (ChannelView.swift:488-500).
+                        is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WakeRow(session, item.post.id, scope)
+                            PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
+                                flashed = flashed == item.post.id, onQuote = jump, viewer = viewer)
+                        }
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
                         is ChannelItem.Record -> RecordLine(item.text)
                         is ChannelItem.AnsweredInInbox -> AnsweredInInboxLine(item.post.isMine(viewerId))
                         is ChannelItem.Typing -> Unit
-                        is ChannelItem.Card -> Box(Modifier.padding(top = 12.dp)) { ai.nuphos.android.ui.chat.ToolCardView(item.card) }
+                        is ChannelItem.Card -> ai.nuphos.android.ui.chat.ToolCardView(item.card)
                         // A Bot's chat: what the Bot and the agents under it wait on, where it was asked.
                         is ChannelItem.Question -> item.question.let { question ->
                             BotQuestionCard(question, onOpen = { onLink(question.link(session.teamId)) },
                                 onAnswer = { option -> if (allowed()) session.answer(question, option, scope) },
                                 onForm = { body -> if (allowed()) session.answer(question, body, scope) },
                                 // The Bot's own questions are this chat's; only an agent under it is named.
-                                showsFrom = question.sessionId != session.botId, onLink = onLink,
+                                showsFrom = question.sessionId != session.questionsBotId, onLink = onLink,
                                 failure = session.answerFailure(question), onConnect = { connect(question) },
                                 onDismiss = { if (allowed()) session.dismiss(question, scope) })
                         }
@@ -556,10 +863,13 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                 }
             }
         }
-        if (!atLatest) SmallFloatingActionButton(
+        // iOS TranscriptList: a filled, neutral capsule (secondarySystemBackground, label tint) with no shadow.
+        if (!atLatest) Surface(
             onClick = { scope.launch { state.animateScrollToItem(0) } },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = scrollToLatest },
-        ) { Icon(Icons.Outlined.ArrowDownward, null) }
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp).size(40.dp)
+                .semantics { contentDescription = scrollToLatest },
+            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface,
+        ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.chat_lucide_arrow_down), null, Modifier.size(18.dp)) } }
     }
 }
 
@@ -567,7 +877,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, mine: Boolean, onLink: (String) -> Unit, allowed: () -> Boolean,
-                    downloads: TransferDownloads, flashed: Boolean = false, onQuote: (ChannelReply) -> Unit = {}) {
+                    downloads: TransferDownloads, flashed: Boolean = false, onQuote: (ChannelReply) -> Unit = {},
+                    viewer: ai.nuphos.android.model.Reactor? = null) {
     // Long-press opens the post's menu: Reply where the viewer can post, Select Text and Copy, as on iOS.
     var menu by remember { mutableStateOf(false) }
     // Select Text makes the words selectable, so a long-press there picks a passage instead of opening the menu.
@@ -576,9 +887,17 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
-    Row(Modifier.fillMaxWidth().padding(top = if (first) 12.dp else 4.dp)) {
-        if (mine) Spacer(Modifier.weight(1f).widthIn(min = 48.dp))
-        Column(Modifier.widthIn(max = 300.dp)
+    // Whoever may post may react, as on Desktop; a record Nuphos left is not a post to react to.
+    val canReact = canReply && viewer != null
+    val reactions = session.reactionDrafts.shown(post.id, post.reactions)
+    var picking by remember(post.id) { mutableStateOf(false) }
+    val setReaction = ai.nuphos.android.ui.chat.rememberReactionSetter { emoji, add -> viewer != null && session.react(post, emoji, viewer, add) }
+    // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
+    SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
+    // The other side keeps 48 free, as iOS (ChannelView.swift:674-704); the row's width is the bubble's limit.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        if (mine) Spacer(Modifier.width(48.dp))
+        Column(Modifier.weight(1f, fill = false)
             // While selecting, presses go to the words; a quick tap anywhere on the post ends it.
             .pointerInput(selecting) {
                 if (!selecting) return@pointerInput
@@ -591,83 +910,115 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             .combinedClickable(enabled = !selecting, interactionSource = null, indication = null, onClick = {},
                 onLongClickLabel = stringResource(R.string.chats_post_actions), onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
             .semantics { if (post.text.isNotEmpty()) customActions = listOf(CustomAccessibilityAction(selectText) { selecting = true; true }) },
-            horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chats_reply)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null) },
                     onClick = { menu = false; session.reply(post) })
+                if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
+                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
                 if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                     onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
                 if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
                     onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
             }
+            // Name 12 medium in the body color; the Bot tag 10 medium, muted, as iOS (ChannelView.swift:742-761).
             if (first && !mine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
+                modifier = Modifier.padding(horizontal = 4.dp).testTag("channel-sender")) {
                 Box(Modifier.testTag("channel-avatar")) { SenderAvatar(post) }
-                Text(post.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (post.isAgent) Text(stringResource(R.string.chats_bot), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(horizontal = 6.dp, vertical = 2.dp))
-            }
-            // The post this one answers; tapping it goes there.
-            post.replyTo?.let { reply ->
-                Text(quoted(reply.authorName, reply.text), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp).clip(RoundedCornerShape(4.dp))
-                        .clickable { onQuote(reply) }.testTag("channel-reply-quote")
-                        .drawQuoteBar(MaterialTheme.colorScheme.outlineVariant).padding(start = 10.dp))
+                Text(post.name, style = IosText.caption.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.secondary, maxLines = 1)
+                if (post.isAgent) Text(stringResource(R.string.chats_bot), style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Medium),
+                    color = LocalMuted.current,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 5.dp, vertical = 1.dp))
             }
             // A person's files show above their words, as on iOS.
-            if (post.uploads.isNotEmpty()) Box(Modifier.padding(bottom = 6.dp)) {
-                ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads)
-            }
-            // A post on its way shows the files it is uploading.
-            if (post.sending) session.sendingAttachments[post.id]?.forEach { attachment ->
-                Text(attachment.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 4.dp))
+            if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads)
+            // A post on its way shows the photos and files it is uploading: up to four 84dp thumbnails, 6 apart,
+            // 12 corners, as iOS (ChannelView.swift:781-788).
+            if (post.sending) session.sendingAttachments[post.id]?.takeIf { it.isNotEmpty() }?.let { attachments ->
+                Row(Modifier.testTag("channel-sending-attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    attachments.take(4).forEach { attachment ->
+                        Box(Modifier.testTag("channel-sending-thumbnail")) { ai.nuphos.android.ui.chat.AttachmentThumbnail(attachment, size = 84.dp, ring = false) }
+                    }
+                }
             }
             // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
             // its renderer can't answer the intrinsic measurement that sizing to the words needs.
-            if (post.text.isNotEmpty()) Surface(
-                modifier = if (remember(post.text) { containsMarkdownTable(post.text) }) Modifier else Modifier.width(IntrinsicSize.Max),
-                shape = RoundedCornerShape(18.dp),
-                color = when {
-                    flashed -> MaterialTheme.colorScheme.tertiaryContainer
-                    mine -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                }) {
-                Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                    val store = LocalAgentStore.current
-                    val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
-                    if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                        MarkdownText(shown, onLink = onLink, compact = true)
-                    } else MarkdownText(shown, onLink = onLink, compact = true)
+            // iOS (ChannelView.swift:763-778): yours in ink at 14%, others' sunken, ink at 30% while a quote's jump
+            // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble.
+            if (post.text.isNotEmpty() || post.replyTo != null) Surface(
+                modifier = (if (remember(post.text) { containsMarkdownTable(post.text) }) Modifier else Modifier.width(IntrinsicSize.Max)).testTag("channel-bubble"),
+                shape = bubbleShape(first, mine),
+                color = bubbleColor(flashed, mine)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The post this one answers, at the top of its bubble; tapping it goes there.
+                    post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
+                    if (post.text.isNotEmpty()) {
+                        val store = LocalAgentStore.current
+                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
+                        if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
+                            MarkdownText(shown, onLink = onLink, compact = true)
+                        } else MarkdownText(shown, onLink = onLink, compact = true)
+                    }
                 }
             }
-            // A post on its way says how far its files have uploaded, then that it is sending, as on iOS.
+            // A post on its way shows how far its files have got as a thin bar under it, as iOS (ChannelView.swift:685).
             if (post.sending) session.sendingProgress[post.id]?.let { progress ->
-                Text(if (progress.filesSent) stringResource(R.string.chat_upload_sending) else ai.nuphos.android.ui.chat.uploadProgressText(progress), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp).testTag("channel-upload-progress"))
+                ai.nuphos.android.ui.chat.UploadProgressBar(progress, Modifier.testTag("channel-upload-progress"))
             }
             // An agent's files show below its words, every group in one grid.
-            if (post.downloads.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) {
-                ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
-            }
+            if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
+            // Under the bubble on its side, as on Desktop; the add button joins the chips once there are some.
+            ai.nuphos.android.ui.chat.ReactionChips(reactions, viewer, if (canReact) setReaction else null,
+                if (canReact) ({ picking = true }) else null, alignEnd = mine)
+            if (picking && viewer != null) ai.nuphos.android.ui.chat.ReactionPicker(onPick = { emoji ->
+                picking = false
+                // Picking one the viewer already gave keeps it: the chip takes it back.
+                if (reactions.none { it.emoji == emoji && it.reactedBy(viewer) }) setReaction(emoji, true)
+            }, onDismiss = { picking = false })
         }
-        if (!mine) Spacer(Modifier.weight(1f).widthIn(min = 48.dp))
+        if (!mine) Spacer(Modifier.width(48.dp))
+    }
     }
 }
 
-/** A thin bar down the leading edge, as a quote has. */
-private fun Modifier.drawQuoteBar(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
-    drawRect(color, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height))
+/** The widest a transcript row reads, as iOS `readableWidth()`. */
+internal val READABLE_WIDTH = 720.dp
+
+internal fun bubbleShape(first: Boolean, mine: Boolean) = RoundedCornerShape(
+    topStart = if (!mine && first) 6.dp else 18.dp, topEnd = if (mine && first) 6.dp else 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+
+@Composable
+internal fun bubbleColor(flashed: Boolean, mine: Boolean) = when {
+    flashed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+    mine -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    // iOS `Theme.sunken`.
+    else -> MaterialTheme.colorScheme.primaryContainer
 }
 
-/** A centered time above a post that follows a pause of more than 15 minutes or starts a new day. */
+/** The quoted post as a filled block: its author, then two muted lines, as iOS (ChannelView.swift:713-731). */
+@Composable
+private fun ReplyQuote(reply: ChannelReply, onClick: () -> Unit) {
+    val description = "${reply.authorName} ${reply.text}"
+    // iOS `.padding(.horizontal, -4)`: 4 into the bubble's padding on both sides, not only the leading one.
+    Column(Modifier.layout { measurable, constraints ->
+        val bleed = 4.dp.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * bleed else constraints.maxWidth))
+        layout((placeable.width - 2 * bleed).coerceAtLeast(0), placeable.height) { placeable.place(-bleed, 0) }
+    }.widthIn(max = 240.dp).clip(RoundedCornerShape(10.dp))
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).clickable(onClick = onClick)
+        .semantics(mergeDescendants = true) { contentDescription = description }
+        .padding(horizontal = 10.dp, vertical = 7.dp).testTag("channel-reply-quote"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(reply.authorName, style = IosText.caption.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.secondary, maxLines = 1)
+        Text(reply.text, style = IosText.caption, color = LocalMuted.current, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A centered time above a post that follows a pause of more than 15 minutes or starts a new day: 12 regular, muted, as iOS. */
 @Composable
 private fun TimeDivider(at: java.time.Instant) {
-    Text(ChatTime.label(at), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
-        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp).testTag("channel-time"))
+    Text(ChatTime.label(at), style = IosText.caption, color = LocalMuted.current,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("channel-time"))
 }
 
 private val AVATAR = 20.dp
@@ -685,11 +1036,14 @@ private fun SenderAvatar(post: ChannelPost) {
 
 @Composable
 private fun PausedLine(text: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
-        .padding(horizontal = 14.dp, vertical = 8.dp).testTag("channel-paused"), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Outlined.Pause, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // A centered capsule with a hairline edge, as iOS (ChannelView.swift:793-806).
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp).testTag("channel-paused"), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.Pause, null, Modifier.size(9.dp), tint = MaterialTheme.colorScheme.tertiary)
+            Text(text, style = IosText.caption, color = MaterialTheme.colorScheme.secondary)
+        }
     }
 }
 
@@ -722,11 +1076,11 @@ private fun Modifier.arrival(new: Boolean): Modifier {
 }
 
 /**
- * Stays in the list so the dots can leave in place, not vanish with their row. It keeps a sliver of
+ * Stays in the list so the line can leave in place, not vanish with their row. It keeps a sliver of
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
-private fun TypingSlot(agents: List<ChannelAgent>) {
+internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp) {
     var leaving by remember { mutableStateOf(agents) }
     SideEffect { if (agents.isNotEmpty()) leaving = agents }
     Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
@@ -734,36 +1088,61 @@ private fun TypingSlot(agents: List<ChannelAgent>) {
             visible = agents.isNotEmpty(),
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top) + scaleOut(targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { TypingRow(agents.ifEmpty { leaving }) }
+        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { leaving }, open = agents.isNotEmpty()) } }
     }
 }
 
+/**
+ * One line under the chat while its agents work, as on Desktop (#5500): their faces, and — when one
+ * works alone — what it is doing in its own words, on the shimmering line a conversation's turn uses.
+ * Several at once are named instead: one step cannot speak for all of them.
+ */
 @Composable
-private fun TypingRow(agents: List<ChannelAgent>) {
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        agents.forEach { agent ->
-            val label = stringResource(R.string.chats_is_typing, agent.title.ifBlank { stringResource(R.string.chats_bot) })
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.semantics { contentDescription = label }) {
-                AgentAvatar(agent.sessionId, runtime = agent.provider, size = 36.dp)
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    TypingDots(Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
-                }
-            }
-        }
+private fun TypingRow(agents: List<ChannelAgent>, open: Boolean) {
+    val store = LocalAgentStore.current
+    val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
+    val crew = agents.joinToString(" ") { it.sessionId }
+    // The last words and whose they were, so a step that describes nothing leaves them standing.
+    // A crew that changed is another speaker, and its sentence is not theirs to go on saying.
+    var held by remember { mutableStateOf("" to "") }
+    // A line that closed forgets its words, as on Desktop. The row stays composed while it leaves, so a
+    // turn that starts before it has gone would otherwise begin with the last turn's words.
+    var closed by remember { mutableStateOf(false) }
+    val previous = if (held.first == crew && !(open && closed)) held.second else ""
+    val words = when {
+        names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
+        names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
+        else -> RuntimeObservation.heldWords(previous,
+            agents.firstOrNull()?.let { store.agentRuntime(it.sessionId) }, open = agents.size == 1)
+    }
+    SideEffect {
+        if (held != crew to words) held = crew to words
+        if (closed == open) closed = !open
+    }
+    // Named for who is at work rather than for the step, which changes every few seconds.
+    val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
+    val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label }) {
+        // 28 as iOS (ChannelView.swift:848-849).
+        ChatIcon(faces, names.firstOrNull().orEmpty(), 28.dp)
+        // Until the agent says what it is at, the line says it is thinking.
+        ActivityText(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, live = true,
+            modifier = Modifier.weight(1f), maxLines = 1)
     }
 }
 
 /** Three dots that brighten in a wave. With system animations off, the transition holds them still. */
 @Composable
-internal fun TypingDots(modifier: Modifier = Modifier) {
+internal fun TypingDots(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 7.dp) {
     val wave = rememberInfiniteTransition(label = "typing").animateFloat(0f, 1f,
         infiniteRepeatable(tween(durationMillis = 1_200, easing = LinearEasing)), label = "wave")
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    // 7 apart by 5, in the muted color, as iOS (ChannelView.swift:869-889).
+    val color = LocalMuted.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(size * 5 / 7)) {
         repeat(3) { index ->
             // Read while drawing, so the wave never recomposes the row.
-            Box(Modifier.size(6.dp).graphicsLayer {
+            Box(Modifier.size(size).graphicsLayer {
                 val phase = (wave.value - index / 3f + 1f) % 1f
                 alpha = 0.35f + 0.65f * (1f - abs(phase * 2f - 1f))
             }.background(color, CircleShape))
@@ -773,7 +1152,8 @@ internal fun TypingDots(modifier: Modifier = Modifier) {
 
 /** The conversation composer, posting to the chat: photos, files, paste and dictation work as there. */
 @Composable
-private fun ChannelComposer(session: ChannelSession) {
+private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: ChannelSession.BoxWake? = null) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val scope = rememberCoroutineScope()
@@ -800,13 +1180,21 @@ private fun ChannelComposer(session: ChannelSession) {
                 auth.generation == generation && auth.user?.id == account && store.workspaceRevision == workspace &&
                     AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed && !session.readOnly
             }
-            session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed)
+            // A post in a Bot's 1:1 chat suggests that Bot in the system share sheet (#5751).
+            val bot = session.botId?.let { id -> store.bots.firstOrNull { it.sessionId == id && it.isBot } }
+            session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed,
+                posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, scope, allowed) } },
+                waking = waking)
         },
-        canSubmit = auth.aiAllowed && store.selectedTeam?.id == session.teamId,
-        // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
-        mentions = if (store.selectedTeam?.id != session.teamId) null else remember(store, session.teamId, session.botId) {
-            ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId) {
-                store.mentionableSessions(session.teamId)
+        canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
+        // `@` offers the chat's own agents first, by name, then the viewer's other Bots and tasks, as their links (#6301).
+        // Their presence changes with every read and the menu does not show it, so it does not re-read the list.
+        mentions = if (store.selectedTeam?.id != session.teamId) null
+        else session.agents.map { it.copy(presence = null) }.let { agents ->
+            remember(store, session.teamId, session.botId, agents) {
+                ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId, agents.mapTo(mutableSetOf()) { it.sessionId }) {
+                    ai.nuphos.android.ui.chat.SessionMention.chatFirst(agents, store.mentionableSessions(session.teamId))
+                }
             }
         },
         draft = draft,
@@ -814,22 +1202,33 @@ private fun ChannelComposer(session: ChannelSession) {
         // A post that failed goes back into the composer.
         rejectedSubmission = session.unsent,
         onRejectedRestored = { session.unsent = null },
+        sharedSubmission = session.shared,
+        onSharedTaken = { session.shared = null },
         placeholder = stringResource(R.string.chats_message_placeholder, session.title),
         // Choosing to reply raises the keyboard.
         focusRequest = session.replyRequests,
     )
 }
 
-/** The post the next one answers, above the composer; × cancels. */
+/**
+ * The post the next one answers, above the composer, as iOS `ReplyChip` (ChannelView.swift:891-919):
+ * who in the body colour, then the quote on up to two lines in the muted one, both in `caption`; × cancels.
+ */
 @Composable
 internal fun ReplyChip(reply: ChannelReply, onCancel: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp).clip(RoundedCornerShape(14.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 12.dp).testTag("channel-reply-chip"),
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(NuphosRadius.card)
+        .background(colors.surfaceContainerHigh).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).testTag("channel-reply-chip"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(quoted(stringResource(R.string.chats_replying_to, reply.authorName), reply.text), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, stringResource(R.string.chats_cancel_reply), Modifier.size(18.dp)) }
+        Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.chats_replying_to, reply.authorName), style = IosText.caption, fontWeight = FontWeight.Medium,
+                color = colors.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(reply.text, style = IosText.caption, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("channel-reply-chip-text"))
+        }
+        Icon(Icons.Outlined.Cancel, stringResource(R.string.chats_cancel_reply),
+            Modifier.size(17.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onCancel), tint = colors.onSurfaceVariant)
     }
 }
 

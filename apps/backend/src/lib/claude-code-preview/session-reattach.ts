@@ -1,3 +1,4 @@
+import { config } from '@/config'
 import { getConversationPreviewAttachment, isConversationArchived } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
@@ -20,7 +21,7 @@ import { closeAutonomousTranscript, RUNTIME_CWD, sessionWorking } from './team-o
 
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
-export const REATTACH_DELAYS_MS = [0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000]
+export const REATTACH_DELAYS_MS = config.agent.sessionReattachDelaysMs
 
 type Sleep = (ms: number) => Promise<void>
 const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -215,7 +216,8 @@ async function stillOwned(session: TeamSession, transport: TeamPreviewClient): P
 }
 
 /** Retries wait for an offline computer, so an outage of any length spends
- *  no attempts and the session comes back when the computer does. */
+ *  no attempts and the session comes back when the computer does. False: someone
+ *  else holds the session now. Rejects once every retry failed against the runtime. */
 export async function reattachAfterTransportLoss(
   session: TeamSession,
   transport: TeamPreviewClient,
@@ -282,6 +284,8 @@ export async function reattachAfterTransportLoss(
         attempts: failure.attempts,
       })
       await markBackgroundWorkLost(session, 'unreachable')
+      // Unlike being superseded, giving up loses the turn: a lost-turn check says so.
+      throw failure.error
     }
 
     return false

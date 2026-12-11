@@ -65,7 +65,7 @@ export const botTurnScenarios: Scenario[] = [
       if (open !== 1) throw new Error(`Switch runtime opened ${String(open)} runtime lists`)
       // The refused turn stays with the Bot and would ride along with its next turn, so the
       // Bot moves on from this list and the turn runs once on the second agent. It stays there.
-      await pickInRow(page, 'E2E second agent', /^E2E second agent.*Claude Code/)
+      await pickInRow(page, 'E2E second agent', /^Claude Code/)
       await until('the refused turn to finish on the second agent', async () =>
         agentLog(stack).some(
           (entry) =>
@@ -84,7 +84,8 @@ export const botTurnScenarios: Scenario[] = [
     name: "a Bot chat's header stops saying Thinking within 1.5 s of the turn",
     run: async (page, stack) => {
       const marker = 'E2E_DELIVERY:pill-clears'
-      const thinking = page.locator('.workspace-agent-titlebar').getByText('Thinking…')
+      // A turn's pill says nothing in the bar: the step is its name, and its hover.
+      const thinking = page.locator('.workspace-agent-titlebar').getByLabel('Thinking…')
       const introductions = agentEvents(stack).filter(
         (event) => event === 'finish E2E_DELIVERY:missing',
       ).length

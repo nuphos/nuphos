@@ -16,6 +16,7 @@ type RowProvider = ConnectProvider | PersonalCredentialProvider
 const ACTION_LABEL: Partial<Record<ConnectRowStatus, string>> = {
   error: t('Try again'),
   available: t('Use in task'),
+  reconnect: t('Reconnect'),
 }
 
 function ProviderLogo({ provider }: { provider: RowProvider }) {
@@ -41,7 +42,7 @@ function RowAction({
   interactive: boolean
   /** Why this viewer cannot bind it: shown instead of Connect, which could only fail. */
   blocked?: { label: string }
-  onConnect?: () => void
+  onConnect: () => void
   onUse: () => void
 }) {
   if (status === 'connected') {
@@ -101,8 +102,7 @@ export function ConnectRow({
   status: ConnectRowStatus
   interactive: boolean
   blocked?: { label: string }
-  /** Absent on a personal row, which is connected in Settings and only ever selected here. */
-  onConnect?: () => void
+  onConnect: () => void
   onUse: () => void
 }) {
   const item = connectItem(provider)

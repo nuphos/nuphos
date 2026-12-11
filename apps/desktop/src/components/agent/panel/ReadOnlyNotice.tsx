@@ -15,9 +15,10 @@ import { BANNER, bannerCopy } from './agentBannerVariants'
 import { agentProblem } from './agentRowFix'
 import { CreditMeter } from './CreditMeter'
 import { dismissCredit } from './creditSnooze'
+import { useDeletedFreeBox } from './deletedFreeBox'
 import { dismissDisk } from './diskSnooze'
 import { ConversationActivityBadges } from './historyRows'
-import { runtimeGone, selectedAgentReachability } from './runtimeControlSignOut'
+import { deletedFreeBoxText, runtimeGone, selectedAgentReachability } from './runtimeControlSignOut'
 import { useAskedName } from './signInAsks'
 import { slackThreadFallbackUrl } from './slackThreadUrl'
 import { useClearCachesFix } from './useClearCachesFix'
@@ -117,6 +118,12 @@ const NOTICE_KINDS = new Set<BannerKind>(['disk', 'outdated', 'paused', 'creditO
 const isNotice = (kind: BannerKind): kind is Exclude<BannerKind, BlockedKind> =>
   NOTICE_KINDS.has(kind)
 
+const unreachableOf = (control: RuntimeControl) => {
+  const reachability = selectedAgentReachability(control)
+
+  return reachability === 'signIn' || reachability === 'offline' ? reachability : null
+}
+
 /**
  * Said before the message goes, not after it fails. A slim tab on the composer's
  * top edge: positioned out of flow, so showing or hiding it never moves the input.
@@ -136,10 +143,9 @@ export function AgentStatusBanner({
   /** Set for a new chat, a gone agent, or an offline computer the conversation may leave: the fix is picking another. */
   onSwitchAgent?: () => void
 }) {
-  const reachability = selectedAgentReachability(control)
   // A teammate's computer that asks its owner first: this conversation waits, or was declined.
   const shareApproval = useShareApprovalWait(control, control.sessionId)
-  const unreachable = reachability === 'signIn' || reachability === 'offline' ? reachability : null
+  const unreachable = unreachableOf(control)
   // Reachability comes first: an offline computer cannot run it even once approved.
   // Its agent is gone: nothing else about it matters until the conversation moves.
   const blocked: BlockedKind | null =
@@ -151,9 +157,13 @@ export function AgentStatusBanner({
   const { notice, device, reload } = useComputerNotice({ ...control, model })
   const [noticed, setNoticed] = useState(notice)
   const active: BannerKind | null = blocked ?? notice?.kind ?? null
-  // The words stay while the banner leaves, so it closes on what it said.
-  const [shown, setShown] = useState(active)
-  const selected = control.options?.find((instance) => instance.id === control.value?.id)
+  // The words stay while the banner leaves, so it closes on what it said: about the agent it was
+  // open for, not the one the conversation just moved to.
+  const [said, setSaid] = useState({ kind: active, control })
+  const { kind: shown, control: spoken } = said
+  const boxDeleted = useDeletedFreeBox(spoken.teamId, spoken.value?.id, shown === 'gone')
+  const deleted = shown === 'gone' && boxDeleted
+  const selected = spoken.options?.find((instance) => instance.id === spoken.value?.id)
   // The same fix the picker offers for this agent, so the two never disagree.
   const { fixes, dialogs } = usePickerFixes({
     teamId: control.teamId,
@@ -166,11 +176,14 @@ export function AgentStatusBanner({
   const outdatedFix = useOutdatedFix(control.teamId ?? '', device, selected?.id, reload)
   const clearFix = useClearCachesFix(control.teamId ?? '', device)
   const fix =
-    unreachable && selected ? agentProblem(selected, undefined, fixes.viewer)?.fix : undefined
+    unreachableOf(spoken) && selected
+      ? agentProblem(selected, undefined, fixes.viewer)?.fix
+      : undefined
 
-  if (active && active !== shown) setShown(active)
+  if (active && (active !== shown || control !== spoken)) setSaid({ kind: active, control })
   if (notice && JSON.stringify(notice) !== JSON.stringify(noticed)) setNoticed(notice)
-  const variant = shown ? BANNER[shown] : null
+  // A Box the cleanup deleted is not a fault, so it is not shown as an error.
+  const variant = shown ? BANNER[deleted ? 'paused' : shown] : null
   let copy: BannerCopy = { text: '', action: null }
 
   if (shown && isNotice(shown))
@@ -184,14 +197,15 @@ export function AgentStatusBanner({
   else if (shown)
     copy = bannerCopy(
       shown,
-      control,
+      spoken,
       fix,
       { ...fixes, ...(askedName && { askedName }) },
       onSwitchAgent,
     )
-  if (shown === 'offline' && !unreachable && control.offlineAgent)
+  if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
+  if (shown === 'offline' && !unreachableOf(spoken) && spoken.offlineAgent)
     copy = {
-      text: t('{name}’s computer is offline.', { name: control.offlineAgent }),
+      text: t('{name}’s computer is offline.', { name: spoken.offlineAgent }),
       action: null,
     }
   const { text, action } = copy

@@ -12,11 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import {
-  credentialsLeft,
-  deleteAgentCredentials,
-  deleteDefaultCredentials,
-} from './agent-credentials.ts'
+import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 
 function home(t: { after: (fn: () => void) => void }, files: Record<string, string>) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agent-credentials-'))
@@ -163,26 +159,14 @@ test('deleting from an empty or missing home succeeds, and so does doing it agai
   assert.equal(existsSync(path.join(root, 'missing')), false)
 })
 
-test('Antigravity is refused: its sign-in is the shared OS keyring', (t) => {
-  const { root } = home(t, {})
-
-  assert.throws(() => deleteAgentCredentials('antigravity', root), /Antigravity CLI/u)
-})
-
-test('a default Codex also loses the owner login its home links to', (t) => {
+test('Antigravity loses its token file; its conversations stay', (t) => {
   const { root, left } = home(t, {
-    'codex-home/auth.json': '{}',
-    'owner/.codex/auth.json': '{}',
-    'owner/.codex/config.toml': '',
+    '.gemini/antigravity-cli/antigravity-oauth-token': 'token',
+    '.gemini/antigravity-cli/conversation_summaries.db': 'chat',
   })
-  const env = { HOME: path.join(root, 'owner') }
 
-  deleteDefaultCredentials('codex', path.join(root, 'codex-home'), env)
-  assert.deepEqual(left(), ['owner/.codex/config.toml'])
-  // Only Codex links to the owner's home.
-  writeFileSync(path.join(root, 'owner/.codex/auth.json'), '{}')
-  deleteDefaultCredentials('claude-code', path.join(root, 'claude-home'), env)
-  assert.equal(existsSync(path.join(root, 'owner/.codex/auth.json')), true)
+  deleteAgentCredentials('antigravity', root)
+  assert.deepEqual(left(), ['.gemini/antigravity-cli/conversation_summaries.db'])
 })
 
 test('a reset of OpenCode passes only on a list it read empty, or a 1.x CLI without one', async () => {

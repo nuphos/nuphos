@@ -1,4 +1,6 @@
 export type BotImportTarget = { teamId: string; runtimeId: string; agentRuntime: string }
+/** Where an import starts: a preview that names no runtime takes the one a new Bot would, and returns it in `target`. */
+export type BotImportStart = { teamId: string } | BotImportTarget
 export type StarterBotOptions = {
   name: string
   locale: string
@@ -16,7 +18,16 @@ export type BotImportSetup = {
     prompt: string
     requestedEnabled: boolean
     timeZone: string
-    schedule: { kind: 'cron'; expression: string } | { kind: 'interval'; seconds: number }
+    schedule:
+      | { kind: 'cron'; expression: string }
+      | { kind: 'interval'; seconds: number }
+      // An email or calendar event of the owner's connected account, e.g. `gmail.new_message`.
+      | {
+          kind: 'event'
+          event: string
+          config?: Record<string, string | number>
+          payloadFilters?: { path: string; in?: string[]; notIn?: string[] }[]
+        }
   }[]
   manualTasks: { name: string; prompt: string; reason: string }[]
 }

@@ -6,19 +6,14 @@ struct LoginView: View {
     @Environment(\.colorScheme) private var colorScheme
     #if os(iOS)
     @AppStorage(OnboardingLanguage.preferenceKey) private var onboardingLanguage = ""
-    /// The first sign-in on this device, to Nuphos Cloud: the language picked here carries into the
-    /// onboarding a new account is shown next (`MobileOnboardingEntry`). Not when adding an account.
-    private var showsOnboardingLanguage: Bool {
-        #if DEBUG
-        if CommandLine.arguments.contains("-mobile-onboarding") ||
-            UserDefaults.standard.bool(forKey: "previewMobileOnboarding") { return true }
-        #endif
-        return onClose == nil && !session.addingAccount && session.savedAccounts.accounts.isEmpty
-            && (MobileOnboardingGate.anyServer() || NuphosAPI.baseURL == NuphosAPI.defaultBaseURL)
-    }
+    /// The onboarding language is picked on the welcome (`SignedOutEntry`) and carries through this
+    /// form, opened from it, into the onboarding a new account is shown next (`MobileOnboardingEntry`).
+    private var usesOnboardingLanguage: Bool { onBack != nil }
     #endif
     /// Set when the login is presented as a sheet that can be dismissed.
     var onClose: (() -> Void)? = nil
+    /// Set when the login was opened from the welcome, which its back button returns to.
+    var onBack: (() -> Void)? = nil
     var onContinueWithActiveAccount: (() -> Void)? = nil
     @AppStorage(NuphosAPI.baseURLKey) private var savedURL = ""
     @State private var path: [Screen] = []
@@ -63,19 +58,18 @@ struct LoginView: View {
                                 .accessibilityLabel("Close").disabled(signingIn)
                         }
                     }
-                    if session.addingAccount, onClose == nil, path.isEmpty {
+                    if let onBack, onClose == nil, path.isEmpty {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button(action: onBack) { LucideIcon("chevron-left") }
+                                .accessibilityLabel("Back").disabled(signingIn)
+                        }
+                    }
+                    if session.addingAccount, onClose == nil, onBack == nil, path.isEmpty {
                         ToolbarItem(placement: .topBarLeading) {
                             Button { Task { await session.cancelAddAccount() } } label: { LucideIcon("chevron-left") }
                                 .accessibilityLabel("Back").disabled(signingIn)
                         }
                     }
-                    #if os(iOS)
-                    if showsOnboardingLanguage {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            OnboardingLanguageMenu(selection: $onboardingLanguage)
-                        }
-                    }
-                    #endif
                     ToolbarItem(placement: .topBarTrailing) {
                         DesignButton("Server settings", image: "lucide-settings") { showingServer = true }
                             .labelStyle(.iconOnly).disabled(signingIn)
@@ -85,7 +79,7 @@ struct LoginView: View {
         .tint(Theme.heading)
         #if os(iOS)
         .transformEnvironment(\.locale) { locale in
-            if showsOnboardingLanguage, let picked = OnboardingLanguage.picked(onboardingLanguage) { locale = picked }
+            if usesOnboardingLanguage, let picked = OnboardingLanguage.picked(onboardingLanguage) { locale = picked }
         }
         #endif
         .sheet(isPresented: $showingServer) { LoginServerSettings() }
@@ -273,15 +267,6 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-        #if os(iOS)
-        .toolbar {
-            if showsOnboardingLanguage {
-                ToolbarItem(placement: .topBarTrailing) {
-                    OnboardingLanguageMenu(selection: $onboardingLanguage)
-                }
-            }
-        }
-        #endif
         .navigationBarBackButtonHidden(signingIn)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
@@ -308,15 +293,6 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-        #if os(iOS)
-        .toolbar {
-            if showsOnboardingLanguage {
-                ToolbarItem(placement: .topBarTrailing) {
-                    OnboardingLanguageMenu(selection: $onboardingLanguage)
-                }
-            }
-        }
-        #endif
         .scrollDismissesKeyboard(.interactively)
     }
 

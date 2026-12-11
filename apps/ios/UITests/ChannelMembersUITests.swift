@@ -30,6 +30,9 @@ final class ChannelMembersUITests: XCTestCase {
         set("POST /agent/conversations/\(chat)/agents", ["agents": [scribe, critic, atlas]])
         try openMembers(people: [person(me, "Jordan Lee", owner: true), riley], header: "channel-members-ios-header")
         shot("channel-members-ios-owner")
+        // A Bot opens its details from here, whoever owns it.
+        XCTAssertTrue(app.buttons["channel.bot.scribe"].exists, "Your Bot's row cannot be tapped")
+        XCTAssertTrue(app.buttons["channel.bot.critic"].waitForExistence(timeout: 10), "Someone else's Bot's row cannot be tapped")
         app.buttons["channel.addBot"].tap()
         let add = app.buttons["channel.addBot.atlas"]
         XCTAssertTrue(add.waitForExistence(timeout: 10), "Atlas was not offered")

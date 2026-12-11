@@ -31,6 +31,37 @@ data class RuntimeObservation(val snapshot: JsonValue, val observedAt: Double) {
             snapshot?.get("state")?.stringValue == "active" &&
                 snapshot["phase"]?.stringValue != "resume_disconnected" &&
                 snapshot["channelIds"]?.arrayValue?.any { it.stringValue == channelId } == true
+
+        /** A turn held on a question, a tool approval or any other request runs no step: its card answers it. */
+        fun holdsRequest(snapshot: JsonValue?): Boolean = snapshot?.get("requests")?.arrayValue?.isNotEmpty() == true
+
+        /**
+         * What a chat's line can say the agent is doing in its own words, as Desktop's `stepOf` ranks
+         * it: the words on the call it is running, then a command or a tool's own name (which the line
+         * never says, so null), then its plan entry. Null when it said nothing.
+         */
+        fun ownWords(snapshot: JsonValue?): String? {
+            val tools = snapshot?.get("tools")?.arrayValue.orEmpty().asReversed()
+            fun running(tool: JsonValue) = tool["status"]?.stringValue in RUNNING
+            fun has(value: JsonValue?) = !value?.stringValue.isNullOrEmpty()
+            tools.firstOrNull { running(it) && has(it["description"]) }?.let { return oneLine(it["description"]?.stringValue.orEmpty()) }
+            // A command says what runs, not why; a tool's name is no sentence either.
+            val shell = tools.any { it["terminal"]?.get("status")?.stringValue == "running" && has(it["terminal"]?.get("command")) }
+            if (shell || tools.any { running(it) && has(it["title"]) }) return null
+            if (snapshot?.get("phase")?.stringValue == "plan" && has(snapshot["label"])) return oneLine(snapshot["label"]?.stringValue.orEmpty())
+            return null
+        }
+
+        /**
+         * Desktop's `heldWords`: the words the running step put on itself, or the last words while a
+         * step describes none, so one line stands through the work. A closed line forgets, so the next
+         * turn never opens on the last one's words.
+         */
+        fun heldWords(previous: String, snapshot: JsonValue?, open: Boolean): String =
+            if (!open) "" else ownWords(snapshot) ?: previous
+
+        private val RUNNING = setOf("running", "in_progress", "pending")
+        private fun oneLine(text: String) = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
         fun now(): Double = System.nanoTime() / 1_000_000_000.0
         fun frameObservedAt(received: Double, wallMillis: Double, emittedMillis: Double?): Double =
             if (emittedMillis == null) Double.NEGATIVE_INFINITY else received - maxOf(0.0, wallMillis - emittedMillis) / 1000.0

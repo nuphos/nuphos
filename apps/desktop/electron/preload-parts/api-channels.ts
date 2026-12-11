@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron'
 
 import type {
   BotImportSelection,
+  BotImportStart,
   BotImportTarget,
   StarterBotOptions,
 } from '../../src/api/bot-import-types'
@@ -12,7 +13,7 @@ export const channelsApi = {
   agentPreviewStarterBot: (target: BotImportTarget, options: StarterBotOptions) =>
     ipcRenderer.invoke('agent:previewStarterBot', target, options),
   agentChooseBotImport: (
-    target: BotImportTarget,
+    target: BotImportStart,
     newCopy?: boolean | string,
     template?: { id: string; version: string },
   ) => ipcRenderer.invoke('agent:chooseBotImport', target, newCopy, template),
@@ -34,8 +35,16 @@ export const channelsApi = {
       runtimeId?: string
       agentRuntime?: string
       runtimeLabel?: string
+      public?: boolean
     },
   ) => ipcRenderer.invoke('agent:createBot', teamId, bot),
+  agentGetTeamDirectory: (teamId: string) => ipcRenderer.invoke('agent:getTeamDirectory', teamId),
+  agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
+    ipcRenderer.invoke('agent:setBotPublic', sessionId, teamId, isPublic),
+  agentListBotGuestChats: (botId: string, teamId: string) =>
+    ipcRenderer.invoke('agent:listBotGuestChats', botId, teamId),
+  agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>
+    ipcRenderer.invoke('agent:readBotGuestChat', botId, chatId, teamId),
   agentStartBotOnboarding: (sessionId: string, teamId: string, channelId: string) =>
     ipcRenderer.invoke('agent:startBotOnboarding', sessionId, teamId, channelId),
   agentWaitForRunEnd: (args: { sessionId: string; teamId: string; streamId: string }) =>

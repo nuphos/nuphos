@@ -167,7 +167,7 @@ export const dashboardScenarios: Scenario[] = [
         start: new Date(today.getTime() - 30 * DAY_MS),
         end: new Date(today.getTime() - 1),
       })
-      // The scheduler sweeps once a minute.
+      // The scheduler sweeps every 2 s on the e2e stack (backend-env.ts), once a minute otherwise.
       await until(
         'the scheduled run to roll the window to today',
         async () => {
@@ -187,6 +187,8 @@ export const dashboardScenarios: Scenario[] = [
   },
   {
     name: 'a personal dashboard stays its creator’s until shared, and an Administrator takes it over once they leave',
+    // No registered runtime remains, so a panel has nothing to run on.
+    expected: /"event":"dashboard\.panel\.exec_failed"/,
     run: async (_page, stack) => {
       const a = await joinTeam(stack, 'creator')
       const b = await joinTeam(stack, 'teammate')

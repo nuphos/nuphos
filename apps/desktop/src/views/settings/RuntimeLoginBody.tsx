@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
+import { queryClient } from '../../lib/query/client'
 import { agentProvider } from '../../types/runtime'
 
 import { AnsweredRows } from './AnsweredRows'
@@ -16,6 +17,7 @@ import { answered } from './runtimeLogin'
 import { RuntimeLoginStep } from './RuntimeLoginStep'
 import { SetupSteps } from './SetupSteps'
 import { VaultTokenPicker } from './VaultTokenPicker'
+import { vaultTokensKey } from './vaultTokens'
 
 import type { SignInMethod } from './ApiKeyEntry'
 import type { Answered } from './runtimeLogin'
@@ -32,6 +34,7 @@ export function RuntimeLoginBody({
   device,
   onSignOut,
   onVault,
+  onOwnSignIn,
 }: {
   teamId: string
   instance: RuntimeInstance
@@ -40,6 +43,8 @@ export function RuntimeLoginBody({
   device?: AgentDevice
   /** Offers a Claude Code token from Vault; called once the runtime uses the chosen one. */
   onVault?: () => void
+  /** Offers this computer's own sign-in in place of signing in the new runtime. */
+  onOwnSignIn?: () => void
   /** How it is signed in now, when it is. */
   current?: SignInMethod
   /** Signs out of the API key; `switching` when an account sign-in follows. */
@@ -173,11 +178,7 @@ export function RuntimeLoginBody({
         }
       : null
 
-  const local = instance.local
-  const vault =
-    keyable === 'claude-code' && onVault && local?.instanceId
-      ? { ...local, instanceId: local.instanceId }
-      : null
+  const vault = keyable === 'claude-code' && onVault ? (instance.local ?? null) : null
 
   async function pickVault(token: Parameters<typeof api.boxUseVaultToken>[3]) {
     if (!vault || !onVault || !token || !(await state.cancel())) return
@@ -187,6 +188,10 @@ export function RuntimeLoginBody({
       state.restart()
       throw cause
     }
+    // The runtime's card then says which token it signs in with.
+    await queryClient.invalidateQueries({
+      queryKey: vaultTokensKey(vault.deviceId, vault.instanceId),
+    })
     onVault()
   }
 
@@ -211,6 +216,7 @@ export function RuntimeLoginBody({
             account={account}
             vault={vault !== null}
             onChange={setMethod}
+            {...(onOwnSignIn ? { onOwnSignIn } : {})}
           />
         ) : method === 'key' ? (
           byKey(keyable)
@@ -219,7 +225,7 @@ export function RuntimeLoginBody({
             teamId={teamId}
             deviceId={vault.deviceId}
             deviceLabel={vault.deviceLabel}
-            instanceId={vault.instanceId}
+            {...(vault.instanceId ? { instanceId: vault.instanceId } : {})}
             {...(device ? { device } : {})}
             onUse={pickVault}
           />

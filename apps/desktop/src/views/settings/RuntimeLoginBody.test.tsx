@@ -197,6 +197,27 @@ test('a failed install turns its own step red, with the command and the raw erro
   }
 })
 
+test('Antigravity names its download source, says it is still going, and offers its command', async () => {
+  const view = await setup({
+    instance: { provider: 'antigravity', local: { deviceLabel: 'Atlas Studio' } },
+  })
+
+  try {
+    await view.show(installing)
+    assert.match(view.text(), /antigravity\.google/)
+
+    view.clock.now += 21_000
+    await view.wait(300)
+    assert.match(view.text(), /Still going\. Antigravity downloads from antigravity\.google first/)
+
+    await view.show({ attemptId: 'a', state: 'failed', error: 'curl: (28) Operation timed out' })
+    assert.match(view.text(), /curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash/)
+    assert.ok(view.container.querySelector('[aria-label="Copy install command"]'))
+  } finally {
+    await view.done()
+  }
+})
+
 test('a sign-in that fails after asking keeps the install done', async () => {
   const view = await setup()
 
@@ -319,17 +340,23 @@ test('a key in place of an account says what it signs out of', async () => {
 })
 
 test('a Claude Code runtime offers a Vault token only where it can use one', async () => {
-  const view = await setup({
-    instance: { ...claude, local: { ...claude.local, deviceId: 'd', instanceId: 'i' } },
-    onVault: () => {},
-  })
+  // An added runtime, and the computer's own one alike.
+  for (const instanceId of ['i', undefined]) {
+    const view = await setup({
+      instance: {
+        ...claude,
+        local: { ...claude.local, deviceId: 'd', ...(instanceId ? { instanceId } : {}) },
+      },
+      onVault: () => {},
+    })
 
-  try {
-    await view.show(waiting)
-    await view.wait(700)
-    assert.match(view.text(), /Use a token from VaultYours or shared with this computer/)
-  } finally {
-    await view.done()
+    try {
+      await view.show(waiting)
+      await view.wait(700)
+      assert.match(view.text(), /Use a token from VaultYours or shared with this computer/)
+    } finally {
+      await view.done()
+    }
   }
 })
 
