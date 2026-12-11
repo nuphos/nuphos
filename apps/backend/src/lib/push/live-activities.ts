@@ -5,12 +5,7 @@ import { logError, logEvent } from '@/lib/observability'
 import { apnsCredentials, isDeadToken, sendApns } from './apns'
 import { beginLiveActivityStart, pushDeviceStore, takeLiveActivityPending } from './devices'
 import { isActive, liveActivityCard } from './live-activity-card'
-import {
-  cardIcon,
-  idleWindow,
-  scheduleIdleEnd,
-  sweepIdleLiveActivities,
-} from './live-activity-idle'
+import { cardIcon, idleWindow, scheduleIdleEnd } from './live-activity-idle'
 import { liveActivityStore } from './live-activity-store'
 import { conversationTitle } from './turn-outcome'
 import { watcherCanRead } from './watchers'
