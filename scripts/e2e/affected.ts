@@ -22,6 +22,7 @@ export const standaloneEntries = [
   'run-agent-reset.ts',
   'run-steer-ack.ts',
   'run-ci-wake.ts',
+  'run-pr-autobind.ts',
   'run-free-box-delete.ts',
   'run-free-box-reissue.ts',
 ]
