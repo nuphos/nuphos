@@ -120,7 +120,8 @@ async function open(
 ) {
   const tab = page.getByRole('tab', { name: chat.tab })
 
-  if (by === 'row') await tab.click()
+  // Only to reach the row: a tab click also reopens the chat it showed last.
+  if (by === 'row' && (await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
   const row = page
     .getByRole('tabpanel', { name: chat.tab })
     .locator('[data-sidebar-row]')
