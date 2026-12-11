@@ -204,9 +204,10 @@ class OwnCredentialCardFixtureDeviceTest {
     /** The browser's redirect back to the app, through the manifest and MainActivity. */
     private fun returnToApp(data: String) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
+        // Repro for #6565: restore before the return, so its onNewIntent always replaces the intent.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(data)).setPackage(app.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
     }
 
     /** Saved to the run's additional test output, for the PR's screenshots. */
