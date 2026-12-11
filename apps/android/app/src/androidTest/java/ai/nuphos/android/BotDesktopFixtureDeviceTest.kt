@@ -907,6 +907,28 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("edit-bot-instructions").assertTextContains("Too long instructions.")
     }
 
+    /** Partial failure (title saves 200, instructions refused 400) keeps unsaved drafts intact. */
+    @Test fun partialFailureRefusalKeepsInstructionsDraft() {
+        composerFixture = true
+        refuseInstructions = true
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-edit-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-edit-entry").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-name").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("edit-bot-name").performTextReplacement("Release notes v2")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("edit-bot-instructions").performScrollTo().performTextReplacement("Unsaved draft instructions.")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("edit-bot-save").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-error").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_bot_edit_save_failed)).assertIsDisplayed()
+        compose.onNodeWithTag("edit-bot-error").assertTextEquals("Instructions must be at most 8000 characters")
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_ok)).performClick()
+        assertEquals("Release notes v2", sentTitle)
+        compose.onNodeWithTag("edit-bot-instructions").performScrollTo().assertTextContains("Unsaved draft instructions.")
+        compose.onNodeWithTag("edit-bot-name").performScrollTo().assertTextContains("Release notes v2")
+    }
+
     private fun openPlainDetails() {
         render("chat-plain", taskNavigation = true, listBots = true)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-entry").fetchSemanticsNodes().isNotEmpty() }
@@ -916,7 +938,6 @@ class BotDesktopFixtureDeviceTest {
 
     private fun captureComposer(name: String) {
         compose.waitForIdle()
-        Thread.sleep(400)
         val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
             ?: inst.targetContext.getExternalFilesDir(null) ?: error("No screenshot directory")
         output.mkdirs()

@@ -276,6 +276,7 @@ fun ChannelScreen(
         val editingAvatar = editingRow?.avatar ?: editingAgent?.avatar ?: ""
         val editingBackground = editingRow?.avatarBackground ?: editingAgent?.avatarBackground
         EditBotSheet(
+            botId = editing.sessionId,
             title = editingTitle,
             avatar = editingAvatar,
             background = editingBackground,

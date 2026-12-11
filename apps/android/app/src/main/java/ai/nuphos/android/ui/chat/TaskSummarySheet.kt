@@ -439,7 +439,6 @@ internal fun SummaryCard(
 @Composable
 private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
     val state = LocalAgentStore.current.taskState(task)
-    val waiting = state == AgentStore.TaskState.Waiting
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp).testTag("bot-task-row"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

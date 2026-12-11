@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun EditBotSheet(
+    botId: String,
     title: String,
     avatar: String,
     background: String?,
@@ -79,10 +80,11 @@ internal fun EditBotSheet(
 ) {
     val initialBackground = background ?: "none"
     val initialInstructions = instructions.orEmpty()
-    var name by remember(title, avatar, background, instructions) { mutableStateOf(title) }
-    var face by remember(title, avatar, background, instructions) { mutableStateOf(avatar) }
-    var tint by remember(title, avatar, background, instructions) { mutableStateOf(initialBackground) }
-    var text by remember(title, avatar, background, instructions) { mutableStateOf(initialInstructions) }
+    // Key drafts only on botId (matching iOS @State): partial saves or background reloads must not wipe unsaved edits.
+    var name by remember(botId) { mutableStateOf(title) }
+    var face by remember(botId) { mutableStateOf(avatar) }
+    var tint by remember(botId) { mutableStateOf(initialBackground) }
+    var text by remember(botId) { mutableStateOf(initialInstructions) }
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
