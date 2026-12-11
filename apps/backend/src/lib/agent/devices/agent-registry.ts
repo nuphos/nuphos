@@ -77,6 +77,8 @@ export type DeviceAgentRecords = {
   removedAgents?: PendingRemoval[]
   /** Agents to sign out once it can; unlike a removal, the agent stays listed meanwhile. */
   pendingResets?: PendingReset[]
+  /** Its host has reported an inventory (#6501); absent for a host from before it. */
+  listsAgents?: true
 }
 
 /** Whether a report's agent is one that was removed while its computer was offline. */
@@ -92,14 +94,16 @@ export function isPendingRemoval(
 }
 
 /** Whether a computer's record still has this agent. One leaves it when it is removed, so no
- *  report will bring it back. */
+ *  report will bring it back. A host from before its inventory registers only what it saw
+ *  signed in, so each agent of its own is kept. */
 export function keepsAgent(
   agent: Pick<RegisteredAgent, 'provider' | 'instanceId'>,
-  { agents = [], addedAgents = [] }: DeviceAgentRecords,
+  { agents = [], addedAgents = [], listsAgents }: DeviceAgentRecords,
 ): boolean {
   const key = registryKey(agent)
 
   return (
+    (!agent.instanceId && !listsAgents) ||
     agents.some((entry) => registryKey(entry) === key) ||
     addedAgents.some((entry) => entry.instanceId === key)
   )
@@ -160,24 +164,27 @@ export function signedOutAgents(
 }
 
 /** Registered agents get the latest report, but keep their name; an agent seen signed in
- *  for the first time joins. Nothing leaves here. Returns null when nothing changed. */
+ *  for the first time joins, and so does any agent of its own a host with an inventory lists.
+ *  Nothing leaves here. Returns null when nothing changed. */
 export function mergeAgentRegistry(
   registered: RegisteredAgent[],
   reported: RegisteredAgent[],
   status?: LocalRuntimeStatus,
 ): RegisteredAgent[] | null {
+  const inventory = status?.agentInventory
+  const listsOwn = (agent: RegisteredAgent) =>
+    !agent.instanceId && inventory?.includes(agent.provider)
   // A host with an inventory names every agent of its own it lists, so one it leaves out is gone.
-  const listed = registered.filter(
-    (agent) =>
-      agent.instanceId || !status?.agentInventory || status.agentInventory.includes(agent.provider),
-  )
+  const listed = registered.filter((agent) => agent.instanceId || !inventory || listsOwn(agent))
   const merged = new Map(listed.map((agent) => [registryKey(agent), agent]))
 
   for (const agent of reported) {
     const key = registryKey(agent)
     const known = merged.get(key)
 
-    if (known || agent.signedIn === true) merged.set(key, withReport(known, agent))
+    // Kept signed in or not, so offline it waits for its computer rather than reading as removed.
+    if (known || listsOwn(agent) || agent.signedIn === true)
+      merged.set(key, withReport(known, agent))
   }
   const next = [...merged.values()]
 

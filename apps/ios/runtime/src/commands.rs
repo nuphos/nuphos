@@ -39,6 +39,7 @@ pub static COMMANDS: &[(&str, unsafe extern "C" fn(c_int, *mut *mut c_char) -> c
     ("which", nr_cmd_which),
     ("yes", nr_cmd_yes),
     ("base64", nr_cmd_base64),
+    ("unzip", nr_cmd_unzip),
 ];
 
 /// Forces the linker to keep every command.
@@ -663,6 +664,14 @@ fn known_command(name: &str) -> bool {
     }
     let Ok(c) = CString::new(name) else { return false };
     unsafe { ios_executable(c.as_ptr()) != 0 }
+}
+
+// ---------------------------------------------------------------- unzip
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nr_cmd_unzip(argc: c_int, argv: *mut *mut c_char) -> c_int {
+    let a = unsafe { args(argc, argv) };
+    wrap(|| crate::unzip::run(&a[1..], &mut stdout(), &mut stderr()))
 }
 
 // ---------------------------------------------------------------- yes

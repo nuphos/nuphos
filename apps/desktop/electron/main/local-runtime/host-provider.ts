@@ -4,8 +4,11 @@
 // writes holds them. Desktop never reads these from a person's shell, which may hold keys meant
 // for something else; it has its own custom provider setting.
 
+import { existsSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
+import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { PROVIDER_KEY_ENV } from './custom-provider.ts'
 
@@ -45,9 +48,51 @@ export const CLAUDE_PROVIDER_ENV = [
  */
 export const CODEX_PROVIDER_ENV = ['OPENAI_BASE_URL', 'OPENAI_API_KEY'] as const
 
+/**
+ * Antigravity's: Vertex AI through Application Default Credentials, or else the Gemini API, or a
+ * gateway serving it, with a key. The key also needs the switch in the agent's settings.json.
+ */
+export const VERTEX_PROVIDER_ENV = [
+  'AGY_ADC_AUTH',
+  'GOOGLE_APPLICATION_CREDENTIALS',
+  'GOOGLE_CLOUD_PROJECT',
+  'GOOGLE_CLOUD_QUOTA_PROJECT',
+  'GOOGLE_CLOUD_LOCATION',
+] as const
+export const GEMINI_PROVIDER_ENV = ['GEMINI_API_KEY', 'GOOGLE_GEMINI_BASE_URL'] as const
+
 const OPENAI_API = 'https://api.openai.com/v1'
 const set = (env: NodeJS.ProcessEnv, key: string) => env[key]?.trim() || undefined
 const host = (url: string | undefined) => (url ? new URL(url).host : undefined)
+/** As `agy` reads it, a Go boolean. */
+const vertex = (env: NodeJS.ProcessEnv) => /^(1|t|true)$/iu.test(set(env, 'AGY_ADC_AUTH') ?? '')
+
+/** The variables of the provider an agent uses, whether set or not. */
+function providerVariables(
+  provider: LocalAgentProvider,
+  env: NodeJS.ProcessEnv,
+): readonly string[] {
+  if (provider === 'claude-code') return CLAUDE_PROVIDER_ENV
+  if (provider === 'codex') return CODEX_PROVIDER_ENV
+  if (provider !== 'antigravity') return []
+
+  return vertex(env) ? VERTEX_PROVIDER_ENV : set(env, 'GEMINI_API_KEY') ? GEMINI_PROVIDER_ENV : []
+}
+
+/**
+ * gcloud's own ADC file, from `gcloud auth application-default login`: a conversation's HOME is
+ * not this computer's, so `agy` would not find it there.
+ */
+function gcloudCredentials(env: NodeJS.ProcessEnv): string | undefined {
+  const config =
+    set(env, 'CLOUDSDK_CONFIG') ??
+    (process.platform === 'win32'
+      ? path.join(env.APPDATA ?? '', 'gcloud')
+      : path.join(env.HOME ?? os.homedir(), '.config', 'gcloud'))
+  const file = path.join(config, 'application_default_credentials.json')
+
+  return existsSync(file) ? file : undefined
+}
 
 /** The variables this agent gets from the host; empty when none is set. */
 export function hostProviderEnv(
@@ -59,15 +104,16 @@ export function hostProviderEnv(
 
     return key ? { [PROVIDER_KEY_ENV.codex]: key } : {}
   }
-  if (provider !== 'claude-code') return {}
-
-  return Object.fromEntries(
-    CLAUDE_PROVIDER_ENV.flatMap((name) => {
+  const variables = Object.fromEntries(
+    providerVariables(provider, env).flatMap((name) => {
       const value = set(env, name)
 
       return value ? [[name, value]] : []
     }),
   )
+  const adc = vertex(env) && !variables.GOOGLE_APPLICATION_CREDENTIALS && gcloudCredentials(env)
+
+  return adc ? { ...variables, GOOGLE_APPLICATION_CREDENTIALS: adc } : variables
 }
 
 /** Where the agent's requests go, shown in place of its sign-in; undefined without a provider. */
@@ -78,6 +124,13 @@ export function hostProviderName(
   try {
     if (provider === 'codex')
       return set(env, 'OPENAI_API_KEY') && host(set(env, 'OPENAI_BASE_URL') ?? OPENAI_API)
+    if (provider === 'antigravity') {
+      if (vertex(env)) return 'Google Vertex AI'
+
+      return (
+        set(env, 'GEMINI_API_KEY') && (host(set(env, 'GOOGLE_GEMINI_BASE_URL')) ?? 'Gemini API')
+      )
+    }
     if (provider !== 'claude-code') return
     if (set(env, 'CLAUDE_CODE_USE_BEDROCK')) return 'Amazon Bedrock'
     if (set(env, 'CLAUDE_CODE_USE_VERTEX')) return 'Google Vertex AI'
@@ -91,11 +144,9 @@ export function hostProviderName(
 
 /** One line for the terminal: which agents use the host's provider, by variable name only. */
 function summary(env: NodeJS.ProcessEnv): string | undefined {
-  const lines = (['claude-code', 'codex'] as const).flatMap((provider) => {
+  const lines = (['claude-code', 'codex', 'antigravity'] as const).flatMap((provider) => {
     const name = hostProviderName(provider, env)
-    const names = (provider === 'codex' ? CODEX_PROVIDER_ENV : CLAUDE_PROVIDER_ENV).filter((key) =>
-      set(env, key),
-    )
+    const names = providerVariables(provider, env).filter((key) => set(env, key))
 
     return name ? [`  ${provider}: ${name} (${names.join(', ')})`] : []
   })
@@ -107,7 +158,8 @@ function summary(env: NodeJS.ProcessEnv): string | undefined {
 
 /**
  * The host's agents with its provider: its variables reach openab by name, it stands in for the
- * sign-in, and a Codex home carries its endpoint. Unchanged without provider variables.
+ * sign-in, and a Codex home carries its endpoint, an Antigravity home its switch to the Gemini
+ * API. Unchanged without provider variables.
  */
 export function withHostProvider(
   env: NodeJS.ProcessEnv,
@@ -138,6 +190,8 @@ export function withHostProvider(
           baseUrl: set(env, 'OPENAI_BASE_URL') ?? OPENAI_API,
           models: [],
         })
+      if (provider === 'antigravity' && home && hostProviderName('antigravity', env))
+        applyAntigravityProvider(home, !vertex(env))
 
       return home
     },

@@ -42,6 +42,7 @@ chat_sources=(
   nuphos-ios/Models/Connector.swift \
   nuphos-ios/Models/OnboardingConnectors.swift \
   nuphos-ios/Models/AgentRuntime.swift \
+  nuphos-ios/Models/SelectorBox.swift \
   nuphos-ios/Models/NuphosUser.swift \
   nuphos-ios/Models/Team.swift \
   nuphos-ios/Services/SignInSessions.swift \
@@ -102,7 +103,6 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   nuphos-ios/Services/Chat/AnsweredQuestion.swift \
   nuphos-ios/Services/Desktop/*.swift \
   nuphos-ios/Services/Terminal/TerminalSession.swift \
-  nuphos-ios/Models/SelectorBox.swift \
   nuphos-ios/Views/Chat/ChatRow.swift \
   nuphos-ios/Views/Chat/ShareSessionSheet.swift \
   nuphos-ios/Views/Components/AvatarView.swift \
