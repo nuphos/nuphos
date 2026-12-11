@@ -259,19 +259,20 @@ impl Shell {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let out_path = self.tmp.join(format!("{id}.out"));
         let err_path = self.tmp.join(format!("{id}.err"));
-        let done = Arc::new(AtomicBool::new(false));
-        let status = Arc::new(Mutex::new(None::<i32>));
+        // The tree's exit status, set once by its thread, which then wakes the supervisor.
+        let finished = Arc::new((Mutex::new(None::<i32>), Condvar::new()));
         {
             let shell = self.clone();
             let (out_path, err_path) = (out_path.clone(), err_path.clone());
-            let (done, status, job) = (done.clone(), status.clone(), job.clone());
+            let (finished, job) = (finished.clone(), job.clone());
             let spawned = std::thread::Builder::new()
                 .name(format!("shell-{id}"))
                 .stack_size(1024 * 1024)
                 .spawn(move || {
                     let code = shell.run_tree(id, &script, &out_path, &err_path, &job);
-                    *lock(&status) = Some(code);
-                    done.store(true, Ordering::SeqCst);
+                    let (status, wake) = &*finished;
+                    *lock(status) = Some(code);
+                    wake.notify_all();
                 });
             if spawned.is_err() {
                 sink(ExecOutputStream::Stderr, b"cannot start shell thread\n".to_vec());
@@ -284,15 +285,21 @@ impl Shell {
         let started = Instant::now();
         let mut cancel: Option<(Instant, bool)> = None;
         loop {
-            std::thread::sleep(POLL);
-            let finished = done.load(Ordering::SeqCst);
+            // Wakes as soon as the tree exits; otherwise after POLL to stream output and check limits.
+            let exited = {
+                let (status, wake) = &*finished;
+                wake.wait_timeout_while(lock(status), POLL, |code| code.is_none())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .0
+                    .is_some()
+            };
             for (tail, stream) in [(&mut out, ExecOutputStream::Stdout), (&mut err, ExecOutputStream::Stderr)] {
                 let bytes = tail.read_new();
                 if !bytes.is_empty() {
                     sink(stream, bytes);
                 }
             }
-            if finished {
+            if exited {
                 break;
             }
             match cancel {
@@ -321,7 +328,7 @@ impl Shell {
         let _ = std::fs::remove_file(&err_path);
         match cancel {
             Some((_, timed_out)) => Outcome::Cancelled { timed_out, stopped: true },
-            None => Outcome::Exited(lock(&status).unwrap_or(1)),
+            None => Outcome::Exited(lock(&finished.0).unwrap_or(1)),
         }
     }
 
