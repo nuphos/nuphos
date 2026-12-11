@@ -898,6 +898,8 @@ internal fun ActivityText(
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
     tag: String? = "activity-live",
+    /** How long the band takes to cross, in ms. */
+    period: Int = 1400,
 ) {
     val base = color
     val overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -907,7 +909,7 @@ internal fun ActivityText(
     val band = rememberInfiniteTransition(label = "activity").animateFloat(
         initialValue = -0.3f, targetValue = 1.3f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
+            androidx.compose.animation.core.tween(period, easing = androidx.compose.animation.core.LinearEasing)),
         label = "activity-band",
     )
     Text(text, color = base, style = style, maxLines = maxLines, overflow = overflow, modifier = modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier)

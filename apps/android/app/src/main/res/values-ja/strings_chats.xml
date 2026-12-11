@@ -109,4 +109,5 @@
     <string name="chat_integration_owner_hint">このタスクの認証情報は、タスクの所有者が選べます。</string>
     <string name="chat_integration_connect_hint_admin">アカウントがまだ接続されていませんか？コネクタで追加してから、ここに戻って選んでください。</string>
     <string name="chat_integration_connect_hint_member">アカウントがまだ接続されていませんか？チームの管理者にコネクタで追加してもらい、ここに戻って選んでください。</string>
+    <string name="chats_working_open">タスクを開く</string>
 </resources>
