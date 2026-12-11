@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -61,6 +63,8 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -82,9 +86,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -94,9 +102,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.window.Dialog
@@ -112,6 +122,9 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
+import com.mikepenz.markdown.compose.extendedspans.ExtendedSpanPainter
+import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
+import com.mikepenz.markdown.compose.extendedspans.SpanDrawInstructions
 import com.mikepenz.markdown.compose.LocalMarkdownDimens
 import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
 import com.mikepenz.markdown.compose.components.MarkdownComponent
@@ -137,6 +150,10 @@ import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.model.markdownExtendedSpans
+import com.mikepenz.markdown.model.markdownInlineContent
+import com.mikepenz.markdown.model.MarkdownExtendedSpans
+import com.mikepenz.markdown.model.MarkdownInlineContent
 import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.model.rememberStreamingMarkdownState
@@ -146,7 +163,9 @@ import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
+import org.intellij.markdown.parser.MarkdownParser
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMElementTypes.HEADER
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes.CELL
@@ -167,6 +186,8 @@ fun MarkdownText(
     bodyStyle: TextStyle? = null,
     /** Enables text selection across prose and code blocks without blocking link/image taps or scroll. */
     selectable: Boolean = false,
+    /** A mark before the links it [LinkLead.marks], as a conversation link's state in a chat bubble. */
+    linkLead: LinkLead? = null,
 ) {
     val fallbackHandler = LocalUriHandler.current
     val uriHandler = remember(onLink, fallbackHandler) {
@@ -190,9 +211,9 @@ fun MarkdownText(
             if (segments.size == 1 && segments[0] is MarkdownSegment.Markdown) {
                 val single = (segments[0] as MarkdownSegment.Markdown).text
                 if (streamLatch.value) {
-                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle)
+                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle, linkLead)
                 } else {
-                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle)
+                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle, linkLead)
                 }
             } else {
                 Column(documentModifier, verticalArrangement = Arrangement.spacedBy(spacing.paragraph.dp)) {
@@ -201,9 +222,9 @@ fun MarkdownText(
                             is MarkdownSegment.Markdown -> {
                                 val useStreaming = streamLatch.value && index == segments.lastIndex
                                 if (useStreaming) {
-                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle)
+                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, linkLead)
                                 } else {
-                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle)
+                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, linkLead)
                                 }
                             }
                             is MarkdownSegment.Image -> NuphosMarkdownImage(
@@ -229,7 +250,7 @@ fun MarkdownText(
 }
 
 @Composable
-private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?) {
+private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?) {
     var generation by remember { mutableIntStateOf(0) }
     val latestText by rememberUpdatedState(text)
     key(generation) {
@@ -247,7 +268,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 }
             }
         }
-        NuphosMarkdown(compact, bodyStyle) {
+        NuphosMarkdown(compact, bodyStyle, linkLead, text) {
             Markdown(
                 streamingMarkdownState = state,
                 modifier = modifier,
@@ -258,15 +279,17 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 animations = it.animations,
                 components = it.components,
                 annotator = it.annotator,
+                extendedSpans = it.extendedSpans,
+                inlineContent = it.inlineContent,
             )
         }
     }
 }
 
 @Composable
-private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?) {
+private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?) {
     val markdownState = rememberMarkdownState(text, retainState = true)
-    NuphosMarkdown(compact, bodyStyle) {
+    NuphosMarkdown(compact, bodyStyle, linkLead, text) {
         Markdown(
             markdownState = markdownState,
             modifier = modifier,
@@ -277,6 +300,8 @@ private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Bo
             animations = it.animations,
             components = it.components,
             annotator = it.annotator,
+            extendedSpans = it.extendedSpans,
+            inlineContent = it.inlineContent,
             loading = {},
         )
     }
@@ -289,10 +314,12 @@ private class MarkdownChrome(
     val components: MarkdownComponents,
     val padding: MarkdownPadding,
     val annotator: MarkdownAnnotator,
+    val extendedSpans: MarkdownExtendedSpans,
+    val inlineContent: MarkdownInlineContent,
 )
 
 @Composable
-private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Composable (MarkdownChrome) -> Unit) {
+private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, text: String, content: @Composable (MarkdownChrome) -> Unit) {
     // iOS AssistantMarkdown: body 17 with 4 pt between lines, every heading the body size in semibold.
     // The whole line height counts on the first and last line too, as iOS lays lines out, so an item or
     // paragraph is as tall as its lines.
@@ -305,8 +332,18 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val codeShade = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
     val colors = markdownColor(text = textColor, codeBackground = codeShade, inlineCodeBackground = codeShade)
-    // Links take the accent colour without an underline, as on iOS.
-    val linkStyles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary))
+    // Links take the accent colour without an underline, as on iOS; where links lead with a mark they are medium and dotted underneath.
+    val linkStyles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = if (linkLead != null) FontWeight.Medium else null))
+    val density = LocalDensity.current
+    val extendedSpans = if (linkLead != null) markdownExtendedSpans {
+        remember(density, textColor, linkLead) { ExtendedSpans(DottedLinks(density, textColor, linkLead.marks)) }
+    } else markdownExtendedSpans()
+    // One slot for each marked link, named by its URL, so a mark knows its link and the words keep their text.
+    val inlineContent = markdownInlineContent(remember(linkLead, text) {
+        linkLead?.let { lead -> leadTargets(text, lead).associate { url ->
+            LINK_LEAD + url to InlineTextContent(Placeholder(1.25.em, 1.em, PlaceholderVerticalAlign.TextCenter)) { lead.content(url) }
+        } }.orEmpty()
+    })
     val heading = body.copy(fontWeight = FontWeight.SemiBold, lineHeight = if (bodyStyle == null) IosText.body.lineHeight else body.lineHeight)
     val typography = markdownTypography(
         h1 = heading,
@@ -361,11 +398,11 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     val padding = markdownPadding(block = 0.dp, list = 0.dp, listItemTop = 0.dp, listItemBottom = spacing.list.dp, listIndent = 0.dp)
     // Markdown joins a single newline into a space; a chat post keeps the line the person typed.
     // A bare URL ends where bareUrlEnd says, not at the next ASCII space.
-    val annotator = remember(compact, linkStyles) {
+    val annotator = remember(compact, linkStyles, linkLead) {
         markdownAnnotator(config = markdownAnnotatorConfig(eolAsNewLine = compact)) { content, child ->
-            if (child.type != GFMTokenTypes.GFM_AUTOLINK || child.parent?.type == MarkdownElementTypes.LINK_TEXT) {
-                return@markdownAnnotator false
-            }
+            if (child.parent?.type == MarkdownElementTypes.LINK_TEXT) return@markdownAnnotator false
+            leadTarget(child, content, linkLead)?.let { appendInlineContent(LINK_LEAD + it, LINK_LEAD_TEXT) }
+            if (child.type != GFMTokenTypes.GFM_AUTOLINK) return@markdownAnnotator false
             val literal = child.getUnescapedTextInNode(content)
             val url = literal.take(bareUrlEnd(literal))
             if (url == literal) return@markdownAnnotator false
@@ -374,8 +411,93 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
             true
         }
     }
-    content(MarkdownChrome(colors, typography, animations, components, padding, annotator))
+    content(MarkdownChrome(colors, typography, animations, components, padding, annotator, extendedSpans, inlineContent))
 }
+
+/** What [MarkdownText] puts before the links [marks] accepts, given URL and words: [content] draws it in a 1.25em slot. */
+class LinkLead(val marks: (url: String, label: String) -> Boolean, val content: @Composable (String) -> Unit)
+
+private const val LINK_LEAD = "nuphos-link-lead:"
+
+/** A mark's place in the words: a word joiner, which TalkBack and a copy pass over, never the link's URL. */
+private const val LINK_LEAD_TEXT = "\u2060"
+
+/** Where a link node points when [lead] marks it; a link's words, or a bare link's URL, are its label. */
+private fun leadTarget(node: ASTNode, content: String, lead: LinkLead?): String? {
+    if (lead == null || node.parent?.type == MarkdownElementTypes.LINK_TEXT) return null
+    val url = linkTarget(node, content) ?: return null
+    val label = node.findChildOfType(MarkdownElementTypes.LINK_TEXT)?.getUnescapedTextInNode(content)?.removeSurrounding("[", "]") ?: url
+    return url.takeIf { lead.marks(it, label) }
+}
+
+/** The links in [text] that [lead] marks, found as the renderer finds them: a link's own parts are not links again. */
+internal fun leadTargets(text: String, lead: LinkLead): Set<String> {
+    val found = mutableSetOf<String>()
+    fun walk(node: ASTNode) {
+        if (linkTarget(node, text) == null) node.children.forEach(::walk) else leadTarget(node, text, lead)?.let(found::add)
+    }
+    walk(MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(text))
+    return found
+}
+
+/** Where a link node points: a `[text](url)`, a `<url>`, or a bare URL up to where [bareUrlEnd] ends it. */
+private fun linkTarget(node: ASTNode, content: String): String? = when (node.type) {
+    MarkdownElementTypes.INLINE_LINK -> node.findChildOfType(MarkdownElementTypes.LINK_DESTINATION)
+        ?.getUnescapedTextInNode(content)?.removeSurrounding("<", ">")
+    MarkdownElementTypes.AUTOLINK -> node.getUnescapedTextInNode(content).removeSurrounding("<", ">")
+    GFMTokenTypes.GFM_AUTOLINK -> node.getUnescapedTextInNode(content).let { it.take(bareUrlEnd(it)) }
+    else -> null
+}
+
+/**
+ * A bubble's links, dotted [LINK_UNDERLINE_DROP] under the baseline; the ones [ink] accepts take the words' [color].
+ */
+internal class DottedLinks(density: Density, private val color: Color, private val ink: (url: String, label: String) -> Boolean) : ExtendedSpanPainter() {
+    private val drop = with(density) { LINK_UNDERLINE_DROP.toPx() }
+    private val dot = with(density) { 1.dp.toPx() }
+    private val pitch = with(density) { 2.5.dp.toPx() }
+
+    override fun decorate(span: SpanStyle, start: Int, end: Int, text: AnnotatedString, builder: AnnotatedString.Builder) = span
+
+    override fun decorate(link: LinkAnnotation, start: Int, end: Int, text: AnnotatedString, builder: AnnotatedString.Builder): LinkAnnotation {
+        val url = (link as? LinkAnnotation.Url)?.url ?: return link
+        if (!ink(url, text.text.substring(start, end.coerceAtMost(text.length)))) return link
+        val style = (link.styles?.style ?: SpanStyle()).copy(color = color)
+        return LinkAnnotation.Url(url, TextLinkStyles(style), link.linkInteractionListener)
+    }
+
+    override fun drawInstructionsFor(layoutResult: TextLayoutResult, color: Color?): SpanDrawInstructions {
+        val text = layoutResult.layoutInput.text
+        val lines = text.getLinkAnnotations(0, text.length).flatMap { range ->
+            val fallback = color ?: this.color
+            val tint = range.item.styles?.style?.color?.takeOrElse { fallback } ?: fallback
+            dottedRuns(layoutResult, range.start, range.end).map { it to tint }
+        }
+        return SpanDrawInstructions {
+            lines.forEach { (run, tint) ->
+                val y = run.second + drop
+                drawLine(tint, Offset(run.first.start, y), Offset(run.first.endInclusive, y), strokeWidth = dot,
+                    cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, pitch)))
+            }
+        }
+    }
+}
+
+/** Each line a text range covers: its left-to-right extent and the line's baseline. */
+internal fun dottedRuns(layout: TextLayoutResult, start: Int, end: Int): List<Pair<ClosedFloatingPointRange<Float>, Float>> {
+    if (end <= start) return emptyList()
+    return (layout.getLineForOffset(start)..layout.getLineForOffset(end - 1)).mapNotNull { line ->
+        val from = maxOf(start, layout.getLineStart(line))
+        val to = minOf(end, layout.getLineEnd(line, visibleEnd = true))
+        if (to <= from) return@mapNotNull null
+        val a = layout.getBoundingBox(from)
+        val b = layout.getBoundingBox(to - 1)
+        minOf(a.left, b.left)..maxOf(a.right, b.right) to layout.getLineBaseline(line)
+    }
+}
+
+/** The text's underline sits about 1dp under its baseline; a bubble's dotted line sits 2dp under that. */
+private val LINK_UNDERLINE_DROP = 3.dp
 
 /** iOS `Theme.Text` gives Markdown lines 4 pt of spacing on top of the text style's own line height. */
 private val MARKDOWN_LINE_SPACING = 4.sp

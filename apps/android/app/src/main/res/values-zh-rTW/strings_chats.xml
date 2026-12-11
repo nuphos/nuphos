@@ -108,4 +108,6 @@
     <string name="chat_integration_owner_hint">任務擁有者可以為此任務選擇憑證。</string>
     <string name="chat_integration_connect_hint_admin">帳號還沒連接？請先在連接器中新增，再回到這裡選擇。</string>
     <string name="chat_integration_connect_hint_member">帳號還沒連接？請團隊管理員在連接器中新增，再回到這裡選擇。</string>
+    <string name="chats_link_running_for">執行中 · %1$s</string>
+    <string name="chats_link_no_access">無法存取</string>
 </resources>
