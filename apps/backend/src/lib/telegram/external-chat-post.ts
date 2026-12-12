@@ -65,17 +65,13 @@ async function postTopic(
 
     return parseMessageMetadata(post?.metadata)?.telegramThreadId
   }
-  // A newer topic may arrive while the Bot is composing its answer.
-  if (readThrough !== undefined) {
-    const lastRead = await agentMessages().findOne(
-      { ...filter, index: readThrough },
+  // Later arrivals must not influence this answer. The last message read
+  // cannot stand for every topic in the batch either.
+  const recent = agentMessages()
+    .find(
+      { ...filter, ...(readThrough !== undefined ? { index: { $lte: readThrough } } : {}) },
       { projection: { metadata: 1 } },
     )
-
-    return parseMessageMetadata(lastRead?.metadata)?.telegramThreadId
-  }
-  const recent = agentMessages()
-    .find(filter, { projection: { metadata: 1 } })
     .sort({ index: -1 })
     .limit(51)
   const topics = new Set<number>()
