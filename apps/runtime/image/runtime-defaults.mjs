@@ -1,5 +1,4 @@
-import { nuphosStreamReplyImages } from './reply-image-stream.mjs'
-import { nuphosReplyImages, nuphosUploadReplyImages } from './reply-images.mjs'
+import { nuphosReplyImages } from './reply-images.mjs'
 
 // Pull the team's skill bundle into the workspace, and the owner's personal skills into
 // the conversation's own home.
@@ -413,56 +412,25 @@ export async function nuphosTraceRestore(params, operation, restore) {
   }
 }
 
-export function patchRuntimeDefaults(source) {
-  const anchor = 'async newSession(params) {'
-  // Skills live in the container, so a session reopened after a restart needs them again.
-  const reopenAnchors = ['async loadSession(params) {', 'async resumeSession(params) {']
-  for (const handler of [anchor, ...reopenAnchors])
-    if (source.split(handler).length !== 2)
-      throw new Error(`Expected exactly one native ACP \`${handler}\` handler.`)
-  const shebang = source.match(/^#![^\n]*\n/)?.[0] ?? ''
-  let body = source.slice(shebang.length).replace(
-    anchor,
-    `async newSession(params) {
-    await nuphosSyncRuntimeSkills(params);
-    return nuphosReplyImages(this, params, await nuphosApplyRuntimeDefaults(this, params, await this.nuphosNewSession(params)));
+// New sessions get their ID from the adapter. Restores can replay messages
+// before returning, so install their stream handler before starting the replay.
+export async function nuphosRunSession(agent, params, method, syncSkills) {
+  if (method === 'newSession') {
+    await syncSkills(params)
+    const response = await agent.nuphos_newSession(params)
+    const configured = await nuphosApplyRuntimeDefaults(agent, params, response)
+    return nuphosReplyImages(agent, params, configured)
   }
-  async nuphosNewSession(params) {`,
-  )
-  for (const handler of reopenAnchors) {
-    const method = handler.includes('loadSession') ? 'loadSession' : 'resumeSession'
-    body = body.replace(
-      handler,
-      `${handler}
-        return nuphosTraceRestore(params, '${method}', async (nuphosRestorePhase) => {
-            await nuphosSyncRuntimeSkills(params);
-            nuphosRestorePhase('adapter-restore');
-            nuphosReplyImages(this, params, { sessionId: params.sessionId });
-            try {
-                return await nuphosApplyRuntimeDefaults(this, params, await this.nuphos_${method}(params, nuphosRestorePhase));
-            } finally {
-                await this.nuphosFlushReplyImages?.(params.sessionId);
-            }
-        });
+
+  return nuphosTraceRestore(params, method, async (step) => {
+    await syncSkills(params)
+    step('adapter-restore')
+    nuphosReplyImages(agent, params, { sessionId: params.sessionId })
+    try {
+      const response = await agent[`nuphos_${method}`](params, step)
+      return await nuphosApplyRuntimeDefaults(agent, params, response)
+    } finally {
+      await agent.nuphosFlushReplyImages?.(params.sessionId)
     }
-    async nuphos_${method}(params, nuphosRestorePhase) {`,
-    )
-  }
-  return `${shebang}${nuphosStreamReplyImages.toString()}\n${nuphosReplyImages.toString()}\n${nuphosUploadReplyImages.toString()}\n${nuphosSyncRuntimeSkills.toString()}\n${nuphosApplyRuntimeDefaults.toString()}\n${nuphosTraceRestore.toString()}\n${body}`
-}
-
-// Before every prompt of a live session, the team skills are re-synced, and for Claude
-// the personal skills too, since the sender of a turn may differ from the last one's.
-// The session picks the change up from disk. Strict on purpose: losing this silently
-// would leave one member's skills in place for the next.
-export function patchSkillsRefresh(source) {
-  const anchors = source.match(/async prompt\(params(?:, signal)?\) \{/gu) ?? []
-
-  if (anchors.length !== 1)
-    throw new Error('Expected exactly one native ACP `async prompt(params) {` handler.')
-
-  return source.replace(
-    anchors[0],
-    `${anchors[0]}\n        await globalThis.nuphosRefreshSkills?.(this, params);`,
-  )
+  })
 }
