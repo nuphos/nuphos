@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+
+import * as recall from './recall'
 
 type Meeting = { botId: string; botName: string; url: string; endedAt?: Date }
 
@@ -27,9 +29,13 @@ const sent = (url: string, endedAt?: Date) => ({
 const others = (count: number) =>
   Array.from({ length: count }, (_, i) => sent(`https://meet.google.com/other-${String(i)}`))
 
+const status = spyOn(recall, 'meetingBotStatus')
+
 beforeEach(() => {
   recent = []
   filter = undefined
+  status.mockReset()
+  status.mockResolvedValue({ joined: true, last: { code: 'in_call_recording' } })
 })
 
 describe('assertCanJoin', () => {
@@ -70,5 +76,29 @@ describe('assertCanJoin', () => {
     recent = [sent('https://meet.google.com/abc-defg-hij', new Date(now - 60_000))]
 
     await expect(assertCanJoin('team-1', call, 20, now)).resolves.toBeUndefined()
+  })
+
+  test('a Meet code in another case, or a Zoom meeting on a regional host, is the same call', async () => {
+    recent = [sent('https://meet.google.com/ABC-DEFG-HIJ'), sent('https://us02web.zoom.us/j/123/')]
+
+    await expect(assertCanJoin('team-1', call, 20, now)).rejects.toThrow('already in that call')
+    await expect(
+      assertCanJoin('team-1', new URL('https://zoom.us/j/123?pwd=x'), 20, now),
+    ).rejects.toThrow('already in that call')
+  })
+
+  test('a bot Recall says has left does not hold the call, though its end webhook never came', async () => {
+    recent = [sent('https://meet.google.com/abc-defg-hij')]
+    status.mockResolvedValue({ joined: true, last: { code: 'call_ended' } })
+
+    await expect(assertCanJoin('team-1', call, 20, now)).resolves.toBeUndefined()
+    expect(status).toHaveBeenCalledWith('b')
+  })
+
+  test('when Recall cannot say, the bot is taken to still be in the call', async () => {
+    recent = [sent('https://meet.google.com/abc-defg-hij')]
+    status.mockRejectedValue(new Error('Recall is down'))
+
+    await expect(assertCanJoin('team-1', call, 20, now)).rejects.toThrow('already in that call')
   })
 })

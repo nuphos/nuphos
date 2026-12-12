@@ -18,4 +18,5 @@ const expiresAtField = z
     'When the question stops mattering, such as whether to join a meeting before it ends, as an ISO time with Z or an offset. It is then withdrawn unanswered and you are not told, so no answer by then means no.',
   )
 
-export const aboutFields = { about: aboutField.optional(), expiresAt: expiresAtField.optional() }
+/** What a question is about, and when it stops mattering. */
+export const contextFields = { about: aboutField.optional(), expiresAt: expiresAtField.optional() }

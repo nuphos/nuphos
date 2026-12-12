@@ -16,6 +16,7 @@ import {
   createMeetingBot,
   leaveMeeting,
   logMeetingBotFailure,
+  meetingBotStatus,
   recallConfig,
   sendMeetingChat,
 } from './recall'
@@ -60,8 +61,31 @@ function meetingBrief(url: string, brief?: string): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** The call a link is for: a query string such as ?authuser=0 is the same call. */
-const callOf = (url: URL) => url.host + url.pathname.replace(/\/$/, '')
+/** The call a link is for: a query string, a trailing slash, a Meet code's case or a Zoom region is the same call. */
+function callOf({ host, pathname }: URL) {
+  const path = stripTrailingSlashes(pathname)
+
+  if (host === 'meet.google.com') return host + path.toLowerCase()
+
+  return (host.endsWith('.zoom.us') ? 'zoom.us' : host) + path
+}
+
+/** Recall's statuses for a bot that is out of its call. */
+const OUT_OF_CALL = new Set([
+  'call_ended',
+  'done',
+  'fatal',
+  'analysis_done',
+  'analysis_failed',
+  'media_expired',
+])
+
+/** A Task's bot is still in its call unless Recall says it left: its end webhook may never have come. */
+const stillInCall = (botId: string) =>
+  meetingBotStatus(botId).then(
+    ({ last }) => !OUT_OF_CALL.has(last?.code ?? ''),
+    () => true,
+  )
 
 /**
  * Each call bot has one meeting Task, so a team's recent ones are its usage, and
@@ -86,7 +110,8 @@ export async function assertCanJoin(teamId: string, url: URL, limit: number, now
     ({ meeting }) => meeting && !meeting.endedAt && callOf(new URL(meeting.url)) === callOf(url),
   )?.meeting
 
-  if (there) throw new Error(`${there.botName} from this team is already in that call.`)
+  if (there && (await stillInCall(there.botId)))
+    throw new Error(`${there.botName} from this team is already in that call.`)
   if (recent.length >= limit)
     throw new Error(
       `This team has sent ${String(limit)} bots to meetings in the last 24 hours, its limit. Try again later.`,

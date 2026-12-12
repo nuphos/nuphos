@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { PERSONAL_CREDENTIAL_PROVIDERS } from '@/models/personal-credentials'
 
-import { aboutFields } from './decision-about'
+import { contextFields } from './decision-about'
 import {
   bodyField,
   bodyRequired,
@@ -219,7 +219,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
             ),
           ...secretSchema,
           device: z.string().optional().describe('`computer` only: the computer to hand over.'),
-          ...aboutFields,
+          ...contextFields,
         })
         .superRefine(bodyRequired),
       execute: async (input) => {
