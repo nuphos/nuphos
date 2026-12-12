@@ -23,6 +23,8 @@ export type PlaudBindResult = {
 }
 
 const pending = new Map<string, Pending>()
+// The dialog may close before the backend returns the authorization state.
+const starting = new Set<{ teamId: string }>()
 
 /** Whether a callback's state still belongs to an attempt in progress. */
 export const hasPending = (state: string) => pending.has(state)
@@ -31,7 +33,20 @@ export async function startInstall(
   teamId: string,
   share?: atlas.BindingShare,
 ): Promise<PlaudBindResult> {
-  const { authorizeUrl, state } = await atlas.startPlaudOAuth(teamId, share)
+  const attempt = { teamId }
+
+  starting.add(attempt)
+  const { authorizeUrl, state } = await atlas
+    .startPlaudOAuth(teamId, share)
+    .catch((error: unknown) => {
+      starting.delete(attempt)
+      throw error
+    })
+
+  if (!starting.delete(attempt)) {
+    await atlas.cancelPlaudOAuth(teamId, state).catch(() => {})
+    throw new Error('Plaud OAuth cancelled')
+  }
 
   return new Promise<PlaudBindResult>((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -53,6 +68,7 @@ export async function startInstall(
 }
 
 export function cancelAllPending() {
+  starting.clear()
   for (const [state, p] of pending) {
     clearTimeout(p.timeout)
     atlas.cancelPlaudOAuth(p.teamId, state).catch(() => {})
@@ -66,6 +82,9 @@ export function cancelAllPending() {
 // timeout — also invalidates the authorize URL still open in the browser, so a
 // late approval can't create a binding the UI never hears about.
 export function cancelPending(teamId: string) {
+  for (const attempt of starting) {
+    if (attempt.teamId === teamId) starting.delete(attempt)
+  }
   for (const [state, p] of pending) {
     if (p.teamId !== teamId) continue
     pending.delete(state)

@@ -27,23 +27,21 @@ type Phase = 'idle' | 'waiting'
 export function BindPlaudDialog({ open, teamId, onClose, onBound }: Props) {
   const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
-  const attemptRef = useRef(0)
+  const attemptRef = useRef<symbol | null>(null)
 
-  // Single teardown path for every way the dialog can close — the Close/Cancel
-  // button (which calls onClose → open=false) or the parent flipping `open` to
-  // false directly. If an OAuth attempt is still in flight, invalidate it (so a
-  // late-resolving startPlaudOAuth is ignored) and tear down the pending grant
-  // server-side so the authorize URL left open in the browser can't complete
-  // into a ghost binding.
+  // A retry dialog can unmount without ever rendering open=false. Tie the
+  // pending authorization to the lifetime of the open dialog for this team.
   useEffect(() => {
-    if (open || phase !== 'waiting') return
-    attemptRef.current += 1
-    void api.atlasCancelPlaudOAuth(teamId).catch(() => {})
-  }, [open, phase, teamId])
+    if (!open) return
 
-  // Reset on open, not on close: the teardown above still has to see the
-  // 'waiting' phase it keys off, and the closed dialog is already fading out.
-  useResetOnKey(String(open), () => {
+    return () => {
+      if (attemptRef.current === null) return
+      attemptRef.current = null
+      void api.atlasCancelPlaudOAuth(teamId).catch(() => {})
+    }
+  }, [open, teamId])
+
+  useResetOnKey(open ? teamId : '', () => {
     if (open) setShareList(null)
     if (open) setPhase('idle')
   })
@@ -53,19 +51,21 @@ export function BindPlaudDialog({ open, teamId, onClose, onBound }: Props) {
   }
 
   async function startInstall() {
-    const attempt = ++attemptRef.current
+    const attempt = Symbol('Plaud authorization')
+
+    attemptRef.current = attempt
 
     setPhase('waiting')
     try {
       await api.atlasStartPlaudOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
       if (attempt !== attemptRef.current) return
-      // Reset before closing so the close effect doesn't see a 'waiting' phase
-      // and cancel the grant we just successfully completed.
+      attemptRef.current = null
       setPhase('idle')
       onBound()
       onClose()
     } catch (e) {
       if (attempt !== attemptRef.current) return
+      attemptRef.current = null
       setPhase('idle')
       toast.apiError(t('Could not connect {name}', { name: 'Plaud' }), e)
     }
