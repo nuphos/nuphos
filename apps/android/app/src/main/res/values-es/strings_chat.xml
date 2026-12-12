@@ -107,7 +107,7 @@
     <string name="chat_share_search_teammates">Buscar compañeros</string>
     <string name="chat_share_no_teammates">No hay compañeros para añadir</string>
     <string name="chat_share_computer_title">¿Permitir también el uso de este ordenador?</string>
-    <string name="chat_share_computer_body">Añadir a esta persona a la tarea también le permite usar esta ordenador, incluidos sus archivos, inicios de sesión y escritorio. Agrega solo a personas de confianza. ¿Continuar?</string>
+    <string name="chat_share_computer_body">Añadir a esta persona a la tarea también le permite usar este ordenador, incluidos sus archivos, inicios de sesión y escritorio. Añade solo a personas de confianza. ¿Continuar?</string>
     <string name="chat_continue">Continuar</string>
     <string name="chat_share_update_failed">No se pudo actualizar el uso compartido</string>
     <string name="chat_scroll_to_latest">Ir a lo más reciente</string>

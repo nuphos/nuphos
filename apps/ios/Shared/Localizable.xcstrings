@@ -4765,7 +4765,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a esta persona al chat también le permite usar esta computadora, incluidos sus archivos, inicios de sesión y escritorio. Agrega solo a personas de confianza. ¿Continuar?"
+            "value" : "Añadir a esta persona al chat también le permite usar esta computadora, incluidos sus archivos, inicios de sesión y escritorio. Añade solo a personas de confianza. ¿Continuar?"
           }
         },
         "fr" : {
@@ -4817,7 +4817,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a esta persona a la tarea también le permite usar esta computadora, incluidos sus archivos, inicios de sesión y escritorio. Agrega solo a personas de confianza. ¿Continuar?"
+            "value" : "Añadir a esta persona a la tarea también le permite usar esta computadora, incluidos sus archivos, inicios de sesión y escritorio. Añade solo a personas de confianza. ¿Continuar?"
           }
         },
         "fr" : {
