@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { hashKey, useQuery } from '@tanstack/react-query'
 import { Copy, Globe } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
@@ -42,15 +42,25 @@ export function CloudWatchAlarmDetailView({
 }) {
   const [rangeMinutes, setRangeMinutes] = useState(180)
   const canChart = alarm.kind === 'metric' && !!alarm.metricName && !!metricDataLoader
+  // An alarm can be retargeted without changing its ARN. Only range changes
+  // may reuse datapoints from the same metric configuration.
+  const series = hashKey([
+    alarm.region,
+    alarm.namespace,
+    alarm.metricName,
+    alarm.dimensions,
+    alarm.statistic,
+  ])
   const metric = useQuery({
-    queryKey: queryKeys.cloudWatchAlarm(scope, alarm.arn, 'metric', rangeMinutes),
+    queryKey: queryKeys.cloudWatchAlarm(scope, alarm.arn, 'metric', series, rangeMinutes),
     queryFn: () => metricDataLoader?.(alarm, rangeMinutes) ?? null,
     enabled: canChart,
-    // A new range keeps the last chart on screen while it loads.
     placeholderData: (previous, query) => {
       const key = query?.queryKey
 
-      return key && key[1] === scope && key[2] === alarm.arn ? previous : undefined
+      return key && key[1] === scope && key[2] === alarm.arn && key[4] === series
+        ? previous
+        : undefined
     },
   })
   const historyQuery = useQuery({
