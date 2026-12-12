@@ -8,7 +8,7 @@ import { TriggerRow } from './TriggerRow'
 import { useTriggers } from './useTriggers'
 
 export function ChatSummaryTriggers({ teamId, sessionId }: { teamId: string; sessionId: string }) {
-  const { triggers, loaded, error, pending, toggle } = useTriggers(teamId, sessionId)
+  const { triggers, loaded, error, pending, update } = useTriggers(teamId, sessionId)
   const [openId, setOpenId] = useState<string | null>(null)
   const asks = useBotTriggerAsks()
 
@@ -43,7 +43,8 @@ export function ChatSummaryTriggers({ teamId, sessionId }: { teamId: string; ses
             open={openId === trigger.id}
             busy={pending.has(trigger.id)}
             onToggleOpen={() => setOpenId((open) => (open === trigger.id ? null : trigger.id))}
-            onToggle={(enabled) => void toggle(trigger, enabled)}
+            onToggle={(enabled) => void update(trigger, { enabled })}
+            onQuietChange={(quietWhenNoPost) => void update(trigger, { quietWhenNoPost })}
             askHint={t('Ask here to change this trigger.')}
           />
         </div>

@@ -116,7 +116,7 @@ function BotTriggers({
   name: string
   onEdit?: (message: string) => void
 }) {
-  const { triggers, loaded, error, pending, toggle } = useTriggers(teamId, sessionId)
+  const { triggers, loaded, error, pending, update } = useTriggers(teamId, sessionId)
   const [openId, setOpenId] = useState<string | null>(null)
 
   return (
@@ -150,7 +150,8 @@ function BotTriggers({
                 open={openId === trigger.id}
                 busy={pending.has(trigger.id)}
                 onToggleOpen={() => setOpenId((open) => (open === trigger.id ? null : trigger.id))}
-                onToggle={(enabled) => void toggle(trigger, enabled)}
+                onToggle={(enabled) => void update(trigger, { enabled })}
+                onQuietChange={(quietWhenNoPost) => void update(trigger, { quietWhenNoPost })}
                 onEdit={onEdit}
               />
             </div>

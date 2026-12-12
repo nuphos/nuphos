@@ -2908,6 +2908,7 @@
   "Mutable": "เปลี่ยนแปลงได้",
   "Mutations": "การแก้ไข",
   "Mutations only": "เฉพาะการเปลี่ยนแปลง",
+  "Mute mobile notifications when no message is sent": "ปิดเสียงการแจ้งเตือนบนมือถือเมื่อไม่ได้ส่งข้อความ",
   "My Hetzner Project": "โปรเจกต์ Hetzner ของฉัน",
   "My Linode Account": "บัญชี Linode ของฉัน",
   "My connections": "การเชื่อมต่อของฉัน",

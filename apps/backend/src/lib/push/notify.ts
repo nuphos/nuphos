@@ -196,7 +196,9 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
           const plan = outcome.kind === 'failed' ? null : await planNumber(run, conversation)
 
           // Silence never hides approvals, errors, or plans discovered outside MCP.
-          if (outcome.kind === 'finished' && !outcome.text.trim() && plan === null) return null
+          if (outcome.kind === 'finished' && plan === null) {
+            if (!outcome.text.trim() || (run.quietWhenNoPost && !outcome.sentMessage)) return null
+          }
 
           return { text: outcomeBody(outcome, plan), quiet: outcome.kind === 'finished' && !plan }
         },

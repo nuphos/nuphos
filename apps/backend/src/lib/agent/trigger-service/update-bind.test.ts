@@ -139,3 +139,14 @@ describe('a Trigger stored without a Task', () => {
     expect(writes.filter((entry) => entry.collection === 'agent_triggers')).toHaveLength(0)
   })
 })
+
+test('a quiet completion preference updates independently of the schedule and enabled state', async () => {
+  storedTrigger = { ...legacyTrigger, targetSessionId: 'bound-session' }
+  const id = triggerId.toHexString()
+
+  expect((await updateTrigger(id, OWNER, { quietWhenNoPost: true })).quietWhenNoPost).toBe(true)
+  expect(writes[0]?.update.$set).toMatchObject({ quietWhenNoPost: true })
+  expect(writes[0]?.update.$set).not.toHaveProperty('enabled')
+  storedTrigger.quietWhenNoPost = true
+  expect((await updateTrigger(id, OWNER, { quietWhenNoPost: false })).quietWhenNoPost).toBe(false)
+})

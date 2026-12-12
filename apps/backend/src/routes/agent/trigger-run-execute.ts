@@ -78,15 +78,10 @@ export type TriggerRunParams = {
   channelIds?: string[]
   /** Only channel posts started this turn: its end is not pushed to the owner. */
   channelWoken?: boolean
+  quietWhenNoPost?: boolean
 }
 
-/**
- * Execute an agent session on behalf of a trigger (cron or webhook).
- * Runs to completion without returning an HTTP stream to the trigger caller,
- * while still creating the same resumable AgentRun used by the interactive UI.
- * Slack sessions can therefore be opened mid-run from Nuphos and observe the
- * accepted user turn plus live model/tool output.
- */
+/** A headless turn still creates a resumable AgentRun, so people can follow it live in the app. */
 export async function executeAgentForTrigger(params: TriggerRunParams): Promise<AgentRunOutcome> {
   const { userId, teamId, sessionId, messages, firstMessage } = params
   const conversationOwnerUserId = params.conversationOwnerUserId ?? userId
@@ -154,6 +149,8 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
     channelIds: params.channelIds,
     channelWoken: params.channelWoken,
   })
+
+  if (params.quietWhenNoPost) run.quietWhenNoPost = true
 
   // Every caller of this function is headless — nobody on the other end can
   // press Stop, so the turn needs an outer bound of its own.

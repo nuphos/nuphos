@@ -9,5 +9,6 @@ export type NotifiableRun = {
   approvalPushed?: boolean
   activityRecorded?: Promise<unknown>
   trace?: { userId: string; teamId?: string }
-  channelWoken?: boolean // see AgentRun.channelWoken
+  channelWoken?: boolean
+  quietWhenNoPost?: boolean
 }

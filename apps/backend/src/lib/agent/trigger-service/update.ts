@@ -113,6 +113,9 @@ export async function updateTrigger(
     patch.minIntervalSeconds !== trigger.minIntervalSeconds
   const filtersChanged =
     JSON.stringify(nextFilters ?? []) !== JSON.stringify(trigger.payloadFilters ?? [])
+  const quietChanged =
+    patch.quietWhenNoPost !== undefined &&
+    patch.quietWhenNoPost !== Boolean(trigger.quietWhenNoPost)
   const enabledChanged = nextEnabled !== trigger.enabled
   const expiresAtChanged =
     patch.expiresAt !== undefined && patch.expiresAt?.getTime() !== trigger.expiresAt?.getTime()
@@ -127,7 +130,7 @@ export async function updateTrigger(
 
   if (expiresAtChanged && patch.expiresAt) validateExpiresAt(patch.expiresAt)
 
-  if (!nameChanged && !enabledChanged && !substantiveChanged) {
+  if (!quietChanged && !nameChanged && !enabledChanged && !substantiveChanged) {
     return serializeTrigger(trigger)
   }
 
@@ -158,6 +161,7 @@ export async function updateTrigger(
       ...(nameChanged ? { name: nextName } : {}),
       ...(messageTemplateChanged ? { messageTemplate: nextMessageTemplate } : {}),
       ...(enabledChanged ? { enabled: nextEnabled } : {}),
+      ...(quietChanged ? { quietWhenNoPost: patch.quietWhenNoPost } : {}),
       ...(cronChanged && nextCronExpression ? { cronExpression: nextCronExpression } : {}),
       ...(timeZoneChanged ? { timeZone: nextTimeZone } : {}),
       ...(minIntervalChanged ? { minIntervalSeconds: patch.minIntervalSeconds } : {}),

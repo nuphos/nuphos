@@ -44,6 +44,8 @@ export type PendingUserMessage = {
   usageHold?: { until?: string }
   /** The question this notice answers: open again when the notice never runs. */
   answers?: InputRequest
+  /** Recomputed when the queued Trigger is checked before delivery. */
+  quietWhenNoPost?: boolean
   /** A chat the turn speaks in though no post woke it there, such as a new Bot's first words: it shows the Bot typing. */
   speaksIn?: string
 }

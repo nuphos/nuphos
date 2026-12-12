@@ -34,6 +34,24 @@ describe('liveTriggerMessages', () => {
     expect(kept.map((message) => message.id)).toEqual([live, 'other'])
   })
 
+  test('checks the latest preference at delivery and leaves mixed turns audible', async () => {
+    const check = {
+      archived: async () => false,
+      live: async (id: string) => (id === live ? ('quiet' as const) : true),
+    }
+    const quiet = await liveTriggerMessages('task', [event(live)], check)
+
+    expect(quiet.every((message) => message.quietWhenNoPost)).toBe(true)
+    for (const extra of [other, event(stale)]) {
+      const mixed = await liveTriggerMessages('task', [...quiet, extra], check)
+
+      expect(mixed.every((message) => message.quietWhenNoPost)).toBe(false)
+    }
+    const changed = await liveTriggerMessages('task', quiet, { ...check, live: async () => true })
+
+    expect(changed[0]?.quietWhenNoPost).toBe(false)
+  })
+
   test('never runs a Trigger while its Task is archived', async () => {
     const kept = await liveTriggerMessages('task', [event(live), other], {
       archived: async () => true,

@@ -11,6 +11,7 @@ const configSchema = z
     targetSessionId: z.string().optional().describe('The Task it runs in.'),
     messageTemplate: z.string().optional(),
     enabled: z.boolean().optional(),
+    quietWhenNoPost: z.boolean().optional(),
     expiresAt: z.string().optional(),
     minIntervalSeconds: z.number().optional(),
     payloadFilters: z.unknown().optional(),

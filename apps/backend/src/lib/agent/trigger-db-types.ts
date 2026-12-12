@@ -73,6 +73,7 @@ export type AgentTrigger = {
   targetSessionId?: string
   messageTemplate: string
   enabled: boolean
+  quietWhenNoPost?: boolean
   source?: TriggerSource
   sourceContext?: TriggerSourceContext
   /** Auto-disable after this time (hourly expiry sweep). */

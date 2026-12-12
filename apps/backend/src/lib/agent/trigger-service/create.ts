@@ -124,6 +124,7 @@ export async function createTrigger(
       targetSessionId: input.targetSessionId,
       messageTemplate,
       enabled: input.enabled ?? true,
+      ...(input.quietWhenNoPost ? { quietWhenNoPost: true } : {}),
       ...(ctx.source !== 'user' ? { source: ctx.source } : {}),
       ...(ctx.sourceContext ? { sourceContext: ctx.sourceContext } : {}),
       ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),

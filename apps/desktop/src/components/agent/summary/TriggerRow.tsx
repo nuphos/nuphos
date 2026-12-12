@@ -33,6 +33,7 @@ export function TriggerRow({
   busy,
   onToggleOpen,
   onToggle,
+  onQuietChange,
   onEdit,
   askHint,
 }: {
@@ -41,6 +42,7 @@ export function TriggerRow({
   busy: boolean
   onToggleOpen: () => void
   onToggle: (enabled: boolean) => void
+  onQuietChange: (quiet: boolean) => void
   onEdit?: (message: string) => void
   /** Where to ask for a change when there is no Edit. */
   askHint?: string
@@ -102,6 +104,15 @@ export function TriggerRow({
               {line}
             </p>
           ))}
+          <div className="flex items-center gap-2 text-xs leading-5 text-secondary">
+            <span className="flex-1">{t('Mute mobile notifications when no message is sent')}</span>
+            <Switch
+              checked={Boolean(trigger.quietWhenNoPost)}
+              label={t('Mute mobile notifications when no message is sent')}
+              disabled={!trigger.canManage || busy}
+              onChange={onQuietChange}
+            />
+          </div>
           {/* A paused row already says why above. */}
           {trigger.triggerType === 'cron' && trigger.enabled && <NextRuns trigger={trigger} />}
           {onEdit ? (

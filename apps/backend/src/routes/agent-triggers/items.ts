@@ -64,6 +64,9 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
         ...(typeof body.cronExpression === 'string' ? { cronExpression: body.cronExpression } : {}),
         ...(typeof body.timeZone === 'string' ? { timeZone: body.timeZone } : {}),
         ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
+        ...(typeof body.quietWhenNoPost === 'boolean'
+          ? { quietWhenNoPost: body.quietWhenNoPost }
+          : {}),
         messageTemplate: body.messageTemplate,
         ...(typeof body.expiresAt === 'string' ? { expiresAt: new Date(body.expiresAt) } : {}),
         ...(typeof body.dedupeKey === 'string' ? { dedupeKey: body.dedupeKey } : {}),
@@ -122,6 +125,9 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
         ? { messageTemplate: body.messageTemplate }
         : {}),
       ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
+      ...(typeof body.quietWhenNoPost === 'boolean'
+        ? { quietWhenNoPost: body.quietWhenNoPost }
+        : {}),
       ...(typeof body.cronExpression === 'string' ? { cronExpression: body.cronExpression } : {}),
       ...(typeof body.timeZone === 'string' ? { timeZone: body.timeZone } : {}),
       ...(typeof body.minIntervalSeconds === 'number'
