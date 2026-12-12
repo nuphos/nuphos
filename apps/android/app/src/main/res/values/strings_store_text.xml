@@ -28,7 +28,6 @@
     <string name="storetext_runtime_selected">Runtime selected for new tasks. Registration does not confirm provider readiness.</string>
     <string name="storetext_runtime_signin_maybe_started">Sign-in may have started. Read its saved status before restarting.</string>
     <string name="storetext_runtime_signin_other_saved">A different sign-in is saved. This attempt cannot submit or cancel it.</string>
-    <string name="storetext_runtime_signin_connected">Provider sign-in connected. Refreshing saved runtime registration; readiness is not confirmed.</string>
     <string name="storetext_runtime_signin_invalid_answer">Enter a valid answer for the current sign-in step.</string>
     <string name="storetext_runtime_signin_other_ignored">A different sign-in response was ignored.</string>
     <string name="storetext_runtime_signin_cancelled">Sign-in cancelled. The registered runtime remains saved.</string>
@@ -55,8 +54,6 @@
     <string name="storetext_signin_active_now">Active now</string>
     <string name="storetext_signin_last_active_just_now">Last active just now</string>
     <string name="storetext_signin_last_active">Last active %1$s ago</string>
-    <string name="storetext_monitoring_status_unknown">unknown</string>
-    <string name="storetext_monitoring_provider_failed">Could not load this provider. Refresh to try again.</string>
     <string name="storetext_credentials_unavailable">Unavailable</string>
     <string name="storetext_credentials_load_failed">Could not load IAM. Try again.</string>
     <string name="storetext_permission_auto_subtitle">Risky commands ask for your approval</string>

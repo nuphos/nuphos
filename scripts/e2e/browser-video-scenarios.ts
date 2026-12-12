@@ -1,5 +1,6 @@
 // #3895: an agent records what its tab in Nuphos Desktop shows, and the video plays.
 import { copyFileSync } from 'node:fs'
+import { appDeviceId } from './backend-log.ts'
 import { join } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
@@ -25,7 +26,7 @@ export const browserVideoScenarios: Scenario[] = [
 
         await send(
           page,
-          `Record E2E_CALL local_browser ${JSON.stringify({ label: 'Record the tab', ...args })} E2E_DELIVERY:${marker}`,
+          `Record E2E_CALL local_browser ${JSON.stringify({ label: 'Record the tab', device: appDeviceId(stack), ...args })} E2E_DELIVERY:${marker}`,
         )
         await page.getByText(`ACK E2E_DELIVERY:${marker}`).waitFor()
         const result = agentLog(stack)

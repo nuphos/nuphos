@@ -1,3 +1,4 @@
+import { mapPool } from '@/lib/concurrency'
 import { logError } from '@/lib/observability'
 
 import { descendantSessionIds } from './db/archive'
@@ -5,6 +6,7 @@ import { agentConversations } from './db/shared'
 import { agentTriggers } from './trigger-db'
 import { deleteTrigger } from './trigger-service/delete'
 
+import type { AgentConversation } from './db/shared'
 import type { AgentTrigger } from './trigger-db'
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 
@@ -104,6 +106,19 @@ export async function retryArchivedHomes(): Promise<void> {
 
 const inSessions = (sessionIds?: string[]) => (sessionIds ? { sessionId: { $in: sessionIds } } : {})
 
+type TreeRoot = Pick<AgentConversation, 'sessionId' | 'userId' | 'teamId'>
+
+/** A conversation and the threads nested below it. */
+async function treeOf(root: TreeRoot): Promise<string[]> {
+  return [
+    root.sessionId,
+    ...(await descendantSessionIds(root.sessionId, {
+      userId: root.userId,
+      teamId: root.teamId ?? { $exists: false },
+    })),
+  ]
+}
+
 /** The Tasks and the threads nested below them, which an archive of the Tasks took along. */
 async function withDescendants(sessionIds: string[]): Promise<string[]> {
   const roots = await agentConversations()
@@ -112,17 +127,10 @@ async function withDescendants(sessionIds: string[]): Promise<string[]> {
       { projection: { sessionId: 1, userId: 1, teamId: 1 } },
     )
     .toArray()
+
   const ids: string[] = []
 
-  for (const root of roots) {
-    ids.push(
-      root.sessionId,
-      ...(await descendantSessionIds(root.sessionId, {
-        userId: root.userId,
-        teamId: root.teamId ?? { $exists: false },
-      })),
-    )
-  }
+  for (const root of roots) ids.push(...(await treeOf(root)))
 
   return ids
 }
@@ -136,25 +144,36 @@ export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
   await retryArchivedTaskTriggers(await withDescendants(sessionIds))
 }
 
+/** Archived turns stopped at once: each opens a connection to a runtime, which may be slow to answer. */
+export const ARCHIVE_STOP_CONCURRENCY = 8
+
 /**
  * An archived Task has no one left to read its turn, so one still running is stopped: the
  * runtime ends an agent that does not answer the cancel, and its home is reclaimed after.
- * Only conversations that are archived: a participant hiding a shared Task from their own
- * view leaves the owner's unarchived, and its turn running. Best effort; a runtime that
- * cannot be reached is the sweep's.
+ * Only conversations this archive took: a participant hiding a shared Task from their own
+ * view leaves the owner's unarchived, and its turn running; a thread archived earlier was
+ * stopped then and carries another `archivedAt`. Best effort; a runtime that cannot be
+ * reached is the sweep's.
  */
 export async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
   // Lazy so importing the cleanup does not pull in the route graph.
   const { stopConversationTurn } = await import('@/routes/agent/run-cancel')
-  const conversations = await agentConversations()
-    .find({ sessionId: { $in: await withDescendants(sessionIds) }, archivedAt: { $exists: true } })
+  const roots = await agentConversations()
+    .find({ sessionId: { $in: sessionIds }, archivedAt: { $exists: true } })
     .toArray()
+  const conversations = (
+    await Promise.all(
+      roots.map(async (root) =>
+        agentConversations()
+          .find({ sessionId: { $in: await treeOf(root) }, archivedAt: root.archivedAt })
+          .toArray(),
+      ),
+    )
+  ).flat()
 
-  await Promise.all(
-    conversations.map(async (conversation) =>
-      stopConversationTurn(conversation).catch((error: unknown) => {
-        logError('agent.archive_stop_turn.failed', error, { session_id: conversation.sessionId })
-      }),
-    ),
-  )
+  await mapPool(conversations, ARCHIVE_STOP_CONCURRENCY, async (conversation) => {
+    await stopConversationTurn(conversation).catch((error: unknown) => {
+      logError('agent.archive_stop_turn.failed', error, { session_id: conversation.sessionId })
+    })
+  })
 }

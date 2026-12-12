@@ -258,7 +258,6 @@ class WorkspaceSetupFixtureDeviceTest {
             AuthSession::class.java.getDeclaredField("token").also { it.isAccessible = true }.set(auth, token)
             state(auth, "state").value = AuthSession.State.SignedIn(NuphosUser.preview)
             auth.composerDrafts.onIdentity(NuphosUser.preview.id)
-            val browsing = BrowsingApi(token)
             val plans = PlansStore(token)
             val connectors = ConnectorsStore(ConnectorApi(token))
             compose.activity.setContent { NuphosTheme {

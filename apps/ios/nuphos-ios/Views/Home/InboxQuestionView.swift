@@ -45,13 +45,24 @@ struct InboxQuestionView: View {
             VStack(alignment: .leading, spacing: 0) {
                 source
                 if question.secretPart == nil {
-                    QuestionTitle(text: question.request.question, size: 22, tracking: -0.2, identifier: "inbox.title")
+                    Text(question.request.question)
+                        .font(.system(size: 22, weight: .semibold))
+                        .tracking(-0.2)
+                        .lineSpacing(3)
+                        .foregroundStyle(Theme.heading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("inbox.title")
                         .padding(.top, 10)
                 }
                 if let body = question.ownBody {
-                    AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: open(link:))
+                    AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: open(link:), resolveTransfer: inbox.transferGroup)
                         .padding(.top, 18)
                         .accessibilityIdentifier("inbox.body")
+                }
+                if let files = question.request.files, !files.isEmpty {
+                    TransferCard(groupIds: files, fromUser: false, resolve: inbox.transferGroup)
+                        .padding(.top, 18)
                 }
                 if let desktop = question.request.desktop {
                     ComputerPreview(teamId: inbox.teamId, sessionId: question.sessionId, desktop: desktop) {

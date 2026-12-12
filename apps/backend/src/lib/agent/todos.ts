@@ -147,7 +147,7 @@ export function createTodoTools(
               userId,
               teamId,
               callerSessionId: taskId,
-              kind: 'task',
+              kind: 'alarm',
               text: `Alarm for note ${todo._id.toHexString()}: ${title}. Act on it, cross it off, or cross it off and add it again with a later dueAt.`,
               dueAt: dueAt ?? new Date(todo.createdAt.getTime() + DEFAULT_ALARM_MS).toISOString(),
               dedupeKey: alarmKey(todo._id),

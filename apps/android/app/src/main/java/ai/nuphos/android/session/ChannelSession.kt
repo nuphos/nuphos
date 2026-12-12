@@ -11,6 +11,8 @@ import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.model.ChannelPost
 import ai.nuphos.android.model.ChannelReply
+import ai.nuphos.android.model.ReactionDrafts
+import ai.nuphos.android.model.Reactor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -61,6 +63,8 @@ class ChannelSession(
          * Box it runs on is woken too, as iOS asks before a post to a paused computer (ChannelSession.swift:319-321).
          */
         suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean = false
+        /** `PUT` adds and `DELETE` removes the viewer's [emoji] on a post. */
+        suspend fun react(messageId: String, emoji: String, add: Boolean): Unit = throw UnsupportedOperationException()
     }
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
@@ -106,6 +110,8 @@ class ChannelSession(
                 token, query = if (wake) listOf("wake" to "1") else emptyList(), encodedPath = true)
             return JsonValue.parse(data)?.get("online")?.boolValue == true
         }
+        override suspend fun react(messageId: String, emoji: String, add: Boolean) =
+            AgentChatApi.setReaction(token, teamId, channelId, messageId, emoji, add)
         private val questions = OpenQuestions.Api(token, teamId)
         override suspend fun pending() = questions.pending()
         override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) =
@@ -120,6 +126,8 @@ class ChannelSession(
         private set
     /** The chat's icon: the members other than the viewer that it shows. */
     var faces by mutableStateOf<List<ChatFace>>(emptyList())
+    /** The group's own photo, which its icon shows in place of the faces. */
+    var groupPhoto by mutableStateOf<String?>(null)
     /** The Bot this is the 1:1 chat of; null in a group chat, even one with only a Bot in it. */
     var botId by mutableStateOf<String?>(null)
     /** The Bot whose questions this chat shows: the backend's choice, named chat or not. */
@@ -135,6 +143,18 @@ class ChannelSession(
         private set
     var loaded by mutableStateOf(false)
         private set
+
+    /** The viewer's reactions not yet in the chat's read. */
+    val reactionDrafts = ReactionDrafts()
+
+    /**
+     * Adds or removes [viewer]'s [emoji] on a post the chat has returned; false when it could not be
+     * saved and was taken back. Whoever may post here may react, as on Desktop.
+     */
+    suspend fun react(post: ChannelPost, emoji: String, viewer: Reactor, add: Boolean): Boolean {
+        if (readOnly || post.sending) return false
+        return reactionDrafts.set(post.id, post.reactions, emoji, viewer, add) { transport.react(post.id, emoji, add) }
+    }
     var loadError by mutableStateOf<String?>(null)
         private set
     /** The newest activity this chat reported, for its read marker. */
@@ -474,9 +494,10 @@ class ChannelSession(
     /**
      * What an open chat shows, as its probe reports it: a change means a full read. Its name and faces
      * count too: an untitled Bot chat is named after the Bot, so renaming the Bot changes them without a post.
+     * So does a group's photo, which changes without a post too.
      */
     private fun stamp(detail: AgentConversationDetail): List<Any?> =
-        listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces)
+        listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces, detail.groupPhoto)
 
     /** On screen is the read an earlier launch kept, until the next full read replaces it. */
     var fromDevice by mutableStateOf(false)
@@ -518,6 +539,7 @@ class ChannelSession(
         readOnly = detail.readOnly == true
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
+        groupPhoto = detail.groupPhoto
         botId = detail.botId
         questionsBotId = detail.questionsBotId ?: detail.botId
         if (fresh) {

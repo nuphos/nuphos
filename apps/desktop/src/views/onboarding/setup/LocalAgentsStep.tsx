@@ -7,6 +7,7 @@ import { Button } from '../../../components/ui/button'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { isMac } from '../../../lib/platform'
+import { ownSignIn } from '../../settings/agentPresentation'
 import { RENTED_COMPUTER_DESCRIPTION } from '../../settings/boxCreatePresentation'
 import { ClaudeSignInCode } from '../../settings/ClaudeSignInCode'
 import { InstallButton } from '../../settings/InstallAgentButton'
@@ -199,6 +200,11 @@ export function LocalAgentsStep({
   const checking = LOCAL_SETUP_PROVIDERS.some(
     (provider) => setupAgentStatus(state, provider) === 'checking',
   )
+  const importSignInsAndContinue = () => {
+    for (const provider of LOCAL_SETUP_PROVIDERS)
+      if (ownSignIn(state, provider)) void api.localRuntimeAdopt(provider).catch(() => {})
+    onContinue()
+  }
   let continueLabel = t('Set up later')
 
   if (ready) continueLabel = t('Continue')
@@ -225,7 +231,7 @@ export function LocalAgentsStep({
               {t('Set up later')}
             </Button>
           )}
-          <Button onClick={onContinue} disabled={checking && !ready}>
+          <Button onClick={importSignInsAndContinue} disabled={checking && !ready}>
             {continueLabel}
           </Button>
         </>

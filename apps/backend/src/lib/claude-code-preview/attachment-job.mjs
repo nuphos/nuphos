@@ -10,6 +10,28 @@ import { text } from 'node:stream/consumers'
 // As a panel runner, argv[2] is the run directory holding params.json. As a Desktop
 // local runtime's own `attachments` job, the file list arrives on stdin.
 const localRoot = process.argv[2] === '--local-root' ? process.argv[3] : undefined
+// Every failure is reported with its reason on stdout: the user can only fix what they can read.
+let current
+const reason = (error) => {
+  if (deadline.signal.aborted) return 'the download did not finish within 110 seconds'
+  if (error?.code === 'ENOSPC') return 'the computer is out of disk space'
+  if (['EACCES', 'EPERM', 'EROFS', 'EMFILE'].includes(error?.code))
+    return `the computer refused to save the file (${error.code})`
+  if (error?.expected) return error.message
+  return `the download could not be completed (${error?.cause?.code ?? error?.code ?? 'unknown error'})`
+}
+const report = (error) => {
+  process.stdout.write(
+    JSON.stringify({ error: reason(error), ...(current ? { file: current } : {}) }),
+  )
+  process.exitCode = 1
+}
+// Not AbortSignal.timeout(): it does not stop a body that stalls mid-download, so the
+// job ran until its host killed it, with no reason. Ends before the 120s job limit.
+const deadline = new AbortController()
+setTimeout(() => deadline.abort(), 110_000).unref()
+process.on('uncaughtException', report)
+const expected = (message) => Object.assign(new Error(message), { expected: true })
 const { files, secret } = JSON.parse(
   process.argv[2] && !localRoot
     ? await readFile(join(process.argv[2], 'params.json'), 'utf8')
@@ -20,12 +42,13 @@ const root = localRoot ?? '/tmp'
 if (localRoot) {
   const workspace = await lstat(join(root, '..'))
   if (!workspace.isDirectory() || workspace.isSymbolicLink())
-    throw new Error('Invalid attachment workspace')
+    throw expected('the conversation workspace is not a plain folder')
   await mkdir(root, { mode: 0o700 }).catch((error) => {
     if (error.code !== 'EEXIST') throw error
   })
   const info = await lstat(root)
-  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Invalid attachment directory')
+  if (!info.isDirectory() || info.isSymbolicLink())
+    throw expected('the attachment folder is a link, not a plain folder')
 } else await mkdir(root, { recursive: true, mode: 0o700 })
 // Reclaim expired batches on each request. A shared cloud /tmp holds other
 // conversations' attachments, so there only expired secrets are swept.
@@ -44,6 +67,7 @@ const dir = await mkdtemp(join(root, secret === true ? 'nuphos-secret-' : 'nupho
 const paths = []
 try {
   for (const [index, file] of files.entries()) {
+    current = file.name
     const folder = join(dir, String(index))
     await mkdir(folder, { mode: 0o700 })
     let name = file.name
@@ -71,27 +95,33 @@ try {
       name = `_${name}`
     const path = join(folder, !name || name === '.' || name === '..' ? 'attachment' : name)
     const response = await fetch(file.url, {
-      signal: AbortSignal.timeout(60000),
+      signal: deadline.signal,
       redirect: 'error',
     })
-    if (!response.ok || !response.body) throw new Error('Download failed')
+    if (!response.ok || !response.body)
+      throw expected(`the download link answered HTTP ${response.status}`)
     let size = 0
     await pipeline(
       Readable.fromWeb(response.body),
       new Transform({
         transform(chunk, _encoding, done) {
           size += chunk.length
-          done(size > file.size ? new Error('Attachment exceeded declared size') : null, chunk)
+          done(
+            size > file.size
+              ? expected(`the file is larger than the ${file.size} bytes it was uploaded with`)
+              : null,
+            chunk,
+          )
         },
       }),
       createWriteStream(path, { mode: 0o600, flags: 'wx' }),
+      { signal: deadline.signal },
     )
-    if (size !== file.size) throw new Error('Incomplete attachment')
+    if (size !== file.size) throw expected(`only ${size} of ${file.size} bytes arrived`)
     paths.push(path)
   }
   process.stdout.write(JSON.stringify({ paths }))
-} catch {
+} catch (error) {
   await rm(dir, { recursive: true, force: true })
-  process.stdout.write(JSON.stringify({ error: 'Could not prepare attachments on the runtime' }))
-  process.exitCode = 1
+  report(error)
 }

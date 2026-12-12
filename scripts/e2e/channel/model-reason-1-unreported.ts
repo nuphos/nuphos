@@ -26,7 +26,7 @@ export default {
         .waitFor()
       await page.screenshot({ path: `${artifacts}/model-reason-unreported.png` })
       await page.keyboard.press('Escape')
-      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     } finally {
       disconnect()
       // Gone again, so the runtime lists later scenarios open are as long as before this one.

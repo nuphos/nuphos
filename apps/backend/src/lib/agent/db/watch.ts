@@ -7,7 +7,7 @@ import { agentConversations } from './shared'
  * one an agent, a trigger or a chat channel opened starts unwatched — the
  * channel already notifies the people in it.
  */
-const UNWATCHED_SOURCES = ['agent', 'slack', 'discord', 'lark', 'mcp']
+const UNWATCHED_SOURCES = ['agent', 'slack', 'discord', 'lark', 'whatsapp', 'mcp']
 const UNWATCHED_SOURCE = new RegExp(`^(${UNWATCHED_SOURCES.join('|')})(\\.|$)`)
 
 /** Whether an agent, a trigger or a chat channel opened it, rather than a person by hand. */

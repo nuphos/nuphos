@@ -166,6 +166,15 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PATCH …/avatar` — a Bot's face and the tint it sits on; `none` clears the tint.
+    static func setAvatar(token: String, teamId: String, sessionId: String, avatar: String, background: String) async throws {
+        struct Body: Encodable { let avatar: String; let background: String }
+        _ = try await send(
+            "PATCH", "agent/conversations/\(sessionId)/avatar",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Body(avatar: avatar, background: background)
+        )
+    }
+
     /// `PATCH …/instructions` — the owner rewrites a Bot's standing instructions; returns them as saved.
     static func setBotInstructions(token: String, teamId: String, sessionId: String, instructions: String) async throws -> String {
         struct Body: Codable { let instructions: String }
@@ -444,6 +453,19 @@ enum AgentChatAPI {
             query: [URLQueryItem(name: "teamId", value: teamId)], token: token,
             body: Body(rating: rating, comment: comment, teamId: teamId), encodeNulls: true
         )
+    }
+
+    /// `PUT` (add) or `DELETE` (take back) `…/messages/:id/reactions/:emoji`:
+    /// the viewer's own reaction. `appending(path:)` percent-encodes the emoji.
+    static func react(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Bool) async throws {
+        _ = try await send(
+            add ? "PUT" : "DELETE", reactionPath(sessionId: sessionId, messageId: messageId, emoji: emoji),
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Optional<Int>.none
+        )
+    }
+
+    static func reactionPath(sessionId: String, messageId: String, emoji: String) -> String {
+        "agent/conversations/\(sessionId)/messages/\(messageId)/reactions/\(emoji)"
     }
 
     // MARK: Auto Mode

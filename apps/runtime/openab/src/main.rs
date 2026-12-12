@@ -2,9 +2,8 @@
 mod acp_tunnel;
 #[cfg(feature = "acp")]
 mod acp_tunnel_source;
-#[cfg(target_os = "linux")]
-mod memory_pressure;
 mod ctl;
+mod listen_report;
 #[cfg(any(
     feature = "telegram",
     feature = "line",
@@ -338,6 +337,7 @@ async fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| "openab=info".into()),
         )
         .init();
+    listen_report::take_from_env();
 
     let cmd = Cli::parse()
         .command
@@ -888,9 +888,6 @@ async fn main() -> anyhow::Result<()> {
 
     let dispatchers: Arc<Mutex<Vec<Arc<dispatch::Dispatcher>>>> = Arc::new(Mutex::new(Vec::new()));
 
-    #[cfg(target_os = "linux")]
-    let pressure_handle = memory_pressure::start(pool.clone());
-
     // Spawn cleanup task
     let cleanup_pool = pool.clone();
     let cleanup_dispatchers = dispatchers.clone();
@@ -1214,6 +1211,11 @@ async fn main() -> anyhow::Result<()> {
                 gw_state_inner.acp_runtime_suspend = Some(Arc::new(move || {
                     let pool = suspend_pool.clone();
                     tokio::spawn(async move { pool.cleanup_idle(0).await });
+                }));
+                let reclaim_pool = pool.clone();
+                gw_state_inner.acp_reclaim_idle = Some(Arc::new(move |min_idle_secs: u64| {
+                    let pool = reclaim_pool.clone();
+                    Box::pin(async move { pool.reclaim_idle_session(min_idle_secs).await })
                 }));
                 let steer_pool = pool.clone();
                 gw_state_inner.acp_session_steer = Some(Arc::new(
@@ -1636,7 +1638,6 @@ async fn main() -> anyhow::Result<()> {
                         );
                         if openab_gateway::adapters::runtime_credentials::console_enabled() {
                             app = app
-                                .merge(openab_gateway::adapters::runtime_pairing::routes())
                                 .merge(openab_gateway::adapters::runtime_console::routes())
                                 .merge(openab_gateway::adapters::runtime_console_ui::routes());
                         }
@@ -1741,10 +1742,28 @@ async fn main() -> anyhow::Result<()> {
                         Ok(l) => l,
                         Err(e) => {
                             error!(addr = %listen_addr, error = %e, "unified webhook server bind failed");
+                            // A launcher waiting for the address would otherwise wait for nothing.
+                            if listen_report::enabled() {
+                                std::process::exit(1);
+                            }
                             return;
                         }
                     };
-                    info!(addr = %listen_addr, "unified webhook server listening");
+                    match listener.local_addr() {
+                        Ok(addr) => {
+                            info!(addr = %addr, "unified webhook server listening");
+                            if let Err(e) = listen_report::report(addr) {
+                                error!(error = %e, "could not report the listen address");
+                                std::process::exit(1);
+                            }
+                        }
+                        Err(e) => {
+                            error!(error = %e, "unified webhook server has no local address");
+                            if listen_report::enabled() {
+                                std::process::exit(1);
+                            }
+                        }
+                    }
                     if let Err(e) = axum::serve(listener, app).await {
                         error!(error = %e, "unified webhook server error");
                     }
@@ -1967,10 +1986,6 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Cleanup
-    #[cfg(target_os = "linux")]
-    if let Some(handle) = pressure_handle {
-        handle.abort();
-    }
     cleanup_handle.abort();
     if let Some(h) = ctl_handle {
         h.abort();

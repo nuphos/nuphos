@@ -166,6 +166,7 @@ final class AgentStore {
             // The list row's icon shows at once; the chat's own load keeps it current.
             let row = channels.first { $0.sessionId == sessionId }
             fresh.faces = row?.faces ?? []
+            fresh.groupPhoto = row?.groupPhoto
             fresh.botId = row?.botId
             return fresh
         }()
@@ -231,7 +232,7 @@ final class AgentStore {
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
-                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) },
                 state: pinState(row))
         }
     }
@@ -247,14 +248,13 @@ final class AgentStore {
         conversations.filter { !$0.isBot && $0.parentSessionId == bot.sessionId }
     }
 
-    /// Rows that ask for the viewer on Bots and on Tasks, as Desktop badges
-    /// its pages. Open questions count in the Inbox, not here (#2669).
-    var pageCounts: [HomePage: Int] {
+    /// Unread Tasks that ask for the viewer, as Desktop badges its Tasks page.
+    /// Open questions count in the Inbox, not here (#2669).
+    var unreadTaskCount: Int {
         let team = selectedTeam?.id ?? ""
-        let asks = { (row: AgentConversation) in
-            !row.isWaiting && self.unread.contains(team: row.teamId ?? team, session: row.sessionId)
-        }
-        return [.chats: channels.filter(asks).count, .agent: listedConversations.filter(asks).count]
+        return listedConversations.filter {
+            !$0.isWaiting && unread.contains(team: $0.teamId ?? team, session: $0.sessionId)
+        }.count
     }
 
     // MARK: - Archive
@@ -656,12 +656,15 @@ final class AgentStore {
         return "Model"
     }
 
-    /// Saves a Bot's standing instructions; the error says why the server refused them.
-    func setBotInstructions(_ botId: String, _ text: String) async throws {
+    /// Saves what changed in Edit Bot; the error says which part the server refused.
+    func saveBot(_ botId: String, title: String?, face: (avatar: String, background: String)?, instructions: String?) async throws {
         guard let team = selectedTeam?.id else { return }
-        let saved = try await AgentChatAPI.setBotInstructions(token: token, teamId: team, sessionId: botId, instructions: text)
-        if let i = bots.firstIndex(where: { $0.sessionId == botId }) { bots[i].instructions = saved }
-        if let i = conversations.firstIndex(where: { $0.sessionId == botId }) { conversations[i].instructions = saved }
+        if let title { try await AgentChatAPI.rename(token: token, teamId: team, sessionId: botId, title: title) }
+        if let face { try await AgentChatAPI.setAvatar(token: token, teamId: team, sessionId: botId, avatar: face.avatar, background: face.background) }
+        if let instructions {
+            _ = try await AgentChatAPI.setBotInstructions(token: token, teamId: team, sessionId: botId, instructions: instructions)
+        }
+        await reload(afterChange: true)
     }
 
     func loadNewModelConfig() async {

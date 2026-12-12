@@ -11,6 +11,7 @@ import {
   normalizeCredentialAccess,
 } from './credentialAccess.ts'
 import { fromPersistedMessages } from './persistence.ts'
+import { canStopTurn } from './queuedAutoSend.ts'
 import { INTERRUPTED_TOOL_MESSAGE, uid } from './stall.ts'
 import { announceTimelineChange } from './timelineEvents.ts'
 import { toPersistedMessages } from './toUiMessages.ts'
@@ -115,6 +116,29 @@ function buildForkTab(
         }),
     slackThread: null,
     unsaved: false,
+  }
+}
+
+/**
+ * An edit replaces the source's running turn, so stop that turn the way Stop
+ * does before the fork runs. A failed stop leaves the edit unsent, not two runs.
+ */
+export async function stoppedForEdit(
+  tabs: Tab[],
+  sourceSessionId: string,
+  teamId: string | undefined,
+): Promise<boolean> {
+  const source = tabs.find((tab) => tab.sessionId === sourceSessionId)
+
+  if (!source || !canStopTurn(source)) return true
+  try {
+    await api.agentCancelRuntime(sourceSessionId, teamId)
+
+    return true
+  } catch (err) {
+    toast.apiError(t('Could not send the stop request'), err)
+
+    return false
   }
 }
 

@@ -6,6 +6,7 @@ import { t } from '../../../i18n'
 import { MessageResponse } from '../MessageResponse'
 
 import { computerOutcome, parseComputerRequest } from './computerCardModel'
+import { CardConversationContext } from './connectCardContext'
 import { parseChoiceRequest } from './connectCardModel'
 import { AskedCardsContext, WaitingAnswersContext } from './decisionAnswers'
 import { ownBody } from './decisionFormModel'
@@ -84,6 +85,8 @@ function AnsweredLine({
 }) {
   const [open, setOpen] = useState(false)
   const cardId = useId()
+  // A file the body cites is read with the team's access, as in a reply.
+  const teamId = useContext(CardConversationContext)?.teamId
   const picked = pickedOptions(options, answer)
   const Chevron = open ? ChevronUp : ChevronDown
 
@@ -94,12 +97,12 @@ function AnsweredLine({
         aria-expanded={open}
         aria-controls={cardId}
         onClick={() => setOpen((value) => !value)}
-        className="-mx-2 flex min-h-7 max-w-[calc(100%+1rem)] min-w-0 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] leading-[18px] hover:bg-[rgba(var(--color-text-primary),0.04)]"
+        className="-mx-2 flex min-h-7 max-w-[calc(100%+1rem)] min-w-0 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] leading-[18px] hover:bg-state-hover"
       >
         <Check className="size-3.5 shrink-0 text-tertiary" strokeWidth={2.2} />
         <span className="shrink-0 font-medium text-main">{who}</span>
         <span className="min-w-0 truncate text-tertiary">{question}</span>
-        <span className="h-[22px] max-w-[50%] shrink-0 truncate rounded-md bg-[rgba(var(--color-text-primary),0.07)] px-2 leading-[22px] font-medium text-main">
+        <span className="h-[22px] max-w-[50%] shrink-0 truncate rounded-md bg-state-selected px-2 leading-[22px] font-medium text-main">
           {pill}
         </span>
         <Chevron className="size-3.5 shrink-0 text-tertiary" strokeWidth={2} />
@@ -113,7 +116,7 @@ function AnsweredLine({
             {question}
           </div>
           {body && (
-            <MessageResponse className="selectable text-[13.5px] text-secondary">
+            <MessageResponse className="selectable text-[13.5px] text-secondary" teamId={teamId}>
               {body}
             </MessageResponse>
           )}
@@ -174,7 +177,7 @@ function Option({ chosen, children }: { chosen: boolean; children: string }) {
           : 'bg-surface-raised text-main opacity-45 shadow-[0_0_0_1px_rgb(var(--color-line-control))]',
       )}
     >
-      {chosen && <Check className="size-[13px] shrink-0" strokeWidth={2.6} />}
+      {chosen && <Check className="size-3.5 shrink-0" strokeWidth={2.6} />}
       {children}
     </span>
   )

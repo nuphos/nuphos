@@ -1,11 +1,9 @@
 import clsx from 'clsx'
 
-export type StatusDotTone = 'attention' | 'unread' | 'running' | 'warning' | 'danger'
+export type StatusDotTone = 'unread' | 'running' | 'warning' | 'danger'
 
 const toneClasses: Record<StatusDotTone, string> = {
-  // Waiting on the person: the one pigment reserved for "needs you".
-  attention: 'bg-status-attention',
-  // Something new to read, but nothing is blocked: plain ink.
+  // Something needs a look, waiting on the person or not: plain ink, never red.
   unread: 'bg-action-primary',
   running: 'bg-status-success',
   warning: 'bg-status-warning',

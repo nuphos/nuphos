@@ -1,7 +1,9 @@
 import Foundation
 
-enum CredentialScope {
+enum CredentialScope: Identifiable {
     case credentials, devices
+
+    var id: Self { self }
 
     func includes(_ selectionKey: String) -> Bool {
         (selectionKey == "deviceIds") == (self == .devices)
@@ -66,6 +68,7 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "figmaIntegrations", selectionKey: "figmaIntegrationIds", title: "Figma", logo: "logo-figma", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "supabaseIntegrations", selectionKey: "supabaseIntegrationIds", title: "Supabase", logo: "logo-supabase", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "vercelIntegrations", selectionKey: "vercelIntegrationIds", title: "Vercel", logo: "logo-vercel", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
+        .init(optionsKey: "canvaIntegrations", selectionKey: "canvaIntegrationIds", title: "Canva", logo: "logo-canva", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "asanaAccounts", selectionKey: "asanaAccountIds", title: "Asana", logo: "logo-asana", idKey: "accountId", labelKeys: ["label"], detailKeys: ["accountEmail"]),
         .init(optionsKey: "plaudAccounts", selectionKey: "plaudAccountIds", title: "Plaud", logo: "logo-plaud", idKey: "bindingId", labelKeys: ["label"], detailKeys: []),
         .init(optionsKey: "vantaIntegrations", selectionKey: "vantaIntegrationIds", title: "Vanta", logo: "logo-vanta", idKey: "integrationId", labelKeys: ["label"], detailKeys: []),
@@ -118,7 +121,7 @@ struct CredentialCatalog: Equatable, Sendable {
         "jira": "jiraSiteIds", "asana": "asanaAccountIds", "sentry": "sentryAccountIds",
         "posthog": "posthogIntegrationIds", "plaud": "plaudAccountIds", "grafana": "grafanaInstanceIds",
         "sonarqube": "sonarqubeIntegrationIds", "notion": "notionIntegrationIds", "upstash": "upstashAccountIds",
-        "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "figma": "figmaIntegrationIds", "supabase": "supabaseIntegrationIds", "vercel": "vercelIntegrationIds", "cloudflare": "cloudflareAccountIds",
+        "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "figma": "figmaIntegrationIds", "supabase": "supabaseIntegrationIds", "vercel": "vercelIntegrationIds", "canva": "canvaIntegrationIds", "cloudflare": "cloudflareAccountIds",
         "betterstack": "betterStackIntegrationIds", "uptime-kuma": "uptimeKumaInstanceIds",
         "tailscale": "tailscaleClientIds", "zeabur": "zeaburIds", "vanta": "vantaIntegrationIds",
         "secureframe": "secureframeIntegrationIds", "aws": "awsRoleIds", "gcp": "gcpServiceAccountIds",
@@ -356,8 +359,8 @@ enum PermissionMode: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .auto: "Auto Mode"
-        case .bypass: "Full Access"
+        case .auto: String(localized: "Auto Mode")
+        case .bypass: String(localized: "Full Access")
         }
     }
 

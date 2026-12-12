@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
+import { useFileTransferService } from '@/lib/test/doubles/file-transfer-service'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
@@ -47,6 +48,16 @@ const {
 } = await import('../decision-waiter')
 
 useIdentity({ getTeamMembership: async () => ({ role: 'member' }) as never })
+
+// The groups a question may show: a finished push, and one still uploading.
+useFileTransferService({
+  getTransferGroup: async (_scope, groupId) =>
+    ({
+      groupId,
+      direction: 'download',
+      status: groupId === 'g-uploading' ? 'pending' : 'ready',
+    }) as never,
+})
 
 const { decisionToolModule: createDecisionToolModule } = await import('./decisions')
 const { TOOL_PRESENTATION } = await import('../preview-tool-presentation')
@@ -122,6 +133,31 @@ describe('decision tool module', () => {
     expect(COMPUTER_CARDS).toBe(true)
     expect(definition.inputSchema.properties.category.enum).toContain('computer')
     expect(definition.description).toContain('`computer`')
+  })
+
+  test('both decision tools tell the agent to break body lines with real line breaks', () => {
+    const { definitions } = decisionToolModule({ publish: async () => {} })
+
+    for (const name of ['request_user_decision', 'update_user_decision']) {
+      const definition = definitions.find((tool) => (tool as { name: string }).name === name) as {
+        inputSchema: { properties: { body: { description: string } } }
+      }
+
+      expect(definition.inputSchema.properties.body.description).toContain(
+        'Break lines with real line breaks, never the two characters backslash and n.',
+      )
+    }
+  })
+
+  test("the gcp provider says in the schema that it is not the member's Google account", () => {
+    const definition = decisionToolModule({ publish: async () => {} }).definitions.find(
+      (tool) => (tool as { name: string }).name === 'request_user_decision',
+    ) as { inputSchema: { properties: { providers: { items: unknown } } } }
+    const items = JSON.stringify(definition.inputSchema.properties.providers.items)
+
+    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's Gmail/)
+    expect(items).toContain('"aws"')
+    expect(items).not.toMatch(/"enum":\[[^\]]*"gcp"/)
   })
 
   test("the member's own Gmail is asked for with credentials even before it is connected", () => {
@@ -639,22 +675,62 @@ describe('decision tool module', () => {
 
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result.content)).toContain(
-      'question: Keep the question to one short line (at most 120 characters) and put the details in `body`.',
+      'question: Keep the question short (at most 64 wide, where a CJK character counts as 2: about 64 Latin or 32 CJK characters) and put the details in `body`.',
     )
     expect(frames).toEqual([])
     expect(conversationUpdates).toHaveLength(before)
   })
 
-  test('a question of 120 characters still goes out', async () => {
-    const result = await decisionToolModule({ publish: async () => {} }).handlers(ctx)
-      .request_user_decision!({
+  test('a question of 64 Latin characters or 32 CJK ones still goes out', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+
+    for (const question of [
+      `${'x'.repeat(63)}?`,
+      '是否同意部署到正式環境並重新啟動服務'.repeat(2).slice(0, 32),
+    ]) {
+      const result = await tools.request_user_decision!({
+        label: 'Ask',
+        category: 'preference',
+        question,
+        body: 'Context.',
+      })
+
+      expect(result.isError).toBeFalsy()
+    }
+  })
+
+  test('a CJK question counts two per character, so 33 are refused', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const result = await tools.request_user_decision!({
       label: 'Ask',
       category: 'preference',
-      question: `${'x'.repeat(119)}?`,
+      question: `${'是'.repeat(32)}？`,
       body: 'Context.',
     })
 
-    expect(result.isError).toBeFalsy()
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toContain('at most 64 wide')
+  })
+
+  test('an emoji question counts two per emoji, so 33 are refused and 32 are not', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (count: number) =>
+      tools.request_user_decision!({
+        label: 'Ask',
+        category: 'preference',
+        question: '🚀'.repeat(count),
+        body: 'Context.',
+      })
+
+    expect((await ask(32)).isError).toBeFalsy()
+    expect((await ask(33)).isError).toBe(true)
+  })
+
+  test('update_user_decision refuses a question over the limit too', async () => {
+    const result = await decisionToolModule({ publish: async () => {} }).handlers(ctx)
+      .update_user_decision!({ label: 'x', requestId: 'nuphos-1', question: 'x'.repeat(65) })
+
+    expect(result.isError).toBe(true)
   })
 
   test('a question the user decides without its own card needs a body', async () => {
@@ -671,7 +747,7 @@ describe('decision tool module', () => {
 
       expect(result.isError).toBe(true)
       expect(JSON.stringify(result.content)).toContain(
-        "body: Put what the user needs to decide in `body`; the question is only the card's one-line title.",
+        "body: Put what the user needs to decide in `body`; the question is only the card's short title.",
       )
     }
     expect(conversationUpdates).toHaveLength(before)
@@ -1111,6 +1187,36 @@ describe('decision tool module', () => {
 
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result.content)).toContain('Do not ask it again')
+  })
+
+  test('a question shows the finished files it names, kept for the Inbox, never one still uploading', async () => {
+    storedConversation = { sessionId: 'conv-1', userId: 'u1', teamId: '0123456789abcdef01234567' }
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (files: string[]) =>
+      tools.request_user_decision!({
+        label: 'Ask about the header',
+        category: 'approval',
+        question: 'Ship the new header?',
+        body: 'The new header, as built.',
+        options: ['Ship', 'Wait'],
+        files,
+      })
+
+    const result = await ask(['g-header', 'g-header'])
+
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ files: ['g-header', 'g-header'] })
+    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
+      $push: {
+        inputRequests: { $each: [{ question: 'Ship the new header?', files: ['g-header'] }] },
+      },
+    })
+    const before = conversationUpdates.length
+    const uploading = await ask(['g-uploading'])
+
+    expect(uploading.isError).toBe(true)
+    expect(JSON.stringify(uploading.content)).toContain('not finished uploading')
+    expect(conversationUpdates).toHaveLength(before)
   })
 
   test('a question names what it is about: a linked resource, never an unknown ref', async () => {

@@ -47,6 +47,23 @@ class TranscriptRowSpacingTest {
         assertEquals(6.dp, transcriptRowSpacing(ChatRow.Answered("answered", AnsweredQuestion("Preview User", "Deploy now?", "Yes"))))
     }
 
+    @Test fun aMessagesEmojiSitSixUnderItAndTakeTheMessagesSpaceBelow() {
+        val answer = ChatRow.AssistantText("text", "a1", "It failed at the lint step.", streaming = false)
+        val answerEmoji = ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false)
+        val question = ChatRow.User("user", "q1", "Why did the build fail?", emptyList())
+        val questionEmoji = ChatRow.Reactions("reactions.q1", "q1", emptyList(), mine = true)
+        assertEquals(6.dp, transcriptRowSpacing(answer, answerEmoji))
+        assertEquals(28.dp, transcriptRowSpacing(answerEmoji, question))
+        assertEquals(6.dp, transcriptRowSpacing(question, questionEmoji))
+        assertEquals(22.dp, transcriptRowSpacing(questionEmoji, answer))
+    }
+
+    @Test fun anotherMessagesEmojiDoNotPullARowCloser() {
+        val answer = ChatRow.AssistantText("text", "a1", "It failed at the lint step.", streaming = false)
+        assertEquals(28.dp, transcriptRowSpacing(answer, ChatRow.Reactions("reactions.q1", "q1", emptyList(), mine = true)))
+        assertEquals(22.dp, transcriptRowSpacing(user, ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false)))
+    }
+
     @Test fun theEndMarkerAddsNothingUnderTheLastRow() {
         assertEquals(0.dp, transcriptRowSpacing(ChatRow.Bottom))
     }

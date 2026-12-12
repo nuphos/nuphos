@@ -152,11 +152,46 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
       ),
     )
   }
+  if (path === '/tools/GMAIL_REPLY_TO_THREAD') {
+    // The declared parameters of the real tool (docs.composio.dev/toolkits/gmail): there is no `body`.
+    const names = ['thread_id', 'cc', 'bcc', 'is_html', 'user_id', 'timezone', 'attachment']
+
+    names.push('message_body', 'recipient_email', 'extra_recipients', 'include_signature')
+
+    return Promise.resolve(
+      Response.json({
+        input_parameters: {
+          type: 'object',
+          required: ['thread_id'],
+          properties: Object.fromEntries(names.map((n) => [n, {}])),
+        },
+      }),
+    )
+  }
   if (method === 'GET') return Promise.resolve(Response.json({ status: accountStatus }))
   if (method === 'DELETE') return Promise.resolve(Response.json({ success: true }))
   if (path === '/tools/execute/GOOGLECALENDAR_GET_CURRENT_USER') {
     return Promise.resolve(
       Response.json({ successful: true, data: { email: 'alice@gmail.test' }, error: null }),
+    )
+  }
+  // Composio answers Microsoft's profile tools with Graph's /me object under `data`.
+  if (path === '/tools/execute/OUTLOOK_GET_PROFILE') {
+    return Promise.resolve(
+      Response.json({
+        successful: true,
+        data: { mail: 'alice@outlook.test', userPrincipalName: 'alice@contoso.test' },
+        error: null,
+      }),
+    )
+  }
+  if (path === '/tools/execute/ONE_DRIVE_LIST_DRIVES') {
+    return Promise.resolve(
+      Response.json({
+        successful: true,
+        data: { value: [{ owner: { user: { email: 'alice@onedrive.test' } } }] },
+        error: null,
+      }),
     )
   }
   if (path === '/tools/execute/GMAIL_NO_SUCH_TOOL') {
@@ -221,11 +256,11 @@ function execute(token: string, body: Doc) {
   })
 }
 
-const connection = (userId: string, provider: string, id: string): Doc => ({
+const connection = (userId: string, provider: string, id: string, teamId = TEAM): Doc => ({
   _id: new ObjectId(),
   userId,
   provider,
-  teamId: TEAM,
+  teamId,
   providerUserId: id,
   login: `${userId}@gmail.test`,
   composioAccountId: id,
@@ -435,7 +470,7 @@ describe('agents running tools through Composio', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ successful: true, data: { ok: 1 }, error: null })
-    expect(requests).toEqual([
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/'))).toEqual([
       {
         method: 'POST',
         path: '/tools/execute/GMAIL_FETCH_EMAILS',
@@ -450,6 +485,43 @@ describe('agents running tools through Composio', () => {
     ])
   })
 
+  test('an argument the tool does not declare is refused instead of silently dropped', async () => {
+    const res = await execute(await turn('owner', true), {
+      tool: 'GMAIL_REPLY_TO_THREAD',
+      arguments: { thread_id: 't1', recipient_email: 'a@b.test', body: 'hello' },
+    })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ code: 'unknown_tool_arguments' })
+    expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
+  test('a reply or send without body text is refused, with the right field named', async () => {
+    const token = await turn('owner', true)
+    const reply = await execute(token, {
+      tool: 'GMAIL_REPLY_TO_THREAD',
+      arguments: { thread_id: 't1', recipient_email: 'a@b.test' },
+    })
+    const send = await execute(token, {
+      tool: 'GMAIL_SEND_EMAIL',
+      arguments: { recipient_email: 'a@b.test', body: '  ' },
+    })
+
+    expect(reply.status).toBe(400)
+    expect(await reply.json()).toEqual({ code: 'empty_mail_body' })
+    expect(send.status).toBe(400)
+    expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
+  test('a reply with message_body runs', async () => {
+    const res = await execute(await turn('owner', true), {
+      tool: 'GMAIL_REPLY_TO_THREAD',
+      arguments: { thread_id: 't1', recipient_email: 'a@b.test', message_body: 'hello' },
+    })
+
+    expect(res.status).toBe(200)
+  })
+
   test('a direct OAuth account of the same member never takes part in execute', async () => {
     const { composioAccountId: _, ...direct } = connection('owner', 'gmail', 'direct')
 
@@ -458,7 +530,9 @@ describe('agents running tools through Composio', () => {
     const res = await execute(await turn('owner', true), { tool: 'GMAIL_FETCH_EMAILS' })
 
     expect(res.status).toBe(200)
-    expect(requests[0]?.body).toMatchObject({ connected_account_id: 'ca_owner' })
+    expect(requests.find((r) => r.method === 'POST')?.body).toMatchObject({
+      connected_account_id: 'ca_owner',
+    })
   })
 
   test('runs a Google Calendar tool through the Calendar connection', async () => {
@@ -466,7 +540,7 @@ describe('agents running tools through Composio', () => {
     const res = await execute(await turn('owner', true), { tool: 'GOOGLECALENDAR_EVENTS_LIST' })
 
     expect(res.status).toBe(200)
-    expect(requests[0]).toMatchObject({
+    expect(requests.find((r) => r.method === 'POST')).toMatchObject({
       path: '/tools/execute/GOOGLECALENDAR_EVENTS_LIST',
       body: { connected_account_id: 'ca_cal' },
     })
@@ -531,5 +605,205 @@ describe('agents running tools through Composio', () => {
     // A signed-in session is not a conversation token.
     expect((await execute('not-a-token', { tool: 'GMAIL_FETCH_EMAILS' })).status).toBe(403)
     expect(requests).toHaveLength(0)
+  })
+})
+
+const MICROSOFT = ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams']
+
+describe('connecting a Microsoft account through Composio', () => {
+  test('a non-member is refused before anything is created', async () => {
+    const res = await start('outlook', 'outsider')
+
+    expect(res.status).toBe(403)
+    expect(pending).toHaveLength(0)
+    expect(requests).toHaveLength(0)
+  })
+
+  test('a server without the Composio key answers 503', async () => {
+    Object.assign(config.byos.composio, noComposio)
+    const res = await start('outlook')
+
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ code: 'personal_credential_not_configured' })
+    expect(requests).toHaveLength(0)
+  })
+
+  test('a member gets a Connect Link on the Outlook auth config', async () => {
+    const res = await start('outlook-calendar')
+    const { state, authorizeUrl } = (await res.json()) as { state: string; authorizeUrl: string }
+
+    expect(res.status).toBe(200)
+    expect(authorizeUrl).toBe('https://connect.composio.dev/link/lk_1')
+    expect(requests[0]).toMatchObject({
+      method: 'POST',
+      path: '/connected_accounts/link',
+      body: {
+        auth_config_id: 'ac_outlook',
+        user_id: `${TEAM}:alice`,
+        callback_url: `https://api.nuphos.test/personal-credentials/outlook-calendar/callback?state=${state}`,
+      },
+    })
+    expect(pending).toEqual([
+      expect.objectContaining({ provider: 'outlook-calendar', teamId: TEAM, userId: 'alice' }),
+    ])
+  })
+
+  async function connect(provider = 'outlook') {
+    const { state } = (await (await start(provider)).json()) as { state: string }
+    const code =
+      (await callback(provider, `state=${state}&status=success`)).searchParams.get('code') ?? ''
+    const res = await app.request(`/personal-credentials/${provider}/complete`, {
+      method: 'POST',
+      headers: as('alice'),
+      body: JSON.stringify({ state, code }),
+    })
+
+    await Bun.sleep(0)
+
+    return res
+  }
+
+  // Reconnecting replaces the account with the same login.
+  const outlookAccount = (id: string) => ({
+    ...connection('alice', 'outlook', id),
+    login: 'alice@outlook.test',
+  })
+
+  test('claiming records the mailbox address and keeps only the Composio account id', async () => {
+    expect((await connect()).status).toBe(200)
+    expect(saved).toEqual([
+      expect.objectContaining({
+        userId: 'alice',
+        provider: 'outlook',
+        teamId: TEAM,
+        login: 'alice@outlook.test',
+        composioAccountId: 'ca_new',
+      }),
+    ])
+    expect(saved[0]).not.toHaveProperty('encryptedAccessToken')
+  })
+
+  test('a OneDrive connection is labelled with the owner of its drive', async () => {
+    expect((await connect('onedrive')).status).toBe(200)
+    expect(saved).toEqual([
+      expect.objectContaining({ provider: 'onedrive', login: 'alice@onedrive.test' }),
+    ])
+  })
+
+  test('reconnecting the same Composio account keeps it, replacing it deletes the old one', async () => {
+    saved.push(outlookAccount('ca_new'))
+    await connect()
+
+    expect(saved).toEqual([expect.objectContaining({ composioAccountId: 'ca_new' })])
+    expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(0)
+
+    saved.length = 0
+    saved.push(outlookAccount('ca_old'))
+    await connect()
+
+    expect(saved).toEqual([expect.objectContaining({ composioAccountId: 'ca_new' })])
+    expect(requests.filter((r) => r.method === 'DELETE').map((r) => r.path)).toEqual([
+      '/connected_accounts/ca_old',
+    ])
+  })
+
+  test('disconnecting only touches the team it is asked for', async () => {
+    saved.push(
+      connection('alice', 'outlook', 'ca_here'),
+      connection('alice', 'outlook', 'ca_there', OTHER_TEAM),
+    )
+    const res = await app.request(`/personal-credentials/outlook?teamId=${TEAM}`, {
+      method: 'DELETE',
+      headers: as('alice'),
+    })
+
+    expect(res.status).toBe(204)
+    expect(saved).toEqual([expect.objectContaining({ composioAccountId: 'ca_there' })])
+    expect(requests.map((r) => `${r.method} ${r.path}`)).toEqual([
+      'DELETE /connected_accounts/ca_here',
+    ])
+  })
+})
+
+describe('agents running Microsoft tools through Composio', () => {
+  beforeEach(() => {
+    saved.push(connection('owner', 'outlook', 'ca_mail'))
+    selected = MICROSOFT
+  })
+
+  test('runs an Outlook tool through the session owner’s own Outlook connection', async () => {
+    saved.push(connection('someone', 'outlook', 'ca_someone'))
+    const res = await execute(await turn('owner', true), {
+      tool: 'OUTLOOK_SEND_EMAIL',
+      arguments: { subject: 'hi' },
+    })
+
+    expect(res.status).toBe(200)
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/'))).toEqual([
+      {
+        method: 'POST',
+        path: '/tools/execute/OUTLOOK_SEND_EMAIL',
+        key: 'composio-key',
+        body: {
+          connected_account_id: 'ca_mail',
+          user_id: `${TEAM}:owner`,
+          arguments: { subject: 'hi' },
+          version: 'latest',
+        },
+      },
+    ])
+  })
+
+  test('a tool of a Microsoft provider the member has not connected is a 404', async () => {
+    const token = await turn('owner', true)
+
+    for (const tool of [
+      'MICROSOFT_TEAMS_TEAMS_LIST',
+      'ONE_DRIVE_ONEDRIVE_FIND_FILE',
+      'OUTLOOK_LIST_EVENTS',
+    ]) {
+      const res = await execute(token, { tool })
+
+      expect(res.status).toBe(404)
+      expect(await res.json()).toEqual({ code: 'personal_credential_not_connected' })
+    }
+    expect(requests).toHaveLength(0)
+  })
+
+  test('the profile tool is mail-only, so Outlook Calendar alone cannot call it', async () => {
+    saved.length = 0
+    saved.push(connection('owner', 'outlook-calendar', 'ca_cal'))
+    const token = await turn('owner', true)
+
+    expect((await execute(token, { tool: 'OUTLOOK_GET_PROFILE' })).status).toBe(404)
+    expect((await execute(token, { tool: 'OUTLOOK_LIST_EVENTS' })).status).toBe(200)
+    expect(requests.find((r) => r.path.startsWith('/tools/execute/'))?.body).toMatchObject({
+      connected_account_id: 'ca_cal',
+    })
+  })
+
+  test('permanent deletes and sharing never run', async () => {
+    const token = await turn('owner', true)
+
+    for (const tool of [
+      'OUTLOOK_DELETE_MESSAGE_PERMANENTLY_FROM_FOLDER',
+      'ONE_DRIVE_CREATE_LINK',
+    ]) {
+      expect((await execute(token, { tool })).status).toBe(400)
+    }
+    expect(requests).toHaveLength(0)
+  })
+
+  test('the token handout points at execute for a connection, and 404s for none', async () => {
+    const get = async (provider: string) =>
+      app.request(`/personal-credentials/${provider}/token`, {
+        headers: { Authorization: `Bearer ${await turn('owner', true)}` },
+      })
+
+    expect((await get('outlook')).status).toBe(409)
+    expect(await (await get('outlook')).json()).toEqual({
+      code: 'personal_credential_via_composio',
+    })
+    expect((await get('onedrive')).status).toBe(404)
   })
 })

@@ -14,6 +14,8 @@ import { botPresence, botRuntimes } from '@/lib/agent/bot-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { lastMessage } from '@/lib/agent/last-message'
+import { usageHeld } from '@/lib/agent/pending-message-types'
+import { listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunsForSessions } from '@/lib/agent/run-store'
 import { sessionThreadResources } from '@/lib/agent/session-thread-resources'
@@ -160,7 +162,7 @@ export async function serializeConversationList<T extends ListedConversation>(
   const bots = conversations.filter(
     (conversation) => conversation.avatar && conversation.kind !== 'channel',
   )
-  const [desktops, faces, answering, lastMessages, runtimes] = await Promise.all([
+  const [desktops, faces, answering, lastMessages, runtimes, holds] = await Promise.all([
     Promise.all(conversations.map((conversation) => sessionDesktops(conversation))),
     Promise.all(
       conversations.map((conversation) =>
@@ -185,6 +187,14 @@ export async function serializeConversationList<T extends ListedConversation>(
           },
         )
       : undefined,
+    // A usage limit holding a Bot's queue, so its row says Out of usage as its chat does.
+    teamId && bots.length
+      ? Promise.all(
+          bots.map(async (bot) =>
+            usageHeld((await listPendingUserMessages(bot.userId, bot.sessionId))[0]),
+          ),
+        )
+      : [],
   ])
 
   return conversations.map((conversation, index) => {
@@ -226,6 +236,7 @@ export async function serializeConversationList<T extends ListedConversation>(
               ownerRemoved: Boolean(ownerById.get(conversation.userId)?.deactivated),
               runtime: runtimes[bot] ?? null,
               busy: runtimeState.state === 'active' && Boolean(run),
+              usageHold: holds[bot],
             }),
           }
         : {}),

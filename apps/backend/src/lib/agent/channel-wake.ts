@@ -246,7 +246,8 @@ function channelPage(page: Awaited<ReturnType<typeof readChannelMessages>>): str
       note:
         [
           page.note,
-          files && 'Call channel_read to get the files posted with these messages on this runtime.',
+          files &&
+            'To get the files of a message on this runtime, call channel_read with before set to its index + 1 and limit 1.',
           page.more && 'More was posted: call channel_read for the rest.',
         ]
           .filter(Boolean)

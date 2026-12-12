@@ -30,7 +30,7 @@ const { AddableRuntimes } = await import('./LocalRuntimes')
 const { LOCAL_AGENT_PROVIDERS } = await import('../../../api/local-agent-providers')
 const { createRoot } = await import('react-dom/client')
 
-test('on Windows, the runtimes to add leave out Cursor and CodeBuddy', async () => {
+test('on Windows, the runtimes to add leave out Cursor, CodeBuddy and MiniMax Code', async () => {
   const statuses = Object.fromEntries(
     LOCAL_AGENT_PROVIDERS.map((provider) => [provider, 'missing']),
   ) as RuntimeStatuses
@@ -48,6 +48,7 @@ test('on Windows, the runtimes to add leave out Cursor and CodeBuddy', async () 
     assert.ok(listed('Claude Code'), 'a runtime Windows can install is listed')
     assert.ok(!listed('Cursor'), 'Cursor is not offered on Windows')
     assert.ok(!listed('CodeBuddy'), 'CodeBuddy is not offered on Windows')
+    assert.ok(!listed('MiniMax'), 'MiniMax Code is not offered on Windows')
   } finally {
     await act(() => root.unmount())
   }

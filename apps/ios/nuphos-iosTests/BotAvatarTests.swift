@@ -78,6 +78,7 @@ enum BotAvatarTests {
         }
         #expect(RuntimeInstance.Provider.detail("codex", instance: "Codex") == "Codex")
         #expect(RuntimeInstance.Provider.detail("codex", instance: "Studio laptop") == "Codex · Studio laptop")
+        #expect(RuntimeInstance.Provider.name("custom") == "Custom ACP")
         #expect(RuntimeInstance.Provider.name("future-provider") == "Unknown runtime")
         let unknown = try JSONDecoder().decode(RuntimeInstance.Provider.self, from: Data("\"future-provider\"".utf8))
         #expect(unknown.rawValue == "future-provider")

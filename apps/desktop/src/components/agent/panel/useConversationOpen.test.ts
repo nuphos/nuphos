@@ -12,6 +12,11 @@ let uploads: {
   permissionMode?: 'auto' | 'bypass'
 }[] = []
 let links: string[][] = []
+let calls: string[] = []
+let cancel: () => Promise<{ ok: boolean; status: string }> = async () => ({
+  ok: true,
+  status: 'requested',
+})
 let tabs: Tab[] = []
 let errors: string[] = []
 let bypassBySession: Record<string, boolean> = {}
@@ -50,7 +55,13 @@ before(async () => {
 
           return await sourceBypassFetch()
         },
+        agentCancelRuntime: async (...args: string[]) => {
+          calls.push(`cancel:${args.join(':')}`)
+
+          return await cancel()
+        },
         agentSyncConversationTranscript: async (args: (typeof uploads)[number]) => {
+          calls.push('store')
           uploads.push(args)
           await persist()
         },
@@ -97,6 +108,8 @@ before(async () => {
 beforeEach(async () => {
   uploads = []
   links = []
+  calls = []
+  cancel = async () => ({ ok: true, status: 'requested' })
   errors = []
   bypassBySession = {}
   sourceDetail = {}
@@ -308,4 +321,38 @@ test('failed permission-mode lookup does not block forking or drop workspace', a
   assert.deepEqual(uploads[0]?.workspace, { kind: 'folder', path: '/Users/dev/project' })
   assert.equal(uploads[0]?.permissionMode, undefined)
   assert.equal(errors.length, 0)
+})
+
+test('editing a message while its turn runs stops that turn before the fork is stored', async () => {
+  tabs[0] = { ...tabs[0], streaming: true, messages: [] }
+
+  await fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  assert.deepEqual(calls, ['cancel:source:team', 'store'])
+  assert.equal(tabs[0].sessionId, uploads[0].sessionId)
+})
+
+test('editing a message of an idle task sends no stop', async () => {
+  tabs[0] = { ...tabs[0], streaming: false, messages: [] }
+
+  await fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  assert.deepEqual(calls, ['store'])
+})
+
+test('a plain fork of a running task leaves its turn running', async () => {
+  tabs[0] = { ...tabs[0], streaming: true, messages: [] }
+
+  await fork('source')
+  assert.deepEqual(calls, ['store'])
+})
+
+test('an edit whose stop request fails starts no second run', async () => {
+  tabs[0] = { ...tabs[0], streaming: true, messages: [] }
+  cancel = async () => {
+    throw new Error('offline')
+  }
+
+  await fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  assert.equal(uploads.length, 0)
+  assert.equal(tabs[0].sessionId, 'source')
+  assert.deepEqual(errors, ['Could not send the stop request'])
 })

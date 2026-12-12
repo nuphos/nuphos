@@ -111,7 +111,9 @@ def computers():
 
 def wait_for_computer(what):
     for _ in range(60):
-        found = computers()
+        # One computer lists an agent per provider, and which providers show depends
+        # on its latest report, so compare computers by device.
+        found = {r['local']['deviceId'] for r in computers()}
         if found:
             return found
         time.sleep(5)
@@ -119,8 +121,7 @@ def wait_for_computer(what):
 
 
 joined = wait_for_computer('after the token was set')
-# One computer lists an agent per provider, so count devices.
-assert len({r['local']['deviceId'] for r in joined}) == 1, joined
+assert len(joined) == 1, joined
 print('PASS: the runtime joined the team as an online computer', flush=True)
 
 payload = b'Compose storage round trip\n'
@@ -139,8 +140,7 @@ compose('restart')
 compose('up', '-d', '--wait', '--wait-timeout', '300')
 assert api('/health/ready')['status'] == 'ok'
 assert api('/health/redis')['status'] == 'disabled'
-again = wait_for_computer('again after restart')
-assert {r['id'] for r in again} == {r['id'] for r in joined}, 'The runtime rejoined as a new computer'
+assert wait_for_computer('again after restart') == joined, 'The runtime rejoined as a new computer'
 download = api(root + f"/file-transfers/{group['groupId']}/download")
 assert transfer(download['files'][0]['downloadUrl']) == payload
 print('PASS: sign-in, team, joined computer and stored file survive restart', flush=True)

@@ -6,6 +6,7 @@ import { requestBoxCacheClear } from '@/lib/claude-code-preview/box-clear-caches
 import {
   requestComputerAppUpdate,
   setComputerAutoInstall,
+  setComputerMemoryProtection,
 } from '@/lib/claude-code-preview/computer-app-update'
 import { openRuntimeDesktop, runtimeDesktopTarget } from '@/lib/claude-code-preview/runtime-desktop'
 import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop-stream'
@@ -72,6 +73,21 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
           c.get('userId'),
           c.req.param('deviceId'),
           c.req.valid('json').enabled,
+        ),
+      ),
+  )
+
+  // Whoever manages a computer updates automatic memory protection on it.
+  teamScoped.put(
+    '/computers/:deviceId/memory-protection',
+    zv('json', z.object({ enabled: z.boolean(), stopDocker: z.boolean() }).strict()),
+    async (c) =>
+      c.json(
+        await setComputerMemoryProtection(
+          c.get('teamId'),
+          c.get('userId'),
+          c.req.param('deviceId'),
+          c.req.valid('json'),
         ),
       ),
   )

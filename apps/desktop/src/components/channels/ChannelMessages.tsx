@@ -3,6 +3,7 @@ import { Fragment, useCallback, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { t } from '../../i18n'
+import { copyTransferImage } from '../agent/panel/copyTransferImage'
 import { useAgentLinks } from '../agent/panel/useAgentLinks'
 import { renderAtlasMentionLink, renderMemberMentionLink } from '../agent/panel/messageInlineLinks'
 import { AGENT_MENTION } from '../agent/panel/messageMentionText'
@@ -56,6 +57,28 @@ export type TimelineRow = { at: number; key: string; node: ReactNode }
 const stamp = (value: string | undefined) => Date.parse(value ?? '') || 0
 const postedAt = (message: AgentPersistedMessage) =>
   stamp(parseMessageMetadata(message.metadata)?.sentAt ?? message.createdAt)
+
+/** Copying the image under the pointer, when the right-click landed on a chat image. */
+function copyImageAction(
+  target: EventTarget,
+  teamId: string,
+  channelId: string,
+): (() => void) | undefined {
+  if (!(target instanceof Element)) return
+  const thumbnail = target.closest<HTMLElement>('[data-transfer-file-id]')
+
+  if (!thumbnail) return
+  const {
+    transferGroupId: groupId,
+    transferFileId: fileId,
+    transferContentType: contentType,
+  } = thumbnail.dataset
+
+  if (!groupId || !fileId) return
+  const fileName = thumbnail.querySelector('img')?.alt ?? ''
+
+  return () => void copyTransferImage({ teamId, channelId, groupId, fileId, fileName, contentType })
+}
 
 /**
  * Where the drawn posts start. Opening draws the latest only, as a Task does: drawing every post
@@ -163,6 +186,7 @@ export function ChannelMessages({
               answeredInInbox={endsInboxAnswer(messages, i)}
               onMenu={(event, selection) => {
                 const reply = onReply && replyTo(message)
+                const copyImage = copyImageAction(event.target, teamId, channelId)
 
                 setMenu({
                   x: event.clientX,
@@ -170,6 +194,7 @@ export function ChannelMessages({
                   selection,
                   text: textOf(message),
                   ...(reply ? { reply } : {}),
+                  ...(copyImage ? { copyImage } : {}),
                 })
               }}
               onReply={

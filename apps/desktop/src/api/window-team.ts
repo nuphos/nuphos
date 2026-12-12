@@ -24,8 +24,6 @@ import type {
   RuntimeQuota,
   RuntimeQuotaHistoryRange,
   RuntimeQuotaHistorySeries,
-  ExternalRuntimeProviderProbe,
-  RegisterExternalRuntimeInput,
   UpdateRuntimeInput,
 } from '../types/runtime'
 import type { TeamImportPreview } from '../types/team-migration'
@@ -49,6 +47,8 @@ import type {
 } from '../types/team.ts'
 import type { TeamUsageAnswer, TeamUsageQuery } from '../types/usage.ts'
 
+export type WhatsAppStatus = { connected: boolean; invalid: boolean }
+
 export type WindowTeamApi = {
   atlasExportTeam(teamId: string): Promise<boolean>
   atlasPreviewTeamImport(): Promise<TeamImportPreview | null>
@@ -71,15 +71,6 @@ export type WindowTeamApi = {
     teamId: string,
     range: RuntimeQuotaHistoryRange,
   ): Promise<RuntimeQuotaHistorySeries[]>
-  atlasProbeExternalRuntimeProvider(
-    teamId: string,
-    url: string,
-    password: string,
-  ): Promise<ExternalRuntimeProviderProbe>
-  atlasRegisterExternalRuntime(
-    teamId: string,
-    input: RegisterExternalRuntimeInput,
-  ): Promise<{ id: string }>
   atlasUpdateRuntimeInstance(
     teamId: string,
     runtimeId: string,
@@ -266,6 +257,9 @@ export type WindowTeamApi = {
   atlasListLarkUserMappings(teamId: string): Promise<LarkUserMapping[]>
   atlasDeleteLarkUserMapping(teamId: string, openId: string): Promise<void>
   atlasCreateLarkPairCode(teamId: string): Promise<LarkPairCode>
+  atlasGetWhatsAppStatus(teamId: string): Promise<WhatsAppStatus>
+  atlasConnectWhatsApp(teamId: string, apiKey: string): Promise<void>
+  atlasDisconnectWhatsApp(teamId: string): Promise<void>
   atlasGetApiUrl(): Promise<string>
   atlasListClusters(teamId: string): Promise<AtlasClustersResponse>
   atlasUseCluster(

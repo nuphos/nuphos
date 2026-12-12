@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../../api'
 
+import { copyTransferImage } from './copyTransferImage'
+import { ImageLightbox } from './ImageLightbox'
 import { VideoThumb } from './MediaPreview'
-import { ImageAttachmentThumb, ImageLightbox } from './messageInline'
+import { ImageAttachmentThumb } from './messageInline'
 import { previewKind } from './transferDownloads'
 
 import type { FileTransferFile } from '../../../types'
@@ -101,6 +103,7 @@ export function TransferPreviews({
                 size="md"
                 url={f.url}
                 fileName={f.fileName}
+                transfer={f}
                 onOpen={() => setPreview(i)}
                 onError={retry}
               />
@@ -111,6 +114,18 @@ export function TransferPreviews({
             index={preview}
             onIndexChange={setPreview}
             onDownload={onDownload && ((i) => onDownload(media[i]))}
+            onCopy={(i) => {
+              const { groupId: transferGroupId, id, fileName, contentType } = media[i]
+
+              void copyTransferImage({
+                teamId,
+                channelId,
+                groupId: transferGroupId,
+                fileId: id,
+                fileName,
+                contentType,
+              })
+            }}
           />
         </div>
       )}

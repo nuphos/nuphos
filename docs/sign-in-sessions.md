@@ -114,12 +114,15 @@ values stay on the session record.
 The sign-in code email also says where the code was requested from.
 
 The IP, city and country come only from Cloudflare (`CF-Connecting-IP`,
-`CF-IPCity`, `CF-IPCountry`). Hosted Nuphos only accepts traffic from Cloudflare
-(Authenticated Origin Pulls), so these are trustworthy there. `X-Forwarded-For`
-is never used for a sign-in: any caller can set it, and the alert trusts the IP.
-Off Cloudflare the IP is unknown. An unknown IP never counts as familiar, so the
-sign-in is reported with "IP address: Unknown"; a deployment without Cloudflare
-gets an alert for every sign-in except a new account's first. A browser Google sign-in on
+`CF-IPCity`, `CF-IPCountry`), and only on a deployment that reads its client IP
+from Cloudflare at all (`CLIENT_IP_SOURCE=cloudflare`; see the self-hosting
+docs). Hosted Nuphos only accepts traffic from Cloudflare (Authenticated Origin
+Pulls), so these are trustworthy there. `X-Forwarded-For` is never used for a
+sign-in: any caller can set it, and the alert trusts the IP. Under any other
+source the IP is unknown. An unknown IP never counts as familiar, so the
+sign-in is reported with "IP address: Unknown"; a deployment that does not read
+its client IP from Cloudflare gets an alert for every sign-in except a new
+account's first. A browser Google sign-in on
 nuphos.ai is made server-to-server by the website, without authentication, so
 the address the backend sees is the website's. That sign-in is recorded with an
 unknown IP (and so always reported) until the website can pass the visitor's

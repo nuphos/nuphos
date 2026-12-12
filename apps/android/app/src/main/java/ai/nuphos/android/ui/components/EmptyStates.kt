@@ -40,10 +40,18 @@ private val EmptyMessage = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, textA
  * the heading colour and a callout message in the body colour, 16dp apart, at most 400dp wide.
  */
 @Composable
-fun PageEmptyState(@DrawableRes icon: Int, title: String, message: String, modifier: Modifier = Modifier, tag: String = "page.empty") {
+fun PageEmptyState(
+    @DrawableRes icon: Int,
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    tag: String = "page.empty",
+    actions: (@Composable () -> Unit)? = null,
+) {
     EmptyColumn(modifier.testTag(tag)) {
         Icon(painterResource(icon), null, Modifier.size(32.dp), tint = LocalMuted.current)
         EmptyLines(title, message)
+        actions?.invoke()
     }
 }
 

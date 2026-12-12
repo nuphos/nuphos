@@ -97,6 +97,7 @@ const CLI_NAME: Partial<Record<LocalAgentProvider, string>> = {
   'claude-code': 'claude',
   antigravity: 'agy',
   cursor: 'cursor-agent',
+  minimax: 'mcode',
 }
 
 /** The CLI a terminal would run, falling back to the installers' default locations and

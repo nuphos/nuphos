@@ -1,1 +1,1 @@
-Fix: typing @ in a group chat now offers that chat's own Bots first, and a group chat's own agents appear without placeholder rows. Pinned Bot faces no longer use the attention red.
+Feature: Team invitations on Home are redesigned as cards you can accept or reject, and files an agent attaches to a question now show in your Inbox and in Bot question cards, with previews for images and videos.

@@ -3,11 +3,12 @@
 // user approves it there, so its page becomes a `browser` step with nothing to paste back.
 // The CLI writes the credential to its auth.json in the agent's home (the file store, not
 // a system keychain, which every home on the computer shares); no frame carries it.
-import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
+
+import { runBrowserLogin } from './browser-login.mjs'
 
 // A computer running Cursor as a local agent names its own CLI and home.
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
@@ -39,7 +40,9 @@ export async function runCursorLogin({
   emit = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`),
   signal,
 } = {}) {
-  const child = spawn(executable, ['login'], {
+  await runBrowserLogin({
+    executable,
+    args: ['login'],
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
       ...cursorEnv(home),
@@ -48,35 +51,16 @@ export async function runCursorLogin({
       NO_OPEN_BROWSER: '1',
       TERM: 'dumb',
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    page: loginPage,
+    finished: async () => {
+      const credential = await stat(cursorAuthFile(home)).catch(() => null)
+
+      return Boolean(credential?.isFile() && credential.size > 0)
+    },
+    failure: 'Cursor login did not complete',
+    emit,
+    signal,
   })
-  let output = ''
-  let announced = false
-  const collect = (chunk) => {
-    if (announced) return
-    output = (output + chunk.toString()).slice(-16_384)
-    const page = loginPage(output)
-    if (page) {
-      announced = true
-      emit(page)
-    }
-  }
-  child.stdout.on('data', collect)
-  child.stderr.on('data', collect)
-  const stop = () => child.kill('SIGKILL')
-  const code = await new Promise((resolve) => {
-    const timeout = setTimeout(stop, 15 * 60_000)
-    signal?.addEventListener('abort', stop, { once: true })
-    child.once('error', () => resolve(1))
-    child.once('close', (exitCode) => {
-      clearTimeout(timeout)
-      resolve(exitCode)
-    })
-  })
-  const credential = await stat(cursorAuthFile(home)).catch(() => null)
-  if (code !== 0 || !credential?.isFile() || credential.size === 0)
-    throw new Error('Cursor login did not complete')
-  emit({ type: 'authenticated' })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

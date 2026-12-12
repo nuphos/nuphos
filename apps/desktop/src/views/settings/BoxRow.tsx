@@ -142,6 +142,7 @@ export function BoxRow({
           away={away}
           dim={dim}
           busy={busy}
+          here={thisComputer}
           onSelect={onSelect}
           onAdd={addAgent}
           canAdd={canAddAgent(state, manage)}

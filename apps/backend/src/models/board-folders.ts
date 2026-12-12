@@ -9,6 +9,8 @@ export type BoardFolder = {
   normalizedName: string
   active: boolean
   placementRevision?: number
+  /** Team-shared place among the top-level folders and boards. Absent on folders never moved. */
+  position?: number
   createdAt: Date
   updatedAt: Date
   deletedAt?: Date

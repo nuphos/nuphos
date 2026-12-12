@@ -101,7 +101,12 @@ struct SelectorBox: Identifiable {
     /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by those who
     /// manage the computer, from wherever they are; a team runtime by an administrator.
     func canSignIn(_ runtime: RuntimeInstance, administrator: Bool) -> Bool {
-        if runtime.local != nil { return device?.canManage == true }
+        Self.canSignIn(local: runtime.local != nil, device: device, administrator: administrator)
+    }
+
+    /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).
+    static func canSignIn(local: Bool, device: AgentDevice?, administrator: Bool) -> Bool {
+        if local { return device?.canManage == true }
         return administrator
     }
 

@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
 
@@ -123,6 +124,7 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
     ...agentCliEnv(launch),
+    ...codexModeEnv(launch.provider),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,
@@ -182,9 +184,6 @@ export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string
 /** openab listens on loopback only; the backend reaches it through the desktop's tunnel. */
 export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
-    ...(launch.provider === 'claude-code' && launch.env.NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT
-      ? { OPENAB_HOST_MEMORY_RECLAIM_PERCENT: launch.env.NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT }
-      : {}),
     ...agentLoginEnv(launch),
     PATH: launch.env.PATH ?? process.env.PATH ?? '',
     ...(launch.env.USER ? { USER: launch.env.USER } : {}),

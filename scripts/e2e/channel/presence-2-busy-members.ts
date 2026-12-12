@@ -28,7 +28,7 @@ export default {
   run: async (page, stack) => {
     await newTask(page)
     // A new Task starts on the runtime picked last, which the scenarios before took away.
-    await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+    await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     await send(page, 'Keep working E2E_HOLD E2E_DELIVERY:busy-elsewhere')
     await until('the held turn to start', async () =>
       agentEvents(stack).includes('start E2E_DELIVERY:busy-elsewhere'),

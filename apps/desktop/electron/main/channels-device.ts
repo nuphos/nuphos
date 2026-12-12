@@ -21,10 +21,12 @@ import {
   getLocalRuntimeState,
   openLocalRuntimeWorkspace,
   refreshLocalRuntime,
+  adoptLocalAgent,
   startLocalClaudeLogin,
   startLocalCodexLogin,
   submitLocalClaudeLoginCode,
   applyLocalApiKey,
+  setLocalCustomAgent,
   setLocalCustomProvider,
   checkLocalCustomProvider,
   userEnv,
@@ -60,6 +62,7 @@ export const deviceChannels = {
     value: unknown,
     instanceId?: unknown,
   ) => setLocalCustomProvider(provider, value, instanceId),
+  'localRuntime:setCustomAgent': (_e: unknown, value: unknown) => setLocalCustomAgent(value),
   'localRuntime:checkCustomProvider': (
     _e: unknown,
     provider: unknown,
@@ -97,6 +100,7 @@ export const deviceChannels = {
     await shell.openExternal(pathToFileURL(target).href)
   },
   'localRuntime:refresh': () => refreshLocalRuntime(),
+  'localRuntime:adopt': (_e: unknown, provider: unknown) => adoptLocalAgent(provider),
   // Read-only: which runtimes are on this computer, even where detection is off.
   'localRuntime:findInstalled': async () => findInstalledAgents(await userEnv()),
   // An opened model picker: true when a running agent's list changed.

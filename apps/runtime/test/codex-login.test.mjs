@@ -8,7 +8,13 @@ import { fileURLToPath } from 'node:url'
 
 import { PassThrough } from 'node:stream'
 
-import { deviceCodePrompt, loginChoice, runDeviceLogin } from '../image/codex-login.mjs'
+import {
+  ANDROID_LOGIN_ENV,
+  deviceCodePrompt,
+  loginChoice,
+  loginEnvironment,
+  runDeviceLogin,
+} from '../image/codex-login.mjs'
 
 // A managed runtime's login is the file its agent signs in with. These tests only ever
 // write where they are told to, but on such a pod they do not spawn a CLI at all.
@@ -366,3 +372,45 @@ test(
     }
   },
 )
+
+test('the sign-in keeps only the phone network settings on Android, and nothing elsewhere', () => {
+  const env = {
+    PATH: '/data/app/bin',
+    LD_LIBRARY_PATH: '/data/app/lib',
+    TMPDIR: '/data/app/tmp',
+    SSL_CERT_FILE: '/data/app/ca.pem',
+    CODEX_CA_CERTIFICATE: '/data/app/ca.pem',
+    HTTPS_PROXY: 'http://127.0.0.1:1',
+    HTTP_PROXY: 'http://127.0.0.1:2',
+    NO_PROXY: 'localhost',
+    OPENAI_API_KEY: 'sk-not-passed',
+    NUPHOS_RUNTIME_TOKEN: 'not-passed',
+    CODEX_HOME: '/data/app/codex',
+  }
+  const android = loginEnvironment({ home: '/h', codexHome: '/c', env, platform: 'android' })
+
+  assert.deepEqual(
+    Object.keys(android).sort(),
+    [...ANDROID_LOGIN_ENV, 'CODEX_HOME', 'HOME', 'PATH', 'TERM'].sort(),
+  )
+  for (const name of ANDROID_LOGIN_ENV) assert.equal(android[name], env[name])
+  // The fresh CODEX_HOME and the caller's HOME win over the phone's own.
+  assert.equal(android.CODEX_HOME, '/c')
+  assert.equal(android.HOME, '/h')
+
+  for (const platform of ['linux', 'darwin', 'win32'])
+    assert.deepEqual(loginEnvironment({ home: '/h', codexHome: '/c', env, platform }), {
+      HOME: '/h',
+      CODEX_HOME: '/c',
+      PATH: '/data/app/bin',
+      TERM: 'dumb',
+    })
+
+  // A name the phone does not set is left out rather than passed empty.
+  assert.deepEqual(
+    Object.keys(
+      loginEnvironment({ home: '/h', codexHome: '/c', env: { PATH: '/p' }, platform: 'android' }),
+    ).sort(),
+    ['CODEX_HOME', 'HOME', 'PATH', 'TERM'],
+  )
+})

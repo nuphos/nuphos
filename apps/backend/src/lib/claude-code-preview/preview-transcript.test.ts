@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
 import { BACKGROUND_WORK_LOST_NOTICE, BACKGROUND_WORK_UNCERTAIN_NOTICE } from './background-work'
+import { attachmentFailure } from './local-attachments'
 import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import {
   INTERRUPTED_TOOL_ERROR,
@@ -292,6 +293,15 @@ describe('previewHistoryPreamble', () => {
 })
 
 describe('interrupted preview turns', () => {
+  test('keeps the reason an attachment failure carries instead of the generic failure line', () => {
+    const error = attachmentFailure('report.txt: the download link answered HTTP 404')
+
+    expect(classifyPreviewInterruption(error, false)).toEqual({
+      reason: 'error',
+      message: error.message,
+    })
+    expect(error.message).toContain('HTTP 404')
+  })
   test('explains disk exhaustion and still gives an explicit user stop precedence', () => {
     for (const error of ['ENOSPC: write failed', 'No space left on device']) {
       expect(classifyPreviewInterruption(new Error(error), false)).toEqual({

@@ -1,6 +1,8 @@
 import { mkdirSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+
+import { minimaxSignedIn } from '../../../../runtime/image/minimax-auth.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
 
@@ -21,10 +23,12 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
   pi: 'Pi',
   cursor: 'Cursor',
   codebuddy: 'CodeBuddy',
+  minimax: 'MiniMax Code',
+  custom: 'Custom ACP',
 }
 
 /**
- * Grok Build, Antigravity, OpenCode, DeepSeek Harness, Hermes Agent, Pi, Cursor and CodeBuddy run behind the image's
+ * Grok Build, Antigravity, OpenCode, DeepSeek Harness, Hermes Agent, Pi, Cursor, CodeBuddy and MiniMax Code run behind the image's
  * ACP shim, whose /home/node this home stands in for. openab runs their login wrapper under its own
  * HOME, so the shim and the wrapper are both told the CLI and the home.
  */
@@ -53,7 +57,7 @@ export function prepareShimHome(provider: LocalAgentProvider, userDir: string): 
 export const agentHomeName = (provider: LocalAgentProvider) =>
   provider === 'claude-code' ? 'claude-home' : `${provider}-home`
 
-/** Grok Build, DeepSeek Harness, Hermes Agent, Pi, Cursor and CodeBuddy are asked for no status:
+/** Grok Build, DeepSeek Harness, Hermes Agent, Pi, Cursor, CodeBuddy and MiniMax Code are asked for no status:
  *  their login is this file, as in the cloud runtime. */
 export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   grok: '.grok/auth.json',
@@ -64,6 +68,8 @@ export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   cursor: process.platform === 'darwin' ? '.cursor/auth.json' : '.config/cursor/auth.json',
   // codebuddy-login.mjs: its data directory under the OS home.
   codebuddy: `${process.platform === 'darwin' ? 'Library/Application Support' : '.local/share'}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`,
+  // minimax-login.mjs: the file `mcode login` finishes; it writes one earlier too, while authorizing, which homeLogin tells apart.
+  minimax: '.minimax/auth/prod/en/mcode-public/auth-state.json',
 }
 
 /** Whether the agent's home holds its login; undefined for an agent its CLI reports on. */
@@ -74,7 +80,11 @@ export async function homeLogin(
   const file = LOGIN_FILE[provider]
 
   if (!file) return undefined
-  const found = await stat(path.join(agentHome, file)).catch(() => null)
+  const full = path.join(agentHome, file)
+
+  // mcode writes its file while it waits for approval too: only its own state says it is a login.
+  if (provider === 'minimax') return minimaxSignedIn(await readFile(full, 'utf8').catch(() => ''))
+  const found = await stat(full).catch(() => null)
 
   return Boolean(found?.isFile() && found.size > 2)
 }
@@ -91,6 +101,8 @@ export const AGENT_HOME_UNAVAILABLE: Record<LocalAgentProvider, string> = {
   pi: 'Nuphos could not prepare a separate Pi home on this computer.',
   cursor: 'Nuphos could not prepare a separate Cursor home on this computer.',
   codebuddy: 'Nuphos could not prepare a separate CodeBuddy home on this computer.',
+  minimax: 'Nuphos could not prepare a separate MiniMax Code home on this computer.',
+  custom: 'Nuphos could not prepare a separate home for the custom agent on this computer.',
 }
 
 export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
@@ -108,4 +120,7 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
     'Install the Cursor CLI with `curl https://cursor.com/install -fsS | bash` to run it as a local runtime.',
   codebuddy:
     'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
+  minimax:
+    'Install MiniMax Code with `npm install -g @minimax-ai/code` (Node.js 22.19 to 22.x, or 24 and newer) to run it as a local runtime.',
+  custom: "Choose Custom ACP in the + menu on this computer's tile to set its command.",
 }

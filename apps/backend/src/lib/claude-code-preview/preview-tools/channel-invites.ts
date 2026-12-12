@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { addChannelAgent } from '@/lib/agent/db/channels'
 import { inviteToConversation } from '@/lib/agent/mentions'
@@ -67,7 +68,11 @@ async function inviteToChannel(ctx: PreviewToolContext, input: z.infer<typeof in
   const present = channel.agentSessionIds ?? []
   const added = agents.filter((id) => !present.includes(id))
 
-  for (const id of added) await addChannelAgent(channel.sessionId, id, self.userId)
+  for (const id of added) {
+    const joined = await addChannelAgent(channel.sessionId, id, self.userId)
+
+    if (joined) await steerMembershipNotice(id, ctx.teamId, joined, true)
+  }
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
 
   if (invitees.length > 0)

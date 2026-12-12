@@ -21,12 +21,13 @@ const { NewAgentMenu } = await import('./BoxParts')
 const agent = (provider: RuntimeInstance['provider'], signedIn: boolean) =>
   ({ id: provider, provider, local: { signedIn } }) as RuntimeInstance
 
-function items(agents: RuntimeInstance[]) {
+function items(agents: RuntimeInstance[], here = false) {
   const html = renderToStaticMarkup(
     createElement(NewAgentMenu, {
       device: { label: 'Studio' } as AgentDevice,
       agents,
       busy: false,
+      here,
       onAdd: () => {},
     }),
   )
@@ -71,4 +72,9 @@ test('a signed-out Antigravity is offered to sign in', () => {
     rows.find((row) => row.text.includes('Antigravity')),
     { text: 'Sign in to Antigravity', disabled: false },
   )
+})
+
+test('the custom ACP item is offered on this computer only', () => {
+  assert.ok(items([], true).some((row) => row.text === 'Custom ACP'))
+  assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
 })

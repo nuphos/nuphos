@@ -7,7 +7,7 @@ struct ChannelMembersSheet: View {
     let channel: ChannelSession
     /// After leaving: the chat is no longer the viewer's to show.
     let onLeft: () -> Void
-    /// One of your Bots, tapped: its details open once this has closed.
+    /// A Bot, tapped: its details open once this has closed.
     let onOpenBot: (String) -> Void
 
     @Environment(AgentStore.self) private var store
@@ -93,17 +93,10 @@ struct ChannelMembersSheet: View {
 
     // MARK: - Members
 
-    /// Your own Bot opens its details, as its post does; anyone else's is only listed.
-    @ViewBuilder
+    /// A Bot opens its details, as its post does.
     private func botRow(_ agent: ChannelAgent) -> some View {
-        if agent.ownerId == viewerId {
-            Button { onOpenBot(agent.sessionId); dismiss() } label: { botLabel(agent) }
-                .accessibilityIdentifier("channel.bot.\(agent.sessionId)")
-        } else {
-            botLabel(agent)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("channel.bot.\(agent.sessionId)")
-        }
+        Button { onOpenBot(agent.sessionId); dismiss() } label: { botLabel(agent) }
+            .accessibilityIdentifier("channel.bot.\(agent.sessionId)")
     }
 
     private func botLabel(_ agent: ChannelAgent) -> some View {

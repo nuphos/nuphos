@@ -10,6 +10,7 @@ import {
 } from '@/lib/agent/thread-bridge'
 import { stopAgentThread } from '@/lib/agent/thread-stop'
 
+import { MODEL_ID_HINT } from '@/lib/mcp/model-id-hint'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
 import { publishPreviewFrame } from '../run-frame-bridge'
@@ -34,7 +35,7 @@ const common = {
 }
 // The thread's model picker: values from its agent's catalog, refused with the choices.
 const modelPick = {
-  model: z.string().trim().min(1).max(500).optional().describe('Model id, e.g. claude-fable-5-1.'),
+  model: z.string().trim().min(1).max(500).optional().describe(MODEL_ID_HINT),
   effort: z.string().trim().min(1).max(100).optional().describe('Reasoning effort, e.g. high.'),
   fast: z.string().trim().min(1).max(100).optional().describe('Fast mode, e.g. on or off.'),
 }

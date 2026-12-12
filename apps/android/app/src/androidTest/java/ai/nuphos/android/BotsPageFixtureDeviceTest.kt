@@ -543,16 +543,14 @@ class BotsPageFixtureDeviceTest {
     }
 
     private fun tasks() = render { nav ->
-        ai.nuphos.android.ui.agent.AgentPage(nav = nav,
-            newChatComposer = { Text("Synthetic composer") })
+        ai.nuphos.android.ui.agent.AgentPage(nav = nav)
     }
-    @Test fun tasksWithNoneAndNoRuntimeShowThePromptAboveTheComposer() {
+    @Test fun tasksWithNoneAndNoRuntimeShowTheFirstRuntimePrompt() {
         noRuntimes = true
         asAdministrator()
         tasks()
         waitText(prompt)
         compose.onNodeWithText(adminWords).assertExists()
-        compose.onNodeWithText("Synthetic composer").assertExists()
         gone("No tasks yet")
     }
     @Test fun tasksStayListedWithNoRuntime() {

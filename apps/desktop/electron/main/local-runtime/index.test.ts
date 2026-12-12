@@ -66,6 +66,7 @@ const boundaries: Record<string, Record<string, unknown>> = {
 
       return sample
     },
+    readHostMemoryPercent: async () => 50,
   },
   '../env.ts': { isDev: false },
   '../updater.ts': {

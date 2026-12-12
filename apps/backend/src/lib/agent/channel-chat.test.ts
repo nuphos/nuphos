@@ -18,7 +18,8 @@ import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
-import { remindUnanswered } from './channel-unanswered'
+import { resourceInstructions } from './resource-instructions'
+import { MAX_REMINDERS, remindUnanswered } from './channel-unanswered'
 import { runTurn, startConversationTurn } from './conversation-turn'
 import { inviteToConversation, resolveMentions } from './mentions'
 import { firstLine } from './channel-newest-post'
@@ -510,25 +511,60 @@ describe('waking a channel’s agents', () => {
     expect(requeued.renderedText).toContain('second')
   })
 
-  test('posts with files are delivered as words, and channel_read still places the files', async () => {
-    const upload = { type: 'transfer-upload', groupId: 'g1', status: 'ready', files: [] }
-
-    await say('before the picture')
-    await postChannelMessage(await channel(), {
-      id: 'pic',
+  const upload = { type: 'transfer-upload', groupId: 'g1', status: 'ready', files: [] }
+  const postPicture = async (id = 'pic') =>
+    postChannelMessage(await channel(), {
+      id,
       text: 'the picture',
       metadata: person,
       files: [upload],
     })
+
+  test('a post with files is read once shown, and channel_read can still place its files', async () => {
+    await say('before the picture')
+    await postPicture()
+    await say('after the picture')
     const { messages, markRead } = await deliver('agent-b', [firstNotice()])
 
     expect(messages[0]!.renderedText).toContain('the picture')
-    expect(messages[0]!.renderedText).toContain('Call channel_read to get the files')
+    expect(messages[0]!.renderedText).toContain('after the picture')
+    expect(messages[0]!.renderedText).toContain('call channel_read with before')
     await markRead()
-    // The cursor stops before the post with files, so channel_read returns it with them.
+    // Nothing is held back: the cursor is past the picture, and what is left to read is empty.
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
+    ).toEqual([])
+    // Its files are placed by naming the post, as history does.
+    expect(
+      (
+        await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner', false, {
+          before: 2,
+          limit: 1,
+        })
+      ).messages,
     ).toMatchObject([{ uploads: ['g1'] }])
+  })
+
+  test('a post with files at the head of the page does not freeze the cursor (#6460)', async () => {
+    await postPicture()
+    await say('newer')
+    const first = await deliver('agent-b', [firstNotice()])
+
+    await first.markRead()
+    await say('newest')
+    const second = await deliver('agent-b', [firstNotice()])
+
+    expect(second.messages[0]!.renderedText).not.toContain('the picture')
+    expect(second.messages[0]!.renderedText).toContain('newest')
+  })
+
+  test('a post with files alone on the page is read once shown', async () => {
+    await postPicture()
+    const { messages, markRead } = await deliver('agent-b', [firstNotice()])
+
+    expect(messages[0]!.renderedText).toContain('the picture')
+    await markRead()
+    expect((await deliver('agent-b', [firstNotice()])).messages).toEqual([])
   })
 
   test('channel_read names each post for message_react, and shows no reactions or rating', async () => {
@@ -620,18 +656,14 @@ describe('a person’s post a turn ended without answering', () => {
       { $set: { agentSessionIds: ['agent-a'] } },
     )
 
-  test('wakes the Bot once more to answer in its chat, and only once', async () => {
+  test('wakes the Bot again to answer in its chat', async () => {
     await oneToOne()
     await say('Is the deploy done?')
     await settle()
-    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns.map((turn) => turn.sessionId)).toEqual(Array(1 + MAX_REMINDERS).fill('agent-a'))
     expect(turns[1]!.text).toStartWith(unansweredNotice({ sessionId: 'channel' }))
     // The post it left unanswered is shown again.
     expect(turns[1]!.text).toContain('Is the deploy done?')
-    // A new post is a new question: it may be reminded of that one too.
-    await say('Hello?')
-    await settle()
-    expect(turns).toHaveLength(4)
   })
 
   test('a turn an answer to its question card woke is reminded too', async () => {
@@ -663,7 +695,7 @@ describe('a person’s post a turn ended without answering', () => {
 
     await run
     await settle()
-    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns.map((turn) => turn.sessionId)).toEqual(Array(1 + MAX_REMINDERS).fill('agent-a'))
     expect(turns[1]!.text).toStartWith(unansweredNotice({ sessionId: 'channel' }))
     expect(turns[1]!.text).toContain('Owner: us-east')
   })
@@ -676,22 +708,89 @@ describe('a person’s post a turn ended without answering', () => {
     expect(turns).toHaveLength(1)
   })
 
-  test('in a group, only its lead is woken again', async () => {
+  test('a group without a lead wakes every Bot that stayed silent again', async () => {
     await say('Anyone?')
     await settle()
+    // Each Bot: its wake, then its reminders (#6346).
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1 + MAX_REMINDERS)
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b')).toHaveLength(1 + MAX_REMINDERS)
+  })
+
+  test('a Bot that stays silent through a reminder is reminded again, up to a cap', async () => {
+    await oneToOne()
+    await say('Is the deploy done?')
+    await settle()
+    expect(turns).toHaveLength(1 + MAX_REMINDERS)
+    expect(
+      turns
+        .slice(1)
+        .every((turn) => turn.text.startsWith(unansweredNotice({ sessionId: 'channel' }))),
+    ).toBe(true)
+    // A new post starts the count again.
+    await say('Hello?')
+    await settle()
+    expect(turns).toHaveLength(2 * (1 + MAX_REMINDERS))
+  })
+
+  test('a reminder reaches the Bot as a Nuphos notice', async () => {
+    await oneToOne()
+    const senders: (string | undefined)[] = []
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ messages }) => {
+        senders.push(parseMessageMetadata(messages.at(-1)?.metadata)?.sender.id)
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+    await say('Is the deploy done?')
+    await settle()
+    expect(senders[1]).toBe('nuphos:channel-reminder:channel')
+    expect(resourceInstructions(senders[1]!)).toStartWith('Nuphos notice')
+  })
+
+  test('a Bot that answers its reminder is not reminded again', async () => {
+    await oneToOne()
+    // Silent on its wake, answering from its first reminder on.
+    let wakes = 0
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId, messages }) => {
+        const part = messages.at(-1)?.parts[0]
+
+        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+        if (++wakes === 2) await postAsAgent('channel', { sessionId, title: 't' }, 'Done.')
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+    await say('Is the deploy done?')
+    await settle()
     expect(turns).toHaveLength(2)
+  })
+
+  test('in a group without a lead, the rest stop once one Bot answers', async () => {
+    answering.add('agent-a')
+    await say('Anyone?')
+    await settle()
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1)
+    // agent-b's reminder finds the newest post is agent-a's answer.
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b').length).toBeLessThan(
+      1 + MAX_REMINDERS,
+    )
+  })
+
+  test('in a group with a lead, only its lead is woken again', async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },
       { $set: { leadAgentSessionId: 'agent-b' } },
     )
-    await say('Lead?')
+    await say('Anyone?')
     await settle()
-    expect(
-      turns
-        .slice(2)
-        .map((turn) => turn.sessionId)
-        .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(['agent-a', 'agent-b', 'agent-b'])
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1)
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b')).toHaveLength(1 + MAX_REMINDERS)
   })
 })
 

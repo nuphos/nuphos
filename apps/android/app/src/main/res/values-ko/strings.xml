@@ -4,6 +4,7 @@
     <string name="signing_in">로그인하는 중…</string>
     <string name="sign_out">로그아웃</string>
     <string name="account">계정</string>
+    <string name="profile_close_account">계정 화면 닫기</string>
     <string name="done">완료</string>
     <string name="cancel">취소</string>
     <string name="try_again">다시 시도</string>
@@ -16,21 +17,19 @@
     <string name="queue_message">메시지 대기열에 추가…</string>
     <string name="send">보내기</string>
     <string name="stop">중지</string>
-    <string name="coming_soon">Nuphos 앱에 곧 제공됩니다.</string>
     <string name="no_chats">아직 작업이 없습니다</string>
-    <string name="no_chats_body">아래 입력란에서 작업을 시작하세요.</string>
+    <string name="no_chats_body">내가 시작한 작업이 여기에 표시됩니다. +를 눌러 시작하세요.</string>
     <string name="couldnt_load_chats">작업을 불러오지 못했습니다</string>
     <string name="couldnt_load_plans">플랜을 불러오지 못했습니다</string>
     <string name="couldnt_load_teams">팀을 불러오지 못했습니다</string>
     <string name="loading_chats">작업을 불러오는 중…</string>
     <string name="page_agent">태스크</string>
-    <string name="page_monitoring">모니터링</string>
     <string name="page_triggers">트리거</string>
     <string name="switch_page">페이지 전환</string>
     <string name="approve">승인</string>
     <string name="approve_once">이번만 승인</string>
     <string name="deny">거부</string>
     <string name="auto_mode">자동 모드</string>
-    <string name="bypass_permissions">권한 확인 건너뛰기</string>
+    <string name="bypass_permissions">전체 권한</string>
     <string name="shell_desktop_trackpad">드래그하여 포인터를 이동하세요. 탭하여 클릭하고 두 손가락으로 스크롤하세요.</string>
 </resources>

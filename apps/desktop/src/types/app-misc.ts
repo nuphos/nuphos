@@ -18,6 +18,7 @@ import type {
 import type { FigmaIntegration } from './figma.ts'
 import type { SupabaseIntegration } from './supabase.ts'
 import type { VercelIntegration } from './vercel.ts'
+import type { CanvaIntegration } from './canva.ts'
 import type { PlaudAccount } from './plaud.ts'
 import type { PosthogIntegration } from './posthog.ts'
 import type {
@@ -141,6 +142,7 @@ export type TeamConnectorsBundle = {
   figma?: FigmaIntegration[]
   supabase?: SupabaseIntegration[]
   vercel?: VercelIntegration[]
+  canva?: CanvaIntegration[]
   discord?: DiscordConnection
   slack: {
     installation: SlackInstallation | null

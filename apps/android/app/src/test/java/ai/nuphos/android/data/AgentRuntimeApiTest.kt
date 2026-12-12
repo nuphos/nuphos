@@ -32,6 +32,17 @@ class AgentRuntimeApiTest {
         response = """{"runtimes":[{"id":"local","provider":"codex","label":"Computer agent","status":"active","kind":"local","local":{"deviceId":"host","deviceLabel":"Laptop","online":false,"signedIn":true}}]}"""
         assertEquals(RuntimeHost("host", "Laptop", false), api.catalog().single().local)
     }
+    @Test fun statusWakesTheRuntimeAndRequiresAnOnlineAnswer() = runTest {
+        response = """{"online":false,"kind":"local"}"""
+        assertFalse(api.online("saved-id"))
+        assertEquals("GET", requests.last().method)
+        assertEquals("/teams/507f1f77bcf86cd799439011/agent-runtimes/saved-id/status", requests.last().url.encodedPath)
+        assertEquals("1", requests.last().url.queryParameter("wake"))
+        response = """{"online":true}"""
+        assertTrue(api.online("saved-id", wake = false)); assertNull(requests.last().url.queryParameter("wake"))
+        response = "{}"
+        assertThrows(NuphosApi.Failure.InvalidResponse::class.java) { kotlinx.coroutines.runBlocking { api.online("saved-id") } }
+    }
     @Test fun localRuntimeRetainsItsOwnNameSeparatelyFromComputerLabel() = runTest {
         response = """{"runtimes":[{"id":"local","provider":"codex","label":"Codex in Laptop","status":"active","kind":"local","local":{"deviceId":"host","deviceLabel":"Laptop","agentLabel":"Build helper","online":true}}]}"""
         val runtime = api.catalog().single()

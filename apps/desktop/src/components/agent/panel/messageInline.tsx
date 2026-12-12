@@ -1,19 +1,13 @@
-import { Dialog } from '@base-ui/react/dialog'
 import clsx from 'clsx'
-import { Image as ImageIcon, ChevronLeft, ChevronRight, FileSearch, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Image as ImageIcon, FileSearch, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 
 import { t } from '../../../i18n'
 import { renderMentionChip } from '../../../lib/atlasLinkMention'
 import { UiIcon } from '../../ui/ui-icon'
 
-import { LightboxCorner } from './LightboxCorner'
-import { PdfFrame } from './MediaPreview'
 import { fileNameFromPath } from './textUtils'
 import { MEDIA_BOX } from './transferDownloads'
-import { ZoomableImage } from './ZoomableImage'
-
-import type { PdfSource } from './MediaPreview'
 
 export function AtlasMentionInline({
   url,
@@ -64,6 +58,7 @@ export function ImageAttachmentThumb({
   size = 'sm',
   onError,
   badge,
+  transfer,
 }: {
   url?: string
   fileName: string
@@ -73,6 +68,7 @@ export function ImageAttachmentThumb({
   onOpen?: () => void
   /** `md` is the shared media preview box. */
   size?: keyof typeof THUMB_SIZE
+  transfer?: { groupId: string; id: string; contentType?: string | null }
   onError?: () => void
 }) {
   return (
@@ -83,6 +79,9 @@ export function ImageAttachmentThumb({
           <button
             type="button"
             onClick={onOpen}
+            data-transfer-group-id={transfer?.groupId}
+            data-transfer-file-id={transfer?.id}
+            data-transfer-content-type={transfer?.contentType ?? undefined}
             className="block h-full w-full cursor-zoom-in outline-none"
           >
             <img
@@ -115,152 +114,6 @@ export function ImageAttachmentThumb({
         </button>
       )}
     </div>
-  )
-}
-
-export type LightboxImage =
-  | {
-      url: string
-      fileName: string
-      /** Played with controls instead of shown as a still. */
-      video?: boolean
-      audio?: boolean
-    }
-  | {
-      fileName: string
-      /** Framed full size; its bytes are read through the main process. */
-      pdf: PdfSource
-    }
-
-const STEP_KEYS: Record<string, number> = {
-  ArrowLeft: -1,
-  ArrowUp: -1,
-  ArrowRight: 1,
-  ArrowDown: 1,
-}
-const NAV_BUTTON =
-  'absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-surface-raised text-secondary shadow-lg hover:text-main'
-
-// Full-size preview of one group of images; arrow keys step through it (Base
-// UI Dialog: backdrop/Esc dismiss and focus trap for free). Open it by setting
-// `index`, close by setting null.
-export function ImageLightbox({
-  images,
-  index,
-  onIndexChange,
-  onDownload,
-}: {
-  images: readonly LightboxImage[]
-  index: number | null
-  onIndexChange: (index: number | null) => void
-  onDownload?: (index: number) => void
-}) {
-  // Keep the last image on screen while the popup fades out.
-  const [shown, setShown] = useState(0)
-
-  if (index !== null && index !== shown) setShown(index)
-  const count = images.length
-  const i = Math.min(shown, count - 1)
-  const image = images.at(i)
-  const step = (delta: number) => onIndexChange((i + delta + count) % count)
-
-  return (
-    <Dialog.Root
-      open={index !== null && image !== undefined}
-      onOpenChange={(open) => {
-        if (!open) onIndexChange(null)
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-lightbox bg-black/80 opacity-100 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
-        <Dialog.Popup
-          aria-label={image?.fileName}
-          onKeyDown={(e) => {
-            const delta = STEP_KEYS[e.key]
-
-            if (!delta || count < 2) return
-            e.preventDefault()
-            step(delta)
-          }}
-          // The popup fills the window so the arrows can sit at its edges;
-          // a click on the empty area around the image dismisses like the backdrop.
-          // React bubbles portal events to the opener's ancestors, so no click in
-          // here may reach an enclosing link.
-          onClick={(e) => {
-            e.stopPropagation()
-            if (e.target === e.currentTarget) onIndexChange(null)
-          }}
-          className="titlebar-no-drag fixed inset-0 z-lightbox flex items-center justify-center px-16 pb-12 pt-10 outline-none transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
-        >
-          {image && (
-            <>
-              {'pdf' in image ? (
-                <PdfFrame
-                  key={`${image.pdf.groupId}:${image.pdf.fileId}`}
-                  source={image.pdf}
-                  name={image.fileName}
-                />
-              ) : null}
-              {'url' in image && image.video ? (
-                <video
-                  key={image.url}
-                  src={image.url}
-                  controls
-                  autoPlay
-                  className="max-h-full max-w-full rounded-lg bg-black shadow-2xl"
-                />
-              ) : null}
-              {'url' in image && image.audio ? (
-                <audio
-                  key={image.url}
-                  src={image.url}
-                  controls
-                  autoPlay
-                  className="w-full max-w-md"
-                />
-              ) : null}
-              {'url' in image && !image.video && !image.audio ? (
-                <ZoomableImage
-                  key={image.url}
-                  url={image.url}
-                  fileName={image.fileName}
-                  onDismiss={() => onIndexChange(null)}
-                />
-              ) : null}
-              {count > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => step(-1)}
-                    className={clsx(NAV_BUTTON, 'left-4')}
-                    aria-label={t('Previous image')}
-                  >
-                    <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => step(1)}
-                    className={clsx(NAV_BUTTON, 'right-4')}
-                    aria-label={t('Next image')}
-                  >
-                    <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
-                  </button>
-                </>
-              )}
-              <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-3 px-16 text-[12px] text-white/80">
-                <span className="min-w-0 truncate">{image.fileName}</span>
-                {count > 1 && (
-                  <span className="flex-shrink-0 tabular-nums text-white/60">
-                    {i + 1} / {count}
-                  </span>
-                )}
-              </div>
-            </>
-          )}
-          <LightboxCorner index={i} onDownload={onDownload} />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
   )
 }
 

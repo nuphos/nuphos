@@ -6,7 +6,6 @@ import {
   readFileSync,
   readlinkSync,
   renameSync,
-  rmSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -14,11 +13,12 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
+import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
-import { agentHomeName, prepareShimHome } from './providers.ts'
+import { prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -196,25 +196,18 @@ export function prepareClaudeHome(userDir: string, workspace: string): string | 
   }
 }
 
-/**
- * Deletes a default agent's home, and for Codex the login that home links to, so the next
- * launch finds nothing to link. Only for a Box, whose whole computer is Nuphos's.
- */
-export function deleteDefaultLogin(
-  provider: LocalAgentProvider,
-  userDir: string,
-  env: NodeJS.ProcessEnv,
-): void {
-  rmSync(path.join(userDir, agentHomeName(provider)), { recursive: true, force: true })
-  if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
-}
-
-/** A plain home, which for OpenCode also carries the provider saved beside it. */
+/** A plain home, which for OpenCode and Antigravity also carries the provider saved beside it. */
 function prepareOwnHome(provider: LocalAgentProvider, userDir: string): string | undefined {
   const home = prepareShimHome(provider, userDir)
 
   try {
     if (home && provider === 'opencode') applyOpenCodeProvider(userDir, home)
+    if (home && provider === 'antigravity') {
+      const saved = readCustomProviders(userDir).antigravity
+
+      // Google Cloud runs on its variables alone; the Gemini API needs the switch.
+      applyAntigravityProvider(home, saved !== undefined && saved.type !== 'google-cloud')
+    }
 
     return home
   } catch {

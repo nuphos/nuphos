@@ -53,26 +53,4 @@ class ToolCardTest {
         val items = ChannelPost.items(emptyList(), emptyList(), emptyList(), cards = listOf(Instant.parse("2026-11-08T09:55:30Z") to card))
         assertEquals(listOf(ChannelItem.Card(card)), items)
     }
-
-    private val changes = """{"updated":["title"],"changes":{"name":{"from":"Helper","to":"Release Helper"},"instructions":{"from":"a","to":"b"}}}"""
-    private fun quoted(json: String) = "\"" + json.replace("\"", "\\\"") + "\""
-    private fun update(output: String?, name: String = "update_self", state: ChatPart.Tool.State = ChatPart.Tool.State.OutputAvailable) =
-        ChatPart.Tool("u", name, false, state, output = output?.let { JsonValue.parse(it) })
-
-    @Test fun aBotsSettingsChangeIsACard() {
-        val expected = ToolCard.SettingsChange("u", listOf(
-            ToolCard.SettingsChange.Change("name", "Helper", "Release Helper"), ToolCard.SettingsChange.Change("instructions", "a", "b")))
-        assertEquals(expected, ToolCard.from(update(changes)))
-        // JSON text and MCP text content carry the same result.
-        assertEquals(expected, ToolCard.from(update(quoted(changes))))
-        assertEquals(expected, ToolCard.from(update("""[{"type":"text","text":${quoted(changes)}}]""")))
-        assertEquals(expected, ToolCard.from(update(changes, name = "mcp__nuphos-tools__update_self")))
-    }
-
-    @Test fun aSettingsCallThatChangedNothingStaysAToolRow() {
-        assertNull(ToolCard.from(update("""{"updated":[],"changes":{}}""")))
-        assertNull(ToolCard.from(update(null)))
-        assertNull(ToolCard.from(update(changes, state = ChatPart.Tool.State.OutputError)))
-        assertNull(ToolCard.from(update(changes, name = "my_update_self_x")))
-    }
 }

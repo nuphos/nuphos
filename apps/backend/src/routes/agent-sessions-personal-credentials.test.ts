@@ -4,6 +4,7 @@ import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentsIdentity } from '@/lib/test/doubles/agents-identity'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
+import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
@@ -66,6 +67,14 @@ useAgentsIdentity({
   }),
 })
 
+// The owner has connected GitHub; every other kind of credential is offered as none.
+useCredentialOptions({
+  getAgentCredentialOptions: async () =>
+    new Proxy({ personalCredentials: [{ provider: 'github' }] } as Record<string, unknown>, {
+      get: (target, key: string) => target[key] ?? [],
+    }) as never,
+})
+
 let conversation: { userId: string; credentialAccess?: Doc } | null = null
 
 useAgentDb({ getConversationBySessionId: async () => conversation })
@@ -96,6 +105,16 @@ describe('Personal credentials on the agent-session mount', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ token: 'owner-gh', login: 'owner-github' })
+  })
+
+  test('an All selection stored before the credential was connected still reaches it', async () => {
+    conversation = {
+      userId: 'owner',
+      credentialAccess: { allCredentials: true, personalCredentialIds: [] },
+    }
+    const res = await vend(await turn('owner'))
+
+    expect(res.status).toBe(200)
   })
 
   test('a non-owner human participant is refused', async () => {

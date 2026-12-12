@@ -77,6 +77,10 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 class LoginError extends Error {}
 
+// The sign-in ends here when nobody finishes it; a test shortens it.
+// The backend's `timeout` sign-in message (runtime-login-frames.ts) says 15 minutes; keep the two in step.
+const LOGIN_TIMEOUT_MS = Number(process.env.NUPHOS_PI_LOGIN_TIMEOUT_MS) || 15 * 60_000
+
 const restore = (file, before) =>
   Object.keys(before).length ? writeJson(file, before) : rmSync(file, { force: true })
 
@@ -214,10 +218,10 @@ export async function runPiLogin({
     return value
   }
 
-  const choice = await choose(
-    'Choose a model provider',
-    [...ACCOUNTS, ...PROVIDERS].map(({ value, label }) => ({ value, label })),
-  )
+  const choice = await choose('Choose a model provider', [
+    ...ACCOUNTS.map(({ value, label }) => ({ value, label, hint: 'Account' })),
+    ...PROVIDERS.map(({ value, label }) => ({ value, label, hint: 'API key' })),
+  ])
   const account = ACCOUNTS.find((entry) => entry.value === choice)
   const {
     label,
@@ -288,13 +292,13 @@ export async function runPiLogin({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Provider output can contain sensitive values; report only a fixed reason.
-  const fail = () => {
-    process.stdout.write(`${JSON.stringify({ type: 'error', reason: 'failed' })}\n`)
+  const fail = (reason = 'failed') => {
+    process.stdout.write(`${JSON.stringify({ type: 'error', reason })}\n`)
     process.exit(1)
   }
-  for (const event of ['SIGTERM', 'SIGINT']) process.once(event, fail)
-  process.stdout.on('error', fail)
-  setTimeout(fail, 15 * 60_000).unref()
+  for (const event of ['SIGTERM', 'SIGINT']) process.once(event, () => fail())
+  process.stdout.on('error', () => fail())
+  setTimeout(() => fail('timeout'), LOGIN_TIMEOUT_MS).unref()
   try {
     await runPiLogin({
       lines: createInterface({ input: process.stdin })[Symbol.asyncIterator](),

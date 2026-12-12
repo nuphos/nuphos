@@ -124,7 +124,7 @@ struct DesktopScreen: View {
                 handOffStatus
                 Spacer()
                 if desktop.canFitWindow && desktop.controlling { windowButton }
-                if desktop.controlling { keyboardButton }
+                if desktop.controlling { clipboardMenu; keyboardButton }
                 controlButton
             }
             .padding(.horizontal, 12)
@@ -176,6 +176,21 @@ struct DesktopScreen: View {
         }
         .foregroundStyle(.white)
         .accessibilityLabel("Close desktop")
+    }
+
+    /// Paste from and copy to the phone's clipboard.
+    private var clipboardMenu: some View {
+        Menu {
+            Button { desktop.pasteFromPhone() } label: { Label("Paste from phone", systemImage: "doc.on.clipboard") }
+            Button { desktop.copyToPhone() } label: { Label("Copy to phone", systemImage: "doc.on.doc") }
+        } label: {
+            LucideIcon("clipboard-list")
+                .font(.system(size: 16, weight: .medium))
+                .frame(width: 44, height: 36)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.12)))
+        }
+        .foregroundStyle(.white)
+        .accessibilityLabel("Clipboard")
     }
 
     private var keyboardButton: some View {
@@ -250,9 +265,10 @@ struct DesktopScreen: View {
         .padding(28)
     }
 
-    /// esc, tab and the modifiers, which latch for the next key or click, then the arrows.
+    /// The clipboard, esc, tab and the modifiers, which latch for the next key or click, then the arrows.
     private var keyRow: some View {
         HStack(spacing: 6) {
+            clipboardMenu
             DesktopKeyCap("esc") { desktop.key(RFBKeysym.escape) }
             DesktopKeyCap("tab") { desktop.key(RFBKeysym.tab) }
             DesktopKeyCap("⌃", latched: desktop.latched.contains(RFBKeysym.control)) { desktop.toggleLatch(RFBKeysym.control) }

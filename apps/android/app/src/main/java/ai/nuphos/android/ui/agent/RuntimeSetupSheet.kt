@@ -17,15 +17,37 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import ai.nuphos.android.data.AgentRuntime
+import ai.nuphos.android.data.RuntimeLogin
+import ai.nuphos.android.data.RuntimeLoginStep
 import ai.nuphos.android.data.runtimeHttpsUrl
+import ai.nuphos.android.data.validRuntimeAnswer
+import ai.nuphos.android.ui.components.RuntimeMark
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.testTag
 import ai.nuphos.android.session.RuntimeSetupStore
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,9 +72,8 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
     val state = store.state
     val selection = store.selection
     val latestConnected by rememberUpdatedState(onConnected)
-    LaunchedEffect(state.attempt?.state, state.busy) {
-        if (state.attempt?.state == "connected" && !state.busy) latestConnected?.invoke()
-    }
+    // Once connected, closing the sheet keeps the runtime, as "Done" does.
+    val dismiss = { code = ""; if (state.attempt?.state == "connected") (latestConnected ?: onDismiss)() else onDismiss() }
     LaunchedEffect(state.catalogLoaded, state.catalogRevision, state.busy) {
         if (!state.busy && state.catalogLoaded && state.catalogRevision > initialCatalogRevision && pendingSignIn != null) {
             if (!store.focusSignIn(requireNotNull(pendingSignIn))) browserError = true
@@ -73,9 +94,10 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
         }
     }
     LaunchedEffect(store.signInRuntime?.id, state.attempt?.attemptId, state.attempt?.state, state.attempt?.step, state.attempt?.codeSubmitted, state.attemptMismatch, selection.selectedId, selection.selected?.provider, selection.selected?.status, selection.selected?.kind) { code = ""; browserError = false }
-    ModalBottomSheet(containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = { if (dismissEnabled) { code = ""; onDismiss() } }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissEnabled, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+    ModalBottomSheet(containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = { if (dismissEnabled) dismiss() }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissEnabled, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
         Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).fillMaxHeight()) {
-            RuntimePickerHeader(title = stringResource(if (detail != null) R.string.agent_runtime_details else if (initialSignInRuntimeId != null) R.string.agent_sign_in else if (inventoryMode && store.signInRuntime != null) R.string.agent_sign_in else if (managing) R.string.agent_manage_runtimes else R.string.agent_choose_runtime), onClose = { if (dismissEnabled) { code = ""; onDismiss() } })
+            val signInTitle = store.signInRuntime?.takeIf { detail == null && (initialSignInRuntimeId != null || inventoryMode) }?.label
+            RuntimePickerHeader(title = signInTitle ?: stringResource(if (detail != null) R.string.agent_runtime_details else if (managing) R.string.agent_manage_runtimes else R.string.agent_choose_runtime), onClose = { if (dismissEnabled) dismiss() })
             HorizontalDivider()
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             externalError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -109,62 +131,21 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
                     TextButton(onClick = { code = ""; browserError = false; managing = true }) { Text(stringResource(R.string.agent_manage_computers_runtimes)) }
                     OutlinedButton(onClick = { store.refresh() }, enabled = !state.busy) { Text(stringResource(R.string.agent_refresh_runtimes)) }
                 } else {
-                    store.signInRuntime?.let { selected ->
-                        Text(stringResource(R.string.agent_runtime_sign_in), style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(selected.label, style = MaterialTheme.typography.titleMedium)
-                    }
+                    val signIn = store.signInRuntime
                     if (!inventoryMode && initialSignInRuntimeId == null) OutlinedButton(onClick = { code = ""; browserError = false; store.clearSignInFocus(); managing = false }) { Text(stringResource(R.string.agent_change_runtime)) }
-                    if (store.canSignIn) {
-                        if (store.signInRuntime != null) {
-                            Button(onClick = store::startLogin, enabled = !state.busy && !selection.loginReview) { Text(stringResource(R.string.agent_start_provider_sign_in)) }
-                            if (selection.loginReview) {
-                                if (selection.loginRuntimeId != store.signInRuntime?.id) Text(stringResource(R.string.agent_other_unconfirmed_sign_in))
-                                val attempt = state.attempt
-                                Text(stringResource(R.string.agent_sign_in_state, attempt?.state ?: stringResource(R.string.agent_unconfirmed)))
-                                OutlinedButton(onClick = store::refreshLogin, enabled = !state.busy) { Text(stringResource(R.string.agent_refresh_sign_in)) }
-                                if (attempt?.state == "awaiting_authorization" && attempt.valid(System.currentTimeMillis()) && !state.attemptMismatch && state.loginReconciled) {
-                                    val step = attempt.step
-                                    if (attempt.codeSubmitted) Text(stringResource(R.string.agent_continuing_sign_in))
-                                    else if (step?.kind == "choose") {
-                                        step.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-                                        step.options.forEach { option ->
-                                            OutlinedButton(onClick = { code = ""; store.submitCode(option.value) }, enabled = !state.busy,
-                                                modifier = Modifier.fillMaxWidth()) {
-                                                Column { Text(option.label); option.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) } }
-                                            }
-                                        }
-                                    }
-                                    step?.instructions?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                                    attempt.userCode?.let { Text(stringResource(R.string.agent_provider_code, it)) }
-                                    attempt.browserUrl?.let { url ->
-                                        OutlinedButton(onClick = {
-                                            val currentUrl = store.authorizationUrlFor(attempt.attemptId)
-                                            if (currentUrl != null && currentUrl == url && runtimeHttpsUrl(currentUrl)) {
-                                                try { if (launchBrowser != null) launchBrowser(url) else CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, Uri.parse(url)) }
-                                                catch (_: ActivityNotFoundException) { browserError = true }
-                                            }
-                                        }) { Text(stringResource(R.string.agent_open_provider_sign_in)) }
-                                    }
-                                    if (browserError) Text(stringResource(R.string.agent_browser_error))
-                                    if (!attempt.codeSubmitted && (step?.kind == "input" || step?.kind == "browser" && step.paste != null || step == null && attempt.authorizationUrl != null)) {
-                                        OutlinedTextField(code, { code = it }, label = { Text(step?.message ?: stringResource(if (step?.paste == "address") R.string.agent_redirect_address else R.string.agent_authorization_code)) },
-                                            placeholder = { step?.placeholder?.let { Text(it) } }, singleLine = true,
-                                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false,
-                                                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None,
-                                                keyboardType = if (step?.secret == true) androidx.compose.ui.text.input.KeyboardType.Password else androidx.compose.ui.text.input.KeyboardType.Text),
-                                            visualTransformation = if (step?.secret == false) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(), enabled = !state.busy)
-                                        Button(onClick = { val submitted = code; code = ""; store.submitCode(submitted) }, enabled = !state.busy && ai.nuphos.android.data.validRuntimeAnswer(attempt, code)) { Text(stringResource(if (step == null) R.string.agent_submit_sign_in_code else R.string.agent_continue)) }
-                                    }
-                                }
-                                OutlinedButton(onClick = { code = ""; store.cancelLogin() }, enabled = !state.busy && state.loginReconciled && !state.attemptMismatch && attempt?.pending == true && attempt.valid(System.currentTimeMillis())) { Text(stringResource(R.string.agent_cancel_sign_in)) }
-                                if (attempt != null && !attempt.pending) OutlinedButton(onClick = store::confirmLoginRestart, enabled = !state.busy && state.loginReconciled && !state.attemptMismatch) { Text(stringResource(R.string.agent_review_new_sign_in)) }
+                    if (store.canSignIn && signIn != null) {
+                        RuntimeSignIn(store, signIn, code, { code = it }, browserError, onOpen = { attemptId, url ->
+                            val currentUrl = store.authorizationUrlFor(attemptId)
+                            if (currentUrl != null && currentUrl == url && runtimeHttpsUrl(currentUrl)) {
+                                try { if (launchBrowser != null) launchBrowser(url) else CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, Uri.parse(url)) }
+                                catch (_: ActivityNotFoundException) { browserError = true }
                             }
-                        } else if (store.signInRuntime != null) Text(stringResource(R.string.agent_self_hosted_unavailable))
-                    } else if (!state.busy && initialSignInRuntimeId != null) Text(stringResource(R.string.agent_sign_in_unavailable))
-                    else if (!store.canAdminister) Text(stringResource(R.string.agent_admins_only_create))
-                    Text(stringResource(R.string.agent_closing_stops_polling))
-                    TextButton(onClick = { code = ""; onDismiss() }, enabled = dismissEnabled) { Text(stringResource(R.string.agent_close)) }
+                        }, onDone = { code = ""; (latestConnected ?: onDismiss)() })
+                    } else {
+                        if (!state.busy && initialSignInRuntimeId != null) Text(stringResource(R.string.agent_sign_in_unavailable))
+                        else if (!store.canAdminister) Text(stringResource(R.string.agent_admins_only_create))
+                        TextButton(onClick = { code = ""; onDismiss() }, enabled = dismissEnabled) { Text(stringResource(R.string.agent_close)) }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -172,3 +153,164 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
         }
     }
 }
+
+/** Signs a runtime in to the person's own provider account, laid out as iOS's AgentSetupView. */
+@Composable
+private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, code: String, onCode: (String) -> Unit,
+    browserError: Boolean, onOpen: (attemptId: String, url: String) -> Unit, onDone: () -> Unit) {
+    val state = store.state
+    val selection = store.selection
+    val ours = selection.loginReview && selection.loginRuntimeId == runtime.id && !state.attemptMismatch
+    val attempt = state.attempt?.takeIf { ours }
+    val connected = attempt?.state == "connected"
+    val pending = attempt != null && attempt.pending && attempt.valid(System.currentTimeMillis()) && state.loginReconciled
+    val name = inventoryProviderName(runtime.provider)
+    val account = signInAccount(runtime.provider)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(contentAlignment = Alignment.BottomEnd) {
+            RuntimeMark(runtime.provider, 64.dp)
+            if (connected) Icon(Icons.Filled.CheckCircle, null, Modifier.size(22.dp).offset(6.dp, 6.dp),
+                tint = MaterialTheme.colorScheme.primary)
+        }
+        Text(if (connected) stringResource(R.string.agent_signin_connected) else stringResource(R.string.agent_signin_title, name),
+            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(when {
+            state.waking -> stringResource(R.string.agent_signin_new_runtime_starts)
+            attempt == null -> stringResource(R.string.agent_signin_own_account, account)
+            connected -> stringResource(R.string.agent_signin_ready, runtime.label)
+            attempt.pending -> stringResource(when {
+                attempt.step != null && attempt.browserUrl == null -> R.string.agent_signin_choose_steps
+                attempt.browserUrl == null -> R.string.agent_signin_page_getting_ready
+                else -> R.string.agent_signin_with_account
+            }, account)
+            else -> stringResource(R.string.agent_signin_not_finished)
+        }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+    when {
+        state.waking -> SignInProgress(stringResource(R.string.agent_signin_starting_runtime))
+        pending -> {
+            SignInSteps(store, requireNotNull(attempt), name, signInVendor(runtime.provider), code, onCode, browserError, onOpen)
+            TextButton(onClick = { onCode(""); store.cancelLogin() }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+        connected -> Button(onClick = onDone, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
+        else -> {
+            // A sign-in under review on another runtime does not hold this one back, so it starts fresh.
+            val fresh = !selection.loginReview || selection.loginRuntimeId != runtime.id
+            // Another sign-in was saved meanwhile; the store refuses to restart over it, so don't offer to.
+            Button(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy && !state.attemptMismatch,
+                modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-start")) { Text(stringResource(if (fresh) R.string.agent_sign_in else R.string.try_again)) }
+        }
+    }
+}
+
+@Composable
+private fun SignInSteps(store: RuntimeSetupStore, attempt: RuntimeLogin, name: String, vendor: String, code: String, onCode: (String) -> Unit,
+    browserError: Boolean, onOpen: (String, String) -> Unit) {
+    val busy = store.state.busy
+    val step = attempt.step
+    fun submit() { val answer = code; onCode(""); store.submitCode(answer) }
+    when {
+        attempt.state == "starting" -> SignInProgress(stringResource(R.string.agent_signin_preparing))
+        attempt.codeSubmitted -> SignInProgress(stringResource(R.string.agent_continuing_sign_in))
+        step?.kind == "choose" -> {
+            step.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            step.options.forEach { option ->
+                OutlinedButton(onClick = { onCode(""); store.submitCode(option.value) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Column { Text(option.label); option.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) } }
+                }
+            }
+        }
+        step?.kind == "input" -> {
+            step.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            // The heading above already names the answer; the placeholder alone hints its format.
+            SignInAnswer(attempt, step, code, onCode, null, !busy)
+            if (step.secret == true) Text(stringResource(R.string.agent_signin_secret_footer),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = ::submit, enabled = !busy && validRuntimeAnswer(attempt, code), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agent_continue)) }
+        }
+        step != null -> {
+            step.instructions?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            attempt.browserUrl?.let { url ->
+                Button(onClick = { onOpen(attempt.attemptId, url) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(Uri.parse(url).host?.let { stringResource(R.string.agent_signin_open_host, it) } ?: stringResource(R.string.agent_signin_open_page))
+                }
+            }
+            if (browserError) Text(stringResource(R.string.agent_browser_error), color = MaterialTheme.colorScheme.error)
+            if (step.paste != null) {
+                val address = step.paste == "address"
+                SignInAnswer(attempt, step, code, onCode, stringResource(if (address) R.string.agent_redirect_address else R.string.agent_authorization_code), !busy)
+                Text(stringResource(if (address) R.string.agent_signin_paste_address else R.string.agent_signin_paste_code),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = ::submit, enabled = !busy && validRuntimeAnswer(attempt, code), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agent_continue)) }
+            } else SignInProgress(stringResource(R.string.agent_signin_waiting_approval))
+        }
+        else -> {
+            // Device sign-in: the code comes first, since the page asks for it.
+            attempt.userCode?.let { userCode ->
+                val context = LocalContext.current
+                var copied by remember(userCode) { mutableStateOf(false) }
+                Text(stringResource(R.string.agent_signin_verification_code), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(userCode, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold))
+                    OutlinedButton(onClick = {
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(name, userCode))
+                        copied = true
+                    }) {
+                        Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (copied) R.string.agent_signin_copied else R.string.agent_signin_copy))
+                    }
+                }
+                Text(stringResource(R.string.agent_signin_steps, vendor),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            attempt.browserUrl?.let { url ->
+                Button(onClick = { onOpen(attempt.attemptId, url) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agent_signin_open_page)) }
+            }
+            if (browserError) Text(stringResource(R.string.agent_browser_error), color = MaterialTheme.colorScheme.error)
+            if (attempt.authorizationUrl != null) {
+                SignInAnswer(attempt, null, code, onCode, stringResource(R.string.agent_authorization_code), !busy)
+                Text(stringResource(R.string.agent_signin_paste_code), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = ::submit, enabled = !busy && validRuntimeAnswer(attempt, code), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agent_continue)) }
+            } else SignInProgress(stringResource(R.string.agent_signin_waiting_for, name))
+        }
+    }
+}
+
+@Composable
+private fun SignInAnswer(attempt: RuntimeLogin, step: RuntimeLoginStep?, code: String, onCode: (String) -> Unit, label: String?, enabled: Boolean) {
+    // A sign-in code is never a saved credential. Opting out of autofill keeps password managers
+    // from opening their overlay on focus, which takes focus and hides the keyboard.
+    OutlinedTextField(code, onCode, Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
+        label = label?.let { { Text(it) } },
+        placeholder = { step?.placeholder?.let { Text(it) } }, singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
+            keyboardType = if (step?.secret == true) KeyboardType.Password else KeyboardType.Text),
+        visualTransformation = if (step?.secret == false) VisualTransformation.None else PasswordVisualTransformation(), enabled = enabled)
+}
+
+@Composable
+private fun SignInProgress(text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The company whose account signs in, as iOS names it. */
+private fun signInVendor(provider: String) = when (provider) {
+    "claude-code" -> "Anthropic"; "codex" -> "OpenAI"; "grok" -> "xAI"; "antigravity" -> "Google"
+    "opencode" -> "OpenCode"; "hermes" -> "Nous Research"; "dsh" -> "DeepSeek"
+    else -> inventoryProviderName(provider)
+}
+
+/** OpenCode and Hermes Agent sign in to whichever model provider you pick. */
+@Composable
+private fun signInAccount(provider: String) =
+    if (provider in setOf("opencode", "hermes")) stringResource(R.string.agent_signin_model_provider) else signInVendor(provider)

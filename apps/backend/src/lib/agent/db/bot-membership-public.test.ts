@@ -37,12 +37,12 @@ beforeEach(async () => {
 })
 
 test('only its owner makes a Bot public or private again', async () => {
-  expect(await setBotPublic('bot', 'owner', 'team', true)).toBe(true)
+  expect(await setBotPublic('bot', 'owner', 'team', true)).toEqual([])
   expect(await visibility('bot')).toBe(true)
   expect(await setBotPublic('bot', 'someone-else', 'team', false)).toBe(false)
   expect(await setBotPublic('bot', 'owner', 'other-team', false)).toBe(false)
   expect(await visibility('bot')).toBe(true)
-  expect(await setBotPublic('bot', 'owner', 'team', false)).toBe(true)
+  expect(await setBotPublic('bot', 'owner', 'team', false)).toEqual([])
   expect(await visibility('bot')).toBeUndefined()
 })
 
@@ -74,6 +74,17 @@ test('made private, a Bot leaves the group chats its owner is not in (#5683)', a
       'bot',
       'other',
     ])
+})
+
+test('made private, a Bot returns the chats it left, for the caller to tell its running turn', async () => {
+  const chat = { kind: 'channel', agentSessionIds: ['bot'], guestAgentIds: ['bot'] }
+
+  await setBotPublic('bot', 'owner', 'team', true)
+  await seed('mate-group', { ...chat, userId: 'mate', group: true })
+  await seed('own-group', { ...chat, group: true })
+  const left = await setBotPublic('bot', 'owner', 'team', false)
+
+  expect(left && left.map((one) => one.sessionId)).toEqual(['mate-group'])
 })
 
 test('a Task has nothing to make public', async () => {

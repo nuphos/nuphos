@@ -6,7 +6,7 @@ import { useModels } from '@/lib/test/doubles/models'
 import { usePersonalCredentialsGithub } from '@/lib/test/doubles/personal-credentials-github'
 
 import {
-  googleCredentialFor,
+  teamCredentialFor,
   personalGithubToken,
   personalLinearToken,
   personalOwnToken,
@@ -149,10 +149,10 @@ describe('a selection that ticks only the provider', () => {
 
     rows = [one, two]
 
-    expect(await googleCredentialFor('user-1', 'gmail', 'team-1', ids(one)[0])).toMatchObject({
+    expect(await teamCredentialFor('user-1', 'gmail', 'team-1', ids(one)[0])).toMatchObject({
       login: 'a@x.com',
     })
-    expect(await googleCredentialFor('user-1', 'gmail', 'team-1', ids(two)[0])).toMatchObject({
+    expect(await teamCredentialFor('user-1', 'gmail', 'team-1', ids(two)[0])).toMatchObject({
       login: 'b@x.com',
     })
   })
@@ -163,7 +163,7 @@ describe('a selection that ticks only the provider', () => {
       { ...gmail('b@x.com'), provider: 'gmail' as never },
     ]
 
-    await expect(googleCredentialFor('user-1', 'gmail', 'team-1')).rejects.toMatchObject({
+    await expect(teamCredentialFor('user-1', 'gmail', 'team-1')).rejects.toMatchObject({
       status: 409,
       code: 'personal_credential_account_required',
     })
@@ -172,7 +172,7 @@ describe('a selection that ticks only the provider', () => {
   test('one account still works with none named', async () => {
     rows = [{ ...gmail('a@x.com'), provider: 'gmail' as never }]
 
-    expect(await googleCredentialFor('user-1', 'gmail', 'team-1')).toMatchObject({
+    expect(await teamCredentialFor('user-1', 'gmail', 'team-1')).toMatchObject({
       login: 'a@x.com',
     })
   })

@@ -65,18 +65,6 @@ class ChatRowTest {
         assertEquals("only", rows.filterIsInstance<ChatRow.ToolRun>().single().rows.filterIsInstance<ChatRow.Tool>().single().part.toolCallId)
     }
 
-    /** A settings change is a card, so it stays out of a tool run; a call that changed nothing is a plain row. */
-    @Test
-    fun aSettingsChangeIsATopLevelCard() {
-        fun update(output: String) = ChatPart.Tool("u", "update_self", false, ChatPart.Tool.State.OutputAvailable, output = JsonValue.parse(output))
-        val changed = update("""{"updated":["name"],"changes":{"name":{"from":"a","to":"b"}}}""")
-        val noop = update("""{"updated":[],"changes":{}}""")
-        assertEquals(changed, ChatRow.rows(listOf(ChatMessage(id = "c", parts = listOf(changed)))).filterIsInstance<ChatRow.Tool>().single().part)
-        val rows = ChatRow.rows(listOf(ChatMessage(id = "n", parts = listOf(noop))))
-        assertTrue(rows.none { it is ChatRow.Tool })
-        assertEquals(noop, rows.filterIsInstance<ChatRow.ToolRun>().single().rows.filterIsInstance<ChatRow.Tool>().single().part)
-    }
-
     /** A cut-short turn folds up to its notice; a failed call no longer keeps the turn unfolded. */
     @Test
     fun interruptedAndFailedTurnsFoldLikeIos() {
@@ -283,5 +271,15 @@ class ChatRowTest {
     @Test fun aQueuedSendHidesTheComputerHintWhileItsComputerWakes() {
         assertTrue(ChatRow.rows(listOf(message()), presence = ComputerPresence.Paused("Work Box"), sendQueued = true).none { it is ChatRow.Hint })
         assertTrue(ChatRow.rows(listOf(message()), presence = ComputerPresence.Offline, sendQueued = true).none { it is ChatRow.Hint })
+    }
+
+    @Test fun aSentImageKeepsItsFileNameForTheViewer() {
+        val message = ChatMessage(role = ChatMessage.Role.User, parts = listOf(
+            ChatPart.File(mediaType = "image/png", filename = "chart.png", url = "data:image/png;base64,eA=="),
+            ChatPart.File(mediaType = "application/pdf", filename = "notes.pdf", url = "data:application/pdf;base64,eA=="),
+            ChatPart.File(mediaType = "image/jpeg", url = "data:image/jpeg;base64,eA==")))
+        val row = ChatRow.rows(listOf(message)).filterIsInstance<ChatRow.User>().single()
+        assertEquals(listOf("data:image/png;base64,eA==", "data:image/jpeg;base64,eA=="), row.images)
+        assertEquals("Names line up with the images, a missing one included", listOf("chart.png", null), row.imageNames)
     }
 }

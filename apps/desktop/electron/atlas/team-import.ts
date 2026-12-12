@@ -23,7 +23,7 @@ async function zipBytes(path: string) {
 
   for await (const chunk of createReadStream(path)) {
     size += (chunk as Buffer).byteLength
-    if (size > 100_000_000) throw new Error('Team ZIP exceeds 100 MB')
+    if (size > 100_000_000) throw buildAtlasError('Team ZIP exceeds 100 MB', 'migration_limit')
     chunks.push(chunk as Buffer)
   }
 
@@ -45,6 +45,12 @@ async function upload<T>(
     },
     body: bytes,
     signal: accountSignal(account, 120_000),
+  }).catch((error: unknown) => {
+    // The 120 s budget also covers sending the ZIP. Its TimeoutError has no
+    // backend code, so the import toast would drop it; give it one.
+    if (error instanceof Error && error.name === 'TimeoutError' && !account.signal.aborted)
+      throw buildAtlasError('The upload timed out after 2 minutes', 'migration_timeout')
+    throw error
   })
 
   stillCurrent(account)

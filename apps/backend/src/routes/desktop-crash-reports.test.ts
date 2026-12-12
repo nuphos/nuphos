@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { crashReportMetadata, crashReportObjects, ipQuotaKey } from '@/lib/crash-reports'
+import { peerEnv } from '@/lib/test/client-peer'
 import { createCrashReportRoutes } from '@/routes/desktop-crash-reports'
 
 import type { CrashReportMetadata } from '@/lib/crash-reports'
@@ -54,17 +55,29 @@ function crashForm(dump: Uint8Array = new Uint8Array([0x4d, 0x44, 0x4d, 0x50])) 
   return form
 }
 
-const post = (routes: ReturnType<typeof setup>['routes'], body: FormData, headers = {}) =>
-  routes.request('/', { method: 'POST', body, headers })
+// `peer` is the connection the backend would see; the default source reads it,
+// so it is how a test stands in for a real client where the IP is asserted.
+const post = (
+  routes: ReturnType<typeof setup>['routes'],
+  body: FormData,
+  headers = {},
+  peer?: string,
+) => routes.request('/', { method: 'POST', body, headers }, peer ? peerEnv(peer) : {})
 
 describe('POST /desktop/crash-reports', () => {
   test('stores the minidump with allowlisted metadata and returns the report id', async () => {
     const { routes, consumed, saved } = setup()
-    const res = await post(routes, crashForm(), { 'X-Forwarded-For': '203.0.113.9' })
+    // The header is the caller's; the connection is what the limit keys on.
+    const res = await post(
+      routes,
+      crashForm(),
+      { 'X-Forwarded-For': '203.0.113.9' },
+      '198.51.100.7',
+    )
 
     expect(res.status).toBe(200)
     expect(await res.text()).toBe('report-1')
-    expect(consumed).toEqual(['ip:203.0.113.9', `device:${DEVICE}`])
+    expect(consumed).toEqual(['ip:198.51.100.7', `device:${DEVICE}`])
     expect([...saved[0]!.dump]).toEqual([0x4d, 0x44, 0x4d, 0x50])
     expect(saved[0]!.metadata).toEqual({
       electronVersion: '43.8.3',

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">Runtime ponsel ini</string>
+    <string name="phone_runtime_notification_title">Nuphos sedang berjalan di ponsel ini</string>
+    <string name="phone_runtime_notification_text">Agen tetap dapat bekerja saat Nuphos berada di latar belakang.</string>
+    <string name="phone_runtime_this_phone">Ponsel ini</string>
+    <string name="phone_runtime_off">Nonaktif</string>
+    <string name="phone_runtime_starting">Memulai</string>
+    <string name="phone_runtime_connecting">Menghubungkan</string>
+    <string name="phone_runtime_online">Online</string>
+    <string name="phone_runtime_online_sign_in">Online · masuk ke Codex di bawah</string>
+    <string name="phone_runtime_paused">Dijeda hingga Nuphos dibuka</string>
+    <string name="phone_runtime_unavailable">Tidak tersedia</string>
+    <string name="phone_runtime_unavailable_body">Build Nuphos ini tidak menyertakan runtime ponsel.</string>
+    <string name="phone_runtime_failed">Tidak dapat dimulai</string>
+    <string name="phone_runtime_failed_body">Runtime ponsel berhenti tepat setelah dimulai. Coba lagi, dan laporkan jika terus terjadi.</string>
+    <string name="phone_runtime_use">Gunakan ponsel ini</string>
+    <string name="phone_runtime_use_body">Jalankan agen di ponsel ini. Ponsel ini bergabung dengan komputer Anda sampai Anda menghentikannya.</string>
+    <string name="phone_runtime_stop">Hentikan</string>
+</resources>

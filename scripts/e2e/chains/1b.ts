@@ -6,6 +6,7 @@ import { botTurnScenarios } from '../bot-turn-scenarios.ts'
 import { chain } from '../chain.ts'
 import { computersEntryScenarios } from '../computers-entry-scenarios.ts'
 import { customProviderScenarios } from '../custom-provider-scenarios.ts'
+import { customRuntimeScenarios } from '../custom-runtime-scenarios.ts'
 import { dashboardScenarios } from '../dashboard-scenarios.ts'
 import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
 import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
@@ -44,6 +45,7 @@ chain('1b', [
   ...usageQueueScenarios,
   ...moveMidTurnScenarios,
   ...customProviderScenarios,
+  ...customRuntimeScenarios,
   ...opencodeProviderScenarios,
   ...agentProviderScenarios,
   ...runtimeSettingsScenarios,

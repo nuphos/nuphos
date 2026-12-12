@@ -1,4 +1,4 @@
-// #3273: a question is its card's one-line title; what to decide from goes in its body.
+// #3273: a question is its card's title, kept short; what to decide from goes in its body.
 // A long body is cut at a whole line, and Show more opens the rest.
 import { must } from './binding-access-scenarios.ts'
 import { calledTool } from './computer-scenarios.ts'
@@ -78,7 +78,7 @@ const settled = async (card: Locator) => {
 
 export const decisionTitleScenarios: Scenario[] = [
   {
-    name: 'a question longer than one line is refused, and its card and the Inbox draw one line',
+    name: 'a question over the title limit is refused, and its card and the Inbox draw one line',
     run: async (page, stack) => {
       const ask = (question: string, marker: string) => {
         const args = {
@@ -101,12 +101,10 @@ export const decisionTitleScenarios: Scenario[] = [
       const refused = await calledTool(stack, 'request_user_decision')
 
       must(
-        refused.includes('Keep the question to one short line (at most 120 characters)'),
+        refused.includes('Keep the question short (at most 64 wide'),
         `a long question to be refused, got ${refused}`,
       )
-      // 118 characters: more than one line of the card, which cuts it.
-      const question =
-        'Delete the staging cluster that has been idle for thirty days, costs forty dollars a day and has no deploys since then?'
+      const question = 'Delete the staging cluster, idle for thirty days, no deploys?'
 
       await ask(question, 'E2E_DELIVERY:one-line')
       const card = page.locator(`[data-decision-question="${question}"]:visible h3`)

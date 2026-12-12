@@ -55,6 +55,24 @@ object BotActions {
         else request("PATCH", "$conversation/avatar", token, query, JsonValue.obj("avatar" to JsonValue.Null))
     }
 
+    /** `PATCH …/avatar`: a Bot's face and the tint it sits on; `none` clears the tint. */
+    suspend fun setAvatar(
+        token: String,
+        team: String,
+        session: String,
+        avatar: String,
+        background: String,
+        request: Request = AgentChatApi::send,
+    ) {
+        request(
+            "PATCH",
+            "agent/conversations/${ConversationActions.segment(session)}/avatar",
+            token,
+            listOf("teamId" to team),
+            JsonValue.obj("avatar" to JsonValue.Str(avatar), "background" to JsonValue.Str(background)),
+        )
+    }
+
     /** `PATCH …/instructions`: the owner rewrites a Bot's standing instructions; returns them as saved. */
     suspend fun setInstructions(token: String, team: String, session: String, instructions: String,
         request: Request = AgentChatApi::send,

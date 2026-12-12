@@ -7,6 +7,12 @@ import SwiftUI
 import UIKit
 #endif
 
+extension EnvironmentValues {
+    /// Set where a message's text can take a reaction: its selection menu offers
+    /// Add reaction, which calls this. Nil where it cannot.
+    @Entry var addReaction: (() -> Void)?
+}
+
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
 /// `MarkdownTextView` directly (its SwiftUI `MarkdownView` wires no link
@@ -21,9 +27,6 @@ struct AssistantMarkdown: View {
     /// Each typed line stays a line, as in any chat app; Markdown would
     /// join a single newline into a space. For people's chat posts.
     var keepsLineBreaks = false
-    /// Links underlined, so they read as links where the theme's link colour
-    /// is close to the text's.
-    var underlinesLinks = false
     /// A menu action starts a selection in the first text segment.
     var selectionRequest = 0
     /// A tapped link. Absent, links do nothing.
@@ -81,7 +84,7 @@ struct AssistantMarkdown: View {
     }
 
     private func markdown(_ text: String, selectionRequest: Int) -> some View {
-        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, underlinesLinks: underlinesLinks, selectable: true, selectionRequest: selectionRequest, onLink: onLink)
+        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, selectable: true, selectionRequest: selectionRequest, onLink: onLink)
     }
 
     static var theme: MarkdownTheme {
@@ -112,19 +115,6 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 4
         return theme
     }
-
-    /// A Bot's instructions in Bot details: the bubble layout in secondary text,
-    /// footnote in the body colour, as the plain text it replaced.
-    static var instructionsTheme: MarkdownTheme {
-        var theme = bubbleTheme
-        #if canImport(UIKit)
-        theme.colors.body = UIColor(Theme.body)
-        theme.fonts.body = Theme.Text.uiFont(.footnote)
-        theme.fonts.bold = Theme.Text.uiFont(.footnote, weight: .semibold)
-        theme.fonts.italic = Theme.Text.italicUIFont(.footnote)
-        #endif
-        return theme
-    }
 }
 
 /// The user's own words in the same label, as typed: no Markdown, every line
@@ -137,7 +127,7 @@ struct PlainMessageText: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarkdownTextRepresentable(text: text, theme: Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, underlinesLinks: false, selectable: selectable, onLink: nil)
+        MarkdownTextRepresentable(text: text, theme: Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
     }
 
     /// Every line break is a paragraph end to the label, so no paragraph gap.
@@ -199,13 +189,12 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     /// The text as typed rather than parsed as Markdown.
     let plain: Bool
     let keepsLineBreaks: Bool
-    let underlinesLinks: Bool
     let selectable: Bool
     var selectionRequest = 0
     let onLink: ((URL) -> Void)?
 
     func makeUIView(context: Context) -> MarkdownTextView {
-        let view = LinkUnderliningMarkdownTextView()
+        let view = ReactionMenuMarkdownTextView()
         view.theme = theme
         view.setContentHuggingPriority(.required, for: .vertical)
         view.setContentCompressionResistancePriority(.required, for: .vertical)
@@ -226,7 +215,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.onLink = onLink
         context.coordinator.plain = plain
         context.coordinator.keepsLineBreaks = keepsLineBreaks
-        (view as? LinkUnderliningMarkdownTextView)?.underlinesLinks = underlinesLinks
+        (view as? ReactionMenuMarkdownTextView)?.addReaction = context.environment.addReaction
         view.textLabelView.isSelectable = selectable
         context.coordinator.setTextThrottled(text, theme: theme, on: view)
         context.coordinator.selectText(request: selectionRequest, in: view)
@@ -334,9 +323,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             let content = if plain {
                 MarkdownContent(blocks: [.paragraph(content: [.text(text)])], rendered: [:], highlightMaps: [:])
             } else if keepsLineBreaks {
-                MarkdownContent(markdown: text, theme: theme).endingBareURLs.keepingLineBreaks
+                MarkdownContent(markdown: text, theme: theme).linkingURLs.keepingLineBreaks
             } else {
-                MarkdownContent(markdown: text, theme: theme).endingBareURLs
+                MarkdownContent(markdown: text, theme: theme).linkingURLs
             }
             fills = content.blocks.contains(where: \.isWide)
             view.setContentImmediately(content, theme: theme)
@@ -376,22 +365,21 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     }
 }
 
-/// Underlines every link in the document it shows. The package colours links
-/// but has no underline option, and it can show a document again on its own
-/// (a new width or theme), so the underline is added where it is shown.
-private final class LinkUnderliningMarkdownTextView: MarkdownTextView {
-    var underlinesLinks = false
+/// Offers Add reaction first in the selection menu where the message can take
+/// one, as a channel post's menu offers it.
+private final class ReactionMenuMarkdownTextView: MarkdownTextView {
+    var addReaction: (() -> Void)?
 
-    override func applyDocument(_ document: NSAttributedString, newContextViews: [UIView], animated: Bool) {
-        guard underlinesLinks else {
-            super.applyDocument(document, newContextViews: newContextViews, animated: animated)
-            return
+    override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
+                                suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard addReaction != nil else {
+            return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        let underlined = NSMutableAttributedString(attributedString: document)
-        underlined.enumerateAttribute(.link, in: NSRange(location: 0, length: underlined.length)) { link, range, _ in
-            if link != nil { underlined.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range) }
+        let add = UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
+            textLabelView?.selectionRange = nil
+            self?.addReaction?()
         }
-        super.applyDocument(underlined, newContextViews: newContextViews, animated: animated)
+        return UIMenu(children: [add] + suggestedActions)
     }
 }
 #else
@@ -401,7 +389,6 @@ private struct MarkdownTextRepresentable: View {
     let typeSize: DynamicTypeSize
     let plain: Bool
     let keepsLineBreaks: Bool
-    let underlinesLinks: Bool
     let selectable: Bool
     let onLink: ((URL) -> Void)?
     var body: some View {
@@ -423,9 +410,14 @@ private extension MarkdownContent {
 
 /// Each bare URL ends where `BareURL` says, not at the next ASCII space. GFM
 /// gives a bare URL a link whose text is that URL (a bare `www.` gets `http://`).
+/// Inline code that is nothing but a web address links to it too, keeping its
+/// code look: people quote a URL in backticks and still expect to open it.
 private extension MarkdownContent {
-    var endingBareURLs: MarkdownContent {
-        let ended = blocks.rewrite { (node: MarkdownInlineNode) -> [MarkdownInlineNode] in
+    var linkingURLs: MarkdownContent {
+        let linked = blocks.rewrite { (node: MarkdownInlineNode) -> [MarkdownInlineNode] in
+            if case let .code(code) = node, BareURL.isWhole(code) {
+                return [.link(destination: code, children: [node])]
+            }
             guard case let .link(destination, children) = node, children.count == 1,
                   case let .text(literal) = children[0], destination.hasSuffix(literal),
                   let split = BareURL.split(literal)
@@ -433,7 +425,7 @@ private extension MarkdownContent {
             let url = String(destination.dropLast(split.rest.count))
             return [.link(destination: url, children: [.text(split.url)]), .text(split.rest)]
         }
-        return MarkdownContent(blocks: ended, rendered: rendered, highlightMaps: highlightMaps, locale: locale)
+        return MarkdownContent(blocks: linked, rendered: rendered, highlightMaps: highlightMaps, locale: locale)
     }
 }
 

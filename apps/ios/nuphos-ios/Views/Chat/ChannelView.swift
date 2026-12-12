@@ -18,6 +18,7 @@ struct ChannelView: View {
     /// The Bot whose details show, opened from its name (#2983): this chat's own,
     /// or one of yours tapped in a group chat, on its post or among the members.
     @State private var shownBot: ChatSession?
+    @State private var editingBot: ChatSession?
     /// A Bot tapped among the members: its details open once they have closed.
     @State private var memberBot: String?
     @State private var botSession: ChatSession?
@@ -56,11 +57,11 @@ struct ChannelView: View {
     }
 
     /// The Bot this is the 1:1 chat of, when its owner can open its desktop now.
-    private var desktopBot: String? {
-        guard let bot = channel.botId,
-              store.conversations.first(where: { $0.sessionId == bot })?.ownsChat == true,
-              store.observations.value(team: channel.teamId, session: bot)?.canOpenDesktop == true else { return nil }
-        return bot
+    private var desktopBot: String? { channel.botId.flatMap { canOpenDesktop(of: $0) ? $0 : nil } }
+
+    private func canOpenDesktop(of bot: String) -> Bool {
+        store.conversations.first(where: { $0.sessionId == bot })?.ownsChat == true
+            && store.observations.value(team: channel.teamId, session: bot)?.canOpenDesktop == true
     }
 
     /// Under the Bot's name only when it cannot answer yet: its computer is
@@ -82,11 +83,10 @@ struct ChannelView: View {
         if channel.botId != nil { shownBot = botSession } else { membersOpen = channel.loaded }
     }
 
-    /// One of your Bots in this chat opens its details, as Desktop opens it from
-    /// its post; nil for anyone else's, whose Task is not yours to open.
-    private func openBot(_ id: String) -> (() -> Void)? {
-        guard owns(id) else { return nil }
-        return { shownBot = id == channel.botId ? botSession : session(of: id, title: channel.agents.first { $0.sessionId == id }?.title ?? "") }
+    /// A Bot in this chat opens its details from its name; its Task and settings
+    /// stay with its owner.
+    private func openBot(_ id: String) -> () -> Void {
+        { shownBot = id == channel.botId ? botSession : session(of: id, title: channel.agents.first { $0.sessionId == id }?.title ?? "") }
     }
 
     /// From the Bot's row when the list has it, so its details show what it runs
@@ -102,22 +102,32 @@ struct ChannelView: View {
         let title = agent?.title ?? channel.title
         let faces = agent.map { [ChatFace(id: $0.sessionId, name: $0.title, avatarURL: nil,
                                           agent: .init(avatar: $0.avatar, avatarBackground: $0.avatarBackground, provider: $0.provider))] } ?? channel.faces
-        // A group chat's Bot opens only when it is yours, and so is its Task.
-        let openable = bot.sessionId != channel.botId || canOpenTask
+        let openable = bot.sessionId == channel.botId ? canOpenTask : owns(bot.sessionId)
         let lead = VStack(spacing: 16) {
-            BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil)
+            BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil,
+                           openDesktop: canOpenDesktop(of: bot.sessionId) ? {
+                               shownBot = nil
+                               desktop = DesktopSession(teamId: channel.teamId, sessionId: bot.sessionId, token: store.token)
+                           } : nil,
+                           edit: bot.ownsChat ? { editingBot = bot } : nil)
             BotRuntimeCard(bot: bot) { runtime in
                 Task {
                     do { try await bot.move(to: runtime); await store.reload() }
                     catch { switchError = error.localizedDescription }
                 }
             }
-            BotInstructionsCard(botId: bot.sessionId) { url in shownBot = nil; open(link: url) }
         }
-        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead)) { task in
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)
+        .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
+            let row = store.bots.first { $0.sessionId == bot.sessionId }
+            EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
+                         instructions: row?.instructions) { name, face, text in
+                try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
+            }
+        }
     }
 
     /// Opens a Task over this chat, so Back returns here.
@@ -215,7 +225,7 @@ struct ChannelView: View {
             .desktop($desktop)
             .sheet(isPresented: $membersOpen, onDismiss: {
                 // One sheet at a time: a Bot tapped among the members opens once they have gone.
-                if let id = memberBot { memberBot = nil; openBot(id)?() }
+                if let id = memberBot { memberBot = nil; openBot(id)() }
             }) {
                 // Tall enough for every row, with the chat still showing above it.
                 ChannelMembersSheet(channel: channel, onLeft: onLeft, onOpenBot: { memberBot = $0 })
@@ -260,6 +270,11 @@ struct ChannelView: View {
             } message: {
                 Text(channel.sendError ?? "")
             }
+            .onChange(of: channel.reactions.failure) { _, failure in
+                guard let failure else { return }
+                channel.notice = failure
+                channel.reactions.failure = nil
+            }
             .overlay(alignment: .top) {
                 if let notice = channel.notice {
                     Text(notice)
@@ -293,7 +308,7 @@ struct ChannelView: View {
     private var header: some View {
         Button(action: openDetails) {
             HStack(spacing: 8) {
-                ChatIcon(faces: headerFaces, title: channel.title, size: 32)
+                ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.title)
                         .font(Theme.Text.label.weight(.semibold))
@@ -584,10 +599,29 @@ struct ChatIcon: View {
     let faces: [ChatFace]
     let title: String
     var size: CGFloat = 22
+    /// A group's own photo, shown in place of its faces.
+    var groupPhoto: String? = nil
+
+    /// Each photo decoded once: a list row's body runs again as it scrolls.
+    private static let photos = NSCache<NSString, UIImage>()
+
+    static func photo(_ groupPhoto: String?) -> UIImage? {
+        guard let groupPhoto else { return nil }
+        if let image = photos.object(forKey: groupPhoto as NSString) { return image }
+        guard let data = GroupPhoto.data(groupPhoto), let image = UIImage(data: data) else { return nil }
+        photos.setObject(image, forKey: groupPhoto as NSString)
+        return image
+    }
 
     var body: some View {
         Group {
-            if faces.count >= 2 {
+            if let photo = Self.photo(groupPhoto) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else if faces.count >= 2 {
                 let scale = size / 36
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(faces.prefix(Self.cluster.count).enumerated()), id: \.element.id) { index, member in
@@ -659,8 +693,12 @@ private struct ChannelPostRow: View {
     var onQuote: (ChannelReply) -> Void = { _ in }
 
     @State private var selectionRequest = 0
+    @State private var pickingReaction = false
 
     private static let avatar: CGFloat = 20
+
+    /// Anyone who may post here reacts to any post the chat has stored.
+    private var canReact: Bool { channel.reactions.viewer != nil && !post.sending }
 
     /// The groups' files when the chat has read them all; else the card reads them.
     private func read(_ groupIds: [String]) -> [TransferDownloadGroup.File]? {
@@ -677,37 +715,48 @@ private struct ChannelPostRow: View {
         HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-                if first, !mine { header }
-                if !post.uploads.isEmpty {
-                    TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
-                                 names: post.uploads.flatMap { $0.files.map(\.fileName) },
-                                 files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+                    if first, !mine { header }
+                    if !post.uploads.isEmpty {
+                        TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
+                                     names: post.uploads.flatMap { $0.files.map(\.fileName) },
+                                     files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                    }
+                    if let upload { localAttachments(upload.attachments) }
+                    if !post.text.isEmpty || post.replyTo != nil { bubble }
+                    if let upload { UploadProgressBar(progress: upload.progress) }
+                    if !downloads.isEmpty {
+                        TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                    }
                 }
-                if let upload { localAttachments(upload.attachments) }
-                if !post.text.isEmpty || post.replyTo != nil { bubble }
-                if let upload { UploadProgressBar(progress: upload.progress) }
-                if !downloads.isEmpty {
-                    TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contextMenu {
+                    if let onReply {
+                        DesignButton("Reply", image: "lucide-undo-2", action: onReply)
+                    }
+                    if canReact {
+                        DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
+                    }
+                    #if canImport(UIKit)
+                    if !post.text.isEmpty {
+                        DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
+                        DesignButton("Copy", image: "lucide-copy") { UIPasteboard.general.string = post.text }
+                    }
+                    #endif
                 }
-            }
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contextMenu {
-                if let onReply {
-                    DesignButton("Reply", image: "lucide-undo-2", action: onReply)
-                }
-                #if canImport(UIKit)
-                if !post.text.isEmpty {
-                    DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
-                    DesignButton("Copy", image: "lucide-copy") { UIPasteboard.general.string = post.text }
-                }
-                #endif
+                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                                     onAdd: canReact ? { pickingReaction = true } : nil)
             }
             if !mine { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        .sheet(isPresented: $pickingReaction) {
+            ReactionPicker { emoji in Task { await channel.reactions.pick(emoji, on: post.id, server: post.reactions) } }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
+            if canReact { Button("Add reaction") { pickingReaction = true } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
     }

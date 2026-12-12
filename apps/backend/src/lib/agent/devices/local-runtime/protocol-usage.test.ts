@@ -259,3 +259,11 @@ test.each([
 
   expect(Object.values(parsed.agents)[0]?.usage).toEqual(usage)
 })
+
+test('a computer’s custom agent keeps its status, which the schema would otherwise strip', () => {
+  const parsed = localRuntimeStatusSchema.parse({
+    agents: { custom: { cli: { installed: true, loggedIn: true } } },
+  })
+
+  expect(parsed.agents.custom?.cli).toEqual({ installed: true, loggedIn: true })
+})

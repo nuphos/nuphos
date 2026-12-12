@@ -364,7 +364,7 @@ struct ModelSettingsSheet: View {
 
 /// "62% left · resets in 2h 10m" for the window closest to its limit,
 /// or the reason there's nothing to show.
-private struct QuotaLine: View {
+struct QuotaLine: View {
     let quota: RuntimeQuota
 
     var body: some View {
@@ -392,7 +392,7 @@ struct QuotaGauge: View {
     var body: some View {
         Gauge(value: Double(window.leftPercent), in: 0...100) { EmptyView() }
             .gaugeStyle(.accessoryLinearCapacity)
-            .tint(window.labelTint ?? Theme.heading)
+            .tint(window.labelTint ?? Theme.link)
             .scaleEffect(y: 0.8)
     }
 }

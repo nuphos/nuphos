@@ -4,6 +4,7 @@ import { MongoServerError, ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { activeFolder, folderNotFound, lockBoardFolder } from '@/lib/agent/board-folder-placement'
+import { anchorSchema, moveInOrder } from '@/lib/agent/board-order'
 import { withTransaction } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -16,6 +17,7 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 import type { BoardFolder } from '@/models/board-folders'
 
 const nameSchema = z.object({ name: z.string().trim().min(1).max(80) }).strict()
+const positionSchema = z.object({ before: anchorSchema }).strict()
 const edit = requireTeamRole('ADMINISTRATOR', 'EDITOR')
 
 export const boardFoldersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
@@ -23,9 +25,9 @@ export const boardFoldersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 boardFoldersRoutes.use('*', bodyLimit({ maxSize: 4096 }))
 
 function serialize(folder: BoardFolder) {
-  const { _id, name, createdAt, updatedAt } = folder
+  const { _id, name, position, createdAt, updatedAt } = folder
 
-  return { id: _id.toHexString(), name, createdAt, updatedAt }
+  return { id: _id.toHexString(), name, position: position ?? null, createdAt, updatedAt }
 }
 
 function folderName(name: string) {
@@ -78,6 +80,35 @@ boardFoldersRoutes.patch('/:folderId', edit, zv('json', nameSchema), async (c) =
       { returnDocument: 'after' },
     ),
   )
+
+  if (!folder) throw folderNotFound()
+
+  return c.json(serialize(folder))
+})
+
+// Folders share the top level with the boards in no folder; `before` may name either.
+boardFoldersRoutes.put('/:folderId/position', edit, zv('json', positionSchema), async (c) => {
+  const teamId = c.get('teamId')
+  const id = parseObjectId(c.req.param('folderId'), 'folderId')
+
+  if (!(await boardFolders().findOne(activeFolder(teamId, id), { projection: { _id: 1 } }))) {
+    throw folderNotFound()
+  }
+  await moveInOrder(
+    { teamId, folderId: null },
+    id.toHexString(),
+    c.req.valid('json').before,
+    async (position, session) => {
+      const result = await boardFolders().updateOne(
+        activeFolder(teamId, id),
+        { $set: { position } },
+        { session },
+      )
+
+      return result.matchedCount > 0
+    },
+  )
+  const folder = await boardFolders().findOne(activeFolder(teamId, id))
 
   if (!folder) throw folderNotFound()
 

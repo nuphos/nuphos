@@ -137,13 +137,12 @@ useAgentDb({
   updateBotSelf: async (sessionId, userId, teamId, update) => {
     selfUpdates.push(update)
 
-    const saved =
+    return (
       (sessionId === 'c' ||
         (instructionsSaved && shells.some((shell) => shell.sessionId === sessionId))) &&
       userId === 'u' &&
       teamId === 'team'
-
-    return saved ? { name: { from: 'Old', to: 'New' } } : null
+    )
   },
   upsertConversationShell: async (data) => {
     shells.push(data)
@@ -352,10 +351,7 @@ test('update_self changes only the fields it is given, on the current conversati
     { toolCallId: 'self', messages: [] },
   )
 
-  expect(result).toEqual({
-    updated: ['title', 'avatar'],
-    changes: { name: { from: 'Old', to: 'New' } },
-  })
+  expect(result).toEqual({ updated: ['title', 'avatar'] })
   expect(selfUpdates.at(-1)).toEqual({ title: 'Release Helper', avatar: '07-ada' })
 })
 

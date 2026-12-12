@@ -111,12 +111,13 @@ internal fun BotRowSwipe(
 
 @Composable
 private fun SwipeButton(action: BotSwipeAction, modifier: Modifier) {
+    val contentColor = if (action.color != null) androidx.compose.material3.MaterialTheme.colorScheme.onError else Color.White
     Column(modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         action.icon?.let {
-            Icon(it, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(it, null, tint = contentColor, modifier = Modifier.size(20.dp))
             Spacer(Modifier.height(4.dp))
         }
-        Text(action.label, color = Color.White, style = if (action.icon == null) IosText.body else IosText.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(action.label, color = contentColor, style = if (action.icon == null) IosText.body else IosText.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

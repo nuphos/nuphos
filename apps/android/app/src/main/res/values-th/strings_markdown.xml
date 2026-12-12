@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy_code">คัดลอกโค้ด</string>
+    <string name="markdown_code_copied">คัดลอกแล้ว</string>
+    <string name="markdown_image_alt">รูปภาพ</string>
+</resources>

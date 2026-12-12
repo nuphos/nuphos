@@ -1,6 +1,8 @@
 import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
 
+import { buildComposioRows } from './team-home-rows-composio'
+
 import type { IntegrationPlatformRow, OpenConnectorInfo } from './team-home-bind'
 import type {
   AliyunAccount,
@@ -10,6 +12,7 @@ import type {
   FigmaIntegration,
   SupabaseIntegration,
   VercelIntegration,
+  CanvaIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -30,6 +33,7 @@ export function buildSaasConnectorRows({
   figmaIntegrations,
   supabaseIntegrations,
   vercelIntegrations,
+  canvaIntegrations,
   upstashAccounts,
   resendIntegrations,
   trelloIntegrations,
@@ -49,6 +53,7 @@ export function buildSaasConnectorRows({
   figmaIntegrations: FigmaIntegration[]
   supabaseIntegrations: SupabaseIntegration[]
   vercelIntegrations: VercelIntegration[]
+  canvaIntegrations: CanvaIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
@@ -60,23 +65,6 @@ export function buildSaasConnectorRows({
   azureAccounts: AzureAccount[]
   onOpenConnectorInfo: OpenConnectorInfo
 }): IntegrationPlatformRow[] {
-  // Composio connectors share one row shape; only the provider and unbind call differ.
-  const composioRows = (
-    provider: 'figma' | 'supabase' | 'vercel',
-    fallback: string,
-    integrations: (FigmaIntegration | SupabaseIntegration | VercelIntegration)[],
-    unbind: (teamId: string, integrationId: string) => Promise<void>,
-  ) =>
-    integrations.map((integration) => ({
-      key: `${provider}:${integration.id}`,
-      provider,
-      account: integration.label,
-      principal: integration.email || integration.handle || fallback,
-      status: fallback,
-      onAction: () =>
-        onOpenConnectorInfo({ provider, connectorId: integration.id, name: integration.label }),
-      onDelete: () => unbind(teamId, integration.id),
-    }))
   // Azure groups by subscription — the analog of an AWS account / GCP project.
   // One subscription can carry several app bindings (operational + a break-glass
   // permission-admin one), so collapse them into one row per subscription.
@@ -151,24 +139,14 @@ export function buildSaasConnectorRows({
         }),
       onDelete: () => api.atlasUnbindNotionIntegration(teamId, integration.id),
     })),
-    ...composioRows(
-      'figma',
-      t('Figma account'),
+    ...buildComposioRows({
+      teamId,
       figmaIntegrations,
-      api.atlasUnbindFigmaIntegration,
-    ),
-    ...composioRows(
-      'supabase',
-      t('Supabase account'),
       supabaseIntegrations,
-      api.atlasUnbindSupabaseIntegration,
-    ),
-    ...composioRows(
-      'vercel',
-      t('Vercel account'),
       vercelIntegrations,
-      api.atlasUnbindVercelIntegration,
-    ),
+      canvaIntegrations,
+      onOpenConnectorInfo,
+    }),
     ...upstashAccounts.map((account) => ({
       key: `upstash:${account.id}`,
       provider: 'upstash' as const,

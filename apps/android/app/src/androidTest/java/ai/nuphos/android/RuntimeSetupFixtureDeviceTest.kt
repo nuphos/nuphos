@@ -1,6 +1,9 @@
 package ai.nuphos.android
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +39,7 @@ class RuntimeSetupFixtureDeviceTest {
     private var noLogin = false
     private var codeSubmitted = false
     private var expiry = "2030-01-01T00:00:00Z"
+    private var online = true
     private var current = true
     private var administrator = true
     private var expired = 0
@@ -62,6 +66,7 @@ class RuntimeSetupFixtureDeviceTest {
                 codeSubmitted = true; login()
             }
             request.method == "POST" && path.endsWith("/login") -> { code = 202; if (lostReceipt) throw IOException("Synthetic lost login receipt"); login() }
+            request.method == "GET" && path.endsWith("/status") -> """{"online":$online}"""
             request.method == "GET" && path.endsWith("/login") -> if (noLogin) { code = 404; """{"error":{"code":"runtime_login_not_found"}}""" } else login()
             request.method == "DELETE" && path.endsWith("/login") -> { code = 204; status = "cancelled"; "" }
             request.method == "GET" && path == "/agent/devices" -> """{"devices":[]}"""
@@ -84,6 +89,8 @@ class RuntimeSetupFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
     }
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun signIn() = compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
+    private fun gets(suffix: String) = requests.filter { it.method == "GET" && it.url.encodedPath.endsWith(suffix) }
     /** Choosing a runtime closes the sheet; open it again to see what it shows now. */
     private fun select(manage: Boolean = true) {
         compose.onNodeWithContentDescription("Use Fixture Agent").performScrollTo().performClick()
@@ -167,40 +174,72 @@ class RuntimeSetupFixtureDeviceTest {
     @Test fun editorCannotSignInAndKeepsAccount() {
         administrator = false; catalog = "[${runtime()}]"; render(); select()
         compose.onAllNodesWithText("Create runtime").assertCountEquals(0)
-        compose.onAllNodesWithText("Start provider sign-in").assertCountEquals(0)
+        compose.onAllNodesWithTag("runtime-sign-in-start").assertCountEquals(0)
         assertEquals(0, expired)
     }
     @Test fun codexDeviceBrowserIsInjectedAndCancelUsesExactAttempt() {
-        catalog = "[${runtime()}]"; render(); select(); click("Start provider sign-in")
-        waitText("Provider code: SYNTHETIC-CODE"); click("Open provider sign-in")
+        catalog = "[${runtime()}]"; render(); select()
+        waitText("Sign in to Codex"); waitText("Use your own OpenAI account. Your plan's usage limits apply."); signIn()
+        waitText("SYNTHETIC-CODE"); compose.onNodeWithText("Copy").assertExists(); waitText("Waiting for Codex…")
+        click("Open sign-in page")
         assertEquals(listOf("https://example.test/device"), browsers)
-        click("Cancel sign-in"); waitText("Sign-in: cancelled")
+        assertEquals("1", gets("/status").single().url.queryParameter("wake"))
+        click("Cancel"); waitText("Sign-in didn't finish.")
         val request = requests.single { it.method == "DELETE" }
         assertEquals("""{"attemptId":"$uuid"}""", Buffer().also { request.body!!.writeTo(it) }.readUtf8())
         assertEquals(1, posts("/login"))
     }
     @Test fun claudeCodeStaysEphemeralAndConnectedRequiresCatalogRead() {
-        provider = "claude-code"; catalog = "[${runtime()}]"; render(); select(); click("Start provider sign-in")
-        waitText("Authorization code"); click("Open provider sign-in"); assertEquals(listOf("https://example.test/claude"), browsers)
+        provider = "claude-code"; catalog = "[${runtime()}]"; render(); select(); signIn()
+        waitText("Authorization code"); click("Open sign-in page"); assertEquals(listOf("https://example.test/claude"), browsers)
+        // Password managers must not treat the one-time code as a fillable credential.
+        compose.onNodeWithText("Authorization code").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDataType, ContentDataType.None))
         compose.onNodeWithText("Authorization code").performScrollTo().performTextInput("synthetic#state")
-        click("Submit sign-in code")
+        // The field keeps focus while the sheet polls, so the keyboard can still be animating in; a
+        // coordinate tap may land on the moving layout. Invoke the button's action directly, once a real tap could too.
+        compose.onNodeWithText("Continue").performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { codeSubmitted && !store.state.busy }
         compose.onAllNodesWithText("Authorization code").assertCountEquals(0)
-        status = "connected"; click("Refresh sign-in"); waitText("Sign-in: connected")
+        // The sheet polls while it is in front; a connected sign-in waits for Done.
+        status = "connected"; compose.waitUntil(10_000) { compose.onAllNodesWithText("Connected").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { !store.state.busy }
         assertTrue(requests.last().url.encodedPath.endsWith("/agent-runtimes")); assertEquals(id, selection.binding?.runtimeId)
+        assertTrue(sheetOpen); click("Done"); compose.waitUntil(5_000) { !sheetOpen }
     }
     @Test fun expiryDismissalAndSourceRevocationStopAttemptWork() {
-        expiry = "2020-01-01T00:00:00Z"; catalog = "[${runtime()}]"; render(); select(); click("Start provider sign-in")
-        waitText("Sign-in: failed"); compose.onNodeWithText("Cancel sign-in").assertIsNotEnabled()
-        click("Close"); compose.runOnIdle { assertNull(store.state.attempt); current = false; store.refreshLogin() }
+        expiry = "2020-01-01T00:00:00Z"; catalog = "[${runtime()}]"; render(); select(); signIn()
+        waitText("Sign-in didn't finish."); compose.onNodeWithText("Cancel").assertDoesNotExist()
+        compose.onNodeWithTag("runtime-sign-in-start").assertTextEquals("Try again")
+        compose.onNodeWithContentDescription("Close runtime picker").performClick(); compose.runOnIdle { assertNull(store.state.attempt); current = false; store.refreshLogin() }
         assertEquals(1, posts("/login"))
     }
     @Test fun uncertainLogin404CannotBecomeConnectedOrRestart() {
-        lostReceipt = true; noLogin = true; catalog = "[${runtime()}]"; render(); select(); click("Start provider sign-in")
+        lostReceipt = true; noLogin = true; catalog = "[${runtime()}]"; render(); select(); signIn()
         waitText("No actor-bound sign-in was found.", true)
-        compose.onNodeWithText("Start provider sign-in").assertIsNotEnabled()
-        click("Refresh sign-in"); waitText("No actor-bound sign-in was found.", true)
+        // "Try again" reads the uncertain sign-in rather than start another.
+        compose.onNodeWithTag("runtime-sign-in-start").assertTextEquals("Try again"); signIn()
+        waitText("No actor-bound sign-in was found.", true)
         assertEquals(1, posts("/login")); assertNull(store.state.attempt)
+    }
+    @Test fun offlineRuntimeIsWokenAndAwaitedBeforeSignInStarts() {
+        online = false; catalog = "[${runtime()}]"; render(); select(); signIn()
+        waitText("Starting your runtime…"); waitText("A new runtime takes a moment to start.")
+        compose.waitUntil(5_000) { gets("/status").size >= 2 }
+        assertEquals(0, posts("/login"))
+        assertTrue(gets("/status").all { it.url.queryParameter("wake") == "1" })
+        online = true
+        compose.waitUntil(10_000) { posts("/login") == 1 }
+        waitText("SYNTHETIC-CODE")
+        compose.onAllNodesWithText("Starting your runtime…").assertCountEquals(0)
+    }
+    @Test fun closingWhileWaitingNeverStartsSignIn() {
+        online = false; catalog = "[${runtime()}]"; render(); select(); signIn()
+        waitText("Starting your runtime…")
+        compose.onNodeWithContentDescription("Close runtime picker").performClick()
+        compose.waitUntil(5_000) { !sheetOpen }
+        val polls = gets("/status").size; online = true
+        Thread.sleep(4_500)
+        assertEquals(polls, gets("/status").size); assertEquals(0, posts("/login"))
     }
     @Test fun newSessionCapturesExactBindingWithoutNativeAdmission() {
         catalog = "[${runtime()}]"; render(); select()

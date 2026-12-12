@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">Runtime dipilih untuk tugas baru. Pendaftaran tidak memastikan penyedia sudah siap.</string>
     <string name="storetext_runtime_signin_maybe_started">Proses masuk mungkin sudah dimulai. Baca status tersimpannya sebelum memulai ulang.</string>
     <string name="storetext_runtime_signin_other_saved">Proses masuk lain sudah tersimpan. Percobaan ini tidak dapat mengirim atau membatalkannya.</string>
-    <string name="storetext_runtime_signin_connected">Proses masuk penyedia terhubung. Memuat ulang pendaftaran runtime tersimpan; kesiapan belum dipastikan.</string>
     <string name="storetext_runtime_signin_invalid_answer">Masukkan jawaban yang valid untuk langkah masuk saat ini.</string>
     <string name="storetext_runtime_signin_other_ignored">Respons dari proses masuk lain diabaikan.</string>
     <string name="storetext_runtime_signin_cancelled">Proses masuk dibatalkan. Runtime yang terdaftar tetap tersimpan.</string>
@@ -53,8 +52,6 @@
     <string name="storetext_signin_active_now">Aktif sekarang</string>
     <string name="storetext_signin_last_active_just_now">Terakhir aktif baru saja</string>
     <string name="storetext_signin_last_active">Terakhir aktif %1$s lalu</string>
-    <string name="storetext_monitoring_status_unknown">tidak diketahui</string>
-    <string name="storetext_monitoring_provider_failed">Tidak dapat memuat penyedia ini. Muat ulang untuk mencoba lagi.</string>
     <string name="storetext_credentials_unavailable">Tidak tersedia</string>
     <string name="storetext_credentials_load_failed">Tidak dapat memuat IAM. Coba lagi.</string>
     <string name="storetext_permission_auto_subtitle">Perintah berisiko meminta persetujuan Anda</string>

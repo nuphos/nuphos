@@ -176,6 +176,8 @@ class PullRefreshFixtureDeviceTest {
                                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                                             AgentPage(nav)
                                         }
+                                        // Standalone harness launcher (the real Home screen opens NewTaskSheet from the top bar '+').
+                                        ai.nuphos.android.ui.agent.NewChatComposer(nav)
                                     }
                                 }
                                 composable("fixture-detail") { androidx.compose.material3.Text("Synthetic detail") }

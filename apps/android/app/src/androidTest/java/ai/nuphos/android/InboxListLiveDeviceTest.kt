@@ -166,6 +166,11 @@ class InboxListLiveDeviceTest {
         // A row opens its question; Back returns to the cards.
         compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+        // The real question's title, its answers pinned at the bottom, and the arrow to the asking Task.
+        assertEquals(listOf("Which region should the docs site deploy to?"), texts("bot-question-title"))
+        compose.onNodeWithTag("inbox-open").assertIsDisplayed()
+        assertEquals(2, compose.onAllNodesWithTag("bot-question-option", useUnmergedTree = true).fetchSemanticsNodes().size)
+        shoot("detail")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitTag("inbox-question", 3)
 

@@ -29,7 +29,7 @@ export default {
       await is('offline', { state: 'offline', reason: 'computer_offline' })
       disconnect = await computerWithUsage(stack, computer, deviceId)
       await is('online again', { state: 'online' })
-      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     } finally {
       disconnect()
     }

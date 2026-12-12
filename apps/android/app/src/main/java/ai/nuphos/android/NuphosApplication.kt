@@ -48,6 +48,8 @@ class NuphosApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds log main-thread disk and network work and leaked closeables; nothing is penalised beyond logcat.
+        if (BuildConfig.DEBUG) ai.nuphos.android.debug.StrictModePolicy.install()
         sendUsageData = privacyPreferences.getBoolean("sendUsageData", true)
         botAvatarsEnabled = appearancePreferences.getBoolean("botAvatars", true)
         ai.nuphos.android.model.Words.context = this
@@ -66,6 +68,8 @@ class NuphosApplication : Application() {
         pushNotifications = ai.nuphos.android.notifications.PushNotifications(this)
         ai.nuphos.android.session.AiAccess.onRevoked = { pushNotifications.reset(clearPending = false); incomingShares.identityReset() }
         authSession.onIdentityReset = {
+            // The phone's own runtime never keeps serving the previous account (#6328).
+            ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()
             // An unfinished Archive Bot is the account's own business.
             ai.nuphos.android.session.BotArchiveIssues.clearAll()
@@ -80,5 +84,6 @@ class NuphosApplication : Application() {
         authSession.awaitIdentityCleanup = { incomingShares.awaitIdle() }
         authSession.beforeSessionEnd = { pushNotifications.awaitUnregistered() }
         registerActivityLifecycleCallbacks(pushNotifications)
+        ai.nuphos.android.phone.PhoneRuntime.install(this)
     }
 }
