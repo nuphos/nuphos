@@ -83,7 +83,7 @@ struct ChannelMembersSheet: View {
         } message: {
             Text(failure?.message ?? "")
         }
-        .computerUseConfirmation($needsComputer, message: "Adding this person to the chat also gives them use of this computer, including its files, sign-ins and desktop. Only add people you trust. Continue?") {
+        .computerUseConfirmation($needsComputer, message: "Adding this person to the chat also gives them use of this computer. Continue?") {
             invite($0, grantComputerUse: true)
         }
         .task {

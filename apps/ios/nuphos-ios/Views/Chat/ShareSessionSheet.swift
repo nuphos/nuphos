@@ -63,7 +63,7 @@ struct ShareSessionSheet: View {
             } message: {
                 Text(error ?? "")
             }
-            .computerUseConfirmation($needsComputer, message: "Adding this person to the task also gives them use of this computer, including its files, sign-ins and desktop. Only add people you trust. Continue?") {
+            .computerUseConfirmation($needsComputer, message: "Adding this person to the task also gives them use of this computer. Continue?") {
                 invite($0, grantComputerUse: true)
             }
             .task {

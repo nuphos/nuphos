@@ -107,7 +107,7 @@
     <string name="chat_share_search_teammates">Rechercher des coéquipiers</string>
     <string name="chat_share_no_teammates">Aucun coéquipier à ajouter</string>
     <string name="chat_share_computer_title">Autoriser aussi l’utilisation de cet ordinateur ?</string>
-    <string name="chat_share_computer_body">Ajouter cette personne à la tâche lui permet aussi d’utiliser cet ordinateur, y compris ses fichiers, ses connexions et son bureau. N’ajoutez que des personnes de confiance. Continuer ?</string>
+    <string name="chat_share_computer_body">Ajouter cette personne à la tâche lui permet aussi d’utiliser cet ordinateur. Continuer ?</string>
     <string name="chat_continue">Continuer</string>
     <string name="chat_share_update_failed">Impossible de mettre à jour le partage</string>
     <string name="chat_scroll_to_latest">Aller au plus récent</string>

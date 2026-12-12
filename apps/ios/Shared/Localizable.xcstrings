@@ -4760,106 +4760,106 @@
         }
       }
     },
-    "Adding this person to the chat also gives them use of this computer, including its files, sign-ins and desktop. Only add people you trust. Continue?" : {
+    "Adding this person to the chat also gives them use of this computer. Continue?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a esta persona al chat también le permite usar esta computadora, incluidos sus archivos, inicios de sesión y escritorio. Añade solo a personas de confianza. ¿Continuar?"
+            "value" : "Añadir a esta persona al chat también le permite usar esta computadora. ¿Continuar?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter cette personne au chat lui permet aussi d’utiliser cet ordinateur, y compris ses fichiers, ses connexions et son bureau. N’ajoutez que des personnes de confiance. Continuer ?"
+            "value" : "Ajouter cette personne au chat lui permet aussi d’utiliser cet ordinateur. Continuer ?"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menambahkan orang ini ke obrolan juga memberi mereka akses ke komputer ini, termasuk berkas, sesi login, dan desktopnya. Tambahkan hanya orang tepercaya. Lanjutkan?"
+            "value" : "Menambahkan orang ini ke obrolan juga memberi mereka akses ke komputer ini. Lanjutkan?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この人をチャットに追加すると、ファイル・ログイン・デスクトップを含め、このコンピュータも使えるようになります。信頼できる人だけを追加してください。続行しますか？"
+            "value" : "この人をチャットに追加すると、このコンピュータも使えるようになります。続行しますか？"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 사람을 채팅에 추가하면 파일, 로그인, 데스크톱을 포함해 이 컴퓨터도 사용할 수 있게 됩니다. 신뢰하는 사람만 추가하세요. 계속할까요?"
+            "value" : "이 사람을 채팅에 추가하면 이 컴퓨터도 사용할 수 있게 됩니다. 계속할까요?"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "การเพิ่มบุคคลนี้ในแชทจะให้เขาใช้คอมพิวเตอร์เครื่องนี้ได้ด้วย รวมถึงไฟล์ การเข้าสู่ระบบ และเดสก์ท็อป เพิ่มเฉพาะคนที่ไว้ใจ ดำเนินการต่อไหม"
+            "value" : "การเพิ่มบุคคลนี้ในแชทจะให้เขาใช้คอมพิวเตอร์เครื่องนี้ได้ด้วย ดำเนินการต่อไหม"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将此人加入聊天，也会允许对方使用这台电脑，包括其中的文件、登录和桌面。请只添加你信任的人。要继续吗？"
+            "value" : "将此人加入聊天，也会让对方可以使用这台电脑。要继续吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將此人加入聊天，也會讓對方可以使用這台電腦，包括其中的檔案、登入狀態與桌面。請只加入你信任的人。要繼續嗎？"
+            "value" : "將此人加入聊天，也會讓對方可以使用這台電腦。要繼續嗎？"
           }
         }
       }
     },
-    "Adding this person to the task also gives them use of this computer, including its files, sign-ins and desktop. Only add people you trust. Continue?" : {
+    "Adding this person to the task also gives them use of this computer. Continue?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a esta persona a la tarea también le permite usar esta computadora, incluidos sus archivos, inicios de sesión y escritorio. Añade solo a personas de confianza. ¿Continuar?"
+            "value" : "Añadir a esta persona a la tarea también le permite usar esta computadora. ¿Continuar?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter cette personne à la tâche lui permet aussi d’utiliser cet ordinateur, y compris ses fichiers, ses connexions et son bureau. N’ajoutez que des personnes de confiance. Continuer ?"
+            "value" : "Ajouter cette personne à la tâche lui permet aussi d’utiliser cet ordinateur. Continuer ?"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menambahkan orang ini ke tugas juga memberi mereka akses ke komputer ini, termasuk berkas, sesi login, dan desktopnya. Tambahkan hanya orang tepercaya. Lanjutkan?"
+            "value" : "Menambahkan orang ini ke tugas juga memberi mereka akses ke komputer ini. Lanjutkan?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この人をタスクに追加すると、ファイル・ログイン・デスクトップを含め、このコンピュータも使えるようになります。信頼できる人だけを追加してください。続行しますか？"
+            "value" : "この人をタスクに追加すると、このコンピュータも使えるようになります。続行しますか？"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 사람을 작업에 추가하면 파일, 로그인, 데스크톱을 포함해 이 컴퓨터도 사용할 수 있게 됩니다. 신뢰하는 사람만 추가하세요. 계속할까요?"
+            "value" : "이 사람을 태스크에 추가하면 이 컴퓨터도 사용할 수 있게 됩니다. 계속할까요?"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "การเพิ่มบุคคลนี้ในงานจะให้เขาใช้คอมพิวเตอร์เครื่องนี้ได้ด้วย รวมถึงไฟล์ การเข้าสู่ระบบ และเดสก์ท็อป เพิ่มเฉพาะคนที่ไว้ใจ ดำเนินการต่อไหม"
+            "value" : "การเพิ่มบุคคลนี้ในงานจะให้เขาใช้คอมพิวเตอร์เครื่องนี้ได้ด้วย ดำเนินการต่อไหม"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将此人加入任务，也会允许对方使用这台电脑，包括其中的文件、登录和桌面。请只添加你信任的人。要继续吗？"
+            "value" : "将此人加入任务，也会让对方可以使用这台电脑。要继续吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將此人加入任務，也會讓對方可以使用這台電腦，包括其中的檔案、登入狀態與桌面。請只加入你信任的人。要繼續嗎？"
+            "value" : "將此人加入任務，也會讓對方可以使用這台電腦。要繼續嗎？"
           }
         }
       }

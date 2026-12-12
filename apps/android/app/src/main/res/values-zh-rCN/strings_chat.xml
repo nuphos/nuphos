@@ -107,7 +107,7 @@
     <string name="chat_share_search_teammates">搜索队友</string>
     <string name="chat_share_no_teammates">没有可添加的队友</string>
     <string name="chat_share_computer_title">同时允许使用这台电脑？</string>
-    <string name="chat_share_computer_body">将此人加入任务，也会允许对方使用这台电脑，包括其中的文件、登录和桌面。请只添加你信任的人。要继续吗？</string>
+    <string name="chat_share_computer_body">将此人添加到任务，也会允许对方使用这台电脑。要继续吗？</string>
     <string name="chat_continue">继续</string>
     <string name="chat_share_update_failed">无法更新共享设置</string>
     <string name="chat_scroll_to_latest">滚动到最新内容</string>
