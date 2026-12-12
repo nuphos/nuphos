@@ -6,14 +6,14 @@ import { randomUUID } from 'node:crypto'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
-import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
+import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { systemSender } from './message-metadata'
 import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
 
 import type { AgentConversation } from './db'
-import type { Actor, DecisionAnswer } from './decision-channel-reply'
 import type { InputRequest } from './db/pending-decision'
+import type { Actor, DecisionAnswer } from './decision-channel-reply'
 
 export type { DecisionAnswer }
 
@@ -137,7 +137,14 @@ export async function answerDecision(args: {
   const answer = withHandBack(request, args.answer)
   const asked = await placed(conversation, request)
 
-  await wakeAsker(conversation, asked, teamId, answerNotice(asked, answer, who))
+  // Only the original conversation may see the full card. Related conversations and
+  // the model still receive only the excerpt in the notice.
+  await wakeAsker(conversation, asked, teamId, answerNotice(asked, answer, who), {
+    body: ownBody(asked.body, asked.questions),
+    options: asked.questions?.length
+      ? asked.questions.map((q) => q.options ?? [])
+      : [asked.options ?? []],
+  })
   if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
   await tellAbout(conversation, asked, answer, who, teamId)
 }
@@ -202,6 +209,7 @@ async function wakeAsker(
   request: InputRequest,
   teamId: string,
   notice: string,
+  answeredCard?: { body?: string; options: string[][] },
 ) {
   const { startConversationTurn } = await import('./conversation-turn')
   const { run } = await startConversationTurn(
@@ -216,7 +224,7 @@ async function wakeAsker(
     conversation,
     notice,
     'agent.resource',
-    systemSender(SENDER, 'Nuphos'),
+    { ...systemSender(SENDER, 'Nuphos'), ...(answeredCard ? { answeredCard } : {}) },
   ).catch(async (error: unknown) => {
     await reopenInputRequest(conversation.sessionId, conversation.userId, request)
     throw error

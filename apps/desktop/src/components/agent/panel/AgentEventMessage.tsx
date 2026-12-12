@@ -4,9 +4,9 @@ import { useId, useState } from 'react'
 import { t } from '../../../i18n'
 import { toAbsoluteAtlasUrl } from '../../../lib/webBaseUrl'
 import { Avatar } from '../../Avatar'
-import { CloudLogo } from '../../CloudLogo'
 import { ChatIcon } from '../../channels/channelParts'
 import { openChannelAtPost } from '../../channels/postJump'
+import { CloudLogo } from '../../CloudLogo'
 import { AgentAvatar } from '../AgentAvatar'
 import { MessageResponse } from '../MessageResponse'
 
@@ -112,7 +112,10 @@ export function AgentEventMessage({
   // An answered question is written for the agent: people get who answered what.
   const answered = metadata.sender.id === DECISION_NOTICE ? parseDecisionNotice(text) : null
 
-  if (answered) return <AnsweredNotice notice={answered} sentAt={metadata.sentAt} />
+  if (answered)
+    return (
+      <AnsweredNotice notice={answered} sentAt={metadata.sentAt} snapshot={metadata.answeredCard} />
+    )
 
   let icon = <Avatar name={displayName} size={14} className="shrink-0 rounded-full" />
 
