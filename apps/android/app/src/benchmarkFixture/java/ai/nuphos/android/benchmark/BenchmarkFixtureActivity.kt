@@ -1,0 +1,73 @@
+package ai.nuphos.android.benchmark
+
+import ai.nuphos.android.NuphosApplication
+import ai.nuphos.android.session.ChatSession
+import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.chat.ConversationScreen
+import ai.nuphos.android.ui.theme.NuphosTheme
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.rememberNavController
+
+/**
+ * The screen the macrobenchmarks drive: the real [ConversationScreen] over [BenchmarkFixture]'s synthetic
+ * backend. The intent extra [EXTRA_SCENARIO] picks the transcript. A two-pixel marker carries the fixture's
+ * phase as a content description, so UiAutomator can wait for it: `benchmark:loading`, `benchmark:streaming`,
+ * then `benchmark:ready`.
+ */
+class BenchmarkFixtureActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val scenario = intent.getStringExtra(EXTRA_SCENARIO) ?: BenchmarkFixture.SCENARIO_SCROLL
+        val fixture = BenchmarkFixture.install(application as NuphosApplication, scenario)
+        setContent {
+            NuphosTheme {
+                CompositionLocalProvider(LocalAuthSession provides fixture.auth, LocalAgentStore provides fixture.store) {
+                    Box(Modifier.fillMaxSize()) {
+                        ConversationScreen(BenchmarkFixture.SESSION_ID, false, { finish() }, rememberNavController())
+                        PhaseMarker(fixture.store.session(BenchmarkFixture.SESSION_ID, BenchmarkFixture.TITLE), scenario)
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_SCENARIO = "scenario"
+    }
+}
+
+@Composable
+private fun PhaseMarker(session: ChatSession, scenario: String) {
+    var sent by remember { mutableStateOf(false) }
+    var streamed by remember { mutableStateOf(false) }
+    LaunchedEffect(session.loaded) {
+        if (session.loaded && scenario == BenchmarkFixture.SCENARIO_STREAM && !sent) {
+            sent = true
+            session.send(BenchmarkFixture.PROMPT)
+        }
+    }
+    LaunchedEffect(session.isStreaming) { if (session.isStreaming) streamed = true }
+    val phase = when {
+        !session.loaded -> "benchmark:loading"
+        scenario == BenchmarkFixture.SCENARIO_STREAM && !(streamed && !session.isStreaming) -> "benchmark:streaming"
+        else -> "benchmark:ready"
+    }
+    Box(Modifier.size(2.dp).semantics { contentDescription = phase })
+}
