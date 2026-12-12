@@ -2,6 +2,18 @@ package ai.nuphos.android.ui.chat
 
 import kotlinx.coroutines.CancellationException
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosColor
+import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.session.BotQuestion
@@ -116,61 +128,133 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
         }
     }
 
+    val fields = request.fields
+    val singleSecret = fields == null
+    val colors = MaterialTheme.colorScheme
+    val headingStyle = if (singleSecret) IosText.footnote else MaterialTheme.typography.bodyMedium
+    val captionStyle = if (singleSecret) IosText.caption else MaterialTheme.typography.labelSmall
+    val hairline = colors.onSurface.copy(alpha = 0.08f)
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (singleSecret) IosColor.raised else colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, if (singleSecret) hairline else colors.outlineVariant),
         modifier = Modifier.fillMaxWidth().testTag("secret-card:${part.toolCallId}"),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.Lock, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.Lock, null, Modifier.size(if (singleSecret) 12.dp else 16.dp), tint = colors.onSurfaceVariant)
                 if (request.site != null) {
-                    Text(stringResource(R.string.composer_secret_details_needed, request.site), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.composer_secret_details_needed, request.site), style = headingStyle, fontWeight = FontWeight.Medium)
                 } else {
-                    Text(stringResource(R.string.composer_secret_needed), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(request.name, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.composer_secret_needed), style = headingStyle, fontWeight = FontWeight.Medium)
+                    Text(request.name, style = if (singleSecret) IosText.subheadline else headingStyle, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
                 }
             }
-            if (request.reason.isNotEmpty()) Text(request.reason, style = MaterialTheme.typography.bodySmall)
-            (request.fields ?: listOf(null)).forEachIndexed { index, field ->
-                OutlinedTextField(
-                    value = values[index],
-                    onValueChange = { new -> values = values.toMutableList().also { it[index] = new } },
-                    enabled = blocked == null && !saving,
-                    singleLine = true,
-                    label = field?.let { { Text(it.label) } },
-                    placeholder = if (field == null) ({ Text(stringResource(R.string.composer_paste_value)) }) else null,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Password,
-                        imeAction = if (index == count - 1) ImeAction.Send else ImeAction.Next,
-                    ),
-                    keyboardActions = KeyboardActions(onSend = { submit() }),
-                    modifier = Modifier.fillMaxWidth().testTag(
-                        if (field == null) "secret-value:${part.toolCallId}" else "secret-value:${part.toolCallId}:${field.name}",
-                    ),
+            if (request.reason.isNotEmpty()) {
+                Text(
+                    request.reason,
+                    style = if (singleSecret) IosText.footnote else MaterialTheme.typography.bodySmall,
+                    color = if (singleSecret) colors.onSurfaceVariant else colors.onSurface,
                 )
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Button(onClick = ::submit, enabled = complete && !saving && blocked == null) {
-                    Text(if (saving) stringResource(R.string.composer_saving) else stringResource(R.string.composer_send_securely))
+            if (fields == null) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val actionMaxWidth = maxWidth * 0.6f
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val fieldShape = MaterialTheme.shapes.extraSmall
+                        val fieldColor = if (blocked == null && !saving) colors.onSurface else colors.onSurfaceVariant
+                        val fieldStyle = IosText.footnote.copy(fontFamily = FontFamily.Monospace)
+                        BasicTextField(
+                            value = values[0],
+                            onValueChange = { values = listOf(it) },
+                            modifier = Modifier.weight(1f).testTag("secret-value:${part.toolCallId}"),
+                            enabled = blocked == null && !saving,
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            textStyle = fieldStyle.copy(color = fieldColor),
+                            cursorBrush = SolidColor(fieldColor),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.None,
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Send,
+                            ),
+                            keyboardActions = KeyboardActions(onSend = { submit() }),
+                            decorationBox = { input ->
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .background(colors.surface, fieldShape)
+                                        .border(1.dp, hairline, fieldShape)
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                ) {
+                                    if (values[0].isEmpty()) {
+                                        Text(
+                                            stringResource(R.string.composer_paste_value),
+                                            style = fieldStyle,
+                                            color = colors.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    input()
+                                }
+                            },
+                        )
+                        Button(
+                            onClick = ::submit,
+                            enabled = complete && !saving && blocked == null,
+                            modifier = Modifier.widthIn(max = actionMaxWidth).heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                stringResource(if (saving) R.string.composer_saving else R.string.composer_send_securely),
+                                style = IosText.callout,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
-                // A mistyped ID number or date is costly, so a form's details can be checked before sending.
-                if (request.fields != null) {
+            } else {
+                fields.forEachIndexed { index, field ->
+                    OutlinedTextField(
+                        value = values[index],
+                        onValueChange = { new -> values = values.toMutableList().also { it[index] = new } },
+                        enabled = blocked == null && !saving,
+                        singleLine = true,
+                        label = { Text(field.label) },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Password,
+                            imeAction = if (index == count - 1) ImeAction.Send else ImeAction.Next,
+                        ),
+                        keyboardActions = KeyboardActions(onSend = { submit() }),
+                        modifier = Modifier.fillMaxWidth().testTag(
+                            "secret-value:${part.toolCallId}:${field.name}",
+                        ),
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Button(onClick = ::submit, enabled = complete && !saving && blocked == null) {
+                        Text(if (saving) stringResource(R.string.composer_saving) else stringResource(R.string.composer_send_securely))
+                    }
+                    // A mistyped ID number or date is costly, so a form's details can be checked before sending.
                     TextButton(onClick = { revealed = !revealed }, modifier = Modifier.testTag("secret-reveal:${part.toolCallId}")) {
                         Text(stringResource(if (revealed) R.string.composer_secret_hide else R.string.composer_secret_reveal))
                     }
                 }
             }
-            failure?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+            failure?.let { Text(it, style = captionStyle, color = colors.error) }
             Text(
                 blocked ?: request.site?.let { stringResource(R.string.composer_secret_fields_footer, it) }
                     ?: stringResource(R.string.composer_secret_footer),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = captionStyle, color = colors.onSurfaceVariant)
         }
     }
 }
