@@ -108,7 +108,7 @@
     <string name="chat_share_search_teammates">Search teammates</string>
     <string name="chat_share_no_teammates">No teammates to add</string>
     <string name="chat_share_computer_title">Also give use of this computer?</string>
-    <string name="chat_share_computer_body">Adding this person to the task also gives them use of this computer. Continue?</string>
+    <string name="chat_share_computer_body">Adding this person to the task also gives them use of this computer, including its files, sign-ins and desktop. Only add people you trust. Continue?</string>
     <string name="chat_continue">Continue</string>
     <string name="chat_share_update_failed">Couldn\'t update sharing</string>
     <string name="chat_scroll_to_latest">Scroll to latest</string>
