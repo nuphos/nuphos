@@ -211,10 +211,9 @@ export function channelToolModule(): PreviewToolModule {
           'including in a turn the channel woke: nothing you write in this conversation is ' +
           'posted for you, and people there do not see your own chat. Write like a person in a ' +
           'group chat: short messages, one idea each, so split a longer answer into several ' +
-          'calls rather than one wall of text. When one or two quick tool calls cannot answer a ' +
-          'person, post one short line saying what you will do before going further, then post ' +
-          'results as they come in instead of staying silent until the end. No headings or long tables; attach images as files, not inside ' +
-          'tables. Post only when it has to do with you. A choice, approval or information ' +
+          'calls rather than one wall of text, and post results as they come in instead of ' +
+          'staying silent until the end. No headings or long tables; attach images as files, ' +
+          'not inside tables. Post only when it has to do with you. A choice, approval or information ' +
           'you need from your owner (the person you work for), even a small choice or an offer ' +
           'of a next step ("Want me to also run the tests?"), goes in a request_user_decision ' +
           'card, with at most one short post pointing to it, never a post that ends on the ' +

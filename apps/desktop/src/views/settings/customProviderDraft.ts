@@ -6,13 +6,15 @@ import { t } from '../../i18n'
 import type { CustomProviderInput, CustomProviderSaved } from '../../api'
 
 /** `none`: sign in on the next step instead, offered only while an OpenCode is being added. */
-export type ProviderKind = 'none' | 'openai' | 'azure'
+export type ProviderKind = 'none' | 'openai' | 'azure' | 'google-cloud'
 
 /** The form as typed. `apiKey` null: one is saved and not shown; Replace opens an empty field. */
 export type ProviderDraft = {
   kind: ProviderKind
   baseUrl: string
   resource: string
+  project: string
+  location: string
   apiKey: string | null
   models: string
 }
@@ -53,12 +55,16 @@ export function resourceProblem(value: string): string | undefined {
 
 export function providerDraft(saved: CustomProviderSaved | undefined, kind?: ProviderKind) {
   const azure = saved?.type === 'azure'
+  const cloud = saved?.type === 'google-cloud'
 
   return {
-    kind: kind ?? (azure ? 'azure' : 'openai'),
-    baseUrl: saved && !azure ? saved.baseUrl : '',
+    kind: kind ?? saved?.type ?? 'openai',
+    baseUrl: saved && !azure && !cloud ? saved.baseUrl : '',
     resource: saved && azure ? new URL(saved.baseUrl).hostname.split('.')[0] : '',
-    apiKey: saved ? null : '',
+    project: saved?.project ?? '',
+    location: saved?.location ?? 'global',
+    // Google Cloud keeps no key, so a switch back to the Gemini API asks for one.
+    apiKey: saved && !cloud ? null : '',
     models: saved?.models.join('\n') ?? '',
   } satisfies ProviderDraft
 }
@@ -66,6 +72,15 @@ export function providerDraft(saved: CustomProviderSaved | undefined, kind?: Pro
 /** What Save and Test connection send. */
 export function draftValue(draft: ProviderDraft): CustomProviderInput {
   const azure = draft.kind === 'azure'
+
+  if (draft.kind === 'google-cloud')
+    return {
+      baseUrl: '',
+      models: [],
+      type: 'google-cloud',
+      project: draft.project.trim(),
+      location: draft.location.trim(),
+    }
 
   return {
     baseUrl: azure ? `https://${draft.resource.trim()}.openai.azure.com` : draft.baseUrl.trim(),
@@ -80,6 +95,8 @@ export function draftValue(draft: ProviderDraft): CustomProviderInput {
 
 /** Nothing to send yet: the address is empty or breaks the rule shown under it. */
 export const draftIncomplete = (draft: ProviderDraft) =>
-  draft.kind === 'azure'
-    ? !draft.resource.trim() || resourceProblem(draft.resource) !== undefined
-    : !draft.baseUrl.trim() || urlProblem(draft.baseUrl) !== undefined
+  draft.kind === 'google-cloud'
+    ? !draft.project.trim()
+    : draft.kind === 'azure'
+      ? !draft.resource.trim() || resourceProblem(draft.resource) !== undefined
+      : !draft.baseUrl.trim() || urlProblem(draft.baseUrl) !== undefined

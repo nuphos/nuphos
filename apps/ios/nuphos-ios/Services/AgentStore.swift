@@ -166,6 +166,7 @@ final class AgentStore {
             // The list row's icon shows at once; the chat's own load keeps it current.
             let row = channels.first { $0.sessionId == sessionId }
             fresh.faces = row?.faces ?? []
+            fresh.groupPhoto = row?.groupPhoto
             fresh.botId = row?.botId
             return fresh
         }()
@@ -231,7 +232,7 @@ final class AgentStore {
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
-                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) },
                 state: pinState(row))
         }
     }

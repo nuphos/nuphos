@@ -1,7 +1,8 @@
 # Android runtime executables
 
-The programs the phone runtime runs (Codex, Node.js, git, curl, BusyBox, ripgrep, openab), packaged
-into the APK's native library directory when the app is built with `-PnuphosRuntimeExecutables=true`.
+The programs the phone runtime runs (Codex, Node.js, npm, git, curl, BusyBox, ripgrep, jq,
+openab), packaged into the APK's native library directory when the app is built with
+`-PnuphosRuntimeExecutables=true`.
 The flag is off by default and works only for debug builds: it also turns the phone runtime on in
 that build, and a release build with it fails. Release builds never run the phone runtime. No binary is
 committed here.
@@ -20,7 +21,7 @@ committed here.
 Needs Docker able to run `linux/arm64` and `linux/amd64` containers, `curl` and `python3`.
 
 ```sh
-bash scripts/build-all.sh            # or a subset: busybox ripgrep ndk node
+bash scripts/build-all.sh            # or a subset: busybox ripgrep jq npm ndk node
 NUPHOS_RUNTIME_LOCAL_DIR=$PWD/.build/out/arm64-v8a ../gradlew -p .. :app:assembleDebug -PnuphosRuntimeExecutables=true
 ```
 
@@ -41,6 +42,19 @@ cache and a 7-day artifact.
 releases), the Rust version of the container images and openab's toolchain. Container digests are
 refreshed by hand: change the tag and digest together.
 
+## Git and TLS
+
+Git is GPL-2.0-only, so git and git-remote-http do not link OpenSSL. `scripts/container/ndk.sh`
+builds Git with `NO_OPENSSL`, and builds a second static libcurl for git-remote-http whose TLS
+backend is Mbed TLS (Apache-2.0 OR GPL-2.0-or-later), without libssh2. The `curl` executable keeps
+its own libcurl with OpenSSL. Before stripping, `scripts/check_no_openssl.sh` reads the symbol
+tables of git and git-remote-http and fails the build if they contain OpenSSL symbols or Mbed TLS's
+Apache-2.0-only `drivers/everest` code, or if git-remote-http lacks Mbed TLS. It is also run on the
+OpenSSL `curl`, where it must fail, so the check is known to detect OpenSSL.
+
+Mbed TLS reads no default CA location. The runtime sets `GIT_SSL_CAINFO` to the Android system CA
+bundle (`phone/phone-lib.ts`); without it, git's certificate verification fails.
+
 ## Node.js
 
 `scripts/container/node.sh` builds Node.js from the official source tarball with the NDK, using the
@@ -57,14 +71,9 @@ OpenSSL and Node pins), so changing another component does not rebuild it.
 
 ## Before the flag is turned on for a distributed build
 
-Two things are open and must be settled before an APK built with `-PnuphosRuntimeExecutables=true`
+One thing is open and must be settled before an APK built with `-PnuphosRuntimeExecutables=true`
 is distributed:
 
-- **Licence of `libgitremotehttp.so`.** Git's `git-remote-http` is GPL-2.0-only and links the static
-  libcurl, which is built with OpenSSL 3 (Apache-2.0). Apache-2.0 is generally considered
-  incompatible with GPL-2.0-only, Git carries no OpenSSL exception, and the system-library exception
-  does not cover a statically bundled copy. Either build git's libcurl against a GPL-2.0-compatible
-  TLS backend or get this cleared.
 - **Licence texts in the APK.** `build-all.sh` collects each component's licence under `licenses/`,
   but the app build packages only the `.so` files, so the APK carries none of the notices or the
   source offer the licences require. They need to be packaged, or shown in the app, first.

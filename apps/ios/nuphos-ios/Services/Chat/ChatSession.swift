@@ -812,9 +812,23 @@ final class ChatSession {
         try await AgentChatAPI.access(method, path, body: body, token: token, teamId: teamId, sessionId: sessionId)
     }
 
-    /// Asks whoever can sign this conversation's agent in; answers with whom it asked.
-    func askSignIn(runtimeId: String) async throws -> String {
-        try await AgentChatAPI.runtimeSignInAsk(token: token, teamId: teamId, runtimeId: runtimeId, sessionId: sessionId)
+    /// The answer to the last sign-in ask, shown under the line that offered it.
+    struct SignInAsk: Equatable {
+        let runtimeId: String
+        let status: String
+        let asked: Bool
+    }
+
+    private(set) var signInAsk: SignInAsk?
+
+    /// Asks whoever can sign this conversation's agent in, and says whom it asked.
+    func askSignIn(runtimeId: String) async {
+        do {
+            let name = try await AgentChatAPI.runtimeSignInAsk(token: token, teamId: teamId, runtimeId: runtimeId, sessionId: sessionId)
+            signInAsk = SignInAsk(runtimeId: runtimeId, status: String(localized: "Asked \(name). You can send once they sign it in."), asked: true)
+        } catch {
+            signInAsk = SignInAsk(runtimeId: runtimeId, status: error.localizedDescription, asked: false)
+        }
     }
 
     func teamMembers() async throws -> [TeamMember] {

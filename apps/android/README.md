@@ -502,7 +502,29 @@ field implementation. Never install the fixture over the Play package.
 
 ### Image sharing and saving
 
-The full-screen message image pager offers Share image and Save image. Both use
+The full-screen message image pager grows out of the tapped thumbnail over a
+4dp blur of the conversation and a black scrim (32% dark, 12% light), and
+shrinks back into it on close when the image is not zoomed and the thumbnail is
+still on screen; otherwise it fades. Channel files have no thumbnail to grow
+from and fade. Every control sits in one dark bar, at most 600dp wide, under the
+image, which it never covers at fit: previous and next (greyed with one image),
+the file name and place in the set (its menu has Share image, Save image and
+Copy file name), − and + with the zoom level and its menu, Save image, and
+Close. The bar is hidden and takes no touches while the image grows or shrinks.
+The zoom level at fit reads the fit's own percentage. A bar narrower than 560dp
+moves − and + into the zoom level's menu and Share image into the file menu, and
+closes up its groups so the name has the room; below 440dp the place in the set
+moves under the name in the file menu, and a long name loses its middle, keeping
+its start and extension; below 300dp previous, next and the zoom leave the bar,
+and swipes and pinches still do both.
+
+The zoom reads as a percentage of the image's own pixels. Fit shows the whole
+image, never above 100%; − and + step by half again, up to 800%; a tap on the
+image toggles between fit and its own pixels (at least twice fit), a tap beside
+it closes the pager, and pinch or Ctrl + wheel zooms around the fingers or the
+pointer. With a keyboard, Ctrl + = and Ctrl + − step the zoom, Ctrl + 0 fits,
+arrows pan a zoomed image or else go to the previous or next image, and Enter or
+Space toggle the zoom. Back and Esc close the pager. Share and save use
 original bytes, never the sampled display bitmap. Inline data images are decoded
 locally; transfer images refresh their scoped group and use the existing
 credential-free storage downloader. Unsupported remote inline URLs remain
@@ -658,3 +680,68 @@ change Android's link defaults. The website must separately trust the installed
 Play signing certificate (including the applicable signing lineage/platform), and
 Chrome may require an explicit user tap. An installed development APK's verified
 state does not establish Play verification. No link sends a message.
+
+## Performance benchmarks
+
+Two modules measure the app on a real device and never ship: `:benchmark` holds the
+Jetpack Macrobenchmarks, `:baselineprofile` records Baseline and Startup Profiles.
+Both run against the `benchmarkRelease` build of `:app`, the release build (R8,
+resource shrinking, not debuggable) signed with the debug key, installed beside a
+store build as `ai.nuphos.android.benchmark`; the test APKs install as
+`ai.nuphos.android.benchmark.test` and `ai.nuphos.android.baselineprofile`.
+Macrobenchmark needs a physical device with USB debugging; it refuses emulators
+for timing.
+
+```sh
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest
+```
+
+- `StartupBenchmark`: cold start of the launcher activity, signed out. Time to
+  initial display is the first frame; time to full display is reported by
+  `MainActivity` once the session has been restored. One run with nothing
+  compiled, one fully compiled.
+- `ChatScrollBenchmark`: frame times and peak memory while flinging through 160
+  messages on the real conversation screen.
+- `StreamingBenchmark`: frame times and peak memory while a 2,000-character
+  Markdown reply streams in over about twelve seconds. The measured block sends
+  the prompt itself and ends when the session stops streaming, so it covers the
+  request and the whole reply. The fixture announces the end with a broadcast, so
+  the block never queries the screen while it streams. The first reply after
+  install is streamed once in the setup block and not measured, because it is
+  slower than the rest and Macrobenchmark pools all iterations into one P99.
+
+Results are under `benchmark/build/outputs/connected_android_test_additional_output`
+as JSON, one object per metric with min, median and max; Android Studio shows the
+same numbers in the run window.
+
+The conversation benchmarks launch `BenchmarkFixtureActivity`, a benchmark-only
+screen (`app/src/benchmarkFixture`) that renders `ConversationScreen` over an
+in-process OkHttp interceptor. The interceptor answers the conversation detail with
+a deterministic transcript and the chat request with paced `text-delta` events,
+so no account exists and nothing reaches a backend. A two-pixel marker reports the
+fixture's phase as a content description (`benchmark:loading`, `benchmark:streaming`,
+`benchmark:ready`), which the benchmarks wait for with UiAutomator. The streamed
+reply starts only when a benchmark sends the `ai.nuphos.android.benchmark.SEND`
+broadcast to the fixture activity. The action names live in
+`benchmark-shared/`, which `:app` (benchmark builds), `:benchmark` and
+`:baselineprofile` each compile.
+
+To record profiles, connect a rooted device or an AOSP emulator image and run
+
+```sh
+./gradlew :app:generateBaselineProfile
+```
+
+which drives `BaselineProfileGenerator` (cold start, then the scroll and streaming
+journeys) on the `nonMinifiedRelease` build and writes
+`app/src/release/generated/baselineProfiles/`. `StartupProfileBenchmark` in the
+same module compares a cold start with and without that profile.
+
+Release builds keep `SourceFile` and `LineNumberTable`, so traces and crash stacks
+point at source lines; the mapping file under `app/build/outputs/mapping/` resolves
+names. Debug builds install StrictMode (main-thread disk and network work, leaked
+closeables, logged under the `StrictMode` tag) and LeakCanary, which reports leaked
+activities and view models as a notification. Both are compiled out of release and
+benchmark builds. `-PnuphosComposeMetrics=true` writes the Compose compiler's
+stability and skippability reports under `app/build/compose-metrics` and
+`app/build/compose-reports`.

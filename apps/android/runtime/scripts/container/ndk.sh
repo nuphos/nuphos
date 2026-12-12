@@ -2,18 +2,21 @@
 # In $NDK_IMAGE (linux/amd64): curl, git, git-remote-http and openab for aarch64 Android, linked against
 # bionic (libc, libm, libdl) only, so DNS goes through Android's resolver; every other dependency is
 # static. 16 KB ELF alignment. Writes /work/out/arm64-v8a/lib*.so and /work/out/licenses/.
-# Steps (default: all): ndk zlib openssl nghttp2 libssh2 curl expat git openab
+# Steps (default: all): ndk zlib openssl nghttp2 libssh2 curl mbedtls gitcurl expat git openab
+# Git is GPL-2.0-only, so it links its own libcurl, built with Mbed TLS instead of OpenSSL and
+# installed into a separate prefix (G); the curl executable keeps OpenSSL.
 # The NDK, the build trees and the static prefix stay inside the container: the NDK has headers whose
 # names differ only in case, and /work may be a case-insensitive host directory (macOS).
 set -eu
 . /runtime/upstream.env
 
 apt-get update -qq >/dev/null
-apt-get install -y -qq --no-install-recommends cmake make perl pkg-config unzip xz-utils >/dev/null
+apt-get install -y -qq --no-install-recommends bzip2 cmake make perl pkg-config unzip xz-utils >/dev/null
 
 NDK=/opt/android-ndk-r30
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 P=/build/prefix
+G=/build/prefix-git
 B=/build
 J=/work/out/arm64-v8a
 L=/work/out/licenses
@@ -82,8 +85,44 @@ step_curl() {
     --disable-ldap --disable-ldaps --disable-docs --disable-manual \
     --without-ca-bundle --without-ca-path --with-ca-fallback >/dev/null
   make -j"$JOBS" >/dev/null && make install >/dev/null
+  # The OpenSSL curl must fail the check that git passes, so the check is known to work.
+  if sh /runtime/scripts/check_no_openssl.sh "$NM" "$P/bin/curl" >/dev/null 2>&1; then
+    echo "check_no_openssl.sh does not detect OpenSSL in curl" >&2; exit 1
+  fi
   "$STRIP" --strip-unneeded -o "$J/libcurlcli.so" "$P/bin/curl"
   license curl COPYING
+}
+
+step_mbedtls() {
+  rm -rf "$G"; mkdir -p "$G"
+  unpack "mbedtls-$MBEDTLS_VERSION.tar.bz2" "mbedtls-$MBEDTLS_VERSION"
+  # The default configuration (TLS 1.2 and 1.3); the release tarball carries the generated sources.
+  cmake -S . -B out -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="android-$ANDROID_API" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$G" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF \
+    -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF -DMBEDTLS_FATAL_WARNINGS=OFF >/dev/null
+  cmake --build out -j"$JOBS" >/dev/null && cmake --install out >/dev/null
+  license mbedtls LICENSE
+}
+
+step_gitcurl() {
+  # The same curl source as step_curl, for git only: Mbed TLS, no OpenSSL and no libssh2 (git's
+  # HTTP transport does not use SSH). No compiled-in CA path: git passes GIT_SSL_CAINFO (the
+  # runtime points it at the Android system roots) as CURLOPT_CAINFO, and without it verification
+  # fails. Mbed TLS has no default verify paths, so there is no --with-ca-fallback.
+  unpack "curl-$CURL_VERSION.tar.xz" "curl-$CURL_VERSION"
+  CPPFLAGS="-I$G/include -I$P/include" LDFLAGS="-L$G/lib -L$P/lib -Wl,-z,max-page-size=16384" \
+  LIBS="-lnghttp2 -lz" \
+  ./configure --host=$HOST --prefix="$G" --disable-shared --enable-static \
+    --with-mbedtls="$G" --without-openssl --without-libssh2 --with-nghttp2="$P" --with-zlib="$P" \
+    --without-libpsl --without-brotli --without-zstd --without-libidn2 --without-librtmp \
+    --disable-ldap --disable-ldaps --disable-docs --disable-manual \
+    --without-ca-bundle --without-ca-path >/dev/null
+  if ! grep -q '^#define USE_MBEDTLS 1' lib/curl_config.h || grep -q '^#define USE_OPENSSL 1' lib/curl_config.h; then
+    echo "git's libcurl is not configured with Mbed TLS only" >&2; exit 1
+  fi
+  make -j"$JOBS" -C lib >/dev/null && make -C lib install >/dev/null && make -C include install >/dev/null
 }
 
 step_expat() {
@@ -108,9 +147,13 @@ step_git() {
     prefix=/nonexistent/nuphos-git SHELL_PATH=/bin/sh \
     NO_GETTEXT=1 NO_PERL=1 NO_PYTHON=1 NO_TCLTK=1 NO_RUST=1 PTHREAD_LIBS= NO_GECOS_IN_PWENT=YesPlease \
     NO_INSTALL_HARDLINKS=1 NO_REGEX=NeedsStartEnd \
-    CURLDIR="$P" CURL_LDFLAGS="-lcurl -lssh2 -lnghttp2 -lssl -lcrypto -lz" CURL_CONFIG=/bin/false \
-    OPENSSLDIR="$P" EXPATDIR="$P" ZLIB_PATH="$P" CFLAGS="$CFLAGS $CPPFLAGS" LDFLAGS="$LDFLAGS" \
+    NO_OPENSSL=1 CURLDIR="$G" CURL_LDFLAGS="-lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lnghttp2 -lz" \
+    CURL_CONFIG=/bin/false EXPATDIR="$P" ZLIB_PATH="$P" \
+    CFLAGS="$CFLAGS -I$G/include $CPPFLAGS" LDFLAGS="-L$G/lib $LDFLAGS" \
     git git-remote-http >/dev/null
+  # Symbol-level check on the unstripped programs: no OpenSSL, and Mbed TLS in git-remote-http.
+  sh /runtime/scripts/check_no_openssl.sh "$NM" git
+  sh /runtime/scripts/check_no_openssl.sh "$NM" git-remote-http mbedtls
   "$STRIP" --strip-unneeded -o "$J/libgit.so" git
   "$STRIP" --strip-unneeded -o "$J/libgitremotehttp.so" git-remote-http
   license git COPYING LGPL-2.1
@@ -135,7 +178,7 @@ step_openab() {
   license openab LICENSE
 }
 
-[ $# -gt 0 ] || set -- ndk zlib openssl nghttp2 libssh2 curl expat git openab
+[ $# -gt 0 ] || set -- ndk zlib openssl nghttp2 libssh2 curl mbedtls gitcurl expat git openab
 for s in "$@"; do
   echo "== $s $(date +%T)"
   ( "step_$s" )

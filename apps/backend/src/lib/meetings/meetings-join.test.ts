@@ -47,6 +47,8 @@ beforeEach(() => {
       teamId: from.teamId,
       title,
       parentSessionId: from.sessionId,
+      createdAt: new Date(),
+      lastActiveAt: new Date(),
     })
 
     return Promise.resolve({
@@ -96,6 +98,15 @@ test('a meeting is a Task under the Bot, which is in the call under the Bot’s 
   })
   // No chat is opened for the call, so the Bots list gains no row.
   expect(await agentConversations().find({ kind: 'channel' }).toArray()).toEqual([])
+})
+
+test('a second bot for a call the team is already in is refused before Recall is asked', async () => {
+  await joinMeeting(actor('bot'), 'https://meet.example.com/abc')
+
+  await expect(joinMeeting(actor('task'), 'https://meet.example.com/abc?pli=1')).rejects.toThrow(
+    'Ada from this team is already in that call.',
+  )
+  expect(created).toHaveBeenCalledTimes(1)
 })
 
 test('a Task with no Bot above it is refused before any call bot or Task is made', async () => {

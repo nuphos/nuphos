@@ -10,6 +10,7 @@ import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
 import type { PushDevice, PushDeviceStore } from './devices'
 import type { FcmRequest } from './fcm'
 import type { NotifiableRun, TurnNotifierDeps } from './notify'
+import type { PushConversation } from './notification-identity'
 
 const credentials: ApnsCredentials = {
   keyId: 'K',
@@ -121,6 +122,37 @@ afterEach(() => {
 })
 
 describe('turn notifier', () => {
+  test("a Bot's push opens the Bot chat; its Tasks do too, other Tasks open themselves", async () => {
+    const bot = {
+      userId: 'owner-1',
+      title: 'Bot',
+      teamId: 'team-1',
+      watcherIds: ['user-1'],
+      avatar: '07-ada',
+    }
+    const task = { userId: 'owner-1', title: 'Task', teamId: 'team-1', watcherIds: ['user-1'] }
+    const docs: Record<string, PushConversation> = {
+      'bot-1': bot,
+      'task-1': { ...task, parentSessionId: 'bot-1' },
+      'task-2': { ...task, parentSessionId: 'task-1' },
+      'task-3': task,
+      'chat-1': { ...task, kind: 'channel', parentSessionId: 'bot-1' },
+    }
+    const lookup = async (id: string) => docs[id] ?? null
+    const ended = async (id: string) => {
+      sent = []
+      await notifier({ conversation: lookup }).runEnded({ ...run(), sessionId: id })
+
+      return sent[0]?.payload
+    }
+
+    expect(await ended('bot-1')).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
+    expect(await ended('task-1')).toMatchObject({ sessionId: 'task-1', botId: 'bot-1' })
+    expect(await ended('task-2')).toMatchObject({ sessionId: 'task-2', botId: 'bot-1' })
+    expect(await ended('task-3')).not.toHaveProperty('botId')
+    expect(await ended('chat-1')).not.toHaveProperty('botId')
+  })
+
   test('APNs receives the original Bot face/runtime, while Tasks and denied nudges do not', async () => {
     const conversation = {
       userId: 'owner-1',

@@ -3,13 +3,17 @@
 Figma connections use Composio-managed OAuth2, like Trello. Nuphos stores the
 connected-account identifier, the Figma user id and handle, and the authorizing
 member. It never stores or hands out a Figma token, and the Composio API key
-stays on the backend. The connection is read-only: agents read file structure,
-nodes, rendered images and comments.
+stays on the backend. Agents read file structure, nodes, rendered images and
+comments, and can write in a file's comment thread. They cannot change a design:
+Figma's REST API has no endpoint that edits canvas content, so no allow-list
+here could reach a frame or a text layer.
 
 ## Why not Figma's MCP servers
 
 - Figma's remote MCP server only accepts clients on Figma's allowlist, so a
-  self-hosted Nuphos backend cannot register as one.
+  self-hosted Nuphos backend cannot register as one. It is also the only way to
+  edit a design through an API, and it authorizes interactively per client, which
+  the backend's static-header MCP proxy cannot carry.
 - The Dev Mode MCP server runs inside the Figma desktop app on `localhost`. A
   sandboxed or remote agent runtime cannot reach it, and it needs the desktop
   app open with a Dev or Full seat.
@@ -72,11 +76,29 @@ Only these tools are forwarded, with strict argument schemas:
 | `FIGMA_GET_FILE_NODES`              | Specific nodes by id                   |
 | `FIGMA_RENDER_IMAGES_OF_FILE_NODES` | Temporary PNG/JPG/SVG/PDF render links |
 | `FIGMA_GET_COMMENTS_IN_A_FILE`      | File comments                          |
+| `FIGMA_ADD_A_COMMENT_TO_A_FILE`     | Post a comment or reply, pinned or not |
+| `FIGMA_DELETE_A_COMMENT`            | Delete a comment this account wrote    |
+| `FIGMA_ADD_A_REACTION_TO_A_COMMENT` | React to a comment                     |
+| `FIGMA_DELETE_A_REACTION`           | Remove one of its own reactions        |
 
-Every other Figma tool is refused with `figma_tool_not_allowed`, including
-comments, reactions, webhooks, dev resources, variables and the image download
-tool. File keys must be bare keys, not URLs; unknown arguments are rejected with
-`figma_arguments_not_allowed`.
+Every other Figma tool is refused with `figma_tool_not_allowed`: webhooks (the
+endpoint URL would be the agent's to choose, which makes it an exfiltration
+channel), variables (Enterprise-only, and one call can drop a whole collection),
+dev resources and the image download tool. File keys must be bare keys, not
+URLs; unknown arguments are rejected with `figma_arguments_not_allowed`. A
+comment is bounded to 10,000 characters, and only point pins are forwarded, not
+region pins.
+
+Comments are written as the authorizing member, and the same gate applies as to
+a read: access list, session selection, then the saved connected account. Adding
+a member to the access list therefore lets their agents post and delete comments
+under the authorizing member's name, so widen it the way a shared Trello board
+is widened.
+Composio's Figma app is Composio-managed, so Nuphos does not choose its OAuth
+scopes. That app asks for `file_comments:write` alongside the read scopes, so a
+connection made under the earlier read-only release already carries it and needs
+no reconnect. If Composio ever drops the scope, Figma refuses the write and the
+call fails with `502 figma_tool_failed` like any other refusal.
 
 ## Disconnect and failures
 
@@ -86,8 +108,10 @@ app in Figma's account settings; revoke it there if that is also required.
 
 Missing configuration, declined or expired authorization, inactive accounts,
 access-list denial and missing session selection fail closed. When Composio
-reports an unsuccessful tool result, Nuphos returns `503 figma_tool_failed`
-with a generic message and the Composio log id when available. An expired or
+reports an unsuccessful tool result, Nuphos returns `502 figma_tool_failed`
+with a generic message and the Composio log id when available. For a write the
+message also says not to retry automatically, since a failed comment or reaction
+may still have landed in the file. An expired or
 revoked Figma token instead returns `403 figma_reconnect_required`. Some
 Composio HTTP 4xx responses can include Composio's error message.
 Figma and Composio both rate-limit requests;

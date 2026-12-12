@@ -237,3 +237,41 @@ test('a poll of listings that fit on one page drops every row they no longer lis
     ['1'],
   )
 })
+
+test('a poll lists the Tasks above a row even when they sit on a page it does not read', async () => {
+  const page1 = Array.from({ length: 100 }, (_, i) => dated(i, '2026-11-22T10:00:00Z'))
+  // Restored with their thread, they keep their old activity: a later page the poll skips.
+  const root = dated(700, '2026-11-01T00:00:00Z')
+  const child = { ...dated(701, '2026-11-01T00:00:00Z'), parentSessionId: '700' }
+  const grandchild = { ...dated(702, '2026-11-22T11:00:00Z'), parentSessionId: '701' }
+  const polled = await loadSidebarChats(
+    async (options) =>
+      options.kind || options.scope === 'shared'
+        ? { conversations: [], nextCursor: null, hasMore: false }
+        : {
+            conversations: [grandchild, ...page1],
+            parents: [child, root],
+            nextCursor: 'next',
+            hasMore: true,
+          },
+    () => true,
+    page1,
+  )
+  const nested = nestItems(
+    (polled ?? []).map((row) => ({
+      key: row.sessionId,
+      ...(row.parentSessionId ? { parentKey: row.parentSessionId } : {}),
+    })),
+  )
+
+  assert.deepEqual(
+    nested
+      .filter(({ item }) => Number(item.key) >= 700)
+      .map(({ item, depth }) => [item.key, depth]),
+    [
+      ['700', 0],
+      ['701', 1],
+      ['702', 2],
+    ],
+  )
+})

@@ -6,6 +6,7 @@ import { t } from '../../../i18n'
 import { MessageResponse } from '../MessageResponse'
 
 import { computerOutcome, parseComputerRequest } from './computerCardModel'
+import { CardConversationContext } from './connectCardContext'
 import { parseChoiceRequest } from './connectCardModel'
 import { AskedCardsContext, WaitingAnswersContext } from './decisionAnswers'
 import { ownBody } from './decisionFormModel'
@@ -84,6 +85,8 @@ function AnsweredLine({
 }) {
   const [open, setOpen] = useState(false)
   const cardId = useId()
+  // A file the body cites is read with the team's access, as in a reply.
+  const teamId = useContext(CardConversationContext)?.teamId
   const picked = pickedOptions(options, answer)
   const Chevron = open ? ChevronUp : ChevronDown
 
@@ -113,7 +116,7 @@ function AnsweredLine({
             {question}
           </div>
           {body && (
-            <MessageResponse className="selectable text-[13.5px] text-secondary">
+            <MessageResponse className="selectable text-[13.5px] text-secondary" teamId={teamId}>
               {body}
             </MessageResponse>
           )}

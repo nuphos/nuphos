@@ -63,7 +63,7 @@ test('an agent in a channel is told to post what its people should know there', 
   expect(text).toContain('group chat')
   // #6535: the rule against acknowledging other Bots never keeps a person waiting in silence.
   const noBotAck = text.indexOf('sign off to another Bot')
-  const personAck = text.indexOf('post one short line saying what you will do before going further')
+  const personAck = text.indexOf('your first tool call is one short post saying what you will do')
 
   expect(noBotAck).toBeGreaterThan(-1)
   expect(personAck).toBeGreaterThan(noBotAck)
@@ -135,4 +135,21 @@ test('every turn in a channel restates where a question for the owner goes', asy
 
   expect(await lead('bot')).toContain(OWNER_QUESTION_LINE)
   expect(OWNER_QUESTION_LINE.length).toBeLessThan(120)
+})
+
+// #6725: the turn lead also starts the owner's own chat and Trigger fires, where an ack
+// in a channel reaches no one waiting, so the first-post rule rides on the channel wake only.
+test('the turn lead never asks for a channel post first', async () => {
+  memory.rows('agent_conversations').push(
+    { sessionId: 'bot', userId: 'owner', teamId: TEAM },
+    {
+      sessionId: 'room',
+      userId: 'owner',
+      teamId: TEAM,
+      kind: 'channel',
+      agentSessionIds: ['bot'],
+    },
+  )
+
+  expect(await lead('bot')).not.toContain('first tool call')
 })
