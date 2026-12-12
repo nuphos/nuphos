@@ -19,6 +19,7 @@ import { proxyScenarios } from '../proxy-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
 import { runtimeScenarios } from '../runtime-scenarios.ts'
 import { runtimeSettingsScenarios } from '../runtime-settings-scenarios.ts'
+import { sidebarPeekScenarios } from '../sidebar-peek-scenarios.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 import { slowPsScenarios } from '../slow-ps-scenarios.ts'
 import { splitPaneScenarios } from '../split-pane-scenarios.ts'
@@ -63,6 +64,7 @@ chain('1b', [
   // Right after the one above, back on a Task that 404s: its new Task leaves it.
   // It needs the Bot the access scenarios create. It leaves the window split, then closes a pane.
   ...splitPaneScenarios,
+  ...sidebarPeekScenarios,
   // Makes its own Task and Bot, so it can sit here while the main window is still in use.
   ...triggerLinkScenarios,
   // After every turn of this shard: it reads what the backend logged for them.
