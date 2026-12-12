@@ -766,7 +766,11 @@ Credentials, such as GKE Workload Identity. `GOOGLE_CLOUD_QUOTA_PROJECT` is
 optional. The baked config inherits exactly these variables, so a replacement
 `config.toml` needs the same `inherit_env`. No sign-in is needed then.
 
-To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` / `GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once in the runtime's own home directory with file-backed token storage enabled (`agy acp --login` and `agy login --no-browser` only support personal Google sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).
+To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` /
+`GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
+in the runtime's own home directory with file-backed token storage enabled (`agy
+acp --login` and `agy login --no-browser` only support personal Google sign-in,
+and current `agy` releases no longer advertise ACP `oauth-business`).
 
 - **Self-hosted container** (`USER node`, `HOME=/home/node`):
   `docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
@@ -774,7 +778,10 @@ To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` / `GCP_GE_PL
 - **Desktop host** (that runtime's `antigravity-home`):
   `HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
 
-Select **Use a Google Cloud project**, then **Continue with Google Cloud** (or **Use advanced SSO config**), finish Google sign-in and project/license selection, and exit `agy`. Nuphos's `agy models` probe and `agy acp` reuse the saved credentials. On containers, persist `/home/node/.gemini` across restarts.
+Select **Use a Google Cloud project**, then **Continue with Google Cloud** (or
+**Use advanced SSO config**), finish Google sign-in and project/license
+selection, and exit `agy`. Nuphos's `agy models` probe and `agy acp` reuse the
+saved credentials. On containers, persist `/home/node/.gemini` across restarts.
 
 `agy models` probes sign-in without starting a conversation or inference.
 `OPENAB_RUNTIME_AUTH_COMMAND` runs the status helper and accepts only a JSON
