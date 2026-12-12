@@ -1,21 +1,23 @@
 package ai.nuphos.android.ui.chats
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Circle
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,12 +29,20 @@ import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.launch
+
+/** NewGroupChatSheet.swift's rows: a Bot's face to its name, and a person's face to their name and email. */
+private val PickGap = 12.dp
 
 /**
  * "+" → New Group Chat (#5825), as on iOS and Desktop: a name and who is in it, and nothing exists
  * until Create. Picking nobody is fine; people and Bots join later from Members. It stays open,
  * with the name and picks, when the chat could not be made.
+ *
+ * Laid out as iOS's NewGroupChatSheet.swift: glass Cancel and Create in the bar, the search pinned
+ * under it, and an inset-grouped List of the name, your Bots and the team.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,49 +63,53 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     // Gone mid-create, the chat it makes would open after some later sheet instead.
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true,
         confirmValueChange = { it != SheetValue.Hidden || !state.creating })
-    ModalBottomSheet(onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().imePadding().testTag("new-group-sheet")) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismiss, enabled = !state.creating, modifier = Modifier.testTag("new-group-cancel")) {
-                    Text(stringResource(R.string.cancel))
-                }
-                Text(stringResource(R.string.chats_new_group_chat), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center, maxLines = 1)
-                Box(Modifier.widthIn(min = 72.dp), contentAlignment = Alignment.Center) {
-                    if (state.creating) CircularProgressIndicator(Modifier.size(24.dp).testTag("new-group-creating"))
-                    else TextButton(onClick = { scope.launch { state.create()?.let(onCreated) } }, modifier = Modifier.testTag("new-group-create")) {
-                        Text(stringResource(R.string.chats_new_bot_create))
+    // A grouped List: the cards on the canvas, as the Share sheet.
+    val colors = GroupedColors(sheet = MaterialTheme.colorScheme.background, card = MaterialTheme.colorScheme.surface)
+    CompositionLocalProvider(LocalGroupedColors provides colors) {
+        ModalBottomSheet(onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet, containerColor = colors.sheet) {
+            Column(Modifier.fillMaxWidth().imePadding().testTag("new-group-sheet")) {
+                Bar(state.creating, onCancel = onDismiss) { scope.launch { state.create()?.let(onCreated) } }
+                SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
+                    enabled = !state.creating) { search = it }
+                LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+                    item(key = "name") {
+                        Group(null, footer = stringResource(R.string.chats_new_group_name_note), top = Grouped.firstGap) {
+                            NameField(state.name, enabled = !state.creating, onChange = state::rename)
+                        }
                     }
-                }
-            }
-            LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item(key = "name") {
-                    OutlinedTextField(state.name, state::rename, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("new-group-name"),
-                        enabled = !state.creating, singleLine = true, label = { Text(stringResource(R.string.chats_new_group_name)) },
-                        supportingText = { Text(stringResource(R.string.chats_new_group_name_note)) })
-                }
-                item(key = "search") {
-                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("new-group-search"),
-                        enabled = !state.creating, singleLine = true, placeholder = { Text(stringResource(R.string.chats_new_group_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, null) })
-                }
-                if (state.alone) item(key = "alone") { Alone(team.name) }
-                else {
-                    val bots = state.bots(search)
-                    if (bots.isNotEmpty()) {
-                        item(key = "bots") { SectionLabel(stringResource(R.string.chats_members_your_bots), Modifier.padding(top = 8.dp)) }
-                        items(bots, key = { "bot:${it.sessionId}" }) { bot ->
-                            Picked(bot.sessionId, state) {
-                                MemberRow({ AgentAvatar(bot.sessionId, bot.agentRuntime, 32.dp) }, bot.displayTitle, Modifier.testTag("new-group-bot")) {
-                                    PickMark(bot.sessionId in state.picked)
+                    if (state.alone) item(key = "alone") { Alone(team.name) }
+                    else {
+                        val bots = state.bots(search)
+                        if (bots.isNotEmpty()) item(key = "bots") {
+                            Group(stringResource(R.string.chats_members_your_bots), footer = stringResource(R.string.chats_members_add_bot_note)) {
+                                bots.forEachIndexed { i, bot ->
+                                    key(bot.sessionId) {
+                                        if (i > 0) RowDivider(Grouped.avatar + PickGap)
+                                        Line(Modifier.picks(bot.sessionId, state).testTag("new-group-bot"), gap = PickGap) {
+                                            AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
+                                            Text(bot.displayTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                                style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+                                            PickMark(bot.sessionId in state.picked)
+                                        }
+                                    }
                                 }
                             }
                         }
-                        item(key = "bots-note") { Note(stringResource(R.string.chats_members_add_bot_note)) }
+                        item(key = "team") {
+                            val people = state.people(search)
+                            Group(team.name, card = state.members == null || people.isNotEmpty()) {
+                                if (state.members == null) Line { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() } }
+                                else people.forEachIndexed { i, member ->
+                                    key(member.id) {
+                                        // The invite list's separators run from the face, as iOS draws them there.
+                                        if (i > 0) RowDivider(0.dp)
+                                        Person(member, state)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    item(key = "team") { SectionLabel(team.name, Modifier.padding(top = 8.dp)) }
-                    if (state.members == null) item(key = "loading") { CircularProgressIndicator(Modifier.padding(20.dp).size(24.dp)) }
-                    items(state.people(search), key = { "person:${it.id}" }) { member -> Person(member, state) }
                 }
             }
         }
@@ -107,33 +121,77 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
+/** The navigation bar: Cancel and Create as glass capsules, the title inline between them, a spinner while it creates. */
 @Composable
-private fun Person(member: TeamMember, state: NewGroupChat) = Picked(member.id, state) {
-    MemberRow({ NuphosAvatar(member.asUser(), 32.dp) }, member.displayName, Modifier.testTag("new-group-person"), member.email) {
+private fun Bar(creating: Boolean, onCancel: () -> Unit, onCreate: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
+        GlassButton(Modifier.align(Alignment.CenterStart).height(Grouped.control).testTag("new-group-cancel"), CircleShape, onCancel, enabled = !creating) {
+            Text(stringResource(R.string.cancel), Modifier.padding(horizontal = 16.dp), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+        }
+        Text(stringResource(R.string.chats_new_group_chat), Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
+        Box(Modifier.align(Alignment.CenterEnd).height(Grouped.control), contentAlignment = Alignment.Center) {
+            if (creating) Box(Modifier.padding(horizontal = 16.dp).testTag("new-group-creating")) { Spinner() }
+            else GlassButton(Modifier.height(Grouped.control).testTag("new-group-create"), CircleShape, onCreate) {
+                Text(stringResource(R.string.chats_new_bot_create), Modifier.padding(horizontal = 16.dp), style = IosText.headline,
+                    color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+/** The name's row: a plain field with its placeholder, as a TextField in a List. */
+@Composable
+private fun NameField(value: String, enabled: Boolean, onChange: (String) -> Unit) {
+    Line {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            val label = stringResource(R.string.chats_new_group_name)
+            if (value.isEmpty()) Text(label, style = IosText.body, color = LocalMuted.current, maxLines = 1)
+            // The placeholder is only drawn: the field itself carries it as its label for TalkBack.
+            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("new-group-name").semantics { contentDescription = label },
+                enabled = enabled, singleLine = true,
+                textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
+        }
+    }
+}
+
+/** A teammate, as ShareSessionSheet.swift's InviteRows: their face, name and email. */
+@Composable
+private fun Person(member: TeamMember, state: NewGroupChat) {
+    Line(Modifier.picks(member.id, state).testTag("new-group-person"), gap = PickGap) {
+        NuphosAvatar(member.asUser(), Grouped.avatar)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(member.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+            Text(member.email, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.caption, color = LocalMuted.current)
+        }
         PickMark(member.id in state.picked)
     }
 }
 
 /** A row that picks or unpicks its Bot or person, read out as a checkbox. */
-@Composable
-private fun Picked(id: String, state: NewGroupChat, row: @Composable () -> Unit) {
-    Box(Modifier.toggleable(id in state.picked, enabled = !state.creating, role = Role.Checkbox) { state.toggle(id) }) { row() }
-}
+private fun Modifier.picks(id: String, state: NewGroupChat) =
+    toggleable(id in state.picked, enabled = !state.creating, role = Role.Checkbox) { state.toggle(id) }
 
-/** Picked or not: a filled check or an empty ring, as iOS marks it. */
+/** Picked or not, as iOS's PickMark: a filled circle with a check, or an empty ring. */
 @Composable
 private fun PickMark(on: Boolean) {
-    Icon(if (on) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null, Modifier.padding(end = 12.dp).size(24.dp),
-        tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+    val shape = CircleShape
+    if (on) Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.onSurface, shape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.team_lucide_check), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.background)
+    }
+    else Box(Modifier.size(24.dp).border(1.5.dp, LocalMuted.current.copy(alpha = 0.5f), shape))
 }
 
+/** Nobody else to pick, as iOS's ContentUnavailableView on the List's background. */
 @Composable
 private fun Alone(team: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp).testTag("new-group-alone"),
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp).testTag("new-group-alone"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(painterResource(R.drawable.home_lucide_users), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.chats_new_group_alone_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.chats_new_group_alone_body, team), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Icon(painterResource(R.drawable.home_lucide_users), null, Modifier.size(44.dp), tint = LocalMuted.current)
+        Text(stringResource(R.string.chats_new_group_alone_title), style = IosText.title2Bold, color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center)
+        Text(stringResource(R.string.chats_new_group_alone_body, team), style = IosText.subheadline, color = LocalMuted.current,
+            textAlign = TextAlign.Center)
     }
 }

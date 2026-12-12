@@ -262,7 +262,8 @@ class NewGroupChatFixtureDeviceTest {
         pick("Omar Diaz")
         pick("Omar Diaz") // Unpicked again.
         field("new-group-name").performTextInput("  Launch room ")
-        field("new-group-search").performTextInput("omar")
+        // The search is pinned under the bar, as iOS's `.searchable` drawer, so it never scrolls away.
+        compose.onNodeWithTag("new-group-search").performTextInput("omar")
         allInSheet("Lena Park").assertCountEquals(0)
         compose.onNodeWithTag("new-group-list").performScrollToNode(hasText("Omar Diaz"))
         inSheet("Omar Diaz").assertIsDisplayed()
