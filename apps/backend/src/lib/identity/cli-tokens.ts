@@ -132,8 +132,10 @@ export async function mintCliToken(input: {
   return { token, principal: toPrincipal(doc) }
 }
 
+/** `touch: false` checks a token without counting it as use, so a personal token's expiry stays put. */
 export async function authenticateCliToken(
   token: string,
+  touch = true,
 ): Promise<{ user: NuphosUser; cliToken: CliTokenPrincipal } | null> {
   const doc = await cliTokens().findOne({ secretHash: hashToken(token) })
   const now = new Date()
@@ -144,7 +146,10 @@ export async function authenticateCliToken(
 
   if (!user) return null
 
-  if (!doc.lastUsedAt || now.getTime() - doc.lastUsedAt.getTime() >= LAST_USED_RESOLUTION_MS) {
+  if (
+    touch &&
+    (!doc.lastUsedAt || now.getTime() - doc.lastUsedAt.getTime() >= LAST_USED_RESOLUTION_MS)
+  ) {
     // Best effort: a missed write only makes "last used" a minute staler.
     void cliTokens()
       .updateOne(

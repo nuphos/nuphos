@@ -439,6 +439,22 @@ test('a session authenticates until it is revoked, and only it carries a session
   expect(await realIdentity.authenticateToken(token)).toBeNull()
 })
 
+test('checking a session without using it leaves its idle window alone', async () => {
+  const token = await createUserSession(String(USER))
+  const session = docs('user_sessions')[0]!
+  const lastUsedAt = new Date(Date.now() - 10 * 60_000)
+
+  session.lastUsedAt = lastUsedAt
+  const { expiresAt } = session
+
+  expect(await realIdentity.authenticateToken(token, false)).not.toBeNull()
+  const stamps = () => [session.lastUsedAt.getTime(), session.expiresAt.getTime()]
+
+  expect(stamps()).toEqual([lastUsedAt.getTime(), expiresAt.getTime()])
+  expect(await realIdentity.authenticateToken(token)).not.toBeNull()
+  expect(stamps()).not.toEqual([lastUsedAt.getTime(), expiresAt.getTime()])
+})
+
 test('a session remembers where it came from, and signing out the others keeps this one', async () => {
   const here = await createUserSession(String(USER), {
     ip: '203.0.113.9',

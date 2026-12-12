@@ -48,6 +48,7 @@ export async function liveDevice(
 /**
  * Whether `header` still signs in as it did when it opened a runtime tunnel: a
  * device credential, a sign-in session or a CLI token, none revoked or expired.
+ * Checking is not use: it leaves a session's idle window and a token's expiry alone.
  */
 export async function stillSignedIn(
   header: string | undefined,
@@ -63,7 +64,9 @@ export async function stillSignedIn(
 
   return Boolean(
     token &&
-    (isCliToken(token) ? await authenticateCliToken(token) : await authenticateToken(token)),
+    (isCliToken(token)
+      ? await authenticateCliToken(token, false)
+      : await authenticateToken(token, false)),
   )
 }
 

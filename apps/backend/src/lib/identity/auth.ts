@@ -29,10 +29,14 @@ export async function setupIdentityIndexes(): Promise<void> {
 /**
  * A sign-in session (`nus_…`), or a short-lived JWT the backend minted for an
  * agent run. Only a session carries `sessionId`; only a JWT is an agent run,
- * which `requireAuth` keeps off routes that mint credentials.
+ * which `requireAuth` keeps off routes that mint credentials. `touch: false` checks
+ * a session without counting it as use.
  */
-export async function authenticateToken(token: string): Promise<AuthenticatedIdentity | null> {
-  const session = isSessionToken(token) ? await findLiveSession(token) : null
+export async function authenticateToken(
+  token: string,
+  touch = true,
+): Promise<AuthenticatedIdentity | null> {
+  const session = isSessionToken(token) ? await findLiveSession(token, touch) : null
   const claims = session ? null : verifyNuphosToken(token)
   const credential = session
     ? { userId: session.userId, issuedAt: session.createdAt }

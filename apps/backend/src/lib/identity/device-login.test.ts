@@ -283,6 +283,15 @@ describe('how long a token lasts', () => {
     expect(await authenticateCliToken(token)).toBeNull()
   })
 
+  test('checking a personal token that holds a tunnel open does not push its expiry out', async () => {
+    const { token } = await mintCliToken({ kind: 'personal', userId: USER.id, name: 'laptop' })
+
+    advance(80 * DAY)
+    expect(await authenticateCliToken(token, false)).not.toBeNull()
+    advance(11 * DAY)
+    expect(await authenticateCliToken(token)).toBeNull()
+  })
+
   test('an agent token lasts until it is revoked', async () => {
     const { token } = await mintCliToken({
       kind: 'agent',
