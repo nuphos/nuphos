@@ -182,7 +182,7 @@ describe('Bot identity', () => {
       'When one or two quick tool calls answer a question or request, just answer',
     )
     expect(ack).toBeGreaterThan(-1)
-    expect(bot.slice(ack)).toContain('`channel_post`')
+    expect(bot.slice(ack)).toContain('`channel_post` as your first tool call')
     expect(ack).toBeLessThan(bot.indexOf('`create_thread`'))
     expect(bot).toContain('a question as much as a task')
     expect(bot).toContain('when two quick calls did not settle something')

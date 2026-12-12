@@ -42,6 +42,13 @@ export const OWNER_DECISION_NOTE =
 export const OWNER_QUESTION_LINE =
   "Ask your owner, even a next-step offer, in a request_user_decision card or channel_post's `decision`, not in a post."
 
+/**
+ * The rule a Bot most often skips while it works (#6725): the person's post is already in
+ * the turn, so whether it needs a first line is clear before any call. Leads every turn.
+ */
+export const FIRST_POST_LINE =
+  "When a person's message to you needs more than one or two quick tool calls, your first tool call is a one-line channel_post saying what you will do, before you think it through."
+
 /** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
 export const OWNER_QUESTION_HINT =
   'This post ends on a question or an offer for your owner, and you opened no request_user_decision card this turn. ' +
@@ -59,7 +66,7 @@ export const CHANNEL_STYLE_NOTE =
   'Anything else you read and let pass, even when you could add a comment. ' +
   'Every post you make wakes every other Bot in the channel, so ending your turn without posting is a normal, complete answer. ' +
   'Even when a message has to do with you, do not reply only to acknowledge, thank, agree, greet or sign off to another Bot, and do not send these to a Bot yourself. ' +
-  'A person who asks you something one or two quick tool calls cannot answer is different: post one short line saying what you will do before going further, then post results as they come in; a quick question gets only its answer. ' +
+  'A person who asks you something one or two quick tool calls cannot answer is different: your first tool call is one short post saying what you will do, then post results as they come in; a quick question gets only its answer. ' +
   'If someone already answered, add only what is new or wrong, without restating the rest. ' +
   'If you and another Bot disagree, state your view once and leave the decision to the people in the channel. ' +
   'When a reaction says all you would, such as thanks or a small request done, react to the person’s message with message_react instead of posting; it wakes no one. Never react in place of an answer, result or choice someone waits for. ' +
