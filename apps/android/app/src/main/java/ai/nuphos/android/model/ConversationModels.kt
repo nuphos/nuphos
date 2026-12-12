@@ -113,16 +113,10 @@ data class AgentConversation(
 
     /** An agent with a face: a Bot, talked to in its 1:1 chat. */
     val isBot: Boolean get() = avatar != null && !isChannel
-    /**
-     * An open question waits on the viewer, unless its owner snoozed it until a time still to come;
-     * a Bot's own setup preferences don't count while it is being set up.
-     */
-    val isWaiting: Boolean get() = waiting(Instant.now())
-
-    /** [isWaiting] at [now]: a snoozed question stays open where it was asked, but waits on nobody till its time. */
-    fun waiting(now: Instant): Boolean {
+    /** An open question waits on the viewer; a Bot's own setup preferences don't count while it is being set up. */
+    val isWaiting: Boolean get() {
         val onboarding = botOnboarding == "pending" || botOnboarding == "active"
-        return inputRequests.orEmpty().any { (!onboarding || it.category != "preference") && !it.snoozed(now) }
+        return inputRequests.orEmpty().any { !onboarding || it.category != "preference" }
     }
 
     /** The Bot this chat is the 1:1 of: its one other member is an agent with a face. */
@@ -209,10 +203,7 @@ data class InputRequest(
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
     val desktop: ComputerDesktop? = null,
-) {
-    /** Its owner set it aside until a time still to come. */
-    fun snoozed(now: Instant): Boolean = Instants.parse(snoozedUntil)?.isAfter(now) == true
-}
+)
 
 @Serializable
 data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)
