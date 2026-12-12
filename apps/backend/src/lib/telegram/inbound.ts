@@ -1,10 +1,13 @@
+import { channelUploadPart } from '@/lib/agent/channel-attachments'
 import { postChannelMessage } from '@/lib/agent/channel-chat'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { isChannel } from '@/lib/agent/db/channels'
-import { logEvent } from '@/lib/observability'
+import { ingestInboundFiles } from '@/lib/agent/inbound-files'
+import { logError, logEvent } from '@/lib/observability'
 
 import { telegramPostId } from './external-chat-post'
+import { clientForBot } from './installations'
 import { telegramChats } from './store'
 
 import type { TelegramBot, TelegramChat } from './store'
@@ -28,6 +31,8 @@ export type TgMessage = {
   caption?: string
   entities?: TgEntity[]
   caption_entities?: TgEntity[]
+  photo?: { file_id: string; file_size?: number; width?: number; height?: number }[]
+  document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number }
   reply_to_message?: { message_id: number; from?: TgUser }
 }
 export type TgUpdate = {
@@ -68,6 +73,64 @@ export function isAddressed(m: TgMessage, bot: Pick<TelegramBot, 'botId' | 'user
     Boolean(commanded) ||
     (!isTopicRoot && String(reply?.from?.id) === bot.botId)
   )
+}
+
+type Attachment = { fileId: string; fileName: string; contentType: string }
+
+/** The one file a message carries: its largest photo, or its document. */
+export function attachmentOf(m: TgMessage): Attachment | undefined {
+  if (m.document)
+    return {
+      fileId: m.document.file_id,
+      fileName: m.document.file_name || `document-${String(m.message_id)}`,
+      contentType: m.document.mime_type || 'application/octet-stream',
+    }
+  const photo = m.photo?.toSorted((a, b) => (a.file_size ?? 0) - (b.file_size ?? 0)).at(-1)
+
+  return photo
+    ? {
+        fileId: photo.file_id,
+        fileName: `photo-${String(m.message_id)}.jpg`,
+        contentType: 'image/jpeg',
+      }
+    : undefined
+}
+
+const UNREAD_NOTE = '[A file attached to this message could not be read.]'
+
+/**
+ * Stores what a person sent into the chat's file store, as a part of their message.
+ * Never throws: a file Telegram will not hand over must not lose the words with it.
+ */
+async function receiveFile(
+  bot: TelegramBot,
+  record: { teamId?: string; userId: string; sessionId: string },
+  file: Attachment,
+): Promise<object | undefined> {
+  try {
+    const client = clientForBot(bot)
+    const located = await client.getFile(file.fileId)
+    const bytes = located && (await client.downloadFile(located.path))
+    const { teamId } = record
+    const ingested =
+      bytes && teamId
+        ? await ingestInboundFiles({
+            teamId,
+            userId: record.userId,
+            sessionId: record.sessionId,
+            files: [{ fileName: file.fileName, contentType: file.contentType, bytes }],
+            label: 'Telegram attachment',
+          })
+        : null
+
+    return ingested && teamId
+      ? await channelUploadPart(teamId, record.userId, ingested.groupId)
+      : undefined
+  } catch (error) {
+    logError('telegram.inbound_file.failed', error, { team_id: bot.teamId })
+
+    return undefined
+  }
 }
 
 const senderName = (u: TgUser) =>
@@ -118,7 +181,9 @@ export async function handleTelegramUpdate(bot: TelegramBot, update: TgUpdate): 
   const message = update.message
   const text = (message?.text ?? message?.caption ?? '').trim()
 
-  if (!message?.from || message.from.is_bot || !text) return
+  const attachment = message && attachmentOf(message)
+
+  if (!message?.from || message.from.is_bot || (!text && !attachment)) return
   if (!isAddressed(message, bot)) return
   const chatId = String(message.chat.id)
   const threadId = topicOf(message)
@@ -149,9 +214,12 @@ export async function handleTelegramUpdate(bot: TelegramBot, update: TgUpdate): 
       ? await replyQuote(record, telegramPostId(chatId, reply.message_id))
       : undefined
 
+  const stored = attachment ? await receiveFile(bot, record, attachment) : undefined
+
   await postChannelMessage(record, {
     id: telegramPostId(chatId, message.message_id),
-    text,
+    text: attachment && !stored ? [text, UNREAD_NOTE].filter(Boolean).join('\n\n') : text,
+    ...(stored ? { files: [stored] } : {}),
     // Anyone in the group can write: never a teammate, so never the owner, and fenced as data.
     metadata: {
       version: 1,
