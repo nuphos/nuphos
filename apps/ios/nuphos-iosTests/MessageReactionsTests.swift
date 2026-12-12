@@ -4,6 +4,22 @@ import Testing
 
 @MainActor
 enum MessageReactionsTests {
+    @Test static func sharedReactionContract() throws {
+        struct Example: Decodable {
+            let message: ChatMessage
+            let expected: [MessageReaction]
+        }
+        let apps = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let file = apps.appending(path: "android/app/src/test/resources/message-reactions.json")
+        let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: file))
+        #expect(!examples.isEmpty)
+        for example in examples {
+            #expect(example.message.text == "Hi", "\(example.message.id)")
+            #expect(example.message.reactions == example.expected, "\(example.message.id)")
+        }
+    }
+
     @Test static func run() async {
         readsReactionsOnMessages()
         dropsReactionsItCannotRead()

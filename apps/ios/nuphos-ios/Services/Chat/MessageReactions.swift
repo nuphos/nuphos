@@ -30,6 +30,18 @@ struct MessageReaction: Codable, Equatable, Hashable, Sendable {
     let emoji: String
     var by: [Reactor]
 
+    /// Keep valid reactors in server order. A broken group never hides its neighbors.
+    static func read(_ group: JSONValue) -> MessageReaction? {
+        guard let emoji = group["emoji"]?.stringValue, !emoji.isEmpty,
+              let people = group["by"]?.arrayValue else { return nil }
+        let reactors = people.compactMap { person -> Reactor? in
+            guard let type = person["type"]?.stringValue, type == "user" || type == "agent",
+                  let id = person["id"]?.stringValue, !id.isEmpty else { return nil }
+            return Reactor(type: type, id: id, name: person["name"]?.stringValue ?? "")
+        }
+        return reactors.isEmpty ? nil : MessageReaction(emoji: emoji, by: reactors)
+    }
+
     /// Whether `viewer` is among those who reacted with this emoji.
     func includes(_ viewer: Reactor?) -> Bool {
         guard let viewer else { return false }
