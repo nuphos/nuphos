@@ -153,6 +153,9 @@ test('every turn in a channel says a person waiting on long work hears from you 
 
   expect(await lead('bot')).toContain(FIRST_POST_LINE)
   expect(FIRST_POST_LINE).toContain('first tool call is a one-line channel_post')
+  // Only a channel's post: a request in the owner's own chat never gets an ack in a channel.
+  expect(FIRST_POST_LINE).toContain('post to you in a channel')
+  expect(FIRST_POST_LINE).toContain('channel_post there')
   expect(FIRST_POST_LINE).toContain('one or two quick tool calls')
   expect(FIRST_POST_LINE.length).toBeLessThan(200)
 })
