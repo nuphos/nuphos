@@ -65,7 +65,7 @@ export async function localAttachments(
   if (!ref) return null
   const presence = await deps.presence.get(ref.userId, ref.deviceId)
 
-  if (secret && (!presence?.status?.secureFileWrite || !presence.status.localAttachments))
+  if (secret && !presence?.status?.secureFileWrite)
     throw new AppError(409, 'runtime_outdated', 'Update Nuphos Desktop to save secure inputs')
   // An older Desktop keeps using its allowlisted OpenAB job.
   if (presence?.status?.localAttachments !== true) return null
@@ -93,7 +93,7 @@ export async function localAttachments(
     }, 125_000)
 
     socket.addEventListener('open', () => {
-      socket.send(JSON.stringify({ files, ...(secret && { secret }) }))
+      socket.send(JSON.stringify({ files }))
     })
     socket.addEventListener('message', ({ data }) => {
       finish(typeof data === 'string' ? data : undefined)

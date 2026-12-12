@@ -81,7 +81,7 @@ test('a secure card requires a separate batch before any transfer', async () => 
 
       if (supported) {
         await result
-        expect(desktop.sent).toEqual([{ files, secret: true }])
+        expect(desktop.sent).toEqual([{ files }])
       } else {
         await expect(result).rejects.toMatchObject({ code: 'runtime_outdated' })
         expect(desktop.opened()).toBe(false)
