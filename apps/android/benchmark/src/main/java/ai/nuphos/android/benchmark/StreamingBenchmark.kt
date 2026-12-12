@@ -11,11 +11,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Frame times while an agent reply streams in: the fixture sends one message and its backend answers with
- * about 3,000 characters of Markdown as paced `text-delta` events over roughly twelve seconds, so every
- * frame re-renders a growing message. The setup block waits until the session has started the turn
- * (the request is issued, before the first delta), so the measured block covers the reply streaming in
- * until the session stops streaming after `atlas-stream-done`.
+ * Frame times while an agent reply streams in: the fixture's backend answers one message with about
+ * 2,000 characters of Markdown as paced `text-delta` events over roughly twelve seconds, so every frame
+ * re-renders a growing message. The setup block waits for the conversation to be loaded and idle; the
+ * measured block then sends the prompt itself and waits for the session to stop streaming, so it covers
+ * the request, the whole reply from the first delta, and the end of the stream (`atlas-stream-done`).
+ * The end is detected by polling the fixture's phase marker every [END_POLL_MS], which bounds how far
+ * past the last event the block runs.
  */
 @OptIn(ExperimentalMetricApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -30,9 +32,15 @@ class StreamingBenchmark {
         setupBlock = {
             pressHome()
             startFixture(SCENARIO_STREAM)
-            device.awaitPhase(PHASE_STREAMING, 20_000)
+            device.awaitPhase(PHASE_READY, 20_000)
         },
     ) {
-        device.awaitPhase(PHASE_READY, 60_000)
+        sendPrompt()
+        device.awaitPhase(PHASE_STREAMING, 10_000, pollMs = END_POLL_MS)
+        device.awaitPhase(PHASE_READY, 60_000, pollMs = END_POLL_MS)
+    }
+
+    private companion object {
+        const val END_POLL_MS = 150L
     }
 }
