@@ -64,7 +64,8 @@ export function BotChatQuestion({
     />
   )
   const dismiss = dismissible
-    ? () => dismissQuestion(teamId, request.sessionId, request.inputRequest.id)
+    ? (_card: unknown, reason?: string) =>
+        dismissQuestion(teamId, request.sessionId, request.inputRequest.id, reason)
     : undefined
   const snooze = dismissible
     ? (_card: unknown, until: Date) =>
@@ -104,7 +105,6 @@ export function BotChatQuestion({
           teamId={teamId}
           sessionId={request.sessionId}
           requestId={request.inputRequest.id}
-          className="self-end"
         />
       )}
     </div>

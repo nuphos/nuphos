@@ -8,6 +8,7 @@ import { ConnectCardContext } from './connectCardContext'
 import { secretFieldsSavedReply, secretSavedReply } from './connectCardModel'
 import { AgentQuote } from './ConnectCardRows'
 import { DecisionAnswersContext } from './decisionAnswers'
+import { DismissReason } from './DismissReason'
 import { secretSaveFailure } from './secretCardModel'
 
 import type { CardAnswerState } from './replyTarget'
@@ -52,6 +53,7 @@ export function SecretCard({
   const [phase, setPhase] = useState<'idle' | 'saving' | 'sent' | 'outdated' | 'error'>('idle')
   const interactive = Boolean(ctx?.saveSecret) && state === 'open'
   const [dismissed, setDismissed] = useState<'no' | 'sending' | 'yes'>('no')
+  const [asking, setAsking] = useState(false)
   const submit = async () => {
     if (!ctx?.saveSecret || !complete || dismissed !== 'no') return
     setPhase('saving')
@@ -205,16 +207,24 @@ export function SecretCard({
             size="sm"
             className="mt-2"
             disabled={dismissed === 'sending' || phase === 'saving'}
-            onClick={() => {
-              setDismissed('sending')
-              void ctx
-                .dismiss?.({ toolCallId, requestId, question: reason, secretName: name })
-                .then((ok) => setDismissed(ok ? 'yes' : 'no'))
-            }}
+            onClick={() => setAsking((open) => !open)}
           >
             <X aria-hidden className="size-3.5" />
             {t('Dismiss')}
           </Button>
+        )}
+        {asking && ctx?.answer && ctx.dismiss && (
+          <div className="mt-2">
+            <DismissReason
+              onDismiss={(why) => {
+                setDismissed('sending')
+                void ctx
+                  .dismiss?.({ toolCallId, requestId, question: reason, secretName: name }, why)
+                  .then((ok) => setDismissed(ok ? 'yes' : 'no'))
+              }}
+              onClose={() => setAsking(false)}
+            />
+          </div>
         )}
         {!outdated && (
           <div className="mt-1.5 text-[11.5px] text-tertiary">

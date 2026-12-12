@@ -52,7 +52,7 @@ test('the card leads with its question, answers with its buttons, and is snoozed
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
   const answers: DecisionAnswer[] = []
-  const dismissed: string[] = []
+  const dismissed: [string, string | undefined][] = []
   // Whether the server withdraws the question the card dismisses.
   let withdrawn = false
   const ctx: ConnectCardContextValue = {
@@ -63,8 +63,8 @@ test('the card leads with its question, answers with its buttons, and is snoozed
 
       return false
     },
-    dismiss: (card) => {
-      dismissed.push(card.toolCallId)
+    dismiss: (card, reason) => {
+      dismissed.push([card.toolCallId, reason])
 
       return Promise.resolve(withdrawn)
     },
@@ -158,15 +158,44 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     await click('Other…')
     assert.equal(container.querySelector('input')?.value, 'After the freeze')
 
-    // A dismiss the server refused leaves the card live, and claims nothing.
+    // Dismiss opens an optional reason first, and sends nothing until it is confirmed.
     await click('Dismiss')
-    assert.deepEqual(dismissed, ['q1'])
+    assert.deepEqual(dismissed, [])
+    const reasonField = () =>
+      container.querySelector(
+        'input[aria-label="Reason (optional)"]',
+      ) as unknown as HTMLInputElement | null
+
+    assert.equal(reasonField()?.maxLength, 1_000)
+    // Esc puts it away without dismissing; Dismiss opens it again.
+    await act(async () => {
+      reasonField()?.dispatchEvent(
+        new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+    })
+    assert.equal(reasonField(), null)
+    assert.deepEqual(dismissed, [])
+    await click('Dismiss')
+    assert.notEqual(reasonField(), null)
+    // Leaving it empty dismisses without a reason. The server refused, so the card stays live.
+    await click('Dismiss↵')
+    assert.deepEqual(dismissed, [['q1', '']])
     assert.notEqual(button('Dismiss'), undefined)
     assert.doesNotMatch(container.textContent ?? '', /Dismissed/)
 
+    // A reason is sent trimmed, with the dismissal.
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set
+
+      setValue?.call(reasonField(), '  Not this week  ')
+      reasonField()?.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
+    })
     withdrawn = true
-    await click('Dismiss')
-    assert.deepEqual(dismissed, ['q1', 'q1'])
+    await click('Dismiss↵')
+    assert.deepEqual(dismissed, [
+      ['q1', ''],
+      ['q1', 'Not this week'],
+    ])
     // Withdrawn: it says so, and nothing on it answers or dismisses any more.
     assert.match(container.textContent ?? '', /Dismissed\. It carries on without an answer\./)
     assert.equal(button('Dismiss'), undefined)
