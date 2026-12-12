@@ -5622,6 +5622,7 @@
   "When {name} cannot run a turn": "{name}이(가) 턴을 실행할 수 없을 때",
   "Where Frida works": "Frida가 일하는 곳",
   "Where should Nuphos report?": "Nuphos가 어디로 보고할까요?",
+  "Where this Bot works. Moving it takes effect right away, without Save.": "이 Bot이 작업하는 곳입니다. 이동은 저장 없이 바로 적용됩니다.",
   "Where this runtime landed": "이 Pod가 실행되는 위치",
   "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃한 후 비밀번호를 변경하세요.",
   "Which runtimes did the work, by share of work time.": "어떤 런타임이 일했는지 작업 시간 비중으로 보여 줍니다.",

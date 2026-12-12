@@ -5622,6 +5622,7 @@
   "When {name} cannot run a turn": "{name} がターンを実行できないとき",
   "Where Frida works": "Frida の作業場所",
   "Where should Nuphos report?": "Nuphos の報告先はどこにしますか？",
+  "Where this Bot works. Moving it takes effect right away, without Save.": "この Bot が動作する場所です。移動は保存せずにすぐ反映されます。",
   "Where this runtime landed": "この Pod の実行場所",
   "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。",
   "Which runtimes did the work, by share of work time.": "どのランタイムが作業したかを、作業時間の割合で表示します。",

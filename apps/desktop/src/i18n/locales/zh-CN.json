@@ -5622,6 +5622,7 @@
   "When {name} cannot run a turn": "当 {name} 无法运行回合时",
   "Where Frida works": "Frida 的工作位置",
   "Where should Nuphos report?": "Nuphos 应报告到哪里？",
+  "Where this Bot works. Moving it takes effect right away, without Save.": "此 Bot 的运行位置。移动会立即生效，无需保存。",
   "Where this runtime landed": "此实例的运行位置",
   "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，然后更改密码。",
   "Which runtimes did the work, by share of work time.": "按工作时长占比显示哪些运行环境完成了工作。",

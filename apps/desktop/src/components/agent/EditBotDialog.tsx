@@ -27,6 +27,8 @@ import { toast } from '../ui/toast'
 import { AdvancedPage, GeneralPage } from './EditBotPages'
 import { useTeamDirectory } from './useTeamDirectory'
 
+import type { RuntimeControl } from './panel/RuntimeSelector'
+
 const PAGES = [
   { id: 'general', label: () => t('General') },
   { id: 'advanced', label: () => t('Advanced') },
@@ -90,6 +92,7 @@ export function EditBotDialog({
   title,
   onClose,
   onEditTrigger,
+  runtime,
 }: {
   sessionId: string
   teamId: string
@@ -97,6 +100,8 @@ export function EditBotDialog({
   onClose: () => void
   /** Starts this message in the Bot's chat; without one, Trigger rows offer no Edit. */
   onEditTrigger?: (message: string) => void
+  /** The owner's control of the Bot's runtime; without one, the General page has no Runtime. */
+  runtime?: RuntimeControl
 }) {
   const formId = useId()
   const currentAvatar = useAgentAvatarPick(sessionId)
@@ -215,6 +220,7 @@ export function EditBotDialog({
                 photo={photo}
                 isPublic={isPublic}
                 onPublicChange={setPublicDraft}
+                runtime={runtime}
               />
             ) : (
               <AdvancedPage

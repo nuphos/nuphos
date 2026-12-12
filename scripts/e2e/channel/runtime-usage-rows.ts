@@ -2,7 +2,7 @@
 // usage on a line each. A made-up computer reports six agents' usage to the real backend and Desktop.
 import { openBotChat } from '../channel-quotes.ts'
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
-import { artifacts } from '../processes.ts'
+import { artifacts, until } from '../processes.ts'
 import { newTask, pickInRow, setBotDetails } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
@@ -34,8 +34,24 @@ const scenario: Scenario = {
       await setBotDetails(page, true)
       const details = page.getByRole('complementary', { name: 'Bot details' })
 
-      await page.waitForTimeout(500)
-      const bars = await details.getByRole('progressbar', { name: 'Usage remaining' }).count()
+      // The gauges follow the usage poll, and the details render again once the Bot's move has
+      // landed, so wait until both gauges stay for a second.
+      const gauges = details.getByRole('progressbar', { name: 'Usage remaining' })
+
+      const seen: string[] = []
+
+      await until('the usage gauges of Bot details to settle', async () => {
+        const first = await gauges.count()
+
+        seen.push(`${first}:${(await details.innerText()).replaceAll('\n', ' | ').slice(0, 160)}`)
+        if (first !== 2) return false
+        await page.waitForTimeout(1_000)
+
+        return (await gauges.count()) === 2
+      }).catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${seen.slice(-12).join('\n')}`, { cause: error })
+      })
+      const bars = await gauges.count()
 
       const gauge = await details
         .getByRole('progressbar', { name: 'Usage remaining' })
