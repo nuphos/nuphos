@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { taskkillTree } from './process-tree.ts'
 
 import type { ChildProcess } from 'node:child_process'
 
@@ -109,11 +109,7 @@ export function adapterRpc(child: ChildProcess, fail: (error: Error) => void): A
 export function endTree(child: ChildProcess) {
   if (child.pid == null) return
   if (process.platform === 'win32') {
-    const taskkill = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\taskkill.exe`
-
-    spawn(taskkill, ['/pid', String(child.pid), '/T', '/F']).on('error', () => {
-      // No taskkill: nothing else can end the tree.
-    })
+    void taskkillTree(child.pid)
 
     return
   }
