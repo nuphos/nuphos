@@ -30,8 +30,8 @@ import type { BindingAccess, FigmaIntegrationBinding } from '@/models'
 export const figmaIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 // Figma connects through a Composio-managed OAuth app, like Trello: Composio
-// holds the grant and the agent reaches Figma only through the read-only tool
-// proxy in routes/agent-sessions/figma.ts. No token is ever handed out.
+// holds the grant and the agent reaches Figma only through the allow-listed
+// tool proxy in routes/agent-sessions/figma.ts. No token is ever handed out.
 
 export function publicView(binding: FigmaIntegrationBinding) {
   return {

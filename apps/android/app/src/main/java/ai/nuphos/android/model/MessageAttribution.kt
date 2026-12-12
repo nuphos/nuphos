@@ -12,6 +12,11 @@ data class MessageAttribution(
     val avatarURL: String? = null,
     /** A channel's wake-up: the newest post it brought, for the line people see; null keeps today's line. */
     val channelPost: ChannelPostPreview? = null,
+    /** The conversation an `agent.thread` message came from: its avatar is that agent's face. */
+    val sourceSessionId: String? = null,
+    /** An agent sender's runtime, for its mark when it has no face. */
+    val agentRuntime: String? = null,
+    val sentAt: String? = null,
 ) {
     val label: String get() = viaName?.let { "$name · via $it" } ?: name
     val isEvent: Boolean get() = source == "agent.thread" || source == "agent.resource"
@@ -26,7 +31,7 @@ data class MessageAttribution(
         fun parse(metadata: JsonValue?): MessageAttribution? {
             if (metadata?.get("version")?.numberValue != 1.0) return null
             val source = metadata["source"]?.stringValue?.takeIf { it in sources } ?: return null
-            if (metadata["sentAt"]?.stringValue == null) return null
+            val sentAt = metadata["sentAt"]?.stringValue ?: return null
             val sender = metadata["sender"] ?: return null
             val id = sender["id"]?.stringValue?.takeIf { it.isNotEmpty() } ?: return null
             val name = sender["displayName"]?.stringValue ?: return null
@@ -41,9 +46,32 @@ data class MessageAttribution(
             if (sender["type"]?.stringValue != expected) return null
             val viaName = via?.get("displayName")?.stringValue?.takeIf { it.isNotEmpty() }
             val post = if (source == "agent.resource" && id.startsWith(CHANNEL_PREFIX)) ChannelPostPreview.parse(metadata["channelPost"]) else null
-            return MessageAttribution(id, name, expected, source, viaName, SenderAvatar.trusted(sender["avatarURL"]?.stringValue), post)
+            val session = metadata["sourceSessionId"]?.stringValue?.takeIf { source == "agent.thread" && it.isNotEmpty() }
+            val runtime = sender["agentRuntime"]?.stringValue?.takeIf { expected == "agent" && it.isNotEmpty() }
+            return MessageAttribution(id, name, expected, source, viaName, SenderAvatar.trusted(sender["avatarURL"]?.stringValue), post,
+                session, runtime, sentAt)
         }
     }
+}
+
+/**
+ * A delivered message's text, split from a leading raw `<nuphos_message_metadata>` block that was
+ * meant for the agent. The block is only shown folded away; attribution never comes from it.
+ */
+object MessageEnvelope {
+    private val leading = Regex("""\A\s*<nuphos_message_metadata>(.*?)</nuphos_message_metadata>""", RegexOption.DOT_MATCHES_ALL)
+
+    /** The blank lines after the block; the first line with words keeps its indentation, as a code block's does. */
+    private val separator = Regex("""\A(?:[ \t]*\r?\n)+""")
+
+    /** The raw block (null when there is none) and the text people read. */
+    fun split(text: String): Pair<String?, String> {
+        val match = leading.find(text) ?: return null to text
+        return match.groupValues[1].trim() to separator.replaceFirst(text.substring(match.range.last + 1), "")
+    }
+
+    /** The first line with words on it, for a one-line preview. */
+    fun preview(text: String): String = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
 }
 
 /** The newest post a channel's wake-up brought (`channel-newest-post.ts`): who, its first line or file name, how many more. */

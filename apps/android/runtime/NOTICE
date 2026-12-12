@@ -27,6 +27,12 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
   zlib 1.4                Zlib                      https://zlib.net
   Expat 2.11.0            MIT                       https://libexpat.github.io
   ripgrep 16.0.0          MIT OR Unlicense          https://github.com/BurntSushi/ripgrep
+  jq 1.8.2                MIT, with decNumber       https://jqlang.org
+                          (ICU), code from Heimdal
+                          and NetBSD (BSD-style),
+                          listed in its COPYING,
+                          and the bundled
+                          Oniguruma (BSD-2-Clause)
   Node.js 24.23.0         MIT, with bundled         https://nodejs.org
                           components under their
                           own licences (V8, ICU,
@@ -36,6 +42,20 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
                           its LICENSE file
   openab 0.10.0           MIT                       apps/runtime/openab, from
                                                     https://github.com/zeabur/openab
+
+  The `npm` command (libnpm.so) is built from scripts/container/npm-launcher.c in this directory
+  (Apache-2.0). It runs npm with the bundled Node.js.
+
+Taken unmodified from the Node.js 24.23.0 source tarball pinned in upstream.env (deps/npm, without
+its docs, tests and Windows launchers), and packaged as npm/ in the phone bundle:
+
+  npm 11.21.3             Artistic-2.0              https://github.com/npm/cli
+
+  npm bundles packages under their own licences (mostly ISC and MIT, also BlueOak-1.0.0,
+  Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0 and CC-BY-3.0). tools/licenses/npm-cli-packages/
+  holds each package's licence text with a list of them and their declared licences. Three publish
+  no licence text and are listed with their declared licence only: @npmcli/agent (ISC),
+  spdx-exceptions (CC-BY-3.0) and spdx-license-ids (CC0-1.0).
 
   Static linking: the curl executable links curl's libcurl with OpenSSL, nghttp2, libssh2 and
   zlib; Node.js links OpenSSL and zlib. Git (git and git-remote-http) does not link OpenSSL: Git is

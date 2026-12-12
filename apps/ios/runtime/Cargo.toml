@@ -35,3 +35,4 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "ti
 tokio-tungstenite = { workspace = true, features = ["native-tls"] }
 url = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
+zip = { workspace = true }

@@ -190,6 +190,49 @@ test('Antigravity takes the Gemini API’s base URL and key, and no model IDs', 
   }
 })
 
+test('Antigravity on Google Cloud shows its project, asks for gcloud, and saves without a key', async () => {
+  const cloud = { baseUrl: '', models: [], type: 'google-cloud', project: 'my-project' }
+
+  broadcast({
+    ...HERE,
+    agents: {
+      antigravity: {
+        ...AGENT,
+        cli: { installed: true, loggedIn: false, customProvider: 'aiplatform.googleapis.com' },
+      },
+    },
+    customProviders: { antigravity: { ...cloud, location: 'global' } },
+  })
+  const instance = { ...codex({}), id: 'local_u1_d1_antigravity', provider: 'antigravity' }
+  const { dom, container, calls, unmount } = await render(instance as RuntimeInstance)
+
+  try {
+    assert.ok(container.textContent?.includes('Google Cloud · my-project · global'))
+    assert.ok(
+      container
+        .querySelector('[role="alert"]')
+        ?.textContent?.includes('gcloud auth application-default login'),
+    )
+    await act(async () => button(container, 'Edit')?.click())
+    assert.equal(container.querySelector('input[type="password"]'), null)
+    assert.equal(button(container, 'Test connection'), undefined)
+    const field = (placeholder: string) =>
+      container.querySelector(`input[placeholder="${placeholder}"]`) as unknown as HTMLInputElement
+    const location = field('global')
+
+    assert.equal(field('my-project').value, 'my-project')
+    await act(async () => type(dom, location, 'us-central1'))
+    await act(async () => {
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }) as never)
+    })
+    assert.deepEqual(calls, [['antigravity', { ...cloud, location: 'us-central1' }]])
+  } finally {
+    await unmount()
+  }
+})
+
 test('a saved provider whose key cannot be read says so', async () => {
   broadcast({
     ...HERE,

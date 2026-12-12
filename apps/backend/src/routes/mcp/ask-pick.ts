@@ -114,7 +114,7 @@ async function onRuntime(
   pick: RuntimeDefaults | undefined,
 ): Promise<{ runtimeId: string; pick?: RuntimeDefaults } | { refused: string }> {
   const refused = await requireRuntimeInstance(teamId, runtimeId, userId).then(
-    (instance) => (instance.status === 'disabled' ? 'This agent is disabled.' : null),
+    () => null,
     (err: unknown) => {
       if (err instanceof AppError) return err.message
       throw err

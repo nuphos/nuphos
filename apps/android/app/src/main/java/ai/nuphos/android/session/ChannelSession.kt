@@ -126,6 +126,8 @@ class ChannelSession(
         private set
     /** The chat's icon: the members other than the viewer that it shows. */
     var faces by mutableStateOf<List<ChatFace>>(emptyList())
+    /** The group's own photo, which its icon shows in place of the faces. */
+    var groupPhoto by mutableStateOf<String?>(null)
     /** The Bot this is the 1:1 chat of; null in a group chat, even one with only a Bot in it. */
     var botId by mutableStateOf<String?>(null)
     /** The Bot whose questions this chat shows: the backend's choice, named chat or not. */
@@ -492,9 +494,10 @@ class ChannelSession(
     /**
      * What an open chat shows, as its probe reports it: a change means a full read. Its name and faces
      * count too: an untitled Bot chat is named after the Bot, so renaming the Bot changes them without a post.
+     * So does a group's photo, which changes without a post too.
      */
     private fun stamp(detail: AgentConversationDetail): List<Any?> =
-        listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces)
+        listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces, detail.groupPhoto)
 
     /** On screen is the read an earlier launch kept, until the next full read replaces it. */
     var fromDevice by mutableStateOf(false)
@@ -536,6 +539,7 @@ class ChannelSession(
         readOnly = detail.readOnly == true
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
+        groupPhoto = detail.groupPhoto
         botId = detail.botId
         questionsBotId = detail.questionsBotId ?: detail.botId
         if (fresh) {

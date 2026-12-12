@@ -57,6 +57,13 @@ enum TurnLiveActivity {
                 }
             }
         }
+        // The backend ends an idle card on its own; one that went stale while
+        // the app was running ends here too, so it never lingers on top.
+        Task {
+            for await state in activity.activityStateUpdates where state == .stale {
+                if activity.content.state.active == 0 { await activity.end(nil, dismissalPolicy: .immediate) }
+            }
+        }
         // The backend keeps a card up between turns; once it is swiped away or
         // ended, the next turn should start a new one instead of updating it.
         Task {

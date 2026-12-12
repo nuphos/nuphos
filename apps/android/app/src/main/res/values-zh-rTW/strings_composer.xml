@@ -34,6 +34,7 @@
     <string name="composer_paste">貼上</string>
     <string name="composer_paste_failed">無法貼上此項目。請改從「檔案」選擇。</string>
     <string name="composer_runtime_usage">執行環境用量</string>
+    <string name="composer_switch_runtime_label">切換執行環境，%1$s</string>
     <string name="composer_queue_message">將訊息排入佇列</string>
     <string name="composer_send_to_current_reply">傳送到目前的回覆</string>
     <string name="composer_remove">移除</string>

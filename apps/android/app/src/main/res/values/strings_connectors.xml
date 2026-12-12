@@ -62,4 +62,27 @@
     <string name="connectors_error_invalid">Enter a valid %1$s.</string>
     <string name="connectors_error_need_api_token">Provide at least one API token.</string>
     <string name="connectors_error_need_token_or_login">Provide a token or both username and password.</string>
+    <string name="connectors_personal_title">My connections</string>
+    <string name="connectors_shared_title">Shared with the team</string>
+    <string name="connectors_personal_intro">Connect your own accounts so your Bots and tasks act as you.</string>
+    <string name="connectors_personal_summary_github">Commits, PRs and comments authored by you.</string>
+    <string name="connectors_personal_summary_linear">Issues and comments authored by you.</string>
+    <string name="connectors_personal_summary_gmail">Read, draft and send your mail.</string>
+    <string name="connectors_personal_summary_google_drive">Find, read and save your own files.</string>
+    <string name="connectors_personal_summary_google_calendar">Check your schedule and set up events.</string>
+    <string name="connectors_personal_summary_outlook">Read, draft and send your Outlook mail.</string>
+    <string name="connectors_personal_summary_outlook_calendar">Check your Outlook schedule and set up events.</string>
+    <string name="connectors_personal_summary_onedrive">Find, read and save your own OneDrive files.</string>
+    <string name="connectors_personal_summary_microsoft_teams">Read and post your chats and channel messages. Work or school account.</string>
+    <string name="connectors_personal_connected_as">Connected as %1$s</string>
+    <string name="connectors_personal_reconnect_required">Reconnect required</string>
+    <string name="connectors_personal_reconnect">Reconnect</string>
+    <string name="connectors_personal_disconnect">Disconnect</string>
+    <string name="connectors_personal_disconnect_title">Disconnect %1$s</string>
+    <string name="connectors_personal_connect_another">Connect another account</string>
+    <string name="connectors_personal_disconnect_failed">Couldn\'t disconnect %1$s</string>
+    <string name="connectors_personal_google_client">Needs a Google OAuth client in Team settings.</string>
+    <string name="connectors_personal_disconnect_account">%1$s is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %1$s may need to pick another account.</string>
+    <string name="connectors_personal_disconnect_google">Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s is disconnected. Bots and tasks that used it lose access.</string>
 </resources>

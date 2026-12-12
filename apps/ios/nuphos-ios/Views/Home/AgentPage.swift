@@ -51,7 +51,7 @@ struct AgentPage: View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if page == .chats, !invitations.isEmpty {
-                    TeamInvitationsBanner(count: invitations.count) { showInvitations = true }
+                    TeamInvitationsBanner(invitations: invitations) { showInvitations = true }
                 }
             }
             .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
@@ -220,6 +220,11 @@ struct AgentPage: View {
         guard target.sessionId != openChat?.id, target.sessionId != openingLink else { return }
         if let team = store.teams.first(where: { $0.id == target.teamId }) { store.select(team: team) }
         endEditing()
+        // A Bot's notification opens the Bot's chat, not the Task it started.
+        if let botId = target.botId {
+            Task { await openBotChat(botId) }
+            return
+        }
         if let channel = store.channels.first(where: { $0.sessionId == target.sessionId }) {
             openChat = OpenChat(channel: store.channel(for: channel))
             return
@@ -643,7 +648,7 @@ struct ChannelRow: View {
             let group = (channel.faces?.count ?? 0) >= 2
             Group {
                 if channel.isChannel {
-                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar)
+                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar, groupPhoto: channel.groupPhoto)
                 } else {
                     AgentAvatar(agentId: channel.sessionId, runtime: channel.agentRuntime, size: ListRowMetrics.avatar)
                 }

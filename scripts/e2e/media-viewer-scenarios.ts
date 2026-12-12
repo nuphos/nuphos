@@ -1,4 +1,4 @@
-// #4289: the media viewer's top-right Download saves the image it shows.
+// #4289: the media viewer's Download, in the bar under the image, saves the image it shows.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -14,13 +14,18 @@ const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const IMAGE = resolve(import.meta.dirname, '../../apps/ios/tests/fixtures/media/wide.png')
 
 /** A finalized transfer group holding `bytes`, as an agent's transfer-push.sh leaves it. */
-async function pushed(stack: Stack, fileName: string, bytes: Buffer): Promise<string> {
+export async function pushed(
+  stack: Stack,
+  fileName: string,
+  bytes: Buffer,
+  contentType = 'image/png',
+): Promise<string> {
   const call = client(stack.apiUrl, stack.token)
   const transfers = `/teams/${stack.teamId}/file-transfers`
   const { groupId, files } = (
     await call('POST', transfers, {
       direction: 'download',
-      files: [{ fileName, size: bytes.length, contentType: 'image/png' }],
+      files: [{ fileName, size: bytes.length, contentType }],
     })
   ).body as { groupId: string; files: { uploadUrl: string }[] }
 
@@ -55,7 +60,7 @@ function cite(stack: Stack, marker: string, groupId: string) {
 
 export const mediaViewerScenarios: Scenario[] = [
   {
-    name: "the media viewer's top-right Download saves the image it shows, under its own name",
+    name: "the media viewer's bar Download saves the image it shows, under its own name",
     run: async (page, stack) => {
       const marker = 'E2E_DELIVERY:viewer-download'
       const fileName = 'test-pattern.png'
@@ -79,12 +84,12 @@ export const mediaViewerScenarios: Scenario[] = [
       await close.waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: `${artifacts}/media-viewer-light.png` })
-      const corner = await close.boundingBox()
+      const bar = await viewer.getByRole('group', { name: 'Viewer controls' }).boundingBox()
 
-      if (!corner) throw new Error('The viewer has no close button on screen')
+      if (!bar) throw new Error('The viewer has no control bar on screen')
       await page.screenshot({
-        path: `${artifacts}/media-viewer-corner-light.png`,
-        clip: { x: corner.x + corner.width - 200, y: corner.y - 16, width: 216, height: 60 },
+        path: `${artifacts}/media-viewer-bar-light.png`,
+        clip: { x: bar.x - 16, y: bar.y - 16, width: bar.width + 32, height: bar.height + 32 },
       })
       mkdirSync(join(artifacts, 'saved'), { recursive: true })
       rmSync(saved, { force: true })
@@ -92,6 +97,32 @@ export const mediaViewerScenarios: Scenario[] = [
       await until('the shown image saved under its name', async () =>
         existsSync(saved) ? readFileSync(saved).equals(bytes) : false,
       )
+      // Page zoom takes a window down to these widths: either side of where the name and
+      // the zoom drop out, and 300 px, where Close once ended up off-screen.
+      const size = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+
+      try {
+        for (const width of [528, 527, 300]) {
+          await page.setViewportSize({ width, height: size.height })
+          await until(`close inside the bar at ${String(width)} px`, async () => {
+            const box = await viewer.getByRole('group', { name: 'Viewer controls' }).boundingBox()
+            const button = await close.boundingBox()
+
+            return Boolean(
+              box &&
+              button &&
+              button.x >= box.x &&
+              button.x + button.width <= box.x + box.width &&
+              box.x + box.width <= width,
+            )
+          })
+        }
+      } finally {
+        await page.setViewportSize(size)
+      }
       // Closed again, so the viewer doesn't cover the page for the next scenario.
       await close.click()
       await viewer.waitFor({ state: 'detached' })

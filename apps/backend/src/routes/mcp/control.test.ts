@@ -53,7 +53,7 @@ useRuntimeCatalog({
       provider: 'claude-code',
       label: 'Claude',
       status: 'active',
-      kind: 'external',
+      kind: 'development',
       createdAt: '',
     },
     {
@@ -65,16 +65,7 @@ useRuntimeCatalog({
       local: { deviceLabel: 'Laptop', online: false },
       createdAt: '',
     } as never,
-    {
-      id: 'r2',
-      provider: 'codex',
-      label: 'Codex',
-      status: 'disabled',
-      kind: 'external',
-      createdAt: '',
-    },
   ],
-  withRuntimeReadiness: async (_team, instances) => instances,
 })
 useRunCancel({
   stopConversationTurn: async (conversation) => {
@@ -149,7 +140,7 @@ describe('nuphos_list_runtimes', () => {
         runtime_id: 'r1',
         label: 'Claude',
         agent: 'claude-code',
-        kind: 'external',
+        kind: 'development',
         available: true,
       },
       {
@@ -160,7 +151,6 @@ describe('nuphos_list_runtimes', () => {
         available: false,
         computer: 'Laptop',
       },
-      { runtime_id: 'r2', label: 'Codex', agent: 'codex', kind: 'external', available: false },
     ])
   })
 
