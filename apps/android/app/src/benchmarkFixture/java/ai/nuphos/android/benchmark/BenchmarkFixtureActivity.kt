@@ -56,17 +56,20 @@ class BenchmarkFixtureActivity : ComponentActivity() {
 @Composable
 private fun PhaseMarker(session: ChatSession, scenario: String) {
     var sent by remember { mutableStateOf(false) }
-    var streamed by remember { mutableStateOf(false) }
     LaunchedEffect(session.loaded) {
         if (session.loaded && scenario == BenchmarkFixture.SCENARIO_STREAM && !sent) {
             sent = true
             session.send(BenchmarkFixture.PROMPT)
         }
     }
-    LaunchedEffect(session.isStreaming) { if (session.isStreaming) streamed = true }
+    // Derived from session state only. In the stream scenario the marker reads `ready` for the frames
+    // between the transcript loading and the turn starting, `streaming` from the moment the session
+    // starts the turn (the request is issued, before the first delta) until the stream finishes, then
+    // `ready` again. The streaming benchmark waits for `streaming` in its setup and for `ready` in its
+    // measured block, so it never observes that first `ready`.
     val phase = when {
         !session.loaded -> "benchmark:loading"
-        scenario == BenchmarkFixture.SCENARIO_STREAM && !(streamed && !session.isStreaming) -> "benchmark:streaming"
+        session.isStreaming -> "benchmark:streaming"
         else -> "benchmark:ready"
     }
     Box(Modifier.size(2.dp).semantics { contentDescription = phase })

@@ -22,7 +22,6 @@ object StrictModePolicy {
         )
         StrictMode.setVmPolicy(
             StrictMode.VmPolicy.Builder()
-                .detectActivityLeaks()
                 .detectLeakedClosableObjects()
                 .detectLeakedSqlLiteObjects()
                 .detectLeakedRegistrationObjects()

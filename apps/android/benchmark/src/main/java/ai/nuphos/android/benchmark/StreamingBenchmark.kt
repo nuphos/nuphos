@@ -13,8 +13,9 @@ import org.junit.runner.RunWith
 /**
  * Frame times while an agent reply streams in: the fixture sends one message and its backend answers with
  * about 3,000 characters of Markdown as paced `text-delta` events over roughly six seconds, so every
- * frame re-renders a growing message. The measured block is the stream from its first delta to
- * `atlas-stream-done`.
+ * frame re-renders a growing message. The setup block waits until the session has started the turn
+ * (the request is issued, before the first delta), so the measured block covers the reply streaming in
+ * until the session stops streaming after `atlas-stream-done`.
  */
 @OptIn(ExperimentalMetricApi::class)
 @RunWith(AndroidJUnit4::class)
