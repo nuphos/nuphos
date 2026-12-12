@@ -25,6 +25,7 @@ import { monitoringApi } from './api/monitoring-api.ts'
 import { figmaApi } from './api/figma-api.ts'
 import { supabaseApi } from './api/supabase-api.ts'
 import { vercelApi } from './api/vercel-api.ts'
+import { canvaApi } from './api/canva-api.ts'
 import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
@@ -56,6 +57,7 @@ import type { WindowMonitoringApi } from './api/window-monitoring.ts'
 import type { WindowFigmaApi } from './api/window-figma.ts'
 import type { WindowSupabaseApi } from './api/window-supabase.ts'
 import type { WindowVercelApi } from './api/window-vercel.ts'
+import type { WindowCanvaApi } from './api/window-canva.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
 import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
@@ -94,6 +96,7 @@ declare global {
       WindowFigmaApi &
       WindowSupabaseApi &
       WindowVercelApi &
+      WindowCanvaApi &
       WindowBindingAccessApi &
       WindowSessionAccessApi &
       WindowChannelsApi &
@@ -126,6 +129,7 @@ const rawApi = {
   ...figmaApi,
   ...supabaseApi,
   ...vercelApi,
+  ...canvaApi,
   ...bindingAccessApi,
   ...awsApi,
   ...gcpClustersApi,
@@ -149,6 +153,14 @@ export function onSessionRejected(handler: (() => void) | null): void {
   sessionRejected = handler
 }
 
+let forbidden: (() => void) | null = null
+
+/** Called on every API call refused with `forbidden`. A team that removed this
+ * account answers its polls that way and tells it nothing else. */
+export function onForbidden(handler: (() => void) | null): void {
+  forbidden = handler
+}
+
 export const api = instrumentApi(
   // A call refused for want of a recent code asks for one and runs again.
   withStepUp(rawApi),
@@ -167,6 +179,8 @@ export const api = instrumentApi(
       return
     }
     const parsed = parseAtlasError(error)
+
+    if (parsed.code === 'forbidden') forbidden?.()
 
     // A file transfer is deleted a day after upload, so every view of an older
     // message resolves a group that is gone; its callers show it as expired.

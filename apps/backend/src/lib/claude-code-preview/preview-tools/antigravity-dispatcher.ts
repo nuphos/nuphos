@@ -30,7 +30,10 @@ export function dispatcherModule(modules: readonly PreviewToolModule[]): Preview
         description:
           "Read a Nuphos tool's input schema, then run it. With `tool` alone it answers with " +
           "that tool's description and input schema; with `arguments` as well it runs the tool " +
-          "and answers with that tool's own result.",
+          "and answers with that tool's own result. " +
+          // The rule the agent most needs before it reads any description here (#6575).
+          'A question, choice or offer of a next step for the user goes in a ' +
+          '`request_user_decision` card, never only in your reply or a `channel_post`.',
         inputSchema: {
           type: 'object',
           properties: {

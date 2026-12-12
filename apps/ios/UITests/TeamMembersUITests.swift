@@ -68,11 +68,29 @@ final class TeamMembersUITests: XCTestCase {
 
     func testLeavingTheTeamClosesTheSheet() throws {
         launch()
-        try respond("GET /teams", ["teams": []])
+        try respond("GET /teams", ["teams": [
+            ["id": "64b5f1c2e4b0a1d2c3e4f5a7", "name": "Other", "isOwner": false, "role": "VIEWER"]
+        ]], delayMs: 6000)
         app.buttons["leave-team"].tap()
         // The row is behind the dialog's own button, which is the last one with this name.
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
-        XCTAssertTrue(waitForNo(app.navigationBars["Team members"]), "The sheet stayed after leaving")
+        XCTAssertTrue(app.navigationBars["Team members"].waitForNonExistence(timeout: 2), "The sheet stayed after leaving")
+    }
+
+    func testInviteKeepsEditsWhileSending() throws {
+        launch()
+        try respond("POST /teams/\(team)/invitations", [
+            "invitation": ["id": "v5"], "emailSent": true
+        ], delayMs: 4000)
+        let field = app.textFields["invite-email"]
+        field.tap()
+        field.typeText("barbara@gordon.example")
+        app.buttons["send-invitation"].tap()
+        field.tap()
+        field.typeText(".org")
+        XCTAssertEqual(field.value as? String, "barbara@gordon.example.org")
+        XCTAssertTrue(app.staticTexts["Invitation sent to barbara@gordon.example."].waitForExistence(timeout: 6))
+        XCTAssertEqual(field.value as? String, "barbara@gordon.example.org")
     }
 
     func testScreenshotsInLightAndDark() throws {
@@ -92,7 +110,7 @@ final class TeamMembersUITests: XCTestCase {
     private func launch() {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"] + (XCUIDevice.shared.appearance == .dark ? ["-AppleInterfaceStyle", "Dark"] : [])
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-preview-home", "-preview-no-push", "-page", "chats"] + (XCUIDevice.shared.appearance == .dark ? ["-AppleInterfaceStyle", "Dark"] : [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 10))
@@ -106,8 +124,8 @@ final class TeamMembersUITests: XCTestCase {
         ["id": id, "name": name, "email": "\(id)@example.com", "username": id, "role": role]
     }
 
-    private func respond(_ key: String, _ body: [String: Any], status: Int = 200) throws {
-        responses[key] = ["status": status, "body": body]
+    private func respond(_ key: String, _ body: [String: Any], status: Int = 200, delayMs: Int = 0) throws {
+        responses[key] = ["status": status, "body": body, "delayMs": delayMs]
         try write()
     }
 

@@ -39,6 +39,7 @@ export const BIND_DIALOG_KEYS = [
   'figma',
   'supabase',
   'vercel',
+  'canva',
   'grafana',
   'sonarqube',
   'onprem-k8s',
@@ -47,6 +48,7 @@ export const BIND_DIALOG_KEYS = [
   'lark',
   'whatsapp',
   'mongodb',
+  'mcp',
 ] as const
 
 export type BindDialogKey = (typeof BIND_DIALOG_KEYS)[number]
@@ -69,6 +71,7 @@ export type IntegrationPlatformRow = {
     | 'figma'
     | 'supabase'
     | 'vercel'
+    | 'canva'
     | 'sentry'
     | 'posthog'
     | 'plaud'
@@ -79,6 +82,7 @@ export type IntegrationPlatformRow = {
     | 'lark'
     | 'mongodb'
     | 'onprem-k8s'
+    | 'mcp'
   account: string
   principal: string
   status: string

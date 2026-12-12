@@ -19,6 +19,7 @@ export type ConnectorCategoryId =
   | 'document'
   | 'design'
   | 'messaging'
+  | 'custom'
 
 export type ConnectorCategory = {
   id: ConnectorCategoryId
@@ -62,7 +63,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
   {
     id: 'design',
     label: t('Design'),
-    catalog: ['figma'],
+    catalog: ['figma', 'canva'],
   },
   {
     id: 'source-control',
@@ -116,6 +117,11 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     label: t('Security & compliance'),
     foldedAtRest: true,
     catalog: ['vanta', 'secureframe', 'sonarqube'],
+  },
+  {
+    id: 'custom',
+    label: t('Custom'),
+    catalog: ['mcp'],
   },
 ]
 

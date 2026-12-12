@@ -8,7 +8,7 @@ import { agentLog } from './agent-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { joinTeam } from './dashboard-scenarios.ts'
 import { until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
+import { startMemberComputer, startSecondComputer } from './second-computer.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -79,6 +79,8 @@ export const memberStreamScenarios: Scenario[] = [
       try {
         const owner = client(stack.apiUrl, stack.token)
         const teammate = await joinTeam(stack, 'streams')
+
+        await startMemberComputer(stack, teammate)
         const role = async (to: string) => {
           const changed = await owner('PATCH', `/teams/${stack.teamId}/members/${teammate.id}`, {
             role: to,

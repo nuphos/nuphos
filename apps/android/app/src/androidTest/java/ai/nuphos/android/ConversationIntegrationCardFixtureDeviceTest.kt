@@ -128,6 +128,9 @@ class ConversationIntegrationCardFixtureDeviceTest {
                 path.endsWith("/favorites") -> """{"entries":[],"revision":0}"""
                 path.endsWith("/members") -> """{"members":[]}"""
                 path.endsWith("/connectors") -> "{}"
+                // My connections reads the member's own accounts and whether Google ones can connect.
+                path == "/personal-credentials" -> """{"credentials":[]}"""
+                path == "/teams/$team/google-oauth-client" -> """{"clientId":"fixture-client"}"""
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
                 else -> {

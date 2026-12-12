@@ -62,4 +62,27 @@
     <string name="connectors_error_invalid">有効な %1$s を入力してください。</string>
     <string name="connectors_error_need_api_token">API トークンを 1 つ以上入力してください。</string>
     <string name="connectors_error_need_token_or_login">トークン、またはユーザー名とパスワードの両方を入力してください。</string>
+    <string name="connectors_personal_title">自分の接続</string>
+    <string name="connectors_shared_title">チームと共有</string>
+    <string name="connectors_personal_intro">自分のアカウントを接続すると、ボットやタスクがあなたとして操作します。</string>
+    <string name="connectors_personal_summary_github">コミット、PR、コメントをあなた自身として作成します。</string>
+    <string name="connectors_personal_summary_linear">Issue とコメントをあなた自身として作成します。</string>
+    <string name="connectors_personal_summary_gmail">自分のメールを読み、下書きし、送信します。</string>
+    <string name="connectors_personal_summary_google_drive">自分のファイルを検索、閲覧、保存します。</string>
+    <string name="connectors_personal_summary_google_calendar">予定を確認し、イベントを設定します。</string>
+    <string name="connectors_personal_summary_outlook">Outlook のメールを読み、下書きし、送信します。</string>
+    <string name="connectors_personal_summary_outlook_calendar">Outlook の予定を確認し、イベントを設定します。</string>
+    <string name="connectors_personal_summary_onedrive">自分の OneDrive のファイルを検索、読み取り、保存します。</string>
+    <string name="connectors_personal_summary_microsoft_teams">チャットとチャネルのメッセージを読み、投稿します。職場または学校のアカウントが必要です。</string>
+    <string name="connectors_personal_connected_as">%1$s として接続済み</string>
+    <string name="connectors_personal_reconnect_required">再接続が必要</string>
+    <string name="connectors_personal_reconnect">再接続</string>
+    <string name="connectors_personal_disconnect">接続を解除</string>
+    <string name="connectors_personal_disconnect_title">%1$s の接続を解除</string>
+    <string name="connectors_personal_connect_another">別のアカウントを接続</string>
+    <string name="connectors_personal_disconnect_failed">%1$s の接続を解除できませんでした</string>
+    <string name="connectors_personal_google_client">チーム設定で Google OAuth クライアントを追加する必要があります。</string>
+    <string name="connectors_personal_disconnect_account">%1$s の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。%1$s を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。</string>
+    <string name="connectors_personal_disconnect_google">ボットやタスクはアクセスできなくなります。Gmail と Google ドライブの両方の接続を解除すると、Google が許可を取り消します。</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s の接続を解除します。これを使用していたボットとタスクはアクセスできなくなります。</string>
 </resources>

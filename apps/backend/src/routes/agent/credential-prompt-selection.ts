@@ -28,6 +28,7 @@ export type AgentCredentialAccessSelection = Pick<
   | 'figmaIntegrationIds'
   | 'supabaseIntegrationIds'
   | 'vercelIntegrationIds'
+  | 'canvaIntegrationIds'
   | 'posthogIntegrationIds'
   | 'plaudAccountIds'
   | 'githubInstallationIds'
@@ -175,6 +176,11 @@ export function selectAgentCredentials(
     vercelIntegrations: pick(
       options.vercelIntegrations,
       access.vercelIntegrationIds,
+      (integration) => integration.integrationId,
+    ),
+    canvaIntegrations: pick(
+      options.canvaIntegrations,
+      access.canvaIntegrationIds,
       (integration) => integration.integrationId,
     ),
     posthogIntegrations: pick(

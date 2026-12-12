@@ -122,7 +122,9 @@ Environment secrets:
   certificates.
 - `APPLE_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile for
   `ai.nuphos.ios`. Its name must match `PROVISIONING_PROFILE_SPECIFIER` in the
-  project and `ExportOptions.plist`. If it lacks Push Notifications, the build ships without push
+  project and `ExportOptions.plist`. Enable App Groups with `group.ai.nuphos.ios`
+  on that App ID before generating the profile; the app's entitlements declare
+  it. If it lacks Push Notifications, the build ships without push
   and the run warns.
 - `APPLE_WIDGETS_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile
   for the widget extension (the Live Activity and the Home Screen and Lock

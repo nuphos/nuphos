@@ -2,24 +2,18 @@ import { upgradeWebSocket } from 'hono/bun'
 import { z } from 'zod'
 
 import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
-import { isLocalRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { boxUpdateStatus } from '@/lib/claude-code-preview/box-update'
 import { localRuntimeStatus } from '@/lib/claude-code-preview/local-runtime-report'
 import {
   listRuntimeInstances,
   requireRuntimeInstance,
-  withRuntimeReadiness,
 } from '@/lib/claude-code-preview/runtime-catalog'
 import {
   deviceMetricsRuntimeId,
   listRuntimeMetricSamples,
 } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
-import {
-  removeTeamRuntime,
-  renameTeamRuntime,
-  setTeamRuntimeStatus,
-} from '@/lib/claude-code-preview/runtime-registry'
 import {
   runtimeTerminalTarget,
   runtimeTerminalEvents,
@@ -41,30 +35,6 @@ import { registerRuntimeQuotaRoutes } from './runtime-quota'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
-
-const label = z.string().trim().min(1).max(120)
-const updateSchema = z
-  .object({
-    label: label.optional(),
-    defaults: z.unknown().optional(),
-    status: z.enum(['active', 'disabled']).optional(),
-  })
-  .strict()
-
-/**
- * A computer's agent is changed through that computer (its own agent routes), never as a
- * team runtime: answer that plainly instead of "no longer available".
- */
-function teamRuntimeId(runtimeId: string): string {
-  if (isLocalRuntimeId(runtimeId))
-    throw new AppError(
-      400,
-      'local_agent_not_team_runtime',
-      "This agent runs on a computer. Manage it from that computer's agents instead.",
-    )
-
-  return runtimeId
-}
 
 export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
   registerRuntimeFileRoutes(teamScoped)
@@ -89,12 +59,7 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
   teamScoped.get('/agent-runtimes', async (c) => {
     const teamId = c.get('teamId')
 
-    return c.json({
-      runtimes: await withRuntimeReadiness(
-        teamId,
-        await listRuntimeInstances(teamId, c.get('userId')),
-      ),
-    })
+    return c.json({ runtimes: await listRuntimeInstances(teamId, c.get('userId')) })
   })
   teamScoped.get(
     '/agent-runtimes/:runtimeId/models',
@@ -180,52 +145,25 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
     },
   )
 
+  // Registering a runtime by address is gone: a runtime joins as a computer.
+  for (const path of [
+    '/agent-runtimes/external',
+    '/agent-runtimes/pair',
+    '/claude-code-runtimes',
+    '/codex-runtimes',
+  ])
+    teamScoped.post(path, requireTeamRole('ADMINISTRATOR'), () => {
+      throw new AppError(
+        410,
+        'runtime_registration_removed',
+        'Connecting a runtime by address is no longer supported. Join it as a computer instead: create a token with `nuphos-admin join-token`, then start the runtime with `nuphos agent --join`.',
+      )
+    })
   teamScoped.post('/agent-runtimes', requireTeamRole('ADMINISTRATOR'), () => {
     throw new AppError(
       410,
       'managed_runtime_retired',
       'Managed runtimes are being retired. Add a computer from Nuphos or connect your own computer instead.',
     )
-  })
-  teamScoped.patch(
-    '/agent-runtimes/:runtimeId',
-    requireTeamRole('ADMINISTRATOR'),
-    zv('json', updateSchema),
-    async (c) => {
-      const teamId = c.get('teamId')
-      const instance = await requireRuntimeInstance(teamId, teamRuntimeId(c.req.param('runtimeId')))
-      const patch = c.req.valid('json')
-
-      if (
-        instance.kind === 'development' &&
-        (patch.label !== undefined || patch.status !== undefined)
-      )
-        throw new AppError(
-          400,
-          'invalid_request',
-          'Manage this agent in the local development configuration',
-        )
-      if (instance.kind === 'external') {
-        if (patch.label !== undefined) await renameTeamRuntime(teamId, instance.id, patch.label)
-        if (patch.status !== undefined)
-          await setTeamRuntimeStatus(teamId, instance.id, patch.status)
-      }
-
-      return c.json(await requireRuntimeInstance(teamId, instance.id))
-    },
-  )
-  teamScoped.delete('/agent-runtimes/:runtimeId', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const teamId = c.get('teamId')
-    const instance = await requireRuntimeInstance(teamId, teamRuntimeId(c.req.param('runtimeId')))
-
-    if (instance.kind === 'development')
-      throw new AppError(
-        400,
-        'invalid_request',
-        'Manage this agent in the local development configuration',
-      )
-    await removeTeamRuntime(teamId, instance.id)
-
-    return c.body(null, 204)
   })
 }

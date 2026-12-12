@@ -1,6 +1,11 @@
 import { callJson, teamQuery } from './http'
 
 import type { ChannelAgent, ChannelMention } from '../../src/api/agent-types'
+import type {
+  BotGuestChat,
+  BotGuestMessage,
+  TeamDirectoryMember,
+} from '../../src/api/bot-directory-types'
 import type { FileTransferGroup } from '../../src/types'
 
 const at = (sessionId: string) => `/agent/conversations/${encodeURIComponent(sessionId)}`
@@ -31,6 +36,8 @@ export type NewBot = {
   runtimeId?: string
   agentRuntime?: string
   runtimeLabel?: string
+  /** Whether teammates may find the Bot and add it to their chats (#5683). */
+  public?: boolean
 }
 
 /** "+" on Bots: a Bot with a name and a face, before anyone types. */
@@ -123,4 +130,40 @@ export function startBotOnboarding(
   return callJson('POST', `${at(sessionId)}/bot-onboarding${teamQuery(teamId)}`, {
     channelId,
   })
+}
+
+/** The team's people and the Bots the viewer may bring into a chat: their public ones and the viewer's own (#5683). */
+export async function getTeamDirectory(
+  teamId: string,
+): Promise<{ members: TeamDirectoryMember[] }> {
+  return callJson('GET', `/agent/team-directory${teamQuery(teamId)}`)
+}
+
+/** The owner makes a Bot public, or private again. */
+export async function setBotPublic(
+  sessionId: string,
+  teamId: string,
+  isPublic: boolean,
+): Promise<{ public: boolean }> {
+  return callJson('PATCH', `${at(sessionId)}/visibility`, { public: isPublic, teamId })
+}
+
+/** The chats teammates brought a Bot into without its owner, for the owner to read (#5683). */
+export async function listBotGuestChats(
+  botId: string,
+  teamId: string,
+): Promise<{ chats: BotGuestChat[] }> {
+  return callJson('GET', `${at(botId)}/guest-chats${teamQuery(teamId)}`)
+}
+
+/** What the Bot saw of one of those chats; read-only. */
+export async function readBotGuestChat(
+  botId: string,
+  chatId: string,
+  teamId: string,
+): Promise<{ messages: BotGuestMessage[] }> {
+  return callJson(
+    'GET',
+    `${at(botId)}/guest-chats/${encodeURIComponent(chatId)}${teamQuery(teamId)}`,
+  )
 }

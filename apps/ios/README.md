@@ -11,7 +11,7 @@ xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug
 
 ## UI tests in CI
 
-The UI tests (`nuphos-iosUITests`) take about an hour serially, so they do not run on every pull request.
+The UI tests (`nuphos-iosUITests`) take about three hours serially, so they do not run on every pull request.
 `.github/workflows/ios-ui.yml` runs all of them every night on `main`, and on any branch you dispatch it on.
 A failed test fails the job, and a failed nightly run opens or updates an issue listing the failed tests.
 When a change affects iOS screens or the UI tests themselves, run it on the pull request's branch and link the run:

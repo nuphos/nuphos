@@ -55,7 +55,9 @@ mock.module('../../lib/agentAvatarChoices', () => ({ receiveAgentAvatars: () => 
 mock.module('../ui/toast', () => ({ toast: { apiError: () => {} } }))
 mock.module('../channels/botChannel', () => ({
   createBotChannel: () => Promise.resolve('made-chat'),
+  openChatWithBot: () => Promise.resolve('made-dm'),
 }))
+mock.module('../agent/useTeamDirectory', () => ({ useTeamDirectory: () => [] }))
 mock.module('../channels/BotImportDialog', () => ({ BotImportDialog: () => null }))
 mock.module('../channels/BotTemplateDialog', () => ({ BotTemplateDialog: () => null }))
 mock.module('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me' }) }))
@@ -87,6 +89,8 @@ test('connect before creating, preserving the name and avatar when returning to 
     HTMLElement: dom.HTMLElement,
     Element: dom.Element,
     Node: dom.Node,
+    requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
+    cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
     IS_REACT_ACT_ENVIRONMENT: true,
   }
   const originals = Object.keys(values).map(
@@ -167,6 +171,7 @@ test('connect before creating, preserving the name and avatar when returning to 
         onboarding: true,
         locale,
         title: 'Helper',
+        public: false,
         avatar: '03-mona-lisa',
         runtimeId: 'ready-runtime',
         agentRuntime: 'codex',

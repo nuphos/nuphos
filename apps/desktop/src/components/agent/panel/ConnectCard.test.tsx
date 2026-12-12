@@ -163,3 +163,43 @@ test('a personal Connect card for a credential never connected offers Connect, w
   assert.equal(onOpen.mock.calls.length, 1)
   await act(() => root.unmount())
 })
+
+// #6511: the member's own Gmail, refused by Google, is not Connected even when the selection has it.
+test('a personal Connect card for a credential that needs reconnecting offers Reconnect', async () => {
+  const dom = setUpDom()
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const refused = {
+    ...credentials,
+    value: { ...allCredentialAccess({}), personalCredentialIds: ['gmail'] },
+    options: { personalCredentials: [{ provider: 'gmail', status: 'reconnect_required' }] },
+  } as unknown as NonNullable<ConnectCardContextValue['credentials']>
+
+  await act(() =>
+    root.render(
+      createElement(
+        ConnectCardContext.Provider,
+        { value: { send: () => true, credentials: refused } },
+        createElement(PersonalConnectCard, {
+          toolCallId: 'call-1',
+          teamId: 'team',
+          reason: 'Connect your Gmail',
+          state: 'open',
+          providers: ['gmail'],
+        }),
+      ),
+    ),
+  )
+  const reconnect = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Reconnect',
+  )
+
+  assert.ok(!container.textContent?.includes('Connected'), container.textContent)
+  assert.ok(reconnect, container.textContent)
+  await act(() => (reconnect as unknown as HTMLElement).click())
+  assert.deepEqual(connectPersonalCredential.mock.calls.at(-1), ['gmail', 'team'])
+  await act(() => root.unmount())
+})

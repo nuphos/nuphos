@@ -172,6 +172,7 @@ export const CONNECTOR_INFO_PROVIDERS = [
   'figma',
   'supabase',
   'vercel',
+  'canva',
   'upstash',
   'resend',
   'linear',
@@ -202,6 +203,7 @@ export const CONNECTOR_INFO_PROVIDERS = [
   'github',
   'gitlab',
   'grafana',
+  'mcp',
 ] as const
 export type ConnectorInfoProvider = (typeof CONNECTOR_INFO_PROVIDERS)[number]
 
@@ -215,6 +217,7 @@ export const CONNECTOR_INFO_LABELS: Record<ConnectorInfoProvider, string> = {
   figma: 'Figma',
   supabase: 'Supabase',
   vercel: 'Vercel',
+  canva: 'Canva',
   upstash: 'Upstash',
   resend: 'Resend',
   linear: 'Linear',
@@ -245,4 +248,5 @@ export const CONNECTOR_INFO_LABELS: Record<ConnectorInfoProvider, string> = {
   github: 'GitHub',
   gitlab: 'GitLab',
   grafana: 'Grafana',
+  mcp: 'Custom MCP',
 }

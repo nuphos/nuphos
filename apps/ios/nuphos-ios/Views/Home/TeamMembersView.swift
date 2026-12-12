@@ -10,6 +10,7 @@ struct TeamMembersSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var members: [TeamMember] = []
     @State private var invitations: [SentInvitation] = []
+    @State private var loadGeneration = 0
     @State private var loaded = false
     @State private var busy = false
     @State private var error: String?
@@ -126,6 +127,7 @@ struct TeamMembersSheet: View {
                     .foregroundStyle(Theme.body).frame(minHeight: 44)
                 }
                 .disabled(busy)
+                .accessibilityLabel(Text(member.displayName) + Text(", ") + Text(TeamRole.named(member.role).title))
                 .accessibilityIdentifier("member-menu-\(member.id)")
             } else {
                 Text(TeamRole.named(member.role).title).font(.callout).foregroundStyle(Theme.muted)
@@ -143,9 +145,11 @@ struct TeamMembersSheet: View {
             Spacer(minLength: 8)
             Button("Resend") { run { try await resend(invitation) } }
                 .font(.callout).foregroundStyle(Theme.link).frame(minHeight: 44)
+                .accessibilityLabel(Text("Resend") + Text(", ") + Text(invitation.inviteeEmail))
                 .accessibilityIdentifier("resend-\(invitation.id)")
             Button("Cancel") { cancelling = invitation }
                 .font(.callout).foregroundStyle(Theme.body).frame(minHeight: 44)
+                .accessibilityLabel(Text("Cancel") + Text(", ") + Text(invitation.inviteeEmail))
                 .accessibilityIdentifier("cancel-\(invitation.id)")
         }
         .buttonStyle(.plain).disabled(busy)
@@ -168,10 +172,21 @@ struct TeamMembersSheet: View {
     }
 
     private func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
         do {
-            members = try await NuphosAPI.teamMembers(token: store.token, teamId: team.id, includeRemoved: false)
-            if isAdmin { invitations = try await NuphosAPI.sentInvitations(token: store.token, teamId: team.id) }
-        } catch { self.error = error.localizedDescription }
+            let people = try await NuphosAPI.teamMembers(token: store.token, teamId: team.id, includeRemoved: false)
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            members = people
+            if isAdmin {
+                let pending = try await NuphosAPI.sentInvitations(token: store.token, teamId: team.id)
+                guard generation == loadGeneration, !Task.isCancelled else { return }
+                invitations = pending
+            }
+        } catch {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
         loaded = true
     }
 

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 
 import { agentLog } from './agent-log.ts'
-import { backendLog } from './backend-log.ts'
+import { appDeviceId, backendLog } from './backend-log.ts'
 import { calledTool } from './computer-scenarios.ts'
 import { newTask, send } from './ui.ts'
 
@@ -39,7 +39,12 @@ export const vaultAgentScenarios: Scenario[] = [
       await page.keyboard.press('Escape')
 
       await newTask(page)
-      await send(page, `List it E2E_CALL vault_list {"label":"List"} E2E_DELIVERY:vault-listed`)
+      const device = appDeviceId(stack)
+
+      await send(
+        page,
+        `List it E2E_CALL vault_list ${JSON.stringify({ label: 'List', device })} E2E_DELIVERY:vault-listed`,
+      )
       await page.getByText('ACK E2E_DELIVERY:vault-listed').waitFor()
       const listed = answerOf<{ items?: { userId: string; item: string }[] }>(
         await calledTool(stack, 'vault_list'),
@@ -47,7 +52,7 @@ export const vaultAgentScenarios: Scenario[] = [
       const owner = listed.items?.find((entry) => entry.item === 'agent-token')?.userId
 
       if (!owner) throw new Error(`vault_list did not list the item: ${JSON.stringify(listed)}`)
-      const args = JSON.stringify({ label: 'Open', owner, item: 'agent-token' })
+      const args = JSON.stringify({ label: 'Open', owner, item: 'agent-token', device })
 
       await send(page, `Open it E2E_CALL vault_get ${args} E2E_DELIVERY:vault-opened`)
       await page.getByText('ACK E2E_DELIVERY:vault-opened').waitFor()

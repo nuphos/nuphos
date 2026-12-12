@@ -16,5 +16,4 @@
     <string name="widget_working">Trabajando…</string>
     <string name="widget_new_post">Nueva publicación</string>
     <string name="widget_no_new_posts">No hay publicaciones nuevas</string>
-    <string name="widget_no_posts_yet">Todavía no hay publicaciones</string>
 </resources>

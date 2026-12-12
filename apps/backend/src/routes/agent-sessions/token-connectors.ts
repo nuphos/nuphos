@@ -8,6 +8,7 @@ import { supabaseScoped } from '@/routes/agent-sessions/supabase'
 import { trelloScoped } from '@/routes/agent-sessions/trello'
 import { vercelScoped } from '@/routes/agent-sessions/vercel'
 import { personalCredentialTokenRoutes } from '@/routes/personal-credential-handouts'
+import { canvaScoped } from '@/routes/agent-sessions/canva'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -30,3 +31,4 @@ sessionScopedConnectors.route('/vercel-integrations/:integrationId', vercelScope
 // the session's team mount, so the handout is mounted here as well as under
 // /teams/:teamId. The route itself checks the conversation token and its selection.
 sessionScopedConnectors.route('/personal-credentials', personalCredentialTokenRoutes)
+sessionScopedConnectors.route('/canva-integrations/:integrationId', canvaScoped)

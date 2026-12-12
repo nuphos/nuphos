@@ -32,7 +32,7 @@ const instance = (id: string, extra: Partial<RuntimeInstance> = {}): RuntimeInst
   provider: 'claude-code',
   label: `Agent ${id}`,
   status: 'active',
-  kind: 'external',
+  kind: 'development',
   createdAt: '',
   ...extra,
 })
@@ -76,7 +76,7 @@ useRuntimeCatalog({
 
     return instances
   },
-  listRuntimeQuotas: async (_teamId: string, instances: RuntimeInstance[]) =>
+  listRuntimeQuotas: async (instances: RuntimeInstance[]) =>
     instances.map((entry) => quota(entry.id, usedPercent[entry.id] ?? 0)),
 })
 useConversationChatRoute({
@@ -278,7 +278,7 @@ test('a model its endpoint does not serve moves the conversation on down the lis
 test('a teammate’s turn falls back to a Box or team agent they may use, never a computer', async () => {
   usedPercent = { a: 95 }
   instances = [
-    instance('a', { kind: 'external' }),
+    instance('a', { kind: 'development' }),
     computer('b'),
     computer('c', { shared: { level: 'full' } }),
     computer('d', { box: { provider: 'instabox' } as never }),
@@ -293,7 +293,7 @@ test('a teammate’s turn falls back to a Box or team agent they may use, never 
 
 test('a teammate’s turn falls back to a team runtime when theirs is out of usage', async () => {
   usedPercent = { a: 95 }
-  instances = [instance('a', { kind: 'external' }), instance('b', { kind: 'external' })]
+  instances = [instance('a', { kind: 'development' }), instance('b', { kind: 'development' })]
   list = ['b']
 
   expect((await fallBackBeforeTurn(conversation, 'teammate'))?.runtimeId).toBe('b')

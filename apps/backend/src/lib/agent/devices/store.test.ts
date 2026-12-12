@@ -294,7 +294,7 @@ describe('who added an agent', () => {
     expect((await getAgentDevice('u1', 'mac-1'))?.addedAgents).toEqual([])
   })
 
-  test('an agent its host removed takes its sign-in along; a forgotten one keeps it', async () => {
+  test('an agent its host removed takes its sign-in along', async () => {
     const at = new Date()
 
     await devices.updateOne(
@@ -310,10 +310,8 @@ describe('who added an agent', () => {
       },
     )
     await removeDeviceAgent('u1', 'mac-1', { instanceId: work })
-    // A Box's default agent removed through its host goes with its accounts too.
+    // A computer's own agent removed through its host goes with its accounts too.
     await removeDeviceAgent('u1', 'mac-1', { provider: 'codex' })
-    // A person's own default agent forgotten keeps its CLI login, so its sign-in stays to be ended.
-    await removeDeviceAgent('u1', 'mac-1', { provider: 'claude-code' }, { forgetOnly: true })
 
     expect((await getAgentDevice('u1', 'mac-1'))?.signIns?.map((entry) => entry.agent)).toEqual([
       'claude-code',
@@ -325,6 +323,13 @@ describe('who added an agent', () => {
     await recordDeviceAgents('u1', 'mac-1', { agents: {}, instances: [] })
 
     expect((await getAgentDevice('u1', 'mac-1'))?.addedAgents).toEqual([])
+  })
+
+  test('a host that reports its inventory is noted as listing its agents', async () => {
+    await recordDeviceAgents('u1', 'mac-1', { agents: {}, instances: [] })
+    expect((await getAgentDevice('u1', 'mac-1'))?.listsAgents).toBeUndefined()
+    await recordDeviceAgents('u1', 'mac-1', { agents: {}, instances: [], agentInventory: [] })
+    expect((await getAgentDevice('u1', 'mac-1'))?.listsAgents).toBe(true)
   })
 
   test('an addition noted while a report is being written survives it', async () => {
@@ -420,6 +425,15 @@ describe('an agent that signs out', () => {
         { instanceId: work, provider: 'codex', label: 'Codex', cli: { installed: true, loggedIn } },
       ],
     }) as unknown as LocalRuntimeStatus
+  const listed = (loggedIn: boolean | null) =>
+    ({
+      ...report(true),
+      agents: {
+        'claude-code': { cli: { installed: true, loggedIn: true } },
+        grok: { cli: { installed: true, loggedIn } },
+      },
+      agentInventory: ['claude-code', 'grok'],
+    }) as unknown as LocalRuntimeStatus
   let warn: ReturnType<typeof spyOn<Console, 'warn'>>
   const signedOut = () =>
     warn.mock.calls
@@ -478,6 +492,19 @@ describe('an agent that signs out', () => {
     await recordDeviceAgents('u1', 'mac-1', report(false))
 
     expect(signedOut()).toHaveLength(1)
+  })
+
+  test('an agent of its own a host lists is not told signed out before it ever signed in', async () => {
+    await recordDeviceAgents('u1', 'mac-1', listed(null))
+    await recordDeviceAgents('u1', 'mac-1', listed(false))
+
+    expect(signedOut()).toEqual([])
+    // Once it has signed in, true, null, false still counts once.
+    await recordDeviceAgents('u1', 'mac-1', listed(true))
+    await recordDeviceAgents('u1', 'mac-1', listed(null))
+    await recordDeviceAgents('u1', 'mac-1', listed(false))
+
+    expect(signedOut()).toEqual([expect.objectContaining({ provider: 'grok' })])
   })
 
   test('a report that keeps it signed in logs nothing', async () => {

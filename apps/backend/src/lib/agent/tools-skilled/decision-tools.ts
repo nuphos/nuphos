@@ -3,10 +3,11 @@ import { z } from 'zod'
 
 import { PERSONAL_CREDENTIAL_PROVIDERS } from '@/models/personal-credentials'
 
-import { aboutField } from './decision-about'
+import { contextFields } from './decision-about'
 import {
   bodyField,
   bodyRequired,
+  filesField,
   multiSelectField,
   optionsField,
   questionField,
@@ -22,9 +23,8 @@ import type { ExplicitUserDecision } from './types'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { SelectionKey } from '@/lib/claude-code-preview/credential-lister'
 
-// Connectors the desktop's in-chat Connect card can bind and then select for the
-// conversation, each with the field of the conversation's credential selection
-// its bindings land in. Selecting one there answers the question that asked for it.
+// Connectors the desktop's in-chat Connect card can bind and then select for the conversation,
+// each with the credential selection field its bindings land in; selecting one answers the question.
 export const CONNECTABLE_PROVIDERS = {
   github: 'githubInstallationIds',
   gitlab: 'gitlabBindingIds',
@@ -37,6 +37,7 @@ export const CONNECTABLE_PROVIDERS = {
   figma: 'figmaIntegrationIds',
   supabase: 'supabaseIntegrationIds',
   vercel: 'vercelIntegrationIds',
+  canva: 'canvaIntegrationIds',
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',
@@ -180,6 +181,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'Ask related questions together in one call through `questions` rather than one card after another. ' +
         "Write `question`, `body` and `options` in the user's language from the Response language section, even when the messages you received are in another language: the user reads the card, not your prompt. " +
         'The card is listed in the Inbox until answered, so `body` must hold all they need to decide, without the chat. It is required, except for `credential` and `integration` questions, whose own card explains them. ' +
+        'Attach what they decide from, such as a screenshot or a report, in `files`: transfer group ids you pushed, as channel_post takes them; the card shows them as file cards. ' +
         'When it is about a PR or issue linked with bind_session_resource, or another of your conversations (a sub-agent thread, or the session that will act on the answer), name them in `about`: their changes then remind you of the question, to withdraw or update it, and the conversations named are told the answer too, so they need not ask again. ' +
         'The result carries a `requestId`; while the question is open, update_user_decision corrects it and withdraw_user_decision removes it once it no longer applies. ' +
         'After it returns, never make the choice yourself or do the work that depends on it. You may continue with work that does not depend on the answer, or end your turn: the answer arrives as a new message either way.',
@@ -200,6 +202,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
           options: optionsField.optional(),
           multiSelect: multiSelectField.optional(),
           questions: questionsField.optional(),
+          files: filesField.optional(),
           providers: z
             .array(PROVIDER_ITEM)
             .min(1)
@@ -216,14 +219,14 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
             ),
           ...secretSchema,
           device: z.string().optional().describe('`computer` only: the computer to hand over.'),
-          about: aboutField.optional(),
+          ...contextFields,
         })
         .superRefine(bodyRequired),
       execute: async (input) => {
         const problem = cardProblem(input)
 
         if (problem) throw new Error(problem)
-        const { label: _label, category, question, body, multiSelect, questions } = input
+        const { label: _label, category, question, body, multiSelect, questions, files } = input
         const options = category === 'computer' ? [...COMPUTER_OPTIONS] : input.options
         const providers = category === 'integration' ? input.providers : undefined
         const credentials = category === 'integration' ? input.credentials : undefined
@@ -236,6 +239,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
           ...(options ? { options } : {}),
           ...(options && multiSelect ? { multiSelect } : {}),
           ...(questions ? { questions } : {}),
+          ...(files?.length ? { files } : {}),
         }
 
         onExplicitUserDecision(decision)

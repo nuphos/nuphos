@@ -44,6 +44,18 @@ test('bare paths in prose and path-only inline code become file links', () => {
   assert.doesNotMatch(html, /<a[^>]*><code[^>]*>npm i/)
 })
 
+test('inline code that is only a web address links to it', () => {
+  const html = render(
+    '`https://example.com/docs/setup` `see https://example.com/a` `ftp://example.com/f`',
+  )
+
+  assert.equal(html.match(/<a /g)?.length, 1)
+  assert.match(
+    html,
+    /<a href="https:\/\/example\.com\/docs\/setup"><code[^>]*>https:\/\/example\.com\/docs\/setup<\/code><\/a>/,
+  )
+})
+
 test('code blocks render exactly as without file links, even when they hold only paths', () => {
   for (const markdown of [
     '```\n/data/workspace/c.md\n/data/workspace/d.md:12\n```',

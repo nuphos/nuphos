@@ -49,6 +49,7 @@ export type AddIntegrationKey =
   | 'figma'
   | 'supabase'
   | 'vercel'
+  | 'canva'
   | 'upstash'
   | 'resend'
   | 'instabox'
@@ -56,6 +57,7 @@ export type AddIntegrationKey =
   | 'discord'
   | 'lark'
   | 'whatsapp'
+  | 'mcp'
 
 export type CatalogItem = {
   key: AddIntegrationKey
@@ -112,6 +114,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
   supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },
   vercel: { name: 'Vercel', description: t('Projects, deployments, logs & domains.') },
+  canva: { name: 'Canva', description: t('Designs, folders, assets & comments.') },
   resend: { name: 'Resend', description: t('Send transactional email.') },
   instabox: {
     name: 'instabox',
@@ -121,6 +124,10 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   discord: { name: 'Discord', description: t('Mention Nuphos in Discord channels.') },
   lark: { name: 'Lark (Feishu)', description: t('Chat with Nuphos from Lark (Feishu) groups.') },
   whatsapp: { name: 'WhatsApp', description: t('Chat with Nuphos from your own WhatsApp.') },
+  mcp: {
+    name: t('Custom MCP server'),
+    description: t('Any remote MCP server, selectable in a conversation’s connector menu.'),
+  },
 }
 
 // Alternate names people type instead of the official one. These have to be
@@ -149,12 +156,14 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   figma: 'design ui mockup prototype frames',
   supabase: 'postgres sql database',
   vercel: 'deploy hosting nextjs',
+  canva: 'design graphics presentation social poster',
   github: 'git',
   gitlab: 'git',
   jira: 'atlassian',
   resend: 'smtp',
   trello: 'smtp',
   lark: '飛書 飞书',
+  mcp: 'model context protocol remote',
 }
 
 function isAddIntegrationKey(key: string): key is AddIntegrationKey {

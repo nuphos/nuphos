@@ -80,6 +80,7 @@
                 <data android:scheme="nuphos" android:host="figma-callback" />
                 <data android:scheme="nuphos" android:host="supabase-callback" />
                 <data android:scheme="nuphos" android:host="vercel-callback" />
+                <data android:scheme="nuphos" android:host="canva-callback" />
                 <data android:scheme="nuphos" android:host="plaud-callback" />
                 <data android:scheme="nuphos" android:host="sentry-callback" />
                 <data android:scheme="nuphos" android:host="github-callback" />

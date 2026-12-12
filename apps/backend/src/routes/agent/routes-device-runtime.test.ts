@@ -313,12 +313,15 @@ describe('device runtime tunnel route', () => {
 
       poll()
     })
-    expect(recorded[0]).toEqual([
-      'owner',
-      'd1',
-      { agents: {} },
-      { ip: '203.0.113.7', city: 'Taipei', country: 'TW' },
-    ])
+    // The CF headers above are the connecting app's to write, so they are not
+    // what is recorded: the origin is this connection's own peer, with no
+    // Cloudflare place attached (CLIENT_IP_SOURCE defaults to `socket`). The
+    // exact spelling of loopback is the runtime's — v4, v6, or v4-mapped.
+    const [, , , origin] = recorded[0] as [string, string, unknown, { ip: string }]
+
+    expect(Object.keys(origin)).toEqual(['ip'])
+    // eslint-disable-next-line sonarjs/no-hardcoded-ip -- loopback, whichever form Bun reports it in
+    expect(['127.0.0.1', '::1', '::ffff:127.0.0.1']).toContain(origin.ip)
     desktop.close()
   })
 

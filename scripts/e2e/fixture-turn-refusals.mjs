@@ -44,6 +44,18 @@ export function refuse(text, outOfUsage, turn) {
       code: -32603,
     })
   }
+  // #4302: the provider's 429 once, before any output: the turn is refused for now, not failed.
+  const limited = `${process.env.E2E_ACP_LOG}.rate-limited-once`
+
+  if (text.includes('E2E_RATE_LIMIT_ONCE') && !existsSync(limited)) {
+    writeFileSync(limited, '')
+    throw Object.assign(
+      new Error(
+        'Internal error: API Error: 429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your rate limit"}}',
+      ),
+      { code: -32603 },
+    )
+  }
   // #3160: a conversation too long for the model, on any agent, in DeepSeek's words (#6296).
   // #3401: Claude Code unable to reach its API. E2E_KEY_LIMIT, E2E_KEY_DISABLED: a provider key spent or disabled.
   // #4037: a model the endpoint lacks, on the first agent only so the turn goes on after fallback.

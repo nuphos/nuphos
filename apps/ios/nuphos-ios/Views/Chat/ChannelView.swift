@@ -308,7 +308,7 @@ struct ChannelView: View {
     private var header: some View {
         Button(action: openDetails) {
             HStack(spacing: 8) {
-                ChatIcon(faces: headerFaces, title: channel.title, size: 32)
+                ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.title)
                         .font(Theme.Text.label.weight(.semibold))
@@ -599,10 +599,29 @@ struct ChatIcon: View {
     let faces: [ChatFace]
     let title: String
     var size: CGFloat = 22
+    /// A group's own photo, shown in place of its faces.
+    var groupPhoto: String? = nil
+
+    /// Each photo decoded once: a list row's body runs again as it scrolls.
+    private static let photos = NSCache<NSString, UIImage>()
+
+    static func photo(_ groupPhoto: String?) -> UIImage? {
+        guard let groupPhoto else { return nil }
+        if let image = photos.object(forKey: groupPhoto as NSString) { return image }
+        guard let data = GroupPhoto.data(groupPhoto), let image = UIImage(data: data) else { return nil }
+        photos.setObject(image, forKey: groupPhoto as NSString)
+        return image
+    }
 
     var body: some View {
         Group {
-            if faces.count >= 2 {
+            if let photo = Self.photo(groupPhoto) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else if faces.count >= 2 {
                 let scale = size / 36
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(faces.prefix(Self.cluster.count).enumerated()), id: \.element.id) { index, member in

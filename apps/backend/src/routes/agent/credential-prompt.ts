@@ -18,6 +18,7 @@ import {
   appendFigmaIntegrationLines,
   appendSupabaseIntegrationLines,
   appendVercelIntegrationLines,
+  appendCanvaIntegrationLines,
   appendGithubInstallationLines,
   appendGitlabBindingLines,
   appendGrafanaInstanceLines,
@@ -97,6 +98,7 @@ export function renderAgentCredentialPrompt(
   appendFigmaIntegrationLines(lines, selected.figmaIntegrations, teamId)
   appendSupabaseIntegrationLines(lines, selected.supabaseIntegrations, teamId)
   appendVercelIntegrationLines(lines, selected.vercelIntegrations, teamId)
+  appendCanvaIntegrationLines(lines, selected.canvaIntegrations, teamId)
   appendGithubInstallationLines(lines, selected.githubInstallations, teamId)
   appendGitlabBindingLines(lines, selected.gitlabBindings, teamId)
   appendGrafanaInstanceLines(lines, selected.grafanaInstances, teamId)

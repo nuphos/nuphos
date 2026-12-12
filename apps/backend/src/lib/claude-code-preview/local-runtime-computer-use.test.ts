@@ -6,7 +6,6 @@ import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/pre
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useDb } from '@/lib/test/doubles/db'
 import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { resolveConversationChatRuntime } from './conversation-chat-route'
@@ -25,10 +24,6 @@ let presence = createMemoryPresenceStore()
 
 useDb({ db: () => memory })
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
-useRuntimeRegistry({
-  listTeamRuntimes: async () => [],
-  resolveTeamRuntimeEndpoints: async () => [],
-})
 const ownerComputer = {
   userId: 'owner',
   deviceId: 'mac-1',
@@ -77,6 +72,8 @@ beforeEach(async () => {
     label: 'MacBook',
     platform: 'darwin',
     allowLocalExec: false,
+    // Its agent was signed in, as one a conversation runs on has been.
+    agents: [{ provider: 'claude-code', signedIn: true }],
     createdAt: new Date(0),
     updatedAt: new Date(0),
   }

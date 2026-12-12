@@ -247,6 +247,11 @@ jobs:
               - '.github/workflows/ci.yml'
             android:
               - 'apps/android/**'
+              # The phone runtime (apps/android/runtime/phone) runs the desktop tunnel client and config,
+              # and its bundle patches the desktop Local runtime.
+              - 'apps/desktop/electron/main/local-runtime/**'
+              - 'apps/desktop/local-runtime/**'
+              - 'apps/runtime/image/**'
               - '.github/workflows/android-release.yml'
               - '.github/workflows/ci.yml'
             # The Compose stack builds the backend image from source.
@@ -465,13 +470,16 @@ jobs:
       - name: Test
         run: cargo test --locked
       - name: Test install.sh
+        # The runner image also lists packages.microsoft.com, which sometimes refuses the update
+        # with a 403; the Ubuntu lists still load, and the install fails if a package is missing.
         run: |
-          sudo apt-get update && sudo apt-get install -y zsh
+          sudo apt-get update || true
+          sudo apt-get install -y zsh
           sh install.test.sh
       # The release builds this target; catch a break before a tag does.
       - name: Static Linux build
         run: |
-          sudo apt-get update && sudo apt-get install -y musl-tools
+          sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
           cargo build --release --locked --target x86_64-unknown-linux-musl
 
@@ -827,7 +835,6 @@ jobs:
         if: steps.plan.outputs.run == 'true' && (matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/real-disk-shots
-          OPENAB: ${{ github.workspace }}/apps/desktop/build/local-runtime/linux-x64/openab
         run: |
           set -euo pipefail
           workdir=$(mktemp -d "$RUNNER_TEMP/nuphos-e2e-disk.XXXXXX")
@@ -933,6 +940,14 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:ci-wake
+      # A PR opened with its session's trailer is linked, so failing CI wakes that session (#6665).
+      - name: An opened pull request is linked to its session
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-pr-autobind
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun run e2e:pr-autobind
       # A free Box nobody started for a week is deleted; one that ran is kept (#6122).
       - name: Delete an unstarted free Box
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -985,6 +1000,9 @@ jobs:
             ${{ runner.temp }}/e2e-ci-wake
             !${{ runner.temp }}/e2e-ci-wake/mongo
             !${{ runner.temp }}/e2e-ci-wake/sign-in
+            ${{ runner.temp }}/e2e-pr-autobind
+            !${{ runner.temp }}/e2e-pr-autobind/mongo
+            !${{ runner.temp }}/e2e-pr-autobind/sign-in
             ${{ runner.temp }}/e2e-free-box-reissue
             !${{ runner.temp }}/e2e-free-box-reissue/mongo
             !${{ runner.temp }}/e2e-free-box-reissue/sign-in
@@ -1353,6 +1371,12 @@ jobs:
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Test the phone runtime
+        working-directory: apps/android/runtime/phone
+        run: node --test --experimental-strip-types test/*.test.ts
       - name: Test and lint
         working-directory: apps/android
         run: |

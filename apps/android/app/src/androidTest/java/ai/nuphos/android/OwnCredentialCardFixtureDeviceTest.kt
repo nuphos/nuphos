@@ -133,6 +133,10 @@ class OwnCredentialCardFixtureDeviceTest {
     }
 
     @After fun after() {
+        // MainActivity (singleTask) keeps a return from onNewIntent as its intent, which ActivityScenario
+        // no longer matches to the Activity it launched; give it back its launch intent before the rule
+        // closes it. The test has seen its last return take effect, so no onNewIntent is still to come.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
         InstrumentationRegistry.getInstrumentation().removeMonitor(browser)
         PersonalCredentialIntents.callback.value = null
         if (::store.isInitialized) InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -206,7 +210,6 @@ class OwnCredentialCardFixtureDeviceTest {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(data)).setPackage(app.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
     }
 
     /** Saved to the run's additional test output, for the PR's screenshots. */

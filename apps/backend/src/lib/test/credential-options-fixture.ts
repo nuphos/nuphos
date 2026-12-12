@@ -52,6 +52,7 @@ export const options: AgentCredentialOptions = {
   figmaIntegrations: [],
   supabaseIntegrations: [],
   vercelIntegrations: [],
+  canvaIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
 }

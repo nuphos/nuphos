@@ -1,0 +1,27 @@
+/** A Bot in the team directory; `public` Bots may be brought into any teammate's chat. */
+export type TeamDirectoryBot = { sessionId: string; name: string; avatar: string; public: boolean }
+
+export type TeamDirectoryMember = {
+  id: string
+  name: string
+  email: string
+  avatarURL: string
+  bots: TeamDirectoryBot[]
+}
+
+/** A chat a teammate brought a Bot into without its owner, as the owner's audit list shows it. */
+export type BotGuestChat = {
+  sessionId: string
+  group: boolean
+  title: string
+  user: { id: string; name: string; email: string; avatarURL: string }
+  lastActiveAt: string
+  archived: boolean
+}
+
+export type BotGuestMessage = {
+  index: number
+  sender: { type: string; id: string; name: string } | null
+  sentAt: string | null
+  text: string
+}

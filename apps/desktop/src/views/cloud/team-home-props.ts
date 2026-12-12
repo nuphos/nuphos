@@ -22,6 +22,7 @@ import type {
   FigmaIntegration,
   SupabaseIntegration,
   VercelIntegration,
+  CanvaIntegration,
   OnpremCluster,
   PlaudAccount,
   PosthogIntegration,
@@ -40,6 +41,7 @@ import type {
   VolcengineAccount,
   ZeaburProvider,
 } from '../../types'
+import type { TeamMcpServer } from '../../types/mcp-servers'
 import type { ConnectorInfoProvider } from '../ConnectorInfoView'
 
 export type TeamHomeViewProps = {
@@ -56,6 +58,7 @@ export type TeamHomeViewProps = {
   figmaIntegrations: FigmaIntegration[]
   supabaseIntegrations: SupabaseIntegration[]
   vercelIntegrations: VercelIntegration[]
+  canvaIntegrations: CanvaIntegration[]
   onpremClusters: OnpremCluster[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
@@ -79,6 +82,8 @@ export type TeamHomeViewProps = {
   sentryAccounts: SentryAccount[]
   posthogIntegrations: PosthogIntegration[]
   plaudAccounts: PlaudAccount[]
+  /** Custom remote MCP servers; administrators only. */
+  mcpServers?: TeamMcpServer[]
   discordConnection?: DiscordConnection | null
   slackInstallation: SlackInstallation | null
   larkInstallation: LarkInstallation | null

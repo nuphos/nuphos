@@ -13,6 +13,9 @@ type Node = {
 const text = (node: Node): string =>
   node.type === 'text' ? (node.value ?? '') : (node.children ?? []).map(text).join('')
 
+// One http or https address with nothing around it: the rule iOS `BareURL.isWhole` follows too.
+const isWebUrl = (value: string) => /^https?:\/\/\S+$/i.test(value) && URL.canParse(value)
+
 const link = (path: string, children: Node[]): Node => ({
   type: 'element',
   tagName: 'a',
@@ -35,7 +38,7 @@ function linkPaths(node: Node) {
     if (child.tagName === 'code') {
       const value = text(child).trim()
 
-      return isRuntimeFilePath(value) ? [link(value, [child])] : [child]
+      return isRuntimeFilePath(value) || isWebUrl(value) ? [link(value, [child])] : [child]
     }
     linkPaths(child)
 
@@ -43,7 +46,7 @@ function linkPaths(node: Node) {
   })
 }
 
-/** Links bare runtime paths in prose and path-only inline code. */
+/** Links bare runtime paths in prose, and inline code that is only a path or a web address. */
 const rehypeRuntimeFilePaths = () => linkPaths
 
 /** `file:///tmp/a.md` is the same file as `/tmp/a.md`, which opens in Files. */

@@ -40,6 +40,8 @@
     <plurals name="agent_hide_sub_agents">
         <item quantity="other">하위 작업 %1$d개 숨기기</item>
     </plurals>
+    <string name="agent_needs_your_input">입력이 필요합니다</string>
+    <string name="agent_background_task_running">백그라운드 작업 실행 중</string>
     <string name="agent_unread_reply">읽지 않은 답장</string>
     <string name="agent_archived">보관됨</string>
     <string name="agent_no_project">프로젝트 없음</string>

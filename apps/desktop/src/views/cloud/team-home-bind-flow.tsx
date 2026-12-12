@@ -4,9 +4,11 @@ import { AddIntegrationModal } from '../AddIntegrationModal'
 import { BindFigmaDialog } from '../BindFigmaDialog'
 import { BindSupabaseDialog } from '../BindSupabaseDialog'
 import { BindVercelDialog } from '../BindVercelDialog'
+import { BindCanvaDialog } from '../BindCanvaDialog'
 import { BindPlaudDialog } from '../BindPlaudDialog'
 import { BindTrelloDialog } from '../BindTrelloDialog'
 import { BindWhatsAppDialog } from '../BindWhatsAppDialog'
+import { McpServerEditorDialog } from '../connector-info/McpServerEditorDialog'
 import { useResetOnKey } from '../useResetOnKey'
 
 import { isBindDialogKey } from './team-home-bind'
@@ -60,6 +62,7 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindFigmaOpen, setBindFigmaOpen] = useState(false)
   const [bindSupabaseOpen, setBindSupabaseOpen] = useState(false)
   const [bindVercelOpen, setBindVercelOpen] = useState(false)
+  const [bindCanvaOpen, setBindCanvaOpen] = useState(false)
   const [bindSentryOpen, setBindSentryOpen] = useState(false)
   const [bindPosthogOpen, setBindPosthogOpen] = useState(false)
   const [bindPlaudOpen, setBindPlaudOpen] = useState(false)
@@ -71,6 +74,7 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindDiscordOpen, setBindDiscordOpen] = useState(false)
   const [bindLarkOpen, setBindLarkOpen] = useState(false)
   const [bindWhatsAppOpen, setBindWhatsAppOpen] = useState(false)
+  const [mcpEditorOpen, setMcpEditorOpen] = useState(false)
   const [bindMode, setBindMode] = useState<BindMode>('install')
 
   // Deep entry points (the sidebar Slack promo) request the Slack bind dialog
@@ -136,6 +140,9 @@ export const TeamHomeBindFlow = forwardRef<
       case 'vercel':
         setBindVercelOpen(true)
         break
+      case 'canva':
+        setBindCanvaOpen(true)
+        break
       case 'plaud':
         setBindPlaudOpen(true)
         break
@@ -162,6 +169,9 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'mongodb':
         setBindDatabaseOpen(true)
+        break
+      case 'mcp':
+        setMcpEditorOpen(true)
         break
     }
   }
@@ -252,6 +262,15 @@ export const TeamHomeBindFlow = forwardRef<
           onChanged()
         }}
       />
+      <BindCanvaDialog
+        open={bindCanvaOpen}
+        teamId={teamId}
+        onClose={() => setBindCanvaOpen(false)}
+        onBound={() => {
+          setBindCanvaOpen(false)
+          onChanged()
+        }}
+      />
       <BindPlaudDialog
         open={bindPlaudOpen}
         teamId={teamId}
@@ -260,6 +279,15 @@ export const TeamHomeBindFlow = forwardRef<
           onDialogsClosed?.()
         }}
         onBound={onChanged}
+      />
+      <McpServerEditorDialog
+        teamId={teamId}
+        target={mcpEditorOpen ? 'new' : null}
+        onClose={() => {
+          setMcpEditorOpen(false)
+          onDialogsClosed?.()
+        }}
+        onSaved={onChanged}
       />
     </>
   )

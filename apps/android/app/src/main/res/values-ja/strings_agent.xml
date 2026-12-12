@@ -40,6 +40,8 @@
     <plurals name="agent_hide_sub_agents">
         <item quantity="other">サブタスク %1$d 件を非表示</item>
     </plurals>
+    <string name="agent_needs_your_input">入力が必要です</string>
+    <string name="agent_background_task_running">バックグラウンドタスク実行中</string>
     <string name="agent_unread_reply">未読の返信</string>
     <string name="agent_archived">アーカイブ済み</string>
     <string name="agent_no_project">プロジェクトなし</string>
