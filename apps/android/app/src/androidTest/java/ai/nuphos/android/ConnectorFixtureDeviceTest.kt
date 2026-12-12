@@ -24,7 +24,13 @@ import ai.nuphos.android.data.*
 import ai.nuphos.android.model.*
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.LocalConnectorsStore
+import ai.nuphos.android.ui.connectors.ConnectedEntry
 import ai.nuphos.android.ui.connectors.ConnectorsPage
+import ai.nuphos.android.ui.connectors.rememberConnectorsNavigation
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.testTag
 import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -96,13 +102,28 @@ class ConnectorFixtureDeviceTest {
                     if (compact) {
                         val density = LocalDensity.current
                         CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
-                            Box(Modifier.widthIn(max = 320.dp)) { ConnectorsPage() }
+                            Box(Modifier.widthIn(max = 320.dp)) { Page() }
                         }
-                    } else ConnectorsPage()
+                    } else Page()
                 }
             }
         }
     }
+    /** The page under a header with its "N connected" entry, as the Profile and dock hosts place it. */
+    @androidx.compose.runtime.Composable
+    private fun Page() {
+        val navigation = rememberConnectorsNavigation()
+        Column(Modifier.fillMaxSize().testTag("connectors-fixture-root")) {
+            Box(Modifier.fillMaxWidth()) { Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) { ConnectedEntry(navigation) } }
+            Box(Modifier.weight(1f)) { ConnectorsPage(navigation) }
+        }
+    }
+
+    private val hint = "A team administrator can connect cloud accounts and integrations."
+    private fun connectedPage() = hasAnyAncestor(hasTestTag("connector-connected-list"))
+    private fun detailPage() = hasAnyAncestor(hasTestTag("connector-detail-list"))
+    private fun mainList() = compose.onNodeWithTag("connector-catalog-list")
+
     @Test fun inventoryRetryThenEmptyUsesActualButtons() {
         fail = true
         render()
@@ -111,36 +132,45 @@ class ConnectorFixtureDeviceTest {
         fail = false
         compose.onNodeWithText("Retry").performClick()
         compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
-        compose.onNodeWithText("No connectors yet").assertIsDisplayed()
+        compose.onNodeWithTag("connectors-connected-entry").assertTextEquals("0 connected").performClick()
+        compose.onNode(hasText("No connectors yet") and connectedPage()).assertIsDisplayed()
         capture("13-connector-retry-empty")
         assertTrue(requests.all { it == "GET:connectors" })
     }
     @Test fun allInventoryObjectSlotsAndDistinctZeaburIdentitiesRender() {
         response = """{"zeabur":[{"providerId":"p","zeaburId":"a","kind":"user","name":"Fixture user"},{"providerId":"p","zeaburId":"b","kind":"team","name":"Fixture team"}],"slack":{"installation":null,"linkedChannels":{"count":2}},"lark":{"installation":{"id":"l","tenantName":"Fixture Lark"}},"discord":{"configured":true,"installation":{"guildId":"g","guildName":"Fixture Discord"},"channels":[{"channelId":"c"}]}}"""
         render()
-        compose.onNodeWithText("Fixture user").assertIsDisplayed()
-        compose.onNodeWithText("Fixture team").assertIsDisplayed()
-        compose.onNodeWithText("Linked Slack channels").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("Fixture Lark"))
-        compose.onNodeWithText("Fixture Lark").assertIsDisplayed()
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("Fixture Discord"))
-        compose.onNodeWithText("Fixture Discord").assertIsDisplayed()
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
+        // Two Zeabur identities make one catalog row that counts them.
+        mainList().performScrollToNode(hasTestTag("team-zeabur"))
+        // A clickable row merges its text, so the row node itself carries it.
+        compose.onNode(hasTestTag("team-zeabur") and hasText("2 accounts")).assertIsDisplayed()
+        compose.onNodeWithTag("connectors-connected-entry").assertTextEquals("5 connected").performClick()
+        compose.onNode(hasText("Fixture user") and connectedPage()).assertIsDisplayed()
+        compose.onNode(hasText("Fixture team") and connectedPage()).assertIsDisplayed()
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Linked Slack channels"))
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Fixture Lark"))
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Fixture Discord"))
+        compose.onNode(hasText("Fixture Discord") and connectedPage()).assertIsDisplayed()
         capture("14-connector-inventory-fixture")
         assertEquals(5, store.inventory.rows.size)
         assertTrue(requests.all { it == "GET:connectors" })
     }
-    @Test fun memberSeesAdministratorHintAndCannotOpenAddCatalog() {
+    /** #6415: a member's unconnected team rows carry no pill and say an administrator connects them. */
+    @Test fun memberSeesAdministratorHintAndNoTeamConnect() {
         render(admin = false)
-        compose.onNodeWithTag("connector-catalog").assertDoesNotExist()
-        compose.onNodeWithText("A team administrator can connect cloud accounts and integrations.").assertIsDisplayed()
-        compose.onNodeWithTag("connector-add-aws").assertDoesNotExist()
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
+        mainList().performScrollToNode(hasTestTag("team-aws"))
+        compose.onNode(hasTestTag("team-aws") and hasText(hint)).assertIsDisplayed()
+        compose.onNodeWithTag("team-aws-status").assertDoesNotExist()
+        compose.onNodeWithTag("team-aws").assertIsNotEnabled()
+        compose.onNodeWithTag("connector-catalog-panel").assertDoesNotExist()
         assertTrue(requests.all { it == "GET:connectors" })
     }
     @Test fun adminFormMasksSecretValidatesThenVerifiesSavedBinding() {
         render()
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
-        compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-add-notion"))
-        compose.onNodeWithTag("connector-add-notion").performClick()
+        mainList().performScrollToNode(hasTestTag("team-notion"))
+        compose.onNodeWithTag("team-notion-status").assertTextEquals("Connect").performClick()
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-save"))
         compose.onNodeWithTag("connector-save").performClick()
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-field-label"))
@@ -157,20 +187,21 @@ class ConnectorFixtureDeviceTest {
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-save"))
         compose.onNodeWithTag("connector-save").performClick()
         compose.waitUntil(5000) { store.notice == "Connector saved and verified." }
-        compose.onNodeWithText("Fixture Notion").assertIsDisplayed()
+        mainList().performScrollToNode(hasTestTag("team-notion"))
+        compose.onNodeWithTag("team-notion-status").assertTextEquals("Connected")
+        compose.onNode(hasTestTag("team-notion") and hasText("Fixture Notion")).assertIsDisplayed()
         assertEquals(1, requests.count { it == "POST:notion-integrations" })
         assertTrue(store.inventory.contains("notion", "fixture-binding"))
         capture("18-saved-binding-fixture")
     }
     @Test fun cancelFormClosesSheetAndKeepsInventoryWithoutPost() {
         render()
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
-        compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-add-aws"))
-        compose.onNodeWithTag("connector-add-aws").performClick()
+        mainList().performScrollToNode(hasTestTag("team-aws"))
+        compose.onNodeWithTag("team-aws-status").performClick()
         compose.onNodeWithTag("connector-field-roleArn").performTextInput("arn:aws:iam::123456789012:role/Fixture")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithTag("connector-form-panel").assertDoesNotExist()
-        compose.onNodeWithText("No connectors yet").assertIsDisplayed()
+        compose.onNodeWithTag("team-aws-status").assertTextEquals("Connect")
         assertFalse(requests.any { it.startsWith("POST:") })
     }
     @Test fun nativeBackCancelsPendingAuthorizationWithoutBinding() {
@@ -189,11 +220,13 @@ class ConnectorFixtureDeviceTest {
         val label = "Synthetic long connector label with several words for narrow layout review"
         response = """{"notion":[{"id":"fixture-long","label":"$label"}]}"""
         render(compact = true)
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
+        mainList().performScrollToNode(hasTestTag("team-notion"))
         compose.onNodeWithText(label).assertIsDisplayed()
+        compose.onNodeWithTag("team-notion-status").assertIsDisplayed()
         capture("21-compact-long-inventory-fixture")
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
-        compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-add-azure"))
-        compose.onNodeWithTag("connector-add-azure").performClick()
+        mainList().performScrollToNode(hasTestTag("team-azure"))
+        compose.onNodeWithTag("team-azure-status").performClick()
         // Expand the partially opened sheet before checking a field on a compact screen.
         compose.onNodeWithTag("connector-form-list").performTouchInput { swipeUp() }
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-field-subscriptionId"))
@@ -202,137 +235,199 @@ class ConnectorFixtureDeviceTest {
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-save"))
         capture("23-azure-form-actions-large-text-fixture")
         compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        mainList().performScrollToNode(hasText(label))
         compose.onNodeWithText(label).assertIsDisplayed()
         assertTrue(requests.all { it == "GET:connectors" })
     }
 
-    @Test fun catalogSearchFiltersGroupedRowsWithoutStartingAuthorization() {
+    @Test fun catalogSearchFiltersRowsWithoutStartingAuthorization() {
         render()
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
         compose.onNodeWithTag("connector-search").performTextInput("notion")
-        compose.onNodeWithTag("connector-add-notion").assertIsDisplayed()
-        compose.onNodeWithTag("connector-add-aws").assertDoesNotExist()
+        compose.onNodeWithTag("team-notion").assertIsDisplayed()
+        compose.onNodeWithTag("team-aws").assertDoesNotExist()
         compose.onNodeWithTag("connector-search").performTextReplacement("no-such-connector")
         compose.onNodeWithText("No connectors found").assertIsDisplayed()
         compose.onNodeWithContentDescription("Clear connector search").performClick()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag("team-aws").assertExists()
         assertTrue(requests.all { it == "GET:connectors" })
+    }
+
+    /** #6415: a category chip narrows the catalog to that category, personal and team rows alike; All restores it. */
+    @Test fun categoryChipFiltersPersonalAndTeamRows() {
+        response = visualInventory
+        render(own = true)
+        awaitOwn()
+        compose.onNodeWithTag("connector-chip-all").assertIsSelected()
+        compose.onNodeWithTag("connector-category-chips").performScrollToNode(hasTestTag("connector-chip-Source control"))
+        compose.onNodeWithTag("connector-chip-Source control").performClick().assertIsSelected()
+        compose.onNodeWithTag("personal-github").assertIsDisplayed()
+        compose.onNodeWithTag("team-github").assertIsDisplayed()
+        compose.onNodeWithTag("team-aws").assertDoesNotExist()
+        compose.onNodeWithTag("personal-gmail").assertDoesNotExist()
+        capture("catalog-chip-source-control-light")
+        compose.onNodeWithTag("connector-category-chips").performScrollToNode(hasTestTag("connector-chip-all"))
+        compose.onNodeWithTag("connector-chip-all").performClick()
+        compose.onNodeWithTag("team-aws").assertExists()
+        assertTrue(requests.none { it.startsWith("POST:") || it.startsWith("DELETE:") })
+    }
+
+    /** The header counts each account and connection; its page lists My connections and Shared with the team. */
+    @Test fun connectedEntryCountsAccountsAndOpensConnectedPage() {
+        response = visualInventory
+        googleClient = """{"clientId":"fixture"}"""
+        render(own = true)
+        awaitOwn()
+        // ada-fixture on GitHub, this team's Gmail account, and four team connections.
+        compose.onNodeWithTag("connectors-connected-entry").assertTextEquals("6 connected").performClick()
+        compose.onNodeWithTag("connectors-connected-title").assertTextEquals("6 connected")
+        compose.onNode(hasText("My connections") and connectedPage()).assertIsDisplayed()
+        compose.onAllNodes(hasText("Connected") and connectedPage() and isHeading()).onFirst().assertIsDisplayed()
+        // Reconnect leads the connected services.
+        val connected = compose.onAllNodes(hasTestTag("personal-gmail") and connectedPage()).fetchSemanticsNodes().single().boundsInRoot.top
+        val github = compose.onAllNodes(hasTestTag("personal-github") and connectedPage()).fetchSemanticsNodes().single().boundsInRoot.top
+        assertTrue(connected < github)
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Available"))
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Shared with the team"))
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Production cloud"))
+        assertTrue(requests.none { it.startsWith("POST:") || it.startsWith("DELETE:") })
     }
 
     @Test fun longPressCopiesIdWithoutShowingTechnicalDetailsOrChangingBinding() {
         response = """{"notion":[{"id":"fixture-details","label":"Synthetic workspace","workspaceName":"Synthetic details"}]}"""
         render()
-        compose.onNodeWithText("Synthetic workspace").performTouchInput { longClick() }
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
+        mainList().performScrollToNode(hasTestTag("team-notion"))
+        compose.onNodeWithTag("team-notion").performClick()
+        compose.onNode(hasText("Synthetic workspace") and detailPage()).performTouchInput { longClick() }
         compose.onNodeWithText("Technical details").assertDoesNotExist()
         compose.onNode(hasText("ID: fixture-details", substring=true)).assertDoesNotExist()
-        compose.onNodeWithText("Synthetic workspace").assertIsDisplayed()
-        assertTrue(requests.all { it == "GET:connectors" })
-    }
-
-    @Test fun formBackReturnsToFilteredCatalogWithoutPosting() {
-        render()
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
-        compose.onNodeWithTag("connector-search").performTextInput("notion")
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
-        compose.onNodeWithTag("connector-add-notion").performClick()
-        compose.onNodeWithContentDescription("Back to Add connector").assertIsDisplayed()
-        capture("parity-form-light")
-        compose.onNodeWithContentDescription("Back to Add connector").performClick()
-        compose.onNodeWithTag("connector-search").assertTextContains("notion")
-        compose.onNodeWithTag("connector-add-notion").assertIsDisplayed()
+        compose.onNode(hasText("Synthetic workspace") and detailPage()).assertIsDisplayed()
+        compose.onNodeWithTag("connector-add-notion").assertExists()
         assertTrue(requests.all { it == "GET:connectors" })
     }
 
     private val visualInventory = """{"aws":[{"id":"synthetic-aws","alias":"Production cloud","accountId":"123456789012","roleArn":"arn:aws:iam::123456789012:role/SyntheticConnector"}],"gcp":[{"id":"synthetic-gcp","projectId":"Synthetic project with a long descriptive name","serviceAccountEmail":"connector@synthetic-project.example.invalid"}],"github":[{"id":"synthetic-github","accountLogin":"Synthetic organization","accountType":"Organization"}],"notion":[{"id":"synthetic-notion","label":"Synthetic workspace","workspaceName":"Product documents"}]}"""
-    @Test fun visualInventoryLightUsesGroupedCompactRows() { response=visualInventory; render(); capture("parity-inventory-light") }
-    @Test fun visualInventoryDarkUsesCurrentThemeLogos() { response=visualInventory; render(dark=true); capture("parity-inventory-dark") }
-    @Test fun visualCatalogLightGroupsSearchableRows() { render(); compose.onNodeWithTag("connector-catalog").performScrollTo().performClick(); capture("parity-catalog-light") }
-    @Test fun visualCatalogDarkGroupsSearchableRows() { render(dark=true); compose.onNodeWithTag("connector-catalog").performScrollTo().performClick(); capture("parity-catalog-dark") }
-    @Test fun visualLargeCatalogKeepsDoneAndSearchReachable() {
-        render(dark=true,fontScale=2f)
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
+    @Test fun visualCatalogLight() { response=visualInventory; googleClient="""{"clientId":"fixture"}"""; render(own=true); awaitOwn(); capture("catalog-light") }
+    @Test fun visualCatalogDark() { response=visualInventory; googleClient="""{"clientId":"fixture"}"""; render(own=true, dark=true); awaitOwn(); capture("catalog-dark") }
+    @Test fun visualCatalogMemberLight() { response=visualInventory; render(admin=false, own=true); awaitOwn(); mainList().performScrollToNode(hasTestTag("team-gcp")); capture("catalog-member-light") }
+    @Test fun visualConnectedLight() { visualConnected(dark = false) }
+    @Test fun visualConnectedDark() { visualConnected(dark = true) }
+    @Test fun visualDetailLight() { visualDetail(dark = false) }
+    @Test fun visualDetailDark() { visualDetail(dark = true) }
+    @Test fun visualCatalogCompact() { response=visualInventory; render(admin=false, own=true, compact=true); awaitOwn(); capture("catalog-member-compact") }
+    @Test fun visualLargeCatalogKeepsChipsSearchAndPillsReachable() {
+        response=visualInventory
+        render(dark=true,fontScale=2f,own=true)
+        awaitOwn()
         val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNode(hasText("Add connector") and hasAnyAncestor(hasTestTag("connector-catalog-panel"))).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        // The text layout belongs to the entry's Text, which the clickable entry merges away.
+        compose.onNode(hasText("connected", substring = true) and hasAnyAncestor(hasTestTag("connectors-connected-entry")), useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(2f,layouts.single().layoutInput.density.fontScale,0.01f)
-        compose.onNodeWithText("Done").assertIsDisplayed()
         compose.onNodeWithTag("connector-search").assertIsDisplayed()
-        capture("parity-catalog-dark-2x")
+        compose.onNodeWithTag("connector-chip-all").assertIsDisplayed()
+        capture("catalog-dark-2x")
+        mainList().performScrollToNode(hasTestTag("personal-github"))
+        compose.onNodeWithTag("personal-github-status").assertIsDisplayed()
     }
 
-    @Test fun visualDarkLargeFormKeepsBackCancelAndConnectReachable() {
+    @Test fun visualDarkLargeFormKeepsCancelAndConnectReachable() {
         render(dark=true,fontScale=2f)
-        compose.onNodeWithTag("connector-catalog").performScrollTo().performClick()
-        compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-add-notion"))
-        compose.onNodeWithTag("connector-add-notion").performClick()
-        compose.onNodeWithContentDescription("Back to Add connector").assertIsDisplayed()
+        mainList().performScrollToNode(hasTestTag("team-notion"))
+        compose.onNodeWithTag("team-notion-status").performClick()
         compose.onNodeWithText("Cancel").assertIsDisplayed()
         compose.onNodeWithTag("connector-save").performScrollTo().assertIsDisplayed()
         val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         compose.onNode(hasText("Notion") and hasAnyAncestor(hasTestTag("connector-form-panel"))).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(2f,layouts.single().layoutInput.density.fontScale,0.01f)
-        capture("parity-form-dark-2x")
+        capture("form-dark-2x")
         assertTrue(requests.all { it == "GET:connectors" })
     }
 
-    /** #6414: a member lists and disconnects their own account, and is told who adds team connectors. */
-    @Test fun memberDisconnectsOwnAccountButCannotAddTeamConnector() {
+    /** #6414 on #6415's detail page: a member disconnects their own account there, after confirming. */
+    @Test fun memberDisconnectsOwnAccountFromDetailPage() {
         response = visualInventory
         render(admin = false, own = true)
-        compose.waitUntil(5000) { store.personalCredentials != null }
-        compose.onNodeWithText("My connections").assertIsDisplayed()
-        compose.onNodeWithText("Connected as ada-fixture").assertIsDisplayed()
+        awaitOwn()
+        mainList().performScrollToNode(hasTestTag("personal-github"))
+        compose.onNodeWithTag("personal-github-status").assertTextEquals("Connected")
+        compose.onNodeWithTag("personal-github").performClick()
+        compose.onNodeWithTag("connector-detail-title").assertTextEquals("GitHub")
+        compose.onNode(hasText("ada-fixture") and detailPage()).assertIsDisplayed()
+        compose.onNodeWithTag("personal-connect-another-github").assertExists()
         compose.onNodeWithTag("personal-disconnect-own-github").performClick()
         compose.onNodeWithText("Disconnect GitHub").assertIsDisplayed()
-        captureDialog("my-connections-disconnect-light")
+        captureDialog("detail-disconnect-confirm-light")
         compose.onNodeWithTag("personal-disconnect-confirm").performClick()
         compose.waitUntil(5000) { "DELETE:personal-credentials/github?{connectionId=own-github}" in requests }
         compose.waitUntil(5000) { store.personalCredentials?.none { it.id == "own-github" } == true }
-        compose.onNodeWithTag("personal-connect-github").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("Shared with the team"))
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("A team administrator can connect cloud accounts and integrations."))
-        compose.onNodeWithTag("connector-catalog").assertDoesNotExist()
+        // With no account left the page has nothing to manage and closes onto the catalog's Connect.
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("connector-detail-list").fetchSemanticsNodes().isEmpty() }
+        mainList().performScrollToNode(hasTestTag("personal-github"))
+        compose.onNodeWithTag("personal-github-status").assertTextEquals("Connect").assertIsEnabled()
+        // A team connection nobody has added offers a member no Connect.
+        mainList().performScrollToNode(hasTestTag("team-linode"))
+        compose.onNodeWithTag("team-linode-status").assertDoesNotExist()
+    }
+    @Test fun twoAccountsReadAsCountAndListOnDetailPage() {
+        ownAccounts = """{"credentials":[{"id":"own-github","provider":"github","login":"ada-fixture","teamId":null},{"id":"own-github-2","provider":"github","login":"ada-work","teamId":null}]}"""
+        render(own = true)
+        awaitOwn()
+        mainList().performScrollToNode(hasTestTag("personal-github"))
+        compose.onNode(hasTestTag("personal-github") and hasText("2 accounts")).assertIsDisplayed()
+        compose.onNodeWithTag("personal-github").performClick()
+        compose.onNodeWithTag("personal-account-own-github").assertExists()
+        compose.onNodeWithTag("personal-account-own-github-2").assertExists()
     }
     /** Desktop's rule: a Google account waits for the team's OAuth client; one already connected offers Reconnect. */
     @Test fun googleWithoutTeamClientSaysWhyAndKeepsConnectedAccount() {
         render(own = true)
         compose.waitUntil(5000) { store.personalCredentials != null && store.googleClientMissing }
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("personal-connect-google-drive"))
-        compose.onNodeWithTag("personal-connect-google-drive").assertIsNotEnabled()
-        compose.onAllNodesWithText("Needs a Google OAuth client in Team settings.").onFirst().assertExists()
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("personal-gmail"))
-        compose.onNodeWithText("Reconnect").assertIsEnabled()
-        compose.onNodeWithText(" · Reconnect required").assertExists()
+        mainList().performScrollToNode(hasTestTag("personal-google-drive"))
+        compose.onNodeWithTag("personal-google-drive-status").assertIsNotEnabled()
+        compose.onNode(hasTestTag("personal-google-drive") and hasText("Needs a Google OAuth client in Team settings.")).assertExists()
+        mainList().performScrollToNode(hasTestTag("personal-gmail"))
+        compose.onNodeWithTag("personal-gmail-status").assertTextEquals("Reconnect").assertIsEnabled()
+        compose.onNodeWithTag("personal-gmail").performClick()
+        compose.onNode(hasText("Reconnect required") and detailPage()).assertExists()
+        compose.onNodeWithTag("personal-reconnect-own-gmail").assertExists()
     }
-    @Test fun visualMyConnectionsAdminLight() { response=visualInventory; googleClient="""{"clientId":"fixture"}"""; render(own=true); awaitOwn(); capture("my-connections-admin-light"); captureShared("my-connections-admin-shared-light") }
-    @Test fun visualMyConnectionsAdminDark() { response=visualInventory; googleClient="""{"clientId":"fixture"}"""; render(own=true, dark=true); awaitOwn(); capture("my-connections-admin-dark"); captureShared("my-connections-admin-shared-dark") }
-    @Test fun visualMyConnectionsMemberLight() { response=visualInventory; render(admin=false, own=true); awaitOwn(); capture("my-connections-member-light"); captureShared("my-connections-member-shared-light") }
-    @Test fun visualMyConnectionsMemberDark() { response=visualInventory; render(admin=false, own=true, dark=true); awaitOwn(); capture("my-connections-member-dark"); captureShared("my-connections-member-shared-dark") }
-    @Test fun visualMyConnectionsMemberEmptyCompact() { render(admin=false, own=true, compact=true); awaitOwn(); capture("my-connections-member-compact"); captureShared("my-connections-member-empty-compact") }
 
-    private fun awaitOwn() { compose.waitUntil(5000) { store.personalCredentials != null && store.phase == ConnectorsStore.Phase.Loaded } }
-    private fun captureShared(name: String) {
-        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("Shared with the team"))
-        compose.onNodeWithTag("connector-inventory-list").performTouchInput { swipeUp() }
-        capture(name)
+    private fun visualConnected(dark: Boolean) {
+        response=visualInventory; googleClient="""{"clientId":"fixture"}"""
+        render(own=true, dark=dark); awaitOwn()
+        compose.onNodeWithTag("connectors-connected-entry").performClick()
+        capture("connected-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Shared with the team"))
+        compose.onNodeWithTag("connector-connected-list").performTouchInput { swipeUp() }
+        capture("connected-shared-${if (dark) "dark" else "light"}")
     }
+    private fun visualDetail(dark: Boolean) {
+        response=visualInventory; googleClient="""{"clientId":"fixture"}"""
+        render(own=true, dark=dark); awaitOwn()
+        mainList().performScrollToNode(hasTestTag("personal-gmail"))
+        compose.onNodeWithTag("personal-gmail").performClick()
+        capture("detail-${if (dark) "dark" else "light"}")
+    }
+    private fun awaitOwn() { compose.waitUntil(5000) { store.personalCredentials != null && store.phase == ConnectorsStore.Phase.Loaded } }
     private fun captureDialog(name: String) {
         if (InstrumentationRegistry.getArguments().getString("captureScreenshots") != "true") return
         compose.waitForIdle()
         val directory=File(compose.activity.getExternalFilesDir(null),"connector-parity-1149").apply { mkdirs() }
-        val bitmap=compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        val bitmap=compose.onAllNodes(isDialog()).onLast().captureToImage().asAndroidBitmap()
         File(directory,"$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
     }
+    /** The form sheet, else the topmost pushed page, else the catalog with its header. */
     private fun capture(name: String) {
         if (InstrumentationRegistry.getArguments().getString("captureScreenshots") != "true") return
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
-        val target=when {
-            compose.onAllNodesWithTag("connector-form-list").fetchSemanticsNodes().isNotEmpty() -> "connector-form-panel"
-            compose.onAllNodesWithTag("connector-catalog-list").fetchSemanticsNodes().isNotEmpty() -> "connector-catalog-panel"
-            else -> "connector-inventory-list"
+        val node=when {
+            compose.onAllNodesWithTag("connector-form-list").fetchSemanticsNodes().isNotEmpty() -> compose.onNodeWithTag("connector-form-panel")
+            compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() -> compose.onAllNodes(isDialog()).onLast()
+            else -> compose.onNodeWithTag("connectors-fixture-root")
         }
         val directory=File(compose.activity.getExternalFilesDir(null),"connector-parity-1149").apply { mkdirs() }
-        val bitmap=compose.onNodeWithTag(target).captureToImage().asAndroidBitmap()
+        val bitmap=node.captureToImage().asAndroidBitmap()
         File(directory,"$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
     }
 }

@@ -14,9 +14,6 @@
     <string name="connectors_search">ค้นหาตัวเชื่อมต่อ</string>
     <string name="connectors_clear_search">ล้างการค้นหาตัวเชื่อมต่อ</string>
     <string name="connectors_none_found">ไม่พบตัวเชื่อมต่อ</string>
-    <string name="connectors_opens_browser">เปิดเบราว์เซอร์เพื่ออนุญาต</string>
-    <string name="connectors_opens_form">เปิดแบบฟอร์มการเชื่อมต่อ</string>
-    <string name="connectors_back_to_add">กลับไปที่เพิ่มตัวเชื่อมต่อ</string>
     <string name="connectors_field_optional">%1$s (ไม่บังคับ)</string>
     <string name="connectors_connecting">กำลังเชื่อมต่อ…</string>
     <string name="connectors_connect">เชื่อมต่อ</string>
@@ -74,7 +71,6 @@
     <string name="connectors_personal_summary_outlook_calendar">ดูตารางนัดหมาย Outlook ของคุณและตั้งกิจกรรม</string>
     <string name="connectors_personal_summary_onedrive">ค้นหา อ่าน และบันทึกไฟล์ OneDrive ของคุณเอง</string>
     <string name="connectors_personal_summary_microsoft_teams">อ่านและโพสต์แชทและข้อความในแชนเนลของคุณ ต้องใช้บัญชีที่ทำงานหรือโรงเรียน</string>
-    <string name="connectors_personal_connected_as">เชื่อมต่อในชื่อ %1$s</string>
     <string name="connectors_personal_reconnect_required">ต้องเชื่อมต่อใหม่</string>
     <string name="connectors_personal_reconnect">เชื่อมต่อใหม่</string>
     <string name="connectors_personal_disconnect">ยกเลิกการเชื่อมต่อ</string>
@@ -85,4 +81,13 @@
     <string name="connectors_personal_disconnect_account">%1$s จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการ บัญชีอื่นของคุณยังเชื่อมต่ออยู่ Bot และงานที่ใช้ %1$s อาจต้องเลือกบัญชีอื่น</string>
     <string name="connectors_personal_disconnect_google">บอทและงานของคุณจะไม่มีสิทธิ์เข้าถึงอีกต่อไป Google จะเพิกถอนสิทธิ์เมื่อไม่ได้เชื่อมต่อทั้ง Gmail และ Google Drive แล้ว</string>
     <string name="connectors_personal_disconnect_neutral">%1$s จะถูกตัดการเชื่อมต่อ บอทและงานที่ใช้บัญชีนี้จะไม่มีสิทธิ์เข้าถึงอีกต่อไป</string>
+    <string name="connectors_category_all">ทั้งหมด</string>
+    <string name="connectors_status_connected">เชื่อมต่อแล้ว</string>
+    <string name="connectors_available_title">พร้อมใช้งาน</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="other">เชื่อมต่อแล้ว %1$d รายการ</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="other">%1$d บัญชี</item>
+    </plurals>
 </resources>

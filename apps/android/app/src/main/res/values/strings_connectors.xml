@@ -14,9 +14,6 @@
     <string name="connectors_search">Search connectors</string>
     <string name="connectors_clear_search">Clear connector search</string>
     <string name="connectors_none_found">No connectors found</string>
-    <string name="connectors_opens_browser">Opens browser authorization</string>
-    <string name="connectors_opens_form">Open connection form</string>
-    <string name="connectors_back_to_add">Back to Add connector</string>
     <string name="connectors_field_optional">%1$s (optional)</string>
     <string name="connectors_connecting">Connecting…</string>
     <string name="connectors_connect">Connect</string>
@@ -74,7 +71,6 @@
     <string name="connectors_personal_summary_outlook_calendar">Check your Outlook schedule and set up events.</string>
     <string name="connectors_personal_summary_onedrive">Find, read and save your own OneDrive files.</string>
     <string name="connectors_personal_summary_microsoft_teams">Read and post your chats and channel messages. Work or school account.</string>
-    <string name="connectors_personal_connected_as">Connected as %1$s</string>
     <string name="connectors_personal_reconnect_required">Reconnect required</string>
     <string name="connectors_personal_reconnect">Reconnect</string>
     <string name="connectors_personal_disconnect">Disconnect</string>
@@ -85,4 +81,15 @@
     <string name="connectors_personal_disconnect_account">%1$s is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %1$s may need to pick another account.</string>
     <string name="connectors_personal_disconnect_google">Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s is disconnected. Bots and tasks that used it lose access.</string>
+    <string name="connectors_category_all">All</string>
+    <string name="connectors_status_connected">Connected</string>
+    <string name="connectors_available_title">Available</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="one">%1$d connected</item>
+        <item quantity="other">%1$d connected</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
 </resources>

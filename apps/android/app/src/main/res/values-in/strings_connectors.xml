@@ -14,9 +14,6 @@
     <string name="connectors_search">Cari konektor</string>
     <string name="connectors_clear_search">Hapus pencarian konektor</string>
     <string name="connectors_none_found">Konektor tidak ditemukan</string>
-    <string name="connectors_opens_browser">Membuka otorisasi di browser</string>
-    <string name="connectors_opens_form">Buka formulir koneksi</string>
-    <string name="connectors_back_to_add">Kembali ke Tambahkan konektor</string>
     <string name="connectors_field_optional">%1$s (opsional)</string>
     <string name="connectors_connecting">Menghubungkan…</string>
     <string name="connectors_connect">Hubungkan</string>
@@ -74,7 +71,6 @@
     <string name="connectors_personal_summary_outlook_calendar">Cek jadwal Outlook Anda dan atur acara.</string>
     <string name="connectors_personal_summary_onedrive">Cari, baca, dan simpan file OneDrive Anda sendiri.</string>
     <string name="connectors_personal_summary_microsoft_teams">Baca dan kirim obrolan dan pesan saluran Anda. Memerlukan akun kerja atau sekolah.</string>
-    <string name="connectors_personal_connected_as">Terhubung sebagai %1$s</string>
     <string name="connectors_personal_reconnect_required">Perlu dihubungkan ulang</string>
     <string name="connectors_personal_reconnect">Hubungkan ulang</string>
     <string name="connectors_personal_disconnect">Putuskan</string>
@@ -85,4 +81,13 @@
     <string name="connectors_personal_disconnect_account">%1$s diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai %1$s mungkin perlu memilih akun lain.</string>
     <string name="connectors_personal_disconnect_google">Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin setelah Gmail maupun Google Drive tidak lagi terhubung.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s akan diputus. Bot dan tugas yang menggunakannya kehilangan akses.</string>
+    <string name="connectors_category_all">Semua</string>
+    <string name="connectors_status_connected">Terhubung</string>
+    <string name="connectors_available_title">Tersedia</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="other">%1$d terhubung</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="other">%1$d akun</item>
+    </plurals>
 </resources>

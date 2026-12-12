@@ -80,7 +80,8 @@ class ReviewVisualFixtureDeviceTest {
         })
         runBlocking { store.select(Team("visual-team", role = "ADMINISTRATOR")) }
         compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalConnectorsStore provides store) { ConnectorsPage() } } } }
-        compose.onNodeWithText("Add connector").assertIsDisplayed()
+        compose.onNodeWithTag("connector-search").assertIsDisplayed()
+        compose.onNodeWithTag("team-aws-status").assertTextEquals("Connected")
         capture("connectors")
     }
     private fun capture(name: String) {

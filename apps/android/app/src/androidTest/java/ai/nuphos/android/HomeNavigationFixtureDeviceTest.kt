@@ -550,21 +550,22 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
             compose.onNodeWithText(app.getString(R.string.account_connectors)).performScrollTo().performClick()
             compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
-            compose.onNodeWithTag("connector-inventory-list").assertIsDisplayed()
+            compose.onNodeWithTag("connector-catalog-list").assertIsDisplayed()
+            compose.onNodeWithTag("connectors-connected-entry").assertIsDisplayed()
+            // Source control follows the cloud categories, below the first screen.
+            compose.waitUntil(8_000) {
+                runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("personal-github")) }.isSuccess
+            }
             compose.onNodeWithTag("personal-github").assertIsDisplayed()
             shot("account-connectors")
-            // The team's connectors follow My connections, further down the list.
+            // The team's connectors share the one catalog, in their categories.
             compose.waitUntil(8_000) {
-                runCatching { compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("synthetic-org")) }.isSuccess
+                runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasText("synthetic-org")) }.isSuccess
             }
-            compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("connector-catalog"))
-            compose.onNodeWithTag("connector-catalog").performClick()
-            compose.onNodeWithTag("connector-catalog-panel").assertIsDisplayed()
+            compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-search"))
             compose.onNodeWithTag("connector-search").performTextInput("Linear")
-            compose.onNodeWithTag("connector-add-linear").assertIsDisplayed()
+            compose.onNodeWithTag("team-linear").assertIsDisplayed()
             shot("account-connector-catalog")
-            compose.onNode(hasText(app.getString(R.string.done)) and
-                hasAnyAncestor(hasTestTag("connector-catalog-panel"))).performClick()
             compose.onNodeWithTag("account-page-back").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("account-connectors-title").fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithTag("account-bot-avatars").performScrollTo().performClick()
@@ -1040,7 +1041,7 @@ class HomeNavigationFixtureDeviceTest {
         reach("The Account has no Connectors") { compose.onAllNodesWithText("Connectors") }
         compose.onNodeWithText("Connectors").performScrollTo().performClick()
         reach("Connectors did not open") {
-            compose.onAllNodes(hasTestTag("connector-inventory-list") or hasTestTag("connector-catalog"))
+            compose.onAllNodesWithTag("connector-catalog-list")
         }
         noWrites()
     }

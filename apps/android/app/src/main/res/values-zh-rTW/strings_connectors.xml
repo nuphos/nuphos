@@ -14,9 +14,6 @@
     <string name="connectors_search">搜尋連接器</string>
     <string name="connectors_clear_search">清除連接器搜尋</string>
     <string name="connectors_none_found">找不到連接器</string>
-    <string name="connectors_opens_browser">開啟瀏覽器進行授權</string>
-    <string name="connectors_opens_form">開啟連線表單</string>
-    <string name="connectors_back_to_add">返回「新增連接器」</string>
     <string name="connectors_field_optional">%1$s（選填）</string>
     <string name="connectors_connecting">正在連線…</string>
     <string name="connectors_connect">連接</string>
@@ -74,7 +71,6 @@
     <string name="connectors_personal_summary_outlook_calendar">查看你的 Outlook 行程並安排活動。</string>
     <string name="connectors_personal_summary_onedrive">尋找、讀取並儲存你自己的 OneDrive 檔案。</string>
     <string name="connectors_personal_summary_microsoft_teams">讀取並發送你的聊天與頻道訊息。需使用工作或學校帳號。</string>
-    <string name="connectors_personal_connected_as">已以 %1$s 身分連接</string>
     <string name="connectors_personal_reconnect_required">需要重新連接</string>
     <string name="connectors_personal_reconnect">重新連接</string>
     <string name="connectors_personal_disconnect">中斷連接</string>
@@ -85,4 +81,13 @@
     <string name="connectors_personal_disconnect_account">%1$s 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 %1$s 的 Bot 與任務可能需要改選其他帳號。</string>
     <string name="connectors_personal_disconnect_google">你的 Bot 與任務將無法再存取。當 Gmail 與 Google 雲端硬碟都中斷連接後，Google 會撤銷授權。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s 將被中斷連接。使用它的 Bot 與任務將無法再存取。</string>
+    <string name="connectors_category_all">全部</string>
+    <string name="connectors_status_connected">已連接</string>
+    <string name="connectors_available_title">可連接</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="other">已連接 %1$d 個</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="other">%1$d 個帳號</item>
+    </plurals>
 </resources>

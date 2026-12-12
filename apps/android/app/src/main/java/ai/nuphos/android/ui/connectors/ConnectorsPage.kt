@@ -3,24 +3,27 @@ package ai.nuphos.android.ui.connectors
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -31,40 +34,73 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.nuphos.android.model.*
+import ai.nuphos.android.model.ConnectorDirectory.Status
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.PersonalSignIn
 import ai.nuphos.android.session.rememberPersonalSignInBrowser
 import ai.nuphos.android.ui.LocalConnectorsStore
+import ai.nuphos.android.ui.profile.PushedPage
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
 import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+
+/**
+ * Which page the Connectors catalog has open over it (#6415): the connected list behind the
+ * header's [ConnectedEntry], and one service's accounts. The host shares it with its header.
+ */
+@Stable
+class ConnectorsNavigation {
+    var connected by mutableStateOf(false)
+    /** A [ConnectorDirectory.Row.key]. */
+    var detail by mutableStateOf<String?>(null)
+}
+
+@Composable
+fun rememberConnectorsNavigation() = remember { ConnectorsNavigation() }
+
+/** The header's "N connected" pill: the member's own accounts and the team's connections. */
+@Composable
+fun ConnectedEntry(navigation: ConnectorsNavigation) {
+    val store = LocalConnectorsStore.current ?: return
+    val team = store.team ?: return
+    val count = ConnectorDirectory.connectedCount(store.personalCredentials, team.id, store.inventory, store.personalAvailable)
+    Surface(onClick = { navigation.connected = true }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.padding(end = 4.dp).testTag("connectors-connected-entry")) {
+        Text(pluralStringResource(R.plurals.connectors_connected_count, count, count), Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectorsPage() {
+fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigation()) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val store = checkNotNull(LocalConnectorsStore.current) { "ConnectorsStore not provided" }
     val context = LocalContext.current
     val browserFailed = stringResource(R.string.connectors_browser_failed)
     val logoLoader = rememberConnectorImageLoader()
     val scope = rememberCoroutineScope()
-    var catalog by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf<String?>(null) }
     var form by remember { mutableStateOf<ConnectorProvider?>(null) }
     // A personal sign-in's failure; a team connector's stays in the store's actionError.
     var personalError by remember { mutableStateOf<String?>(null) }
     var disconnecting by remember { mutableStateOf<PersonalCredential?>(null) }
     val openBrowser = rememberPersonalSignInBrowser(store)
-    LaunchedEffect(store.team?.id) { catalog = false; form = null; query = ""; personalError = null; disconnecting = null; store.refreshPersonal() }
+    LaunchedEffect(store.team?.id) {
+        form = null; query = ""; category = null; personalError = null; disconnecting = null
+        navigation.connected = false; navigation.detail = null
+        store.refreshPersonal()
+    }
     BackHandler(store.pending != null) { scope.launch { store.cancel() } }
-    fun openCatalog() { if (store.canAdd) { query = ""; catalog = true } }
     fun add(provider: ConnectorProvider) {
         if (!store.canAdd || !provider.canAdd) return
-        catalog = false
         if (provider.fields.isNotEmpty()) form = provider else scope.launch {
             val url = store.start(provider)
             if (url != null) {
@@ -86,109 +122,198 @@ fun ConnectorsPage() {
             }
         }
     }
+    val team = store.team
+    val rows = if (team == null) emptyList() else ConnectorDirectory.rows(store.personalCredentials, team.id, store.inventory,
+        team.isAdministrator, store.personalAvailable)
+    val personalIdle = store.connectingPersonal == null && store.disconnectingPersonal == null
+    /** The pill's action; a row without accounts or bindings does the same when tapped. */
+    fun act(row: ConnectorDirectory.Row) = when {
+        row.status == Status.Connected -> navigation.detail = row.key
+        row is ConnectorDirectory.Personal -> connectPersonal(row.provider)
+        row is ConnectorDirectory.Shared && row.status == Status.Connect -> add(row.connector)
+        else -> Unit
+    }
+    @Composable fun DirectoryRows(scopeRows: List<ConnectorDirectory.Row>) {
+        scopeRows.forEachIndexed { index, row ->
+            val needsGoogleClient = row is ConnectorDirectory.Personal && row.accounts.isEmpty() && PersonalConnectors.isGoogle(row.provider) && store.googleClientMissing
+            DirectoryRowView(row, logoLoader, connectorRowShape(index, scopeRows.size), last = index == scopeRows.lastIndex,
+                connecting = row is ConnectorDirectory.Personal && store.connectingPersonal == row.provider,
+                enabled = when (row) {
+                    is ConnectorDirectory.Personal -> personalIdle && !needsGoogleClient
+                    is ConnectorDirectory.Shared -> row.status == Status.Connected || store.canAdd
+                },
+                needsGoogleClient = needsGoogleClient,
+                onOpen = { if ((row is ConnectorDirectory.Personal && row.accounts.isNotEmpty()) || (row is ConnectorDirectory.Shared && row.bindings.isNotEmpty())) navigation.detail = row.key else act(row) },
+                onPill = { if (row.status == Status.Reconnect) connectPersonal(row.provider) else act(row) })
+        }
+    }
     PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isNotEmpty(),
         onRefresh = { if (store.team != null && !store.busy) scope.launch { launch { store.refreshPersonal() }; store.refresh() } },
         modifier = Modifier.fillMaxSize()) {
-        LazyColumn(modifier = Modifier.fillMaxSize().testTag("connector-inventory-list"),
+        val shown = ConnectorDirectory.filter(rows, category, query)
+        LazyColumn(modifier = Modifier.fillMaxSize().testTag("connector-catalog-list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-            item {
-                if (store.team == null) Text(stringResource(R.string.connectors_select_team))
-                store.notice?.let { Text(it, Modifier.padding(vertical = 8.dp)) }
-                (personalError ?: store.actionError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
-                store.pending?.let { pending ->
-                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(stringResource(R.string.connectors_waiting_authorization, ConnectorCatalog.named(pending.provider)?.title ?: pending.provider))
-                            Text(stringResource(R.string.connectors_browser_return_note), style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { scope.launch { store.cancel() } }, enabled = !store.busy) { Text(stringResource(R.string.connectors_cancel_authorization)) }
+            item(key = "status") {
+                if (team == null) Text(stringResource(R.string.connectors_select_team))
+                StatusBlock(store, personalError, onCancel = { scope.launch { store.cancel() } })
+                if (store.phase == ConnectorsStore.Phase.Failed) LoadFailed(store) { scope.launch { store.refresh() } }
+            }
+            if (team != null) {
+                item(key = "search") {
+                    OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("connector-search"),
+                        placeholder = { Text(stringResource(R.string.connectors_search)) }, singleLine = true, shape = CircleShape,
+                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.connectors_clear_search)) } })
+                }
+                item(key = "chips") {
+                    LazyRow(Modifier.fillMaxWidth().testTag("connector-category-chips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { CategoryChip(stringResource(R.string.connectors_category_all), category == null, "connector-chip-all") { category = null } }
+                        items(ConnectorDirectory.categories(rows), key = { it }) { option ->
+                            CategoryChip(stringResource(connectorCategoryLabel(option)), category == option, "connector-chip-$option") { category = option }
                         }
                     }
                 }
-                if (store.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            val team = store.team
-            if (team != null && store.personalAvailable) {
-                item(key = "personal:title") {
-                    ConnectorSectionTitle(stringResource(R.string.connectors_personal_title))
-                    Text(stringResource(R.string.connectors_personal_intro), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-                        fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (shown.isEmpty()) item(key = "none") {
+                    Text(stringResource(R.string.connectors_none_found), Modifier.fillMaxWidth().padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                itemsIndexed(PersonalConnectors.all, key = { _, entry -> "personal:${entry.provider}" }) { index, entry ->
-                    PersonalConnectorRow(entry, PersonalConnectors.accounts(store.personalCredentials, entry.provider, team.id),
-                        needsGoogleClient = PersonalConnectors.isGoogle(entry.provider) && store.googleClientMissing,
-                        connecting = store.connectingPersonal == entry.provider,
-                        enabled = store.connectingPersonal == null && store.disconnectingPersonal == null,
-                        shape = connectorRowShape(index, PersonalConnectors.all.size), last = index == PersonalConnectors.all.lastIndex,
-                        logoLoader = logoLoader, onConnect = { connectPersonal(entry.provider) }, onDisconnect = { disconnecting = it })
-                }
-            }
-            if (team != null) item(key = "shared:title") {
-                ConnectorSectionTitle(stringResource(R.string.connectors_shared_title))
-                if (store.phase == ConnectorsStore.Phase.Failed) {
-                    Text(store.loadError ?: stringResource(R.string.connectors_load_failed), color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { scope.launch { store.refresh() } }) { Text(stringResource(R.string.connectors_retry)) }
-                }
-            }
-            if (store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isEmpty()) item {
-                Box(Modifier.fillMaxWidth().height(if (store.personalAvailable) 120.dp else 320.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            }
-            if (store.phase == ConnectorsStore.Phase.Loaded && store.inventory.rows.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (store.personalAvailable) 32.dp else 72.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Outlined.Link, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.connectors_empty_title), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(if (store.team?.isAdministrator == true) R.string.connectors_empty_body_admin
-                        else R.string.connectors_empty_body_member), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (store.team?.isAdministrator == true) Button(onClick = ::openCatalog, enabled = store.canAdd, modifier = Modifier.testTag("connector-catalog")) {
-                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.connectors_add))
+                ConnectorCatalog.categoryOrder.forEach { option ->
+                    val entries = shown.filter { it.category == option }
+                    if (entries.isNotEmpty()) {
+                        // A chip already names its category.
+                        item(key = "category:$option") { if (category == null) ConnectorCategoryTitle(option) else Spacer(Modifier.height(12.dp)) }
+                        item(key = "rows:$option") { Column { DirectoryRows(entries) } }
                     }
                 }
-            }
-            val providerOrder = ConnectorCatalog.all.mapIndexed { index, provider -> provider.key to index }.toMap()
-            val groups = store.inventory.rows.sortedBy { providerOrder[it.provider] ?: Int.MAX_VALUE }
-                .groupBy { ConnectorCatalog.named(it.provider)?.category ?: "Other" }
-            ConnectorCatalog.categoryOrder.forEach { category ->
-                val rows = groups[category].orEmpty()
-                if (rows.isNotEmpty()) {
-                    item(key = "category:$category") { ConnectorCategoryTitle(category) }
-                    itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
-                        val copyId = stringResource(R.string.connectors_copy_id)
-                        Surface(color = MaterialTheme.colorScheme.surface, shape = connectorRowShape(index, rows.size),
-                            modifier = Modifier.fillMaxWidth().pointerInput(row.key) { detectTapGestures(onLongPress = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(row.bindingId)) }) }
-                                .semantics { customActions = listOf(CustomAccessibilityAction(copyId) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(row.bindingId)); true }) }) {
-                            Column {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 36.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    ConnectorLogo(row.provider, logoLoader)
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(row.label, fontSize = 15.sp, lineHeight = 20.sp)
-                                        Text(row.detail ?: ConnectorCatalog.named(row.provider)?.title ?: row.provider,
-                                            fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                                    }
-                                }
-                                if (index < rows.lastIndex) HorizontalDivider(Modifier.padding(start = 48.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                            }
-                        }
-                    }
-                }
-            }
-            if (store.inventory.rows.isNotEmpty() && store.team?.isAdministrator == true) item {
-                Spacer(Modifier.height(20.dp))
-                Surface(onClick = ::openCatalog, enabled = store.canAdd, color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("connector-catalog")) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        Text(stringResource(R.string.connectors_add), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-            // A member cannot add a team connector; say who can rather than leave the section without a way forward.
-            if (store.inventory.rows.isNotEmpty() && store.team?.isAdministrator != true) item {
-                Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
-                    fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+    if (navigation.connected && team != null) {
+        val count = ConnectorDirectory.connectedCount(store.personalCredentials, team.id, store.inventory, store.personalAvailable)
+        PushedPage(pluralStringResource(R.plurals.connectors_connected_count, count, count), { navigation.connected = false },
+            titleTag = "connectors-connected-title") {
+            LazyColumn(Modifier.fillMaxSize().testTag("connector-connected-list"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                item(key = "status") { StatusBlock(store, personalError, onCancel = { scope.launch { store.cancel() } }) }
+                if (store.personalAvailable) {
+                    val own = rows.filterIsInstance<ConnectorDirectory.Personal>()
+                    val connected = own.filter { it.accounts.isNotEmpty() }.sortedBy { if (it.status == Status.Reconnect) 0 else 1 }
+                    val available = own.filter { it.accounts.isEmpty() }
+                    item(key = "personal:title") {
+                        PageSectionTitle(stringResource(R.string.connectors_personal_title))
+                        Text(stringResource(R.string.connectors_personal_intro), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                            fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (connected.isNotEmpty()) item(key = "personal:connected") {
+                        ConnectorSectionTitle(stringResource(R.string.connectors_status_connected))
+                        DirectoryRows(connected)
+                    }
+                    if (available.isNotEmpty()) item(key = "personal:available") {
+                        ConnectorSectionTitle(stringResource(R.string.connectors_available_title))
+                        DirectoryRows(available)
+                    }
+                }
+                item(key = "shared:title") {
+                    PageSectionTitle(stringResource(R.string.connectors_shared_title))
+                    if (store.phase == ConnectorsStore.Phase.Failed) LoadFailed(store) { scope.launch { store.refresh() } }
+                }
+                if (store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isEmpty()) item {
+                    Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                if (store.phase == ConnectorsStore.Phase.Loaded && store.inventory.rows.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Icon(Icons.Outlined.Link, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.connectors_empty_title), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(if (team.isAdministrator) R.string.connectors_empty_body_admin else R.string.connectors_empty_body_member),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                sharedBindings(store.inventory.rows, logoLoader) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                // A member cannot add a team connector; say who can rather than leave the section without a way forward.
+                if (store.inventory.rows.isNotEmpty() && !team.isAdministrator) item {
+                    Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp),
+                        fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
+        }
+    }
+    val detail = rows.firstOrNull { it.key == navigation.detail }
+    // A service whose last account was disconnected has nothing left to manage; its catalog row offers Connect.
+    LaunchedEffect(navigation.detail, detail?.status) {
+        if (navigation.detail != null && (detail == null || detail.status == Status.Connect || detail.status == Status.AdminOnly)) navigation.detail = null
+    }
+    if (detail != null && detail.status != Status.Connect && detail.status != Status.AdminOnly) {
+        PushedPage(detail.title, { navigation.detail = null }, titleTag = "connector-detail-title") {
+            LazyColumn(Modifier.fillMaxSize().testTag("connector-detail-list"), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item(key = "status") { Box(Modifier.padding(horizontal = 16.dp)) { StatusBlock(store, personalError, onCancel = { scope.launch { store.cancel() } }) } }
+                item(key = "header") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ConnectorTile(detail.provider, logoLoader, 56.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(detail.title, style = MaterialTheme.typography.titleLarge)
+                            if (detail is ConnectorDirectory.Personal) Text(stringResource(detail.entry.summary), fontSize = 13.sp, lineHeight = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                when (detail) {
+                    is ConnectorDirectory.Personal -> {
+                        items(detail.accounts, key = { it.id }) { account ->
+                            Column {
+                                HorizontalDivider()
+                                ListItem(headlineContent = { Text(account.login, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    supportingContent = if (account.workspaceName != null || account.reconnectRequired) ({
+                                        Column {
+                                            account.workspaceName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                            if (account.reconnectRequired) Text(stringResource(R.string.connectors_personal_reconnect_required), color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }) else null,
+                                    leadingContent = { Icon(Icons.Outlined.AccountCircle, null) },
+                                    modifier = Modifier.testTag("personal-account-${account.id}"))
+                                if (account.reconnectRequired) ListItem(
+                                    headlineContent = { Text(stringResource(R.string.connectors_personal_reconnect), color = MaterialTheme.colorScheme.primary) },
+                                    leadingContent = { Icon(Icons.Outlined.Refresh, null, tint = MaterialTheme.colorScheme.primary) },
+                                    modifier = Modifier.clickableItem(personalIdle) { connectPersonal(detail.provider) }.testTag("personal-reconnect-${account.id}"))
+                                ListItem(
+                                    headlineContent = { Text(stringResource(R.string.connectors_personal_disconnect), color = MaterialTheme.colorScheme.error) },
+                                    leadingContent = { Icon(Icons.Outlined.LinkOff, null, tint = MaterialTheme.colorScheme.error) },
+                                    modifier = Modifier.clickableItem(personalIdle) { disconnecting = account }.testTag("personal-disconnect-${account.id}"))
+                            }
+                        }
+                        if (detail.provider in PersonalConnectors.multiAccount) item(key = "another") {
+                            HorizontalDivider()
+                            if (store.connectingPersonal == detail.provider) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            ListItem(headlineContent = { Text(stringResource(R.string.connectors_personal_connect_another), color = MaterialTheme.colorScheme.primary) },
+                                leadingContent = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickableItem(personalIdle) { connectPersonal(detail.provider) }.testTag("personal-connect-another-${detail.provider}"))
+                        }
+                    }
+                    is ConnectorDirectory.Shared -> {
+                        items(detail.bindings, key = { it.key }) { binding ->
+                            val copyId = stringResource(R.string.connectors_copy_id)
+                            Column {
+                                HorizontalDivider()
+                                ListItem(headlineContent = { Text(binding.label) },
+                                    supportingContent = binding.detail?.let { { Text(it, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) } },
+                                    modifier = Modifier.pointerInput(binding.key) { detectTapGestures(onLongPress = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(binding.bindingId)) }) }
+                                        .semantics { customActions = listOf(CustomAccessibilityAction(copyId) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(binding.bindingId)); true }) })
+                            }
+                        }
+                        item(key = "add") {
+                            HorizontalDivider()
+                            if (team?.isAdministrator == true && detail.connector.canAdd) ListItem(
+                                headlineContent = { Text(stringResource(R.string.connectors_add), color = MaterialTheme.colorScheme.primary) },
+                                leadingContent = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickableItem(store.canAdd) { add(detail.connector) }.testTag("connector-add-${detail.provider}"))
+                            else if (team?.isAdministrator != true) Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(16.dp),
+                                fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
         }
     }
     disconnecting?.let { account ->
@@ -203,51 +328,155 @@ fun ConnectorsPage() {
             },
             dismissButton = { TextButton(onClick = { disconnecting = null }) { Text(stringResource(R.string.cancel)) } })
     }
-    if (catalog) {
-        ModalBottomSheet(onDismissRequest = { catalog = false }, containerColor = MaterialTheme.colorScheme.background,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).fillMaxHeight().testTag("connector-catalog-panel")) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text(stringResource(R.string.connectors_add), Modifier.align(Alignment.Center).padding(horizontal = 72.dp), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { catalog = false }, modifier = Modifier.align(Alignment.CenterEnd)) { Text(stringResource(R.string.done)) }
+    form?.let { provider -> ConnectorFormSheet(provider, store,
+        onDismiss = { if (!store.busy) { store.closeForm(); form = null } }) }
+}
+
+private fun Modifier.clickableItem(enabled: Boolean, onClick: () -> Unit) = clickable(enabled = enabled, onClick = onClick)
+
+/** The notice, a failed action and a pending authorization, above whichever page is showing. */
+@Composable
+private fun StatusBlock(store: ConnectorsStore, personalError: String?, onCancel: () -> Unit) {
+    Column {
+        store.notice?.let { Text(it, Modifier.padding(vertical = 8.dp)) }
+        (personalError ?: store.actionError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
+        store.pending?.let { pending ->
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.connectors_waiting_authorization, ConnectorCatalog.named(pending.provider)?.title ?: pending.provider))
+                    Text(stringResource(R.string.connectors_browser_return_note), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onCancel, enabled = !store.busy) { Text(stringResource(R.string.connectors_cancel_authorization)) }
                 }
-                OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("connector-search"),
-                    placeholder = { Text(stringResource(R.string.connectors_search)) }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.connectors_clear_search)) } })
-                val needle = query.trim()
-                val providers = ConnectorCatalog.all.filter { it.canAdd && (needle.isEmpty() || it.title.contains(needle, ignoreCase = true) || it.key.contains(needle, ignoreCase = true)) }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("connector-catalog-list"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-                    if (providers.isEmpty()) item { Text(stringResource(R.string.connectors_none_found), Modifier.fillMaxWidth().padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    ConnectorCatalog.categoryOrder.forEach { category ->
-                        val entries = providers.filter { it.category == category }
-                        if (entries.isNotEmpty()) {
-                            item(key = "catalog:$category") { ConnectorCategoryTitle(category) }
-                            itemsIndexed(entries, key = { _, provider -> provider.key }) { index, provider ->
-                                Surface(onClick = { add(provider) }, enabled = store.canAdd, color = MaterialTheme.colorScheme.surface,
-                                    shape = connectorRowShape(index, entries.size), modifier = Modifier.fillMaxWidth().testTag("connector-add-${provider.key}")) {
-                                    Column {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).heightIn(min = 28.dp),
-                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            ConnectorLogo(provider.key, logoLoader)
-                                            Text(provider.title, Modifier.weight(1f), fontSize = 15.sp)
-                                            Icon(if (provider.oauth || provider.key == "github") Icons.Outlined.NorthEast else Icons.Outlined.ChevronRight,
-                                                stringResource(if (provider.oauth || provider.key == "github") R.string.connectors_opens_browser else R.string.connectors_opens_form),
-                                                modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        if (index < entries.lastIndex) HorizontalDivider(Modifier.padding(start = 48.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                                    }
-                                }
+            }
+        }
+        if (store.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun LoadFailed(store: ConnectorsStore, onRetry: () -> Unit) {
+    Text(store.loadError ?: stringResource(R.string.connectors_load_failed), color = MaterialTheme.colorScheme.error)
+    TextButton(onClick = onRetry) { Text(stringResource(R.string.connectors_retry)) }
+}
+
+/** The team's connections under Shared with the team, grouped by category; a long press copies one's ID. */
+private fun LazyListScope.sharedBindings(bindings: List<ConnectorBinding>, logoLoader: coil3.ImageLoader, copy: (String) -> Unit) {
+    val providerOrder = ConnectorCatalog.all.mapIndexed { index, provider -> provider.key to index }.toMap()
+    val groups = bindings.sortedBy { providerOrder[it.provider] ?: Int.MAX_VALUE }
+        .groupBy { ConnectorCatalog.named(it.provider)?.category ?: "Other" }
+    ConnectorCatalog.categoryOrder.forEach { category ->
+        val rows = groups[category].orEmpty()
+        if (rows.isNotEmpty()) {
+            item(key = "category:$category") { ConnectorCategoryTitle(category) }
+            itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+                val copyId = stringResource(R.string.connectors_copy_id)
+                Surface(color = MaterialTheme.colorScheme.surface, shape = connectorRowShape(index, rows.size),
+                    modifier = Modifier.fillMaxWidth().pointerInput(row.key) { detectTapGestures(onLongPress = { copy(row.bindingId) }) }
+                        .semantics { customActions = listOf(CustomAccessibilityAction(copyId) { copy(row.bindingId); true }) }) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 36.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ConnectorTile(row.provider, logoLoader)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(row.label, fontSize = 15.sp, lineHeight = 20.sp)
+                                Text(row.detail ?: ConnectorCatalog.named(row.provider)?.title ?: row.provider,
+                                    fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                             }
                         }
+                        if (index < rows.lastIndex) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     }
                 }
             }
         }
     }
-    form?.let { provider -> ConnectorFormSheet(provider, store,
-        onDismiss = { if (!store.busy) { store.closeForm(); form = null } },
-        onBack = { if (!store.busy) { store.closeForm(); form = null; catalog = true } }) }
+}
+
+/** A service's logo on a rounded square, as the catalog's rows and a service's page show it. */
+@Composable
+private fun ConnectorTile(provider: String, loader: coil3.ImageLoader, size: Dp = 40.dp) {
+    Surface(shape = RoundedCornerShape(size * 0.28f), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(size)) {
+        Box(contentAlignment = Alignment.Center) { ConnectorLogo(provider, loader, size * 0.55f) }
+    }
+}
+
+@Composable
+private fun CategoryChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label) }, shape = CircleShape, modifier = Modifier.testTag(tag))
+}
+
+/**
+ * One catalog row (#6415): logo, name, up to two lines of grey text, and a single status pill. The
+ * member's own service reads its summary until it has several accounts; a team one names its
+ * connection, or says an administrator connects it.
+ */
+@Composable
+private fun DirectoryRowView(row: ConnectorDirectory.Row, logoLoader: coil3.ImageLoader, shape: Shape, last: Boolean, connecting: Boolean,
+                             enabled: Boolean, needsGoogleClient: Boolean, onOpen: () -> Unit, onPill: () -> Unit) {
+    val tag = if (row is ConnectorDirectory.Personal) "personal-${row.provider}" else "team-${row.provider}"
+    val subtitle = when (row) {
+        is ConnectorDirectory.Personal -> when {
+            row.accounts.size > 1 -> pluralStringResource(R.plurals.connectors_accounts_count, row.accounts.size, row.accounts.size)
+            // Only when no account applies yet, as Desktop: one already connected keeps working.
+            needsGoogleClient -> stringResource(R.string.connectors_personal_google_client)
+            else -> stringResource(row.entry.summary)
+        }
+        is ConnectorDirectory.Shared -> when {
+            row.bindings.size > 1 -> pluralStringResource(R.plurals.connectors_accounts_count, row.bindings.size, row.bindings.size)
+            row.bindings.size == 1 -> row.bindings.single().label
+            row.status == Status.AdminOnly -> stringResource(R.string.connectors_empty_body_member)
+            else -> null
+        }
+    }
+    val tappable = row.status != Status.AdminOnly && (enabled || row.status == Status.Connected)
+    Surface(onClick = onOpen, enabled = tappable, color = MaterialTheme.colorScheme.surface, shape = shape,
+        modifier = Modifier.fillMaxWidth().testTag(tag)) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).heightIn(min = 40.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ConnectorTile(row.provider, logoLoader)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(row.title, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    subtitle?.let { Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                }
+                when {
+                    connecting -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                    row.status != Status.AdminOnly -> StatusPill(row.status, enabled || row.status == Status.Connected, "$tag-status", onPill)
+                }
+            }
+            if (!last) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        }
+    }
+}
+
+/** Connect is solid, Connected is faint, and Reconnect takes the accent, as #6415 describes. */
+@Composable
+private fun StatusPill(status: Status, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val (container, content, label) = when (status) {
+        Status.Reconnect -> Triple(colors.primary, colors.onPrimary, R.string.connectors_personal_reconnect)
+        Status.Connected -> Triple(colors.surfaceVariant.copy(alpha = 0.6f), colors.onSurfaceVariant, R.string.connectors_status_connected)
+        else -> Triple(colors.inverseSurface, colors.inverseOnSurface, R.string.connectors_connect)
+    }
+    Surface(onClick = onClick, enabled = enabled, shape = CircleShape, color = if (enabled) container else colors.onSurface.copy(alpha = 0.12f),
+        contentColor = if (enabled) content else colors.onSurface.copy(alpha = 0.38f), modifier = Modifier.heightIn(min = 32.dp).testTag(tag)) {
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(label), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1)
+        }
+    }
+}
+
+/** A large heading for My connections and Shared with the team on the connected page. */
+@Composable
+private fun PageSectionTitle(text: String) {
+    Text(text, Modifier.padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.headlineSmall)
+}
+
+@Composable
+private fun ConnectorSectionTitle(text: String) {
+    Text(text, Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium)
 }
 
 private fun connectorRowShape(index: Int, size: Int) = RoundedCornerShape(
@@ -262,67 +491,6 @@ private fun errorText(error: ConnectorError, field: ConnectorField) = when (erro
     ConnectorError.NeedApiToken -> stringResource(R.string.connectors_error_need_api_token)
     ConnectorError.NeedTokenOrLogin -> stringResource(R.string.connectors_error_need_token_or_login)
 }
-
-@Composable
-private fun ConnectorSectionTitle(text: String) {
-    Text(text, Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium)
-}
-
-/**
- * One service under My connections, as Desktop's `PersonalAccountManager`: Connect when no account
- * applies in this team, otherwise each account with its own Disconnect, Reconnect for one the
- * provider refused, and Connect another account for GitHub and Linear.
- */
-@Composable
-private fun PersonalConnectorRow(entry: PersonalConnectors.Entry, accounts: List<PersonalCredential>, needsGoogleClient: Boolean,
-                                 connecting: Boolean, enabled: Boolean, shape: androidx.compose.ui.graphics.Shape, last: Boolean,
-                                 logoLoader: coil3.ImageLoader, onConnect: () -> Unit, onDisconnect: (PersonalCredential) -> Unit) {
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(color = MaterialTheme.colorScheme.surface, shape = shape, modifier = Modifier.fillMaxWidth().testTag("personal-${entry.provider}")) {
-        Column {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp).heightIn(min = 36.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ConnectorLogo(entry.provider, logoLoader)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(entry.title, fontSize = 15.sp, lineHeight = 20.sp)
-                    if (accounts.isEmpty()) {
-                        Text(stringResource(entry.summary), fontSize = 12.sp, lineHeight = 16.sp, color = secondary)
-                        // Only when no account applies yet, as Desktop: one already connected keeps working.
-                        if (needsGoogleClient) Text(stringResource(R.string.connectors_personal_google_client), fontSize = 12.sp, lineHeight = 16.sp, color = secondary)
-                    }
-                }
-                when {
-                    connecting -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
-                    accounts.isEmpty() -> TextButton(onClick = onConnect, enabled = enabled && !needsGoogleClient,
-                        modifier = Modifier.testTag("personal-connect-${entry.provider}")) { Text(stringResource(R.string.connectors_connect)) }
-                }
-            }
-            accounts.forEach { account ->
-                Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(buildString {
-                        append(if (account.reconnectRequired) account.login else stringResource(R.string.connectors_personal_connected_as, account.login))
-                        account.workspaceName?.let { append(" · ").append(it) }
-                    }, Modifier.weight(1f), fontSize = 12.sp, lineHeight = 16.sp, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (account.reconnectRequired) Text(" · " + stringResource(R.string.connectors_personal_reconnect_required),
-                        fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.error, maxLines = 1)
-                }
-                Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (account.reconnectRequired) TextButton(onClick = onConnect, enabled = enabled) { Text(stringResource(R.string.connectors_personal_reconnect)) }
-                    TextButton(onClick = { onDisconnect(account) }, enabled = enabled,
-                        modifier = Modifier.testTag("personal-disconnect-${account.id}")) { Text(stringResource(R.string.connectors_personal_disconnect)) }
-                }
-            }
-            if (accounts.isNotEmpty() && entry.provider in PersonalConnectors.multiAccount && !connecting)
-                TextButton(onClick = onConnect, enabled = enabled, modifier = Modifier.padding(start = 40.dp)) {
-                    Text(stringResource(R.string.connectors_personal_connect_another))
-                }
-            if (accounts.isNotEmpty()) Spacer(Modifier.height(6.dp))
-            if (!last) HorizontalDivider(Modifier.padding(start = 48.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-        }
-    }
-}
-
 @Composable
 private fun ConnectorCategoryTitle(category: String) {
     Text(stringResource(connectorCategoryLabel(category)), Modifier.padding(start = 12.dp, top = 20.dp, bottom = 8.dp),
@@ -347,7 +515,7 @@ internal fun connectorCategoryLabel(category: String): Int = when (category) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConnectorFormSheet(provider: ConnectorProvider, store: ConnectorsStore, onDismiss: () -> Unit, onBack: () -> Unit) {
+private fun ConnectorFormSheet(provider: ConnectorProvider, store: ConnectorsStore, onDismiss: () -> Unit) {
     // Secrets are ephemeral and are discarded when this form leaves composition.
     var values by remember(provider.key) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var submitted by remember { mutableStateOf(false) }
@@ -357,9 +525,6 @@ private fun ConnectorFormSheet(provider: ConnectorProvider, store: ConnectorsSto
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).fillMaxHeight().testTag("connector-form-panel")) {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                IconButton(onClick = onBack, enabled = !store.busy, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.connectors_back_to_add))
-                }
                 Text(provider.title, Modifier.align(Alignment.Center).padding(horizontal = 88.dp), style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onDismiss, enabled = !store.busy, modifier = Modifier.align(Alignment.CenterEnd)) { Text(stringResource(R.string.cancel)) }
             }
