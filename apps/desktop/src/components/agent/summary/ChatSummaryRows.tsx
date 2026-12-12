@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowUpRight, ChevronDown, ExternalLink, Link2, MoreVertical } from 'lucide-react'
+import { useId } from 'react'
 
 import { t } from '../../../i18n'
 import { copyLinkWithFeedback } from '../../../lib/copyLink'
@@ -88,10 +89,14 @@ export function SummaryMenuRow({
   /** Sits under the row inside the same button, so hover, focus and the open menu cover both. */
   footer?: ReactNode
 }) {
+  // A button's children are not exposed, so what the footer shows is its description.
+  const footerId = useId()
+
   return (
     <MenuTrigger
       title={title}
       aria-label={ariaLabel}
+      aria-describedby={footer ? footerId : undefined}
       className={clsx(
         footer ? blockButtonClass : rowButtonClass,
         'data-[popup-open]:bg-state-selected',
@@ -103,7 +108,9 @@ export function SummaryMenuRow({
           <span className={rowClass}>
             <SummaryRowBody {...body} />
           </span>
-          {footer}
+          <span id={footerId} className="block min-w-0">
+            {footer}
+          </span>
         </>
       ) : (
         <SummaryRowBody {...body} />

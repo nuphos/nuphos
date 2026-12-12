@@ -58,6 +58,20 @@ test('a footer sits inside the row button, so one hover and one click cover both
   }
 })
 
+test('the footer is the button description, as its children are not exposed', async () => {
+  const { container, unmount } = await render('usage')
+
+  try {
+    const button = container.querySelector('button')
+    const described = dom.document.getElementById(button?.getAttribute('aria-describedby') ?? '')
+
+    assert.ok(described)
+    assert.equal(described.textContent, 'usage')
+  } finally {
+    await unmount()
+  }
+})
+
 test('a row without a footer stays one fixed-height line', async () => {
   const { container, unmount } = await render()
 
@@ -66,6 +80,7 @@ test('a row without a footer stays one fixed-height line', async () => {
 
     assert.match(button?.className ?? '', /\bh-7\b/u)
     assert.doesNotMatch(button?.className ?? '', /\bflex-col\b/u)
+    assert.equal(button?.getAttribute('aria-describedby'), null)
   } finally {
     await unmount()
   }

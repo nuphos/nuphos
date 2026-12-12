@@ -105,6 +105,12 @@ test('in a box of unknown width the gauge gives way first, then the names, never
       /grid-cols-\[minmax\(0,max-content\)_minmax\(1\.5rem,1fr\)_auto_max-content\]/u,
     )
     assert.doesNotMatch(grid, /\b\d+rem_/u, 'no fixed column width')
+    // The tooltip's wrapper is shrink-to-fit unless told otherwise, which pins the gauge to its floor.
+    assert.match(grid, /\bflex-1\b/u)
+    assert.match(
+      container.querySelector('span.grid')?.parentElement?.className ?? '',
+      /\bw-full\b/u,
+    )
   } finally {
     await unmount()
   }

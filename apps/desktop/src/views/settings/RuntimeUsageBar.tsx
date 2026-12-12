@@ -59,9 +59,18 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
   )
 }
 
-function UsageTooltip({ quota, children }: { quota?: RuntimeQuota; children: ReactNode }) {
+function UsageTooltip({
+  quota,
+  triggerClassName,
+  children,
+}: {
+  quota?: RuntimeQuota
+  triggerClassName?: string
+  children: ReactNode
+}) {
   return (
     <Tooltip
+      triggerClassName={triggerClassName}
       content={
         <span className="flex flex-col gap-0.5">
           {quotaDetailLines(quota).map((line) => (
@@ -150,9 +159,10 @@ export function RuntimeUsageRows({
   if (rows.length === 0) return null
 
   return (
-    <UsageTooltip quota={quota}>
+    // Fluid, the tooltip's wrapper and the grid fill the box, or the gauge stays at its floor.
+    <UsageTooltip quota={quota} triggerClassName={fluid ? 'w-full min-w-0' : undefined}>
       <span
-        className={`grid ${columns(rows, wide, fluid)} items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
+        className={`grid ${columns(rows, wide, fluid)} ${fluid ? 'min-w-0 flex-1 ' : ''}items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
       >
         {rows.map(({ name, window }) => {
           const tone = quotaWindowTone(window)
