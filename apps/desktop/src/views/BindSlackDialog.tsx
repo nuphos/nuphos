@@ -1,7 +1,7 @@
 import { faSlack } from '@fortawesome/free-brands-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { LoaderCircle as LoaderCircleIcon, ExternalLink as ExternalLinkIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../api'
 import { Modal } from '../components/Modal'
@@ -10,6 +10,7 @@ import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
 
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 type Props = {
@@ -28,17 +29,9 @@ type Phase = 'idle' | 'waiting'
 export function BindSlackDialog({ open, teamId, onClose, onBound, mode = 'install' }: Props) {
   const reinstall = mode === 'reinstall'
   const [phase, setPhase] = useState<Phase>('idle')
-  const attemptRef = useRef(0)
+  const begin = useOAuthAttempt(open, teamId, api.atlasCancelSlackOAuth)
 
-  useEffect(() => {
-    if (open || phase !== 'waiting') return
-    attemptRef.current += 1
-    void api.atlasCancelSlackOAuth(teamId).catch(() => {})
-  }, [open, phase, teamId])
-
-  // Reset on open, not on close: the teardown above still has to see the
-  // 'waiting' phase it keys off, and the closed dialog is already fading out.
-  useResetOnKey(String(open), () => {
+  useResetOnKey(open ? teamId : '', () => {
     if (open) setPhase('idle')
   })
 
@@ -47,17 +40,17 @@ export function BindSlackDialog({ open, teamId, onClose, onBound, mode = 'instal
   }
 
   async function startInstall() {
-    const attempt = ++attemptRef.current
+    const finish = begin()
 
     setPhase('waiting')
     try {
       await api.atlasStartSlackInstall(teamId)
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       setPhase('idle')
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       setPhase('idle')
       toast.apiError(
         reinstall ? t('Could not reinstall Slack app') : t('Could not install Slack app'),
