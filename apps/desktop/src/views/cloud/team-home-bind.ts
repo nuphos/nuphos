@@ -48,6 +48,7 @@ export const BIND_DIALOG_KEYS = [
   'lark',
   'whatsapp',
   'mongodb',
+  'mcp',
 ] as const
 
 export type BindDialogKey = (typeof BIND_DIALOG_KEYS)[number]
@@ -81,6 +82,7 @@ export type IntegrationPlatformRow = {
     | 'lark'
     | 'mongodb'
     | 'onprem-k8s'
+    | 'mcp'
   account: string
   principal: string
   status: string

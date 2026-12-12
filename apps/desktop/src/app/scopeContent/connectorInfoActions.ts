@@ -207,6 +207,7 @@ export function connectorInfoActions(
     case 'sonarqube':
     case 'slack':
     case 'lark':
+    case 'mcp':
     default:
       return []
   }

@@ -1,18 +1,19 @@
 import { X as XIcon } from 'lucide-react'
 import { useState } from 'react'
 
+import { api } from '../../api'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { IconButton } from '../../components/ui/icon-button'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
+import { refreshMcpServers } from '../../lib/query/mcp-servers'
+import { Field } from '../settings/shared'
+import { inputClasses } from '../settings/styles'
 
 import { draftOf, inputOf, updateDraftUrl } from './mcpServerEditorDraft'
-import { Field } from './shared'
-import { inputClasses } from './styles'
 
 import type { Draft, HeaderRow, McpServerEditorTarget } from './mcpServerEditorDraft'
-import type { McpServerInput } from '../../types/mcp-servers'
 
 export type { McpServerEditorTarget }
 
@@ -80,13 +81,15 @@ function HeaderFields({
 }
 
 export function McpServerEditorDialog({
+  teamId,
   target,
   onClose,
-  onSubmit,
+  onSaved,
 }: {
+  teamId: string
   target: McpServerEditorTarget
   onClose: () => void
-  onSubmit: (input: McpServerInput) => Promise<void>
+  onSaved?: () => void
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(target))
   const [saving, setSaving] = useState(false)
@@ -110,7 +113,11 @@ export function McpServerEditorDialog({
     }
     setSaving(true)
     try {
-      await onSubmit(input)
+      if (target === 'new') await api.atlasCreateMcpServer(teamId, input)
+      else if (target) await api.atlasUpdateMcpServer(teamId, target.id, input)
+      toast.success(t('MCP server saved'))
+      refreshMcpServers(teamId)
+      onSaved?.()
       onClose()
     } catch (err) {
       toast.apiError(t('Couldn’t save the MCP server'), err)
