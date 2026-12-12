@@ -162,7 +162,7 @@ export function Conversation({
           hasHeaderOverlay ? 'pt-16' : 'pt-4',
         )}
         // Room at the end for the bars floating above the composer, so the last message stays whole.
-        style={{ paddingBottom: `calc(1rem + ${String(room + (jump.show ? 48 : 0))}px)` }}
+        style={{ paddingBottom: `calc(1rem + ${String(room)}px)` }}
       >
         <ChatColumn sidebar={sidebar}>
           <ConversationMessageList

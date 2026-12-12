@@ -9,7 +9,7 @@ import { TypingPreview } from './bot-status-line'
 import type { Item } from './types'
 
 // The tail tip lands this far into the face; LANE + OVERLAP fits a two-line bubble.
-const OVERLAP = 15
+const OVERLAP = 23
 
 /**
  * The newest message, or the typing dots, floats over the face, iMessage style. It may cover a free
