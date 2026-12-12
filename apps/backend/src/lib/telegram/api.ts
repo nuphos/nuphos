@@ -27,6 +27,8 @@ export class TelegramError extends Error {
 
 export type TelegramBotInfo = { id: number; username: string; name: string }
 
+export type DeliveryProgress = { sent: number[]; save: (ids: number[]) => Promise<void> }
+
 export type TelegramClientOptions = { token: string; baseUrl?: string; fetch?: typeof fetch }
 
 type ApiBody = { ok?: boolean; result?: unknown; error_code?: number; description?: string }
@@ -107,15 +109,20 @@ export function createTelegramClient(options: TelegramClientOptions) {
     },
 
     /** Plain text only (no parse_mode), in as many messages as its length needs. Returns the ids. */
-    async sendText(args: {
-      chatId: string
-      text: string
-      threadId?: number
-      replyToMessageId?: number
-    }): Promise<number[]> {
-      const ids: number[] = []
+    async sendText(
+      args: {
+        chatId: string
+        text: string
+        threadId?: number
+        replyToMessageId?: number
+      },
+      progress?: DeliveryProgress,
+    ): Promise<number[]> {
+      const ids = [...(progress?.sent ?? [])]
+      const chunks = splitText(args.text)
 
-      for (const [i, chunk] of splitText(args.text).entries()) {
+      for (const [i, chunk] of chunks.entries()) {
+        if (i < ids.length) continue
         const sent = await call<{ message_id: number }>('sendMessage', {
           chat_id: args.chatId,
           text: chunk,
@@ -131,6 +138,7 @@ export function createTelegramClient(options: TelegramClientOptions) {
         })
 
         ids.push(sent.message_id)
+        if (i + 1 < chunks.length) await progress?.save([...ids])
       }
 
       return ids

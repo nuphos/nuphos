@@ -43,7 +43,11 @@ export const telegramBots = (): Collection<TelegramBot> =>
 export const telegramChats = (): Collection<TelegramChat> =>
   db().collection<TelegramChat>('telegram_chats')
 
+export const partialDeliveries = () =>
+  db().collection<{ _id: string; ids: number[]; expiresAt: Date }>('telegram_partial_deliveries')
+
 export async function setupTelegramIndexes(): Promise<void> {
+  await partialDeliveries().createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
   await telegramBots().createIndex({ teamId: 1 }, { unique: true, background: true })
   await telegramBots().createIndex({ botId: 1 }, { unique: true, background: true })
   await telegramChats().createIndex(

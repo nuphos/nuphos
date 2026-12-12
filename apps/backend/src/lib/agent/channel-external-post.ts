@@ -17,7 +17,7 @@ export async function externalPost(
     const { postToTelegram } = await import('@/lib/telegram/external-chat-post')
 
     return await postToTelegram(
-      channel,
+      { sessionId: channel.sessionId, userId: channel.userId, senderId: agent.sessionId },
       text,
       files,
       quote,

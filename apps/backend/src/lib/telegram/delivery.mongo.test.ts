@@ -11,7 +11,7 @@ import { withRegistration } from './registration'
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
   const sessionId = randomUUID()
-  const record = { sessionId, userId: randomUUID() }
+  const record = { sessionId, userId: randomUUID(), senderId: randomUUID() }
   const botId = randomUUID()
   const key = `team:${randomUUID()}`
   const locks = () => db().collection<{ _id: string; until: Date }>('telegram_registration_locks')
@@ -55,6 +55,37 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
       await replacement
     }
     expect(await attempt()).toBe('available')
+  })
+
+  test('a retry resumes after the confirmed prefix and keeps its first message id', async () => {
+    const requests: Record<string, unknown>[] = []
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      async fetch(req) {
+        requests.push((await req.json()) as Record<string, unknown>)
+        if (requests.length === 2) return new Response('{}', { status: 503 })
+
+        return Response.json({ ok: true, result: { message_id: 100 + requests.length } })
+      },
+    })
+    const client = createTelegramClient({ token: 'fixture', baseUrl: server.url.origin })
+    const factory = spyOn(installations, 'clientForBot').mockReturnValue(client)
+    const prefix = 'x'.repeat(4096)
+    const send = () =>
+      postToTelegram(record, `${prefix}end`, [], { id: 'tg:-100:9', authorName: 'Sam', text: 'hi' })
+
+    try {
+      await expect(send()).rejects.toMatchObject({ status: 503 })
+      expect((await send()).id).toBe('tg:-100:101')
+      expect(requests.map((r) => r.text)).toEqual([prefix, 'end', 'end'])
+      expect(requests[2]).not.toHaveProperty('reply_parameters')
+      // A completed send must not suppress another intentional post.
+      expect((await send()).id).toBe('tg:-100:104')
+    } finally {
+      factory.mockRestore()
+      await server.stop(true)
+    }
   })
 
   test('whole forums follow the read batch or an explicit quote, fixed topics stay fixed', async () => {
