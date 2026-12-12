@@ -12,6 +12,7 @@ let matchedCount = 1
 const turns: {
   text: string
   sender: string
+  snapshot?: unknown
   session: string
   answers?: Record<string, unknown>
 }[] = []
@@ -30,7 +31,7 @@ let reopened = 0
 let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
 useDb({
-  db: (() => ({
+  db: () => ({
     collection: () => ({
       updateOne: async (filter: Record<string, unknown>) => {
         if (JSON.stringify(filter).includes('"answered"')) reopened++
@@ -39,14 +40,18 @@ useDb({
       },
       find: () => ({ toArray: async () => ownerChats }),
     }),
-  })) as unknown as typeof dbActual.db,
+  }),
 })
-useIdentity({ getTeamMembership: async () => ({ role: 'member' }) as never })
+useIdentity({ getTeamMembership: async () => ({ role: 'member' }) })
 useAgentDb({
-  getConversationBySessionId: async (sessionId) =>
-    ({ sessionId, userId: 'owner', teamId: 't1', ...others[sessionId] }) as never,
+  getConversationBySessionId: async (sessionId) => ({
+    sessionId,
+    userId: 'owner',
+    teamId: 't1',
+    ...others[sessionId],
+  }),
   appendConversationMessages: async ({ sessionId, messages }) => {
-    channelRecords.push({ sessionId, messages: messages as Record<string, unknown>[] })
+    channelRecords.push({ sessionId, messages })
 
     return true
   },
@@ -57,9 +62,10 @@ useConversationTurn({
     if (unreachable.has(data.targetSessionId)) throw new Error('runtime offline')
     turns.push({
       text,
+      snapshot: metadata?.answeredCard,
       sender: metadata?.sender.id ?? '',
       session: data.targetSessionId,
-      answers: data.answers as Record<string, unknown> | undefined,
+      answers: data.answers,
     })
 
     return { status: 'started' as const, run: Promise.resolve(undefined) }
@@ -557,4 +563,20 @@ test("a teammate's answer to a computer card wakes only the Task it was asked in
   })
 
   expect(turns.map((turn) => turn.session)).toEqual(['bot'])
+})
+
+test('only the asking conversation keeps the full card when the answer outlives the loaded history', async () => {
+  const body = `${'x'.repeat(600)}private tail`
+
+  await answerDecision({
+    conversation: ask({ body, about: ['reviewer'] }),
+    requestId: 'q1',
+    answer: { choices: ['eu-west'] },
+    actor,
+    teamId: 't1',
+  })
+  expect(turns[0]?.snapshot).toEqual({ body, options: [['us-east', 'eu-west']] })
+  expect(turns[1]?.session).toBe('reviewer')
+  expect(turns[1]?.snapshot).toBeUndefined()
+  for (const turn of turns) expect(turn.text).not.toContain('private tail')
 })
