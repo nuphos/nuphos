@@ -50,7 +50,6 @@
     <string name="composer_clear">Borrar</string>
     <string name="composer_retry">Reintentar</string>
     <string name="composer_loading_iam">Cargando IAM…</string>
-    <string name="composer_no_computers">No hay computadoras disponibles. Conecta una computadora en Nuphos para usarla aquí.</string>
     <string name="composer_no_computers_or_iam">No hay computadoras ni IAM disponibles. Conecta una computadora o una cuenta en la nube en Nuphos para usarlas aquí.</string>
     <string name="composer_allow_computers">Permite que este agente maneje las computadoras que selecciones.</string>
     <string name="composer_permission_mode">Modo de permisos</string>

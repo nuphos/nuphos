@@ -92,22 +92,76 @@ class CredentialPickerRefreshFixtureDeviceTest {
         context.getSharedPreferences("ignored", 0).edit().clear().commit()
     }
 
-    @Test fun theCredentialPickerShowsProgressThenAnEmptyState() {
+    @Test fun theCredentialPickerShowsProgressEmptyStateAndOptions() = checkPickerStates(
+        computersOnly = false,
+        credentialsOnly = true,
+        loadingLabel = "Loading credentials…",
+        emptyTitle = "No credentials connected",
+        emptyDetail = "Connect cloud accounts and integrations in Nuphos to use them here.",
+        itemLabel = "Northstar",
+    )
+
+    @Test fun theComputerPickerShowsProgressEmptyStateAndOptions() = checkPickerStates(
+        computersOnly = true,
+        credentialsOnly = false,
+        loadingLabel = "Loading computers…",
+        emptyTitle = "No computers connected",
+        emptyDetail = "Connect a computer to your team in Nuphos to use it here.",
+        itemLabel = "Studio Mac",
+    )
+
+    @Test fun theMixedPickerShowsProgressEmptyStateAndOptions() = checkPickerStates(
+        computersOnly = false,
+        credentialsOnly = false,
+        loadingLabel = "Loading IAM…",
+        emptyTitle = null,
+        emptyDetail = "No computers or IAM available. Connect a computer or cloud account in Nuphos to use it here.",
+        itemLabel = "Northstar",
+    )
+
+    private fun checkPickerStates(
+        computersOnly: Boolean,
+        credentialsOnly: Boolean,
+        loadingLabel: String,
+        emptyTitle: String?,
+        emptyDetail: String,
+        itemLabel: String,
+    ) {
         empty = true
         entered = CountDownLatch(1)
         release = CountDownLatch(1)
+        val open = mutableStateOf(true)
         compose.setContent {
             NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store) {
-                CredentialPickerSheet(store.credentialSelection, store::updateCredentialSelection, {}, credentialsOnly = true)
+                if (open.value) {
+                    CredentialPickerSheet(
+                        store.credentialSelection.copy(allCredentials = false, allDevices = false),
+                        store::updateCredentialSelection,
+                        onDismiss = { open.value = false },
+                        computersOnly = computersOnly,
+                        credentialsOnly = credentialsOnly,
+                    )
+                }
             } }
         }
         compose.waitUntil(5_000) { entered!!.count == 0L }
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
-        compose.onNodeWithText("Loading credentials…").assertIsDisplayed()
+        compose.onNodeWithText(loadingLabel).assertIsDisplayed()
         release!!.countDown()
         compose.waitUntil(5_000) { store.credentialCatalog?.isEmpty == true }
-        compose.onNodeWithText("No credentials connected").assertIsDisplayed()
-        compose.onNodeWithText("Connect cloud accounts and integrations in Nuphos to use them here.").assertIsDisplayed()
+        if (emptyTitle != null) compose.onNodeWithText(emptyTitle).assertIsDisplayed()
+        else compose.onNodeWithText("No credentials connected").assertDoesNotExist()
+        compose.onNodeWithText(emptyDetail).assertIsDisplayed()
+
+        compose.runOnIdle { open.value = false }
+        compose.waitForIdle()
+        empty = false
+        entered = null
+        release = null
+        compose.runOnIdle { open.value = true }
+        compose.waitUntil(5_000) { store.credentialCatalog?.isEmpty == false }
+        compose.onNodeWithText(itemLabel).assertIsDisplayed()
+        compose.onNodeWithText(emptyDetail).assertDoesNotExist()
     }
 
     @Test fun reopeningThePickerRefetchesKeepsTheCachedListAndRecoversFromFailure() {

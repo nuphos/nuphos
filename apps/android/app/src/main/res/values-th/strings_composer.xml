@@ -50,7 +50,6 @@
     <string name="composer_clear">ล้าง</string>
     <string name="composer_retry">ลองอีกครั้ง</string>
     <string name="composer_loading_iam">กำลังโหลด IAM…</string>
-    <string name="composer_no_computers">ไม่มีคอมพิวเตอร์ที่ใช้ได้ เชื่อมต่อคอมพิวเตอร์ใน Nuphos เพื่อใช้งานที่นี่</string>
     <string name="composer_no_computers_or_iam">ไม่มีคอมพิวเตอร์หรือ IAM ที่ใช้ได้ เชื่อมต่อคอมพิวเตอร์หรือบัญชีคลาวด์ใน Nuphos เพื่อใช้งานที่นี่</string>
     <string name="composer_allow_computers">อนุญาตให้เอเจนต์นี้ควบคุมคอมพิวเตอร์ที่คุณเลือก</string>
     <string name="composer_permission_mode">โหมดสิทธิ์</string>

@@ -50,7 +50,6 @@
     <string name="composer_clear">Hapus</string>
     <string name="composer_retry">Coba lagi</string>
     <string name="composer_loading_iam">Memuat IAM…</string>
-    <string name="composer_no_computers">Tidak ada komputer yang tersedia. Hubungkan komputer di Nuphos untuk menggunakannya di sini.</string>
     <string name="composer_no_computers_or_iam">Tidak ada komputer atau IAM yang tersedia. Hubungkan komputer atau akun cloud di Nuphos untuk menggunakannya di sini.</string>
     <string name="composer_allow_computers">Izinkan agen ini mengoperasikan komputer yang Anda pilih.</string>
     <string name="composer_permission_mode">Mode izin</string>

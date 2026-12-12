@@ -186,11 +186,13 @@ fun CredentialPickerSheet(
                     modifier = Modifier.size(40.dp).padding(bottom = 4.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    stringResource(if (computersOnly) R.string.composer_no_computers_connected else R.string.composer_no_credentials_connected),
-                    style = IosText.title2Bold,
-                    textAlign = TextAlign.Center,
-                )
+                if (computersOnly || credentialsOnly) {
+                    Text(
+                        stringResource(if (computersOnly) R.string.composer_no_computers_connected else R.string.composer_no_credentials_connected),
+                        style = IosText.title2Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Text(
                     stringResource(when {
                         computersOnly -> R.string.composer_connect_computer

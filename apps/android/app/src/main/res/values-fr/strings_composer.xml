@@ -50,7 +50,6 @@
     <string name="composer_clear">Effacer</string>
     <string name="composer_retry">Réessayer</string>
     <string name="composer_loading_iam">Chargement d’IAM…</string>
-    <string name="composer_no_computers">Aucun ordinateur disponible. Connectez un ordinateur dans Nuphos pour l’utiliser ici.</string>
     <string name="composer_no_computers_or_iam">Aucun ordinateur ni IAM disponible. Connectez un ordinateur ou un compte cloud dans Nuphos pour l’utiliser ici.</string>
     <string name="composer_allow_computers">Autorisez cet agent IA à utiliser les ordinateurs que vous sélectionnez.</string>
     <string name="composer_permission_mode">Mode d’autorisation</string>

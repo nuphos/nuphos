@@ -50,7 +50,6 @@
     <string name="composer_clear">지우기</string>
     <string name="composer_retry">다시 시도</string>
     <string name="composer_loading_iam">IAM을 불러오는 중…</string>
-    <string name="composer_no_computers">사용 가능한 컴퓨터가 없습니다. 여기서 사용하려면 Nuphos에서 컴퓨터를 연결하세요.</string>
     <string name="composer_no_computers_or_iam">사용 가능한 컴퓨터나 IAM이 없습니다. 여기서 사용하려면 Nuphos에서 컴퓨터나 클라우드 계정을 연결하세요.</string>
     <string name="composer_allow_computers">선택한 컴퓨터를 이 에이전트가 조작하도록 허용합니다.</string>
     <string name="composer_permission_mode">권한 모드</string>

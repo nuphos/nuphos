@@ -53,7 +53,6 @@
     <string name="composer_clear">Clear</string>
     <string name="composer_retry">Retry</string>
     <string name="composer_loading_iam">Loading IAM…</string>
-    <string name="composer_no_computers">No computers available. Connect a computer in Nuphos to use it here.</string>
     <string name="composer_no_computers_or_iam">No computers or IAM available. Connect a computer or cloud account in Nuphos to use it here.</string>
     <string name="composer_allow_computers">Allow this agent to operate the computers you select.</string>
     <string name="composer_permission_mode">Permission mode</string>

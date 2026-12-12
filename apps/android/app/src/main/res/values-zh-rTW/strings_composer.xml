@@ -50,7 +50,6 @@
     <string name="composer_clear">清除</string>
     <string name="composer_retry">重試</string>
     <string name="composer_loading_iam">正在載入 IAM…</string>
-    <string name="composer_no_computers">沒有可用的電腦。請在 Nuphos 中連接電腦，即可在此使用。</string>
     <string name="composer_no_computers_or_iam">沒有可用的電腦或 IAM。請在 Nuphos 中連接電腦或雲端帳號，即可在此使用。</string>
     <string name="composer_allow_computers">允許此 Agent 操作你選擇的電腦。</string>
     <string name="composer_permission_mode">權限模式</string>
