@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
@@ -164,15 +164,9 @@ export function LambdaTriggersPanel({
   onLoading?: (loading: boolean) => void
   refreshKey: number
 }) {
-  const loaderRef = useRef(loader)
-
-  useEffect(() => {
-    loaderRef.current = loader
-  })
-
   const query = useQuery({
     queryKey: queryKeys.lambda(scope, fn.region, fn.name, 'triggers'),
-    queryFn: () => loaderRef.current(fn),
+    queryFn: () => loader(fn),
   })
   const triggers = query.data ?? null
   const loading = query.isPending

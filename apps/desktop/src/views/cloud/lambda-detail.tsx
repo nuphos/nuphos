@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Copy, Globe, Pencil } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
@@ -77,15 +77,9 @@ export function LambdaFunctionDetailView({
 }) {
   const [tab, setTab] = useState<LambdaTab>('Overview')
   const [editOpen, setEditOpen] = useState(false)
-  const detailLoaderRef = useRef(detailLoader)
-
-  useEffect(() => {
-    detailLoaderRef.current = detailLoader
-  })
-
   const detailQuery = useQuery({
     queryKey: queryKeys.lambda(scope, fn.region, fn.name, 'detail'),
-    queryFn: () => detailLoaderRef.current(fn),
+    queryFn: () => detailLoader(fn),
   })
   const detail = detailQuery.data ?? null
   const detailLoading = detailQuery.isPending

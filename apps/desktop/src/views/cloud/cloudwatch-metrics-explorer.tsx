@@ -55,6 +55,7 @@ export function CloudWatchMetricsExplorerView({
   const [metricName, setMetricName] = useState('')
   const [stat, setStat] = useState<MetricStat>('Average')
   const [rangeMinutes, setRangeMinutes] = useState(180)
+
   // One ListMetrics sweep per region; namespaces/metrics derive from it.
   useResetOnKey(region, () => {
     setNamespace('')
