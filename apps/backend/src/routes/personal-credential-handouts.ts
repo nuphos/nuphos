@@ -171,7 +171,7 @@ composioRoutes.post('/execute', zv('json', executeSchema), async (c) => {
     throw new AppError(
       400,
       'tool_not_allowed',
-      'Only Gmail, Google Drive, Google Calendar, Outlook, OneDrive and Microsoft Teams tools on the supported list, other than permanent deletion, can run here',
+      'Only Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs, Google Slides, Outlook, OneDrive and Microsoft Teams tools on the supported list, other than permanent deletion, can run here',
     )
   }
   const claims = await ownerClaims(c.req.header('Authorization') ?? '', provider)
