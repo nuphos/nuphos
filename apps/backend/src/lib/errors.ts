@@ -1,6 +1,8 @@
 import { HTTPException } from 'hono/http-exception'
+import { routePath } from 'hono/route'
 import { ZodError } from 'zod'
 
+import { cloudErrorResponse } from '@/lib/cloud-errors'
 import { errorTelemetryProperties, logError } from '@/lib/observability'
 import { captureException } from '@/lib/posthog'
 
@@ -84,27 +86,32 @@ export const errorHandler: ErrorHandler = (err, c) => {
 
     return new Response(null, { status: 499 })
   }
-  const cloudStatus = detectCloudErrorStatus(err)
+  const cloud = cloudErrorResponse(err, routePath(c))
 
-  if (cloudStatus !== null && cloudStatus >= 400 && cloudStatus < 500) {
-    rememberErrorCode(c, 'cloud_api_error')
+  if (cloud) {
+    const { code, status, upstreamStatus } = cloud
+
+    rememberErrorCode(c, code)
     logError('http.cloud_api_error', err, {
       context: c,
-      status: 503,
-      error_code: 'cloud_api_error',
-      upstream_status: cloudStatus,
+      status,
+      error_code: code,
+      upstream_status: upstreamStatus,
+      provider: cloud.provider,
+      provider_code: cloud.providerCode,
     })
+    if (cloud.retryAfter) c.header('Retry-After', cloud.retryAfter)
 
     return c.json(
       {
         error: {
-          code: 'cloud_api_error',
+          code,
           message: err instanceof Error ? err.message : String(err),
-          upstreamStatus: cloudStatus,
+          upstreamStatus,
           requestId: c.get('requestId'),
         },
       },
-      503,
+      status,
     )
   }
 
@@ -166,21 +173,4 @@ function captureHttpError(err: unknown, c: Context, status: number, code: string
       error_code: code,
     },
   })
-}
-
-function detectCloudErrorStatus(err: unknown): number | null {
-  if (typeof err !== 'object' || err === null) return null
-  const e = err as {
-    code?: number | string
-    status?: number
-    $metadata?: { httpStatusCode?: number }
-    response?: { status?: number }
-  }
-
-  if (typeof e.$metadata?.httpStatusCode === 'number') return e.$metadata.httpStatusCode
-  if (typeof e.response?.status === 'number') return e.response.status
-  if (typeof e.status === 'number') return e.status
-  if (typeof e.code === 'number') return e.code
-
-  return null
 }
