@@ -342,7 +342,13 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
             compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(hasSetTextAction()).performClick()
-            compose.waitUntil(8_000) { keyboardTop() != null }
+            // #6196: the keyboard sometimes never shows. A stopped keyboard app does exactly that, so say whether it ran.
+            if (runCatching { compose.waitUntil(8_000) { keyboardTop() != null } }.isFailure) {
+                val ime = shell("settings get secure default_input_method").substringBefore('/')
+                val keys = listOf("mCurMethodId", "mHasMainConnection", "mBoundToMethod", "mInputShown", "mCurFocusedWindow", "mImeWindowVis", "reason=")
+                fail("The keyboard did not show within 8 s (#6196). ime=$ime pid=[${shell("pidof $ime")}]\n" +
+                    shell("dumpsys input_method").lines().filter { line -> keys.any { it in line } }.takeLast(30).joinToString("\n"))
+            }
             automation.waitForIdle(300, 5_000)
             compose.waitForIdle()
 

@@ -4,11 +4,9 @@
 // writes holds them. Desktop never reads these from a person's shell, which may hold keys meant
 // for something else; it has its own custom provider setting.
 
-import { existsSync } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 
-import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
+import { applyAntigravityProvider, gcloudCredentials } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { PROVIDER_KEY_ENV } from './custom-provider.ts'
 
@@ -77,21 +75,6 @@ function providerVariables(
   if (provider !== 'antigravity') return []
 
   return vertex(env) ? VERTEX_PROVIDER_ENV : set(env, 'GEMINI_API_KEY') ? GEMINI_PROVIDER_ENV : []
-}
-
-/**
- * gcloud's own ADC file, from `gcloud auth application-default login`: a conversation's HOME is
- * not this computer's, so `agy` would not find it there.
- */
-function gcloudCredentials(env: NodeJS.ProcessEnv): string | undefined {
-  const config =
-    set(env, 'CLOUDSDK_CONFIG') ??
-    (process.platform === 'win32'
-      ? path.join(env.APPDATA ?? '', 'gcloud')
-      : path.join(env.HOME ?? os.homedir(), '.config', 'gcloud'))
-  const file = path.join(config, 'application_default_credentials.json')
-
-  return existsSync(file) ? file : undefined
 }
 
 /** The variables this agent gets from the host; empty when none is set. */
