@@ -37,6 +37,7 @@ import { invitationsRoutes } from '@/routes/invitations'
 import { inviteLandingRoutes } from '@/routes/invite-landing'
 import { jiraAppRoutes } from '@/routes/jira-app'
 import { larkRoutes } from '@/routes/lark'
+import { telegramRoutes } from '@/routes/telegram'
 import { whatsappRoutes } from '@/routes/whatsapp'
 import { linearAppRoutes } from '@/routes/linear-app'
 import { meetingsRoutes } from '@/routes/meetings'
@@ -157,6 +158,7 @@ app.route('/discord-app', discordAppRoutes)
 app.route('/discord', discordRoutes)
 app.route('/slack', slackRoutes)
 app.route('/lark', larkRoutes)
+app.route('/telegram', telegramRoutes)
 app.route('/whatsapp', whatsappRoutes)
 app.route('/admin', adminRoutes)
 

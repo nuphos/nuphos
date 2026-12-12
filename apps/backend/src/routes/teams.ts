@@ -44,6 +44,7 @@ import { instructionsRoutes } from '@/routes/instructions'
 import { jiraSitesRoutes } from '@/routes/jira-sites'
 import { knowledgeRoutes } from '@/routes/knowledge'
 import { larkInstallationsRoutes } from '@/routes/lark-installations'
+import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
 import { monitoringRoutes } from '@/routes/monitoring'
@@ -266,6 +267,7 @@ teamScoped.route('/slack', teamSlackMappings)
 teamScoped.route('/discord-installations', discordInstallationsRoutes)
 teamScoped.route('/discord', discordAgentRoutes)
 teamScoped.route('/lark-installations', larkInstallationsRoutes)
+teamScoped.route('/telegram', telegramInstallationsRoutes)
 teamScoped.route('/tailscale-clients', tailscaleClientsRoutes)
 teamScoped.route('/zeabur-providers', zeaburProvidersRoutes)
 teamScoped.route('/vanta-integrations', vantaIntegrationsRoutes)

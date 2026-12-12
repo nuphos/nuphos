@@ -87,7 +87,7 @@ test('an agent only in a Slack channel is told who may read it, never to point t
   const text = await prompt('bot')
 
   expect(text).not.toContain('slack-room')
-  expect(await lead('bot')).toContain('Slack channels among them: slack-room.')
+  expect(await lead('bot')).toContain('Slack or Telegram chats among them: slack-room.')
   expect(text).toContain('customers')
   expect(text).not.toContain('pointing to that card')
 })
