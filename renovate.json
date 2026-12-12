@@ -15,6 +15,7 @@
   "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
   "prConcurrentLimit": 3,
+  "vulnerabilityAlerts": { "enabled": false },
   "automergeType": "pr",
   "platformAutomerge": true,
   "major": {
