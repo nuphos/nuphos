@@ -87,6 +87,34 @@ class ProfileLayoutDeviceTest {
         compose.onNodeWithTag("account-page-back").performClick()
         compose.onNodeWithTag("account-page-title").assertDoesNotExist()
     }
+    @Test fun accountSheetStacksPagesInsideAndClosesFromItsRoot() {
+        var open by mutableStateOf(true)
+        var devices by mutableStateOf(false)
+        compose.setContent {
+            NuphosTheme {
+                if (open) ai.nuphos.android.ui.profile.AccountSheet({ open = false }) { close ->
+                    ai.nuphos.android.ui.profile.PushedPage("Account", close, root = true,
+                        titleTag = "account-sheet-title", backTag = "account-sheet-close") {
+                        TextButton({ devices = true }) { Text("Signed-in devices") }
+                    }
+                    if (devices) ai.nuphos.android.ui.profile.PushedPage("Signed-in devices", { devices = false }) { Text("Body") }
+                }
+            }
+        }
+        compose.onNodeWithTag("account-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("account-sheet-title").assertTextEquals("Account")
+        compose.onNodeWithText("Signed-in devices").performClick()
+        // A page pushed from the sheet stays inside it, and system Back pops only that page.
+        compose.onNodeWithTag("account-page-title").assertTextEquals("Signed-in devices")
+        compose.onNodeWithTag("account-sheet").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("account-page-title").assertDoesNotExist()
+        compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        assertTrue(open)
+        compose.onNodeWithTag("account-sheet-close").performClick()
+        compose.waitUntil(5_000) { !open }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+    }
     @Test fun appIconPickerSwitchesTheLauncherEntry() {
         compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) { ai.nuphos.android.ui.profile.AppIconPicker() } } }
         val context = InstrumentationRegistry.getInstrumentation().targetContext

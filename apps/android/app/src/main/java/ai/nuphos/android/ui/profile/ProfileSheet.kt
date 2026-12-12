@@ -69,81 +69,83 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     var vault by remember(user.id) { mutableStateOf(false) }
     var withdraw by remember(user.id) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    PushedPage(stringResource(R.string.account), onDismiss, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
-        ProfileContent(
-            canWithdraw = auth.aiAllowed,
-            consentBusy = auth.consentBusy,
-            consentError = auth.consentError,
-            onDevices = { devices = true },
-            onTwoFactor = { twoFactor = true },
-            onVault = { vault = true },
-            onPrivacy = { uri.openUri("https://nuphos.ai/privacy") },
-            onWithdraw = { withdraw = true },
-            onDeletion = { deletion = true },
-            onAppIcon = { appIcon = true },
-            accounts = { SavedAccountsList(auth, allowAdding = true, onSwitch = onDismiss, onEditProfile = { edit = true }) },
-            voiceSettings = { ai.nuphos.android.voice.VoiceSettingsField(voiceServices) },
-            onComputerNotifications = if (canSubscribe) ({ computerNotifications = true }) else null,
-            integrations = if (showIntegrations && auth.aiAllowed) ({
-                ProfileAction(stringResource(R.string.account_connectors), disclosure = true, icon = R.drawable.account_connectors,
-                    onClick = { showingConnectors = true })
-            }) else null,
-            privacySettings = {
-                val app = context.applicationContext as NuphosApplication
-                val usageLabel = stringResource(R.string.profile_usage_data)
-                Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(usageLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = app.sendUsageData, onCheckedChange = app::updateSendUsageData,
-                        modifier = Modifier.testTag("account-usage-data").semantics { contentDescription = usageLabel })
-                }
-            },
-            appearanceSettings = {
-                val app = context.applicationContext as NuphosApplication
-                val avatarsLabel = stringResource(R.string.account_bot_avatars)
-                Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(avatarsLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = app.botAvatarsEnabled, onCheckedChange = app::updateBotAvatars,
-                        modifier = Modifier.testTag("account-bot-avatars").semantics {
-                            contentDescription = avatarsLabel
-                        })
-                }
-            },
-            workspaceSettings = if (onWorkspace != null || workspacePicker != null) ({
-                ProfileAction(stringResource(R.string.profile_workspace), subtitle = workspaceName, disclosure = true,
-                    onClick = { if (workspacePicker != null) choosingWorkspace = true else onWorkspace?.invoke() })
-            }) else null,
-        )
-    }
-    if (showingConnectors && showIntegrations && auth.aiAllowed) {
-        PushedPage(stringResource(R.string.account_connectors), { showingConnectors = false },
-            titleTag = "account-connectors-title") {
-            ai.nuphos.android.ui.connectors.ConnectorsPage()
+    AccountSheet(onDismiss) { close ->
+        PushedPage(stringResource(R.string.account), close, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
+            ProfileContent(
+                canWithdraw = auth.aiAllowed,
+                consentBusy = auth.consentBusy,
+                consentError = auth.consentError,
+                onDevices = { devices = true },
+                onTwoFactor = { twoFactor = true },
+                onVault = { vault = true },
+                onPrivacy = { uri.openUri("https://nuphos.ai/privacy") },
+                onWithdraw = { withdraw = true },
+                onDeletion = { deletion = true },
+                onAppIcon = { appIcon = true },
+                accounts = { SavedAccountsList(auth, allowAdding = true, onSwitch = close, onEditProfile = { edit = true }) },
+                voiceSettings = { ai.nuphos.android.voice.VoiceSettingsField(voiceServices) },
+                onComputerNotifications = if (canSubscribe) ({ computerNotifications = true }) else null,
+                integrations = if (showIntegrations && auth.aiAllowed) ({
+                    ProfileAction(stringResource(R.string.account_connectors), disclosure = true, icon = R.drawable.account_connectors,
+                        onClick = { showingConnectors = true })
+                }) else null,
+                privacySettings = {
+                    val app = context.applicationContext as NuphosApplication
+                    val usageLabel = stringResource(R.string.profile_usage_data)
+                    Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(usageLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(checked = app.sendUsageData, onCheckedChange = app::updateSendUsageData,
+                            modifier = Modifier.testTag("account-usage-data").semantics { contentDescription = usageLabel })
+                    }
+                },
+                appearanceSettings = {
+                    val app = context.applicationContext as NuphosApplication
+                    val avatarsLabel = stringResource(R.string.account_bot_avatars)
+                    Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(avatarsLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(checked = app.botAvatarsEnabled, onCheckedChange = app::updateBotAvatars,
+                            modifier = Modifier.testTag("account-bot-avatars").semantics {
+                                contentDescription = avatarsLabel
+                            })
+                    }
+                },
+                workspaceSettings = if (onWorkspace != null || workspacePicker != null) ({
+                    ProfileAction(stringResource(R.string.profile_workspace), subtitle = workspaceName, disclosure = true,
+                        onClick = { if (workspacePicker != null) choosingWorkspace = true else onWorkspace?.invoke() })
+                }) else null,
+            )
         }
-    }
-    if (choosingWorkspace && workspacePicker != null) {
-        PushedPage(stringResource(R.string.profile_workspace), { choosingWorkspace = false }) {
-            workspacePicker { choosingWorkspace = false }
+        if (showingConnectors && showIntegrations && auth.aiAllowed) {
+            PushedPage(stringResource(R.string.account_connectors), { showingConnectors = false },
+                titleTag = "account-connectors-title") {
+                ai.nuphos.android.ui.connectors.ConnectorsPage()
+            }
         }
-    }
-    if (computerNotifications && canSubscribe) {
-        ComputerNotificationsSheet(subscriptionToken, teamId) { computerNotifications = false }
-    }
-    if (edit) EditProfileSheet(user = auth.user ?: user, onDismiss = { edit = false })
-    if (devices) SignedInDevicesSheet(onDismiss = { devices = false })
-    if (twoFactor) TwoFactorSheet(onDismiss = { twoFactor = false })
-    if (vault) ai.nuphos.android.ui.vault.VaultPage(onDismiss = { vault = false })
-    if (deletion) AccountDeletionSheet(onDismiss = { deletion = false })
-    if (appIcon) AppIconSheet(onDismiss = { appIcon = false })
-    if (withdraw) {
-        AlertDialog(
-            onDismissRequest = { withdraw = false },
-            title = { Text(stringResource(R.string.profile_withdraw_title)) },
-            text = { Text(stringResource(R.string.profile_withdraw_body)) },
-            confirmButton = { TextButton(enabled = !auth.consentBusy, onClick = { withdraw = false; auth.setAIConsent(false) }) { Text(stringResource(R.string.profile_withdraw_confirm)) } },
-            dismissButton = { TextButton(onClick = { withdraw = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+        if (choosingWorkspace && workspacePicker != null) {
+            PushedPage(stringResource(R.string.profile_workspace), { choosingWorkspace = false }) {
+                workspacePicker { choosingWorkspace = false }
+            }
+        }
+        if (computerNotifications && canSubscribe) {
+            ComputerNotificationsSheet(subscriptionToken, teamId) { computerNotifications = false }
+        }
+        if (edit) EditProfileSheet(user = auth.user ?: user, onDismiss = { edit = false })
+        if (devices) SignedInDevicesSheet(onDismiss = { devices = false })
+        if (twoFactor) TwoFactorSheet(onDismiss = { twoFactor = false })
+        if (vault) ai.nuphos.android.ui.vault.VaultPage(onDismiss = { vault = false })
+        if (deletion) AccountDeletionSheet(onDismiss = { deletion = false })
+        if (appIcon) AppIconSheet(onDismiss = { appIcon = false })
+        if (withdraw) {
+            AlertDialog(
+                onDismissRequest = { withdraw = false },
+                title = { Text(stringResource(R.string.profile_withdraw_title)) },
+                text = { Text(stringResource(R.string.profile_withdraw_body)) },
+                confirmButton = { TextButton(enabled = !auth.consentBusy, onClick = { withdraw = false; auth.setAIConsent(false) }) { Text(stringResource(R.string.profile_withdraw_confirm)) } },
+                dismissButton = { TextButton(onClick = { withdraw = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
     }
 }
 
