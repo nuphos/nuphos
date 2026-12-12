@@ -199,8 +199,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     }
     item(key = "people") {
         val access = members.sharing.access
-        Group(stringResource(R.string.chats_members_people),
-            footer = if (access != null && !members.isOwner) stringResource(R.string.chats_members_owner_only) else null) {
+        Group(stringResource(R.string.chats_members_people)) {
             when {
                 access != null -> {
                     members.people.forEach { person ->
@@ -217,10 +216,10 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                                     else if (person.isOwner) Text(stringResource(R.string.chat_share_owner), style = IosText.body, color = LocalMuted.current)
                                 }
                             }
-                            if (members.isOwner || person != members.people.last()) RowDivider(Grouped.avatar + Grouped.gap)
+                            RowDivider(Grouped.avatar + Grouped.gap)
                         }
                     }
-                    if (members.isOwner) ActionLine(R.drawable.members_user_plus, stringResource(R.string.chat_share_add_people), "members-add-people", onClick = onAddPeople)
+                    ActionLine(R.drawable.members_user_plus, stringResource(R.string.chat_share_add_people), "members-add-people", onClick = onAddPeople)
                 }
                 members.sharing.loadError != null -> Line { Text(members.sharing.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
                 else -> Line { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() } }

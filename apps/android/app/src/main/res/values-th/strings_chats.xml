@@ -74,7 +74,6 @@
     <string name="chats_members_add_bot">เพิ่มบอท</string>
     <string name="chats_members_your_bots">บอทของคุณ</string>
     <string name="chats_members_add_bot_note">เมื่อเพิ่มบอทของคุณ ทุกคนที่นี่จะคุยกับบอทได้ สิ่งที่ต้องอนุมัติยังคงรอคุณอยู่ในแชทของบอทเอง</string>
-    <string name="chats_members_owner_only">มีเพียงเจ้าของที่เพิ่มผู้คนได้</string>
     <string name="chats_members_you">%1$s (คุณ)</string>
     <string name="chats_members_add">เพิ่ม %1$s</string>
     <string name="chats_members_leave">ออกจากแชท</string>

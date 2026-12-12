@@ -25,11 +25,8 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 
 import { buildConversationOwnerMap } from './conversation-view'
-import {
-  assertConversationWritable,
-  readTeamIdCandidate,
-  resolveVerifiedTeamId,
-} from './team-scope'
+import { requireInviter, requireOwnedConversation } from './participant-gates'
+import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { GeneralAccess } from '@/lib/agent/db/access'
@@ -101,15 +98,6 @@ async function computerUseToGrant(
   }
 }
 
-/** Every change to who may be here is the owner's, so the gate is the owner gate. */
-async function requireOwnedConversation(sessionId: string, userId: string, teamId: string) {
-  const conversation = await assertConversationWritable(sessionId, userId, teamId)
-
-  if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
-
-  return conversation
-}
-
 // Gated on reading, not sending: anyone who may view the conversation sees who
 // is in it.
 //
@@ -157,7 +145,7 @@ conversationParticipantsRoutes.post('/conversations/:sessionId/participants', as
   // Releases that offered roles send one; only reply is left.
   if (body.role !== undefined && body.role !== 'reply')
     throw new AppError(400, 'invalid_request', 'role must be "reply"')
-  const conversation = assertShareable(await requireOwnedConversation(sessionId, userId, teamId))
+  const conversation = assertShareable(await requireInviter(sessionId, userId, teamId))
   const invitees = userIds.filter((id) => id !== conversation.userId)
   // A private conversation is worth nothing shared with someone who cannot open
   // it, so an invitee outside the team is a request error, not a silent no-op.

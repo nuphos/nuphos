@@ -75,8 +75,7 @@ final class ChannelMembersUITests: XCTestCase {
 
     func testMemberLeaves() throws {
         try openMembers(people: [person("riley", "Riley Chen", owner: true), person(me, "Jordan Lee")])
-        XCTAssertTrue(app.staticTexts["Only the owner can add people."].exists)
-        XCTAssertFalse(app.buttons["channel.addPeople"].exists, "A member was offered Add people")
+        XCTAssertTrue(app.buttons["channel.addPeople"].exists, "A member was not offered Add people")
         shot("channel-members-ios-member")
         try leave(saying: "You can come back only if someone adds you.", shot: "channel-members-ios-leave-member")
         try expectBackOnTheList()
