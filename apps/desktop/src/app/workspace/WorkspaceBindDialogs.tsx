@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
 import { BotTemplateDialog } from '../../components/channels/BotTemplateDialog'
@@ -25,10 +25,34 @@ export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
     currentTeam,
     onSidebarSelect,
   } = ws
-  const [retry, setRetry] = useState<{ teamId: string; provider: AddIntegrationKey }>()
+  const [retry, setRetry] = useState<{
+    teamId: string
+    provider: AddIntegrationKey
+    sequence: number
+  }>()
+  const sequence = useRef(0)
   const retryFlow = useRef<TeamHomeBindFlowHandle>(null)
   const opened = useRef<typeof retry>(undefined)
   const teamId = currentTeam?.id
+  const active = useRef<typeof retry>(undefined)
+
+  // Some providers complete after the dialog is gone. Only the mounted
+  // retry may close the current dialog or refresh the active team.
+  useLayoutEffect(() => {
+    active.current = retry?.teamId === teamId ? retry : undefined
+
+    return () => {
+      active.current = undefined
+    }
+  }, [retry, teamId])
+
+  function closeRetry() {
+    if (!retry || active.current !== retry) return false
+    active.current = undefined
+    setRetry(undefined)
+
+    return true
+  }
 
   useEffect(() => {
     if (!retry) return
@@ -65,7 +89,8 @@ export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
             action: {
               label: t('Connect'),
               onClick: () => {
-                if (teamId && isAddIntegrationKey(provider)) setRetry({ teamId, provider })
+                if (teamId && isAddIntegrationKey(provider))
+                  setRetry({ teamId, provider, sequence: ++sequence.current })
                 else onSidebarSelect('team.integrations')
               },
             },
@@ -79,12 +104,12 @@ export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
     <>
       {retry && retry.teamId === teamId && (
         <TeamHomeBindFlow
-          key={retry.provider}
+          key={retry.sequence}
           ref={retryFlow}
           teamId={teamId}
-          onDialogsClosed={() => setRetry(undefined)}
+          onDialogsClosed={closeRetry}
           onChanged={() => {
-            setRetry(undefined)
+            if (!closeRetry()) return
             ws.updateActiveTab((tab) => ({ ...tab, refreshKey: tab.refreshKey + 1 }))
           }}
         />
