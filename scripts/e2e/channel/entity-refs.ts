@@ -91,16 +91,23 @@ export default {
     await openBotChat(page)
     const themed = await page.evaluate(() => document.documentElement.className)
 
-    await page.evaluate(() => {
-      document.documentElement.classList.remove('dark')
-      document.documentElement.classList.add('light')
-    })
     const post = (id: string) => page.locator(`[data-post-id="${id}"]`)
+    // Each view in the light theme and the dark one.
+    const inBoth = async (name: string, shot: (path: string) => Promise<unknown>) => {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((dark) => {
+          document.documentElement.classList.toggle('dark', dark)
+          document.documentElement.classList.toggle('light', !dark)
+        }, theme === 'dark')
+        await page.waitForTimeout(300)
+        await shot(join(artifacts, `entity-refs-${name}-${theme}.png`))
+      }
+    }
     const shoot = async (id: string, name: string) => {
-      // Clear of the banners along the bottom.
+      // Clear of the banners along the bottom, and of the pointer's hover.
       await post(id).evaluate((node) => node.scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(300)
-      await post(id).screenshot({ path: join(artifacts, `entity-refs-${name}-light.png`) })
+      await page.mouse.move(0, 0)
+      await inBoth(name, (path) => post(id).screenshot({ path }))
     }
     const inline = post('e2e-refs-inline')
 
@@ -170,7 +177,7 @@ export default {
       await list.getByRole('button', { name: /Drop the unused launch events\?/ }).count(),
       1,
     )
-    await page.screenshot({ path: join(artifacts, 'entity-refs-more-list-light.png') })
+    await inBoth('more-list', (path) => page.screenshot({ path }))
     await page.keyboard.press('Escape')
     await list.waitFor({ state: 'hidden' })
 

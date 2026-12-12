@@ -38,6 +38,12 @@ test('a nuphos link in prose becomes a chip link, and reads back as its object',
   assert.deepEqual(entityRefOfHref('#ref:todo/t1'), { kind: 'todo', id: 't1' })
   assert.equal(entityRefOfHref('#ref:invoice/i1'), null)
   assert.equal(entityRefOfHref('#mention:u1'), null)
+  // An id resolve would refuse, or an escape, names nothing, so it cannot fail the reads it joins.
+  const long = `[x](nuphos://todo/${'a'.repeat(101)})`
+
+  assert.equal(linkEntityRefs(long), long)
+  assert.equal(entityRefOfHref(`#ref:todo/${'a'.repeat(101)}`), null)
+  assert.equal(entityRefOfHref('#ref:todo/%FF'), null)
   // Code stays as written.
   assert.equal(linkEntityRefs('```\n[a](nuphos://todo/t1)\n```'), '```\n[a](nuphos://todo/t1)\n```')
 })

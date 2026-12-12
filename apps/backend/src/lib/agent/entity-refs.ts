@@ -93,7 +93,7 @@ async function resolveTodos(ids: string[], viewer: Viewer): Promise<Resolved[]> 
       status: row.doneAt ? 'done' : 'open',
       ...(due ? { dueAt: due.toISOString() } : {}),
       ...(row.doneAt ? { doneAt: row.doneAt.toISOString() } : {}),
-      target: { route: 'todo', sessionId: row.taskId, todoId: id },
+      target: { sessionId: row.taskId },
     }
   })
 }
@@ -135,7 +135,7 @@ async function resolveDecisions(ids: string[], viewer: Viewer): Promise<Resolved
       accessible: true,
       title: title(request.question),
       status: request.status,
-      target: { route: 'decision', sessionId: row.sessionId, requestId: request.id },
+      target: { sessionId: row.sessionId },
     })),
   )
 }
@@ -160,13 +160,8 @@ async function resolveTrigger(id: string, viewer: Viewer): Promise<Resolved | nu
     status: live ? 'active' : expired ? 'expired' : 'paused',
     scheduleLabel: triggerScheduleDescription(trigger),
     ...(nextRunAt ? { nextRunAt } : {}),
-    target: {
-      route: 'trigger',
-      teamId: viewer.teamId,
-      triggerId: id,
-      // The Bot or Task it runs in, whose details list it.
-      ...(trigger.targetSessionId ? { sessionId: trigger.targetSessionId } : {}),
-    },
+    // The Bot or Task it runs in, whose details list it.
+    target: trigger.targetSessionId ? { sessionId: trigger.targetSessionId } : {},
   }
 }
 
@@ -187,7 +182,7 @@ async function resolveThread(id: string, viewer: Viewer): Promise<Resolved | nul
     // A Bot shows its face, a Task its runtime's.
     bot: isBot(conversation),
     ...(conversation.agentRuntime ? { agentRuntime: conversation.agentRuntime } : {}),
-    target: { route: 'thread', teamId: viewer.teamId, sessionId: id },
+    target: { sessionId: id },
   }
 }
 

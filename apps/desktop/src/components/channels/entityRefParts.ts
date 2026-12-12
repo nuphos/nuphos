@@ -20,7 +20,10 @@ export function entityRefsOf(message: AgentPersistedMessage): EntityRef[] {
 
 // The sanitizer drops a `nuphos:` href; a fragment one, as mentions use, it keeps.
 const REF_HREF = '#ref:'
-const NUPHOS_LINK = /\]\(nuphos:\/\/(todo|trigger|decision|thread)\/([^)\s]+)\)/g
+// An ObjectId, UUID or tool call id, as long as resolve takes; any other link stays a link.
+const REF = '(todo|trigger|decision|thread)/([\\w-]{1,100})'
+const NUPHOS_LINK = new RegExp(`\\]\\(nuphos://${REF}\\)`, 'g')
+const REF_LINK = new RegExp(`^${REF_HREF}${REF}$`)
 
 /** Text's `[title](nuphos://<kind>/<id>)` links, as links the chat draws as chips. */
 export function linkEntityRefs(text: string): string {
@@ -31,9 +34,7 @@ export function linkEntityRefs(text: string): string {
 
 /** The object a chip link names, if it is one. */
 export function entityRefOfHref(href: string): EntityRef | null {
-  if (!href.startsWith(REF_HREF)) return null
-  const [kind, ...rest] = href.slice(REF_HREF.length).split('/')
-  const id = decodeURIComponent(rest.join('/'))
+  const [, kind, id] = REF_LINK.exec(href) ?? []
 
   return isKind(kind) && id ? { kind, id } : null
 }

@@ -8,6 +8,7 @@ import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
+import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
 import { toolError } from '@/lib/mcp/protocol'
@@ -25,6 +26,7 @@ import {
   speakerIn,
   teammates,
 } from './channel-members'
+import { requestOwner } from './decision-requests'
 import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
@@ -251,7 +253,12 @@ export function channelToolModule(): PreviewToolModule {
               replyTo,
               undefined,
               self.sessionId,
-            )
+            ).catch(async (err: unknown) => {
+              // A card whose post never went out points at nothing.
+              if (typeof requestId === 'string')
+                await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId)
+              throw err
+            })
             const posted = { posted: true, channelId: id, files: files.length }
 
             if (decision) return { ...posted, decision: asked }

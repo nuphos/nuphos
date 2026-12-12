@@ -1,5 +1,6 @@
 import { agentConversations } from './shared'
 
+import type { InputRequest } from './pending-decision'
 import type { AgentConversation } from './shared'
 import type { Filter } from 'mongodb'
 
@@ -31,4 +32,19 @@ export async function closeInputRequest(
   })
 
   return result.matchedCount > 0
+}
+
+/** Closes the open requests `which` picks in the conversations `filter` matches, keeping what became of each. */
+export async function closeInputRequestsWhere(
+  filter: Filter<AgentConversation>,
+  which: (request: InputRequest) => boolean,
+  outcome: ClosedInputRequest['outcome'],
+): Promise<void> {
+  const conversations = await agentConversations()
+    .find(filter, { projection: { inputRequests: 1 } })
+    .toArray()
+
+  for (const { _id, inputRequests = [] } of conversations)
+    for (const { id } of inputRequests.filter(which))
+      await closeInputRequest({ _id, 'inputRequests.id': id }, id, outcome)
 }

@@ -1,7 +1,7 @@
 import { ownBody, withQuestionsInBody } from '@/lib/agent/tools-skilled/decision-tools'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
-import { closeInputRequest } from './closed-input-requests'
+import { closeInputRequest, closeInputRequestsWhere } from './closed-input-requests'
 import { agentConversations } from './shared'
 
 import type { ClosedInputRequest } from './closed-input-requests'
@@ -226,9 +226,10 @@ export async function withdrawInputRequest(
 
 /** Withdraws every request past its `expiresAt`, as withdraw_user_decision would. */
 export async function withdrawExpiredInputRequests(now = new Date()): Promise<void> {
-  await agentConversations().updateMany(
+  await closeInputRequestsWhere(
     { 'inputRequests.expiresAt': { $lte: now } },
-    { $pull: { inputRequests: { expiresAt: { $lte: now } } } },
+    (request) => Boolean(request.expiresAt && request.expiresAt <= now),
+    'withdrawn',
   )
 }
 
@@ -264,9 +265,10 @@ export async function reopenInputRequest(sessionId: string, userId: string, requ
 
 /** A plan decided anywhere (its card, the Plans page, Slack) is no longer asked about. */
 export async function resolvePlanInputRequests(sessionId: string, planId: string): Promise<void> {
-  await agentConversations().updateOne(
+  await closeInputRequestsWhere(
     { sessionId, 'inputRequests.planId': planId },
-    { $pull: { inputRequests: { planId } } },
+    (request) => request.planId === planId,
+    'answered',
   )
 }
 

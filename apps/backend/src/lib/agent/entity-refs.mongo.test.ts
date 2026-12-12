@@ -152,7 +152,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
       accessible: true,
       status: 'open',
       dueAt: dueAt.toISOString(),
-      target: { route: 'todo', sessionId: task, todoId: open.toHexString() },
+      target: { sessionId: task },
     })
     expect(first?.title).toHaveLength(120)
     expect(second).toMatchObject({
@@ -181,7 +181,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
       (await resolveEntityRefs([{ kind: 'decision', id: 'ask-answered' }], viewer))[0],
     ).toMatchObject({
       title: 'Approve?',
-      target: { route: 'decision', sessionId: task, requestId: 'ask-answered' },
+      target: { sessionId: task },
     })
 
     await reopenInputRequest(task, viewer.userId, request('ask-answered', 'Approve?') as never)
@@ -197,7 +197,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
     expect(resolved.map((ref) => ref.status)).toEqual(['active', 'paused', 'expired'])
     expect(resolved[0]).toMatchObject({
       scheduleLabel: 'Weekdays at 09:00 UTC',
-      target: { route: 'trigger', teamId, triggerId: active.toHexString(), sessionId: task },
+      target: { sessionId: task },
     })
     expect(resolved[0]).toHaveProperty('nextRunAt')
     expect(resolved[1]).not.toHaveProperty('nextRunAt')
@@ -212,7 +212,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
       // Its Inbox card is still open.
       status: 'waiting',
       bot: false,
-      target: { route: 'thread', teamId, sessionId: task },
+      target: { sessionId: task },
     })
   })
 

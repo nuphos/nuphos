@@ -11,14 +11,22 @@ import { Dot, Glyph, Lead, StateMark } from './EntityMarks'
 import { entityState, TONE } from './entityRefParts'
 
 import type { Entity } from './EntityMarks'
-import type { EntityRef } from '../../api/entity-ref-types'
+import type { EntityRef, ResolvedEntityRef } from '../../api/entity-ref-types'
 import type { ReactNode } from 'react'
 
 export type { Entity } from './EntityMarks'
 /** Opens an object the viewer can see: a sheet over the chat, or the place it lives. */
 export type OpenEntity = (entity: Entity) => void
 
-const useEntity = (teamId: string, ref: EntityRef) => useQuery(entityRefQuery(teamId, ref)).data
+/** What the object is now; one that could not be read shows as unavailable rather than loading on. */
+function useEntity(teamId: string, ref: EntityRef): ResolvedEntityRef | undefined {
+  const { data, isError } = useQuery(entityRefQuery(teamId, ref))
+
+  return data ?? (isError ? { ...ref, accessible: false } : undefined)
+}
+
+// A Trigger opens in its Bot's details; one with no Bot has nowhere to open.
+const opens = (entity: Entity) => entity.kind !== 'trigger' || Boolean(entity.target.sessionId)
 
 const ROW = 'relative flex h-12 w-full items-center gap-3 px-3 text-left'
 // Between rows, inset past the leading lane.
@@ -55,12 +63,13 @@ export function EntityRow({
       </div>
     )
   const { kind, state, tone, struck } = entityState(entity)
-  const Row = onOpen ? 'button' : 'div'
+  const open = opens(entity) ? onOpen : undefined
+  const Row = open ? 'button' : 'div'
 
   return (
     <Row
-      {...(onOpen && { type: 'button' as const, onClick: () => onOpen(entity) })}
-      className={clsx(ROW, onOpen && 'transition-colors hover:bg-surface-hover')}
+      {...(open && { type: 'button' as const, onClick: () => open(entity) })}
+      className={clsx(ROW, open && 'transition-colors hover:bg-surface-hover')}
     >
       {divided && hairline}
       <Lead entity={entity} />
@@ -87,7 +96,7 @@ export function EntityRow({
           )}
         </span>
       </span>
-      {onOpen && <ChevronRight size={14} className="shrink-0 text-tertiary" aria-hidden />}
+      {open && <ChevronRight size={14} className="shrink-0 text-tertiary" aria-hidden />}
     </Row>
   )
 }
@@ -196,11 +205,16 @@ export function EntityChip({
       tone === 'success' && <Check size={12} className="shrink-0 text-status-success" aria-hidden />
     )
 
+  const Chip = opens(entity) ? 'button' : 'span'
+
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(entity)}
-      className={clsx(chip, 'surface-raised bg-surface-raised hover:bg-surface-hover')}
+    <Chip
+      {...(Chip === 'button' && { type: 'button' as const, onClick: () => onOpen(entity) })}
+      className={clsx(
+        chip,
+        'surface-raised bg-surface-raised',
+        Chip === 'button' && 'hover:bg-surface-hover',
+      )}
     >
       <Glyph entity={entity} size={13} />
       <span
@@ -213,6 +227,6 @@ export function EntityChip({
         {entity.title}
       </span>
       {trail}
-    </button>
+    </Chip>
   )
 }

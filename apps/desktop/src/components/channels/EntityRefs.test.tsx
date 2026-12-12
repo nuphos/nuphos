@@ -29,11 +29,23 @@ known.set('decision:d1', {
   target: { sessionId: 's1' },
 })
 
+known.set('trigger:g1', {
+  kind: 'trigger',
+  id: 'g1',
+  accessible: true,
+  title: 'Nightly digest',
+  status: 'active',
+  target: {},
+})
+
 mock.module('../../lib/query/entityRefs', () => ({
   entityRefQuery: (teamId: string, ref: EntityRef) => ({
     queryKey: ['team', teamId, 'entity-ref', ref.kind, ref.id],
     queryFn: () =>
-      Promise.resolve(known.get(`${ref.kind}:${ref.id}`) ?? { ...ref, accessible: false }),
+      ref.id === 'broken'
+        ? Promise.reject(new Error('resolve failed'))
+        : Promise.resolve(known.get(`${ref.kind}:${ref.id}`) ?? { ...ref, accessible: false }),
+    retry: false,
   }),
 }))
 
@@ -99,13 +111,29 @@ test('a post shows three objects, a row for the rest, and chips that open or say
           onOpen,
           children: 'Gone',
         }),
+        // A read that fails reads as unavailable rather than loading on.
+        createElement(EntityChip, {
+          key: 'broken',
+          teamId: 'team',
+          entity: { kind: 'todo', id: 'broken' },
+          onOpen,
+          children: 'Broken',
+        }),
+        // A Trigger with no Bot has nowhere to open.
+        createElement(EntityChip, {
+          key: 'trigger',
+          teamId: 'team',
+          entity: { kind: 'trigger', id: 'g1' },
+          onOpen,
+          children: 'Digest',
+        }),
       ]),
     )
     assert.deepEqual(
       buttons().map((button) => button.textContent),
       ['Ship the beta?'],
     )
-    assert.match(container.textContent, /Unavailable$/)
+    assert.equal(container.textContent, 'Ship the beta?UnavailableUnavailableNightly digest')
     act(() => buttons()[0]?.click())
     assert.deepEqual(opened, ['t2', 'd1'])
   } finally {

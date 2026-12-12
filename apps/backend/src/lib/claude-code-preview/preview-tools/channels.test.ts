@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
+import * as channelChat from '@/lib/agent/channel-chat'
 import * as slack from '@/lib/agent/channel-slack-post'
 import * as transfers from '@/lib/file-transfer/service'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
@@ -958,4 +959,24 @@ test('a post whose card fails goes out without it, and says not to post again', 
   expect(result.structuredContent.decision.next).toContain('do not post again')
   expect(appended[0]?.messages[0]?.parts).toHaveLength(1)
   module.mockRestore()
+})
+
+test('a card whose post fails is withdrawn, not left pointing at nothing', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const postAs = spyOn(channelChat, 'postAsAgent').mockRejectedValue(new Error('chat down'))
+
+  try {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+    })
+    const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(self?.inputRequests ?? []).toHaveLength(0)
+  } finally {
+    postAs.mockRestore()
+  }
 })
