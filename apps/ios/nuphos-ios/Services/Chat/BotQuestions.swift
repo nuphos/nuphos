@@ -179,10 +179,7 @@ extension BotQuestion {
     var snoozedDate: Date? { request.snoozedDate }
 
     fileprivate static func date(_ raw: String?) -> Date? {
-        guard let raw else { return nil }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
+        raw.flatMap(NuphosAPI.parseDate)
     }
 
     /// The conversation that asked, opened in the app like any Nuphos link.

@@ -9,7 +9,7 @@ struct AvatarView: View {
     var body: some View {
         Group {
             if let url = user.avatar {
-                CachedAvatarImage(url: url, placeholder: { fallback })
+                CachedAsyncImage(url: url, content: { $0.resizable().scaledToFill() }, placeholder: { fallback })
             } else {
                 fallback
             }
@@ -34,28 +34,35 @@ struct AvatarView: View {
     }
 }
 
-/// `AsyncImage` starts every appearance from nothing, so returning to the
-/// chat list drops every avatar back to its initials until the pictures
-/// download again. Decoded images are kept in memory and read back
-/// synchronously, so an avatar seen once renders on the first frame.
-private struct CachedAvatarImage<Placeholder: View>: View {
-    let url: URL
+/// `AsyncImage` that keeps what it loaded: returning to the chat list drops no avatar back to
+/// its initials, and it serves the pictures a list shows again and again: the
+/// first frame of a row that scrolls back in already has its picture (#6513).
+struct CachedAsyncImage<Content: View, Placeholder: View>: View {
+    let url: URL?
+    @ViewBuilder let content: (Image) -> Content
     @ViewBuilder let placeholder: () -> Placeholder
 
-    @State private var image: Image?
+    /// Only wakes the view once a picture has arrived. What shows is always read from the cache
+    /// by the current `url`, so a new `url` never keeps the picture of the last one.
+    @State private var arrived: URL?
 
     var body: some View {
         Group {
-            if let image = image ?? AvatarImageCache.shared.image(for: url) {
-                image.resizable().scaledToFill()
+            if let image = cached {
+                content(image)
             } else {
                 placeholder()
             }
         }
         .task(id: url) {
-            guard AvatarImageCache.shared.image(for: url) == nil else { return }
-            image = await AvatarImageCache.shared.load(url)
+            guard let url, AvatarImageCache.shared.image(for: url) == nil else { return }
+            if await AvatarImageCache.shared.load(url) != nil { arrived = url }
         }
+    }
+
+    private var cached: Image? {
+        _ = arrived
+        return url.flatMap { AvatarImageCache.shared.image(for: $0) }
     }
 }
 

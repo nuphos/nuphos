@@ -20,17 +20,25 @@ final class ConnectorsStore {
 
     private let token: String
     private var loadedTeamId: String?
+    private var loadedAt: Date?
+    /// How long a reading counts as current when the page reappears. Nothing
+    /// else refreshes the list now that pull-to-refresh is gone, so a stale
+    /// one is re-read on appearance; a recent one is not re-fetched on every
+    /// push/pop. The explicit "Try again" and connect flows always force.
+    static let freshFor: TimeInterval = 60
 
     init(token: String) {
         self.token = token
     }
 
     func load(teamId: String, force: Bool = false) async {
-        guard force || loadedTeamId != teamId || inventory == nil else { return }
+        let fresh = loadedAt.map { Date.now.timeIntervalSince($0) < Self.freshFor } ?? false
+        guard force || loadedTeamId != teamId || inventory == nil || !fresh else { return }
         if inventory == nil || loadedTeamId != teamId { phase = .loading }
         do {
             inventory = try await ConnectorsAPI.inventory(token: token, teamId: teamId)
             loadedTeamId = teamId
+            loadedAt = .now
             phase = .loaded
         } catch {
             // Cancelled: the page's next appearance loads it again (#3620).

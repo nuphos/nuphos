@@ -104,7 +104,7 @@ extension NuphosAPI {
             token: token,
             timeout: 20
         )
-        guard let detail = try? decoder.decode(AgentConversationDetail.self, from: data) else { throw Failure.invalidResponse }
+        guard let detail = try? await decode(AgentConversationDetail.self, from: data) else { throw Failure.invalidResponse }
         // A probe reads one message: only a full read is worth opening the chat on.
         if tail > 1 { LaunchCache.storeChat(data, as: sessionId, token: token) }
         ConversationUnread.forAccount(token).receive(team: teamId, session: sessionId, activity: detail.activitySeq, read: detail.readSeq, displayed: displayed)
@@ -163,25 +163,39 @@ extension NuphosAPI {
         let error: Inner?
     }
 
-    private static let decoder: JSONDecoder = {
+    /// Read off the main actor (`decode`), so it and its date styles are `nonisolated`.
+    private nonisolated static let decoder: JSONDecoder = {
         let d = JSONDecoder()
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let isoPlain = ISO8601DateFormatter()
         d.dateDecodingStrategy = .custom { decoder in
             let raw = try decoder.singleValueContainer().decode(String.self)
-            if let date = iso.date(from: raw) ?? isoPlain.date(from: raw) { return date }
+            if let date = parseDate(raw) { return date }
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Bad date: \(raw)"))
         }
         return d
     }()
+
+    /// An ISO 8601 date with or without fractional seconds, `Z` or an offset like `+09:00`.
+    nonisolated static func parseDate(_ raw: String) -> Date? {
+        let styles: [Date.ISO8601FormatStyle] = [
+            .init(includingFractionalSeconds: true), .init(),
+            .init(timeZoneSeparator: .colon, includingFractionalSeconds: true), .init(timeZoneSeparator: .colon),
+        ]
+        for style in styles { if let date = try? Date(raw, strategy: style) { return date } }
+        return nil
+    }
+
+    /// Decoding a page of conversations is the longest thing a poll does: off the main actor,
+    /// so scrolling does not wait for it (#6513).
+    @concurrent private static func decode<T: Decodable>(_ type: T.Type, from data: Data) async throws -> sending T {
+        try decoder.decode(type, from: data)
+    }
 
 
     private static func get<T: Decodable>(
         _ path: String, query: [URLQueryItem] = [], token: String, timeout: TimeInterval
     ) async throws -> T {
         let data = try await getData(path, query: query, token: token, timeout: timeout)
-        do { return try decoder.decode(T.self, from: data) } catch { throw Failure.invalidResponse }
+        do { return try await decode(T.self, from: data) } catch { throw Failure.invalidResponse }
     }
 
     private static func getData(

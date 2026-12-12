@@ -24,8 +24,14 @@ enum LaunchCache {
         var pins: [String]? = nil
     }
 
+    /// The key of the last token asked about, so a list that asks per row hashes the token once.
+    private static var lastAccountKey: (token: String, key: String)?
+
     static func accountKey(_ token: String) -> String {
-        SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
+        if let last = lastAccountKey, last.token == token { return last.key }
+        let key = SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
+        lastAccountKey = (token, key)
+        return key
     }
 
     static func read<T: Decodable>(_ type: T.Type) -> T? {
@@ -43,6 +49,12 @@ enum LaunchCache {
     static func chat(_ name: String, token: String) -> Data? {
         guard let url = chatURL(name, token: token) else { return nil }
         return try? Data(contentsOf: url)
+    }
+
+    /// Whether a chat is kept, without reading it.
+    static func hasChat(_ name: String, token: String) -> Bool {
+        guard let url = chatURL(name, token: token) else { return false }
+        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
     }
 
     static func storeChat(_ data: Data, as name: String, token: String) {

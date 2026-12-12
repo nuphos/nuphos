@@ -30,16 +30,15 @@ struct ConnectorsPage: View {
             } message: {
                 Text(connectors.connectError ?? "")
             }
+            // As the page appears and when the team changes, re-read only if the
+            // last reading is older than `ConnectorsStore.freshFor`.
             .task(id: team?.id) {
                 if let id = team?.id { await connectors.load(teamId: id) }
-            }
-            .refreshable {
-                if let id = team?.id { await connectors.load(teamId: id, force: true) }
             }
     }
 
     /// A reload failure with a list already on screen keeps the list: the
-    /// rows are still true, and pull-to-refresh is the retry.
+    /// rows are still true.
     @ViewBuilder
     private var content: some View {
         if connectors.inventory != nil {

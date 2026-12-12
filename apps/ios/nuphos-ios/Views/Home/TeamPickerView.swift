@@ -59,7 +59,7 @@ struct TeamAvatar: View {
     var ringed = false
 
     var body: some View {
-        AsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
+        CachedAsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             ZStack {
