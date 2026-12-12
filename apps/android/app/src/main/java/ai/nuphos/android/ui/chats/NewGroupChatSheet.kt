@@ -86,7 +86,7 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
                                 bots.forEachIndexed { i, bot ->
                                     key(bot.sessionId) {
                                         if (i > 0) RowDivider(Grouped.avatar + PickGap)
-                                        Line(Modifier.picks(bot.sessionId, state).testTag("new-group-bot"), gap = PickGap) {
+                                        Line(Modifier.picks(bot.sessionId, state).testTag("new-group-bot"), gap = PickGap, minHeight = Grouped.controlRowHeight) {
                                             AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
                                             Text(bot.displayTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                                 style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
@@ -159,7 +159,7 @@ private fun NameField(value: String, enabled: Boolean, onChange: (String) -> Uni
 /** A teammate, as ShareSessionSheet.swift's InviteRows: their face, name and email. */
 @Composable
 private fun Person(member: TeamMember, state: NewGroupChat) {
-    Line(Modifier.picks(member.id, state).testTag("new-group-person"), gap = PickGap) {
+    Line(Modifier.picks(member.id, state).testTag("new-group-person"), gap = PickGap, minHeight = Grouped.twoLineRowHeight) {
         NuphosAvatar(member.asUser(), Grouped.avatar)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(member.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
