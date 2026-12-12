@@ -235,19 +235,6 @@ struct TeamInvitationsBanner: View {
     }
 }
 
-/// Nothing to answer: what shows up here.
-struct TeamInvitationsEmpty: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            LucideIcon("users", size: 32).foregroundStyle(Theme.muted).accessibilityHidden(true)
-            Text("No pending invitations").font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
-            Text("An invitation to join a team shows up here.")
-                .font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
-        }
-        .padding(32).frame(maxWidth: .infinity)
-    }
-}
-
 /// Every invitation waiting for an answer; closes once none is left.
 struct TeamInvitationsSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -256,14 +243,10 @@ struct TeamInvitationsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if invitations.isEmpty {
-                    TeamInvitationsEmpty()
-                } else {
-                    TeamInvitationsList(invitations: invitations) { answered, _ in
-                        invitations.removeAll { $0.id == answered.id }
-                        if invitations.isEmpty { dismiss() }
-                    }.padding(16)
-                }
+                TeamInvitationsList(invitations: invitations) { answered, _ in
+                    invitations.removeAll { $0.id == answered.id }
+                    if invitations.isEmpty { dismiss() }
+                }.padding(16)
             }
             .background(Theme.canvas)
             .navigationTitle("Team invitations")
