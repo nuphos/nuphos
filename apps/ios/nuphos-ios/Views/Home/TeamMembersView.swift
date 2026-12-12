@@ -13,6 +13,7 @@ struct TeamMembersSheet: View {
     @State private var loadGeneration = 0
     @State private var loaded = false
     @State private var busy = false
+    @State private var leavePending = false
     @State private var error: String?
     @State private var notice: String?
     @State private var email = ""
@@ -77,7 +78,11 @@ struct TeamMembersSheet: View {
             .background(Theme.canvas)
             .navigationTitle("Team members")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }.disabled(leavePending)
+                }
+            }
             .overlay { if !loaded { ProgressView() } }
             .task { await load() }
             .confirmationDialog("Remove this member?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
@@ -92,12 +97,17 @@ struct TeamMembersSheet: View {
                 Text("\(invitation.inviteeEmail) will no longer be able to join with it.")
             }
             .confirmationDialog("Leave \(team.name)?", isPresented: $leaving, titleVisibility: .visible) {
-                Button("Leave team", role: .destructive) { run { try await leave() } }
+                Button("Leave team", role: .destructive) {
+                    // Dismissal reloads the team list, so it must wait for the server.
+                    leavePending = true
+                    run { try await leave() }
+                }
             } message: {
                 Text("You lose access to its Bots and runtimes until someone invites you again.")
             }
             }
         }
+        .interactiveDismissDisabled(leavePending)
     }
 
     private func memberRow(_ member: TeamMember) -> some View {
@@ -225,6 +235,7 @@ struct TeamMembersSheet: View {
     }
 
     private func leave() async throws {
+        defer { leavePending = false }
         try await NuphosAPI.leaveTeam(token: store.token, teamId: team.id)
         // The sheet's onDismiss reloads the teams; doing it here would re-render this sheet under another team.
         dismiss()
