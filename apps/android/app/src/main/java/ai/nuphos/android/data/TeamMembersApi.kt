@@ -6,7 +6,7 @@ import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.model.TeamMembersEnvelope
 import java.net.URLEncoder
 
-private typealias Send = suspend (String, String, String, List<Pair<String, String>>, JsonValue?) -> String
+private typealias MembersSend = suspend (String, String, String, List<Pair<String, String>>, JsonValue?) -> String
 
 /** A team's people and the invitations it has sent. Writes are for its admins, except [leave]. */
 interface TeamMembersTransport {
@@ -27,7 +27,7 @@ private fun segment(value: String) = URLEncoder.encode(value, "UTF-8").replace("
 class TeamMembersApi(
     private val token: String,
     teamId: String,
-    private val send: Send = AgentChatApi::send,
+    private val send: MembersSend = AgentChatApi::send,
 ) : TeamMembersTransport {
     private val base = "teams/${segment(teamId)}"
 
