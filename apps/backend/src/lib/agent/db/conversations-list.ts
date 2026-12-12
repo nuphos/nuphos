@@ -47,15 +47,14 @@ export async function getConversations(
     // seeing everything); 'exclude' powers the sidebar, 'only' the archive.
     archived?: ConversationsArchivedFilter
     /**
-     * A trigger's run history. Omitted means the other side of the same coin:
-     * Chats, which excludes every trigger-stamped conversation — a run belongs
-     * to its Trigger, not to the chat list. An empty array is a Watch group
-     * with no partitions yet, and matches nothing rather than degrading into
-     * the unfiltered list.
+     * A trigger's run history: its runs, not the threads they start, which carry its stamp too.
+     * Omitted means the other side of the same coin: Chats, which excludes every trigger-stamped
+     * conversation — a run belongs to its Trigger, not to the chat list. An empty array is a Watch
+     * group with no partitions yet, and matches nothing instead of the unfiltered list.
      *
-     * Conversations from before the stamp existed carry no `metadata.trigger`,
-     * so they stay in Chats. There is nothing to attribute them to, and
-     * hiding them would strand them in a Runs list they can never reach.
+     * Conversations from before the stamp existed carry no `metadata.trigger`, so they stay in
+     * Chats. There is nothing to attribute them to, and hiding them would strand them in a Runs
+     * list they can never reach.
      */
     triggerIds?: string[]
     parentSessionId?: string // Only threads nested under this conversation: its sub-agents.
@@ -113,6 +112,7 @@ export async function getConversations(
     query['metadata.trigger.id'] = options.triggerIds
       ? { $in: options.triggerIds }
       : { $exists: false }
+  if (options.triggerIds) query.parentSessionId ??= { $exists: false }
   if (options.archived === 'only' || options.sort === 'archived') {
     query.archivedAt = { $exists: true }
   } else if (options.archived === 'exclude') {

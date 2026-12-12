@@ -128,8 +128,9 @@ async function botUnit(conversation: Archivable, archiving = false): Promise<Arc
  * `botUnit`). Archiving also archives the owner's threads nested below it, but
  * never a Bot nested there (NOT_A_BOT), stamped with the same `archivedAt`;
  * restoring brings back exactly the descendants carrying that stamp, so a
- * thread archived earlier on its own stays archived. Returns what moved, so a
- * client can follow the server.
+ * thread archived earlier on its own stays archived, and the Tasks above come
+ * back too (see `restoreArchivedConversation`). Returns the unit that moved; a
+ * client finds the threads and Tasks that moved with it on its next read.
  */
 export async function setConversationArchived(
   sessionId: string,
@@ -143,6 +144,7 @@ export async function setConversationArchived(
 
   for (const id of unit.sessionIds)
     await setTreeArchived(id, archived, actor, id === sessionId ? undefined : sessionId)
+  if (!archived) await restoreParent(sessionId, actor)
 
   return unit
 }
@@ -214,41 +216,6 @@ export async function withdrawQuestionsAbout(userId: string, archived: string[])
   )
 }
 
-/** A shared Task out of one member's lists, or back; it stays as it is for everyone else. */
-export async function setMemberArchived(
-  sessionId: string,
-  userId: string,
-  archived: boolean,
-): Promise<void> {
-  const field = `memberArchivedAt.${userId}`
-
-  await agentConversations().updateOne(
-    { sessionId },
-    archived ? { $set: { [field]: new Date() } } : { $unset: { [field]: '' } },
-  )
-}
-
-/**
- * Archive or restore as `userId`, as the app's Archive does: the owner moves the
- * conversation and what moves with it, anyone else in a Task only their own
- * view. Null when they may do neither, as for someone viewing a group chat.
- */
-export async function archiveConversationAs(
-  conversation: Pick<AgentConversation, 'sessionId' | 'userId' | 'kind' | 'participantIds'>,
-  actor: ArchiveActor & { userId: string },
-  archived: boolean,
-): Promise<ArchiveUnit | null> {
-  const { userId } = actor
-
-  if (conversation.userId === userId) {
-    return await setConversationArchived(conversation.sessionId, archived, actor)
-  }
-  if (conversation.kind === 'channel' || !conversation.participantIds?.includes(userId)) return null
-  await setMemberArchived(conversation.sessionId, userId, archived)
-
-  return { sessionIds: [conversation.sessionId] }
-}
-
 /**
  * Every conversation nested below `rootId` matching `scope`, up to the first Bot
  * on each branch (see NOT_A_BOT); `seen` stops a loop.
@@ -276,6 +243,10 @@ export async function descendantSessionIds(
   return [...seen]
 }
 
+/**
+ * Brings back one archived conversation, with what moves with it (see `botUnit`)
+ * and the Tasks above it, so it never lists without its parent; not their other threads.
+ */
 export async function restoreArchivedConversation(
   sessionId: string,
   actor: ArchiveActor,
@@ -295,6 +266,18 @@ export async function restoreArchivedConversation(
         restore(actor, sessionId),
       )
   }
+  await restoreParent(sessionId, actor)
 
   return true
+}
+
+// A Bot lists on its own wherever it was made, so it brings back nothing above it.
+async function restoreParent(sessionId: string, actor: ArchiveActor): Promise<void> {
+  const conversation = await agentConversations().findOne(
+    { sessionId, ...NOT_A_BOT },
+    { projection: { parentSessionId: 1 } },
+  )
+
+  if (conversation?.parentSessionId)
+    await restoreArchivedConversation(conversation.parentSessionId, actor)
 }
