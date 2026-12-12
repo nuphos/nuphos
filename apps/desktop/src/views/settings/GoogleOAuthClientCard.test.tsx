@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+
+import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query'
+import { mock, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act } from 'react'
+
+import { queryKeys } from '../../lib/query/keys'
+
+const dom = new Window()
+const browser: Record<string, unknown> = {
+  window: dom,
+  Event: dom.Event,
+  navigator: dom.navigator,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}
+
+for (const key of Object.getOwnPropertyNames(dom))
+  if (!(key in globalThis)) browser[key] = Reflect.get(dom, key)
+for (const [key, value] of Object.entries(browser))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+
+const save = mock(() => Promise.resolve())
+
+mock.module('../../api', () => ({ api: { atlasSetTeamGoogleClient: save } }))
+mock.module('./useAdminName', () => ({ useAdminName: () => null }))
+mock.module('../../components/ui/toast', () => ({ toast: { success: mock() } }))
+
+const { createRoot } = await import('react-dom/client')
+const { GoogleOAuthClientCard } = await import('./GoogleOAuthClientCard')
+
+test('a secret-only edit keeps the original client ID when the query refreshes', async () => {
+  const team = { id: 'team', name: 'Fixture', role: 'ADMINISTRATOR' as const }
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const key = queryKeys.teamGoogleClient(team.id)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+
+  notifyManager.setScheduler(queueMicrotask)
+  client.setQueryData(key, { clientId: 'first' })
+  try {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <GoogleOAuthClientCard team={team} />
+        </QueryClientProvider>,
+      )
+    })
+    const id = container.querySelector<HTMLInputElement>('input[type=text]')
+    const secret = container.querySelector<HTMLInputElement>('input[type=password]')
+    const form = container.querySelector('form')
+
+    assert.ok(id && secret && form)
+    assert.equal(id.value, 'first')
+    // Use the native setter so React sees a user edit rather than a controlled update.
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+
+    assert.ok(setValue)
+    await act(async () => {
+      setValue.call(secret, 'fixture')
+      secret.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      client.setQueryData(key, { clientId: 'replacement' })
+    })
+    assert.equal(id.value, 'first')
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    assert.deepEqual(save.mock.calls, [['team', 'first', 'fixture']])
+    assert.equal(secret.value, '')
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
+  }
+})
