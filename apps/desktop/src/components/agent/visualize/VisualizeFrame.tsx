@@ -78,10 +78,21 @@ export function VisualizeFrame({
 
       if (!message) return
       if (message.type === 'height') return setHeight(clampVisualizeHeight(message.height))
-      if (!userIsActingOn(frame.current)) return
       const now = Date.now()
 
-      if (now - lastPrompt.current < PROMPT_GAP_MS) return
+      if (!userIsActingOn(frame.current) || now - lastPrompt.current < PROMPT_GAP_MS) {
+        // Which check stopped it, for a click that inserted nothing (#6556).
+        const activation = (navigator as { userActivation?: { isActive: boolean } }).userActivation
+
+        console.warn(`[visualize] dropped ${message.type}`, {
+          activation: activation?.isActive,
+          focused:
+            document.activeElement === frame.current ? 'frame' : document.activeElement?.tagName,
+          sinceLastMs: now - lastPrompt.current,
+        })
+
+        return
+      }
       lastPrompt.current = now
       if (message.type === 'send') send(message.text)
       else if (message.type === 'insert') insert(message.text)
