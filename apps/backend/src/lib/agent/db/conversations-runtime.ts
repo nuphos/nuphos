@@ -1,3 +1,5 @@
+import { logError } from '@/lib/observability'
+
 import { updateConversationSettings } from './settings-history'
 import { agentConversations, liveAttachment } from './shared'
 
@@ -18,6 +20,29 @@ export async function stampConversationAgentRuntime(
     { sessionId, agentRuntime: { $exists: false } },
     { $set: { agentRuntime: runtime } },
   )
+}
+
+// Hidden Full Access calls have no SSE card. Keep the last successful post across
+// replicas and preview context cleanup until the notifier reads the conversation.
+export async function recordChannelPostTurn({
+  sessionId,
+  teamId,
+  turnKey,
+}: {
+  sessionId: string
+  teamId: string
+  turnKey?: string
+}): Promise<void> {
+  if (!turnKey) return
+  try {
+    await agentConversations().updateOne(
+      { sessionId, teamId, 'claudeCodePreviewContext.activeTurnKey': turnKey },
+      { $set: { lastChannelPostTurnKey: turnKey } },
+    )
+  } catch (error) {
+    // The message already went out. Do not prompt a retry.
+    logError('agent.channel_post_turn_failed', error)
+  }
 }
 
 export async function clearConversationPreviewTurn(

@@ -8,6 +8,7 @@ import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
+import { recordChannelPostTurn } from '@/lib/agent/db/conversations-runtime'
 import { inviteToConversation } from '@/lib/agent/mentions'
 import { toolError } from '@/lib/mcp/protocol'
 
@@ -271,7 +272,11 @@ export function channelToolModule(): PreviewToolModule {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
 
-            await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
+            const via = self.sessionId
+            const sent = await postAsAgent(id, speaker, text, parts, replyTo, undefined, via)
+
+            if (!sent) throw new Error('The Bot is no longer in this channel.')
+            await recordChannelPostTurn(ctx)
             const posted = { posted: true, channelId: id, files: files.length }
 
             // After the post, which points to it; the post stands even if the card fails.

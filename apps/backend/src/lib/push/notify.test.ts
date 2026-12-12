@@ -303,6 +303,23 @@ describe('turn notifier', () => {
       expect(sent.length).toBeGreaterThan(0)
     },
   )
+  test('a Full Access post without tool frames only unmutes its own turn', async () => {
+    const push = notifier({
+      conversation: async () => ({
+        userId: 'owner-1',
+        watcherIds: ['user-1'],
+        lastChannelPostTurnKey: 'posted',
+      }),
+    })
+    const finish = (requestId: string) =>
+      push.runEnded(run({ quietWhenNoPost: true, trace: { userId: 'user-1', requestId } }))
+
+    await finish('another')
+    expect(sent).toEqual([])
+    await finish('posted')
+    expect(sent.length).toBeGreaterThan(0)
+  })
+
   test('a quiet Trigger still reports errors', async () => {
     await notifier().runEnded(
       run({

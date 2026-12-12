@@ -8,7 +8,7 @@ export type NotifiableRun = {
   awaitingDecision?: string
   approvalPushed?: boolean
   activityRecorded?: Promise<unknown>
-  trace?: { userId: string; teamId?: string }
+  trace?: { requestId?: string; userId: string; teamId?: string }
   channelWoken?: boolean
   quietWhenNoPost?: boolean
 }
