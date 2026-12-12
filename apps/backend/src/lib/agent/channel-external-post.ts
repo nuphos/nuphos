@@ -11,7 +11,7 @@ export async function externalPost(
   text: string,
   files: object[],
   quote: MessageMetadata['replyTo'],
-): Promise<string> {
+): Promise<{ id: string; telegramThreadId?: number }> {
   // Lazy so importing this does not pull in either client.
   if (channel.external === 'telegram') {
     const { postToTelegram } = await import('@/lib/telegram/external-chat-post')
@@ -27,5 +27,5 @@ export async function externalPost(
   if (files.length > 0) throw new Error('Files cannot be posted to a Slack channel yet.')
   const { postToSlack } = await import('@/lib/slack/external-chat-post')
 
-  return await postToSlack(channel, agent, text, quote)
+  return { id: await postToSlack(channel, agent, text, quote) }
 }

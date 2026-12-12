@@ -13,7 +13,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
   const sessionId = randomUUID()
   const record = { sessionId, userId: randomUUID() }
   const botId = randomUUID()
-  const key = `team:${  randomUUID()}`
+  const key = `team:${randomUUID()}`
   const locks = () => db().collection<{ _id: string; until: Date }>('telegram_registration_locks')
 
   beforeAll(async () => {
@@ -67,7 +67,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
     const message = (index: number, telegramThreadId: number) => ({
       ...record,
       index,
-      messageId: `tg:-100:${  String(index)}`,
+      messageId: `tg:-100:${String(index)}`,
       metadata: {
         version: 1,
         source: 'telegram',
@@ -89,7 +89,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
         ])
       await answer(52)
       expect(sent.mock.calls[0]?.[0]).not.toHaveProperty('threadId')
-      await answer(55)
+      const delivered = await answer(55)
+
       expect(sent.mock.calls[1]?.[0]).toMatchObject({ threadId: 72 })
       await expect(answer(56)).rejects.toMatchObject({ code: 'telegram_topic_required' })
       expect(sent).toHaveBeenCalledTimes(2)
@@ -102,10 +103,33 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
       )
       expect(sent.mock.calls[2]?.[0]).toMatchObject({ threadId: 98, replyToMessageId: 56 })
       await db()
+        .collection('agent_messages')
+        .insertOne({
+          ...record,
+          index: 57,
+          messageId: delivered.id,
+          metadata: {
+            version: 1,
+            source: 'agent.thread',
+            sourceSessionId: 'bot',
+            sender: { type: 'agent', id: 'bot', displayName: 'Bot' },
+            sentAt: new Date().toISOString(),
+            telegramThreadId: delivered.telegramThreadId,
+          },
+        })
+      await postToTelegram(
+        record,
+        'follow-up',
+        [],
+        { id: delivered.id, authorName: 'Bot', text: 'reply' },
+        57,
+      )
+      expect(sent.mock.calls[3]?.[0]).toMatchObject({ threadId: 72, replyToMessageId: 101 })
+      await db()
         .collection('telegram_chats')
         .updateOne({ botId }, { $set: { threadId: 114 } })
       await answer(56)
-      expect(sent.mock.calls[3]?.[0]).toMatchObject({ threadId: 114 })
+      expect(sent.mock.calls[4]?.[0]).toMatchObject({ threadId: 114 })
     } finally {
       factory.mockRestore()
       sent.mockRestore()

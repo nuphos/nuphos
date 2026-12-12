@@ -24,7 +24,7 @@ export async function postToTelegram(
   files: object[],
   replyTo: MessageMetadata['replyTo'],
   readThrough?: number,
-): Promise<string> {
+): Promise<{ id: string; telegramThreadId?: number }> {
   if (files.length > 0) throw new Error('Files cannot be posted to a Telegram chat yet.')
   const chat = await telegramChats().findOne({ externalChatId: record.sessionId })
   const bot = chat && (await telegramBots().findOne({ botId: chat.botId }))
@@ -45,7 +45,10 @@ export async function postToTelegram(
 
   if (ids.length === 0) throw new AppError(502, 'telegram_api_error', 'Telegram sent nothing')
 
-  return telegramPostId(chat.chatId, ids[0]!)
+  return {
+    id: telegramPostId(chat.chatId, ids[0]!),
+    ...(threadId ? { telegramThreadId: threadId } : {}),
+  }
 }
 
 // Never guess between concurrent topics. An explicit quote selects its own message;

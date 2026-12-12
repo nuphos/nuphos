@@ -136,9 +136,9 @@ export async function postAsAgent(
   const later = { sessionId: channel.sessionId, userId: channel.userId, index: { $gt: replyTo } }
   const shown = quote && (channel.external || (await agentMessages().findOne(later)))
   // An external chat's people are in Slack or Telegram: the post is a message there, or nothing.
-  const id = channel.external
+  const { id, telegramThreadId } = channel.external
     ? await externalPost(channel, agent, text, files, quote)
-    : randomUUID()
+    : { id: randomUUID() }
   const createdTriggers = await takeCreatedTriggers(channel.sessionId, agent.sessionId)
 
   await postChannelMessage(
@@ -155,6 +155,7 @@ export async function postAsAgent(
           ...(agent.agentRuntime ? { agentRuntime: agent.agentRuntime } : {}),
         },
         source: 'agent.thread',
+        ...(telegramThreadId ? { telegramThreadId } : {}),
         sourceSessionId: via ?? agent.sessionId,
         sentAt: new Date().toISOString(),
         ...(shown ? { replyTo: quote } : {}),
