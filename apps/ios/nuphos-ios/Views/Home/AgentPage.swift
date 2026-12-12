@@ -21,6 +21,8 @@ struct AgentPage: View {
     @State private var archivingBot: AgentConversation?
     @State private var showArchived = false
     @State private var renamedTitle = ""
+    @State private var refreshing = false
+    @State private var pulling = false
     /// The unlisted chat a link names while its kind is being read.
     @State private var openingLink: String?
     #if DEBUG
@@ -51,6 +53,21 @@ struct AgentPage: View {
                 }
             }
             .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
+            // On the switch, so the empty and error states refresh too.
+            .refreshable {
+                // An alert shown before the pull has settled leaves the spinner running for good.
+                refreshing = true
+                pulling = true
+                defer { pulling = false }
+                // Its own task: a read that redraws this page (an empty state does) hands SwiftUI
+                // a new refresh action, and SwiftUI cancels the pull it replaces.
+                await Task { if store.selectedTeam == nil { await store.loadTeams() } else { await store.reload() } }.value
+            }
+            // SwiftUI ends the pull only after its task returns, and this runs only when the
+            // phase changes, so the first idle after `pulling` ends follows that end at any speed.
+            .onScrollPhaseChange { _, phase in
+                if phase == .idle, !pulling { refreshing = false }
+            }
             .sheet(isPresented: $showRuntimeSetup) { RuntimeSetupGuide().environment(store) }
             .sheet(isPresented: $showArchived) {
                 ArchivedList { row in
@@ -68,7 +85,7 @@ struct AgentPage: View {
             }
             .alert(
                 LocalizedStringKey(store.rowActionFailure?.title ?? ""),
-                isPresented: Binding(get: { store.rowActionFailure != nil }, set: { if !$0 { store.rowActionFailure = nil } }),
+                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing }, set: { if !$0 { store.rowActionFailure = nil } }),
                 presenting: store.rowActionFailure
             ) { failure in
                 Button("OK", role: .cancel) {}
@@ -594,6 +611,7 @@ struct AgentPage: View {
                            ? "A Bot is a teammate you chat with and hand work to. Tap + to make your first one."
                            : "No Bots match your search.",
                        identifier: "bots.empty")
+            // The list under it still takes the pull to refresh.
             .allowsHitTesting(false)
     }
 }

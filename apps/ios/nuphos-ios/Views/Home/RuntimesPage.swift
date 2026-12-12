@@ -65,16 +65,13 @@ struct RuntimesPage: View {
         .environment(\.desktopBeside, nil)
         .task(id: store.selectedTeam?.id) {
             if store.teams.isEmpty { await store.loadTeams() }
-            await store.loadRuntimes()
+            async let agents: Void = store.loadRuntimes()
+            async let quotas: Void = store.loadQuotas()
+            _ = await (agents, quotas)
         }
-        // Quotas are re-read each time the page appears, the team changes or the
-        // app returns to the foreground (pull-to-refresh used to be the only way),
-        // then the devices are polled until the page goes away.
         .task(id: "\(store.selectedTeam?.id ?? ""): \(scenePhase == .active)") {
             guard scenePhase == .active else { return }
-            async let quotas: Void = store.loadQuotas()
             await store.pollAgentDevices()
-            await quotas
         }
         // Desktop's Add computer, beside the list as well as in its empty state.
         .toolbar {
@@ -105,6 +102,12 @@ struct RuntimesPage: View {
         // A Box's runtimes join once it is up, and leave when it pauses: read them again then.
         .onChange(of: store.agentDevices.map { $0.box?.state ?? "" }) { _, _ in
             Task { await store.loadRuntimes() }
+        }
+        .refreshable {
+            async let agents: Void = store.loadRuntimes()
+            async let quotas: Void = store.loadQuotas()
+            async let devices: Void = store.loadAgentDevices()
+            _ = await (agents, quotas, devices)
         }
     }
 
