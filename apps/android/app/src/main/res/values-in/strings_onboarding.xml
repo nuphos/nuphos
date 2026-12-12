@@ -108,6 +108,9 @@
     <string name="onboarding_try_prompt_gmail">Gmail sudah terhubung. Tolong ringkas tiga email terbaru saya tanpa mengirim apa pun.</string>
     <string name="onboarding_try_prompt_google_drive">Google Drive sudah terhubung. Tolong tampilkan hingga tiga file yang baru saya edit tanpa mengubah apa pun.</string>
     <string name="onboarding_try_prompt_google_calendar">Google Calendar sudah terhubung. Tolong tampilkan tiga acara saya berikutnya tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_google_sheets">Google Sheets sudah terhubung. Tolong minta tautan sebuah spreadsheet dari saya, lalu baca judul dan beberapa baris pertamanya tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_google_docs">Google Docs sudah terhubung. Tolong minta tautan sebuah dokumen dari saya, lalu baca judul dan paragraf pertamanya tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_google_slides">Google Slides sudah terhubung. Tolong minta tautan sebuah presentasi dari saya, lalu baca judul dan judul setiap slidenya tanpa mengubah apa pun.</string>
     <string name="onboarding_try_prompt_linear">Linear sudah terhubung. Tolong tampilkan hingga tiga issue saya yang masih terbuka.</string>
     <string name="onboarding_try_prompt_jira">Jira sudah terhubung. Tolong tampilkan hingga tiga tiket yang ditugaskan kepada saya.</string>
     <string name="onboarding_try_prompt_asana">Asana sudah terhubung. Tolong tampilkan hingga tiga tugas saya yang belum selesai.</string>

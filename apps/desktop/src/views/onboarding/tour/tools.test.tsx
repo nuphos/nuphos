@@ -17,6 +17,11 @@ test('every tool the first chat can connect survives the tour, in the tour’s o
     'Linear',
     'Sentry',
   ])
+  assert.deepEqual(connectableTools(['google-slides', 'google-docs', 'google-sheets']), [
+    'Google Sheets',
+    'Google Docs',
+    'Google Slides',
+  ])
   assert.deepEqual(connectableTools(['slack', 'gitlab']), [])
   assert.deepEqual(connectableTools([]), [])
 })

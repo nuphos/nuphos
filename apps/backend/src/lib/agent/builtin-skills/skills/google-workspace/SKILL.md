@@ -1,6 +1,6 @@
 ---
 name: google-workspace
-description: "The sender's own Gmail, Drive and Calendar: search, draft and send mail; find files; manage events."
+description: "The sender's own Gmail, Drive, Calendar, Sheets, Docs and Slides: mail, files, events, edits."
 ---
 
 # google-workspace
@@ -34,10 +34,14 @@ A 409 `personal_credential_account_required` lists the choices.
 bash skills/google-workspace/scripts/setup-credentials.sh <teamId> gmail          # -> ~/.google/gmail.env
 bash skills/google-workspace/scripts/setup-credentials.sh <teamId> google-drive   # -> ~/.google/google-drive.env
 bash skills/google-workspace/scripts/setup-credentials.sh <teamId> google-calendar  # -> ~/.google/google-calendar.env
+bash skills/google-workspace/scripts/setup-credentials.sh <teamId> google-sheets    # -> ~/.google/google-sheets.env
+bash skills/google-workspace/scripts/setup-credentials.sh <teamId> google-docs      # -> ~/.google/google-docs.env
+bash skills/google-workspace/scripts/setup-credentials.sh <teamId> google-slides    # -> ~/.google/google-slides.env
 ```
 
 They write `GMAIL_ACCESS_TOKEN` / `GOOGLE_DRIVE_ACCESS_TOKEN` /
-`GOOGLE_CALENDAR_ACCESS_TOKEN` and the account
+`GOOGLE_CALENDAR_ACCESS_TOKEN` / `GOOGLE_SHEETS_ACCESS_TOKEN` /
+`GOOGLE_DOCS_ACCESS_TOKEN` / `GOOGLE_SLIDES_ACCESS_TOKEN` and the account
 email. Never print the token. Every shell call is a fresh process, so source the
 env file in each call that uses it.
 
@@ -45,7 +49,8 @@ A 404 `personal_credential_not_connected` means this member has not connected
 that provider through this team, and a 403 `personal_credential_not_selected`
 means it is connected but not selected for this conversation. For either, ask
 with `request_user_decision` (category `integration`, `credentials`
-`[{provider: "personal", id: "gmail"}]`, or `google-drive` / `google-calendar`),
+`[{provider: "personal", id: "gmail"}]`, or `google-drive` / `google-calendar` /
+`google-sheets` / `google-docs` / `google-slides`),
 then retry: the card connects or selects it. Never ask with `providers`
 (`gcp` is a Google Cloud project, not their Google account), and do not tell
 them to reconnect a connected one. A 409
@@ -55,10 +60,13 @@ https://docs.nuphos.ai/connectors/google-workspace). There is no team fallback.
 
 A 409 `personal_credential_via_composio` means the member connected through
 Composio instead: there is no token, so skip the curl recipes below and run
-Composio's Gmail / Google Drive / Google Calendar tools
+Composio's Gmail / Google Drive / Google Calendar / Google Sheets / Google Docs / Google Slides tools
 (https://docs.composio.dev/toolkits/gmail,
 https://docs.composio.dev/toolkits/googledrive,
-https://docs.composio.dev/toolkits/googlecalendar) through Nuphos:
+https://docs.composio.dev/toolkits/googlecalendar,
+https://docs.composio.dev/toolkits/googlesheets,
+https://docs.composio.dev/toolkits/googledocs,
+https://docs.composio.dev/toolkits/googleslides) through Nuphos:
 
 ```bash
 bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_FETCH_EMAILS '{"query":"is:unread newer_than:2d","max_results":20}'
@@ -84,7 +92,7 @@ declare, or a send or reply with no body text, is refused with a 400 that lists 
 names, so read the error and resend instead of assuming the mail went out.
 
 Each prints `{"successful":…,"data":…,"error":…}`. Only `GMAIL_*`,
-`GOOGLEDRIVE_*` and Google Calendar event tools run. Permanent mail deletion is refused (trash
+`GOOGLEDRIVE_*`, `GOOGLESHEETS_*`, `GOOGLEDOCS_*`, `GOOGLESLIDES_*` and Google Calendar event tools run. Permanent mail deletion is refused (trash
 instead), and so are Calendar tools that share, create, change or delete whole calendars. The same rules apply: prefer a draft (`GMAIL_CREATE_EMAIL_DRAFT`) over
 `GMAIL_SEND_EMAIL` unless the member asked to send.
 
@@ -156,3 +164,44 @@ gcal '/calendars/primary/events' -X POST -H 'Content-Type: application/json' \
 Use the member's time zone for times. Propose the event (title, time, guests)
 and create it only when the member asked; add `attendees` only for people they
 named, and pass `sendUpdates=none` unless they asked to notify guests.
+
+## Google Sheets, Docs and Slides
+
+Scopes: `spreadsheets`, `documents` and `presentations` — read and edit the
+member's own files of that type. They do not list, move or share files: use
+Google Drive for that. Edits change the live file, so make only the change the
+member asked for and say which file and range, paragraph or slide you touched.
+
+```bash
+source ~/.google/google-sheets.env
+sheets() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_SHEETS_ACCESS_TOKEN") "https://sheets.googleapis.com/v4/spreadsheets$1" "${@:2}"; }
+
+sheets '/<spreadsheetId>?fields=properties.title,sheets.properties'
+sheets '/<spreadsheetId>/values/Sheet1!A1:D20'
+sheets '/<spreadsheetId>/values/Sheet1!A1:B2?valueInputOption=USER_ENTERED' -X PUT \
+  -H 'Content-Type: application/json' -d '{"values":[["a","b"],["c","d"]]}'
+```
+
+```bash
+source ~/.google/google-docs.env
+gdocs() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_DOCS_ACCESS_TOKEN") "https://docs.googleapis.com/v1/documents$1" "${@:2}"; }
+
+gdocs '/<documentId>'
+gdocs '/<documentId>:batchUpdate' -X POST -H 'Content-Type: application/json' \
+  -d '{"requests":[{"insertText":{"location":{"index":1},"text":"…"}}]}'
+```
+
+```bash
+source ~/.google/google-slides.env
+slides() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_SLIDES_ACCESS_TOKEN") "https://slides.googleapis.com/v1/presentations$1" "${@:2}"; }
+
+slides '/<presentationId>'
+slides '/<presentationId>:batchUpdate' -X POST -H 'Content-Type: application/json' \
+  -d '{"requests":[{"createSlide":{}}]}'
+```
+
+The file id is the long part of its URL (`/d/<id>/`).
+
+Creating a file or inserting text is not idempotent. If a call fails or returns
+no id, look for the file or read it back before you retry, or you leave a
+duplicate file or doubled text behind.

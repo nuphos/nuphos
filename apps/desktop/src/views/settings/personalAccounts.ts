@@ -23,6 +23,9 @@ export const PERSONAL_CATEGORY: Record<string, string> = {
   'microsoft-teams': 'messaging',
   'google-drive': 'document',
   onedrive: 'document',
+  'google-sheets': 'document',
+  'google-docs': 'document',
+  'google-slides': 'document',
   'google-calendar': 'project-management',
   'outlook-calendar': 'project-management',
 }

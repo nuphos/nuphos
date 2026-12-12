@@ -18,8 +18,8 @@ class OnboardingConnectorsTest {
         val groups = OnboardingConnectors.tourGroups()
         assertEquals(listOf(R.string.onboarding_tools_personal, R.string.onboarding_tools_projects, R.string.onboarding_tools_docs,
             R.string.onboarding_tools_code, R.string.onboarding_tools_monitoring), groups.map { it.first })
-        // Gmail, Google Drive and Google Calendar sign in to the member's own Google account (#5851), as iOS.
-        assertEquals(listOf("gmail", "google-drive", "google-calendar", "linear", "jira", "asana", "trello", "plaud", "github", "sentry"),
+        // Gmail, Google Drive, Calendar, Sheets, Docs and Slides sign in to the member's own Google account (#5851), as iOS.
+        assertEquals(listOf("gmail", "google-drive", "google-calendar", "google-sheets", "google-docs", "google-slides", "linear", "jira", "asana", "trello", "plaud", "github", "sentry"),
             groups.flatMap { it.second }.map { it.key })
     }
 

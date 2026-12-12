@@ -22109,6 +22109,59 @@
         }
       }
     },
+    "Google Docs is connected. Please ask me for a link to a document, then read its title and first paragraph without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs está conectado. Pídeme el enlace de un documento y luego lee su título y el primer párrafo sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs est connecté. Veuillez me demander le lien d’un document, puis lire son titre et son premier paragraphe sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs sudah terhubung. Tolong minta tautan sebuah dokumen dari saya, lalu baca judul dan paragraf pertamanya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs を接続しました。ドキュメントのリンクを私に尋ねて、何も変更せずにタイトルと最初の段落を読んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs를 연결했어요. 문서 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 첫 문단을 읽어 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Docs แล้ว ช่วยขอลิงก์เอกสารจากฉัน แล้วอ่านชื่อและย่อหน้าแรกโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs 已连接。请向我索取一份文档的链接，然后读取它的标题和第一段，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs 已連接。請向我索取一份文件的連結，再讀取它的標題和第一段，不做任何修改。"
+          }
+        }
+      }
+    },
     "Google Drive is connected. Please list up to three files I edited recently without changing anything." : {
       "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
       "localizations" : {
@@ -22158,6 +22211,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Sheets is connected. Please ask me for a link to a spreadsheet, then read its title and first rows without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets está conectado. Pídeme el enlace de una hoja de cálculo y luego lee su título y las primeras filas sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets est connecté. Veuillez me demander le lien d’un classeur, puis lire son titre et ses premières lignes sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets sudah terhubung. Tolong minta tautan sebuah spreadsheet dari saya, lalu baca judul dan beberapa baris pertamanya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets を接続しました。スプレッドシートのリンクを私に尋ねて、何も変更せずにタイトルと最初の数行を読んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets를 연결했어요. 스프레드시트 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 첫 몇 행을 읽어 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Sheets แล้ว ช่วยขอลิงก์สเปรดชีตจากฉัน แล้วอ่านชื่อและแถวแรก ๆ โดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets 已连接。请向我索取一份电子表格的链接，然后读取它的标题和前几行，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets 已連接。請向我索取一份試算表的連結，再讀取它的標題和前幾列，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Slides is connected. Please ask me for a link to a presentation, then read its title and slide titles without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides está conectado. Pídeme el enlace de una presentación y luego lee su título y los títulos de las diapositivas sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides est connecté. Veuillez me demander le lien d’une présentation, puis lire son titre et les titres de ses diapositives sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides sudah terhubung. Tolong minta tautan sebuah presentasi dari saya, lalu baca judul dan judul setiap slidenya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides を接続しました。プレゼンテーションのリンクを私に尋ねて、何も変更せずにタイトルと各スライドのタイトルを読んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides를 연결했어요. 프레젠테이션 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 각 슬라이드 제목을 읽어 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Slides แล้ว ช่วยขอลิงก์งานนำเสนอจากฉัน แล้วอ่านชื่อและชื่อสไลด์แต่ละหน้าโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides 已连接。请向我索取一份演示文稿的链接，然后读取它的标题和各张幻灯片的标题，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides 已連接。請向我索取一份簡報的連結，再讀取它的標題和各張投影片的標題，不做任何修改。"
           }
         }
       }

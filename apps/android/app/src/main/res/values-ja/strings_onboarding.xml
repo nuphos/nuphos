@@ -108,6 +108,9 @@
     <string name="onboarding_try_prompt_gmail">Gmail を接続しました。送信はせずに、最新のメール 3 通を要約してください。</string>
     <string name="onboarding_try_prompt_google_drive">Google Drive を接続しました。何も変更せずに、最近編集したファイルを最大 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_google_calendar">Google Calendar を接続しました。何も変更せずに、次の予定を 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_google_sheets">Google Sheets を接続しました。スプレッドシートのリンクを私に尋ねて、何も変更せずにタイトルと最初の数行を読んでください。</string>
+    <string name="onboarding_try_prompt_google_docs">Google Docs を接続しました。ドキュメントのリンクを私に尋ねて、何も変更せずにタイトルと最初の段落を読んでください。</string>
+    <string name="onboarding_try_prompt_google_slides">Google Slides を接続しました。プレゼンテーションのリンクを私に尋ねて、何も変更せずにタイトルと各スライドのタイトルを読んでください。</string>
     <string name="onboarding_try_prompt_linear">Linear を接続しました。未完了の issue を最大 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_jira">Jira を接続しました。自分に割り当てられたチケットを最大 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_asana">Asana を接続しました。未完了のタスクを最大 3 件挙げてください。</string>

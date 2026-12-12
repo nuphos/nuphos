@@ -5,10 +5,13 @@ if [[ -n "${OPENAB_CREDENTIALS_DIR:-}" ]]; then
   export NUPHOS_TOKEN
 fi
 
-if [ "$#" -ne 2 ] || { [ "$2" != "gmail" ] && [ "$2" != "google-drive" ] && [ "$2" != "google-calendar" ]; }; then
-  echo "Usage: setup-credentials.sh <teamId> <gmail|google-drive|google-calendar>" >&2
-  exit 2
-fi
+case "$#:${2:-}" in
+  2:gmail | 2:google-drive | 2:google-calendar | 2:google-sheets | 2:google-docs | 2:google-slides) ;;
+  *)
+    echo "Usage: setup-credentials.sh <teamId> <gmail|google-drive|google-calendar|google-sheets|google-docs|google-slides>" >&2
+    exit 2
+    ;;
+esac
 
 team_id="$1"
 provider="$2"
@@ -50,7 +53,10 @@ env_file="$HOME/.google/${provider}.env"
 case "$provider" in
   gmail) var=GMAIL ;;
   google-drive) var=GOOGLE_DRIVE ;;
-  *) var=GOOGLE_CALENDAR ;;
+  google-calendar) var=GOOGLE_CALENDAR ;;
+  google-sheets) var=GOOGLE_SHEETS ;;
+  google-docs) var=GOOGLE_DOCS ;;
+  *) var=GOOGLE_SLIDES ;;
 esac
 
 python3 - "$tmp" "$env_file" "$var" <<'PY'
