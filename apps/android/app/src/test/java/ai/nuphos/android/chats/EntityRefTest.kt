@@ -109,17 +109,23 @@ class EntityRefTest {
         assertEquals(listOf(EntityRef(Kind.trigger, "tr1"), EntityRef(Kind.decision, "d1")), session.stored.first().refs)
         assertEquals("", session.stored.first().text)
 
+        // A first read that fails shows each as unavailable, and is read again only after 30 s.
+        transport.fail = true
         session.resolveEntities(now = 100_000)
+        assertEquals(ResolvedEntity.unavailable(EntityRef(Kind.todo, "t1")), session.entities[EntityRef(Kind.todo, "t1")])
+        session.resolveEntities(now = 110_000)
+        assertEquals(1, transport.reads)
+
+        transport.fail = false
+        session.resolveEntities(now = 130_000)
         assertEquals(setOf("tr1", "d1", "t1"), session.entities.keys.map { it.id }.toSet())
         // One the answer leaves out reads as unavailable, saying nothing about why.
         assertEquals(ResolvedEntity.unavailable(EntityRef(Kind.decision, "d1")), session.entities[EntityRef(Kind.decision, "d1")])
 
-        // Read again only after 30 s; a failed read keeps what was read.
-        session.resolveEntities(now = 110_000)
-        assertEquals(1, transport.reads)
+        // A failed read keeps what was read.
         transport.fail = true
-        session.resolveEntities(now = 140_000)
-        assertEquals(2, transport.reads)
+        session.resolveEntities(now = 160_000)
+        assertEquals(3, transport.reads)
         assertEquals("t1", session.entities[EntityRef(Kind.todo, "t1")]?.title)
     }
 }

@@ -259,7 +259,7 @@ final class ChannelSession {
         }
     }
 
-    private var entitiesRead = ContinuousClock.now
+    var entitiesRead = ContinuousClock.now
 
     /// Reads the objects the posts name, as cards or as links in their text: new ones at once,
     /// all of them again every 30 s, as the desktop does, so a to-do done elsewhere shows done.
@@ -271,9 +271,13 @@ final class ChannelSession {
         for start in stride(from: 0, to: refs.count, by: 50) {
             let batch = Array(refs[start..<min(start + 50, refs.count)])
             let body = JSONValue.object(["refs": .array(batch.map { .object(["kind": .string($0.kind.rawValue), "id": .string($0.id)]) })])
-            // A failed read keeps what was read before; one never read stays a plain chip and is asked again.
             guard let read: Resolved = try? await WorkspaceAPI.request("teams/\(teamId)/entity-refs/resolve",
-                                                                     token: token, method: "POST", body: body) else { continue }
+                                                                     token: token, method: "POST", body: body) else {
+                // A failed read keeps what was read before; one never read shows as unavailable, as on the
+                // desktop, until the read 30 s on.
+                if !Task.isCancelled { for ref in batch where entities[ref] == nil { entities[ref] = .unavailable(ref) } }
+                continue
+            }
             let found = Dictionary(read.refs.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
             // One the answer leaves out is one the viewer cannot see.
             for ref in batch { entities[ref] = found[ref] ?? .unavailable(ref) }

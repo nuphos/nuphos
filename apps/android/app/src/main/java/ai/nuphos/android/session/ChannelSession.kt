@@ -500,14 +500,17 @@ class ChannelSession(
     /**
      * Reads the objects the posts name: new ones at once, all of them again every 30 s, as the desktop
      * does, so a to-do done elsewhere shows done. A failed read keeps what was read before; one never
-     * read stays a plain chip and is asked again.
+     * read shows as unavailable, as on the desktop, until the read 30 s on.
      */
     suspend fun resolveEntities(now: Long = System.currentTimeMillis()) {
         val refs = stored.flatMap { it.refs + EntityRef.linked(it.text) }.distinct()
         if (refs.isEmpty() || (now - entitiesRead < 30_000 && refs.all { it in entities })) return
         entitiesRead = now
         for (batch in refs.chunked(50)) {
-            val read = try { transport.resolve(batch) } catch (e: CancellationException) { throw e } catch (_: Exception) { continue }
+            val read = try { transport.resolve(batch) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                entities = batch.associateWith { ResolvedEntity.unavailable(it) } + entities
+                continue
+            }
             val found = read.associateBy { it.ref }
             // One the answer leaves out is one the viewer cannot see.
             entities = entities + batch.associateWith { found[it] ?: ResolvedEntity.unavailable(it) }
