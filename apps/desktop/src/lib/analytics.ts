@@ -1,4 +1,4 @@
-// Renderer-side PostHog wrapper. Initializes posthog-js without autocapture,
+// Renderer-side PostHog wrapper. Initializes posthog-js without click capture,
 // exception autocapture or session replay, and exposes typed helpers for
 // identify/reset, custom events, and pageviews. All calls are safe no-ops
 // while usage data is not being sent, so callers never need to null-check.
@@ -143,8 +143,11 @@ export function initAnalytics(): void {
   setFrontendErrorReporter(trackError)
   posthog.init(KEY, {
     api_host: HOST,
-    // Only the events named in AnalyticsEvent: clicks are not product events.
+    // Only the events named in AnalyticsEvent: clicks are not product events,
+    // and the project's remote settings must not turn their capture back on.
     autocapture: false,
+    capture_heatmaps: false,
+    capture_dead_clicks: false,
     // AppErrorBoundary already reports uncaught errors; the project's remote
     // setting must not turn on a second report of each one.
     capture_exceptions: false,
@@ -158,7 +161,8 @@ export function initAnalytics(): void {
     // listener on the window that forced a layout on every scroll anywhere in
     // the app, including each frame of the dock's width transition.
     disable_scroll_properties: true,
-    // Clicks carry no element text or attributes (titles, names, secrets); no replay.
+    // Nothing records the page, and anything that ever does carries no element
+    // text or attributes (titles, names, secrets).
     mask_all_text: true,
     mask_all_element_attributes: true,
     disable_session_recording: true,

@@ -21,6 +21,8 @@ const sent = (url: unknown) => {
 const body = JSON.stringify({
   autocapture_opt_out: false,
   autocaptureExceptions: true,
+  heatmaps: true,
+  captureDeadClicks: true,
   sessionRecording: { endpoint: '/s/' },
 })
 
@@ -128,9 +130,13 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   // No autocapture, so nothing of what the button says leaves either.
   assert.ok(!names().includes('$autocapture'), JSON.stringify(names()))
   assert.ok(!JSON.stringify(events).includes(TITLE))
-  // No session replay and no exception autocapture, whatever the project setting says.
+  // No session replay, exception autocapture, heatmaps or dead clicks, whatever
+  // the project setting says.
   assert.equal(posthog.sessionRecording?.status, 'disabled')
   assert.equal(posthog.exceptionObserver?.isEnabled, false)
+  assert.equal(posthog.heatmaps?.isEnabled, false)
+  assert.ok(!names().some((name) => name.startsWith('$$heatmap') || name === '$dead_click'))
+  assert.equal(posthog.deadClicksAutocapture?.isEnabled(posthog.deadClicksAutocapture), false)
 
   // A handled failure is one renderer_error event, not also an exception.
   analytics.trackError({ source: 'toast', phase: 'api_error', message: 'Request failed' })
