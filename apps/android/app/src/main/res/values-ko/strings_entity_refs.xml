@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entity_todo">할 일</string>
+    <string name="entity_schedule">일정</string>
+    <string name="entity_inbox">받은 편지함</string>
+    <string name="entity_bot">봇</string>
+    <string name="entity_task">작업</string>
+    <string name="entity_done">완료</string>
+    <string name="entity_overdue">기한 지남</string>
+    <string name="entity_active">진행 중</string>
+    <string name="entity_paused">일시 중지됨</string>
+    <string name="entity_ended">종료됨</string>
+    <string name="entity_needs_reply">답변이 필요함</string>
+    <string name="entity_answered">답변함</string>
+    <string name="entity_snoozed">다시 알림 예약됨</string>
+    <string name="entity_withdrawn">철회됨</string>
+    <string name="entity_running">실행 중</string>
+    <string name="entity_waiting">답변 대기 중</string>
+    <string name="entity_archived">보관됨</string>
+    <string name="entity_due_today">오늘 %1$s 마감</string>
+    <string name="entity_unavailable_title">항목을 사용할 수 없음</string>
+    <string name="entity_unavailable_detail">삭제되었거나 공유되지 않음</string>
+    <string name="entity_unavailable">사용할 수 없음</string>
+    <string name="entity_open_task">태스크 열기</string>
+    <string name="entity_items">항목</string>
+    <string name="entity_more">+%1$d개 더</string>
+</resources>

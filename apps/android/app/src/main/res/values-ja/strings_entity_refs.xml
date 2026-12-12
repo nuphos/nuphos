@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entity_todo">ToDo</string>
+    <string name="entity_schedule">スケジュール</string>
+    <string name="entity_inbox">受信トレイ</string>
+    <string name="entity_bot">ボット</string>
+    <string name="entity_task">タスク</string>
+    <string name="entity_done">完了</string>
+    <string name="entity_overdue">期限切れ</string>
+    <string name="entity_active">進行中</string>
+    <string name="entity_paused">一時停止中</string>
+    <string name="entity_ended">終了</string>
+    <string name="entity_needs_reply">返信が必要</string>
+    <string name="entity_answered">回答済み</string>
+    <string name="entity_snoozed">スヌーズ中</string>
+    <string name="entity_withdrawn">取り下げ済み</string>
+    <string name="entity_running">実行中</string>
+    <string name="entity_waiting">回答待ち</string>
+    <string name="entity_archived">アーカイブ済み</string>
+    <string name="entity_due_today">今日 %1$s 期限</string>
+    <string name="entity_unavailable_title">項目を表示できません</string>
+    <string name="entity_unavailable_detail">削除されたか、共有されていません</string>
+    <string name="entity_unavailable">利用不可</string>
+    <string name="entity_open_task">タスクを開く</string>
+    <string name="entity_items">項目</string>
+    <string name="entity_more">ほか %1$d 件</string>
+</resources>

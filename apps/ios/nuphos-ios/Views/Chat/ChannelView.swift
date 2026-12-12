@@ -35,6 +35,8 @@ struct ChannelView: View {
     /// The Bot whose agent is being switched, from the offline strip.
     @State private var switchingBot: ChatSession?
     @State private var openCard: ToolCard?
+    /// A to-do, Inbox card or Trigger a post named, open over the chat (#6602).
+    @State private var shownEntity: ResolvedEntity?
     @State private var switchError: String?
     private var botPresenceState: String? {
         channel.agents.first { $0.sessionId == channel.botId }?.presence?.state
@@ -241,6 +243,16 @@ struct ChannelView: View {
                 }
             }
             .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
+            .sheet(isPresented: Binding(get: { shownEntity != nil }, set: { if !$0 { shownEntity = nil } })) {
+                if let entity = shownEntity {
+                    if entity.kind == .trigger, let bot = entity.target?.sessionId {
+                        ConversationTriggers(teamId: channel.teamId, sessionId: bot, token: store.token, opening: entity.id)
+                    } else {
+                        EntitySheet(entity: entity, token: store.token, teamId: channel.teamId) { open($0, title: "") }
+                            .presentationDetents([.medium, .large])
+                    }
+                }
+            }
             .alert("Couldn't switch runtime", isPresented: Binding(
                 get: { switchError != nil }, set: { if !$0 { switchError = nil } })) {
                 Button("OK") { switchError = nil }
@@ -571,7 +583,13 @@ struct ChannelView: View {
     }
 
     /// Nuphos pages open in the app, as a conversation's links do; anything else leaves.
+    /// An object a post names opens where it lives, once read and only if the viewer may see it.
     private func open(link url: URL) {
+        if let ref = EntityRef(url: url) {
+            guard let entity = channel.entities[ref], entity.opens else { return }
+            if entity.kind == .thread { open(entity.id, title: entity.title) } else { shownEntity = entity }
+            return
+        }
         if !PushNotifications.shared.open(url) { openURL(url) }
     }
 }
@@ -706,6 +724,13 @@ private struct ChannelPostRow: View {
         return groups.count == groupIds.count ? groups.flatMap { $0 } : nil
     }
 
+    /// The objects the post's text links to, as read so far; nil when it links none.
+    private var chips: [EntityRef: ResolvedEntity]? {
+        let linked = EntityRef.linked(in: post.text)
+        guard !linked.isEmpty else { return nil }
+        return Dictionary(uniqueKeysWithValues: linked.compactMap { ref in channel.entities[ref].map { (ref, $0) } })
+    }
+
     /// Files the post's text cites show where it cites them, not again below it.
     private var downloads: [String] {
         post.downloads.filter { !MarkdownImages.cites(post.text, groupId: $0) }
@@ -727,6 +752,10 @@ private struct ChannelPostRow: View {
                     if let upload { UploadProgressBar(progress: upload.progress) }
                     if !downloads.isEmpty {
                         TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                    }
+                    if !post.refs.isEmpty {
+                        EntityTray(refs: post.refs, entities: channel.entities) { onLink($0.ref.url) }
+                            .padding(.top, 4)
                     }
                 }
                 .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -816,7 +845,7 @@ private struct ChannelPostRow: View {
         VStack(alignment: .leading, spacing: 6) {
             if let reply = post.replyTo { quote(reply) }
             if !post.text.isEmpty {
-                AssistantMarkdown(text: SessionMention.named(post.text) { store.title(ofSession: $0) }, theme: AssistantMarkdown.bubbleTheme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: onLink, resolveTransfer: channel.transferGroup)
+                AssistantMarkdown(text: SessionMention.named(post.text) { store.title(ofSession: $0) }, theme: AssistantMarkdown.bubbleTheme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: onLink, resolveTransfer: channel.transferGroup, chips: chips)
             }
         }
             .padding(.horizontal, 14)

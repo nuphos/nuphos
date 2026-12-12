@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entity_todo">สิ่งที่ต้องทำ</string>
+    <string name="entity_schedule">กำหนดเวลา</string>
+    <string name="entity_inbox">กล่องข้อความ</string>
+    <string name="entity_bot">บอท</string>
+    <string name="entity_task">งาน</string>
+    <string name="entity_done">เสร็จสิ้น</string>
+    <string name="entity_overdue">เลยกำหนด</string>
+    <string name="entity_active">กำลังทำงาน</string>
+    <string name="entity_paused">หยุดชั่วคราว</string>
+    <string name="entity_ended">สิ้นสุดแล้ว</string>
+    <string name="entity_needs_reply">รอการตอบของคุณ</string>
+    <string name="entity_answered">ตอบแล้ว</string>
+    <string name="entity_snoozed">เลื่อนไว้</string>
+    <string name="entity_withdrawn">ถอนแล้ว</string>
+    <string name="entity_running">กำลังทำงาน</string>
+    <string name="entity_waiting">รอคุณอยู่</string>
+    <string name="entity_archived">เก็บถาวรแล้ว</string>
+    <string name="entity_due_today">ครบกำหนดวันนี้ %1$s</string>
+    <string name="entity_unavailable_title">ไม่พบรายการ</string>
+    <string name="entity_unavailable_detail">ถูกลบหรือไม่ได้แชร์กับคุณ</string>
+    <string name="entity_unavailable">ไม่พร้อมใช้งาน</string>
+    <string name="entity_open_task">เปิดงาน</string>
+    <string name="entity_items">รายการ</string>
+    <string name="entity_more">+%1$d รายการ</string>
+</resources>

@@ -2,6 +2,7 @@ package ai.nuphos.android.chats
 
 import ai.nuphos.android.model.ChannelItem
 import ai.nuphos.android.model.ChannelPost
+import ai.nuphos.android.model.EntityRef
 import ai.nuphos.android.model.MessageReaction
 import ai.nuphos.android.model.Reactor
 import ai.nuphos.android.ui.chats.AroundPost
@@ -58,6 +59,9 @@ class RowGapTest {
         assertEquals(inRun, rowGap(files[1], files[0], gap, inRun))
         val reactions = rows(post("p1", "diana", 0, reactions = reacted), post("p2", "diana", 1))
         assertEquals(inRun, rowGap(reactions[1], reactions[0], gap, inRun))
+        // Nor do the cards of the objects a post names (#6602).
+        val named = rows(post("p1", "diana", 0).copy(refs = listOf(EntityRef(EntityRef.Kind.todo, "t1"))), post("p2", "diana", 1))
+        assertEquals(inRun, rowGap(named[1], named[0], gap, inRun))
         // A reaction the viewer just gave counts before the server has it, and so do files still on their way.
         val plain = rows(post("p1", "diana", 0), post("p2", "diana", 1))
         assertEquals(inRun, rowGap(plain[1], plain[0], gap, inRun, AroundPost(reactions = { reacted })))

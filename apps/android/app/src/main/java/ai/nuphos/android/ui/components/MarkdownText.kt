@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -137,6 +139,7 @@ import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.model.markdownInlineContent
 import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.model.rememberStreamingMarkdownState
@@ -166,6 +169,8 @@ fun MarkdownText(
     bodyStyle: TextStyle? = null,
     /** Enables text selection across prose and code blocks without blocking link/image taps or scroll. */
     selectable: Boolean = false,
+    /** What a link shows in place of its words, by destination: a Nuphos object's chip (#6602). */
+    chips: Map<String, InlineTextContent> = emptyMap(),
 ) {
     val fallbackHandler = LocalUriHandler.current
     val uriHandler = remember(onLink, fallbackHandler) {
@@ -189,9 +194,9 @@ fun MarkdownText(
             if (segments.size == 1 && segments[0] is MarkdownSegment.Markdown) {
                 val single = (segments[0] as MarkdownSegment.Markdown).text
                 if (streamLatch.value) {
-                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle)
+                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle, chips)
                 } else {
-                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle)
+                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle, chips)
                 }
             } else {
                 Column(documentModifier, verticalArrangement = Arrangement.spacedBy(spacing.paragraph.dp)) {
@@ -200,9 +205,9 @@ fun MarkdownText(
                             is MarkdownSegment.Markdown -> {
                                 val useStreaming = streamLatch.value && index == segments.lastIndex
                                 if (useStreaming) {
-                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle)
+                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, chips)
                                 } else {
-                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle)
+                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, chips)
                                 }
                             }
                             is MarkdownSegment.Image -> NuphosMarkdownImage(
@@ -228,7 +233,7 @@ fun MarkdownText(
 }
 
 @Composable
-private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?) {
+private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, chips: Map<String, InlineTextContent>) {
     var generation by remember { mutableIntStateOf(0) }
     val latestText by rememberUpdatedState(text)
     key(generation) {
@@ -246,7 +251,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 }
             }
         }
-        NuphosMarkdown(compact, bodyStyle) {
+        NuphosMarkdown(compact, bodyStyle, chips) {
             Markdown(
                 streamingMarkdownState = state,
                 modifier = modifier,
@@ -257,15 +262,16 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 animations = it.animations,
                 components = it.components,
                 annotator = it.annotator,
+                inlineContent = markdownInlineContent(chips),
             )
         }
     }
 }
 
 @Composable
-private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?) {
+private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, chips: Map<String, InlineTextContent>) {
     val markdownState = rememberMarkdownState(text, retainState = true)
-    NuphosMarkdown(compact, bodyStyle) {
+    NuphosMarkdown(compact, bodyStyle, chips) {
         Markdown(
             markdownState = markdownState,
             modifier = modifier,
@@ -276,6 +282,7 @@ private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Bo
             animations = it.animations,
             components = it.components,
             annotator = it.annotator,
+            inlineContent = markdownInlineContent(chips),
             loading = {},
         )
     }
@@ -291,7 +298,7 @@ private class MarkdownChrome(
 )
 
 @Composable
-private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Composable (MarkdownChrome) -> Unit) {
+private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, chips: Map<String, InlineTextContent>, content: @Composable (MarkdownChrome) -> Unit) {
     // iOS AssistantMarkdown: body 17 with 4 pt between lines, every heading the body size in semibold.
     // The whole line height counts on the first and last line too, as iOS lays lines out, so an item or
     // paragraph is as tall as its lines.
@@ -359,9 +366,15 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     // Each block sets its own gap above it (markdownGapBefore), so the renderer adds none of its own.
     val padding = markdownPadding(block = 0.dp, list = 0.dp, listItemTop = 0.dp, listItemBottom = spacing.list.dp, listIndent = 0.dp)
     // Markdown joins a single newline into a space; a chat post keeps the line the person typed.
-    // A bare URL ends where bareUrlEnd says, not at the next ASCII space.
-    val annotator = remember(compact, linkStyles) {
+    // A bare URL ends where bareUrlEnd says, not at the next ASCII space. A link with a chip is the chip.
+    val annotator = remember(compact, linkStyles, chips.keys) {
         markdownAnnotator(config = markdownAnnotatorConfig(eolAsNewLine = compact)) { content, child ->
+            if (child.type == MarkdownElementTypes.INLINE_LINK) {
+                val url = child.findChildOfType(MarkdownElementTypes.LINK_DESTINATION)?.getUnescapedTextInNode(content)
+                if (url == null || url !in chips) return@markdownAnnotator false
+                appendInlineContent(url, child.findChildOfType(MarkdownElementTypes.LINK_TEXT)?.getUnescapedTextInNode(content)?.trim('[', ']') ?: url)
+                return@markdownAnnotator true
+            }
             if (child.type != GFMTokenTypes.GFM_AUTOLINK || child.parent?.type == MarkdownElementTypes.LINK_TEXT) {
                 return@markdownAnnotator false
             }
