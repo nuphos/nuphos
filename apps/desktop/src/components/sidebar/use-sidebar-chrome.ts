@@ -44,9 +44,17 @@ export function useSidebarChrome({ teamId, collapsed }: { teamId: string; collap
       if (event.clientX >= width) setPeekLocked(false)
     }
 
-    window.addEventListener('mousemove', release)
+    // The pointer leaving the window, say through the left edge, is just as much a leave: it
+    // can come back at the edge without crossing the sidebar's old width.
+    const leave = () => setPeekLocked(false)
 
-    return () => window.removeEventListener('mousemove', release)
+    window.addEventListener('mousemove', release)
+    document.documentElement.addEventListener('mouseleave', leave)
+
+    return () => {
+      window.removeEventListener('mousemove', release)
+      document.documentElement.removeEventListener('mouseleave', leave)
+    }
   }, [peekLocked, width])
   const requestPeek = useCallback((next: boolean) => setPeek(next && !peekLocked), [peekLocked])
   // Read straight from storage, never from a copy: the only thing that changes
