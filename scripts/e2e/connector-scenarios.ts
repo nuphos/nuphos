@@ -131,4 +131,62 @@ export const connectorScenarios: Scenario[] = [
       await connectors.waitFor({ state: 'detached' })
     },
   },
+  {
+    // #6697: custom MCP servers are added, edited and deleted in Connectors, not Team Settings.
+    name: 'a custom MCP server is added, edited and deleted from Connectors',
+    run: async (page, stack) => {
+      const servers = async () => {
+        const response = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/mcp-servers`, {
+          headers: { authorization: `Bearer ${stack.token}` },
+        })
+
+        return ((await response.json()) as { mcpServers: { url: string }[] }).mcpServers
+      }
+
+      await page.getByRole('button', { name: 'Connectors', exact: true }).click()
+      const connectors = page.getByRole('dialog', { name: 'Connectors', exact: true })
+
+      await connectors.getByRole('button', { name: 'Add Custom MCP server', exact: true }).click()
+      const created = page.getByRole('dialog', { name: 'New MCP server' })
+
+      await created.getByRole('textbox').first().fill('e2e-tools')
+      await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e')
+      await created.getByRole('button', { name: 'Save', exact: true }).click()
+      await created.waitFor({ state: 'detached' })
+      await until('the MCP server to be saved', async () => (await servers()).length === 1)
+
+      await connectors.getByRole('button', { name: 'Open Custom MCP server', exact: true }).click()
+      // The connector's own page replaces the list.
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      const edited = page.getByRole('dialog', { name: 'Edit MCP server' })
+
+      await edited.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e-v2')
+      await edited.getByRole('button', { name: 'Save', exact: true }).click()
+      await edited.waitFor({ state: 'detached' })
+      await until('the MCP server URL to change', async () =>
+        (await servers()).some((server) => server.url === 'https://mcp.example.com/e2e-v2'),
+      )
+      await page.screenshot({ path: `${artifacts}/custom-mcp-connector.png` })
+
+      await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+      await page
+        .getByRole('alertdialog', { name: 'Disconnect e2e-tools?' })
+        .getByRole('button', { name: 'Disconnect', exact: true })
+        .click()
+      await until('the MCP server to be deleted', async () => (await servers()).length === 0)
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'detached' })
+
+      // Team Settings no longer lists them.
+      await page
+        .getByRole('button', { name: /^Search/ })
+        .first()
+        .click()
+      await page.keyboard.type('Team settings')
+      await page.getByRole('option', { name: 'Team settings' }).first().click()
+      await page.getByRole('searchbox', { name: 'Search settings' }).waitFor()
+      assert.equal(await page.getByText('MCP servers', { exact: true }).count(), 0)
+      await page.getByRole('button', { name: 'Back to app' }).click()
+    },
+  },
 ]

@@ -8,6 +8,7 @@ import {
 import { cloudLoaders } from './cloudLoaders'
 import { devToolLoaders } from './devToolLoaders'
 import { gcpConnectorInfo, infrastructureLoaders } from './infrastructureLoaders'
+import { loadMcpServerInfo } from './mcpServerLoader'
 
 import type { ConnectorInfo, ConnectorInfoLoaders } from './types'
 import type { ConnectorInfoProvider } from '../../lib/appRoutes'
@@ -158,6 +159,7 @@ const loaders: ConnectorInfoLoaders = {
   ...devToolLoaders,
   ...cloudLoaders,
   ...opsLoaders,
+  mcp: loadMcpServerInfo,
 }
 
 export async function loadConnectorInfo(
@@ -197,6 +199,7 @@ async function listConnectorIds(
   if (provider === 'canva')
     return (await api.atlasListCanvaIntegrations(teamId)).map((item) => item.id)
   if (provider === 'plaud') return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
+  if (provider === 'mcp') return (await api.atlasListMcpServers(teamId)).map((item) => item.id)
   if (provider === 'instabox') return (await api.instaboxAccounts(teamId)).map((item) => item.id)
   if (provider === 'posthog')
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)
