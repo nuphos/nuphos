@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { hashKey, useQuery } from '@tanstack/react-query'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { AppSelect } from '../../components/ui/select'
 import { t } from '../../i18n'
@@ -55,14 +55,6 @@ export function CloudWatchMetricsExplorerView({
   const [metricName, setMetricName] = useState('')
   const [stat, setStat] = useState<MetricStat>('Average')
   const [rangeMinutes, setRangeMinutes] = useState(180)
-  const metricsLoaderRef = useRef(metricsLoader)
-  const dataLoaderRef = useRef(dataLoader)
-
-  useEffect(() => {
-    metricsLoaderRef.current = metricsLoader
-    dataLoaderRef.current = dataLoader
-  })
-
   // One ListMetrics sweep per region; namespaces/metrics derive from it.
   useResetOnKey(region, () => {
     setNamespace('')
@@ -70,14 +62,14 @@ export function CloudWatchMetricsExplorerView({
   })
   const sweep = useQuery({
     queryKey: queryKeys.cloudWatchMetrics(scope, region),
-    queryFn: () => metricsLoaderRef.current(region),
+    queryFn: () => metricsLoader(region),
   })
   // The region-wide sweep can truncate in metric-heavy regions; re-query scoped to the chosen
   // namespace so its metric names and dimension combinations are complete. A failure falls back
   // to the sweep.
   const nsSweep = useQuery({
     queryKey: queryKeys.cloudWatchMetrics(scope, region, namespace),
-    queryFn: () => metricsLoaderRef.current(region, namespace),
+    queryFn: () => metricsLoader(region, namespace),
     enabled: Boolean(namespace),
   })
   const metrics = sweep.data?.metrics ?? null
@@ -102,6 +94,7 @@ export function CloudWatchMetricsExplorerView({
 
   const combos = dimensionCombos.slice(0, EXPLORER_MAX_SERIES)
   const truncatedSeries = Math.max(0, dimensionCombos.length - EXPLORER_MAX_SERIES)
+  const dimensions = hashKey(combos.map((combo) => combo.dimensions))
   const seriesQuery = useQuery({
     queryKey: queryKeys.cloudWatchMetrics(
       scope,
@@ -110,23 +103,33 @@ export function CloudWatchMetricsExplorerView({
       metricName,
       stat,
       rangeMinutes,
-      ...combos.map((combo) => dimensionsLabel(combo.dimensions)),
+      dimensions,
     ),
     queryFn: () =>
       Promise.all(
         combos.map((combo) =>
-          dataLoaderRef
-            .current(region, {
-              namespace,
-              metricName,
-              dimensions: combo.dimensions,
-              stat,
-              rangeMinutes,
-            })
-            .then((data) => ({ label: dimensionsLabel(combo.dimensions), data })),
+          dataLoader(region, {
+            namespace,
+            metricName,
+            dimensions: combo.dimensions,
+            stat,
+            rangeMinutes,
+          }).then((data) => ({ label: dimensionsLabel(combo.dimensions), data })),
         ),
       ),
     enabled: Boolean(namespace && metricName && combos.length > 0),
+    placeholderData: (previous, query) => {
+      const key = query?.queryKey
+
+      return key &&
+        key[1] === scope &&
+        key[2] === region &&
+        key[3] === namespace &&
+        key[4] === metricName &&
+        key[7] === dimensions
+        ? previous
+        : undefined
+    },
   })
   const seriesData = namespace && metricName ? (seriesQuery.data ?? null) : null
   const seriesLoading = seriesQuery.isFetching

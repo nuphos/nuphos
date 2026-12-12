@@ -1,6 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Copy, Globe } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { api } from '../../api'
 import { TimeSeriesPanel } from '../../grafana/components/TimeSeriesPanel'
@@ -41,24 +41,21 @@ export function CloudWatchAlarmDetailView({
   refreshKey: number
 }) {
   const [rangeMinutes, setRangeMinutes] = useState(180)
-  const metricLoaderRef = useRef(metricDataLoader)
-  const historyLoaderRef = useRef(historyLoader)
-
-  useEffect(() => {
-    metricLoaderRef.current = metricDataLoader
-    historyLoaderRef.current = historyLoader
-  })
   const canChart = alarm.kind === 'metric' && !!alarm.metricName && !!metricDataLoader
   const metric = useQuery({
     queryKey: queryKeys.cloudWatchAlarm(scope, alarm.arn, 'metric', rangeMinutes),
-    queryFn: () => metricLoaderRef.current?.(alarm, rangeMinutes) ?? null,
+    queryFn: () => metricDataLoader?.(alarm, rangeMinutes) ?? null,
     enabled: canChart,
     // A new range keeps the last chart on screen while it loads.
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => {
+      const key = query?.queryKey
+
+      return key && key[1] === scope && key[2] === alarm.arn ? previous : undefined
+    },
   })
   const historyQuery = useQuery({
     queryKey: queryKeys.cloudWatchAlarm(scope, alarm.arn, 'history'),
-    queryFn: () => historyLoaderRef.current?.(alarm) ?? [],
+    queryFn: () => historyLoader?.(alarm) ?? [],
     enabled: Boolean(historyLoader),
   })
   const metricData = metric.data ?? null

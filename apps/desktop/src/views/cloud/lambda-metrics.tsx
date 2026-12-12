@@ -1,6 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { RotateCw as RotateCwIcon } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { UiIcon } from '../../components/ui/ui-icon'
 import { useReportLoading } from '../../components/useReportLoading'
@@ -35,17 +35,17 @@ export function LambdaMetricsPanel({
   onLoading?: (loading: boolean) => void
 }) {
   const [rangeMinutes, setRangeMinutes] = useState(60)
-  const loaderRef = useRef(loader)
-
-  useEffect(() => {
-    loaderRef.current = loader
-  })
-
   const metrics = useQuery({
     queryKey: queryKeys.lambda(scope, fn.region, fn.name, 'metrics', rangeMinutes),
-    queryFn: () => loaderRef.current(fn, rangeMinutes),
+    queryFn: () => loader(fn, rangeMinutes),
     // A new range keeps the last charts on screen while it loads.
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => {
+      const key = query?.queryKey
+
+      return key && key[1] === scope && key[2] === fn.region && key[3] === fn.name
+        ? previous
+        : undefined
+    },
   })
   const data = metrics.data ?? null
   const loading = metrics.isFetching
