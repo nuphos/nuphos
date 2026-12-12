@@ -95,7 +95,7 @@ export const appApi = {
     window.api.onAppOpenDeepLink(cb),
   onBotTemplateDeepLink: (cb: (payload: { id: string; version: string }) => void) =>
     window.api.onBotTemplateDeepLink(cb),
-  onConnectorStaleDeepLink: (cb: (payload: { name: string }) => void) =>
+  onConnectorStaleDeepLink: (cb: (payload: { name: string; provider?: string }) => void) =>
     window.api.onConnectorStaleDeepLink(cb),
   onWebUrlDeepLink: (cb: (url: string) => void) => window.api.onWebUrlDeepLink(cb),
   onPersonalCredentialDeepLink: (cb: (payload: PersonalCredentialDeepLinkPayload) => void) =>

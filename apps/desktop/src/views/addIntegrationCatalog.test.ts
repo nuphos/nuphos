@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { buildGcpCredentialSections } from '../components/agent/panel/credentialSections.ts'
 
-import { CATALOG } from './addIntegrationCatalog.ts'
+import { CATALOG, isAddIntegrationKey } from './addIntegrationCatalog.ts'
 
 test('Firebase discovery reuses the Google Cloud connection entry and selection', () => {
   const matches = CATALOG.flatMap((category) => category.items).filter((item) =>
@@ -81,4 +81,28 @@ test('a custom MCP server is added from the Custom catalog and found by search',
   )
   assert.equal(groups[0].items[0].name, 'Custom MCP server')
   assert.match(groups[0].items[0].haystack, /model context protocol/)
+})
+
+test('stale install callbacks can only reopen known provider keys, never their labels', () => {
+  for (const key of [
+    'github',
+    'gitlab',
+    'cloudflare',
+    'linear',
+    'jira',
+    'asana',
+    'trello',
+    'figma',
+    'supabase',
+    'vercel',
+    'canva',
+    'sentry',
+    'plaud',
+    'posthog',
+    'slack',
+    'discord',
+  ])
+    assert.equal(isAddIntegrationKey(key), true)
+  for (const key of [undefined, null, 'GitHub', 'unknown', 'constructor', '__proto__'])
+    assert.equal(isAddIntegrationKey(key), false)
 })
