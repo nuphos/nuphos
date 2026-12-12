@@ -373,6 +373,9 @@ struct HomeView: View {
         }
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
             Analytics.shared.screen(page.rawValue, teamID: teamID)
+            // The polling above replaces the Inbox only when there is a team: with none left, the
+            // last one's questions would stay on its badge and an open question.
+            if inbox?.teamId != teamID { inbox = nil }
         }
         // The widgets show what the Bots page shows, written whenever it changes (#5803).
         .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
