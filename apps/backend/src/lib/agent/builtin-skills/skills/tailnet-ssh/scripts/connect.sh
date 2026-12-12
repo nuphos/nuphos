@@ -23,7 +23,8 @@ client_id="$2"
 # operation and enforces the selected binding plus its sandbox-access policy.
 
 state_dir="${HOME}/.tailnet-ssh"
-sock="${state_dir}/tailscaled.sock"
+. "$(dirname "$0")/sock-path.sh"
+sock="$(nuphos_tailnet_sock_path)"
 socks_port="${NUPHOS_TAILNET_SOCKS_PORT:-1055}"
 log="${state_dir}/tailscaled.log"
 # Delimiters so disconnect.sh removes exactly this block and nothing else.
@@ -142,8 +143,10 @@ ssh_config="$HOME/.ssh/config"
 # 100.0.0.0/8 addressing and silently route it through this node's bridge, so
 # enumerate the second octet the /10 actually covers.
 cgnat=$(seq 64 127 | sed 's#^#100.#; s#$#.*#' | tr '\n' ' ')
-if ! grep -q "$SSH_CONFIG_MARKER" "$ssh_config" 2>/dev/null; then
-  cat >>"$ssh_config" <<EOF
+if [ -f "$ssh_config" ]; then
+  sed -i "/^${SSH_CONFIG_MARKER}$/,/^${SSH_CONFIG_END}$/d" "$ssh_config"
+fi
+cat >>"$ssh_config" <<EOF
 
 $SSH_CONFIG_MARKER
 # Routes tailnet targets through this sandbox's tailnet node. Scoped to
@@ -154,8 +157,7 @@ Host ${cgnat}*.ts.net
   UserKnownHostsFile ${state_dir}/known_hosts
 $SSH_CONFIG_END
 EOF
-  chmod 600 "$ssh_config"
-fi
+chmod 600 "$ssh_config"
 
 echo "Joined as ${NUPHOS_TAILNET_HOSTNAME} (${NUPHOS_TAILNET_TAG})."
 echo "SOCKS5 proxy for non-ssh tools: 127.0.0.1:${socks_port}"
