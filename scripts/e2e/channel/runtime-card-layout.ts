@@ -118,9 +118,11 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
     await details.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}-hover.png` })
   }
   // A keyboard user tabs onto the button, and its focus ring covers both rows.
+  // The focus goes to the Model row and back, so it stays in the panel, which a floating panel
+  // closes once focus leaves it.
   await trigger.focus()
-  await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
   const focus = await trigger.evaluate((b) => ({
     focused: document.activeElement === b && b.matches(':focus-visible'),
     ring: getComputedStyle(b).boxShadow !== 'none' || getComputedStyle(b).outlineStyle !== 'none',
