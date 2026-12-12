@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ internal fun PushedPage(
     root: Boolean = false,
     titleTag: String = "account-page-title",
     backTag: String = "account-page-back",
+    actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -59,7 +61,8 @@ internal fun PushedPage(
                         else Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.chats_back))
                     }
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 48.dp).testTag(titleTag))
+                        modifier = Modifier.padding(horizontal = if (actions == null) 48.dp else 120.dp).testTag(titleTag))
+                    if (actions != null) Box(Modifier.align(Alignment.CenterEnd).widthIn(max = 112.dp)) { actions() }
                 }
                 content()
             }

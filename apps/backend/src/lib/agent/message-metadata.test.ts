@@ -327,3 +327,14 @@ test('only Telegram messages retain a valid forum topic', () => {
     ).toBeUndefined()
   }
 })
+
+test('the answered card is stored for the reader and omitted from model attribution', () => {
+  const card = { body: 'original private tail', options: [['Yes', 'No']] }
+  const notice = { ...systemSender('nuphos:decision', 'Nuphos'), answeredCard: card }
+
+  expect(parseMessageMetadata(notice)?.answeredCard).toEqual(card)
+  expect(renderAttributedMessage('answer', 'excerpt', notice)).not.toContain(
+    'original private tail',
+  )
+  expect(parseMessageMetadata({ ...metadata, answeredCard: card })?.answeredCard).toBeUndefined()
+})

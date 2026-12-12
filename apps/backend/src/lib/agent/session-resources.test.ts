@@ -11,7 +11,7 @@ import { useGithubAppAuth } from '@/lib/test/doubles/github-app-auth'
 import { useGithubHttp } from '@/lib/test/doubles/github-http'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
-import { executeResourceTurn } from './resource-turn'
+import { executeResourceBatch, executeResourceTurn } from './resource-turn'
 import { authorizedResourceTurn } from './resource-webhook'
 import { resourceCredentialAllowed } from './session-resource-lookup'
 import {
@@ -448,4 +448,58 @@ test('any other turn failure still fails the job and keeps the link', async () =
   turnError = new Error('model at capacity')
   await expect(executeResourceTurn(delivery, () => {})).rejects.toThrow('model at capacity')
   expect(conversation.linkedResources).toEqual([resource])
+})
+
+test('one wake keeps every authorized event in order, even equal summaries and a stale first link', async () => {
+  const second = {
+    ...resource,
+    id: 'other',
+    key: 'github/12/34/57',
+    url: 'https://github.com/org/repo/pull/57',
+  }
+
+  conversation.linkedResources = [resource, second]
+  await executeResourceBatch([
+    { ...delivery, resourceId: 'removed', summary: 'private' },
+    { ...delivery, messageId: '2' },
+    { ...delivery, messageId: '3' },
+    { ...delivery, messageId: '4', resourceId: second.id, summary: 'merged' },
+  ])
+  expect(turns).toHaveLength(1)
+  expect(turns[0]?.[0]).toMatchObject({ messageId: delivery.messageId })
+  expect(turns[0]?.[2]).toBe(
+    [
+      resource.url + ' — review submitted',
+      resource.url + ' — review submitted',
+      second.url + ' — merged',
+    ].join('\n'),
+  )
+})
+
+test('never hands a different session or a revoked batch to the agent', async () => {
+  await expect(
+    executeResourceBatch([delivery, { ...delivery, sessionId: 'other' }]),
+  ).rejects.toThrow('Mixed resource sessions')
+  connected = false
+  await executeResourceBatch([delivery])
+  expect(turns).toHaveLength(0)
+})
+
+test('a missing runtime removes each affected binding once', async () => {
+  turnError = runtimeGone()
+  conversation.linkedResources = [resource, { ...resource, id: 'other', key: 'github/12/34/57' }]
+  const notified: string[] = []
+
+  await executeResourceBatch(
+    [
+      delivery,
+      { ...delivery, messageId: '2' },
+      { ...delivery, messageId: '3', resourceId: 'other' },
+    ],
+    (ids) => {
+      notified.push(...ids)
+    },
+  )
+  expect(conversation.linkedResources).toEqual([])
+  expect(notified).toEqual(['owner', 'owner'])
 })

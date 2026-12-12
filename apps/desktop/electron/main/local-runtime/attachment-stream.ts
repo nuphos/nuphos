@@ -112,7 +112,12 @@ export class LocalAttachmentStream implements SocketLike {
       if (output) this.emit('message', { data: output })
       this.close()
     })
-    child.stdin.end(JSON.stringify({ files }))
+    child.stdin.end(
+      JSON.stringify({
+        files,
+        secret: files.some((file) => new URL(file.url).protocol === 'data:'),
+      }),
+    )
   }
 
   close(): void {

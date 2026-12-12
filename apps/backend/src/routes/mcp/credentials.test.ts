@@ -163,6 +163,35 @@ test('updates GitHub selection and identity through the shared credential resolv
   })
 })
 
+test('the MCP client reads back an empty GitHub allowlist and can reset team identity', async () => {
+  const args = { team_id: 't1', session_id: 's1' }
+  const ctx = { userId: 'u1' } as never
+  const changed = await nuphosUpdateCredentials(
+    {
+      ...args,
+      github_installation_ids: [],
+      personal_credential_ids: [],
+      team_identity: ['github'],
+    },
+    ctx,
+  )
+
+  expect(changed.isError).not.toBe(true)
+  const read = await nuphosListCredentials(args, ctx)
+
+  expect(read.structuredContent).toMatchObject({
+    enabled_for_session: { github_installation_ids: [] },
+  })
+  const preserved = await nuphosUpdateCredentials(args, ctx)
+
+  expect(preserved.structuredContent).toMatchObject({
+    enabled_for_session: { team_identity: ['github'] },
+  })
+  const cleared = await nuphosUpdateCredentials({ ...args, team_identity: [] }, ctx)
+
+  expect(cleared.structuredContent).toMatchObject({ enabled_for_session: { team_identity: [] } })
+})
+
 test('omitted GitHub fields preserve the selection and explicit empty lists clear it', async () => {
   Object.assign(stored.credentialAccess, {
     githubInstallationIds: ['123'],
