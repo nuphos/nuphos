@@ -702,8 +702,10 @@ for timing.
   compiled, one fully compiled.
 - `ChatScrollBenchmark`: frame times and peak memory while flinging through 160
   messages on the real conversation screen.
-- `StreamingBenchmark`: frame times and peak memory while a 3,000-character
-  Markdown reply streams in over about six seconds.
+- `StreamingBenchmark`: frame times and peak memory while a 2,000-character
+  Markdown reply streams in over about twelve seconds. The measured block sends
+  the prompt itself and ends when the session stops streaming, so it covers the
+  request and the whole reply.
 
 Results are under `benchmark/build/outputs/connected_android_test_additional_output`
 as JSON, one object per metric with min, median and max; Android Studio shows the
@@ -715,7 +717,9 @@ in-process OkHttp interceptor. The interceptor answers the conversation detail w
 a deterministic transcript and the chat request with paced `text-delta` events,
 so no account exists and nothing reaches a backend. A two-pixel marker reports the
 fixture's phase as a content description (`benchmark:loading`, `benchmark:streaming`,
-`benchmark:ready`), which the benchmarks wait for with UiAutomator.
+`benchmark:ready`), which the benchmarks wait for with UiAutomator. The streamed
+reply starts only when a benchmark sends the `ai.nuphos.android.benchmark.SEND`
+broadcast to the fixture activity.
 
 To record profiles, connect a rooted device or an AOSP emulator image and run
 

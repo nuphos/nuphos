@@ -44,6 +44,11 @@ class BaselineProfileGenerator {
         device.waitForIdle()
 
         startFixture("stream")
+        awaitPhase("benchmark:ready")
+        // The fixture streams only when asked, so the journey covers the whole reply.
+        InstrumentationRegistry.getInstrumentation().context
+            .sendBroadcast(Intent("ai.nuphos.android.benchmark.SEND").setPackage(packageName))
+        awaitPhase("benchmark:streaming")
         awaitPhase("benchmark:ready", timeoutMs = 60_000)
     }
 

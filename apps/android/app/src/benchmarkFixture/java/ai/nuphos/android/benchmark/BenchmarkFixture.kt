@@ -33,8 +33,8 @@ import kotlin.concurrent.thread
  * is answered in-process by [FixtureBackend]; nothing reaches the network, so the numbers measure the app.
  *
  * - [SCENARIO_SCROLL] loads a long transcript of mixed Markdown, reasoning and tool parts to scroll through.
- * - [SCENARIO_STREAM] loads a short transcript; the fixture activity then sends one message and the backend
- *   streams the reply as paced `text-delta` events, like a real agent turn.
+ * - [SCENARIO_STREAM] loads a short transcript; when the benchmark asks, the fixture activity sends one
+ *   message and the backend streams the reply as paced `text-delta` events, like a real agent turn.
  */
 internal object BenchmarkFixture {
     const val SESSION_ID = "benchmark-fixture"
@@ -130,8 +130,8 @@ private class FixtureBackend(private val scenario: String) : Interceptor {
     }
 
     private companion object {
-        /** About 300 pieces, so the reply streams for roughly twelve seconds: long enough for the benchmark
-         *  to catch the stream starting after the activity is up, and to measure most of it. */
+        /** 313 pieces, so the reply streams for roughly twelve seconds: long enough for a frame-time
+         *  distribution, short enough for five iterations. */
         const val STREAM_INTERVAL_MS = 40L
     }
 }
@@ -152,7 +152,7 @@ internal object FixtureTranscript {
         }
     }
 
-    /** About 3,000 characters of Markdown in word-sized pieces, so the reply renders as it streams. */
+    /** 2,033 characters of Markdown in 313 word-sized pieces, so the reply renders as it streams. */
     fun streamPieces(): List<String> {
         val words = STREAMED_REPLY.split(" ")
         return words.mapIndexed { index, word -> if (index == words.lastIndex) word else "$word " }
