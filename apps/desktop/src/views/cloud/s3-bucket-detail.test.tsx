@@ -36,7 +36,7 @@ mock.module('./s3-object-preview', () => ({
     createElement('button', { id: 'download', onClick: onDownload }, 'Download'),
 }))
 
-test('a failed download says so and keeps the listing, also after a refresh', async () => {
+test('a failed download, page or refresh keeps the listing and reports the error', async () => {
   const dom = new Window()
   const values = {
     window: dom,
@@ -64,6 +64,8 @@ test('a failed download says so and keeps the listing, also after a refresh', as
 
   // happy-dom reports the page offline, which would pause every query.
   onlineManager.setOnline(true)
+  client.setDefaultOptions({ queries: { retry: false } })
+  let refresh: Promise<void> | undefined
   const render = (refreshKey: number) =>
     act(async () => {
       root.render(
@@ -76,16 +78,21 @@ test('a failed download says so and keeps the listing, also after a refresh', as
             region: 'us-east-1',
             prefix: '',
             onNavigate: () => {},
-            loader: async () => ({
-              prefix: '',
-              delimiter: '/',
-              prefixes: [],
-              objects: [
-                { key: 'a.txt', size: 1, lastModified: null, storageClass: null, etag: null },
-              ],
-              isTruncated: false,
-              nextContinuationToken: null,
-            }),
+            loader: async (_, cursor) => {
+              if (cursor) throw new Error('page unavailable')
+              await refresh
+
+              return {
+                prefix: '',
+                delimiter: '/',
+                prefixes: [],
+                objects: [
+                  { key: 'a.txt', size: 1, lastModified: null, storageClass: null, etag: null },
+                ],
+                isTruncated: true,
+                nextContinuationToken: 'next',
+              }
+            },
             getDownloadUrl: () => Promise.reject(new Error('expired role')),
             filter: '',
             refreshKey,
@@ -113,8 +120,26 @@ test('a failed download says so and keeps the listing, also after a refresh', as
     assert.deepEqual(toasts, ['Failed to download object'])
     assert.deepEqual(listed(), ['a.txt'])
 
+    const more = () =>
+      Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Load more',
+      ) as unknown as HTMLButtonElement
+
+    await act(async () => more().click())
+    await settle()
+    assert.deepEqual(listed(), ['a.txt'])
+    assert.equal(toasts.at(-1), 'Failed to load more')
+
+    const pending = Promise.withResolvers<undefined>()
+
+    refresh = pending.promise
     await render(1)
     await settle()
+    assert.ok(more().disabled)
+    await act(async () => pending.reject(new Error('refresh unavailable')))
+    await settle()
+    assert.ok(!more().disabled)
+    assert.equal(toasts.at(-1), 'Could not refresh — showing cached data')
     assert.deepEqual(listed(), ['a.txt'])
   } finally {
     await act(() => root.unmount())

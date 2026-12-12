@@ -69,13 +69,20 @@ export function S3BucketDetailView({
   })
   const pages = listing.data?.pages ?? []
   const loading = listing.isPending
-  const error = listing.error?.message ?? null
+  const error = listing.data ? null : listing.error?.message
 
   useRefreshKey(
     { isPending: loading || listing.isFetchingNextPage, refetch: listing.refetch },
     refreshKey,
     onLoading,
+    listing.data ? t('Could not refresh — showing cached data') : undefined,
   )
+
+  async function loadMore() {
+    const result = await listing.fetchNextPage({ cancelRefetch: false })
+
+    if (result.isFetchNextPageError) toast.apiError(t('Failed to load more'), result.error)
+  }
 
   async function downloadObject(key: string) {
     if (!getDownloadUrl) return
@@ -192,8 +199,8 @@ export function S3BucketDetailView({
               <div className="px-4 py-2 border-t border-line-control flex items-center justify-center">
                 <button
                   type="button"
-                  onClick={() => void listing.fetchNextPage()}
-                  disabled={listing.isFetchingNextPage}
+                  onClick={() => void loadMore()}
+                  disabled={listing.isFetching}
                   className="text-[12px] text-link hover:underline disabled:opacity-50 disabled:no-underline"
                 >
                   {listing.isFetchingNextPage ? t('Loading…') : t('Load more')}
