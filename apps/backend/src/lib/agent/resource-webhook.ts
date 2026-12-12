@@ -1,4 +1,3 @@
-import { updateLinkedPull } from './resource-updates'
 import { createHash } from 'node:crypto'
 
 import { z } from 'zod'
@@ -12,6 +11,7 @@ import { getConversationBySessionId } from './db'
 import { commitPullKeys } from './github-commit-pulls'
 import { bindOpenedPull, canPush, pullHead } from './github-pull-autobind'
 import { mergedAtOf } from './merged-at'
+import { updateLinkedPull } from './resource-updates'
 import {
   githubHealthTargets,
   githubUnattachedSuiteCommit,

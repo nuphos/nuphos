@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { invalidateInstallationToken } from '@/lib/byos/github'
 import { closeDb, connectDb } from '@/lib/db'
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
@@ -54,12 +55,16 @@ useGithubHttp({
 })
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real database', () => {
+  const previous = config.migrateResourceLinks
+
   beforeAll(async () => {
+    config.migrateResourceLinks = true
     await connectDb()
     await setupLinkIndexes()
     invalidateInstallationToken(12)
   })
   afterAll(async () => {
+    config.migrateResourceLinks = previous
     await closeDb()
   })
 
@@ -165,6 +170,33 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real datab
     expect(await linksOf(actor.sessionId)).toEqual([old])
   })
 
+  test('a rolling upgrade keeps the old array until enabled and rollback follows migrated rows', async () => {
+    const actor = await arrange(2)
+    const filter = { sessionId: actor.sessionId }
+
+    try {
+      config.migrateResourceLinks = false
+      const first = await bindSessionResource(actor, input)
+
+      expect((await agentConversations().findOne(filter))?.linkedResources).toHaveLength(3)
+      expect(await resourceLinks().countDocuments(filter)).toBe(0)
+      await unlinkSessionResource(actor, first.id)
+      config.migrateResourceLinks = true
+      const migrated = await bindSessionResource(actor, input)
+
+      config.migrateResourceLinks = false
+      await agentConversations().updateOne(filter, {
+        $push: { linkedResources: { ...migrated, id: 'legacy-copy' } },
+      })
+      expect(await linksOf(actor.sessionId)).toHaveLength(3)
+      await unlinkSessionResource(actor, migrated.key)
+      expect(await linksOf(actor.sessionId)).toHaveLength(2)
+      await bindSessionResource(actor, input)
+      expect(await resourceLinks().countDocuments(filter)).toBe(3)
+    } finally {
+      config.migrateResourceLinks = true
+    }
+  })
   test('two concurrent binds of the same resource leave exactly one link', async () => {
     const actor = await arrange(0)
     const [first, second] = await Promise.all([

@@ -1,3 +1,4 @@
+import { config } from '@/config'
 import { db, withTransaction } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 
@@ -26,28 +27,60 @@ export async function setupLinkIndexes() {
 // the parent serializes simultaneous first binds and racing archive operations.
 export async function storeResource(actor: ResourceActor, resource: SessionResource) {
   let result = resource
+  const scope = {
+    sessionId: actor.sessionId,
+    userId: actor.userId,
+    teamId: actor.teamId,
+    archivedAt: { $exists: false },
+  }
+
+  // Phase one keeps every link visible to a legacy replica. A concurrent
+  // migration wins atomically and this writer then follows the parent's marker.
+  if (!config.migrateResourceLinks) {
+    const legacy = await agentConversations().findOneAndUpdate(
+      {
+        ...scope,
+        resourceLinkRevision: { $exists: false },
+        'linkedResources.key': { $ne: resource.key },
+      },
+      { $push: { linkedResources: resource } },
+      { projection: { _id: 1 } },
+    )
+
+    if (legacy) return resource
+    const parent = await agentConversations().findOne(scope, {
+      projection: { linkedResources: 1, resourceLinkRevision: 1 },
+    })
+    const duplicate = parent?.linkedResources?.find((entry) => entry.key === resource.key)
+
+    if (duplicate) return duplicate
+    if (!parent?.resourceLinkRevision)
+      throw new AppError(404, 'not_found', 'Conversation not found')
+  }
 
   await withTransaction(async (session) => {
     const parent = await agentConversations().findOneAndUpdate(
       {
-        sessionId: actor.sessionId,
-        userId: actor.userId,
-        teamId: actor.teamId,
-        archivedAt: { $exists: false },
+        ...scope,
+        ...(config.migrateResourceLinks ? {} : { resourceLinkRevision: { $exists: true } }),
       },
       { $inc: { resourceLinkRevision: 1 }, $unset: { linkedResources: '' } },
       { session, returnDocument: 'before', projection: { linkedResources: 1 } },
     )
 
     if (!parent) throw new AppError(404, 'not_found', 'Conversation not found')
-    const scope = { conversationId: parent._id, sessionId: actor.sessionId, teamId: actor.teamId }
+    const identity = {
+      conversationId: parent._id,
+      sessionId: actor.sessionId,
+      teamId: actor.teamId,
+    }
 
     if (parent.linkedResources?.length) {
       await resourceLinks().bulkWrite(
         parent.linkedResources.map((old) => ({
           updateOne: {
-            filter: { ...scope, 'resource.key': old.key },
-            update: { $setOnInsert: { ...scope, resource: old } },
+            filter: { ...identity, 'resource.key': old.key },
+            update: { $setOnInsert: { ...identity, resource: old } },
             upsert: true,
           },
         })),
@@ -55,8 +88,8 @@ export async function storeResource(actor: ResourceActor, resource: SessionResou
       )
     }
     const stored = await resourceLinks().findOneAndUpdate(
-      { ...scope, 'resource.key': resource.key },
-      { $setOnInsert: { ...scope, resource } },
+      { ...identity, 'resource.key': resource.key },
+      { $setOnInsert: { ...identity, resource } },
       { session, upsert: true, returnDocument: 'after' },
     )
 
@@ -74,9 +107,15 @@ type Parent = Pick<
 
 export async function loadLinks(parents: Parent[]) {
   const byId = new Map<string, Parent>()
+  const seen = new Map<string, Set<string>>()
 
   for (const parent of parents) {
-    if (parent.resourceLinkRevision && parent._id) byId.set(parent._id.toHexString(), parent)
+    if (parent.resourceLinkRevision && parent._id) {
+      const id = parent._id.toHexString()
+
+      byId.set(id, parent)
+      seen.set(id, new Set(parent.linkedResources?.map((link) => link.key)))
+    }
   }
   if (!byId.size) return
   const ids = Array.from(byId.values(), (p) => p._id!)
@@ -87,7 +126,10 @@ export async function loadLinks(parents: Parent[]) {
   for await (const { conversationId, resource } of links) {
     const parent = byId.get(conversationId.toHexString())
 
-    if (!parent) continue
+    const keys = seen.get(conversationId.toHexString())
+
+    if (!parent || !keys || keys.has(resource.key)) continue
+    keys.add(resource.key)
     parent.linkedResources ??= []
     parent.linkedResources.push(resource)
   }

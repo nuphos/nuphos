@@ -1,9 +1,9 @@
-import { updateLinkedPull } from './resource-updates'
 import { z } from 'zod'
 
 import { logEvent } from '@/lib/observability'
 
 import { readPull } from './github-pull-health'
+import { updateLinkedPull } from './resource-updates'
 import { allowedResourceRecipients } from './session-resource-lookup'
 
 import type { SettledCi } from './github-pull-health'

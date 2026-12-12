@@ -1,4 +1,3 @@
-import { linkFields } from './resource-updates'
 import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
@@ -8,6 +7,7 @@ import { getTeamMembership } from '@/lib/identity'
 
 import { agentConversations, getConversationBySessionId, resourceLinks, storeResource } from './db'
 import { resolveConversationAccess } from './devices/conversation-computer'
+import { linkFields } from './resource-updates'
 import { resolveResource } from './session-resource-lookup'
 import { unlinkSessionThread } from './session-thread-resources'
 
@@ -134,18 +134,17 @@ export async function removeBinding(conversation: AgentConversation, id: string)
     { $pull: { linkedResources: { id } } },
   )
 
-  if (removed.modifiedCount) return true
+  if (removed.modifiedCount && !conversation.resourceLinkRevision) return true
 
-  return (
-    (
-      await resourceLinks().deleteOne({
-        conversationId: conversation._id,
-        sessionId,
-        teamId,
-        'resource.id': id,
-      })
-    ).deletedCount > 0
-  )
+  const key = conversation.linkedResources?.find((link) => link.id === id)?.key
+  const row = await resourceLinks().deleteOne({
+    conversationId: conversation._id,
+    sessionId,
+    teamId,
+    ...(key && removed.modifiedCount ? { 'resource.key': key } : { 'resource.id': id }),
+  })
+
+  return Boolean(removed.modifiedCount || row.deletedCount)
 }
 
 /** The bind input that looks a stored resource up again. */

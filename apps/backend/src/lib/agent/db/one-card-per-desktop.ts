@@ -1,4 +1,5 @@
 import { attentionInputRequests } from './pending-decision'
+import { loadLinks } from './resource-links'
 import { agentConversations } from './shared'
 
 import type { AgentConversation } from './shared'
@@ -52,6 +53,8 @@ export async function cardsOnSameScreen(
       'inputRequests.desktop.deviceId': desktop.deviceId,
     })
     .toArray()
+
+  await loadLinks(others)
 
   return others.flatMap((conversation) =>
     (conversation.inputRequests ?? [])
