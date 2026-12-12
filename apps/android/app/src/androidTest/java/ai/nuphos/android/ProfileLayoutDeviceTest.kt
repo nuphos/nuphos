@@ -79,13 +79,39 @@ class ProfileLayoutDeviceTest {
         compose.onNodeWithTag("account-usage-data").performScrollTo().assertIsOn().performClick().assertIsOff()
         assertEquals(listOf("usage:false"), calls)
     }
-    @Test fun pushedPageShowsInlineTitleAndBackReturns() {
+    @Test fun accountSheetStacksPagesInsideAndClosesFromItsRoot() {
         var open by mutableStateOf(true)
-        compose.setContent { NuphosTheme { if (open) ai.nuphos.android.ui.profile.PushedPage("Signed-in devices", { open = false }) { Text("Body") } } }
+        var devices by mutableStateOf(false)
+        compose.setContent {
+            NuphosTheme {
+                if (open) ai.nuphos.android.ui.profile.AccountSheet({ open = false }) { close ->
+                    ai.nuphos.android.ui.profile.PushedPage("Account", close, root = true,
+                        titleTag = "account-sheet-title", backTag = "account-sheet-close") {
+                        TextButton({ devices = true }) { Text("Signed-in devices") }
+                    }
+                    if (devices) ai.nuphos.android.ui.profile.PushedPage("Signed-in devices", { devices = false }) { Text("Body") }
+                }
+            }
+        }
+        compose.onNodeWithTag("account-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("account-sheet-title").assertTextEquals("Account")
+        compose.onNodeWithText("Signed-in devices").performClick()
+        // A page pushed from the sheet stays inside it, and system Back pops only that page.
         compose.onNodeWithTag("account-page-title").assertTextEquals("Signed-in devices")
         compose.onNodeWithText("Body").assertIsDisplayed()
+        compose.onNodeWithTag("account-sheet").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("account-page-title").assertDoesNotExist()
+        compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        assertTrue(open)
+        // The pushed page's back arrow pops it too, leaving the sheet open.
+        compose.onNodeWithText("Signed-in devices").performClick()
         compose.onNodeWithTag("account-page-back").performClick()
         compose.onNodeWithTag("account-page-title").assertDoesNotExist()
+        assertTrue(open)
+        compose.onNodeWithTag("account-sheet-close").performClick()
+        compose.waitUntil(5_000) { !open }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
     }
     @Test fun appIconPickerSwitchesTheLauncherEntry() {
         compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) { ai.nuphos.android.ui.profile.AppIconPicker() } } }
