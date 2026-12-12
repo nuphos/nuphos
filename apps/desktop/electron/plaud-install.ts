@@ -1,7 +1,7 @@
-import { shell } from 'electron'
+import electron from 'electron'
 
-import * as atlas from './atlas'
-import { connectorCallbackError, connectorCallbackParams } from './connector-oauth-callback'
+import * as atlas from './atlas.ts'
+import { connectorCallbackError, connectorCallbackParams } from './connector-oauth-callback.ts'
 
 // Shared scheme with the other connector installs — plaud uses a distinct
 // hostname (nuphos://plaud-callback) so the dispatcher in main.ts can route by
@@ -57,7 +57,7 @@ export async function startInstall(
     }, INSTALL_TIMEOUT_MS)
 
     pending.set(state, { teamId, resolve, reject, timeout })
-    shell.openExternal(authorizeUrl).catch((e: unknown) => {
+    electron.shell.openExternal(authorizeUrl).catch((e: unknown) => {
       if (pending.delete(state)) {
         clearTimeout(timeout)
         atlas.cancelPlaudOAuth(teamId, state).catch(() => {})
