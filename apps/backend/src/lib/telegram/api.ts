@@ -200,25 +200,39 @@ export function createTelegramClient(options: TelegramClientOptions) {
 
       if (args.bytes.byteLength > MAX_DOCUMENT_BYTES)
         throw new TelegramError('rejected', 413, 'File is too large for a bot to send')
-      const form = new FormData()
+      const build = (field: 'photo' | 'document') => {
+        const form = new FormData()
 
-      form.set('chat_id', args.chatId)
-      if (args.threadId) form.set('message_thread_id', String(args.threadId))
-      if (args.replyToMessageId)
+        form.set('chat_id', args.chatId)
+        if (args.threadId) form.set('message_thread_id', String(args.threadId))
+        if (args.replyToMessageId)
+          form.set(
+            'reply_parameters',
+            JSON.stringify({
+              message_id: args.replyToMessageId,
+              allow_sending_without_reply: true,
+            }),
+          )
         form.set(
-          'reply_parameters',
-          JSON.stringify({ message_id: args.replyToMessageId, allow_sending_without_reply: true }),
+          field,
+          new Blob([args.bytes.slice().buffer as ArrayBuffer], type ? { type } : {}),
+          args.fileName,
         )
-      form.set(
-        asPhoto ? 'photo' : 'document',
-        new Blob([args.bytes.slice().buffer as ArrayBuffer], type ? { type } : {}),
-        args.fileName,
-      )
-      const sent = await call<{ message_id: number }>(
-        asPhoto ? 'sendPhoto' : 'sendDocument',
-        form,
-        120_000,
-      )
+
+        return form
+      }
+      const document = () =>
+        call<{ message_id: number }>('sendDocument', build('document'), 120_000)
+      // A photo is also refused for its dimensions (their sum over 10,000 or a ratio over 20),
+      // which are not read here: the same bytes then go as a document.
+      const sent = asPhoto
+        ? await call<{ message_id: number }>('sendPhoto', build('photo'), 120_000).catch(
+            (error: unknown) => {
+              if (error instanceof TelegramError && error.failure === 'rejected') return document()
+              throw error
+            },
+          )
+        : await document()
 
       return sent.message_id
     },

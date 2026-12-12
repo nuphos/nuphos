@@ -210,6 +210,37 @@ describe('files', () => {
     expect((forms[1]?.field.get('document') as Blob & { name: string }).name).toBe('r.pdf')
   })
 
+  test('a photo Telegram refuses is sent again as a document', async () => {
+    const paths: string[] = []
+
+    server = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const path = new URL(req.url).pathname
+
+        paths.push(path)
+        await req.formData()
+
+        return path.endsWith('/sendPhoto')
+          ? fail(400, 'Bad Request: PHOTO_INVALID_DIMENSIONS')
+          : ok({ message_id: 8 })
+      },
+    })
+    const client = createTelegramClient({
+      token: TOKEN,
+      baseUrl: `http://localhost:${server.port}`,
+    })
+    const id = await client.sendFile({
+      chatId: '1',
+      fileName: 'tall.png',
+      contentType: 'image/png',
+      bytes: new Uint8Array([1]),
+    })
+
+    expect(id).toBe(8)
+    expect(paths).toEqual([`/bot${TOKEN}/sendPhoto`, `/bot${TOKEN}/sendDocument`])
+  })
+
   test('a gif is a document, so it keeps its bytes', async () => {
     const { client, forms } = serveForms()
 
