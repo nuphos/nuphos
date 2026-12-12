@@ -9,23 +9,17 @@ import { sessionReleased } from '@/lib/agent/session-released'
 import { logEvent } from '@/lib/observability'
 
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
+import type { ClaimOrEnqueueArgs, ClaimOrEnqueueResult } from '@/lib/agent/turn-runner'
 
-export type ClaimOrEnqueueResult =
-  | { mode: 'run'; release: () => void; carried: PendingUserMessage[] }
-  | { mode: 'queued'; activeActorUserId?: string }
-  // The caller must surface that this message could not be parked.
-  | { mode: 'dropped' }
+export type { ClaimOrEnqueueResult } from '@/lib/agent/turn-runner'
 
 /**
  * Claims an idle session or hands a participant message to its live turn.
  * `carried` recovers messages when the previous turn ended during admission.
  */
-export async function claimAgentRunOrEnqueue(args: {
-  userId: string
-  sessionId: string
-  message: PendingUserMessage
-  actorUserId?: string
-}): Promise<ClaimOrEnqueueResult> {
+export async function claimAgentRunOrEnqueue(
+  args: ClaimOrEnqueueArgs,
+): Promise<ClaimOrEnqueueResult> {
   // A transcript message never overtakes one already waiting in the queue.
   const fifo = (TRANSCRIPT_SOURCES as readonly string[]).includes(args.message.source)
   const claim =
