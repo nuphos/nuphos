@@ -73,12 +73,14 @@ class SignedInDevicesFixtureDeviceTest {
         compose.onAllNodesWithText("Sign out")[0].performClick()
         compose.onNodeWithText("Sign out Nuphos Desktop?").assertIsDisplayed()
         capture("confirm")
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("devices-confirm-cancel").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("devices-confirm").fetchSemanticsNodes().isEmpty() }
         assertEquals(emptyList<String>(), calls)
 
+        // A red row of its own, as iOS's destructive List button; the sheet asks before acting.
         compose.onNodeWithText("Sign out all other devices").performScrollTo().performClick()
         compose.onNodeWithText("Sign out all other devices?").assertIsDisplayed()
-        compose.onAllNodesWithText("Sign out").filterToOne(hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithTag("devices-confirm-sign-out").performClick()
         assertEquals(listOf("others"), calls)
     }
 

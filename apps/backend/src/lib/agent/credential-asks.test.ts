@@ -31,6 +31,10 @@ useAgentDb({
 useDb({
   db: () => ({
     collection: () => ({
+      // The open request, read before it is closed.
+      findOne: async (filter: Record<string, unknown>) => ({
+        inputRequests: [{ id: filter['inputRequests.id'], question: 'Q' }],
+      }),
       updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
         const listed = 'inputRequests.id' in filter
 

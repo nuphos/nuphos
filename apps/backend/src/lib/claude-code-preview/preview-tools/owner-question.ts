@@ -38,7 +38,7 @@ export const ownerDecision = z
 
 /**
  * Opens the card for a post's `decision` as request_user_decision does, and says how it went.
- * The post has gone out by then, so a failure says not to post again. The card's label is
+ * The post goes out either way, so a failure says not to post again. The card's label is
  * its question: request_user_decision drops the label, and a post's may be longer than it takes.
  */
 export async function askOwner(

@@ -8,4 +8,5 @@
     <string name="home_toolbar_new_task">新しいタスク</string>
     <string name="home_toolbar_account">アカウント</string>
     <string name="home_toolbar_close_workspace">閉じる</string>
+    <string name="home_toolbar_add_computer">コンピューターを追加</string>
 </resources>

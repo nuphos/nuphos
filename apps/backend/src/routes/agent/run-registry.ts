@@ -14,7 +14,13 @@ import { AGENT_RUN_TTL_MS } from './constants'
 import { traceAgentChatEvent } from './trace'
 
 import type { AgentRun, AgentRunTrace } from './types'
-import type { PendingUserMessage } from '@/lib/agent/pending-messages'
+import type {
+  AgentRunFrameSink,
+  ChannelTurnArgs,
+  ChannelTurnResult,
+  QueuedTurnResult,
+  QueuedTurnTiming,
+} from '@/lib/agent/turn-runner'
 
 export { claimAgentRunOrEnqueue } from './claim-or-enqueue'
 export type { ClaimOrEnqueueResult } from './claim-or-enqueue'
@@ -113,11 +119,7 @@ export function registerAgentRun(run: AgentRun): void {
   })
 }
 
-export type AgentRunFrameSink = {
-  frame: (raw: string) => void
-  // Called once, after the run's terminal frame has been delivered.
-  done: () => void
-}
+export type { AgentRunFrameSink } from '@/lib/agent/turn-runner'
 
 /**
  * Mirror the run's frames into a caller's sink by adding it as one more run
@@ -158,16 +160,7 @@ export function attachAgentRunFrameSink(
 const QUEUED_TURN_POLL_MS = 500
 const QUEUED_TURN_TIMEOUT_MS = 50 * 60_000
 
-type QueuedTurnTiming = { pollMs: number; timeoutMs: number }
-
-export type QueuedTurnResult =
-  | { mode: 'run'; release: () => void; carried: PendingUserMessage[] }
-  // Another turn drained the message and answers it.
-  | { mode: 'taken' }
-  // It never got a turn; it is off the queue so it cannot surface later.
-  | { mode: 'expired' }
-
-export type ChannelTurnResult = QueuedTurnResult | { mode: 'dropped' }
+export type { ChannelTurnResult, QueuedTurnResult } from '@/lib/agent/turn-runner'
 
 /**
  * The one admission path for a channel message (Slack, Lark, Discord): run it
@@ -175,13 +168,7 @@ export type ChannelTurnResult = QueuedTurnResult | { mode: 'dropped' }
  * the wait. `carried` never includes the message itself.
  */
 export async function admitChannelTurn(
-  args: {
-    userId: string
-    sessionId: string
-    message: PendingUserMessage
-    actorUserId?: string
-    onQueued?: (activeActorUserId?: string) => Promise<void>
-  },
+  args: ChannelTurnArgs,
   timing?: QueuedTurnTiming,
 ): Promise<ChannelTurnResult> {
   const claim = await claimAgentRunOrEnqueue(args)

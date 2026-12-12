@@ -1,8 +1,12 @@
-import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-import { patchSkillsRefresh, patchRuntimeDefaults } from '../runtime-defaults.mjs'
+import {
+  installSessionModules,
+  patchRuntimeDefaults,
+  patchSkillsRefresh,
+  verifyAdapterBundle,
+} from '../patch-session.mjs'
 import { patchClaudeAskUserQuestion } from './ask-user-question.mjs'
 import { patchClaudeDefaultEffort } from './default-effort.mjs'
 import { patchClaudeMcpDelivery } from './mcp-delivery.mjs'
@@ -11,6 +15,11 @@ import { patchClaudeTurnCompletion } from './turn-completion.mjs'
 
 const target = process.argv[2]
 const source = readFileSync(target, 'utf8')
+verifyAdapterBundle(
+  source,
+  'Claude',
+  '0eeabe7242f82b2a27bd9a98c9812ff7fb29c4a67c1d289947b88bcacceb8548',
+)
 // The adapter resolves settings for its own choices (permission mode, model)
 // separately from the query; it must read the same user-only sources.
 const settingsTarget = new URL('settings.js', pathToFileURL(target))
@@ -25,11 +34,6 @@ writeFileSync(
     'await resolveSettings({ cwd: this.cwd, settingSources: ["user"] });',
   ),
 )
-if (
-  createHash('sha256').update(source).digest('hex') !==
-  '0eeabe7242f82b2a27bd9a98c9812ff7fb29c4a67c1d289947b88bcacceb8548'
-)
-  throw new Error('Claude ACP bundle changed; review the Nuphos adapter patches.')
 const mcpAnchor = '            for (const server of params.mcpServers) {'
 if (source.split(mcpAnchor).length !== 2) throw new Error('Expected one Claude MCP server handoff.')
 let patched = patchClaudeMcpDelivery(
@@ -203,6 +207,8 @@ const processDeath = readFileSync(new URL('../process-death.mjs', import.meta.ur
 const nativeQuestion = readFileSync(new URL('../native-question.mjs', import.meta.url), 'utf8')
 patched = patchRuntimeDefaults(
   `${sessionHome}\n${helper}\n${instructions}\n${processDeath}\n${nativeQuestion}\n${patched}`,
+  'Claude',
+  installSessionModules(target),
 )
 // A live session keeps its query, and with it the HOME it started in, until its
 // fingerprint changes. Make the session home part of it, so a load for another
@@ -238,4 +244,4 @@ for (const method of ['loadSession', 'resumeSession']) {
   traced = traced.replace('{\n', "{\n        nuphosRestorePhase('provider-update');\n")
   patched = patched.slice(0, start) + traced + patched.slice(end)
 }
-writeFileSync(target, patchSkillsRefresh(patched))
+writeFileSync(target, patchSkillsRefresh(patched, 'Claude'))

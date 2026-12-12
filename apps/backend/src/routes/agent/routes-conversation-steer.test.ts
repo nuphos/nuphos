@@ -52,6 +52,10 @@ usePendingMessages({
 useDb({
   db: () => ({
     collection: () => ({
+      // The open request, read before it is closed.
+      findOne: async (filter: Record<string, unknown>) => ({
+        inputRequests: [{ id: filter['inputRequests.id'], question: 'Q' }],
+      }),
       updateOne: async (_filter: unknown, update: { $pull?: { inputRequests?: unknown } }) => {
         pulled.push(update.$pull?.inputRequests)
 
