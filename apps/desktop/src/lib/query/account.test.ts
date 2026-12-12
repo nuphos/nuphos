@@ -77,3 +77,27 @@ test('a grant claimed while the first read is in flight reads the credentials ag
     stop()
   }
 })
+
+test('a failed refresh after disconnect cannot restore the deleted account', async () => {
+  const removed = { provider: 'gmail', id: 'removed' } as PersonalCredential
+  const kept = { provider: 'github', id: 'kept' } as PersonalCredential
+  const { queryKey } = personalCredentialsQuery
+
+  queryClient.setQueryData(queryKey, [removed, kept])
+  const observer = new QueryObserver(queryClient, {
+    ...personalCredentialsQuery,
+    refetchOnMount: false,
+    retry: false,
+    queryFn: () => Promise.reject(new Error('offline')),
+  })
+  const stop = observer.subscribe(() => {})
+
+  try {
+    await personalCredentialsChanged(removed.id)
+    assert.equal(observer.getCurrentResult().isRefetchError, true)
+    assert.deepEqual(observer.getCurrentResult().data, [kept])
+  } finally {
+    stop()
+    queryClient.removeQueries({ queryKey })
+  }
+})

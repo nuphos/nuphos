@@ -23,10 +23,15 @@ export const usePersonalCredentialsQuery = (enabled = true) =>
 
 /** After a grant was claimed or dropped, every view showing the credentials reads them again. A
  *  read still in flight started before the change, so it is dropped rather than joined. */
-export async function personalCredentialsChanged() {
+export async function personalCredentialsChanged(removedId?: string) {
   const { queryKey } = personalCredentialsQuery
 
   await queryClient.cancelQueries({ queryKey })
+  // A failed refetch keeps cached data. Drop only the confirmed deletion, after
+  // cancellation so a pre-delete read cannot roll it back.
+  if (removedId !== undefined) {
+    queryClient.setQueryData(queryKey, (rows) => rows?.filter((row) => row.id !== removedId))
+  }
   await queryClient.invalidateQueries({ queryKey })
 }
 
