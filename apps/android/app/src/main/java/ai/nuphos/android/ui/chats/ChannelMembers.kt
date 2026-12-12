@@ -56,7 +56,13 @@ internal object Grouped {
     val margin = 16.dp
     /** A row's content from its card's edges. */
     val inset = 16.dp
-    val rowHeight = 55.dp
+    /**
+     * A row of one line, a row with a trailing pick mark or menu, and a row of a name over an email: iOS 27's
+     * 55.7, 58 and 65.7 pt from separator to separator, less the 0.5 dp [RowDivider].
+     */
+    val rowHeight = 55.2.dp
+    val controlRowHeight = 57.5.dp
+    val twoLineRowHeight = 65.2.dp
     /** A member's face, and the gap to its name (ChannelMembersSheet.swift:110-111, 122-123). */
     val avatar = 28.dp
     val gap = 10.dp
@@ -250,7 +256,7 @@ private fun addPeople(members: ChannelMembers, teamName: String?, search: String
                 // The invite list's separators run from the face, as iOS draws them there.
                 if (i > 0) RowDivider(0.dp)
                 val add = stringResource(R.string.chats_members_add, member.displayName)
-                Line(Modifier.testTag("add-person-row"), gap = Grouped.inviteGap, enabled = sharing.canInvite && pending == null && !members.busy,
+                Line(Modifier.testTag("add-person-row"), gap = Grouped.inviteGap, minHeight = Grouped.twoLineRowHeight, enabled = sharing.canInvite && pending == null && !members.busy,
                     onClick = { onAdd(member) }) {
                     NuphosAvatar(member.asUser(), Grouped.avatar)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
