@@ -21,7 +21,12 @@ export function verifyAdapterBundle(source, adapter, expected) {
 export function installSessionModules(target) {
   const dir = join(dirname(target), 'nuphos-session')
   mkdirSync(dir, { recursive: true })
-  for (const file of ['runtime-defaults.mjs', 'reply-images.mjs', 'reply-image-stream.mjs'])
+  for (const file of [
+    'runtime-defaults.mjs',
+    'session-home.mjs',
+    'reply-images.mjs',
+    'reply-image-stream.mjs',
+  ])
     copyFileSync(new URL(file, import.meta.url), join(dir, file))
   return './nuphos-session/runtime-defaults.mjs'
 }

@@ -1,4 +1,5 @@
 import { nuphosReplyImages } from './reply-images.mjs'
+import { nuphosSessionHomeEnv } from './session-home.mjs'
 
 // Pull the team's skill bundle into the workspace, and the owner's personal skills into
 // the conversation's own home.
@@ -91,12 +92,9 @@ export async function nuphosSyncRuntimeSkills(params, run) {
   // The owner's personal skills go to this conversation's own home and are offered to
   // Claude Code as an additional directory, so no other conversation on the runtime
   // loads them. The home is derived from the conversation id, never taken from the
-  // session. Only the Claude adapter carries `nuphosSessionHomeEnv` and the option.
+  // session. Only Claude supplies the options that enable personal skills.
   const options = params?._meta?.claudeCode?.options
-  const home = !options
-    ? undefined
-    : (run?.sessionHome ??
-      (typeof nuphosSessionHomeEnv === 'function' ? nuphosSessionHomeEnv(env).HOME : undefined))
+  const home = options ? (run?.sessionHome ?? nuphosSessionHomeEnv(env).HOME) : undefined
 
   // A live session reads skill files as they change on disk, so a prompt re-syncs the
   // team bundle too (#3365): one round trip, answered 304 when nothing changed.

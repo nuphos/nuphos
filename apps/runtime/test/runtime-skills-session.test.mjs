@@ -6,7 +6,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
-import { patchSkillsRefresh, patchRuntimeDefaults } from '../image/patch-session.mjs'
+import {
+  installSessionModules,
+  patchSkillsRefresh,
+  patchRuntimeDefaults,
+} from '../image/patch-session.mjs'
 import { nuphosSyncRuntimeSkills } from '../image/runtime-defaults.mjs'
 
 /** Waits for the fetch the session itself never waits for. */
@@ -567,6 +571,43 @@ test('a failed fetch nobody waits for is still logged', async (t) => {
       written.mock.restore()
     }
   })
+})
+
+test('the installed Claude skills module derives the personal home without an injected path', async () => {
+  await withFakeScript(
+    'echo "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR" >> "$RECORD"',
+    async ({ directory, script, record }) => {
+      const runtime = installSessionModules(join(directory, 'adapter.mjs'))
+      const child = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `
+      import { nuphosSyncRuntimeSkills } from '${runtime}'
+      const params = ${JSON.stringify(bundleSession)}
+      const options = params._meta.claudeCode.options
+      options.env.NUPHOS_SESSION_ID = 'conversation'
+      await nuphosSyncRuntimeSkills(params, {
+        script: ${JSON.stringify(script)},
+        env: { RECORD: ${JSON.stringify(record)}, NUPHOS_RUNTIME_WORKSPACE: process.env.HOME },
+      })
+      await globalThis.nuphosRefreshSkills()
+      console.log(JSON.stringify([options.additionalDirectories, options.plugins?.length]))
+    `,
+        ],
+        { cwd: directory, env: { HOME: directory, TMPDIR: directory }, encoding: 'utf8' },
+      )
+      assert.equal(child.status, 0, child.stderr)
+      const id = createHash('sha256').update('conversation').digest('hex')
+      const personal = join(directory, '.nuphos', 'session-homes', id, 'personal-skills')
+      assert.deepEqual(JSON.parse(child.stdout), [[personal], 1])
+      assert.deepEqual((await readFile(record, 'utf8')).split('\n').filter(Boolean), [
+        personal,
+        personal,
+      ])
+    },
+  )
 })
 
 test('session/new, session/load and session/resume all sync skills and new applies defaults', async () => {
