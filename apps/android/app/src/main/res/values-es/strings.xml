@@ -4,6 +4,7 @@
     <string name="signing_in">Iniciando sesión…</string>
     <string name="sign_out">Cerrar sesión</string>
     <string name="account">Cuenta</string>
+    <string name="profile_close_account">Cerrar la pantalla de cuenta</string>
     <string name="done">Listo</string>
     <string name="cancel">Cancelar</string>
     <string name="try_again">Volver a intentar</string>

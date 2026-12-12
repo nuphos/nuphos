@@ -4,6 +4,7 @@
     <string name="signing_in">กำลังลงชื่อเข้าใช้…</string>
     <string name="sign_out">ออกจากระบบ</string>
     <string name="account">บัญชี</string>
+    <string name="profile_close_account">ปิดหน้าบัญชี</string>
     <string name="done">เสร็จสิ้น</string>
     <string name="cancel">ยกเลิก</string>
     <string name="try_again">ลองอีกครั้ง</string>

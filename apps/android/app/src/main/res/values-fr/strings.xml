@@ -4,6 +4,7 @@
     <string name="signing_in">Connexion…</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="account">Compte</string>
+    <string name="profile_close_account">Fermer la page du compte</string>
     <string name="done">Terminé</string>
     <string name="cancel">Annuler</string>
     <string name="try_again">Réessayer</string>
