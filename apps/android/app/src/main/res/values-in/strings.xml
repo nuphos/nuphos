@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">Tidak dapat memuat tim</string>
     <string name="loading_chats">Memuat tugas…</string>
     <string name="page_agent">Tugas</string>
-    <string name="page_monitoring">Pemantauan</string>
     <string name="page_triggers">Pemicu</string>
     <string name="switch_page">Ganti halaman</string>
     <string name="approve">Setujui</string>
