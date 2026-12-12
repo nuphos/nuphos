@@ -12,6 +12,9 @@ import type { Page } from 'playwright-core'
 
 const COMPUTER = 'Studio Mac'
 const NARROW = { width: 820, height: 760, deviceScaleFactor: 0, mobile: false }
+// Wide enough to dock the panel beside the transcript even when a browser pane is open, so only
+// the narrow states float it.
+const WIDE = { width: 2000, height: 900, deviceScaleFactor: 0, mobile: false }
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
 const theme = (page: Page, name: 'light' | 'dark') =>
@@ -27,6 +30,31 @@ const panel = (page: Page) =>
     .filter({ has: page.getByRole('progressbar') })
     .last()
 
+/**
+ * Opens the panel unless it already is, and leaves the pointer in it. A pane too narrow for a
+ * docked panel floats it open or shut, and a floating panel closes once the pointer is left
+ * outside it and its toggle, as a resize can leave it. So the pointer goes to the toggle first,
+ * then into the panel once it has slid in, and the panel must still be open after the wait.
+ */
+async function showPanel(page: Page) {
+  const toggle = page.locator('[data-summary-toggle]:visible').first()
+
+  for (let attempt = 0; ; attempt++) {
+    await toggle.hover()
+    await page.waitForTimeout(500)
+    if (!(await panel(page).isVisible())) await toggle.click()
+    await panel(page).waitFor()
+    // Near its bottom edge: the toggle's tooltip covers its top.
+    const box = await panel(page).boundingBox()
+    const height = await page.evaluate(() => window.innerHeight)
+
+    if (box) await page.mouse.move(box.x + 8, Math.min(box.y + box.height, height) - 8)
+    await page.waitForTimeout(600)
+    if (await panel(page).isVisible()) return
+    if (attempt === 2) throw new Error('the details panel kept closing')
+  }
+}
+
 // Every state is shot and measured before the scenario fails, so one run shows all that is off.
 const problems: string[] = []
 
@@ -36,6 +64,7 @@ function check(name: string, ok: boolean, detail: unknown) {
 
 /** What the card shows at the current width and language. */
 async function checkCard(page: Page, state: string, unscoped: boolean) {
+  await showPanel(page)
   const details = panel(page)
   // The Runtime row is the card's first button, whether or not the gauges are inside it.
   const trigger = details
@@ -98,6 +127,9 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
   // the pointer rests on the Model row.
   const model = trigger.locator('xpath=following::button[1]')
 
+  // An earlier state's keyboard focus can outlive a resize, and a focused button is lit too.
+  await trigger.evaluate((b) => b.blur())
+
   for (const name of ['light', 'dark'] as const) {
     await theme(page, name)
     await model.hover()
@@ -117,22 +149,21 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
     check(`${state} ${name}: a gauge lights the whole button`, onGauge !== TRANSPARENT, onGauge)
     await details.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}-hover.png` })
   }
-  // A keyboard user tabs onto the button, and its focus ring covers both rows.
-  // The focus goes to the Model row and back, so it stays in the panel, which a floating panel
-  // closes once focus leaves it.
+  // A keyboard user's focus ring covers both rows. A key press puts the page in keyboard mode, where
+  // a focus shows its ring. The pointer leaves the gauge for the Model row first: a floating panel
+  // closes once the pointer rests on what the gauge opens, its tooltip, outside the panel.
+  await model.hover()
+  await page.keyboard.press('Shift')
   await trigger.focus()
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Shift+Tab')
   const focus = await trigger.evaluate((b) => ({
     focused: document.activeElement === b && b.matches(':focus-visible'),
     ring: getComputedStyle(b).boxShadow !== 'none' || getComputedStyle(b).outlineStyle !== 'none',
     description: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent,
   }))
 
-  check(`${state}: Tab reaches the button, with a ring`, focus.focused && focus.ring, focus)
+  check(`${state}: the focused button shows a ring`, focus.focused && focus.ring, focus)
   check(`${state}: the button is described by its usage`, Boolean(focus.description?.trim()), focus)
   await details.screenshot({ path: `${artifacts}/runtime-card-${state}-focus.png` })
-  await model.hover()
 }
 
 const scenario: Scenario = {
@@ -143,6 +174,7 @@ const scenario: Scenario = {
     const cdp = await page.context().newCDPSession(page)
 
     try {
+      await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
       await openBotChat(page)
       // Claude Code reports a 5h and a Week window; Antigravity names its windows by model, the
       // longest labels a card shows.
@@ -158,24 +190,21 @@ const scenario: Scenario = {
         await checkCard(page, `${tag}-wide-en`, unscoped)
 
         await cdp.send('Emulation.setDeviceMetricsOverride', NARROW)
-        await page.locator('[data-summary-toggle]:visible').first().click()
         await checkCard(page, `${tag}-narrow-en`, unscoped)
-        await cdp.send('Emulation.clearDeviceMetricsOverride')
+        await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
+        // The resize can close a floating panel, and the next runtime is picked inside it.
+        await showPanel(page)
       }
 
       await pickRuntime(page, COMPUTER, /^Claude Code/)
       for (const locale of ['zh-CN', 'zh-TW']) {
         await page.evaluate((next) => localStorage.setItem('nuphos.locale', next), locale)
         await page.reload()
-        await page.locator('[data-summary-toggle]:visible').first().waitFor()
-        if ((await page.locator('[data-summary-toggle][aria-expanded="true"]').count()) === 0)
-          await page.locator('[data-summary-toggle]:visible').first().click()
         await checkCard(page, `unscoped-wide-${locale}`, true)
 
         await cdp.send('Emulation.setDeviceMetricsOverride', NARROW)
-        await page.locator('[data-summary-toggle]:visible').first().click()
         await checkCard(page, `unscoped-narrow-${locale}`, true)
-        await cdp.send('Emulation.clearDeviceMetricsOverride')
+        await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
       }
     } finally {
       await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => {})
