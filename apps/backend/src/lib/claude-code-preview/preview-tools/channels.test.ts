@@ -904,7 +904,7 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
 
   // Slack shows no Nuphos objects, and takes no part but the words.
   await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
-  const slackPost = spyOn(externalChat, 'externalPost').mockResolvedValue('slack-ts')
+  const slackPost = spyOn(externalChat, 'externalPost').mockResolvedValue({ id: 'slack-ts' })
 
   try {
     await tools('agent-a').channel_post?.({
