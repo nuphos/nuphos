@@ -39,11 +39,11 @@ test('loads an idle runtime conversation that stays attached to its stream', () 
   assert.equal(shouldLoadTransferDownloads(tab({ streaming: true })), true)
 })
 
-test("never loads a teammate's conversation, whose downloads route is owner-only", () => {
-  assert.equal(shouldLoadTransferDownloads(tab({ foreign: true, readOnly: true })), false)
+test("loads a teammate's conversation: anyone who can read it sees its files", () => {
+  assert.equal(shouldLoadTransferDownloads(tab({ foreign: true, readOnly: true })), true)
 })
 
-test('an owner-side read-only view still loads', () => {
+test('a read-only view still loads', () => {
   assert.equal(shouldLoadTransferDownloads(tab({ readOnly: true })), true)
 })
 

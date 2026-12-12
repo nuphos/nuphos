@@ -4,7 +4,6 @@ import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.model.SessionResource
 import ai.nuphos.android.model.SessionResourcesEnvelope
-import ai.nuphos.android.model.openFirst
 import ai.nuphos.android.session.SessionResourcesStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -23,19 +22,6 @@ class SessionResourcesTest {
         assertEquals("#42", pr.chip)
         assertThrows(Exception::class.java) { Http.json.decodeFromString<SessionResourcesEnvelope>("{}") }
     }
-    @Test fun openLinksComeFirstAndFinishedOnesFoldAfterThem() {
-        fun pr(number: Int, state: String) = SessionResource("pr-$number", "github", "PR $number", "https://github.com/example/repo/pull/$number", state, number = number)
-        fun issue(id: String, stateType: String) = SessionResource(id, "linear", "$id An issue", "https://linear.app/example/issue/$id", "State", stateType)
-        val (open, finished) = listOf(pr(29, "merged"), pr(2172, "open"), pr(2173, "closed"), pr(2417, "open")).openFirst()
-        assertEquals(listOf("#2172", "#2417"), open.map { it.chip })
-        assertEquals(listOf("#29", "#2173"), finished.map { it.chip })
-        assertEquals("1 merged", SessionResource.finishedLabel(finished))
-        assertEquals("1 closed", SessionResource.finishedLabel(listOf(pr(1, "closed"))))
-        val (openIssues, doneIssues) = listOf(issue("NUPS-1", "started"), issue("NUPS-2", "canceled"), issue("NUPS-3", "completed")).openFirst()
-        assertEquals(listOf("NUPS-1"), openIssues.map { it.chip })
-        assertEquals(listOf("NUPS-2", "NUPS-3"), doneIssues.map { it.chip })
-        assertEquals("1 done", SessionResource.finishedLabel(doneIssues))
-    }
     @Test fun rejectsUnsafeUrlsWithoutDisablingResourceTitles() {
         for (url in listOf("javascript:alert(1)", "intent://github.com", "file:///etc/passwd", "http://github.com", "https://user:secret@github.com", "https:///missing", "https://github.com\n", "https://evil.example/pull/1", "https://github.com.evil.com/x", "https://github.com:8443/x", "https://github.com:443/x", "https://linear.app/x")) {
             assertNull(url, pr.copy(url = url).safeUrl)
@@ -46,20 +32,19 @@ class SessionResourcesTest {
         val linearUrl = "https://linear.app/example/issue/SYN-1"
         assertEquals(linearUrl, pr.copy(provider = "linear", url = linearUrl).safeUrl)
         assertEquals("https://GITHUB.com/example", pr.copy(url = "https://GITHUB.com/example").safeUrl)
-        assertEquals("GitHub", pr.providerLabel)
     }
     @Test fun emptyIsSuccessAndUnknownProvidersAreIgnored() = runTest {
         val state = SessionResourcesStore { listOf(pr, pr, pr.copy(id = "thread", provider = "slack")) }
         state.refresh(); assertTrue(state.hasLoaded); assertEquals(listOf(pr), state.resources)
         val empty = SessionResourcesStore { emptyList() }
-        empty.refresh(); assertFalse(empty.failed); assertFalse(empty.loading); assertTrue(empty.resources.isEmpty())
+        empty.refresh(); assertTrue(empty.hasLoaded); assertTrue(empty.resources.isEmpty())
     }
     @Test fun failureClearsStaleLinksAndCanRetry() = runTest {
         var denied = false
         val state = SessionResourcesStore { if (denied) throw NuphosApi.Failure.Http(403, "private error") else listOf(pr) }
         state.refresh(); denied = true; state.refresh()
-        assertTrue(state.failed); assertTrue(state.hasLoaded); assertFalse(state.loading); assertTrue(state.resources.isEmpty())
-        denied = false; state.refresh(); assertFalse(state.failed); assertEquals(listOf(pr), state.resources)
+        assertTrue(state.hasLoaded); assertTrue(state.resources.isEmpty())
+        denied = false; state.refresh(); assertEquals(listOf(pr), state.resources)
     }
     @Test fun olderResponseCannotReplaceNewRefreshOrRepublishAfterInvalidation() = runTest {
         val pending = CompletableDeferred<List<SessionResource>>()
@@ -79,13 +64,13 @@ class SessionResourcesTest {
         val state = SessionResourcesStore { late.await() }
         val job = async { state.refresh { allowed } }; yield(); allowed = false
         late.complete(listOf(pr)); job.await()
-        assertTrue(state.resources.isEmpty()); assertFalse(state.failed)
+        assertTrue(state.resources.isEmpty()); assertFalse(state.hasLoaded)
         var calls = 0
         val blocked = SessionResourcesStore { calls++; listOf(pr) }
         blocked.refresh { false }; assertEquals(0, calls)
         val never = CompletableDeferred<List<SessionResource>>()
         val cancelled = SessionResourcesStore { never.await() }
         val cancelledJob = async { cancelled.refresh() }; yield(); cancelledJob.cancel(); cancelledJob.join()
-        assertFalse(cancelled.hasLoaded); assertFalse(cancelled.failed); assertFalse(cancelled.loading); assertTrue(cancelled.resources.isEmpty())
+        assertFalse(cancelled.hasLoaded); assertTrue(cancelled.resources.isEmpty())
     }
 }

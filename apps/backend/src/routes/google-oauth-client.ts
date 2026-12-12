@@ -25,8 +25,13 @@ async function clearTeamGrants(teamId: string): Promise<void> {
   const revoked = new Set<string>()
 
   // One Google revoke ends the member's whole grant to the client, covering
-  // both providers, so each member is revoked once rather than twice.
+  // both providers, so each member is revoked once rather than twice. A Composio
+  // connection is one account per provider: each is deleted, pausing its Triggers.
   for (const doc of docs) {
+    if (doc.composioAccountId) {
+      await revokeQuietly(doc)
+      continue
+    }
     if (revoked.has(doc.userId)) continue
     revoked.add(doc.userId)
     await revokeQuietly(doc)

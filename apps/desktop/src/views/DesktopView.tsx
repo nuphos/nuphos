@@ -48,6 +48,7 @@ function BoxScreens({
       key={filter}
       teamId={teamId}
       runtimeId={list ? (device?.desktopRuntimeId ?? null) : undefined}
+      deviceId={deviceId}
       switcher={switcher}
     />
   )

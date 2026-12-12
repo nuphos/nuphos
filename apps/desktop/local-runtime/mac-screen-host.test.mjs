@@ -5,7 +5,7 @@
 // Encoder on this Mac and reads the SPS it writes for a keyframe.
 
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -143,9 +143,9 @@ test(
 
 /**
  * The host's display lookup, as it ships, run against a display that is asleep for `asleep` lookups,
- * each taking `lookupMs`.
+ * each taking `lookupMs`; lookup number `hangAt` never returns, not even when cancelled.
  */
-function findDisplay(asleep, lookupMs = 0) {
+function findDisplay(asleep, lookupMs = 0, hangAt = 0) {
   const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
   const program = path.join(dir, 'main.swift')
 
@@ -156,7 +156,7 @@ function findDisplay(asleep, lookupMs = 0) {
       source.slice(source.indexOf('// MARK: - Display'), source.indexOf('// MARK: - Main')),
       'nonisolated(unsafe) var lookups = 0',
       'nonisolated(unsafe) var wakes = 0',
-      `let found = try await awakeDisplay(wake: { wakes += 1 }, find: { lookups += 1; try await Task.sleep(nanoseconds: ${String(lookupMs)} * 1_000_000); return lookups > ${String(asleep)} ? "display" : nil })`,
+      `let found = try await awakeDisplay(wake: { wakes += 1 }, find: { lookups += 1; if lookups == ${String(hangAt)} { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }; try await Task.sleep(nanoseconds: ${String(lookupMs)} * 1_000_000); return lookups > ${String(asleep)} ? "display" : nil })`,
       'print("\\(found ?? "none") \\(wakes) \\(lookups)")',
     ].join('\n'),
   )
@@ -179,5 +179,56 @@ test(
 
     assert.deepEqual([found, wakes], ['none', '1'])
     assert.ok(Number(lookups) >= 5 && Number(lookups) <= 10, `${lookups} lookups`)
+  },
+)
+
+test(
+  'the screen host gives up on a display lookup that never returns (#4568)',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    for (const [hangAt, expected] of [
+      [1, 'none 0 1'],
+      [2, 'none 1 2'],
+    ]) {
+      assert.equal(findDisplay(1000, 0, hangAt), expected)
+    }
+  },
+)
+
+/** What the host's permission checks, as they ship, say on a Mac that has granted only `granted`. */
+function permissionFailure(granted) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+  const program = path.join(dir, 'main.swift')
+
+  writeFileSync(
+    program,
+    [
+      'import Foundation',
+      source.slice(source.indexOf('func fail('), source.indexOf('let arguments')),
+      'let ownPermissions = false',
+      `func CGPreflightScreenCaptureAccess() -> Bool { ${String(granted.includes('screen'))} }`,
+      '@discardableResult func CGRequestScreenCaptureAccess() -> Bool { false }',
+      'let kAXTrustedCheckOptionPrompt = Unmanaged.passUnretained("AXTrustedCheckOptionPrompt" as CFString)',
+      `func AXIsProcessTrustedWithOptions(_ options: CFDictionary?) -> Bool { ${String(granted.includes('input'))} }`,
+      source.slice(source.indexOf('let permissionHolder'), source.indexOf('// MARK: - Socket')),
+    ].join('\n'),
+  )
+  execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'check'), program], { stdio: 'inherit' })
+
+  return spawnSync(path.join(dir, 'check'), { encoding: 'utf8' }).stderr.trim()
+}
+
+test(
+  'the screen host says where on this Mac to allow each permission it lacks',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    assert.equal(
+      permissionFailure([]),
+      'mac-screen-host: Screen Recording is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.',
+    )
+    assert.equal(
+      permissionFailure(['screen']),
+      'mac-screen-host: Accessibility is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Accessibility.',
+    )
   },
 )

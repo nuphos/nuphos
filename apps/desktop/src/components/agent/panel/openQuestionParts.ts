@@ -32,7 +32,7 @@ export function questionPart(question: ReplyQuestion): ToolPart {
     type: 'tool',
     toolName: 'request_user_decision',
     toolCallId: question.id,
-    // What the record kept of the call: its question, body, choices, secret and providers.
+    // What the record kept of the call: its question, body, choices, files, secret and providers.
     input: {
       ...(question.secret ? { category: 'credential' } : {}),
       ...(question.providers ? { category: 'integration', providers: question.providers } : {}),
@@ -44,10 +44,15 @@ export function questionPart(question: ReplyQuestion): ToolPart {
       ...(question.options ? { options: question.options } : {}),
       ...(question.multiSelect ? { multiSelect: true } : {}),
       ...(question.questions ? { questions: question.questions } : {}),
+      ...(question.files ? { files: question.files } : {}),
       ...(question.secretName ? { secretName: question.secretName } : {}),
       ...(question.fields ? { fields: question.fields, site: question.site } : {}),
+      ...(question.desktop ? { category: 'computer' } : {}),
     },
-    state: 'input-available',
+    // A computer card's desktop is in its result, as the tool returned it.
+    ...(question.desktop
+      ? { state: 'output-available' as const, output: { desktop: question.desktop } }
+      : { state: 'input-available' as const }),
   }
 }
 

@@ -43,10 +43,13 @@ const identity = useIdentity({
 
 // The free Box a first team starts (#4186): every `createBox` call, and the events logged.
 const boxes: string[][] = []
+// Whether each of them was to get an OpenRouter key.
+const gifts: (boolean | undefined)[] = []
 const events: string[] = []
 const boxCreate = useBoxInstaboxCreate({
   createBox: (...args) => {
     boxes.push(args.slice(0, 3) as string[])
+    gifts.push(args[3]?.openRouterGift)
 
     return Promise.resolve({})
   },
@@ -66,6 +69,7 @@ const savedUrl = config.agent.publicBackendUrl
 
 beforeEach(() => {
   boxes.length = 0
+  gifts.length = 0
   events.length = 0
   config.box.instabox = { apiKey: 'ibk_test' }
   config.box.defaultVcpuLimit = 2
@@ -84,13 +88,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
 const { registerTeamsRootRoutes } = await import('@/routes/teams/root')
 
-function app() {
+function app(email = EMAIL) {
   const outer = new Hono<{ Variables: AuthVariables }>()
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
     c.set('userId', USER)
-    c.set('userEmail', EMAIL)
+    c.set('userEmail', email)
     await next()
   })
   registerTeamsRootRoutes(outer)
@@ -147,6 +151,13 @@ describe('POST /teams starts the free Box of a first team', () => {
     expect(events).toContain('agent.box.first_team_started')
   })
 
+  test('its OpenCode is to get an OpenRouter key', async () => {
+    expect((await createTeam()).status).toBe(201)
+    await settle()
+
+    expect(gifts).toEqual([true])
+  })
+
   test('a second team the user owns starts none', async () => {
     identity({ getMyTeams: () => Promise.resolve([CREATED, { ...CREATED, id: 'other' }]) })
     expect((await createTeam()).status).toBe(201)
@@ -193,5 +204,18 @@ describe('POST /teams starts the free Box of a first team', () => {
 
     expect((await createTeam()).status).toBe(201)
     expect(performance.now() - started).toBeLessThan(500)
+  })
+})
+
+describe('GET /teams', () => {
+  test('says whether the viewer’s email domain is a public provider', async () => {
+    for (const [email, isPublic] of [
+      ['bryan@gmail.com', true],
+      [EMAIL, false],
+    ] as const) {
+      const { teams } = (await (await app(email).request('/')).json()) as { teams: TeamBody[] }
+
+      expect(teams[0]!.viewerEmailDomainPublic).toBe(isPublic)
+    }
   })
 })

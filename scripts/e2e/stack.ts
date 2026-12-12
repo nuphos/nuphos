@@ -1,22 +1,26 @@
 // The stack under test: a real MongoDB, file store, backend and OpenAB, with a deterministic
 // ACP agent in place of a model and fakes for what it calls out to. Nothing reaches the internet.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { assertLoopbackOnly, backendEnv } from './backend-env.ts'
+import { startDiscordStub } from './discord-stub.ts'
 import { startInstaboxStub } from './instabox-stub.ts'
-import { artifacts, freePorts, frozen, logPath, spawn, stop, until } from './processes.ts'
+import { artifacts, freePorts, frozen, signInCode, spawn, stop, until } from './processes.ts'
 import { rollBackend, startRedis } from './replicas.ts'
+import {
+  agentOnline,
+  fixtureBundle,
+  signedInAgent,
+  startSecondComputer,
+} from './second-computer.ts'
 import { startSlackStub } from './slack-stub.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'
+import { startWhatsAppStub } from './whatsapp-stub.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
-const FIXTURE = join(import.meta.dirname, 'acp-fixture.mjs')
-const AUTH_KEY = 'local-e2e-openab-transport-key-123456789'
-const CONTROL_KEY = 'local-e2e-openab-control-key-123456789'
 const MONGO_IMAGE = 'mongo:8.0.32'
 
 export type Stack = {
@@ -29,10 +33,12 @@ export type Stack = {
   /** One JSON line per turn the fixture agent started or finished. */
   acpLog: string
   signInCode: typeof signInCode
+  /** The computers the fixture agents run on, to tell them from the app's own. */
+  agentDeviceIds: () => string[]
   /** Keeps the agent from opening new sessions, as a slow start does, until the returned function is called. */
   holdSessionOpening: () => () => void
-  /** The first agent offers Claude Code's "Default" stand-in until the returned function is called. */
-  offerDefaultStandIn: () => () => void
+  /** The first agent offers Claude Code's "Default" stand-in until the returned function is called; its computer reads its models when it starts, so each restarts it. */
+  offerDefaultStandIn: () => Promise<() => Promise<void>>
   /** Stops OpenAB and its agents, runs `whileDown`, then starts it again on the same address, as a runtime restart does, offering the runtime `jobs` given. */
   restartAgentHost: (whileDown?: () => Promise<void>, jobs?: string) => Promise<void>
   /** Freezes OpenAB and its agents, so its sockets stay open and nothing answers, runs `whileFrozen`, then lets them go on. */
@@ -43,29 +49,9 @@ export type Stack = {
   rollBackend: () => Promise<{ apiUrl: string; log: string; exited: Promise<void> }>
   /** Freezes the backend, so every request waits, runs `whileFrozen`, then lets it go on. */
   freezeBackend: (whileFrozen: () => Promise<void>) => Promise<void>
-  /** The `state` of the newest Cloudflare authorization the app started. */
-  cloudflareState: () => string
-}
-
-function findOpenab(): string {
-  const explicit = process.env.OPENAB ?? process.env.NUPHOS_OPENAB_BINARY
-
-  if (explicit) return explicit
-  const cache = join(homedir(), '.cache/nuphos')
-  const built = existsSync(cache)
-    ? readdirSync(cache, { recursive: true, encoding: 'utf8' }).find((path) =>
-        /^openab-[^/]+\/target\/[^/]+\/release\/openab$/.test(path),
-      )
-    : undefined
-
-  if (built) return join(cache, built)
-  throw new Error(
-    'No openab binary. Build one with `node apps/desktop/local-runtime/prepare.mjs`, or set OPENAB to an existing one.',
-  )
-}
-
-function onPath(command: string): boolean {
-  return spawnSync(command, ['--version'], { stdio: 'ignore' }).status === 0
+  backendEnv: Record<string, string> // The backend's environment, for a replica; needs `redis`.
+  cloudflareState: () => string // State of the newest Cloudflare authorization.
+  cloudflareShare: () => unknown
 }
 
 /** E2E_MONGODB_URI, else a mongod on this computer (MONGOD names it), else the compose stack's image. */
@@ -74,7 +60,7 @@ export function startMongo(freePort: number): string {
   const port = String(freePort)
   const mongod = process.env.MONGOD ?? 'mongod'
 
-  if (onPath(mongod)) {
+  if (spawnSync(mongod, ['--version'], { stdio: 'ignore' }).status === 0) {
     const dbpath = join(artifacts, 'mongo')
 
     mkdirSync(dbpath, { recursive: true })
@@ -114,39 +100,39 @@ export function initiateReplicaSet(uri: string): boolean {
   }
 }
 
-function cloudflareState(uri: string): string {
+function cloudflarePending(uri: string): { _id?: string; share?: unknown } {
   const script = `
     import { MongoClient } from 'mongodb'
     const client = await new MongoClient(process.argv[1]).connect()
     const [pending] = await client.db('nuphos_e2e').collection('cloudflare_oauth_pending')
       .find().sort({ expiresAt: -1 }).limit(1).toArray()
     await client.close()
-    console.log(pending?._id ?? '')`
+    console.log(JSON.stringify(pending ?? {}))`
 
-  return execFileSync('bun', ['-e', script, uri], { cwd: BACKEND_DIR, timeout: 10_000 })
-    .toString()
-    .trim()
-}
-
-/** The newest six-digit sign-in code the backend logged for this address. */
-function signInCode(address: string): string | undefined {
-  return readFileSync(logPath('backend'), 'utf8')
-    .split('\n')
-    .filter((line) => line.includes(address) && line.includes('auth.email_otp.dev_code'))
-    .map((line) => /"sign_in_code"\s*:\s*"(\d{6})"/.exec(line)?.[1])
-    .findLast(Boolean)
+  return JSON.parse(
+    execFileSync('bun', ['-e', script, uri], { cwd: BACKEND_DIR, timeout: 10_000 }).toString(),
+  ) as { _id?: string; share?: unknown }
 }
 
 export async function startStack(
-  options: { botOnboarding?: boolean; boxes?: boolean; redis?: boolean } = {},
+  options: {
+    botOnboarding?: boolean
+    boxes?: boolean
+    freeBox?: boolean
+    redis?: boolean
+    /** A module the backend loads first, with the environment it reads. */
+    backendStub?: { preload: string; env: Record<string, string> }
+  } = {},
 ): Promise<Stack> {
-  const [mongoPort, backendPort, runtimePort, secondPort, storagePort, codex] = await freePorts(6)
+  const [mongoPort, backendPort, storagePort] = await freePorts(3)
   const mongoUri = startMongo(mongoPort)
   const fakes = {
     ...(options.redis ? await startRedis() : {}),
     ...(await startStorage(storagePort)),
     ...(await startInstaboxStub()),
     ...(await startSlackStub()),
+    ...(await startDiscordStub()),
+    ...(await startWhatsAppStub()),
     ...(await startWebhookReceiver()),
   }
 
@@ -161,67 +147,21 @@ export async function startStack(
 
     return () => rmSync(path)
   }
-  const offerDefaultStandIn = flag(standIn)
-  const holdSessionOpening = flag(holdOpening)
 
   writeFileSync(acpLog, '')
-  // One OpenAB and isolated home per runtime; each fixture entry logs its agent.
-  const startAgentHost = (agent = 'first', port = runtimePort, jobs = '') => {
-    const config = join(artifacts, `openab-${agent}.toml`)
-    const home = join(artifacts, `home-${agent}`)
-
-    mkdirSync(home, { recursive: true })
-    writeFileSync(
-      config,
-      [
-        '[agent]',
-        `command = ${JSON.stringify(process.execPath)}`,
-        `args = [${JSON.stringify(FIXTURE)}]`,
-        `working_dir = ${JSON.stringify(artifacts)}`,
-        '[agent.env]',
-        ...(options.botOnboarding ? ['E2E_BOT_ONBOARDING = "true"'] : []),
-        `E2E_ACP_LOG = ${JSON.stringify(acpLog)}`,
-        `E2E_AGENT = ${JSON.stringify(agent)}`,
-        `E2E_HOLD_OPENING = ${JSON.stringify(holdOpening)}`,
-        `E2E_STAND_IN = ${JSON.stringify(standIn)}`,
-        '[pool]',
-        'max_sessions = 4',
-        'session_ttl_hours = 1',
-        '',
-      ].join('\n'),
-    )
-
-    return spawn(`openab-${agent}`, [findOpenab(), 'run', '-c', config], {
-      env: {
-        HOME: home,
-        GATEWAY_ALLOWED_USERS: 'acp_client',
-        OPENAB_ACP_ENABLED: 'true',
-        OPENAB_ACP_AUTH_KEY: AUTH_KEY,
-        OPENAB_ACP_CONTROL_KEY: CONTROL_KEY,
-        OPENAB_ACP_MCP_SERVERS: 'true',
-        GATEWAY_LISTEN: `127.0.0.1:${String(port)}`,
-        ...(jobs ? { OPENAB_RUNTIME_JOBS: jobs } : {}),
-      },
-    })
-  }
-  const agentHosts = [startAgentHost()]
-  const restartAgentHost = async (whileDown?: () => Promise<void>, jobs = '') => {
-    await stop(agentHosts.at(-1)!)
-    await whileDown?.()
-    agentHosts.push(startAgentHost('first', runtimePort, jobs))
-    await until('OpenAB to listen again', async () =>
-      fetch(`http://127.0.0.1:${String(runtimePort)}/`),
-    )
-  }
   // The newest CLI release is fixed: GitHub rate-limits its unauthenticated lookup.
   const stub = resolve(import.meta.dirname, 'cli-release-stub.ts')
   const startBackend = (name = 'backend', port = backendPort, url = apiUrl) =>
-    spawn(name, ['bun', 'run', '--preload', stub, 'src/index.ts'], {
+    spawn(name, ['bun', 'run', '--preload', options.backendStub?.preload ?? stub, 'src/index.ts'], {
       cwd: BACKEND_DIR,
       env: {
         ...backendEnv(port, url, mongoUri),
         ...(options.boxes ? { NUPHOS_PUBLIC_BACKEND_URL: apiUrl } : {}),
+        ...(options.freeBox
+          ? { BOX_DEFAULT_MONTHLY_HOURS: '50', BOX_DEFAULT_VCPU_LIMIT: '2' }
+          : {}),
         ...fakes,
+        ...options.backendStub?.env,
       },
     })
   const backendReady = () =>
@@ -255,25 +195,7 @@ export async function startStack(
   token = (await post('/auth/email/verify-code', { email, code: signInCode(email) })).token
   const teamId = (await post('/teams', { name: 'E2E' })).team.id
 
-  for (const [port, label, provider, agent] of [
-    [runtimePort, 'E2E fixture agent', 'claude-code', ''],
-    [secondPort, 'E2E second agent', 'claude-code', 'second'], // for work an agent delegates
-    [codex, 'E2E Codex agent', 'codex', 'codex'], // for a Task that moves across providers
-  ] as const) {
-    if (agent) startAgentHost(agent, port)
-    await until(`OpenAB on ${String(port)} to listen`, async () =>
-      fetch(`http://127.0.0.1:${String(port)}/`),
-    )
-    await post(`/teams/${teamId}/agent-runtimes/external`, {
-      url: `ws://127.0.0.1:${String(port)}/acp`,
-      authKey: AUTH_KEY,
-      controlKey: CONTROL_KEY,
-      provider,
-      label,
-    })
-  }
-
-  return {
+  const stack: Stack = {
     apiUrl,
     mongoUri,
     email,
@@ -281,10 +203,25 @@ export async function startStack(
     teamId,
     acpLog,
     signInCode,
-    holdSessionOpening,
-    offerDefaultStandIn,
-    restartAgentHost,
-    freezeAgentHost: (whileFrozen) => frozen(agentHosts.at(-1)!, whileFrozen),
+    agentDeviceIds: () => computers.map((computer) => computer.deviceId),
+    holdSessionOpening: flag(holdOpening),
+    offerDefaultStandIn: async () => {
+      const stop = flag(standIn)()
+
+      await stack.restartAgentHost()
+
+      return async () => {
+        stop()
+        await stack.restartAgentHost()
+      }
+    },
+    restartAgentHost: async (whileDown, jobs = '') => {
+      await computers[0].stop()
+      await whileDown?.()
+      await computers[0].start(jobs ? { OPENAB_RUNTIME_JOBS: jobs } : {})
+      await agentOnline(stack, token, computers[0].deviceId)
+    },
+    freezeAgentHost: (whileFrozen) => computers[0].freeze(whileFrozen),
     restartBackend: async () => {
       await stop(backends.at(-1)!)
       backends.push(startBackend())
@@ -292,6 +229,51 @@ export async function startStack(
     },
     rollBackend: async () => rollBackend(backends, startBackend),
     freezeBackend: (whileFrozen) => frozen(backends.at(-1)!, whileFrozen),
-    cloudflareState: () => cloudflareState(mongoUri),
+    backendEnv: { ...backendEnv(backendPort, apiUrl, mongoUri), ...fakes },
+    cloudflareState: () => cloudflarePending(mongoUri)._id ?? '',
+    cloudflareShare: () => cloudflarePending(mongoUri).share,
   }
+
+  // The computers the fixture agents run on, as `nuphos agent` runs one, each signed in as the
+  // owner: the first agent, the one a Task moves to or delegates to, and one that is Codex.
+  const me = (await (
+    await fetch(`${apiUrl}/auth/me`, { headers: { authorization: `Bearer ${token}` } })
+  ).json()) as { user?: { id: string }; id?: string }
+  const ownerId = me.user?.id ?? me.id ?? ''
+  const release = join(artifacts, 'release')
+  const computers: Awaited<ReturnType<typeof startSecondComputer>>[] = []
+
+  for (const [label, name, provider] of [
+    ['E2E fixture agent', 'first', 'claude-code'],
+    ['E2E second agent', 'second', 'claude-code'],
+    ['E2E Codex agent', 'codex', 'codex'],
+  ] as const) {
+    const computer = await startSecondComputer(stack, label, {
+      runtimeDir: fixtureBundle(stack, name, release, {
+        provider,
+        env: {
+          ...(options.botOnboarding ? { E2E_BOT_ONBOARDING: 'true' } : {}),
+          E2E_HOLD_OPENING: holdOpening,
+          E2E_STAND_IN: standIn,
+        },
+      }),
+      ...signedInAgent(ownerId, provider),
+    })
+
+    // Every teammate runs on it, as on a runtime the team shared.
+    const share = await fetch(
+      `${apiUrl}/agent/devices/${computer.deviceId}/share?teamId=${teamId}`,
+      {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ level: 'full', everyone: true, userIds: [] }),
+      },
+    )
+
+    if (!share.ok) throw new Error(`Sharing ${label} answered ${String(share.status)}`)
+    await agentOnline(stack, token, computer.deviceId)
+    computers.push(computer)
+  }
+
+  return stack
 }

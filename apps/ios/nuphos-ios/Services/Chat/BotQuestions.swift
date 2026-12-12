@@ -50,6 +50,11 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
         return refs.map(\.id)
     }
 
+    /// `personalCredentials` by the names the Connectors page shows ("Gmail and Google Drive"); an id it does not list stays as is.
+    var personalCredentialNames: String? {
+        personalCredentials.map { $0.map { OnboardingConnectors.tool($0)?.title ?? $0 }.joined(separator: " and ") }
+    }
+
     /// The one-tap answers, possibly none, beside Dismiss; nil for a form, a secret or a connection,
     /// each answered in its own way. Every other open question is answered here, never elsewhere.
     var options: [String]? {
@@ -78,16 +83,6 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
     /// draws them; nil for a secret, a connect question or a plan without options.
     var choices: [AgentConversation.DecisionQuestion]? {
         form ?? options.map { [.init(question: request.question, options: $0, multiSelect: false)] }
-    }
-
-    /// The desktop's `formAnswer`: one question's picks or typed text, or one entry per question.
-    static func formAnswer(_ questions: [AgentConversation.DecisionQuestion], picked: [[String]],
-                           typed: [String]) -> DecisionAnswer {
-        func one(_ index: Int) -> DecisionAnswer {
-            let words = typed[index].trimmingCharacters(in: .whitespacesAndNewlines)
-            return words.isEmpty ? DecisionAnswer(choices: picked[index]) : DecisionAnswer(text: words)
-        }
-        return questions.count == 1 ? one(0) : DecisionAnswer(questions: questions.indices.map(one))
     }
 
     /// The backend's `writtenQuestions`: the questions as markdown after a `---` separator, one line each.
@@ -153,7 +148,7 @@ enum BotQuestions {
 
     /// The Inbox's questions at `now`: those not snoozed past it; with `snoozed`, only those, soonest back first.
     static func inbox(_ list: [BotQuestion], now: Date, snoozed: Bool = false) -> [BotQuestion] {
-        let picked = list.filter { ($0.snoozedDate.map { $0 > now } ?? false) == snoozed }
+        let picked = list.filter { $0.request.isSnoozed(at: now) == snoozed }
         return snoozed ? picked.sorted { $0.snoozedDate! < $1.snoozedDate! } : picked
     }
 
@@ -181,9 +176,9 @@ extension BotQuestion {
     var askedDate: Date? { Self.date(request.askedAt) }
 
     /// When its owner snoozed it until, if they did.
-    var snoozedDate: Date? { Self.date(request.snoozedUntil) }
+    var snoozedDate: Date? { request.snoozedDate }
 
-    private static func date(_ raw: String?) -> Date? {
+    fileprivate static func date(_ raw: String?) -> Date? {
         guard let raw else { return nil }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -193,6 +188,68 @@ extension BotQuestion {
     /// The conversation that asked, opened in the app like any Nuphos link.
     func link(team: String) -> URL {
         URL(string: "https://nuphos.ai/teams/\(team)/agent/\(sessionId)")!
+    }
+}
+
+extension AgentConversation.InputRequest {
+    /// When its owner snoozed it until, if they did.
+    var snoozedDate: Date? { BotQuestion.date(snoozedUntil) }
+
+    /// Its owner set it aside until a time still to come: out of the Inbox, and waiting on nobody, till then.
+    func isSnoozed(at now: Date) -> Bool { snoozedDate.map { $0 > now } ?? false }
+}
+
+/// A card's answers so far, per question: its picked options, whether "Other" is picked, and its
+/// words. "Other" is one more option, never sent with the others; its words answer the question.
+struct QuestionForm: Equatable {
+    let questions: [AgentConversation.DecisionQuestion]
+    var picked: [[String]]
+    var other: [Bool]
+    var words: [String]
+
+    /// `typed`, a question with nothing to pick is answered in words from the start.
+    init(_ questions: [AgentConversation.DecisionQuestion], typed: Bool) {
+        self.questions = questions
+        picked = questions.map { _ in [] }
+        other = questions.map { typed && ($0.options ?? []).isEmpty }
+        words = questions.map { _ in "" }
+    }
+
+    /// One question with one answer: a tap answers it, and there is nothing to send.
+    var instant: Bool { Self.instant(questions) }
+
+    private static func instant(_ questions: [AgentConversation.DecisionQuestion]) -> Bool {
+        questions.count == 1 && questions[0].multiSelect != true
+    }
+
+    func answered(_ index: Int) -> Bool {
+        other[index] ? !words[index].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !picked[index].isEmpty
+    }
+
+    /// How many questions are still unanswered.
+    var left: Int { questions.indices.filter { !answered($0) }.count }
+
+    mutating func pick(_ option: String, at index: Int) {
+        other[index] = false
+        if picked[index].contains(option) {
+            picked[index].removeAll { $0 == option }
+        } else {
+            picked[index] = questions[index].multiSelect == true ? picked[index] + [option] : [option]
+        }
+    }
+
+    mutating func pickOther(at index: Int) {
+        other[index].toggle()
+        if other[index] { picked[index] = [] }
+    }
+
+    /// One question's picks or words, or one entry per question.
+    var answer: DecisionAnswer {
+        func one(_ index: Int) -> DecisionAnswer {
+            other[index] ? DecisionAnswer(text: words[index].trimmingCharacters(in: .whitespacesAndNewlines))
+                : DecisionAnswer(choices: picked[index])
+        }
+        return questions.count == 1 ? one(0) : DecisionAnswer(questions: questions.indices.map(one))
     }
 }
 

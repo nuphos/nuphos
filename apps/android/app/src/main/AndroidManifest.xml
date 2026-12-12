@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The phone's own runtime reconnects as soon as a network is back (#6328). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -31,6 +33,7 @@
         tools:targetApi="36">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
@@ -74,9 +77,20 @@
                 <data android:scheme="nuphos" android:host="jira-callback" />
                 <data android:scheme="nuphos" android:host="asana-callback" />
                 <data android:scheme="nuphos" android:host="trello-callback" />
+                <data android:scheme="nuphos" android:host="figma-callback" />
+                <data android:scheme="nuphos" android:host="supabase-callback" />
+                <data android:scheme="nuphos" android:host="vercel-callback" />
+                <data android:scheme="nuphos" android:host="canva-callback" />
                 <data android:scheme="nuphos" android:host="plaud-callback" />
                 <data android:scheme="nuphos" android:host="sentry-callback" />
                 <data android:scheme="nuphos" android:host="github-callback" />
+            </intent-filter>
+            <!-- The member's own account (Gmail, Google Drive, Google Calendar) returns here; see PersonalCredentialFlow.kt. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nuphos" android:host="personal-credential" />
             </intent-filter>
         </activity>
         <!-- The launcher entry, one per app icon (Account > App icon); exactly one is enabled. -->
@@ -91,6 +105,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconB1"
@@ -103,6 +119,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconB2"
@@ -115,6 +133,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconB3"
@@ -127,6 +147,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconC1"
@@ -139,6 +161,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconC2"
@@ -151,6 +175,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconC3"
@@ -163,6 +189,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconD1"
@@ -175,6 +203,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconD2"
@@ -187,6 +217,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconD3"
@@ -199,6 +231,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconE1"
@@ -211,6 +245,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconE2"
@@ -223,6 +259,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconE3"
@@ -235,6 +273,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconF1"
@@ -247,6 +287,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconF2"
@@ -259,6 +301,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".IconF3"
@@ -271,6 +315,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share targets are read only from launcher entries; each icon alias carries them (#5751). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <provider
             android:name=".ui.chat.ImageExportProvider"
@@ -281,6 +327,22 @@
         </provider>
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <receiver android:name=".notifications.NotificationReplyReceiver" android:exported="false" />
+        <!-- Bot widgets on the home screen (#5803); they read only the app's snapshot. -->
+        <receiver android:name=".widget.BotWidgetReceiver" android:exported="false" android:label="@string/widget_bot_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bot_info" />
+        </receiver>
+        <receiver android:name=".widget.BotsWidgetReceiver" android:exported="false" android:label="@string/widget_bots_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bots_info" />
+        </receiver>
+        <activity
+            android:name=".widget.BotWidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Nuphos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <service android:name=".notifications.NuphosMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>

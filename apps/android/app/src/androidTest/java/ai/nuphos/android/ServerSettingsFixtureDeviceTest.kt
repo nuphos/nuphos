@@ -7,6 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.BackendOrigin
+import ai.nuphos.android.data.NuphosWeb
 import ai.nuphos.android.data.TokenStore
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.ui.LocalAuthSession
@@ -39,10 +40,10 @@ class ServerSettingsFixtureDeviceTest {
         inst.runOnMainSync { auth = AuthSession(app, tokens); auth.signOut() }
         try {
             compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
-                LoginScreen(loadProviders = { emptyList() })
+                LoginScreen(loadProviders = { NuphosWeb.SocialOptions(emptyList()) })
             } } }
             compose.onNodeWithText("Email address").performTextInput("old@example.invalid")
-            compose.onNodeWithText("Server settings", substring = true).performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Server settings").performClick()
             compose.onNodeWithText("Server address").performTextReplacement("https://self.example:8443")
             compose.onNodeWithText("Save").performClick()
             compose.waitForIdle()
@@ -56,7 +57,7 @@ class ServerSettingsFixtureDeviceTest {
             assertNull(tokens.read())
             BackendOrigin.select(auth.serverOrigin)
             assertEquals("synthetic-server-settings", tokens.read())
-            compose.onNodeWithText("Server settings", substring = true).performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Server settings").performClick()
             compose.onNodeWithText("Server address").performTextReplacement("http://self.example")
             compose.onNodeWithText("Save").performClick()
             compose.onNodeWithText("Use an HTTPS address", substring = true).assertExists()

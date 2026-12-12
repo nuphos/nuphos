@@ -123,7 +123,7 @@ export const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentP
         <ComboboxPrimitive.Positioner
           align={align}
           sideOffset={sideOffset}
-          className={clsx('z-[1000]', positionerClassName)}
+          className={clsx('z-floating', positionerClassName)}
         >
           <ComboboxPrimitive.Popup
             ref={ref}

@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import { boxMetricsSchema } from '../metrics-schema'
 
+import { localUsageSchema } from './usage-schema'
+
 import type { TunnelPurpose } from './tunnel-purpose'
 
 export type { TunnelPurpose }
@@ -15,6 +17,10 @@ export const LOCAL_AGENT_PROVIDERS = [
   'dsh',
   'hermes',
   'pi',
+  'cursor',
+  'codebuddy',
+  'minimax',
+  'custom',
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
@@ -22,13 +28,16 @@ export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
 const controlChoicesSchema = z
   .array(
     z.object({
-      value: z.string().min(1).max(100),
+      value: z.string().max(100),
       name: z.string().max(200),
       // Claude names the level its "default" stands for here.
       description: z.string().max(200).optional(),
     }),
   )
   .max(100)
+  // DeepSeek Harness offers "Provider default" as an empty value, the same as setting none:
+  // nothing to pick, and one such choice must not cost the agent its whole model list.
+  .transform((choices) => choices.filter(({ value }) => value))
 
 /** Off and each speed the agent offers (Fast, Ultrafast). Older probes sent on/off as a boolean. */
 export const fastChoicesSchema = z.union([
@@ -50,17 +59,19 @@ const modelControlsSchema = z.object({
   defaultEffort: z.string().max(100).optional(),
 })
 
+export const runtimeModelsSchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(500),
+      name: z.string().min(1).max(200),
+      description: z.string().max(1000).optional(),
+    }),
+  )
+  .max(500)
+
 /** What the computer's agent advertises before any conversation. */
 export const localModelCatalogSchema = z.object({
-  models: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(500),
-        name: z.string().min(1).max(200),
-        description: z.string().max(1000).optional(),
-      }),
-    )
-    .max(200),
+  models: runtimeModelsSchema,
   // Empty on a controls-only report, which names no model to default to.
   defaultModel: z.string().max(500),
   controls: z.record(z.string().max(500), modelControlsSchema),
@@ -69,34 +80,6 @@ export const localModelCatalogSchema = z.object({
   /** The computer read this agent's models and the read failed, so this emptiness is
    *  not a list still on its way and nobody should be told to wait for one. */
   failed: z.literal(true).optional(),
-})
-
-/** One usage window as Anthropic or ChatGPT reports it. A window that does not
- *  fit becomes null rather than failing: the good windows beside it still count. */
-const usageWindowSchema = z
-  .object({
-    utilization: z.number().optional(),
-    resets_at: z.string().max(60).nullable().optional(),
-    used_percent: z.number().optional(),
-    limit_window_seconds: z.number().optional(),
-    reset_after_seconds: z.number().optional(),
-  })
-  .nullable()
-  .catch(null)
-
-const localUsageSchema = z.object({
-  five_hour: usageWindowSchema.optional(),
-  seven_day: usageWindowSchema.optional(),
-  seven_day_opus: usageWindowSchema.optional(),
-  seven_day_sonnet: usageWindowSchema.optional(),
-  plan_type: z.string().max(60).optional(),
-  rate_limit: z
-    .object({
-      primary_window: usageWindowSchema.optional(),
-      secondary_window: usageWindowSchema.optional(),
-    })
-    .nullable()
-    .optional(),
 })
 
 /** One agent the computer is running right now; absent from `agents` when it is not. */
@@ -137,6 +120,7 @@ export const agentInstanceSchema = z.object({
   label: z.string().trim().min(1).max(200),
   /** Pending until its first sign-in; only ready agents are listed. Absent from older hosts. */
   state: z.enum(['pending', 'ready']).optional(),
+  vault: z.literal(true).optional(),
 })
 export type AgentInstance = z.infer<typeof agentInstanceSchema>
 export const localAgentInstanceStatusSchema = localAgentStatusSchema.merge(agentInstanceSchema)
@@ -144,6 +128,10 @@ export type LocalAgentInstanceStatus = z.infer<typeof localAgentInstanceStatusSc
 
 export const localRuntimeStatusSchema = z.object({
   agentInstances: z.boolean().optional(),
+  /** The computer's own agents it lists, each removable for good, running or not; it reports
+   *  only these. Without it, every installed CLI's default agent (#6501). */
+  agentInventory: z.array(z.string()).optional(),
+  agentReset: z.boolean().optional(),
   instances: z
     .array(localAgentInstanceStatusSchema)
     .max(100)
@@ -155,6 +143,7 @@ export const localRuntimeStatusSchema = z.object({
     .optional(),
   localAttachments: z.boolean().optional(),
   fileImport: z.boolean().optional(),
+  secureFileRead: z.boolean().optional(),
   localExec: z.boolean().optional(),
   localUpload: z.boolean().optional(),
   localDownload: z.boolean().optional(),
@@ -165,8 +154,9 @@ export const localRuntimeStatusSchema = z.object({
   localBrowser: z.boolean().optional(),
   /** This computer's Desktop streams a dock browser tab to its owner's phone. */
   localBrowserView: z.boolean().optional(),
-  /** This computer opens a conversation's desktop on request (`method: 'desktop'`). */
+  /** This computer opens a conversation's desktop on request (`method: 'desktop'`), or its own screen (#5321). */
   desktopOpen: z.boolean().optional(),
+  ownScreen: z.boolean().optional(),
   /** The `nuphos` CLI running this host; a Box updates by installing a newer one. */
   cliVersion: z.string().max(50).optional(),
   /** The Nuphos Desktop running this host, and an update it found: downloading, or staged for
@@ -180,11 +170,16 @@ export const localRuntimeStatusSchema = z.object({
     .catch(undefined),
   /** Whether this computer installs updates by itself when idle; `method: 'autoInstall'` sets it. */
   autoInstall: z.boolean().optional().catch(undefined),
-  /** Desktops this computer runs for conversations (a Box: one X display per session; a Mac: its screen, :0). */
+  /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
+  memoryProtection: z
+    .object({ enabled: z.boolean(), stopDocker: z.boolean() })
+    .optional()
+    .catch(undefined),
+  /** Desktops this computer runs for conversations (a Box: its one X display; a Mac: its screen, :0), once per session using it. */
   desktops: z
     .array(
       z.object({
-        display: z.number().int().min(0).max(255),
+        display: z.number().int().min(0),
         sessionId: z.string().min(1).max(128),
       }),
     )
@@ -199,6 +194,10 @@ export const localRuntimeStatusSchema = z.object({
     dsh: localAgentStatusSchema.optional(),
     hermes: localAgentStatusSchema.optional(),
     pi: localAgentStatusSchema.optional(),
+    cursor: localAgentStatusSchema.optional(),
+    codebuddy: localAgentStatusSchema.optional(),
+    minimax: localAgentStatusSchema.optional(),
+    custom: localAgentStatusSchema.optional(),
   }),
   backendUrl: z.string().url().max(500).optional(),
 })
@@ -244,7 +243,8 @@ export type BackendFrame =
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
-  | { t: 'ping' }
+  /** `every`: the heartbeat in ms, from which the computer derives its own idle timeout. */
+  | { t: 'ping'; every: number }
   | { t: 'metrics'; leaseMs: number }
 
 /** Any replica → the replica holding the device's tunnel. */
@@ -265,8 +265,7 @@ export type HolderMessage =
   | { t: 'close'; s: string }
   | { t: 'supersede'; conn: string; previous?: string }
   | { t: 'revoke' }
-  /** Close what one person opened; the tunnel and everyone else's streams stay. */
-  /** Without a team, every team's streams of that person close; with one, only that team's. */
+  /** Close what one person opened, of every team or only `teamId`'s; the tunnel and everyone else's streams stay. */
   | { t: 'revoke-actor'; actorId: string; teamId?: string }
   /** The holder's own echo, proving its subscription still delivers. */
   | { t: 'ping'; conn: string }

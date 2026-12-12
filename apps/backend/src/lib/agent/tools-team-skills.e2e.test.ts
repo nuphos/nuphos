@@ -9,6 +9,7 @@ import { PreconditionFailedError } from '@/lib/agent/skill-store/write-condition
 import { byCodeUnit } from '@/lib/agent/sort-order'
 import { AppError } from '@/lib/errors'
 import * as identity from '@/lib/identity'
+import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useSkillStoreMetadata } from '@/lib/test/doubles/skill-store-metadata'
 import { useSkillStoreService } from '@/lib/test/doubles/skill-store-service'
@@ -158,6 +159,28 @@ useSkillStoreService({
   isSkillsStoreConfigured: () => true,
 })
 
+// The name claims GitHub installs take, by `_id`, with Mongo's duplicate-key refusal.
+const nameClaims = new Map<string, { mutationId: string; claimedAt: Date }>()
+
+useDb({
+  db: () => ({
+    collection: () => ({
+      insertOne: async (doc: { _id: string; mutationId: string; claimedAt: Date }) => {
+        if (nameClaims.has(doc._id)) throw Object.assign(new Error('duplicate'), { code: 11000 })
+        nameClaims.set(doc._id, doc)
+      },
+      findOneAndReplace: async (filter: { _id: string; $or: [{ mutationId: string }] }) =>
+        nameClaims.get(filter._id)?.mutationId === filter.$or[0].mutationId
+          ? nameClaims.get(filter._id)
+          : null,
+      deleteOne: async (filter: { _id: string; mutationId: string }) => {
+        if (nameClaims.get(filter._id)?.mutationId === filter.mutationId)
+          nameClaims.delete(filter._id)
+      },
+    }),
+  }),
+})
+
 // merge.test.ts stubs this same module with its own cache root.
 useSkillStoreSync({
   getSkillsCacheRoot: () => e2eCacheRoot,
@@ -165,8 +188,9 @@ useSkillStoreSync({
 })
 
 const { createTeamSkillTools } = await import('./tools-team-skills')
-const { deleteSkillByName, getSkillManifest, putSkillObject, putSkillObjects } =
+const { deleteSkillByName, getSkillManifest, promoteSkill, putSkillObject, putSkillObjects } =
   await import('./skill-store/service')
+const { claimSkillNames } = await import('./skill-store/github/claims')
 const { materializeMergedSkillsDir, resolveSkillsDirectory } = await import('./skill-store/merge')
 const { getScopeCacheDir } = await import('./skill-store/sync')
 
@@ -309,6 +333,68 @@ description: Updated on-call playbook
     )
 
     expect(skillMd).toContain('Acknowledge in Slack')
+  })
+
+  test('skill_upsert stores base64 files byte for byte and refuses what it cannot decode', async () => {
+    const { skill_create, skill_upsert } = requireTeamSkillTools(
+      createTeamSkillTools(EDITOR_USER, TEAM_ID),
+    )
+    // A PNG signature and bytes that are not UTF-8: text content cannot carry them.
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xfe, 0x00])
+
+    await execTool(skill_create, {
+      label: 'Seed sales page builder',
+      name: 'sales-page',
+      description: 'Builds image sales pages',
+      body: '# Sales page',
+      files: [{ path: 'assets/logo.png', content: png.toString('base64'), encoding: 'base64' }],
+    })
+    const upserted = await execTool(skill_upsert, {
+      label: 'Add a hero image',
+      files: [
+        {
+          key: 'skills/sales-page/assets/hero.png',
+          content: png.toString('base64'),
+          encoding: 'base64',
+        },
+      ],
+    })
+
+    expect(upserted.ok).toBe(true)
+    for (const name of ['logo.png', 'hero.png']) {
+      const stored = s3Store.get(`teams/${TEAM_ID}/skills/sales-page/assets/${name}`)
+
+      expect(stored?.body.equals(png)).toBe(true)
+      expect(stored?.contentType).toBe('application/octet-stream')
+    }
+
+    const invalid = await execTool(skill_upsert, {
+      label: 'Upload text as base64',
+      files: [
+        { key: 'skills/sales-page/assets/bad.png', content: 'not base64!', encoding: 'base64' },
+      ],
+    })
+
+    expect(invalid.ok).toBe(false)
+    expect(invalid.error).toContain('invalid_input')
+    expect(s3Store.has(`teams/${TEAM_ID}/skills/sales-page/assets/bad.png`)).toBe(false)
+  })
+
+  test('base64 does not let a secret past the scan', async () => {
+    const { skill_upsert } = requireTeamSkillTools(createTeamSkillTools(EDITOR_USER, TEAM_ID))
+    const leaked = await execTool(skill_upsert, {
+      label: 'Hide a token in base64',
+      files: [
+        {
+          key: 'skills/encoded/notes.txt',
+          content: Buffer.from('token sk-abcdefghijklmnopqrstuvwxyz123456').toString('base64'),
+          encoding: 'base64',
+        },
+      ],
+    })
+
+    expect(leaked.ok).toBe(false)
+    expect(leaked.error).toContain('unsafe_content')
   })
 
   test('a VIEWER is offered the tools and told why a write is refused', async () => {
@@ -725,6 +811,36 @@ describe('putSkillObjects with expected ETags', () => {
       },
     )
     expect(read('SKILL.md')).toBe('v2')
+  })
+})
+
+describe('promoteSkill', () => {
+  const team = `teams/${TEAM_ID}`
+  const ctx = (mutationId: string) => ({
+    mutationId,
+    actor: { userId: OWNER_USER, source: 'import' as const },
+  })
+  const teamKeys = () => [...s3Store.keys()].filter((key) => key.startsWith(`${team}/skills/`))
+
+  test('is refused while a GitHub install holds the name, instead of writing beside it', async () => {
+    await putSkillObject(
+      PERSONAL_SCOPE,
+      'skills/racy/SKILL.md',
+      Buffer.from('mine'),
+      null,
+      ctx('p'),
+    )
+    // An install has claimed `racy` in the team and checked that it is free; its files follow.
+    const release = await claimSkillNames(team, ['racy'], () => 'install-1')
+    const attempt = promoteSkill(PERSONAL_SCOPE, team, 'racy', ctx('promote-1'))
+
+    await expect(attempt).rejects.toMatchObject({ status: 409, code: 'skill_exists' })
+    expect(teamKeys()).toEqual([])
+    expect(s3Store.has(`${PERSONAL_SCOPE}/skills/racy/SKILL.md`)).toBe(true)
+    await release()
+    await promoteSkill(PERSONAL_SCOPE, team, 'racy', ctx('promote-2'))
+    expect(teamKeys()).toEqual([`${team}/skills/racy/SKILL.md`])
+    expect(nameClaims.size).toBe(0)
   })
 })
 

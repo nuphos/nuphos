@@ -1,5 +1,5 @@
 import { AppError } from '@/lib/errors'
-import { RUNTIME_FILE_LIMIT } from './runtime-file-program'
+import { RUNTIME_FILE_LIMIT, RUNTIME_FILE_OUTPUT_MAX } from './runtime-file-program'
 
 const unavailable = () =>
   new AppError(
@@ -9,7 +9,7 @@ const unavailable = () =>
   )
 
 export function parseRuntimeFile(output: string) {
-  if (output.length > 750_000) throw unavailable()
+  if (output.length > RUNTIME_FILE_OUTPUT_MAX) throw unavailable()
   let result: { name?: unknown; data?: unknown; size?: unknown; error?: unknown }
 
   try {
@@ -26,7 +26,7 @@ export function parseRuntimeFile(output: string) {
     ],
     invalid_path: [400, 'Invalid file path.'],
     not_a_file: [400, 'This path is not a regular file.'],
-    file_too_large: [413, 'File preview is limited to 512 KiB.'],
+    file_too_large: [413, 'File preview is limited to 750 KiB.'],
   }
 
   if (typeof result.error === 'string') {
@@ -56,7 +56,7 @@ export type RuntimeDirectory = {
 }
 
 export function parseRuntimeDirectory(output: string): RuntimeDirectory {
-  if (output.length > 750_000) throw unavailable()
+  if (output.length > RUNTIME_FILE_OUTPUT_MAX) throw unavailable()
   let result: RuntimeDirectory & { error?: string }
 
   try {

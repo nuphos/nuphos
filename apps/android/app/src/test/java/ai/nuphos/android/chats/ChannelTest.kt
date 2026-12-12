@@ -1,11 +1,13 @@
 package ai.nuphos.android.chats
 
+import ai.nuphos.android.data.AttachmentTransfers
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.BotFaces
+import ai.nuphos.android.model.BotPresence
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
 import ai.nuphos.android.model.ChannelPost
@@ -30,16 +32,6 @@ class ChannelTest {
     private val agent = """{"id":"m2","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"agent-ops","displayName":"Release ops"},"sentAt":"2026-11-03T09:23:00.000Z","sourceSessionId":"agent-ops"},"parts":[{"type":"text","text":"Screenshots:"},{"type":"transfer-download","groupId":"g1"},{"type":"transfer-download","groupId":"g2"}]}"""
     private val upload = """{"id":"m3","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"2026-11-03T09:40:00.000Z"},"parts":[{"type":"text","text":"Crash"},{"type":"transfer-upload","groupId":"64b5f1c2e4b0a1d2c3e4f5a7","status":"ready","files":[{"fileName":"crash.png","status":"ready"}]}]}"""
 
-    /** #3967: the portal Anthropic named for a held account, for Verify with Anthropic. */
-    @Test fun readsWhereAHeldAccountIsVerified() {
-        val held = Http.json.decodeFromString<AgentConversationDetail.TimelineEvent>(
-            """{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed","agentId":"bot-1","cause":"usage_limit","verifyUrl":"https://portal.anthropic.com/verify"}""")
-        assertEquals("https://portal.anthropic.com/verify", held.verifyUrl)
-        val other = Http.json.decodeFromString<AgentConversationDetail.TimelineEvent>(
-            """{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed"}""")
-        assertNull(other.verifyUrl)
-    }
-
     @Test fun typingAndPostAvatarsKeepKnownProvidersWithoutInventingMissingOnes() {
         for (provider in listOf("codex", "grok", null)) {
             val field = provider?.let { ",\"provider\":\"$it\"" } ?: ""
@@ -60,6 +52,11 @@ class ChannelTest {
         val c = ChannelPost.from(message(upload))!!
         assertEquals(listOf("64b5f1c2e4b0a1d2c3e4f5a7"), c.uploads.map { it.groupId }); assertEquals("Crash", c.text)
         assertEquals(listOf("64b5f1c2e4b0a1d2c3e4f5a7"), c.groups)
+    }
+
+    @Test fun aPostATaskWroteInItsBotsNameIsTheBots() {
+        val post = ChannelPost.from(message(agent.replace(""""sourceSessionId":"agent-ops"""", """"sourceSessionId":"task-under-ops"""")))!!
+        assertEquals("agent-ops", post.senderId)
     }
 
     @Test fun aReplyReadsTheQuoteTheServerStored() {
@@ -87,25 +84,46 @@ class ChannelTest {
         assertEquals("Ann left. Bruce now owns this chat.", (items[1] as ChannelItem.Record).text)
     }
 
+    private fun answer(id: String, request: String?, answeredIn: String? = "inbox", at: String = "2026-11-03T09:30:00Z") = message(
+        """{"id":"$id","role":"user","metadata":{"version":1,"source":"nuphos","sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"$at"""" +
+            (request?.let { ""","requestId":"$it"""" } ?: "") + (answeredIn?.let { ""","answeredIn":"$it"""" } ?: "") +
+            """},"parts":[{"type":"text","text":"Ship it"}]}""")
+
+    /** An answer given in the Inbox names its question card; one answered on the card, or without a card, does not. */
+    @Test fun anInboxAnswerReadsItsQuestionCard() {
+        assertEquals("q1", ChannelPost.from(answer("a1", "q1"))!!.inboxRequest)
+        assertNull("Answered on the card", ChannelPost.from(answer("a1", "q1", answeredIn = null))!!.inboxRequest)
+        assertNull("Answered somewhere else", ChannelPost.from(answer("a1", "q1", answeredIn = "slack"))!!.inboxRequest)
+        assertNull("No card to name", ChannelPost.from(answer("a1", null))!!.inboxRequest)
+        assertNull("An empty card id", ChannelPost.from(answer("a1", ""))!!.inboxRequest)
+        assertNull(ChannelPost.from(message(person))!!.inboxRequest)
+    }
+
+    /** "Answered in Inbox" goes under the last post of each card's answers only, as on Desktop and iOS. */
+    @Test fun answeredInInboxFollowsTheLastAnswerOfEachCard() {
+        val posts = listOf(answer("a1", "q1"), answer("a2", "q1"), answer("b1", "q2"), answer("c1", "q3", answeredIn = null)).map { ChannelPost.from(it)!! } +
+            ChannelPost.from(message(person))!!.copy(sentAt = Instant.parse("2026-11-03T09:31:00Z"))
+        val items = ChannelPost.items(posts, emptyList(), emptyList())
+        assertEquals(listOf("time.a1", "post.a1", "post.a2", "answered.a2", "post.b1", "answered.b1", "post.c1", "post.m1"), items.map { it.key })
+        assertEquals("a2", (items[3] as ChannelItem.AnsweredInInbox).post.id)
+    }
+
     @Test fun runsPausedLineAndTypingAreOrdered() {
         val a = ChannelPost.from(message(person))!!
         val b = ChannelPost.from(message(agent))!!
         val c = ChannelPost.from(message(upload))!!
         val paused = AgentConversationDetail.TimelineEvent(Instant.parse("2026-11-03T09:25:00Z"), "Agents paused", "agents_paused")
         val other = AgentConversationDetail.TimelineEvent(Instant.parse("2026-11-03T09:26:00Z"), "Ignored", "other")
+        // An older backend's couldn't-reply line is no longer shown.
         val failed = AgentConversationDetail.TimelineEvent(Instant.parse("2026-11-03T09:25:30Z"), "Ops couldn’t reply.", "agent_reply_failed")
         val sending = c.copy(id = "local", sentAt = Instant.EPOCH, sending = true)
         val items = ChannelPost.items(listOf(a, b, c, sending), listOf(paused, other, failed), listOf(ChannelAgent("agent-ops", "Release ops")))
-        assertEquals(listOf("time.m1", "post.m1", "post.m2", items[3].key, items[4].key, "time.m3", "post.m3", "post.local", "typing"), items.map { it.key })
+        assertEquals(listOf("time.m1", "post.m1", "post.m2", items[3].key, "time.m3", "post.m3", "post.local", "typing"), items.map { it.key })
         assertTrue(items[3] is ChannelItem.Paused)
-        // A post came after it, so the line no longer offers the fix.
-        assertEquals(ChannelItem.ReplyFailed(items[4].key, failed, actionable = false), items[4])
-        val newest = ChannelPost.items(listOf(a), listOf(failed), emptyList()).last() as ChannelItem.ReplyFailed
-        assertTrue("The newest line, after the last post, offers it", newest.actionable)
         assertEquals("The first post is timed", a.sentAt, (items[0] as ChannelItem.Time).at)
         assertTrue((items[1] as ChannelItem.Post).first); assertTrue((items[2] as ChannelItem.Post).first)
-        assertTrue("A post after a pause starts a run", (items[6] as ChannelItem.Post).first)
-        assertFalse("Same sender continues the run", (items[7] as ChannelItem.Post).first)
+        assertTrue("A post after a pause starts a run", (items[5] as ChannelItem.Post).first)
+        assertFalse("Same sender continues the run", (items[6] as ChannelItem.Post).first)
         assertEquals(listOf("m1"), ChannelPost.stillSending(listOf(b), listOf(a, b)).map { it.id })
     }
 
@@ -118,7 +136,8 @@ class ChannelTest {
         assertEquals(listOf("time.m1", "post.m1", "post.m2", "time.m3", "post.m3", "time.m4", "post.m4", "post.m5", "time.local", "post.local"),
             items.map { it.key })
         val runs = items.filterIsInstance<ChannelItem.Post>().associate { it.post.id to it.first }
-        assertEquals(mapOf("m1" to true, "m2" to false, "m3" to true, "m4" to true, "m5" to false, "local" to true), runs)
+        // m2 comes 15 minutes on: too soon for a time, but past the 5 minutes that keep a run together.
+        assertEquals(mapOf("m1" to true, "m2" to true, "m3" to true, "m4" to true, "m5" to false, "local" to true), runs)
         assertTrue("Exactly 15 minutes is no pause", items.none { it.key == "time.m2" })
         assertEquals("A post on its way shows its time at once", Instant.parse("2026-11-03T20:00:00Z"),
             (items.first { it.key == "time.local" } as ChannelItem.Time).at)
@@ -133,6 +152,46 @@ class ChannelTest {
         val items = ChannelPost.items(listOf(at("m1", "2026-11-03T09:00:00Z"), at("m2", "2026-11-03T09:10:00Z")), emptyList(), emptyList(),
             listOf(ask("q2", "2026-11-03T09:05:00.000Z"), ask("q3", "2026-11-03T09:20:00Z")))
         assertEquals(listOf("time.m1", "post.m1", "question.bot:q2", "post.m2", "question.bot:q3"), items.map { it.key })
+    }
+
+    /** #5221 step 3: a chat read in an earlier launch opens on that read, posts and members, then reads again. */
+    @Test fun aChatOpensOnItsLastReadThenReadsItAgain() = runTest {
+        val dir = java.nio.file.Files.createTempDirectory("launch-chats").toFile()
+        try {
+            val chats = ai.nuphos.android.session.LaunchChats(dir)
+            val kept = Http.json.decodeFromString<AgentConversationDetail>(
+                "{\"kind\":\"channel\",\"title\":\"kept-title\",\"transcriptUpdatedAt\":\"t1\",\"messageCount\":1,\"messages\":[" + FakeTransport.POST + "]}")
+            chats.keep("token-a", "chat-release", kept)
+            chats.keep("token-a", "chat-release", listOf(ChannelAgent("agent-kept", "Kept ops")))
+            val transport = FakeTransport().apply { stamp = "t1"; count = 1 }
+            val session = ChannelSession("team", "chat-release", "Chat", transport, chats.Login("token-a"))
+
+            assertTrue("a chat read before waited on its read", session.loaded && session.loadError == null)
+            assertEquals(listOf("m1"), session.stored.map { it.id })
+            assertEquals(listOf("agent-kept"), session.agents.map { it.sessionId })
+            assertEquals("kept-title", session.title)
+            assertNull("only a read in this launch marks the chat read", session.activitySeq)
+            assertTrue(session.needsLoad)
+
+            // Even a chat whose changes are pushed, which reads only on a change, reads a kept one in full.
+            assertTrue(session.refresh(force = false, probe = false))
+            assertEquals(listOf(ChannelSession.TAIL), transport.details)
+            assertEquals("release-planning", session.title)
+            assertEquals(listOf("agent-ops"), session.agents.map { it.sessionId })
+            assertFalse(session.needsLoad)
+            assertEquals("release-planning", chats.detail("token-a", "chat-release")?.title)
+            assertEquals(listOf("agent-ops"), chats.agents("token-a", "chat-release")?.map { it.sessionId })
+            assertNull("another account must not open on this read", chats.detail("token-b", "chat-release"))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun aChatNeverReadOpensAsBefore() {
+        val dir = java.nio.file.Files.createTempDirectory("launch-chats").toFile()
+        try {
+            val session = ChannelSession("team", "chat-release", "Chat", FakeTransport(), ai.nuphos.android.session.LaunchChats(dir).Login("token-a"))
+            assertFalse(session.loaded)
+            assertTrue(session.needsLoad)
+        } finally { dir.deleteRecursively() }
     }
 
     private class FakeTransport : ChannelSession.Transport {
@@ -172,8 +231,15 @@ class ChannelTest {
         override suspend fun upload(attachments: List<ComposerAttachment>): String {
             uploads += attachments.map { it.name }; heldUpload?.await(); return "64b5f1c2e4b0a1d2c3e4f5a9"
         }
+        /** What the transfer store reports before the files are up. */
+        var progress = emptyList<AttachmentTransfers.Progress>()
+        override suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String {
+            progress.forEach(onProgress); return upload(attachments)
+        }
         val replies = mutableListOf<String?>()
+        var heldPost: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+            heldPost?.await()
             posts += Triple(text, id, upload)
             replies += replyTo
             if (failPost) throw NuphosApi.Failure.Http(500, "Synthetic post failure")
@@ -182,6 +248,160 @@ class ChannelTest {
         /** The team's change stream; none, as on a backend without it, unless a test sets one. */
         var pushes: (suspend (opened: () -> Unit, changed: (String) -> Unit) -> Boolean)? = null
         override suspend fun changes(opened: () -> Unit, changed: (String) -> Unit) = pushes?.invoke(opened, changed) ?: false
+        /** Each status check: which runtime, and whether it asked to wake it. */
+        val statusChecks = mutableListOf<Pair<String, Boolean>>()
+        /** The computer is up from the check after this many. */
+        var onlineAfter = Int.MAX_VALUE
+        var wakeConflict: Exception? = null
+        override suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean {
+            statusChecks += runtimeId to wake
+            if (wake) wakeConflict?.let { throw it }
+            return statusChecks.size > onlineAfter
+        }
+    }
+
+    @Test fun aPostToAPausedComputerWaitsUntilItIsUpThenGoesOut() = runTest {
+        val transport = FakeTransport().apply { onlineAfter = 2 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        assertTrue(session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" })
+        // Shown at once, under "Starting computer…", and not posted while the computer is down.
+        assertEquals(listOf("client-1"), session.sending.map { it.id })
+        assertEquals("client-1", session.wakingPostId); assertEquals("client-1", session.waitingPostId)
+        testScheduler.runCurrent()
+        assertTrue(transport.posts.isEmpty())
+        assertFalse("One post waits at a time", session.send(ComposerSubmission("Another"), "me", "Me", null, this))
+        testScheduler.advanceUntilIdle()
+        // The first check wakes it; the rest only ask, every 2 s.
+        assertEquals(listOf("local_rt" to true, "local_rt" to false, "local_rt" to false), transport.statusChecks)
+        assertEquals("Ship it", transport.posts.single().first)
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId); assertFalse(session.wakeFailed)
+        assertTrue(session.sending.isEmpty())
+    }
+
+    @Test fun aComputerThatStaysDownFailsAfterAbout90sAndRetryWakesItAgain() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val start = testScheduler.currentTime
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1 + 45, transport.statusChecks.size)
+        assertEquals(90_000L, testScheduler.currentTime - start)
+        assertTrue(session.wakeFailed); assertNull(session.wakingPostId)
+        // The post stays, held, with Retry over it; nothing was posted.
+        assertEquals("client-1", session.waitingPostId); assertEquals(listOf("client-1"), session.sending.map { it.id })
+        assertTrue(transport.posts.isEmpty())
+        transport.onlineAfter = transport.statusChecks.size
+        session.retryBoxWake(this)
+        assertFalse(session.wakeFailed); assertEquals("client-1", session.wakingPostId)
+        testScheduler.advanceUntilIdle()
+        assertEquals("local_rt" to true, transport.statusChecks[46])
+        assertEquals("client-1", transport.posts.single().second)
+        assertFalse(session.wakeFailed); assertNull(session.waitingPostId)
+    }
+
+    @Test fun aWakingComputerStillReportingOfflineIsAskedAgain() = runTest {
+        val transport = FakeTransport().apply { onlineAfter = 1; wakeConflict = ai.nuphos.android.data.AgentChatApi.Conflict.RuntimeBlocked("runtime_offline") }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, transport.statusChecks.size)
+        assertEquals("Ship it", transport.posts.single().first)
+        assertFalse(session.wakeFailed)
+    }
+
+    @Test fun anyOtherWakeErrorFailsAtOnce() = runTest {
+        val transport = FakeTransport().apply { wakeConflict = NuphosApi.Failure.Http(403, "Forbidden") }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, transport.statusChecks.size)
+        assertTrue(session.wakeFailed); assertTrue(transport.posts.isEmpty())
+    }
+
+    @Test fun aFailedWakeLeftAndOpenedAgainRetriesInTheNewScreen() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val composer = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, composer, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.wakeFailed)
+        // Left: the composer's scope ends while the post is held with Retry over it.
+        composer.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        // A Retry from the gone screen starts nothing and leaves Retry as it was, never "Starting computer…" for good.
+        session.retryBoxWake(composer)
+        assertTrue(session.wakeFailed); assertNull(session.wakingPostId)
+        // Opened again: Retry runs in the new screen's scope, and the post goes out once the computer is up.
+        val screen = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        transport.onlineAfter = transport.statusChecks.size
+        session.retryBoxWake(screen)
+        assertEquals("client-1", session.wakingPostId)
+        testScheduler.advanceUntilIdle()
+        assertEquals("client-1", transport.posts.single().second)
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId); assertFalse(session.wakeFailed)
+        assertTrue(session.sending.isEmpty())
+        // The chat is usable again.
+        assertTrue(session.send(ComposerSubmission("Next"), "me", "Me", null, screen) { "client-2" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("client-1", "client-2"), transport.posts.map { it.second })
+        screen.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+    }
+
+    @Test fun aRetriedWakeStillPostsWhenTheScreenLeavesMidPost() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val screen = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, screen, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.wakeFailed)
+        // Retry in the transcript's scope; this time the computer comes up, and the post is slow to land.
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transport.heldPost = held
+        transport.onlineAfter = transport.statusChecks.size
+        session.retryBoxWake(screen)
+        testScheduler.advanceUntilIdle()
+        // The wake succeeded and the post is on its way: the wake row is gone.
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId)
+        assertTrue(transport.posts.isEmpty())
+        // The screen's scope ends while the post is in flight.
+        screen.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        testScheduler.advanceUntilIdle()
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        // The post still went out, once, and nothing is left reading as sending.
+        assertEquals("client-1", transport.posts.single().second)
+        assertTrue(session.sending.isEmpty())
+        assertNull(session.sendError)
+    }
+
+    @Test fun leavingWhileTheComputerWakesNeverPostsLater() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val composer = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, composer, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceTimeBy(5_000)
+        composer.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        transport.onlineAfter = 0
+        testScheduler.advanceUntilIdle()
+        assertTrue(transport.posts.isEmpty()); assertTrue(session.sending.isEmpty())
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId); assertFalse(session.wakeFailed)
+        // The chat takes a new post again.
+        assertTrue(session.send(ComposerSubmission("Again"), "me", "Me", null, this) { "client-2" })
+    }
+
+    @Test fun aPostWithoutAPausedComputerNeverAsksForIt() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertTrue(transport.statusChecks.isEmpty()); assertEquals(1, transport.posts.size)
     }
 
     /**
@@ -263,11 +483,26 @@ class ChannelTest {
         assertEquals("release-planning", session.title); assertEquals(1, session.posts.size); assertEquals(1L, session.activitySeq)
         session.refresh()
         assertEquals("An unchanged probe does not read again", listOf(ChannelSession.TAIL, 1), transport.details)
-        assertEquals(1, transport.agentsCalls)
+        assertEquals(2, transport.agentsCalls)
         transport.stamp = "t2"; transport.count = 2
         session.refresh()
         assertEquals(listOf(ChannelSession.TAIL, 1, 1, ChannelSession.TAIL), transport.details)
-        assertEquals(2, transport.agentsCalls); assertEquals(2L, session.activitySeq)
+        assertEquals(3, transport.agentsCalls); assertEquals(2L, session.activitySeq)
+    }
+
+    /** A computer coming back changes only who is here, not the posts: the chat shows it without a post. */
+    @Test fun presenceIsReadEvenWhenThePostsAreUnchanged() = runTest {
+        val transport = FakeTransport()
+        val offline = ChannelAgent("bot-1", "Release Lead", presence = BotPresence("offline", "computer_offline"))
+        transport.listed = listOf(offline)
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        assertNotNull(ChannelAgent.offlineStrip(session.agents, session.botId))
+        transport.listed = listOf(offline.copy(presence = BotPresence("online")))
+        session.refresh()
+        assertNull("Back online without a post", ChannelAgent.offlineStrip(session.agents, session.botId))
+        session.refresh(probe = false)
+        assertEquals("Neither read the posts again", listOf(ChannelSession.TAIL, 1), transport.details)
     }
 
     @Test fun aTeammatesBotPostsWithItsOwnFace() = runTest {
@@ -404,6 +639,82 @@ class ChannelTest {
         // The chat returned the post under the same id: it shows once, as stored.
         assertTrue(session.sending.isEmpty()); assertTrue(session.sendingAttachments.isEmpty())
         assertEquals(1, session.posts.count { it.id == "client-1" }); assertFalse(session.posts.last().sending)
+    }
+
+    @Test fun aSendingPostKeepsHowFarItsFilesHaveUploaded() = runTest {
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val uploading = AttachmentTransfers.Progress(AttachmentTransfers.Stage.Uploading, "a1", 1_234_567, 5_000_000)
+        val transport = FakeTransport().apply {
+            heldUpload = held
+            progress = listOf(AttachmentTransfers.Progress(AttachmentTransfers.Stage.Intent), uploading)
+        }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val photo = ComposerAttachment(name = "crash.png", kind = ComposerAttachment.Kind.Image(byteArrayOf(1)))
+        assertTrue(session.send(ComposerSubmission("Ship it", listOf(photo)), "me", "Me", null, this) { "client-1" })
+        testScheduler.runCurrent()
+        assertEquals("A sending post in a Bot's chat says how far its files have uploaded", uploading, session.sendingProgress["client-1"])
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        // Posted and returned by the chat: nothing is left uploading.
+        assertTrue(session.sendingProgress.isEmpty())
+    }
+
+    @Test fun aPostWhoseFilesAreUpReadsAsSendingUntilTheChatHasIt() = runTest {
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val transport = FakeTransport().apply {
+            heldPost = held
+            progress = listOf(AttachmentTransfers.Progress(AttachmentTransfers.Stage.Uploading, "a1", 5_000_000, 5_000_000))
+        }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val photo = ComposerAttachment(name = "crash.png", kind = ComposerAttachment.Kind.Image(byteArrayOf(1)))
+        assertTrue(session.send(ComposerSubmission("Ship it", listOf(photo)), "me", "Me", null, this) { "client-1" })
+        testScheduler.runCurrent()
+        // Every byte is out and the post itself is on its way: it reads as sending, as on iOS.
+        assertEquals("A post whose files are up reads as sending until the chat has it", true, session.sendingProgress["client-1"]?.filesSent)
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.sendingProgress.isEmpty())
+    }
+
+    /** A Bot's Direct Share shortcut is pushed only for a post that went out for the identity that sent it (#5751). */
+    @Test fun postedRunsOnceOnlyForAPostThatWentOutAndIsStillAllowed() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        var posted = 0
+        assertTrue(session.send(ComposerSubmission("Hello"), "me", "Me", null, this, posted = { posted++ }) { "client-1" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, posted)
+
+        // Signed out while the files uploaded: nothing is posted, and no shortcut is pushed.
+        var allowed = true
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transport.heldUpload = held
+        val photo = ComposerAttachment(name = "crash.png", kind = ComposerAttachment.Kind.Image(byteArrayOf(1)))
+        assertTrue(session.send(ComposerSubmission("Again", listOf(photo)), "me", "Me", null, this, { allowed }, { posted++ }) { "client-2" })
+        testScheduler.runCurrent()
+        allowed = false
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("client-1"), transport.posts.map { it.second })
+        assertEquals(1, posted)
+
+        // Refused before anything starts: nothing is uploaded either.
+        assertFalse(session.send(ComposerSubmission("Third", listOf(photo)), "me", "Me", null, this, { false }, { posted++ }) { "client-3" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, transport.uploads.size)
+        assertEquals(1, posted)
+
+        // A post that failed goes back into the composer without a shortcut.
+        allowed = true
+        transport.heldUpload = null
+        transport.failPost = true
+        assertTrue(session.send(ComposerSubmission("Fourth"), "me", "Me", null, this, { allowed }, { posted++ }) { "client-4" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, posted)
+        assertEquals("Fourth", session.unsent?.text)
     }
 
     @Test fun aFailedPostIsRemovedRestoredAndRetriedUnderTheSameId() = runTest {

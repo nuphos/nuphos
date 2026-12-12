@@ -2,7 +2,6 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { getAgentStats, isTimeZone } from '@/lib/agent/agent-stats'
-import { conversationChangesBody, onConversationChange } from '@/lib/agent/conversation-changes'
 import { boxUsageView } from '@/lib/agent/devices/box-instabox-limit'
 import { listBoxUsageHistory } from '@/lib/agent/devices/box-usage-history'
 import { ACTIVITY_RANGES, getTeamActivity, withOwnTitles } from '@/lib/agent/team-activity'
@@ -10,10 +9,8 @@ import { usageNames } from '@/lib/agent/usage-names'
 import { USAGE_BUCKETS, USAGE_DIMENSIONS, queryTeamUsage } from '@/lib/agent/usage-query'
 import { getTeamUsageSeries } from '@/lib/agent/usage-summary'
 import { QUOTA_HISTORY_RANGES } from '@/lib/claude-code-preview/runtime-quota-history'
-import { getTeamMembership } from '@/lib/identity'
 import { zv } from '@/lib/validate'
 import { requireTeamMember } from '@/middleware/auth'
-import { SSE_HEARTBEAT_INTERVAL_MS } from '@/routes/agent/constants'
 import { agentRemindersRoutes } from '@/routes/agent-reminders'
 import { agentTriggersRoutes } from '@/routes/agent-triggers'
 import { aliyunAccountsRoutes } from '@/routes/aliyun-accounts'
@@ -22,6 +19,8 @@ import { asanaAccountsRoutes } from '@/routes/asana-accounts'
 import { awsAccountsRoutes } from '@/routes/aws-accounts'
 import { azureAccountsRoutes } from '@/routes/azure-accounts'
 import { betterStackIntegrationsRoutes } from '@/routes/betterstack-integrations'
+import { boardFoldersRoutes } from '@/routes/board-folders'
+import { boardsRoutes } from '@/routes/boards'
 import { cloudflareAccountsRoutes } from '@/routes/cloudflare-accounts'
 import { teamClusters } from '@/routes/clusters'
 import { connectorOAuthRoutes } from '@/routes/connector-oauth'
@@ -47,13 +46,14 @@ import { larkInstallationsRoutes } from '@/routes/lark-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
 import { monitoringRoutes } from '@/routes/monitoring'
-import { notionIntegrationsRoutes } from '@/routes/notion-integrations'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
-import { composioRoutes, personalCredentialTokenRoutes } from '@/routes/personal-credentials'
+import {
+  composioRoutes,
+  personalCredentialTokenRoutes,
+} from '@/routes/personal-credential-handouts'
 import { plaudAccountsRoutes } from '@/routes/plaud-accounts'
 import { posthogIntegrationsRoutes } from '@/routes/posthog-integrations'
-import { resendIntegrationsRoutes } from '@/routes/resend-integrations'
 import { runtimeFallbackRoutes } from '@/routes/runtime-fallback'
 import { secureframeIntegrationsRoutes } from '@/routes/secureframe-integrations'
 import { sentryAccountsRoutes } from '@/routes/sentry-accounts'
@@ -63,32 +63,30 @@ import { slackInstallationsRoutes } from '@/routes/slack-installations'
 import { sonarqubeIntegrationsRoutes } from '@/routes/sonarqube-integrations'
 import { tailscaleClientsRoutes } from '@/routes/tailscale-clients'
 import { teamConnectorsRoutes } from '@/routes/team-connectors'
+import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
-import { teamWebhooksRoutes } from '@/routes/team-webhooks'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
-import {
-  registerClaudeCodeRuntimeRoutes,
-  registerExternalRuntimeRoute,
-} from '@/routes/teams/claude-code-runtimes'
 import {
   dispatchConversationTeamApi,
   requireUserOrConversationAuth,
 } from '@/routes/teams/conversation-auth'
+import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
 import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
 import { registerTeamsRootRoutes } from '@/routes/teams/root'
+import { registerTokenConnectorRoutes } from '@/routes/teams/token-connector-routes'
 import { tencentAccountsRoutes } from '@/routes/tencent-accounts'
 import { trelloIntegrationsRoutes } from '@/routes/trello-integrations'
-import { upstashAccountsRoutes } from '@/routes/upstash-accounts'
 import { uptimeKumaInstancesRoutes } from '@/routes/uptime-kuma-instances'
 import { vantaIntegrationsRoutes } from '@/routes/vanta-integrations'
 import { voiceTranscriptionsRoutes } from '@/routes/voice-transcriptions'
 import { volcengineAccountsRoutes } from '@/routes/volcengine-accounts'
 import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 
+import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
 import { registerSignInRequestRoutes } from './teams/sign-in-requests'
 
@@ -141,12 +139,10 @@ registerTeamManagementRoutes(teamScoped)
 registerTeamMigrationRoutes(teamScoped)
 registerBindingShareRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
+registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
-registerExternalRuntimeRoute(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
-registerClaudeCodeRuntimeRoutes(teamScoped, 'codex')
-registerClaudeCodeRuntimeRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(
@@ -156,28 +152,7 @@ teamScoped.get('/usage', async (c) =>
     }),
   ),
 )
-// Which of the team's conversations changed, as they change, for the chats on screen (#3523):
-// each member hears only of the ones they may read.
-teamScoped.get('/agent-changes', (c) => {
-  const teamId = c.get('teamId')
-  const userId = c.get('userId')
-  const body = conversationChangesBody({
-    teamId,
-    viewerId: userId,
-    subscribe: onConversationChange,
-    isMember: async () => (await getTeamMembership(userId, teamId)) !== null,
-    heartbeatMs: SSE_HEARTBEAT_INTERVAL_MS,
-  })
-
-  return new Response(body, {
-    headers: {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-      'x-accel-buffering': 'no',
-    },
-  })
-})
+teamScoped.get('/agent-changes', teamAgentChanges)
 // Every member sees the whole team's activity and stats; only an administrator
 // sees the titles of other members' sessions.
 teamScoped.get('/agent-activity', zv('query', activityQuerySchema), async (c) => {
@@ -250,9 +225,11 @@ teamScoped.route('/volcengine-accounts', volcengineAccountsRoutes)
 teamScoped.route('/azure-accounts', azureAccountsRoutes)
 teamScoped.route('/huawei-accounts', huaweiAccountsRoutes)
 teamScoped.route('/grafana-instances', grafanaInstancesRoutes)
-teamScoped.route('/webhooks', teamWebhooksRoutes)
+registerTeamRemoteEndpointRoutes(teamScoped)
 teamScoped.route('/architecture-diagrams', architectureDiagramsRoutes)
 teamScoped.route('/designs', designsRoutes)
+teamScoped.route('/board-folders', boardFoldersRoutes)
+teamScoped.route('/boards', boardsRoutes)
 teamScoped.route('/dashboards', nuphosDashboardsRoutes)
 // Alias for desktop builds that predate the Dashboards rename.
 teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
@@ -281,9 +258,7 @@ teamScoped.route('/zeabur-providers', zeaburProvidersRoutes)
 teamScoped.route('/vanta-integrations', vantaIntegrationsRoutes)
 teamScoped.route('/secureframe-integrations', secureframeIntegrationsRoutes)
 teamScoped.route('/sonarqube-integrations', sonarqubeIntegrationsRoutes)
-teamScoped.route('/notion-integrations', notionIntegrationsRoutes)
-teamScoped.route('/upstash-accounts', upstashAccountsRoutes)
-teamScoped.route('/resend-integrations', resendIntegrationsRoutes)
+registerTokenConnectorRoutes(teamScoped)
 teamScoped.route('/trello-integrations', trelloIntegrationsRoutes)
 teamScoped.route('/instabox-accounts', instaboxAccountsRoutes)
 teamScoped.route('/posthog-integrations', posthogIntegrationsRoutes)

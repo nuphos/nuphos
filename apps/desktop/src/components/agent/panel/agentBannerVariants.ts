@@ -1,4 +1,4 @@
-import { Ban, HardDrive, Hourglass, KeyRound, Pause, RefreshCw, WifiOff } from 'lucide-react'
+import { Ban, Coins, HardDrive, Hourglass, KeyRound, Pause, RefreshCw, WifiOff } from 'lucide-react'
 
 import { t } from '../../../i18n'
 
@@ -30,6 +30,14 @@ export const BANNER = {
   gone: { Icon: Ban, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
   disk: {
     Icon: HardDrive,
+    icon: 'text-warning',
+    border: 'border-warning/35',
+    tint: 'bg-warning/10',
+  },
+  // A Box's free model credit: used up fails every reply on the free model, low fails none yet.
+  creditOut: { Icon: Coins, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
+  creditLow: {
+    Icon: Coins,
     icon: 'text-warning',
     border: 'border-warning/35',
     tint: 'bg-warning/10',

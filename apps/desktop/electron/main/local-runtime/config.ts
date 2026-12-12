@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
 
@@ -46,6 +47,7 @@ export type LocalRuntimeLaunch = {
   secretEnv?: Record<string, string>
 }
 
+const PROXY_ENV = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY']
 const AGENT_ENV_PASSTHROUGH = [
   'HOME',
   'PATH',
@@ -58,31 +60,23 @@ const AGENT_ENV_PASSTHROUGH = [
   'TERM',
   'NODE_EXTRA_CA_CERTS',
   'SSL_CERT_FILE',
-  'HTTPS_PROXY',
-  'HTTP_PROXY',
-  'NO_PROXY',
-  'https_proxy',
-  'http_proxy',
-  'no_proxy',
+  ...PROXY_ENV.flatMap((key) => [key, key.toLowerCase()]),
   'USERPROFILE',
   'APPDATA',
   'LOCALAPPDATA',
   'SystemRoot',
   'ComSpec',
   'PATHEXT',
-  // A Linux Box with a desktop pool: the adapter adds a per-session nuphos-desktop server.
+  // A Linux Box with a desktop: the adapter adds each session a nuphos-desktop server on it.
   'NUPHOS_DESKTOP_SESSION',
   'NUPHOS_DESKTOP_POOL',
-  'NUPHOS_DESKTOP_POOL_SIZE',
 ]
+// Claude Code alone also learns where its host hands over the vault's token (vault-token.ts).
+const CLAUDE_ENV = [...AGENT_ENV_PASSTHROUGH, 'NUPHOS_VAULT_SOCKET', 'NUPHOS_VAULT_KEY']
 
 /** Must match `deriveRuntimeControlKey` in the backend and `nuphos-runtime-start`. */
 export function deriveControlKey(authKey: string): string {
   return createHmac('sha256', authKey).update('nuphos-runtime-control-v1').digest('hex')
-}
-
-function tomlString(value: string): string {
-  return JSON.stringify(value)
 }
 
 type AgentCliLaunch = Pick<LocalRuntimeLaunch, 'provider' | 'cliPath' | 'agentHome' | 'env'>
@@ -91,6 +85,9 @@ type AgentCliLaunch = Pick<LocalRuntimeLaunch, 'provider' | 'cliPath' | 'agentHo
 function providerEnv(launch: AgentCliLaunch): Record<string, string> {
   if (launch.provider === 'codex')
     return { CODEX_PATH: launch.cliPath, CODEX_HOME: launch.agentHome }
+  // Antigravity keeps its token in the OS keyring, shared by every home, unless told to use a file.
+  if (launch.provider === 'antigravity')
+    return { ...shimEnv(launch.cliPath, launch.agentHome), AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }
   if (launch.provider !== 'claude-code') return shimEnv(launch.cliPath, launch.agentHome)
 
   return {
@@ -109,7 +106,7 @@ function providerEnv(launch: AgentCliLaunch): Record<string, string> {
 /** The same filtered login environment for status probes and the running adapter. */
 export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
   const passthrough = Object.fromEntries(
-    AGENT_ENV_PASSTHROUGH.flatMap((key) => {
+    (launch.provider === 'claude-code' ? CLAUDE_ENV : AGENT_ENV_PASSTHROUGH).flatMap((key) => {
       // A copied Windows environment keeps its own casing, such as Path.
       const value = envValue(launch.env, key)
 
@@ -127,6 +124,7 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
     ...agentCliEnv(launch),
+    ...codexModeEnv(launch.provider),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,
@@ -139,50 +137,47 @@ export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 export function openabConfigToml(launch: LocalRuntimeLaunch): string {
   return [
     '[agent]',
-    `command = ${tomlString(launch.nodeExecPath)}`,
-    `args = [${tomlString(launch.adapter.entry)}]`,
-    `working_dir = ${tomlString(launch.workspace)}`,
+    `command = ${JSON.stringify(launch.nodeExecPath)}`,
+    `args = [${JSON.stringify(launch.adapter.entry)}]`,
+    `working_dir = ${JSON.stringify(launch.workspace)}`,
     `inherit_env = ${JSON.stringify(Object.keys(launch.secretEnv ?? {}))}`,
     '',
     '[agent.env]',
-    ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${tomlString(value)}`),
+    ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${JSON.stringify(value)}`),
     '',
-    '[pool]\nsession_ttl_hours = 1\n', // idle agents (~250 MB each) exit after 1 h, not 4
+    `[pool]\nsession_ttl_hours = 1\n${launch.provider === 'cursor' ? 'prewarm = true\n' : ''}`, // idle agents (~250 MB each) exit after 1 h, not 4; Cursor keeps one warm (#5158)
   ].join('\n')
 }
 
 /**
- * The agent's own sign-in, run by openab when Nuphos asks (the same dialog as a
- * cloud agent). openab's child inherits openab's env, so this carries only the
- * command and the provider's config-dir variables, so the login lands in the
- * runtime's own login. `OPENAB_RUNTIME_LOGIN_COMMAND` is whitespace-split argv, so
- * a CLI path with a space cannot be expressed; such a computer keeps signing in
- * from its own UI.
+ * The agent's own sign-in, run by openab when Nuphos asks (the same dialog as a cloud agent).
+ * openab's child inherits openab's env, so this carries only the command and the provider's
+ * config-dir variables, so the login lands in the runtime's own login. The command is a JSON
+ * argv, so a path with a space (Node under fnm's `Application Support`) still signs in.
  */
 export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   const name = launch.provider === 'claude-code' ? 'claude' : launch.provider
   const wrapper = path.join(launch.bundle.root, `${name}-login.mjs`)
-  const cliEnv = agentCliEnv(launch)
 
-  if (!existsSync(wrapper) || /\s/u.test(launch.nodeExecPath + wrapper)) return {}
+  if (!existsSync(wrapper)) return {}
   // openab's own HOME is isolated; a macOS login still needs the user's Keychain.
   const home = launch.env.HOME ?? ''
 
-  if (process.platform === 'darwin' && (!home || /\s/u.test(home))) return {}
+  if (process.platform === 'darwin' && !home) return {}
   const prefix =
     process.platform === 'darwin' ? ['/usr/bin/env', `HOME=${home}`, `USERPROFILE=${home}`] : []
 
   return {
-    ...cliEnv,
+    ...agentCliEnv(launch),
     ...(launch.provider === 'codex'
       ? { CODEX_EXECUTABLE: launch.cliPath, NUPHOS_CODEX_AUTH_DIRECTORY: launch.agentHome }
       : {}),
-    OPENAB_RUNTIME_LOGIN_COMMAND: [
+    OPENAB_RUNTIME_LOGIN_COMMAND: JSON.stringify([
       ...prefix,
       launch.nodeExecPath,
       wrapper,
       ...(launch.provider === 'codex' ? ['--install'] : []),
-    ].join(' '),
+    ]),
   }
 }
 
@@ -218,8 +213,8 @@ export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 /**
  * The jobs this runtime offers: everywhere the bundled attachment and session-home programs
  * (v2 takes a home generation); on a machine Nuphos made also `panel`. openab gives a job its
- * own HOME and splits its command on whitespace, so Electron's run-as-Node switch and the
- * user's HOME, where session homes are, ride in through `env`. A job with a space is left out.
+ * own HOME, so Electron's run-as-Node switch and the user's HOME, where session homes are,
+ * ride in through `env`. The jobs go as a JSON object of argv arrays, so a path may hold a space.
  */
 function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
   const program = (file: string) => path.join(launch.bundle.root, file)
@@ -236,12 +231,14 @@ function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
     ...(launch.ownsMachine
       ? [job('panel', [], '--max-old-space-size=512', program('panel-job.mjs'))]
       : []),
-  ].filter(({ argv, program }) => !argv.some((arg) => /\s/.test(arg)) && existsSync(program))
+  ].filter((entry) => existsSync(entry.program))
 
   if (process.platform === 'win32' || jobs.length === 0) return {}
 
   return {
-    OPENAB_RUNTIME_JOBS: jobs.map(({ name, argv }) => `${name}=${argv.join(' ')}`).join(';'),
+    OPENAB_RUNTIME_JOBS: JSON.stringify(
+      Object.fromEntries(jobs.map(({ name, argv }) => [name, argv])),
+    ),
     // The dashboard panel execution budget, as in the runtime image.
     ...(jobs.some(({ name }) => name === 'panel')
       ? { OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS: '300000' }

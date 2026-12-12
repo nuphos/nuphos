@@ -2,7 +2,7 @@
 // SVGs. Nothing is drawn by hand: each icon is one avatar placed by one of three layouts
 // (the LogoFilm compositions in nuphos/studio) and frozen at a pose of the product's own
 // idle loop. B2 is the bundled icon on every platform. Icon A, the original mark, is
-// a committed asset and is not rendered here.
+// a committed asset (with its Live Activity copy) and is not rendered here.
 //
 //   node apps/desktop/scripts/render-app-icons.mjs
 //
@@ -19,6 +19,8 @@ import sharp from 'sharp'
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repo = path.resolve(desktop, '../..')
 const iosAssets = path.join(repo, 'apps/ios/nuphos-ios/Assets.xcassets')
+// The Live Activity shows the icon the person picked (`TurnCardMark`).
+const widgetAssets = path.join(repo, 'apps/ios/NuphosWidgets/Assets.xcassets')
 const androidRes = path.join(repo, 'apps/android/app/src/main/res')
 
 const CHARACTERS = {
@@ -138,6 +140,35 @@ function macGrid(png) {
     .toBuffer()
 }
 
+// electron-builder fills the 16 to 48 px slots of the .icns it makes (icp4 to icp6) with PNG
+// data that macOS draws as noise, and iconutil fills them with ARGB that macOS draws inside a
+// gray tile. This .icns leaves them out, so macOS scales the 32 px @2x image down instead.
+const ICNS_SLOTS = {
+  ic11: 32,
+  ic12: 64,
+  ic07: 128,
+  ic13: 256,
+  ic08: 256,
+  ic14: 512,
+  ic09: 512,
+  ic10: 1024,
+}
+
+function icnsChunk(type, data) {
+  const header = Buffer.alloc(8)
+  header.write(type, 'ascii')
+  header.writeUInt32BE(header.length + data.length, 4)
+  return Buffer.concat([header, data])
+}
+
+async function icns(png) {
+  const chunks = []
+  for (const [type, size] of Object.entries(ICNS_SLOTS)) {
+    chunks.push(icnsChunk(type, await sharp(png).resize(size).png().toBuffer()))
+  }
+  return icnsChunk('icns', Buffer.concat(chunks))
+}
+
 const json = (value) => JSON.stringify(value, null, 2) + '\n'
 const xcode = { author: 'xcode', version: 1 }
 
@@ -167,6 +198,14 @@ async function writeIos(id, square) {
     path.join(iosAssets, `AppIconPreview/AppIconPreview-${id}.imageset/Contents.json`),
     json({ images: [{ filename: 'preview.png', idiom: 'universal', scale: '3x' }], info: xcode }),
   )
+  write(
+    path.join(widgetAssets, `LiveActivityIcon-${id}.imageset/icon.png`),
+    await sharp(png).resize(96).png().toBuffer(),
+  )
+  write(
+    path.join(widgetAssets, `LiveActivityIcon-${id}.imageset/Contents.json`),
+    json({ images: [{ filename: 'icon.png', idiom: 'universal', scale: '3x' }], info: xcode }),
+  )
 }
 
 write(path.join(iosAssets, 'AppIconPreview/Contents.json'), json({ info: xcode }))
@@ -178,8 +217,11 @@ for (const [letter, file] of Object.entries(CHARACTERS)) {
     const desktopIcon = await macGrid(screenshot(page(file, layout, 0, true), SIZE))
 
     write(path.join(desktop, `public/app-icons/${id}.png`), desktopIcon)
-    // electron-builder makes the .icns (and the Windows and Linux icons) from this file.
-    if (id === BUNDLED) write(path.join(desktop, 'build/icon.png'), desktopIcon)
+    // electron-builder makes the Windows and Linux icons from this file.
+    if (id === BUNDLED) {
+      write(path.join(desktop, 'build/icon.png'), desktopIcon)
+      write(path.join(desktop, 'build/icon.icns'), await icns(desktopIcon))
+    }
     await writeIos(id, screenshot(page(file, layout, 0, false), SIZE))
     const bled = screenshot(page(file, layout, BLEED, false), SIZE + BLEED * 2)
 

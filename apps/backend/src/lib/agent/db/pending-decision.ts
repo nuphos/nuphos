@@ -23,7 +23,7 @@ export type InputRequest = ExplicitUserDecision & {
   site?: string
   /** The plan (#N) a plan's approval question decides. */
   planId?: string
-  /** The channel whose post woke the turn that asked: the answer is recorded there and the agent replies there. */
+  /** The owner's chat with the Bot that asked: the answer is recorded there and the agent replies there. */
   channelId?: string
   /** The providers an `integration` request asks to connect, so its Connect card lists them. */
   providers?: string[]
@@ -31,14 +31,22 @@ export type InputRequest = ExplicitUserDecision & {
   credentials?: PersonalCredentialRef[]
   /** The linked resources and sub-agent threads it is about: their changes remind the agent of it. */
   about?: string[]
+  /** The desktop a `computer` request hands over: its Box, its display and the title its card shows. */
+  desktop?: ComputerDesktop
+  /** When someone first took that desktop over, for how long they held it. */
+  takenOverAt?: Date
   askedAt: Date
   /** When the agent last corrected it with update_user_decision. */
   updatedAt?: Date
   /** Set aside by the owner: out of their Inbox until then, still answerable where it was asked. */
   snoozedUntil?: Date
+  /** When it stops mattering: then it is withdrawn unanswered. */
+  expiresAt?: Date
   /** Always 'open': clients still filter on it. */
   status: 'open'
 }
+
+export type ComputerDesktop = { deviceId: string; display: number; title: string }
 
 /** The questions a conversation document keeps for its owner. */
 export type ConversationInputRequests = {
@@ -194,6 +202,36 @@ export async function resolveInputRequest(
   )
 
   return result.matchedCount > 0
+}
+
+/**
+ * The agent withdraws a request it asked, or one `about` its conversation: that
+ * conversation acts on the answer, so it may let the approval lapse, though only
+ * the asker corrects the card. False when neither has it open.
+ */
+export async function withdrawInputRequest(
+  sessionId: string,
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const result = await agentConversations().updateOne(
+    {
+      userId,
+      'inputRequests.id': id,
+      $or: [{ sessionId }, { inputRequests: { $elemMatch: { id, about: sessionId } } }],
+    },
+    { $pull: { inputRequests: { id } } },
+  )
+
+  return result.matchedCount > 0
+}
+
+/** Withdraws every request past its `expiresAt`, as withdraw_user_decision would. */
+export async function withdrawExpiredInputRequests(now = new Date()): Promise<void> {
+  await agentConversations().updateMany(
+    { 'inputRequests.expiresAt': { $lte: now } },
+    { $pull: { inputRequests: { expiresAt: { $lte: now } } } },
+  )
 }
 
 /**

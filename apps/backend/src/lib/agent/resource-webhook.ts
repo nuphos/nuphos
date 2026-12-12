@@ -2,13 +2,9 @@ import { createHash } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { getInstallationToken } from '@/lib/byos/github'
-import { getGithubAppSlug } from '@/lib/byos/github-app-auth'
-import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
-import { logEvent } from '@/lib/observability'
-
 import { agentConversations, getConversationBySessionId } from './db'
 import { commitPullKeys } from './github-commit-pulls'
+import { bindOpenedPull, canPush, pullHead } from './github-pull-autobind'
 import { mergedAtOf } from './merged-at'
 import {
   githubHealthTargets,
@@ -19,6 +15,11 @@ import { allowedResourceRecipients, resourceCredentialAllowed } from './session-
 import { enqueueResourceTurn } from './thread-queue'
 
 import type { SessionResource } from './session-resources'
+
+import { getInstallationToken } from '@/lib/byos/github'
+import { getGithubAppSlug } from '@/lib/byos/github-app-auth'
+import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
+import { logEvent } from '@/lib/observability'
 
 const pr = z.object({ number: z.number().int().positive() })
 const payloadSchema = z.object({
@@ -38,6 +39,7 @@ const payloadSchema = z.object({
       merged: z.boolean().optional(),
       draft: z.boolean().optional(),
       merged_at: z.string().nullable().optional(),
+      head: pullHead.optional(),
     })
     .optional(),
   issue: pr.extend({ pull_request: z.unknown().optional() }).optional(),
@@ -61,32 +63,6 @@ function ownEvent(body: Payload) {
   return appSlug !== undefined && body.sender?.login === `${appSlug}[bot]`
 }
 
-function githubHeaders(token: string) {
-  return { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
-}
-
-// author_association reports private org members as CONTRIBUTOR/NONE, so ask GitHub directly.
-async function canPush(installationId: number, repository: string, login: string) {
-  const { token } = await getInstallationToken(installationId)
-  const response = await githubFetch(
-    `${GITHUB_API}/repos/${repository}/collaborators/${encodeURIComponent(login)}/permission`,
-    { headers: githubHeaders(token) },
-  )
-
-  if (!response.ok) {
-    logEvent('warn', 'github.resource.permission_lookup_failed', {
-      installation_id: installationId,
-      status: response.status,
-    })
-
-    return false
-  }
-  // Legacy `permission` folds maintain into write and triage into read; role_name would not.
-  const { permission } = (await response.json()) as { permission?: string }
-
-  return permission === 'admin' || permission === 'write'
-}
-
 /**
  * Only route PR-related events; ignore edits and intermediate CI churn.
  * `commitPulls` are the PRs a status or a fork's check suite names only by commit.
@@ -100,7 +76,9 @@ export function githubResourceEvents(event: string, payload: unknown, commitPull
   const commitNumbers = commitPulls.map((key) => Number(key.split('/').pop()))
   let numbers: number[] = []
   let actor: { login: string; repository: string } | undefined
-  let summary = `GitHub ${event}.${action}.`
+  const summary = `GitHub ${event}.${action}.`
+  // A CI event only wakes once the head's CI as a whole has settled.
+  let ci = false
 
   if (
     event === 'check_suite' &&
@@ -109,11 +87,12 @@ export function githubResourceEvents(event: string, payload: unknown, commitPull
   ) {
     // CI results are reported against our own pushes, so only they skip the self-event filter.
     numbers = [...body.check_suite.pull_requests.map((pull) => pull.number), ...commitNumbers]
+    ci = true
   } else if (ownEvent(body)) {
     return []
   } else if (event === 'status') {
     numbers = commitNumbers
-    summary = `GitHub status.${body.state ?? ''} (${body.context ?? ''}).`
+    ci = true
   } else if (
     event === 'pull_request' &&
     ['opened', 'reopened', 'closed', 'synchronize', 'ready_for_review'].includes(action)
@@ -141,6 +120,7 @@ export function githubResourceEvents(event: string, payload: unknown, commitPull
     installationId: body.installation.id,
     actor,
     summary,
+    ci,
   }))
 }
 
@@ -166,7 +146,7 @@ export function githubStatusCommit(event: string, payload: unknown) {
   }
 }
 
-const PULL_STATE_ACTIONS = ['closed', 'reopened', 'converted_to_draft', 'ready_for_review']
+const PULL_STATE_ACTIONS = new Set(['closed', 'reopened', 'converted_to_draft', 'ready_for_review'])
 
 /**
  * The PR state a linked tag should show after an open, close or draft change.
@@ -180,7 +160,7 @@ export function githubPullState(event: string, payload: unknown) {
   if (event !== 'pull_request' || !parsed.success) return null
   const { action, installation, repository, pull_request: pull } = parsed.data
 
-  if (!pull?.state || !PULL_STATE_ACTIONS.includes(action ?? '')) return null
+  if (!pull?.state || !PULL_STATE_ACTIONS.has(action ?? '')) return null
 
   return {
     key: `github/${String(installation.id)}/${String(repository.id)}/${String(pull.number)}`,
@@ -201,6 +181,25 @@ function pullStateSet(pullState: NonNullable<ReturnType<typeof githubPullState>>
   }
 }
 
+/** Links an opened PR to the session named on its commits, if the sender can be trusted to name one. */
+async function autoBindOpenedPull(event: string, payload: unknown) {
+  const parsed = payloadSchema.safeParse(payload)
+
+  if (event !== 'pull_request' || !parsed.success || parsed.data.action !== 'opened') return
+  const { installation, repository, pull_request: pull, sender } = parsed.data
+
+  if (!pull?.head || !sender || !repository.full_name) return
+  await bindOpenedPull(
+    installation.id,
+    repository.full_name,
+    { ...pull, head: pull.head },
+    async () =>
+      ownEvent(parsed.data)
+        ? true
+        : await canPush(installation.id, repository.full_name!, sender.login),
+  )
+}
+
 export type ResourceTurn = {
   sessionId: string
   resourceId: string
@@ -209,23 +208,28 @@ export type ResourceTurn = {
 }
 
 /**
- * Refreshes the tags an event may change and returns the open PRs of a status's
- * or fork suite's commit, resolved once so the wakeups can reuse them. A tag that
- * can't refresh keeps its last health.
+ * Refreshes the tags an event may change. Returns the open PRs of a status's or
+ * fork suite's commit, resolved once so the wakeups can reuse them, and the PRs
+ * whose CI has settled. A tag that can't refresh keeps its last health.
  */
 async function refreshHealth(event: string, payload: unknown) {
   // A fork PR's check suite names no PRs; like a status, its commit finds them.
   const commit = githubStatusCommit(event, payload) ?? githubUnattachedSuiteCommit(event, payload)
   const commitPulls = commit ? await commitPullKeys(commit) : []
-
-  await refreshLinkedPullHealth(
+  const settled = await refreshLinkedPullHealth(
     commit ? commitPulls.map((key) => ({ ...commit, key })) : githubHealthTargets(event, payload),
   )
 
-  return commitPulls
+  return { commitPulls, settled }
 }
 
 export async function routeResourceWebhook(event: string, payload: unknown, deliveryId: string) {
+  await wakeLinkedSessions(event, payload, deliveryId)
+  // After the wakeups, so a PR does not wake the session its own opening links.
+  await autoBindOpenedPull(event, payload)
+}
+
+async function wakeLinkedSessions(event: string, payload: unknown, deliveryId: string) {
   const pullState = githubPullState(event, payload)
 
   if (pullState) {
@@ -238,7 +242,8 @@ export async function routeResourceWebhook(event: string, payload: unknown, deli
       { arrayFilters: [{ 'resource.key': pullState.key }] },
     )
   }
-  const events = githubResourceEvents(event, payload, await refreshHealth(event, payload))
+  const { commitPulls, settled } = await refreshHealth(event, payload)
+  const events = githubResourceEvents(event, payload, commitPulls)
 
   if (!events.length) return
   if (!deliveryId || deliveryId.length > 200)
@@ -246,6 +251,9 @@ export async function routeResourceWebhook(event: string, payload: unknown, deli
   let actorAllowed: Promise<boolean> | undefined
 
   for (const routed of events) {
+    const ci = routed.ci ? settled.get(routed.key) : undefined
+
+    if (routed.ci && !ci) continue
     const conversations = agentConversations().find({
       'linkedResources.key': routed.key,
     })
@@ -262,15 +270,16 @@ export async function routeResourceWebhook(event: string, payload: unknown, deli
         actorAllowed ??= canPush(routed.installationId, routed.actor.repository, routed.actor.login)
         if (!(await actorAllowed)) return
       }
+      // Every suite that settles the same CI result shares one wake.
       const messageId = createHash('sha256')
-        .update(JSON.stringify([conversation.sessionId, resource.id, deliveryId]))
+        .update(JSON.stringify([conversation.sessionId, resource.id, ci ? ci.id : deliveryId]))
         .digest('hex')
 
       await enqueueResourceTurn({
         sessionId: conversation.sessionId,
         resourceId: resource.id,
         messageId,
-        summary: routed.summary,
+        summary: ci ? ci.summary : routed.summary,
       })
     }
   }

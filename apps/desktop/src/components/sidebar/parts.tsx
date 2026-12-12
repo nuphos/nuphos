@@ -110,7 +110,7 @@ export function SidebarInvitations({
         <CountBadge size="sm" count={count} className="absolute -right-1.5 -top-1" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="top" align="start" sideOffset={8} className="z-[1000]">
+        <Popover.Positioner side="top" align="start" sideOffset={8} className="z-floating">
           <Popover.Popup
             className={(state) =>
               clsx(

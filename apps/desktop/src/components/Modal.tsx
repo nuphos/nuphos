@@ -7,12 +7,17 @@ import { t } from '../i18n'
 import { cssDurationMs } from '../lib/motion'
 
 import { useModalFocus } from './modalFocus'
+import { ModalScrollFade } from './modalScroll'
+import { useModalEscape } from './useModalEscape'
+import { useModalScroll } from './useModalScroll'
 
+import type { Layer } from '../lib/layers'
 import type { ReactNode } from 'react'
 
 type Props = {
   open: boolean
-  onClose: () => void
+  /** Without it nothing dismisses the modal (no X, Escape or backdrop); only its own actions do. */
+  onClose?: () => void
   title: string
   description?: ReactNode
   children: ReactNode
@@ -35,7 +40,7 @@ type Props = {
   headerCompact?: boolean
   /** Whether the header draws its bottom divider (default true). Turn off when
    *  the body opens with its own surface and the line would double up. */
-  headerDivider?: boolean
+  headerDivider?: boolean | 'scroll'
   /** Optional icon button rendered before the title (e.g. a back arrow). */
   headerLeading?: ReactNode
   /** Optional icon buttons rendered in the top-right corner, just left of
@@ -50,11 +55,24 @@ type Props = {
   closeOnBackdrop?: boolean
   /** Focus the first control in the body on open (default); false focuses the panel itself, so nothing looks selected and Tab still enters the body. */
   focusFirstControl?: boolean
-  /** `wide` lines the header controls up with a body that pads its content 32px from each side. */
+  /** `wide` lines the header controls up with a body that pads its content 24px from each side. */
   headerInset?: 'default' | 'wide'
+  /** Reset body scroll when navigating between views within this modal. */
+  scrollResetKey?: string
   /** Keep the title for screen readers only, when the body already shows it as a heading. */
   titleHidden?: boolean
+  /**
+   * The z-index layer (lib/layers.ts). Dialogs share `modal`, where the one
+   * opened last is on top. Only the step-up prompt, which an action inside any
+   * dialog can ask for, goes above them all on `stepUp`.
+   */
+  layer?: ModalLayer
 }
+
+type ModalLayer = Extract<Layer, 'modal' | 'stepUp'>
+
+// Literal class names, so Tailwind generates them.
+const LAYER_CLASS: Record<ModalLayer, string> = { modal: 'z-modal', stepUp: 'z-step-up' }
 
 export function Modal({
   open,
@@ -68,13 +86,15 @@ export function Modal({
   surface = 'dark',
   fillHeight = false,
   headerCompact = false,
-  headerDivider = true,
+  headerDivider = false,
   headerLeading,
   headerActions,
   closeOnBackdrop = true,
   focusFirstControl = true,
   headerInset = 'default',
   titleHidden = false,
+  scrollResetKey,
+  layer = 'modal',
 }: Props) {
   const isLight = surface === 'light'
   const isPrompt = appearance === 'prompt'
@@ -93,6 +113,8 @@ export function Modal({
 
   const { panelRef, bodyRef, titleId } = useModalFocus(open, focusFirstControl)
 
+  const { bodyScrolled, onScrollCapture } = useModalScroll(open, scrollResetKey, bodyRef)
+
   useEffect(() => {
     if (open) {
       // Double rAF: the first frame commits the initial `shown=false` styles;
@@ -110,36 +132,21 @@ export function Modal({
       }
     }
     // The panel's `.t-modal` close transition runs on --modal-close-dur.
-    const timer = setTimeout(() => setMounted(false), cssDurationMs('--modal-close-dur', 150))
+    const timer = setTimeout(() => setMounted(false), cssDurationMs('--modal-close-dur', 160))
 
     return () => clearTimeout(timer)
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      // A modal opened over this one (a bind dialog or a confirm over
-      // Connectors) takes Escape for itself; only the topmost layer closes.
-      // Toasts are non-modal alert dialogs and do not count.
-      const dialogs = document.querySelectorAll(
-        '[role="dialog"][aria-modal="true"], [role="alertdialog"]:not([aria-modal="false"])',
-      )
-      const topmost = dialogs.item(dialogs.length - 1) as Element | null
-
-      if (topmost && panelRef.current && topmost !== panelRef.current) return
-      onClose()
-    }
-    document.addEventListener('keydown', onKey)
-
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose, panelRef])
+  useModalEscape(open, onClose, panelRef)
 
   if (!mounted) return null
 
   return createPortal(
     <div
-      className="titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center"
+      className={clsx(
+        'titlebar-no-drag fixed inset-0 flex items-center justify-center',
+        LAYER_CLASS[layer],
+      )}
       // Electron drag regions punch through normal z-index. Keep the whole
       // portal explicitly no-drag so a tall modal never lands its close button
       // over the app titlebar's drag hit-area.
@@ -161,7 +168,7 @@ export function Modal({
         className={clsx(
           'titlebar-no-drag absolute inset-0 transition-opacity ease-[var(--modal-ease)] motion-reduce:transition-none',
           shown ? 'duration-[var(--modal-open-dur)]' : 'duration-[var(--modal-close-dur)]',
-          isLight ? 'bg-black/30' : 'bg-black/50',
+          'bg-[var(--modal-scrim)]',
           shown ? 'opacity-100' : 'opacity-0',
         )}
       />
@@ -178,9 +185,7 @@ export function Modal({
           fillHeight ? 'h-[80vh]' : 'max-h-[80vh]',
           't-modal',
           shown ? 'is-open' : !open && 'is-closing',
-          isLight
-            ? 'border-[rgb(208,206,212)] bg-white shadow-black/20'
-            : 'border-line-control bg-surface-sheet shadow-black/50',
+          'border-line-control bg-surface-sheet shadow-[var(--surface-shadow-raised)]',
         )}
       >
         <div
@@ -189,30 +194,31 @@ export function Modal({
             // squeeze the header — which otherwise let the scrollable content
             // layer overlap the close button and swallow its clicks.
             'relative z-20 flex shrink-0 items-start gap-2',
+            titleHidden && headerInset === 'wide' && 'min-h-14',
             headerInset === 'wide'
-              ? 'px-8 pb-2 pt-4 pr-16'
+              ? titleHidden
+                ? 'items-center px-6 py-3.5 pr-14'
+                : 'px-6 py-4 pr-14'
               : headerCompact
                 ? 'px-4 py-2.5 pr-12'
                 : 'px-5 py-4 pr-14',
-            headerDivider &&
-              !isPrompt && [
-                'border-b',
-                isLight ? 'border-[rgb(208,206,212)]' : 'border-line-control',
-              ],
+            headerDivider === true && !isPrompt && ['border-b', 'border-line-control'],
           )}
         >
+          {headerDivider === 'scroll' && bodyScrolled && <ModalScrollFade isLight={isLight} />}
           {headerLeading}
           <div className="min-w-0">
             <div
               id={titleId}
               className={clsx(
                 titleHidden && 'sr-only',
+                !titleHidden && headerInset === 'wide' && 'flex min-h-8 items-center',
                 isPrompt
                   ? 'text-xl font-semibold tracking-tight'
                   : headerCompact
                     ? 'text-[12.5px] font-medium'
                     : 'text-[14px] font-semibold',
-                isLight ? 'text-[rgb(15,14,17)]' : headerCompact ? 'text-secondary' : 'text-main',
+                headerCompact ? 'text-secondary' : 'text-main',
               )}
             >
               {title}
@@ -221,7 +227,7 @@ export function Modal({
               <div
                 className={clsx(
                   isPrompt ? 'mt-1.5 text-sm leading-5' : 'mt-1 text-[12.5px] leading-5',
-                  isLight ? 'text-[rgb(101,97,107)]' : 'text-secondary',
+                  'text-secondary',
                 )}
               >
                 {description}
@@ -234,33 +240,36 @@ export function Modal({
           className={clsx(
             'titlebar-no-drag absolute z-50 flex items-center gap-0.5',
             headerInset === 'wide'
-              ? 'right-[26px] top-4'
+              ? titleHidden
+                ? 'right-4 top-3.5 min-h-8'
+                : 'right-4 top-4 min-h-8'
               : headerCompact
                 ? 'right-2 top-1.5'
                 : 'right-3.5 top-3.5',
           )}
         >
           {headerActions}
-          <button
-            type="button"
-            aria-label={t('Close modal')}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={onClose}
-            className={clsx(
-              'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors',
-              isLight
-                ? 'text-[rgb(126,122,133)] hover:bg-[rgb(245,244,245)] hover:text-[rgb(15,14,17)]'
-                : 'text-tertiary hover:bg-state-hover hover:text-main',
-            )}
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
+          {onClose && (
+            <button
+              type="button"
+              aria-label={t('Close modal')}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={onClose}
+              className={clsx(
+                'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors',
+                'text-tertiary hover:bg-state-hover hover:text-main',
+              )}
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          )}
         </div>
         {/* min-h-0 lets this flex child shrink below its content and actually
             scroll internally, instead of forcing the column taller than 80vh
             and squeezing the header above. */}
         <div
           ref={bodyRef}
+          onScrollCapture={onScrollCapture}
           className="titlebar-no-drag relative z-0 min-h-0 flex-1 overflow-auto scrollbar-thin"
         >
           {children}
@@ -269,8 +278,7 @@ export function Modal({
           <div
             className={clsx(
               // shrink-0 pins the footer below the scrollable body.
-              'relative z-20 shrink-0 border-t',
-              isLight ? 'border-[rgb(208,206,212)]' : 'border-line-control',
+              'relative z-20 shrink-0',
             )}
           >
             {footer}

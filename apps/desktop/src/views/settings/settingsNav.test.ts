@@ -4,7 +4,12 @@ import { test } from 'node:test'
 import { withRenamedPage } from '../../app/workspacePersistence.ts'
 import { emptyNavigation, navigationFromAppPath } from '../../lib/appRoutes.ts'
 
-import { settingsLinkTarget, settingsNavGroups, settingsSectionForPage } from './settingsNav.ts'
+import {
+  filterSettingsNavGroups,
+  settingsLinkTarget,
+  settingsNavGroups,
+  settingsSectionForPage,
+} from './settingsNav.ts'
 
 const team = { kind: 'team', teamId: 'aaaaaaaaaaaaaaaaaaaaaaaa' } as const
 
@@ -22,6 +27,12 @@ test('Computers, Skills and Memories open their Team Settings sections', () => {
     assert.ok(keys.has(section))
   }
   assert.equal(settingsSectionForPage('team.inbox'), undefined)
+})
+
+test('Team Settings has no MCP servers section; Connectors manages them', () => {
+  const keys = settingsNavGroups('team').flatMap((group) => group.items.map((item) => item.key))
+
+  assert.ok(!keys.includes('workspace.mcpServers'))
 })
 
 test('a tab saved on a page that moved into Settings reopens as Inbox', () => {
@@ -64,4 +75,16 @@ test('Triggers are managed in conversations, not Team Settings', () => {
       .flatMap((group) => group.items)
       .some((item) => item.key === 'workspace.triggers'),
   )
+})
+
+test('searching for what the Privacy switch turns off finds Privacy', () => {
+  const groups = settingsNavGroups('user')
+  const keys = (query: string) =>
+    filterSettingsNavGroups(groups, query).flatMap((group) => group.items.map((item) => item.key))
+
+  for (const query of ['privacy', 'Usage data', 'crash', 'analytics', 'Telemetry']) {
+    assert.deepEqual(keys(query), ['device.privacy'], query)
+  }
+  assert.deepEqual(keys('two-factor'), ['account.mfa'])
+  assert.deepEqual(keys('no such setting'), [])
 })

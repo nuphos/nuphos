@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVKit
+import Photos
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
@@ -10,12 +11,15 @@ import UIKit
 struct MediaPager: View {
     let urls: [URL]
     @State var current: URL
-    /// Fetches a video's copy to its URL, for a page shown before it is on disk.
-    var load: (URL) async throws -> Void = { _ in }
+    /// Where a video page plays from: its copy on disk, or a link to stream.
+    var load: (URL) async throws -> URL = { $0 }
     @State private var pull: CGFloat = 0
     @State private var closing = false
     @State private var topInset: CGFloat = 0
+    @State private var saving = Saving.idle
+    @State private var saveTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     /// Whether the pager can show `url`: a video, or an image UIImage decodes.
     static func shows(_ url: URL) -> Bool {
@@ -38,6 +42,17 @@ struct MediaPager: View {
                     Text(verbatim: "\(index + 1) / \(urls.count)").monospacedDigit()
                 }
                 Spacer()
+                Button(action: save) {
+                    switch saving {
+                    case .idle, .failed, .denied: LucideIcon("download")
+                    case .saving: ProgressView().tint(.white)
+                    case .saved: LucideIcon("check")
+                    }
+                }
+                .frame(width: 44, height: 44).contentShape(.rect)
+                .disabled(saving.isSaving)
+                .accessibilityLabel("Save")
+                .accessibilityIdentifier("media-save")
                 ShareLink(item: current) { LucideIcon("share").frame(width: 44, height: 44).contentShape(.rect) }
                 .accessibilityLabel("Share")
             }
@@ -53,10 +68,67 @@ struct MediaPager: View {
             Pages(urls: urls, current: $current, pull: $pull, load: load, close: close)
                 .ignoresSafeArea(edges: [.horizontal, .bottom])
         }
+        .overlay(alignment: .bottom) {
+            if let status = saving.status {
+                status.font(.footnote.weight(.medium)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.black.opacity(0.7), in: Capsule())
+                    .padding(.bottom, 32)
+                    .accessibilityIdentifier("media-save-status")
+            }
+        }
+        .onChange(of: current) {
+            saveTask?.cancel()
+            saving = .idle
+        }
+        .onDisappear { saveTask?.cancel() }
         .background(Color.black.opacity(1 - min(pull / 300, 0.6)).ignoresSafeArea())
         .opacity(closing ? 0 : 1)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .presentationBackground(.clear)
+    }
+
+    /// Puts the open image or video in Photos. A video not yet on disk, or an
+    /// image from a link, is downloaded first, counting the bytes as they arrive.
+    private func save() {
+        let url = current
+        if PHPhotoLibrary.authorizationStatus(for: .addOnly).isDenied {
+            saving = .denied
+            if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+            return
+        }
+        saveTask?.cancel()
+        saving = .saving(done: 0, total: 0)
+        saveTask = Task {
+            // Turning the page cancels this task, but Photos still finishes
+            // what it began: nothing it reports may land on the new page.
+            func show(_ state: Saving) { if !Task.isCancelled { saving = state } }
+            var temp: URL?
+            defer { if let temp { try? FileManager.default.removeItem(at: temp) } }
+            do {
+                var local = try await load(url)
+                try Task.checkCancellation()
+                if !local.isFileURL {
+                    local = try await DownloadProgress.fetch(local) { done, total in
+                        Task { @MainActor in if current == url, saving.isSaving { saving = .saving(done: done, total: total) } }
+                    }
+                    temp = local
+                } else if let size = try? local.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                    show(.saving(done: 0, total: Int64(size)))
+                }
+                let video = MediaPager.isVideo(url)
+                try await PHPhotoLibrary.shared().performChanges {
+                    if video {
+                        PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: local)
+                    } else {
+                        PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: local)
+                    }
+                }
+                show(.saved)
+            } catch {
+                show(PHPhotoLibrary.authorizationStatus(for: .addOnly).isDenied ? .denied : .failed)
+            }
+        }
     }
 
     /// Fades out where it is; the cover's own slide down is skipped.
@@ -71,11 +143,70 @@ struct MediaPager: View {
     }
 }
 
+private extension PHAuthorizationStatus {
+    var isDenied: Bool { self == .denied || self == .restricted }
+}
+
+/// What the Save button shows: nothing yet, the bytes copied so far, or how it ended.
+private enum Saving: Equatable {
+    case idle, saved, failed, denied
+    case saving(done: Int64, total: Int64)
+
+    var isSaving: Bool {
+        if case .saving = self { true } else { false }
+    }
+
+    var status: Text? {
+        switch self {
+        case .idle: nil
+        case .saved: Text("Saved")
+        case .failed: Text("Couldn't save. Try again.")
+        case .denied: Text("Allow Photos access in Settings.")
+        case .saving(let done, let total):
+            Text("Saving…") + Text(verbatim: Self.size(done, of: total))
+        }
+    }
+
+    private static func size(_ done: Int64, of total: Int64) -> String {
+        let bytes = { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+        if total <= 0 { return done > 0 ? " \(bytes(done))" : "" }
+        return done > 0 ? " \(bytes(done)) / \(bytes(total))" : " \(bytes(total))"
+    }
+}
+
+/// Downloads a link to a temp file Photos can read, reporting the bytes as they arrive.
+final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let update: @Sendable (Int64, Int64) -> Void
+    private var watching: NSKeyValueObservation?
+    init(_ update: @escaping @Sendable (Int64, Int64) -> Void) { self.update = update }
+
+    /// The caller removes the file. Its name keeps the link's extension, else the
+    /// type's, since Photos reads the kind of file from it.
+    static func fetch(_ remote: URL, session: URLSession = .shared, progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> URL {
+        let watcher = DownloadProgress(progress)
+        let (file, response) = try await session.download(from: remote, delegate: watcher)
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else { throw URLError(.badServerResponse) }
+        let ext = [remote.pathExtension, response.mimeType.flatMap { UTType(mimeType: $0)?.preferredFilenameExtension } ?? ""]
+            .first { !$0.isEmpty } ?? "jpg"
+        let local = file.deletingLastPathComponent().appending(path: "\(UUID().uuidString).\(ext)")
+        try FileManager.default.moveItem(at: file, to: local)
+        return local
+    }
+
+    /// A per-task delegate gets no download callbacks, so the bytes are read off the task.
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        watching = task.observe(\.countOfBytesReceived) { [update] task, _ in
+            update(task.countOfBytesReceived, task.countOfBytesExpectedToReceive)
+        }
+    }
+}
+
 private struct Pages: UIViewControllerRepresentable {
     let urls: [URL]
     @Binding var current: URL
     @Binding var pull: CGFloat
-    let load: (URL) async throws -> Void
+    let load: (URL) async throws -> URL
     let close: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -103,22 +234,10 @@ private struct Pages: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
         var parent: Pages
-        /// Each video's fetch in flight, shared by its pages: one swiped away
-        /// and back while the file is still coming waits for the same fetch.
-        private var loads: [URL: Task<Void, Error>] = [:]
         init(_ parent: Pages) { self.parent = parent }
 
         func page(_ url: URL) -> UIViewController & Page {
-            MediaPager.isVideo(url) ? PlayerPage(url: url, load: load) : ZoomPage(url: url)
-        }
-
-        private func load(_ url: URL) async throws {
-            let task = loads[url] ?? Task { try await parent.load(url) }
-            loads[url] = task
-            // Once done it is forgotten, so a retry, or a file trimmed since,
-            // fetches anew.
-            defer { if loads[url] == task { loads[url] = nil } }
-            try await task.value
+            MediaPager.isVideo(url) ? PlayerPage(url: url, load: parent.load) : ZoomPage(url: url)
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
@@ -235,10 +354,10 @@ private final class ZoomPage: UIViewController, Page, UIScrollViewDelegate {
 /// if that fails, the page says so and offers to try again.
 private final class PlayerPage: UIViewController, Page {
     let url: URL
-    private let load: (URL) async throws -> Void
+    private let load: (URL) async throws -> URL
     private let player = AVPlayerViewController()
 
-    init(url: URL, load: @escaping (URL) async throws -> Void) {
+    init(url: URL, load: @escaping (URL) async throws -> URL) {
         self.url = url
         self.load = load
         super.init(nibName: nil, bundle: nil)
@@ -258,24 +377,23 @@ private final class PlayerPage: UIViewController, Page {
         Task { await show() }
     }
 
+    /// Plays as soon as the video's start has been read, whether from its
+    /// copy or streamed from its link; the spinner shows until then.
     private func show() async {
-        if !FileManager.default.fileExists(atPath: url.path) {
-            let spinner = UIActivityIndicatorView(style: .large)
-            spinner.color = .white
-            centre(spinner)
-            spinner.startAnimating()
-            defer { spinner.removeFromSuperview() }
-            do {
-                try await load(url)
-            } catch {
-                offerRetry(String(localized: "Couldn't load the video. Try again.")) { [weak self] in Task { await self?.show() } }
-                return
-            }
+        let spinner = UIActivityIndicatorView(style: .large)
+        spinner.color = .white
+        centre(spinner)
+        spinner.startAnimating()
+        defer { spinner.removeFromSuperview() }
+        guard let source = try? await load(url),
+              case let asset = AVURLAsset(url: source), (try? await asset.load(.isPlayable)) == true else {
+            offerRetry(String(localized: "Couldn't load the video. Try again.")) { [weak self] in Task { await self?.show() } }
+            return
         }
         // The default category is muted by the silent switch, and voice input
         // leaves it on .record; a video plays its sound like Photos does.
         try? AVAudioSession.sharedInstance().setCategory(.playback)
-        player.player = AVPlayer(url: url)
+        player.player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
     }
 
     override func viewWillDisappear(_ animated: Bool) {

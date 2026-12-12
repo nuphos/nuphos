@@ -1,0 +1,40 @@
+import { z } from 'zod'
+
+import type { BoardItem } from '@/models/boards'
+
+function validJson(value: unknown, depth = 0): boolean {
+  if (depth > 32) return false
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every((entry: unknown) => validJson(entry, depth + 1))
+  if (value && typeof value === 'object') {
+    return Object.values(value).every((entry: unknown) => validJson(entry, depth + 1))
+  }
+
+  return true
+}
+
+const dataSchema = z
+  .custom<Record<string, unknown>>(
+    (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
+    'Expected a JSON object',
+  )
+  .refine(
+    (value) => validJson(value),
+    'Item data contains an invalid value or exceeds the nesting limit',
+  )
+  .transform((value) => JSON.stringify(value))
+  .refine((json) => Buffer.byteLength(json) <= 16_384, 'Item data must fit within 16 KiB')
+const itemVersion = z
+  .number()
+  .int()
+  .positive()
+  .max(Number.MAX_SAFE_INTEGER - 1)
+
+export const createItemSchema = z.object({ data: dataSchema }).strict()
+export const updateItemSchema = createItemSchema.extend({ version: itemVersion })
+export const deleteItemSchema = z.object({ version: itemVersion }).strict()
+export const MAX_ITEMS = 200
+
+export function serializeItem({ id, version, dataJson }: BoardItem) {
+  return { id, version, data: JSON.parse(dataJson) as Record<string, unknown> }
+}

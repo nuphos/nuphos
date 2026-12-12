@@ -38,7 +38,7 @@ export function pushTimelineEvent(event: ConversationTimelineEvent) {
   return { timelineEvents: { $each: [event], $slice: -MAX_TIMELINE_EVENTS } }
 }
 
-/** Takes away an agent's couldn't-reply line in a channel: it replied there, or a newer one replaces it. */
+/** Takes away an agent's couldn't-reply record in a channel: it replied there, or a newer one replaces it. */
 export async function clearReplyFailed(channelId: string, agentId: string) {
   await agentConversations().updateOne(
     { sessionId: channelId },

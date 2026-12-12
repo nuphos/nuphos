@@ -66,6 +66,9 @@ async function connectDesktop(
     /** Connected but has not sent its first frame yet. */
     silent?: boolean
     recordAgents?: () => Promise<void>
+    /** Answers every ping, as an awake computer does. */
+    pong?: boolean
+    steady?: () => void
   } = {},
 ): Promise<Desktop> {
   const desktop = { frames: [] as BackendFrame[] } as Desktop
@@ -76,6 +79,7 @@ async function connectDesktop(
     {
       send: (frame) => {
         desktop.frames.push(frame)
+        if (options.pong && frame.t === 'ping') desktop.send({ t: 'pong' })
         if (!options.echo) return
         if (frame.t === 'open') desktop.send({ t: 'opened', s: frame.s })
         if (frame.t === 'data') desktop.send({ t: 'data', s: frame.s, d: `echo:${frame.d}` })
@@ -92,6 +96,7 @@ async function connectDesktop(
       heartbeatMs: options.heartbeatMs ?? 60_000,
       ...(options.idleTimeoutMs ? { idleTimeoutMs: options.idleTimeoutMs } : {}),
       ...(options.recordAgents ? { recordAgents: options.recordAgents } : {}),
+      ...(options.steady ? { connectionSteady: options.steady } : {}),
     },
   )
   desktop.send = (frame) => {
@@ -347,6 +352,33 @@ describe('local runtime tunnel', () => {
     expect(await installing()).toBe(true)
   })
 
+  test('the computer’s own agent shows in presence as soon as it installs, not at the next heartbeat', async () => {
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(createLocalTunnelBus(), presence, new Set(['t1']), {
+      recordAgents: async () => {},
+    })
+    const report = (antigravity: { installed: boolean; loggedIn: boolean; installing?: true }) =>
+      desktop.send({
+        t: 'status',
+        status: {
+          agents: {
+            'claude-code': { cli: { installed: true, loggedIn: true } },
+            antigravity: { cli: antigravity },
+          },
+        },
+      })
+    const installing = async () =>
+      (await presence.get(owner.userId, owner.deviceId))?.status?.agents.antigravity?.cli.installing
+
+    report({ installed: false, loggedIn: false })
+    for (let i = 0; i < 100 && !(await presence.get(owner.userId, owner.deviceId))?.status; i++)
+      await tick()
+    // The heartbeat is a minute away: only the status report itself can write this.
+    report({ installed: false, loggedIn: false, installing: true })
+    for (let i = 0; i < 100 && (await installing()) !== true; i++) await tick()
+    expect(await installing()).toBe(true)
+  })
+
   test('a newer connection from the same computer supersedes the old one', async () => {
     const bus = createLocalTunnelBus()
     const presence = createMemoryPresenceStore()
@@ -443,8 +475,8 @@ describe('local runtime tunnel', () => {
     tunnels.push(...held)
     const start = Date.now()
 
-    closeTunnelsForRestart(90)
-    await eventually(() => closes.length === 3)
+    await closeTunnelsForRestart(90)
+    expect(closes).toHaveLength(3)
     expect(closes.map((close) => close.code)).toEqual([1012, 1012, 1012])
     expect(closes[0]!.at - start).toBeLessThan(30)
     expect(closes[2]!.at - start).toBeGreaterThanOrEqual(55)
@@ -486,6 +518,71 @@ describe('local runtime tunnel', () => {
     expect(
       lines.find((line) => line.event === 'agent.local_runtime.tunnel_closed'),
     ).not.toHaveProperty('team_ids')
+  })
+
+  test('a computer that falls silent seconds after connecting is never steady', async () => {
+    // A sleeping Mac's dark wake: the tunnel opens, then the computer sleeps again.
+    let steady = 0
+    const desktop = await connectDesktop(
+      createLocalTunnelBus(),
+      createMemoryPresenceStore(),
+      new Set(['t1']),
+      {
+        heartbeatMs: 10,
+        idleTimeoutMs: 60,
+        steady: () => steady++,
+      },
+    )
+
+    await eventually(() => desktop.closed !== undefined)
+    expect(steady).toBe(0)
+  })
+
+  test('a computer that keeps answering is steady once, after three heartbeats', async () => {
+    let steady = 0
+    let steadyAfter = 0
+    const opened = Date.now()
+
+    await connectDesktop(createLocalTunnelBus(), createMemoryPresenceStore(), new Set(['t1']), {
+      heartbeatMs: 10,
+      pong: true,
+      steady: () => {
+        steady++
+        steadyAfter = Date.now() - opened
+      },
+    })
+
+    await eventually(() => steady > 0)
+    expect(steadyAfter).toBeGreaterThanOrEqual(30)
+    for (let i = 0; i < 10; i++) await tick()
+    expect(steady).toBe(1)
+  })
+
+  test('the opened tunnel logs which app holds it', async () => {
+    const lines = await logged('log', async () => {
+      tunnels.push(
+        await attachRuntimeTunnel(
+          owner.userId,
+          owner.deviceId,
+          { send: () => {}, close: () => {} },
+          {
+            bus: createLocalTunnelBus(),
+            presence: createMemoryPresenceStore(),
+            isMember: async () => true,
+            heartbeatMs: 60_000,
+          },
+          'nuphos-desktop/1.2.3',
+        ),
+      )
+    })
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        event: 'agent.local_runtime.tunnel_opened',
+        device_id: owner.deviceId,
+        client: 'nuphos-desktop/1.2.3',
+      }),
+    )
   })
 
   test('the computer reports why it gave up its last tunnel', async () => {
@@ -595,6 +692,47 @@ test('the first frame advertises presence with the status it carries', async () 
   expect((await presence.get('u1', 'd1'))?.status?.localExec).toBe(true)
 })
 
+test('a recovered model catalog is published before the next heartbeat', async () => {
+  const presence = createMemoryPresenceStore()
+  const tunnel = await attachRuntimeTunnel(
+    'u1',
+    'd1',
+    { send() {}, close() {} },
+    { bus: createLocalTunnelBus(), presence, isMember: async () => true, heartbeatMs: 60_000 },
+  )
+
+  tunnels.push(tunnel)
+  const report = (failed: boolean) =>
+    tunnel.receive(
+      JSON.stringify({
+        t: 'status',
+        status: {
+          agents: {
+            codex: {
+              cli: { installed: true, loggedIn: true },
+              models: {
+                models: failed ? [] : [{ id: 'fixture', name: 'Fixture' }],
+                defaultModel: failed ? '' : 'fixture',
+                controls: {},
+                ...(failed ? { failed: true } : {}),
+              },
+            },
+          },
+        },
+      }),
+    )
+
+  report(true)
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agents.codex?.models?.failed).toBe(true)
+
+  report(false)
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agents.codex?.models?.models).toEqual([
+    { id: 'fixture', name: 'Fixture' },
+  ])
+})
+
 test('a model catalog over its bounds costs the catalog, never the presence', async () => {
   const presence = createMemoryPresenceStore()
   const tunnel = await attachRuntimeTunnel(
@@ -603,7 +741,7 @@ test('a model catalog over its bounds costs the catalog, never the presence', as
     { send: () => {}, close: () => {} },
     { bus: createLocalTunnelBus(), presence, isMember: async () => true },
   )
-  const models = Array.from({ length: 201 }, (_, i) => ({ id: `m${i}`, name: `M${i}` }))
+  const models = Array.from({ length: 501 }, (_, i) => ({ id: `m${i}`, name: `M${i}` }))
 
   tunnels.push(tunnel)
   tunnel.receive(

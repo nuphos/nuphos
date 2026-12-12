@@ -48,6 +48,30 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     read += `\n${last}`
   }
   const marker = (read.match(MARKER) ?? []).at(-1) ?? 'E2E_DELIVERY:missing'
+
+  // #6258: history reads earlier posts without moving the read place, so a plain read still comes back empty.
+  if (marker === 'E2E_DELIVERY:history') {
+    const steps = [
+      ['plain-again', {}],
+      ['limit', { limit: 2 }],
+      ['before', { limit: 2 }],
+      ['plain-last', {}],
+    ]
+    let oldest
+
+    for (const [step, args] of steps) {
+      const message = await call(sessionId, 'channel_read', {
+        label: 'Read history',
+        channelId,
+        ...args,
+        ...(step === 'before' ? { before: oldest } : {}),
+      })
+      const found = indexes(message.result?.content?.[0]?.text ?? '').map(Number)
+
+      if (step === 'limit') oldest = Math.min(...found)
+      log({ sessionId, event: 'channel-history', detail: JSON.stringify({ step, found }) })
+    }
+  }
   const who = read.includes('E2E_WHO') ? ` from=${whoAsked(read, marker)}` : ''
 
   // A post marked E2E_DELIVERY:hold-… is answered only once the scenario writes `release` beside
@@ -58,12 +82,23 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     while (!existsSync(release)) await new Promise((resolve) => setTimeout(resolve, 100))
   }
 
+  // #5162: E2E_DELIVERY:silent-once ends its first turn without channel_post, as a Bot that
+  // answered only in its own transcript. Only the backend's reminder gets the answer posted.
+  if (
+    marker === 'E2E_DELIVERY:silent-once' &&
+    !text.includes('ended without calling channel_post')
+  ) {
+    log({ sessionId, marker, event: 'channel-silent' })
+
+    return
+  }
+
   // E2E_TWO_POSTS posts twice and works on, as a Bot that reports and keeps going.
   const twice = read.includes('E2E_TWO_POSTS')
 
   if (twice)
     await call(sessionId, 'channel_post', { label: 'Ack', channelId, text: `FIRST ${marker}` })
-  // E2E_REPLY_TO answers the post that carries it, by its index, so the answer quotes it.
+  // E2E_REPLY_TO answers the post that carries it, by its index.
   const asked = [...read.matchAll(/"index":\s*(\d+)((?:(?!"index":)[\s\S])*)/g)].find((match) =>
     match[2].includes('E2E_REPLY_TO'),
   )

@@ -12,7 +12,7 @@ import { AppError } from '@/lib/errors'
 
 const handBackBody = z.object({ tab: z.number().int().positive() }).strict()
 
-/** A person closed a browser window the agent showed them: the agent is woken to carry on. */
+/** A person left or closed a browser tab the agent showed them: the agent is woken to carry on. */
 agent.post('/conversations/:sessionId/browser/hand-back', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
   const conversation = await assertConversationSendable(

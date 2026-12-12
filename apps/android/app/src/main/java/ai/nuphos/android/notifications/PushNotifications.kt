@@ -67,6 +67,7 @@ class PushNotifications(private val app: NuphosApplication) : Application.Activi
             prefs.edit().remove("account").remove("login_hash").remove("consent_granted").commit()
         }
         app.localNotifications.clear(clearPending)
+        app.localNotifications.clearComputerAlerts()
         if (FirebaseApp.getApps(app).isNotEmpty()) FirebaseMessaging.getInstance().isAutoInitEnabled = false
         if (oldLogin != null && oldRegistration != null) unregistering = scope.launch {
             mutex.withLock {
@@ -152,7 +153,7 @@ class PushNotifications(private val app: NuphosApplication) : Application.Activi
     fun receive(data: Map<String, String>) {
         // Rendered before the lock, so registration and binding never wait on an SVG decode.
         val sender = if (data["kind"] == "badge") null else NotificationSender.from(data)
-        val face = sender?.let { NotificationAvatars.bitmap(app, it.avatarFile) }
+        val face = sender?.let { NotificationAvatars.bitmap(app, it) }
         synchronized(bindingLock) {
             if (!prefs.getBoolean("consent_granted", false)) return
             val savedToken = app.tokenStore.read() ?: return
@@ -164,7 +165,15 @@ class PushNotifications(private val app: NuphosApplication) : Application.Activi
                 if (badge != null) app.localNotifications.updateBadge(badge)
                 return
             }
+            if (data["kind"] == "computer") {
+                ComputerAlert.from(data)?.let(app.localNotifications::postComputerAlert)
+                return
+            }
             val target = LocalNotificationTarget.from(account, data["teamId"], data["sessionId"]) ?: return
+            // A post from a Bot on the widgets turns it unread with that post (#5803), unless the
+            // app is started and publishes them itself.
+            if (PushBindingPolicy.patchesWidgets(started > 0))
+                data["body"]?.takeIf { it.isNotBlank() }?.let { ai.nuphos.android.widget.BotWidgets.received(app, target.teamId, target.sessionId, it) }
             if (PushBindingPolicy.isReading(started > 0, reading, target)) {
                 if (badge != null) app.localNotifications.updateBadge(badge)
                 return

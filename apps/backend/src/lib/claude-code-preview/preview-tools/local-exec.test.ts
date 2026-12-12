@@ -38,6 +38,7 @@ const options: AgentCredentialOptions = {
   devices: [
     { deviceId: 'mac', label: 'MacBook', platform: 'darwin', available: true },
     { deviceId: 'pc', label: 'Desktop PC', platform: 'win32', available: true },
+    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: true },
     { deviceId: 'asleep', label: 'Asleep', platform: 'darwin', available: false },
     {
       deviceId: 'box',
@@ -70,7 +71,7 @@ const access: AgentCredentialAccess = {
   secureframeIntegrationIds: [],
   jiraSiteIds: [],
   asanaAccountIds: [],
-  deviceIds: ['mac', 'asleep', 'gone', 'box', 'broken'],
+  deviceIds: ['mac', 'asleep', 'gone', 'box', 'broken', 'locked'],
   updatedAt: new Date(),
   updatedBy: 'u1',
 }
@@ -80,7 +81,8 @@ const fixture = (deviceId: string) => ({
   deviceId,
   label: deviceId,
   platform: 'linux',
-  allowLocalExec: true,
+  // A selected computer whose owner allows no commands on it.
+  allowLocalExec: deviceId !== 'locked',
   createdAt: new Date(),
   updatedAt: new Date(),
   ...(deviceId === 'box' ? { box: { provider: 'instabox' as const, teamId: 't1' } } : {}),
@@ -113,10 +115,31 @@ describe('localExecToolModule', () => {
     const module = await localExecToolModule(ctx)
     const names = module.definitions.map((definition) => (definition as { name: string }).name)
 
-    const tools = ['local_upload', 'local_download', 'local_terminal', 'local_exec']
+    const tools = [
+      'local_upload',
+      'local_download',
+      'local_terminal',
+      'local_exec',
+      'vault_list',
+      'vault_get',
+    ]
 
     expect(names).toEqual(tools)
     expect(Object.keys(module.handlers(ctx))).toEqual(tools)
+  })
+
+  test('opens no Vault item on a selected computer that allows no commands', async () => {
+    const module = await localExecToolModule(ctx)
+    const result = await module.handlers(ctx).vault_get!({
+      label: 'get',
+      owner: 'alice',
+      item: 'note',
+      device: 'locked',
+    })
+
+    expect(result.structuredContent).toEqual({
+      error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
+    })
   })
 
   test('offers selected devices that are available, and offline Boxes with a wake', async () => {

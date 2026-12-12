@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">การควบคุมซอร์สโค้ด</string>
     <string name="connectors_category_project_management">การจัดการโปรเจกต์</string>
     <string name="connectors_category_document">เอกสาร</string>
+    <string name="connectors_category_design">การออกแบบ</string>
     <string name="connectors_category_email">อีเมล</string>
     <string name="connectors_category_messaging">การส่งข้อความ</string>
     <string name="connectors_category_other">อื่นๆ</string>
@@ -61,4 +62,27 @@
     <string name="connectors_error_invalid">ป้อน %1$s ที่ถูกต้อง</string>
     <string name="connectors_error_need_api_token">ระบุโทเค็น API อย่างน้อยหนึ่งรายการ</string>
     <string name="connectors_error_need_token_or_login">ระบุโทเค็น หรือระบุทั้งชื่อผู้ใช้และรหัสผ่าน</string>
+    <string name="connectors_personal_title">การเชื่อมต่อของฉัน</string>
+    <string name="connectors_shared_title">แชร์กับทีม</string>
+    <string name="connectors_personal_intro">เชื่อมต่อบัญชีของคุณเองเพื่อให้บอทและงานของคุณทำงานในนามของคุณ</string>
+    <string name="connectors_personal_summary_github">คอมมิต PR และความคิดเห็นจะถูกสร้างในนามของคุณ</string>
+    <string name="connectors_personal_summary_linear">Issue และความคิดเห็นจะถูกสร้างในนามของคุณ</string>
+    <string name="connectors_personal_summary_gmail">อ่าน ร่าง และส่งอีเมลของคุณ</string>
+    <string name="connectors_personal_summary_google_drive">ค้นหา อ่าน และบันทึกไฟล์ของคุณเอง</string>
+    <string name="connectors_personal_summary_google_calendar">ดูตารางเวลาและสร้างกิจกรรม</string>
+    <string name="connectors_personal_summary_outlook">อ่าน ร่าง และส่งอีเมล Outlook ของคุณ</string>
+    <string name="connectors_personal_summary_outlook_calendar">ดูตารางนัดหมาย Outlook ของคุณและตั้งกิจกรรม</string>
+    <string name="connectors_personal_summary_onedrive">ค้นหา อ่าน และบันทึกไฟล์ OneDrive ของคุณเอง</string>
+    <string name="connectors_personal_summary_microsoft_teams">อ่านและโพสต์แชทและข้อความในแชนเนลของคุณ ต้องใช้บัญชีที่ทำงานหรือโรงเรียน</string>
+    <string name="connectors_personal_connected_as">เชื่อมต่อในชื่อ %1$s</string>
+    <string name="connectors_personal_reconnect_required">ต้องเชื่อมต่อใหม่</string>
+    <string name="connectors_personal_reconnect">เชื่อมต่อใหม่</string>
+    <string name="connectors_personal_disconnect">ยกเลิกการเชื่อมต่อ</string>
+    <string name="connectors_personal_disconnect_title">ยกเลิกการเชื่อมต่อ %1$s</string>
+    <string name="connectors_personal_connect_another">เชื่อมต่อบัญชีอื่น</string>
+    <string name="connectors_personal_disconnect_failed">ไม่สามารถยกเลิกการเชื่อมต่อ %1$s</string>
+    <string name="connectors_personal_google_client">ต้องเพิ่ม Google OAuth client ในการตั้งค่าทีมก่อน</string>
+    <string name="connectors_personal_disconnect_account">%1$s จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการ บัญชีอื่นของคุณยังเชื่อมต่ออยู่ Bot และงานที่ใช้ %1$s อาจต้องเลือกบัญชีอื่น</string>
+    <string name="connectors_personal_disconnect_google">บอทและงานของคุณจะไม่มีสิทธิ์เข้าถึงอีกต่อไป Google จะเพิกถอนสิทธิ์เมื่อไม่ได้เชื่อมต่อทั้ง Gmail และ Google Drive แล้ว</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s จะถูกตัดการเชื่อมต่อ บอทและงานที่ใช้บัญชีนี้จะไม่มีสิทธิ์เข้าถึงอีกต่อไป</string>
 </resources>

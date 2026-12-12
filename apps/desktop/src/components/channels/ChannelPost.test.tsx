@@ -30,11 +30,10 @@ test("a Bot's post is headed by its name alone, never an Agent tag", () => {
       at={0}
       first
       fresh={false}
-      ownAgent
       viewerId="viewer"
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
-      onOpenSession={() => {}}
+      onOpenBot={() => {}}
     />,
   )
 
@@ -65,11 +64,10 @@ const answer = (viewerId: string, answeredInInbox: boolean) =>
       at={0}
       first
       fresh={false}
-      ownAgent={false}
       viewerId={viewerId}
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
-      onOpenSession={() => {}}
+      onOpenBot={() => {}}
       answeredInInbox={answeredInInbox}
     />,
   )
@@ -102,11 +100,10 @@ test("a teammate's bubble is filled like a Bot's, not outlined", () => {
         at={0}
         first
         fresh={false}
-        ownAgent={false}
         viewerId="viewer"
         teamId="t"
         links={{ channelId: 'c', renderLink: (_, children) => children }}
-        onOpenSession={() => {}}
+        onOpenBot={() => {}}
       />,
     )
   const bubbleClass = (markup: string) => markup.match(/class="([^"]*rounded-tl-md[^"]*)"/)?.[1]
@@ -122,4 +119,97 @@ test("a teammate's bubble is filled like a Bot's, not outlined", () => {
 
   assert.ok(bubbleClass(render(botPost))?.includes('bg-state-selected'))
   assert.equal(bubbleClass(render(teammate)), bubbleClass(render(botPost)))
+})
+
+test("a reply's quote spans its bubble's full width without widening it", () => {
+  for (const viewer of ['u1', 'someone-else']) {
+    const quote =
+      answer(viewer, false).match(/<button[^>]*title="Which regions\?"[^>]*>/)?.[0] ?? ''
+
+    assert.ok(quote.includes('w-[calc(100%+0.5rem)]'), viewer)
+    assert.ok(quote.includes('[contain:inline-size]'), viewer)
+    assert.ok(!quote.includes('max-w-[18rem]'), viewer)
+    // Its minimum reads the row's width, so a narrow pane shrinks it with the bubble.
+    assert.ok(quote.includes('min-w-[min(15rem,calc(100cqw-6rem))]'), viewer)
+  }
+})
+
+test('every post row is the inline-size container the quote measures', () => {
+  for (const viewer of ['u1', 'someone-else']) {
+    const row =
+      answer(viewer, false)
+        .match(/^<div class="([^"]*)"/)?.[1]
+        .split(' ') ?? []
+
+    assert.ok(row.includes('group/post'), viewer)
+    assert.ok(row.includes('[container-type:inline-size]'), viewer)
+  }
+})
+
+const mentioning = (text: string, mentions?: { id: string; displayName: string }[]) =>
+  renderToStaticMarkup(
+    <ChannelMessage
+      message={
+        {
+          id: 'm3',
+          role: 'user',
+          parts: [{ type: 'text', text }],
+          createdAt: '2026-11-18T09:00:00Z',
+          metadata: {
+            version: 1,
+            sender: { type: 'user', id: 'u1', displayName: 'Mei' },
+            source: 'nuphos',
+            sentAt: '2026-11-18T09:00:00Z',
+            mentions,
+          },
+        } as unknown as AgentPersistedMessage
+      }
+      at={0}
+      first
+      fresh={false}
+      viewerId="viewer"
+      teamId="t"
+      links={{
+        channelId: 'c',
+        renderLink: (href, children) => <a href={href}>{children}</a>,
+        agentMentions: [{ id: 'agent:bot-1', displayName: '測試助手' }],
+      }}
+      onOpenBot={() => {}}
+    />,
+  )
+
+test("a post addressing the chat's agent links its @Name as that agent", () => {
+  assert.match(mentioning('@測試助手 say hello'), /href="#mention:agent%3Abot-1"/)
+})
+
+test('a person keeps a name the chat’s agent shares', () => {
+  const markup = mentioning('@測試助手 hi', [{ id: 'u2', displayName: '測試助手' }])
+
+  assert.match(markup, /href="#mention:u2"/)
+  assert.doesNotMatch(markup, /agent%3A/)
+})
+
+test('a post shows its reactions under the bubble, apart from any answer', () => {
+  const markup = renderToStaticMarkup(
+    <ChannelMessage
+      message={
+        {
+          ...botPost,
+          reactions: [{ emoji: '👀', by: [{ type: 'user', id: 'u1', name: 'Mei' }] }],
+        } as AgentPersistedMessage
+      }
+      at={0}
+      first
+      fresh={false}
+      viewerId="viewer"
+      teamId="t"
+      links={{ channelId: 'c', renderLink: (_, children) => children }}
+    />,
+  )
+
+  assert.match(markup, /data-reactions=""/)
+  assert.match(markup, /aria-label="Mei reacted with 👀"/)
+  // A viewer who may not reply may not react either: the chip only shows.
+  assert.doesNotMatch(markup, /Add reaction/)
+  assert.match(markup, /disabled=""/)
 })

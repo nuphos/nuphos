@@ -1,0 +1,54 @@
+/* eslint-disable sonarjs/no-internal-api-use -- Regression tests exercise the exact pinned adapter bundle patched in the runtime image. */
+// A computer's own Claude Code older than 2.1.326 cannot read MCP servers over
+// stdin, the SDK default from 0.3.333 on (#5541). The patched adapter must ask
+// that Claude Code for its version and choose --mcp-config explicitly, which on
+// the pinned SDK also silences its deprecation warning for the implicit default.
+import assert from 'node:assert/strict'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { ClaudeAcpAgent } from '../image/claude-agent-acp/node_modules/@agentclientprotocol/claude-agent-acp/dist/acp-agent.js'
+
+test(
+  'an old Claude Code gets its MCP servers on the command line, chosen explicitly',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'claude-mcp-delivery-'))
+    const calls = join(dir, 'calls')
+    const cli = join(dir, 'claude')
+    writeFileSync(
+      cli,
+      `#!/bin/sh\necho "$*" >> ${calls}\n[ "$1" = --version ] && echo "2.1.318 (Claude Code)"\nexit 0\n`,
+    )
+    chmodSync(cli, 0o755)
+    const warnings = []
+    process.on('warning', (warning) => warnings.push(warning.code))
+    process.env.CLAUDE_CODE_EXECUTABLE = cli
+    process.env.CLAUDE_CONFIG_DIR = join(dir, '.claude')
+
+    const agent = new ClaudeAcpAgent(
+      { sessionUpdate: async () => {} },
+      { log: () => {}, error: () => {} },
+    )
+    await agent
+      .newSession({ cwd: dir, mcpServers: [{ name: 'demo', command: 'cat', args: [], env: [] }] })
+      .catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await agent.dispose().catch(() => {})
+
+    const started = readFileSync(calls, 'utf8')
+      .split('\n')
+      .filter((line) => line && line !== '--version')
+    assert.ok(started.length > 0, 'Claude Code was not started')
+    assert.ok(
+      started.every((line) => line.includes('--mcp-config')),
+      'MCP servers were not on the command line',
+    )
+    assert.ok(
+      !warnings.includes('CLAUDE_SDK_MCP_SERVERS_ARGV_DEPRECATED'),
+      `the SDK picked the delivery itself: ${warnings.join(', ')}`,
+    )
+  },
+)

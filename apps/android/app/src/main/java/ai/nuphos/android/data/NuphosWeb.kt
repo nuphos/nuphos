@@ -22,7 +22,10 @@ object NuphosWeb {
     }
 
     /** Providers in iOS display order. */
-    enum class Provider(val raw: String, val title: String) { Apple("apple", "Apple"), Google("google", "Google") }
+    enum class Provider(val raw: String, val title: String) { Apple("apple", "Apple"), Google("google", "Google"), Oidc("oidc", "SSO") }
+
+    /** What the server offers, and the label its OpenID Connect provider (e.g. Logto) goes by. */
+    data class SocialOptions(val providers: List<Provider>, val oidcName: String = Provider.Oidc.title)
 
     /** Older servers send no header and only offer Google. */
     fun providers(header: String?): List<Provider> {
@@ -31,14 +34,17 @@ object NuphosWeb {
         return Provider.entries.filter { it.raw in configured }
     }
 
+    fun options(providersHeader: String?, oidcNameHeader: String?): SocialOptions =
+        SocialOptions(providers(providersHeader), oidcNameHeader?.trim().orEmpty().ifEmpty { Provider.Oidc.title })
+
     /** 503 means social sign-in is not configured; any other failure is retryable. */
-    fun availableProviders(client: OkHttpClient = Http.client): List<Provider> {
+    fun availableProviders(client: OkHttpClient = Http.client): SocialOptions {
         val request = Request.Builder().url("${NuphosApi.BASE_URL}/auth/social/login")
             .cacheControl(CacheControl.FORCE_NETWORK).get().build()
         client.newBuilder().callTimeout(10, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
-            if (response.code == 503) return emptyList()
+            if (response.code == 503) return SocialOptions(emptyList())
             if (!response.isSuccessful) throw IOException("Sign-in options are unavailable.")
-            return providers(response.header("X-Nuphos-Social-Providers"))
+            return options(response.header("X-Nuphos-Social-Providers"), response.header("X-Nuphos-Social-Oidc-Name"))
         }
     }
 

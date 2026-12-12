@@ -83,7 +83,6 @@ export function useLocalAgentLogin(provider: CliLoginProvider, notify: boolean) 
 
   return {
     name,
-    codex,
     login,
     busy,
     retry,

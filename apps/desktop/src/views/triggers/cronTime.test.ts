@@ -57,8 +57,14 @@ test('utcTimeOfDayInZone reports the day shift and follows DST', () => {
   assert.deepEqual(utcTimeOfDayInZone(9, 0, 'Asia/Taipei', summer), { hm: '17:00', dayShift: 0 })
 })
 
-test('zoneLabel names the zone and its current offset', () => {
-  assert.equal(zoneLabel('Asia/Taipei', at('2026-09-21T00:00:00Z')), 'Asia/Taipei, UTC+8')
-  assert.equal(zoneLabel('Asia/Kolkata', at('2026-09-21T00:00:00Z')), 'Asia/Kolkata, UTC+5:30')
+test('zoneLabel names the place, not its id, and the offset in effect there', () => {
+  assert.equal(zoneLabel('Asia/Taipei', at('2026-09-21T00:00:00Z')), 'Taipei, UTC+8')
+  assert.equal(zoneLabel('Asia/Kolkata', at('2026-09-21T00:00:00Z')), 'Kolkata, UTC+5:30')
+  assert.equal(zoneLabel('America/New_York', at('2026-01-21T00:00:00Z')), 'New York, UTC-5')
+  assert.equal(zoneLabel('America/New_York', at('2026-09-21T00:00:00Z')), 'New York, UTC-4')
+  assert.equal(
+    zoneLabel('America/Argentina/Buenos_Aires', at('2026-09-21T00:00:00Z')),
+    'Buenos Aires, UTC-3',
+  )
   assert.equal(zoneLabel('UTC', at('2026-09-21T00:00:00Z')), 'UTC')
 })

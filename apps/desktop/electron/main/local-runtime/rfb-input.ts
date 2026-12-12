@@ -19,7 +19,8 @@ const KEYS: Record<number, string> = {
 
 type Modifier = 'shift' | 'control' | 'alt' | 'meta'
 
-const MODIFIERS: Record<number, Modifier> = {
+/** Also what a Windows screen holds down for its viewer (windows-screen.ts). */
+export const MODIFIERS: Record<number, Modifier> = {
   0xffe1: 'shift',
   0xffe2: 'shift',
   0xffe3: 'control',
@@ -32,7 +33,7 @@ const MODIFIERS: Record<number, Modifier> = {
   0xffe8: 'meta',
 }
 /** RFB pointer buttons: bit 0 left, 1 middle, 2 right; 3/4 wheel up/down, 5/6 left/right. */
-const BUTTONS: [number, 'left' | 'middle' | 'right'][] = [
+export const BUTTONS: [number, 'left' | 'middle' | 'right'][] = [
   [1, 'left'],
   [2, 'middle'],
   [4, 'right'],
@@ -40,7 +41,7 @@ const BUTTONS: [number, 'left' | 'middle' | 'right'][] = [
 const WHEEL_STEP = 60
 
 /** The character a keysym types, if it types one: Latin-1, or Unicode as 0x01000000 + code point. */
-function typed(keysym: number): string | undefined {
+export function typed(keysym: number): string | undefined {
   if ((keysym >= 0x20 && keysym <= 0x7e) || (keysym >= 0xa0 && keysym <= 0xff))
     return String.fromCodePoint(keysym)
   if (keysym >= 0x01000100 && keysym <= 0x0110ffff) return String.fromCodePoint(keysym - 0x01000000)

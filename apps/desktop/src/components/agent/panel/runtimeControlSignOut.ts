@@ -1,8 +1,10 @@
 import { t } from '../../../i18n/index.ts'
 import { usable } from '../../../lib/agentName.ts'
 import { agentDisplayName } from '../../../views/settings/agentPresentation.ts'
+import { localRuntimeDevice } from './agentSignInModel.ts'
 
 import type { RuntimeControl } from './RuntimeSelector'
+import type { AtlasTeam } from '../../../types/team.ts'
 import type { RuntimeInstance } from '../../../types/runtime.ts'
 
 /** Whether the picked agent can take a message now: its Box first, then its sign-in. */
@@ -113,4 +115,18 @@ export function noAgentToRun(
   error: string | null,
 ): boolean {
   return !loading && !error && !instances.some((i) => usable(i) && !i.deletion)
+}
+
+/** Whether the cleanup deleted the free Box this local runtime id (`local_<user>_<device>…`) is on. */
+export function wasDeletedFreeBox(
+  team: Pick<AtlasTeam, 'freeBoxesDeleted'> | undefined,
+  runtimeId: string | undefined,
+): boolean {
+  const device = localRuntimeDevice(runtimeId)
+
+  return Boolean(device && team?.freeBoxesDeleted?.some(({ deviceId }) => deviceId === device))
+}
+
+export function deletedFreeBoxText(): string {
+  return t('Your free Box was shut down because it went unused for several days.')
 }

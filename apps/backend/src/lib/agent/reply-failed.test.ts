@@ -57,7 +57,7 @@ describe('a channel reply that failed (#4179)', () => {
     ])
   })
 
-  test('for any other reason leaves its owner to the channel line', async () => {
+  test('for any other reason does not tell its owner', async () => {
     const told: string[][] = []
 
     await seed('bot-b')

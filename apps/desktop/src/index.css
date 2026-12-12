@@ -40,7 +40,10 @@
     --tabs-pill-bg: rgba(var(--color-line-control), 0.48);
   }
 
-  html {
+  /* `.theme-dark` keeps a subtree dark in either theme, like the image viewer's
+     bar: it takes the dark token values (tailwind.config.js) and these. */
+  html,
+  .theme-dark {
     color-scheme: dark;
     /* Legacy names, now aliases of the semantic tokens in packages/design-tokens
        (#1632). Text secondary/tertiary are defined there under the same names. */
@@ -86,6 +89,9 @@
     --surface-hairline: rgba(255, 255, 255, 0.09);
     --surface-hairline-strong: rgba(255, 255, 255, 0.16);
     --surface-inner-highlight: rgba(255, 255, 255, 0.045);
+    --modal-scrim: rgb(0 0 0 / 0.5);
+    /* Behind the image viewer, under its blur. */
+    --viewer-scrim: rgb(0 0 0 / 0.32);
     --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px -14px rgba(0, 0, 0, 0.65);
     --surface-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.32), 0 16px 40px -16px rgba(0, 0, 0, 0.75);
     /* Cast leftwards onto whatever is sliding under a pinned column — the only
@@ -172,6 +178,8 @@
     --surface-hairline: rgba(0, 0, 0, 0.07);
     --surface-hairline-strong: rgba(0, 0, 0, 0.14);
     --surface-inner-highlight: rgba(255, 255, 255, 0.9);
+    --modal-scrim: rgb(0 0 0 / 0.3);
+    --viewer-scrim: rgb(0 0 0 / 0.12);
     --surface-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 28px -12px rgba(16, 24, 40, 0.14);
     --table-sticky-shade: linear-gradient(
       to right,
@@ -295,6 +303,22 @@
        icons and text alike, so the cursor never splits between hand and arrow
        inside one button. Disabled controls fall back to their own cursor. */
     cursor: pointer !important;
+  }
+
+  button.summary-drag-handle:not(:disabled),
+  button.summary-drag-handle:not(:disabled) * {
+    cursor: grab !important;
+  }
+
+  button.summary-drag-handle:not(:focus-visible),
+  html.summary-dragging button.summary-drag-handle {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  html.summary-dragging.summary-dragging,
+  html.summary-dragging.summary-dragging * {
+    cursor: grabbing !important;
   }
 }
 
@@ -844,7 +868,7 @@
   .message-response
     [data-streamdown='code-block']
     > div:has(> [data-streamdown='code-block-actions']) {
-    @apply -mt-7 h-7;
+    @apply top-0 h-7;
   }
 
   .message-response [data-streamdown='code-block-body'] {
@@ -1084,8 +1108,12 @@
     right: calc(var(--caption-reserve) + 0.75rem + var(--sheet-inset));
   }
 
+  /* Base UI marks its invisible outside-press backdrop (and what was open
+     before it) with this. It shares the modal layer (lib/layers.ts) and comes
+     first in its portal, so it covers what opened earlier and stays under the
+     dialog or menu that brought it. */
   [data-base-ui-inert] {
-    z-index: 999;
+    z-index: theme('zIndex.modal');
     -webkit-app-region: no-drag;
   }
 
@@ -1224,12 +1252,13 @@
   html.light .sidebar-surface {
     background-color: rgba(var(--color-appBg), 0.65);
   }
-  /* Docked in light mode, the partial alpha lets the window's vibrancy through.
-     Floating over the content while collapsed there is no vibrancy behind it —
-     only the page, which then ghosts through the panel. Keep that state opaque. */
+  /* Collapsed, the panel peeks as a card under the titlebar. Raised, edged and
+     shadowed, so it stands off the content in both themes; opaque, since there
+     is no vibrancy behind it, only the page, which would ghost through. */
   .sidebar-surface.is-floating,
   html.light .sidebar-surface.is-floating {
-    background-color: rgb(var(--color-appBg));
+    background-color: rgb(var(--color-surface-raised));
+    @apply overflow-hidden rounded-xl border border-line-control shadow-2xl shadow-black/50;
   }
 
   /*
@@ -1274,25 +1303,25 @@
 /* transitions-dev — semantic tokens + the t-* transitions used by the app.
    (card resize / skeleton reveal / icon swap / panel reveal / page side-by-side). */
 :root {
-  --resize-dur: 300ms;
+  --resize-dur: 280ms;
   --resize-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --pulse-dur: 1000ms;
   --pulse-count: 1;
   --pulse-min: 0.5;
-  --reveal-dur: 400ms;
+  --reveal-dur: 280ms;
   --reveal-blur: 2px;
   --reveal-ease: ease-in-out;
-  --icon-swap-dur: 200ms;
+  --icon-swap-dur: 280ms;
   --icon-swap-blur: 2px;
   --icon-swap-start-scale: 0.25;
   --icon-swap-ease: ease-in-out;
-  --panel-open-dur: 400ms;
-  --panel-close-dur: 350ms;
+  --panel-open-dur: 340ms;
+  --panel-close-dur: 280ms;
   --panel-translate-y: 100px;
   --panel-blur: 2px;
   --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --page-slide-dur: 200ms;
-  --page-fade-dur: 200ms;
+  --page-slide-dur: 280ms;
+  --page-fade-dur: 280ms;
   --page-slide-distance: 8px;
   --page-blur: 3px;
   --page-stagger: 0ms;
@@ -1304,8 +1333,8 @@
   --stagger-stagger: 40ms;
   --stagger-blur: 3px;
   --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --modal-open-dur: 250ms;
-  --modal-close-dur: 150ms;
+  --modal-open-dur: 340ms;
+  --modal-close-dur: 160ms;
   --modal-scale: 0.96;
   --modal-scale-close: 0.96;
   --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -1386,7 +1415,7 @@
 }
 .t-memory-detail-reveal {
   --pulse-dur: 900ms;
-  --reveal-dur: 260ms;
+  --reveal-dur: 280ms;
   min-height: 440px;
 }
 .t-memory-detail-reveal.is-revealed {
@@ -1397,7 +1426,7 @@
 }
 .t-sidebar-section-reveal {
   --pulse-dur: 900ms;
-  --reveal-dur: 240ms;
+  --reveal-dur: 280ms;
   --reveal-blur: 2px;
   min-height: 104px;
 }
@@ -1412,7 +1441,7 @@
 }
 .t-sidebar-segment-reveal {
   --pulse-dur: 850ms;
-  --reveal-dur: 180ms;
+  --reveal-dur: 280ms;
   --reveal-blur: 2px;
   display: inline-flex;
   flex-shrink: 0;
@@ -1425,7 +1454,7 @@
 }
 .t-access-avatar-reveal {
   --pulse-dur: 800ms;
-  --reveal-dur: 180ms;
+  --reveal-dur: 280ms;
   --reveal-blur: 1px;
   min-height: 24px;
 }
@@ -1555,6 +1584,53 @@
   }
 }
 
+/* Inline scroll-edge fade — .t-scroll-fade on the horizontal axis, for a row
+   that scrolls sideways: each side fades only while content is hidden past it. */
+@property --t-scroll-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --t-scroll-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.t-scroll-fade-x {
+  --t-scroll-fade-size: 3rem;
+
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--t-scroll-fade-start),
+    #000 calc(100% - var(--t-scroll-fade-end)),
+    transparent 100%
+  );
+  animation:
+    t-scroll-fade-in-start linear both,
+    t-scroll-fade-out-end linear both;
+  animation-timeline: scroll(self inline), scroll(self inline);
+  animation-range:
+    0 var(--t-scroll-fade-size),
+    calc(100% - var(--t-scroll-fade-size)) 100%;
+}
+@keyframes t-scroll-fade-in-start {
+  from {
+    --t-scroll-fade-start: 0px;
+  }
+  to {
+    --t-scroll-fade-start: var(--t-scroll-fade-size, 3rem);
+  }
+}
+@keyframes t-scroll-fade-out-end {
+  from {
+    --t-scroll-fade-end: var(--t-scroll-fade-size, 3rem);
+  }
+  to {
+    --t-scroll-fade-end: 0px;
+  }
+}
+
 /* Hover marquee — a single-line label that fades out at the inline edge it is
    clipped on instead of ending in an ellipsis. Same scroll-driven technique as
    .t-scroll-fade on the inline axis: no fade when the label fits, and as
@@ -1678,7 +1754,7 @@
    a smaller travel; the class is removed when the one-shot entrance finishes. */
 .t-message-send {
   --panel-translate-y: 6px;
-  --panel-open-dur: 250ms;
+  --panel-open-dur: 340ms;
 }
 /* Establish the entrance pose immediately before animating to data-open=true.
    Transitioning into this pose would reverse at zero progress in the same frame. */
@@ -1687,13 +1763,13 @@
 }
 .t-agent-memory-event {
   --panel-translate-y: 6px;
-  --panel-open-dur: 220ms;
-  --panel-close-dur: 150ms;
+  --panel-open-dur: 340ms;
+  --panel-close-dur: 280ms;
 }
 .t-agent-composer-reveal {
   --panel-translate-y: 14px;
-  --panel-open-dur: 360ms;
-  --panel-close-dur: 160ms;
+  --panel-open-dur: 340ms;
+  --panel-close-dur: 280ms;
   --panel-blur: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1705,8 +1781,8 @@
 /* Turn fold (Worked for Xs) — grid-rows collapse with the panel-reveal fade +
    cross-blur. Content stays mounted; the inner row clips via overflow. */
 .t-turn-fold {
-  --panel-open-dur: 320ms;
-  --panel-close-dur: 200ms;
+  --panel-open-dur: 340ms;
+  --panel-close-dur: 280ms;
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
@@ -1945,14 +2021,14 @@
 }
 .t-detail-sidebar-content {
   --panel-translate-y: 10px;
-  --panel-open-dur: 220ms;
-  --panel-close-dur: 150ms;
+  --panel-open-dur: 340ms;
+  --panel-close-dur: 280ms;
   --panel-blur: 2px;
 }
 .t-detail-loaded-content {
   --panel-translate-y: 14px;
-  --panel-open-dur: 280ms;
-  --panel-close-dur: 160ms;
+  --panel-open-dur: 340ms;
+  --panel-close-dur: 280ms;
   --panel-blur: 2px;
 }
 
@@ -2210,11 +2286,13 @@ html.platform-darwin:not(.window-fullscreen) .workspace-corner-titlebar {
   --stagger-distance: 4px;
   --stagger-stagger: 0ms;
 }
+/* A row that slides on reorder has no entrance: React re-inserts the rows a move passes, and
+   each would replay it. */
 @starting-style {
-  .t-sidebar-session:not(.t-task-row)[data-open='true'] {
+  .t-sidebar-session:not([data-task-reflow-key])[data-open='true'] {
     grid-template-rows: 0fr;
   }
-  .t-sidebar-session:not(.t-task-row).is-shown > .t-stagger-line {
+  .t-sidebar-session:not([data-task-reflow-key]).is-shown > .t-stagger-line {
     opacity: 0;
     transform: translateY(var(--stagger-distance));
   }
@@ -2293,26 +2371,19 @@ html.platform-darwin:not(.window-fullscreen) .workspace-corner-titlebar {
   }
 }
 
-/* Small resource labels need theme-specific contrast, including hover fills. */
+/* Resource states follow the same semantic palette in both themes. */
 :root {
   --resource-linear: rgb(var(--color-text-secondary));
-  --resource-started: #f2c94c;
-  --resource-triage: #fc7840;
-  --resource-open: #66d98c;
+  --resource-started: rgb(var(--color-status-warning));
+  --resource-triage: rgb(var(--color-status-attention));
+  --resource-open: rgb(var(--color-status-success));
   --resource-merged: #c4a2ff;
-  --resource-closed: #ff9aa3;
-  --resource-failing: #ff9aa3;
-  --resource-pending: #f2c94c;
+  --resource-closed: rgb(var(--color-status-danger));
+  --resource-failing: rgb(var(--color-status-danger));
+  --resource-pending: rgb(var(--color-status-warning));
 }
 html.light {
-  --resource-linear: rgb(var(--color-text-secondary));
-  --resource-started: #9a6700;
-  --resource-triage: #c2410c;
-  --resource-open: #16713a;
   --resource-merged: #7541b1;
-  --resource-closed: #b42332;
-  --resource-failing: #b42332;
-  --resource-pending: #9a6700;
 }
 .session-resource-linear {
   color: var(--resource-linear);
@@ -2380,6 +2451,36 @@ html.light {
 }
 @media (prefers-reduced-motion: reduce) {
   .sidebar-swap-in {
+    animation: none;
+  }
+}
+
+/* A bar for work with no known end: a third of the track sweeps across it. */
+@keyframes setup-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.setup-bar {
+  background: linear-gradient(90deg, transparent, rgb(var(--color-text-base)), transparent);
+  animation: setup-bar 1.4s ease-in-out infinite;
+}
+/* Dots that run from the agent's maker to the computer while it downloads. */
+@keyframes setup-route {
+  to {
+    background-position-x: 8px;
+  }
+}
+.setup-route {
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 50% / 8px 4px repeat-x;
+  animation: setup-route 0.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-bar,
+  .setup-route {
     animation: none;
   }
 }
@@ -2502,6 +2603,17 @@ html.light .workspace-desk {
 @media (prefers-reduced-motion: reduce) {
   .t-bot-task-mode {
     transition: none;
+  }
+}
+
+/* Normalize Lucide's default weight without flattening deliberate nondefault strokes. */
+.lucide[stroke-width='2'] {
+  stroke-width: 1.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
   }
 }
 

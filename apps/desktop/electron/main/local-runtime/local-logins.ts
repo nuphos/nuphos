@@ -1,5 +1,8 @@
 // This app's own sign-in, for the agents it can run a CLI login for; others sign in from Nuphos.
 
+import { callJson } from '../../agent/http.ts'
+import { readDeviceIdentity } from '../device-identity.ts'
+
 import { LocalAgentLogin, runLoginWrapper } from './agent-login.ts'
 import { loginTarget, loginWrapper } from './login-target.ts'
 
@@ -7,9 +10,24 @@ import type { LocalRuntimeState } from './controller-types.ts'
 
 type CliLoginProvider = 'claude-code' | 'codex'
 
+/**
+ * The agent is signed in here with its own login, so it runs as this person now: whoever signed
+ * it in through Nuphos no longer applies. A backend too old for this route keeps the record.
+ */
+const forgetSignInHere = (provider: CliLoginProvider) =>
+  callJson(
+    'DELETE',
+    `/agent/devices/${encodeURIComponent(readDeviceIdentity().deviceId)}/agents/${provider}/sign-in`,
+  ).then(
+    () => {},
+    () => {},
+  )
+
 export function localLogins(deps: {
   changed: () => void
   refresh: (provider: CliLoginProvider) => Promise<LocalRuntimeState>
+  /** Lists the agent, signed in here, from now on: also one removed before. */
+  adopt: (provider: CliLoginProvider) => Promise<unknown>
   userId: () => string | null
   userEnv: () => Promise<NodeJS.ProcessEnv>
   userDir: (userId: string) => string
@@ -27,6 +45,10 @@ export function localLogins(deps: {
 
           return cli?.installed === true && cli.loggedIn === true
         },
+        signedIn: () =>
+          Promise.all([deps.adopt(provider).catch(() => {}), forgetSignInHere(provider)]).then(
+            () => {},
+          ),
         // Codex's own sign-in replaces its key; Claude's leaves one in its settings.
         ...(provider === 'claude-code'
           ? {

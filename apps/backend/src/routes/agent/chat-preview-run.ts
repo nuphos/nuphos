@@ -4,8 +4,12 @@
 // on a new streamId once it has decided).
 import { randomUUID } from 'node:crypto'
 
+import { unstoreRequeuedMessages } from '@/lib/agent/db'
+import { takePendingUserMessages } from '@/lib/agent/pending-queue'
+import { usageResetsAtOf } from '@/lib/agent/reply-failed'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { bindPreviewRunFrameBridge } from '@/lib/claude-code-preview/run-frame-bridge'
+import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 
 import {
   appendAgentRunDone,
@@ -68,6 +72,35 @@ export type PreviewChatTurnArgs = {
 }
 
 /**
+ * A send launched from the queue stays there, listed and able to be taken back,
+ * until its agent starts answering: then the turn takes it. Taken back before
+ * that, the turn stops.
+ */
+export function queuedHandOff(turn: PreviewChatTurnArgs, state: PreviewRunState) {
+  const queued = turn.direct ? undefined : turn.queued
+  let taken: Promise<boolean> | undefined
+
+  return {
+    /** The agent answered. */
+    take: () => {
+      if (!queued || taken) return
+      taken = takePendingUserMessages(turn.userId, turn.sessionId, [queued]).then((took) => {
+        if (took.length === 0) state.current().abortController.abort()
+
+        return took.length > 0
+      })
+    },
+    /** requeueUnsent; a send this turn took from the queue is put back. */
+    requeue: async (
+      carried: PendingUserMessage[],
+      steered: UIMessage[],
+      stopped = false,
+      error?: unknown,
+    ) => await requeueUnsent(turn, carried, steered, stopped, error, taken ? await taken : false),
+  }
+}
+
+/**
  * The agent never received this turn's messages: the runtime refused them, or
  * the turn was stopped before its prompt went out. What the turn took from the
  * queue waits there again instead of being recorded as read. True when the
@@ -75,24 +108,48 @@ export type PreviewChatTurnArgs = {
  *
  * A stopped direct send does not go back: it would run once the queue retried.
  * A message that waited in the queue does, as the Stop may have been pressed
- * for the turn ahead of it.
+ * for the turn ahead of it. Refused for usage, it says so until its next try.
  */
 export async function requeueUnsent(
-  turn: Pick<PreviewChatTurnArgs, 'userId' | 'sessionId' | 'queued' | 'direct'>,
+  turn: Pick<
+    PreviewChatTurnArgs,
+    'userId' | 'teamId' | 'sessionId' | 'queued' | 'direct' | 'endpoint'
+  >,
   carried: PendingUserMessage[],
   steered: UIMessage[],
   stopped = false,
+  error?: unknown,
+  handedOff = false,
 ): Promise<boolean> {
   const queued = stopped && turn.direct ? undefined : turn.queued
+  const { teamId, userId, endpoint } = turn
+  const usage = outOfUsageUntilReset(error) && {
+    until: await usageResetsAtOf({ teamId, userId, runtimeId: endpoint.runtimeId }).catch(
+      () => undefined,
+    ),
+  }
 
-  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued)
+  // A send that never left the queue is counted where it waits, unless taken back.
+  const waiting = Boolean(queued) && !turn.direct && !handedOff
+
+  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued, usage, waiting)
   steered.length = 0
+  // A copy left behind still runs on the retry (turn-history), so a failed removal only shows it.
+  await unstoreRequeuedMessages({
+    sessionId: turn.sessionId,
+    ownerUserId: turn.userId,
+    teamId,
+    messageIds: [...(queued ? [queued.id] : []), ...carried.map((entry) => entry.id)],
+  }).catch(() => undefined)
 
   return Boolean(queued)
 }
 
-/** Set when the runtime connection dropped mid-turn and the turn was left to it. */
-export type TurnEnd = 'connection-lost' | undefined
+/**
+ * Set when the runtime connection dropped mid-turn and the turn was left to it; `-after-tools`
+ * when the turn had already run a tool, which sending it again would run a second time.
+ */
+export type TurnEnd = 'connection-lost' | 'connection-lost-after-tools' | undefined
 
 export type PreviewRunState = {
   current: () => AgentRun

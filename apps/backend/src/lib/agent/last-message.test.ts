@@ -131,8 +131,13 @@ describe('lastMessage', () => {
 
   test("the viewer's own post and a 1:1 chat carry no sender", async () => {
     await post([{ type: 'text', text: 'hi' }], { type: 'user', id: 'me', name: 'Me' })
-    expect(await lastMessage(channel, 'me')).toEqual({ text: 'hi' })
+    expect(await lastMessage(channel, 'me')).toEqual({ text: 'hi', mine: true })
     expect(await lastMessage(chat, 'ann')).toEqual({ text: 'hi' })
+  })
+
+  test("the viewer's own post says so in a Bot's 1:1 chat too", async () => {
+    await post([{ type: 'text', text: 'hi' }], { type: 'user', id: 'me', name: 'Me' })
+    expect(await lastMessage(chat, 'me')).toEqual({ text: 'hi', mine: true })
   })
 
   test('markdown reads as plain text, a link cut short included', async () => {

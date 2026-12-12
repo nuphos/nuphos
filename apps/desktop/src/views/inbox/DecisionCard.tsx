@@ -17,6 +17,7 @@ import { DecisionOptions, PILL } from '../../components/agent/panel/DecisionOpti
 import { DecisionTitle } from '../../components/agent/panel/DecisionTitle'
 import { botChatQuestion } from '../../components/channels/botChatQuestion'
 import { BotChatQuestion } from '../../components/channels/BotChatQuestions'
+import { PushedFiles } from '../../components/channels/ChannelFiles'
 import { useBotCredentials } from '../../components/channels/useBotCredentials'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
@@ -35,10 +36,11 @@ import type { AgentConversation, AgentInputRequest } from '../../api/agent-types
  * as its headline and what the agent wrote to decide it from. A choice, of one
  * answer or several, is the card's own row of options, "Other…" to answer in
  * words, Snooze and Dismiss, all the same pill; the answer wakes the agent that
- * asked, and no message is sent. A secret or an integration keeps the card the
- * conversation draws: a secret sends only where
+ * asked, and no message is sent. A secret, an integration or a computer keeps
+ * the card the conversation draws: a secret sends only where
  * its value was saved, and an integration is selected in the asking
- * conversation's credentials, by whoever may change them. Snooze sets it aside
+ * conversation's credentials, by whoever may change them, and a computer card
+ * shows its desktop live, to take over. Snooze sets it aside
  * until a time; Dismiss closes it, with a reason for the agent if one is given.
  */
 export function DecisionCard({
@@ -71,14 +73,14 @@ export function DecisionCard({
   const connect = answeredBySelection(request)
   const credentials = useBotCredentials(teamId, connect && canManage ? sessionId : undefined)
   const { part, typed } = botChatQuestion(request)
-  const page = pageChoice(part.input, typed)
+  const page = pageChoice(request, part.input, typed)
   const failure = useAnswerFailure(request.id)
   const [other, setOther] = useState(false)
   const [dismissing, setDismissing] = useState(false)
   const [reason, setReason] = useState('')
 
   useDigitKeys(keys && !other && !dismissing, page?.keyOptions, onAnswer)
-  // Snooze and Dismiss, as two more of the options' buttons.
+  // Snooze and Dismiss, the same pill as the options: ending their row, or a form's footer before Send.
   const asides = (
     <>
       <SnoozeMenu className={PILL} onSnooze={onSnooze} />
@@ -117,9 +119,15 @@ export function DecisionCard({
               <MessageResponse
                 className="selectable mt-3 text-[13.5px] text-secondary"
                 streaming={false}
+                teamId={teamId}
               >
                 {page.body}
               </MessageResponse>
+            )}
+            {page.files && (
+              <div className="mt-3 flex flex-col">
+                <PushedFiles teamId={teamId} groupIds={page.files} />
+              </div>
             )}
             <div className="mt-2">
               <DecisionOptions
@@ -206,12 +214,12 @@ export function DecisionCard({
 /**
  * A choice answered on the page, of one answer or several: its questions, the
  * body the agent wrote, and the options 1–9 choose when a click answers it.
- * Null for a secret or an integration, which keep their own card.
+ * Null for a secret, an integration or a computer, which keep their own card.
  */
-function pageChoice(input: unknown, typed: boolean) {
+function pageChoice(request: AgentInputRequest, input: unknown, typed: boolean) {
   const choice = parseChoiceRequest(input)
 
-  if (!choice || answeredBySelection(input)) return null
+  if (!choice || answeredBySelection(input) || request.desktop) return null
   const questions = formQuestions(choice)
 
   if (!typed && !questions.some((q) => q.options.length > 0)) return null
@@ -220,6 +228,7 @@ function pageChoice(input: unknown, typed: boolean) {
   return {
     questions,
     body: ownBody(choice.body, choice.questions),
+    files: choice.files,
     keyOptions: clicked?.length ? clicked : undefined,
   }
 }

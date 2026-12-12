@@ -17,6 +17,16 @@ struct ChatFace: Codable, Equatable, Hashable, Sendable {
     let agent: Agent?
 }
 
+/// A group chat's photo as the backend sends it: the base64 of a small WebP (`groupPhotoSrc` on Desktop).
+enum GroupPhoto {
+    /// The image's bytes, or nil for anything that is not such a photo.
+    static func data(_ photo: String?) -> Data? {
+        guard let photo, photo.count <= 64_000,
+              photo.range(of: "^[A-Za-z0-9+/]+={0,2}$", options: .regularExpression) != nil else { return nil }
+        return Data(base64Encoded: photo)
+    }
+}
+
 extension [ChatFace] {
     /// The Bot a chat with these faces is the 1:1 of: its one other member is an agent with a face.
     var botId: String? { count == 1 && self[0].agent?.avatar != nil ? self[0].id : nil }
@@ -55,10 +65,12 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let startedAt: String?
     }
 
-    /// A chat's newest post, as its row previews it. `from` names the sender.
+    /// A chat's newest post, as its row previews it. `from` names the sender;
+    /// `mine` says the viewer sent it.
     struct LastMessage: Codable, Equatable, Hashable, Sendable {
         let text: String
         let from: String?
+        var mine: Bool? = nil
     }
 
     /// A `request_user_decision` still waiting on the owner. List rows carry
@@ -72,6 +84,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let askedAt: String?
         /// Markdown the agent wrote to decide from: context, findings, links, risks.
         var body: String? = nil
+        /// Transfer groups the agent attached to decide from, shown as file cards under the body.
+        var files: [String]? = nil
         /// The plan an approval decides: answered with its Approve or Reject, never in words.
         var planId: String? = nil
         /// An integration question's providers (any access answers it), or the exact credentials it names.
@@ -88,6 +102,15 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         var questions: [DecisionQuestion]? = nil
         /// ISO time its owner snoozed it until: out of their Inbox till then, still answerable where it was asked.
         var snoozedUntil: String? = nil
+        /// The desktop a `computer` question hands over: answered with I'm done or Skip, beside it live.
+        var desktop: ComputerDesktop? = nil
+    }
+
+    /// The Box display a `computer` question hands over, and the title its card shows.
+    struct ComputerDesktop: Codable, Equatable, Hashable, Sendable {
+        let deviceId: String
+        let display: Int
+        let title: String
     }
 
     /// One input of a card that asks for a web form's details: its file name and what the person reads.
@@ -107,11 +130,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     struct CredentialRef: Codable, Equatable, Hashable, Sendable {
         let provider: String
         let id: String
-    }
-
-    struct TaskCounts: Codable, Equatable, Hashable, Sendable {
-        let running: Int
-        let waiting: Int
     }
 
     let sessionId: String
@@ -153,8 +171,15 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     var group: Bool?
     /// A chat's icon: up to two members other than the viewer, whoever spoke last first.
     var faces: [ChatFace]?
+    /// A group chat's own photo, base64 WebP, which its icon shows in place of the faces.
+    var groupPhoto: String?
     /// A chat's agent members, all of them; a Bot in any chat needs no row of its own.
     var agentSessionIds: [String]?
+    /// A Bot's: whether it can reply now, as a chat's member list shows it.
+    var presence: BotPresence? = nil
+    /// The folder a Task works in; Tasks group under it as projects, as on Desktop.
+    var workspace: Workspace?
+    struct Workspace: Codable, Equatable, Hashable, Sendable { var path: String? }
     /// A Bot's face, e.g. `05-rembrandt`; nil for a Task (#1691).
     var avatar: String?
     /// The tint a Bot's face sits on, e.g. `sky`; nil for none (#3504).
@@ -164,8 +189,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// Open questions, oldest first; absent when there are none.
     var inputRequests: [InputRequest]?
     var botOnboarding: String?
-    /// A Bot's own Tasks at work or waiting on someone, counted for anyone who can see the Bot (#4270).
-    var tasks: TaskCounts?
+    /// A Bot's standing instructions, in full; its owner rewrites them in Edit Bot.
+    var instructions: String?
 
     var id: String { sessionId }
 
@@ -202,9 +227,19 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         return isChannel ? String(localized: "New Group Chat") : String(localized: "Untitled task")
     }
 
-    /// An open question waits on the viewer.
-    var attentionInputRequests: [InputRequest] { (inputRequests ?? []).filter { !["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference" } }
-    var isWaiting: Bool { !attentionInputRequests.isEmpty }
+    /// A project row on Tasks, which stands for a folder rather than a conversation.
+    var isProject: Bool { sessionId.hasPrefix(ConversationNesting.projectPrefix) }
+
+    /// An open question waits on the viewer, unless its owner snoozed it until a time still to come;
+    /// a Bot's own setup preferences don't count while it is being set up.
+    var isWaiting: Bool { waiting(at: .now) }
+
+    /// `isWaiting` at `now`: a snoozed question stays open where it was asked, but waits on nobody till its time.
+    func waiting(at now: Date) -> Bool {
+        (inputRequests ?? []).contains {
+            (!["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference") && !$0.isSnoozed(at: now)
+        }
+    }
 
     var ownsChat: Bool { isOwner == true && readOnly != true }
 
@@ -236,13 +271,16 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
         faces = try? c.decodeIfPresent([ChatFace].self, forKey: .faces)
+        groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
         agentSessionIds = try? c.decodeIfPresent([String].self, forKey: .agentSessionIds)
+        workspace = try? c.decodeIfPresent(Workspace.self, forKey: .workspace)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
         avatarBackground = try? c.decodeIfPresent(String.self, forKey: .avatarBackground)
         lastMessage = try? c.decodeIfPresent(LastMessage.self, forKey: .lastMessage)
         inputRequests = try? c.decodeIfPresent([InputRequest].self, forKey: .inputRequests)
         botOnboarding = try? c.decodeIfPresent(String.self, forKey: .botOnboarding)
-        tasks = try? c.decodeIfPresent(TaskCounts.self, forKey: .tasks)
+        instructions = try? c.decodeIfPresent(String.self, forKey: .instructions)
+        presence = try? c.decodeIfPresent(BotPresence.self, forKey: .presence)
     }
 
     init(
@@ -327,17 +365,6 @@ extension Array where Element == SessionResource {
     }
 }
 
-extension Array where Element == AgentConversation {
-    /// A fresh first page over the rows already listed: page one as the
-    /// server returns it, then the later rows it no longer covers. Nothing a
-    /// refresh misses is dropped, so a chat that leaves the list has to be
-    /// removed by whoever took it out.
-    func refreshed(firstPage: [AgentConversation]) -> [AgentConversation] {
-        let ids = Set(firstPage.map(\.sessionId))
-        return firstPage + filter { !ids.contains($0.sessionId) }
-    }
-}
-
 struct AgentConversationsPage: Codable, Sendable {
     let conversations: [AgentConversation]
     /// The page's threads' parents that another page lists, so a thread nests
@@ -382,14 +409,6 @@ struct AgentConversationDetail: Decodable, Sendable {
         let text: String
         /// `agents_paused` when a chat's loop guard stopped its agents.
         var kind: String? = nil
-        /// `agent_reply_failed`: the agent that could not reply, for Retry and Switch agent.
-        var agentId: String? = nil
-        /// `agent_reply_failed`: `usage_limit`, `auth` or `offline` when the agent itself was the cause, else `other`.
-        var cause: String? = nil
-        /// `agent_reply_failed`: when an agent out of usage gets it back.
-        var resetsAt: Date? = nil
-        /// `agent_reply_failed`: where the account's holder verifies it, when its provider holds it until they do.
-        var verifyUrl: URL? = nil
     }
 
     let messages: [ChatMessage]
@@ -401,6 +420,8 @@ struct AgentConversationDetail: Decodable, Sendable {
     let canManage: Bool?
     let canArchive: Bool?
     let readOnly: Bool?
+    /// Whether Share is offered: never on a Bot or a Task an agent opened. Nil from an older server.
+    let shareable: Bool?
     let title: String?
     /// The conversation's stored IAM choice (`AgentCredentialAccess`).
     let credentialAccess: JSONValue?
@@ -423,6 +444,8 @@ struct AgentConversationDetail: Decodable, Sendable {
     }
     /// The runtime's guess at what the user will send next.
     let promptSuggestion: String?
+    /// The Bot whose questions the backend asks in this chat, for its owner, named chat or not.
+    let questionsBotId: String?
     /// `channel` for a chat; nil for an agent.
     let avatar: String?
     let kind: String?
@@ -432,6 +455,8 @@ struct AgentConversationDetail: Decodable, Sendable {
 
     /// A chat's icon, as the list row carries it.
     let faces: [ChatFace]
+    /// A group chat's own photo, as the list row carries it.
+    let groupPhoto: String?
     /// Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it.
     let group: Bool?
 
@@ -442,19 +467,21 @@ struct AgentConversationDetail: Decodable, Sendable {
 
     /// What an open chat shows, as its probe reports it: a change means a full read. Its name and
     /// faces count too: an untitled Bot chat is named after the Bot, so renaming the Bot changes them without a post.
+    /// So does a group's photo, which changes without a post too.
     struct ChannelRevision: Equatable {
         let transcriptUpdatedAt: String?
         let messageCount: Int?
         let title: String?
         let faces: [ChatFace]
+        let groupPhoto: String?
     }
 
     var channelRevision: ChannelRevision {
-        ChannelRevision(transcriptUpdatedAt: transcriptUpdatedAt, messageCount: messageCount, title: title, faces: faces)
+        ChannelRevision(transcriptUpdatedAt: transcriptUpdatedAt, messageCount: messageCount, title: title, faces: faces, groupPhoto: groupPhoto)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, faces, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion
+        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
     }
 
     init(from decoder: Decoder) throws {
@@ -472,6 +499,7 @@ struct AgentConversationDetail: Decodable, Sendable {
         canManage = try c.decodeIfPresent(Bool.self, forKey: .canManage)
         canArchive = try c.decodeIfPresent(Bool.self, forKey: .canArchive)
         readOnly = try c.decodeIfPresent(Bool.self, forKey: .readOnly)
+        shareable = try? c.decodeIfPresent(Bool.self, forKey: .shareable)
         title = try c.decodeIfPresent(String.self, forKey: .title)
         credentialAccess = try? c.decodeIfPresent(JSONValue.self, forKey: .credentialAccess)
         followsBot = c.contains(.credentialSource)
@@ -485,10 +513,12 @@ struct AgentConversationDetail: Decodable, Sendable {
         timelineEvents = (try? c.decodeIfPresent([TimelineEvent].self, forKey: .timelineEvents)) ?? []
         waitingAnswers = (try? c.decodeIfPresent([WaitingAnswer].self, forKey: .waitingAnswers)) ?? []
         promptSuggestion = try? c.decodeIfPresent(String.self, forKey: .promptSuggestion)
+        questionsBotId = try? c.decodeIfPresent(String.self, forKey: .questionsBotId)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         messageCount = try? c.decodeIfPresent(Int.self, forKey: .messageCount)
         faces = (try? c.decodeIfPresent([ChatFace].self, forKey: .faces)) ?? []
+        groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
         transcriptUpdatedAt = try? c.decodeIfPresent(String.self, forKey: .transcriptUpdatedAt)
     }

@@ -1,13 +1,17 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 
-import { isConnectAgentLink, parseConnectAgentLink } from '../../src/lib/connectAgentLink'
 import * as agentChatDeepLink from '../agent-chat-deeplink'
 import { captureMain } from '../analytics'
 import * as appOpenDeepLink from '../app-open-deeplink'
 import * as asanaInstall from '../asana-install'
 import * as atlas from '../atlas'
+import { parseBotTemplateUrl } from '../bot-template-deeplink'
 import * as cloudflareInstall from '../cloudflare-install'
 import * as discordInstall from '../discord-install'
+import * as figmaInstall from '../figma-install'
+import * as supabaseInstall from '../supabase-install'
+import * as vercelInstall from '../vercel-install'
+import * as canvaInstall from '../canva-install'
 import * as githubInstall from '../github-install'
 import * as gitlabInstall from '../gitlab-install'
 import * as jiraInstall from '../jira-install'
@@ -34,6 +38,10 @@ const CONNECTOR_CALLBACKS = [
   ['jira_callback', jiraInstall, 'Jira'],
   ['asana_callback', asanaInstall, 'Asana'],
   ['trello_callback', trelloInstall, 'Trello'],
+  ['figma_callback', figmaInstall, 'Figma'],
+  ['supabase_callback', supabaseInstall, 'Supabase'],
+  ['vercel_callback', vercelInstall, 'Vercel'],
+  ['canva_callback', canvaInstall, 'Canva'],
   ['sentry_callback', sentryInstall, 'Sentry'],
   ['plaud_callback', plaudInstall, 'Plaud'],
   ['posthog_callback', posthogInstall, 'PostHog'],
@@ -67,11 +75,11 @@ function fallbackDeepLinkTarget(): DeepLinkTarget | null {
 
 export function findDeepLinkInArgv(argv: readonly string[]): string | null {
   for (const arg of argv) {
+    if (parseBotTemplateUrl(arg)) return arg
     if (CONNECTOR_CALLBACKS.some(([, install]) => install.isCallbackUrl(arg))) return arg
     if (agentChatDeepLink.isAgentChatUrl(arg)) return arg
     if (appOpenDeepLink.isAppOpenUrl(arg)) return arg
     if (personalCredentialDeepLink.isPersonalCredentialUrl(arg)) return arg
-    if (isConnectAgentLink(arg)) return arg
   }
 
   return null
@@ -111,6 +119,13 @@ function queueDeepLink(channel: string, payload: unknown) {
 // Single path for deep links so both delivery routes (open-url on macOS,
 // second-instance on Windows/Linux) emit the same event.
 export function handleDeepLink(url: string) {
+  const template = parseBotTemplateUrl(url)
+
+  if (template) {
+    queueDeepLink('deep-link:bot-template', template)
+
+    return
+  }
   // macOS hands us http(s) links once the user picks Nuphos as the default
   // browser (the app declares both schemes); the workspace opens them like a
   // link clicked in chat. Checked first: several callback matchers below look
@@ -193,14 +208,6 @@ export function handleDeepLink(url: string) {
       .then((result) => {
         if (result) queueDeepLink('deep-link:personal-credential', result)
       })
-
-    return
-  }
-  if (isConnectAgentLink(url)) {
-    const payload = parseConnectAgentLink(url)
-
-    captureMain('deep_link_opened', { kind: 'connect_agent', valid: Boolean(payload) })
-    if (payload) queueDeepLink('deep-link:connect-agent', payload)
   }
 }
 

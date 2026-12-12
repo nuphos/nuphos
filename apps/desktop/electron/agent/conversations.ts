@@ -1,8 +1,8 @@
 import type { ConversationMoveCheck } from '../../src/api/agent-types'
 import type { AgentProvider } from '../../src/types/runtime'
-import { AtlasHttpError, callJson, callJsonForRenderer, teamQuery } from './http'
-import { importInChunks } from './transcript-import'
-import { storedMessageCountFromDetails } from './transcript-window'
+import { AtlasHttpError, callJson, teamQuery } from './http.ts'
+import { importInChunks } from './transcript-import.ts'
+import { storedMessageCountFromDetails } from './transcript-window.ts'
 
 import type {
   AgentConversationCredentialsResponse,
@@ -56,7 +56,7 @@ export async function saveConversationSecret(
   value: string,
   teamId?: string,
 ): Promise<{ ok: boolean; path: string }> {
-  return callJsonForRenderer<{ ok: boolean; path: string }>(
+  return callJson<{ ok: boolean; path: string }>(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/secrets${teamQuery(teamId)}`,
     { name, value },
@@ -101,7 +101,7 @@ export async function getConversation(
   const q = params.toString() ? `?${String(params)}` : ''
 
   // Not found and forbidden reach the renderer as such, so it can tell a gone chat from an outage.
-  return callJsonForRenderer<ConversationDetail>(
+  return callJson<ConversationDetail>(
     'GET',
     `/agent/conversations/${encodeURIComponent(sessionId)}${q}`,
   )
@@ -153,9 +153,13 @@ export async function syncConversationTranscript(args: {
   }[]
   baseIndex?: number
   import?: boolean
+  workspace?: { kind: 'folder'; path: string }
+  permissionMode?: 'auto' | 'bypass'
 }): Promise<void> {
-  const put = (messages: typeof args.messages, baseIndex: number | undefined) =>
-    callJson<{ ok: boolean; skipped?: string; messageCount?: number }>(
+  const put = (messages: typeof args.messages, baseIndex: number | undefined) => {
+    const firstChunk = !baseIndex || baseIndex <= 0
+
+    return callJson<{ ok: boolean; skipped?: string; messageCount?: number }>(
       'PUT',
       `/agent/conversations/${encodeURIComponent(args.sessionId)}/transcript${teamQuery(args.teamId)}`,
       {
@@ -165,8 +169,11 @@ export async function syncConversationTranscript(args: {
         messages,
         baseIndex: baseIndex && baseIndex > 0 ? baseIndex : undefined,
         import: args.import,
+        ...(firstChunk && args.workspace ? { workspace: args.workspace } : {}),
+        ...(firstChunk && args.permissionMode ? { permissionMode: args.permissionMode } : {}),
       },
     )
+  }
 
   // An import has no stored prefix to window against: it goes in chunks.
   if (args.import) return importInChunks(args.messages, put)
@@ -214,6 +221,20 @@ export async function sendMessageFeedback(args: {
   )
 }
 
+/** Adds or removes the caller's emoji reaction on a message. */
+export async function setMessageReaction(args: {
+  sessionId: string
+  messageId: string
+  emoji: string
+  add: boolean
+  teamId?: string
+}): Promise<void> {
+  await callJson<{ ok: boolean }>(
+    args.add ? 'PUT' : 'DELETE',
+    `/agent/conversations/${encodeURIComponent(args.sessionId)}/messages/${encodeURIComponent(args.messageId)}/reactions/${encodeURIComponent(args.emoji)}${teamQuery(args.teamId)}`,
+  )
+}
+
 export async function moveConversationRuntime(
   sessionId: string,
   teamId: string,
@@ -224,7 +245,7 @@ export async function moveConversationRuntime(
   runtimeLabel: string
   agentRuntime: AgentProvider
 }> {
-  return callJsonForRenderer(
+  return callJson(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/runtime${teamQuery(teamId)}`,
     // Older backends require `mode`. Only the conversation history moves.
@@ -240,7 +261,7 @@ export async function checkConversationMove(
 ): Promise<ConversationMoveCheck> {
   const query = new URLSearchParams({ teamId, runtimeId })
 
-  return callJsonForRenderer(
+  return callJson(
     'GET',
     `/agent/conversations/${encodeURIComponent(sessionId)}/runtime-move?${query.toString()}`,
   )

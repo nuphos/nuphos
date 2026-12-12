@@ -94,8 +94,11 @@ export function applyTranscriptTail(
 ): Tab {
   if (tab.streamId !== streamId) return tab
   const kept = firstIndex - (tab.historyBaseIndex ?? 0)
+  // Already held before `kept`: the tab missed a turn the server stored in between (#5411).
+  const held = new Set(tab.messages.slice(0, Math.max(kept, 0)).map((message) => message.id))
 
-  if (kept < 0 || kept > tab.messages.length) return tab
+  if (kept < 0 || kept > tab.messages.length || tail.some((message) => held.has(message.id)))
+    return tab
 
   return { ...tab, messages: [...tab.messages.slice(0, kept), ...tail] }
 }

@@ -8,6 +8,7 @@ import {
   defaultDeviceLabel,
   desktopDeviceId,
   parseDeviceIdentity,
+  machineDeviceIds,
   readMachineKey,
   stableDeviceId,
 } from './device-identity-core.ts'
@@ -70,6 +71,15 @@ export function readDeviceIdentity(): DeviceIdentity {
   persist(cached)
 
   return cached
+}
+
+let machine: string[] | undefined
+
+/** machineDeviceIds for this machine, read once. */
+export function thisMachineDeviceIds(): string[] {
+  machine ??= machineDeviceIds(readDeviceIdentity().deviceId, readMachineKey())
+
+  return machine
 }
 
 export function setDeviceLabel(label: string): DeviceIdentity {

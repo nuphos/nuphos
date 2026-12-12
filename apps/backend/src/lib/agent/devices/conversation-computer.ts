@@ -16,6 +16,15 @@ export type ConversationAccessFields = ReadGrants & {
 }
 
 /**
+ * The runtime whose computer decides access. A group chat runs on none: its
+ * Bots run on their own, so a computer it was once stamped with grants and
+ * takes nothing.
+ */
+function accessRuntimeId(conversation: ConversationAccessFields): string | undefined {
+  return conversation.kind === 'channel' ? undefined : conversation.runtimeId
+}
+
+/**
  * The computer a conversation runs on, when the person may use it in the
  * conversation's team; null when they may not. Undefined when it runs on no
  * one's computer (a managed, self-hosted or development runtime), which serves
@@ -26,7 +35,8 @@ export async function usableConversationComputer(
   userId: string,
   deps: DeviceAccessDeps = deviceAccessDeps,
 ): Promise<AgentDevice | null | undefined> {
-  const ref = conversation.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
+  const runtimeId = accessRuntimeId(conversation)
+  const ref = runtimeId ? parseLocalRuntimeId(runtimeId) : undefined
 
   if (!ref) return undefined
   try {
@@ -113,7 +123,7 @@ export async function resolveConversationAccessList(
   return Promise.all(
     conversations.map(async (conversation) => {
       if (conversation.userId === viewerId) return 'owner'
-      const key = `${conversation.teamId ?? ''} ${conversation.runtimeId ?? ''}`
+      const key = `${conversation.teamId ?? ''} ${accessRuntimeId(conversation) ?? ''}`
       let uses = asked.get(key)
 
       if (!uses) {

@@ -15,16 +15,12 @@ import type { AgentConversation } from '@/lib/agent/db'
 
 export type ConversationAgentRuntime = OpenAbProvider
 
-export function assertClaudeCodeSetupConfigured(
-  hasRuntime: boolean,
-  provider: OpenAbProvider = 'claude-code',
-): void {
-  if (hasRuntime) return
-
+/** Nothing could run the turn: no computer of the user's has this agent signed in. */
+export function setupRequired(provider: OpenAbProvider): never {
   throw new AppError(
     409,
     `${runtimeErrorPrefix(provider)}_setup_required`,
-    `${runtimeLabel(provider)} is not set up in this workspace yet. A workspace administrator must add an agent on the Runtimes page and sign it in before using Agent.`,
+    `${runtimeLabel(provider)} is not set up yet. Sign in to it on one of your computers first.`,
   )
 }
 
@@ -35,10 +31,7 @@ export function assertClaudeCodeSetupConfigured(
  * computer: an agent there is the owner's when they added it, so another member's is never chosen.
  */
 export function defaultConversationRuntimeId(
-  instances: readonly Pick<
-    RuntimeInstance,
-    'id' | 'provider' | 'status' | 'kind' | 'local' | 'notReady'
-  >[],
+  instances: readonly Pick<RuntimeInstance, 'id' | 'provider' | 'status' | 'kind' | 'local'>[],
   userId: string,
   {
     recentIds = [],
@@ -58,12 +51,7 @@ export function defaultConversationRuntimeId(
       ))
 
   // A ready team agent runs it: the caller resolves the team's own.
-  if (
-    instances.some(
-      (instance) => instance.kind !== 'local' && !instance.notReady && usable(instance),
-    )
-  )
-    return undefined
+  if (instances.some((instance) => instance.kind !== 'local' && usable(instance))) return undefined
   const box = instances.find((instance) => instance.local?.box && usable(instance))
 
   if (box) return box.id
@@ -152,15 +140,20 @@ export function selectClaudeCodeChatEndpoint(
     ? candidates.find((candidate) => candidate.url === attachedRuntimeUrl)
     : candidates[0]
 
-  if (!endpoint) {
-    throw new AppError(
-      503,
-      `${runtimeErrorPrefix(runtime)}_runtime_${attachedRuntimeUrl ? 'unavailable' : 'starting'}`,
-      attachedRuntimeUrl
-        ? `The ${runtimeLabel(runtime)} agent attached to this conversation is unavailable. It will not be moved to another agent; restore the attached agent, then retry.`
-        : `${runtimeLabel(runtime)} agent is selected for this conversation, but it is not ready yet. Wait for the agent to come online, then retry.`,
-    )
-  }
+  if (!endpoint) throw runtimeUnavailable(runtime, attachedRuntimeUrl)
 
   return endpoint
+}
+
+export function runtimeUnavailable(
+  runtime: ConversationAgentRuntime,
+  attachedRuntimeUrl?: string,
+): AppError {
+  return new AppError(
+    503,
+    `${runtimeErrorPrefix(runtime)}_runtime_${attachedRuntimeUrl ? 'unavailable' : 'starting'}`,
+    attachedRuntimeUrl
+      ? `The ${runtimeLabel(runtime)} agent attached to this conversation is unavailable. It will not be moved to another agent; restore the attached agent, then retry.`
+      : `${runtimeLabel(runtime)} agent is selected for this conversation, but it is not ready yet. Wait for the agent to come online, then retry.`,
+  )
 }

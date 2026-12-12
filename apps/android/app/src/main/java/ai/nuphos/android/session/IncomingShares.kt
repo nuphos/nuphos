@@ -268,9 +268,19 @@ class IncomingShares(
             finally { cancelQueued.set(false) }
         }
     }
+    /** The Bot a Direct Share shortcut named for a share (#5751), in memory only: a restored share opens New task. */
+    private val suggestedBot = java.util.concurrent.atomic.AtomicReference<Pair<Long, String>?>(null)
+    fun suggestBot(id: Long, botId: String?) = suggestedBot.set(botId?.let { id to it })
+    /** The Bot suggested for share [id], handed out once. */
+    fun takeSuggestedBot(id: Long): String? {
+        val current = suggestedBot.get()?.takeIf { it.first == id } ?: return null
+        return if (suggestedBot.compareAndSet(current, null)) current.second else null
+    }
+
     fun identityReset() = synchronized(queueLock) {
         // Publish the epoch and enqueue its reset atomically with respect to new bind/edit requests.
         val epoch = identity.incrementAndGet()
+        suggestedBot.set(null)
         optimistic.clear(); clearing.clear(); keyVersions.clear()
         uiScope.launch { mutable.value = mutable.value?.takeIf { it.accountId == null }; mutableRevision.value++ }
         enqueue {

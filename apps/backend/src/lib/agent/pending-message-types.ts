@@ -36,10 +36,16 @@ export type PendingUserMessage = {
   attempts?: number
   /** A runtime that kept refusing it: no replica tries again before this time. */
   retryAfter?: string
+  /** When the try that set `retryAfter` was refused: its own releases come just after. */
+  refusedAt?: string
   /** When a turn first found its computer offline or failed to start; reported once that outlasts the grace. */
   offlineSince?: string
+  /** Its last try was refused for the usage limit, which resets at `until` when known. */
+  usageHold?: { until?: string }
   /** The question this notice answers: open again when the notice never runs. */
   answers?: InputRequest
+  /** A chat the turn speaks in though no post woke it there, such as a new Bot's first words: it shows the Bot typing. */
+  speaksIn?: string
 }
 
 // A resource wake-up is only "<event> on <PR>"; the session reads the PR itself.
@@ -52,6 +58,20 @@ export function wakeUpKey(message: PendingUserMessage): string {
 
   return url ? `${url} ${message.renderedText}` : ''
 }
+
+/** The usage limit holding the queue: its reset only when known, and none once it has passed. */
+export function usageHeld(head: PendingUserMessage | undefined) {
+  const hold = head?.usageHold
+  const until = hold?.until
+
+  if (!hold || (until && Date.parse(until) <= Date.now())) return undefined
+
+  return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
+}
+
+/** A chat a turn shows typing in though no post there woke it: an answered question's, or a new Bot's own. */
+export const speaksInOf = (message: PendingUserMessage) =>
+  message.answers?.channelId ?? message.speaksIn
 
 // Answered in the transcript, so any turn can take them. A channel message
 // (Slack, Lark, Discord) is answered in its channel by the handler that got it.

@@ -13,6 +13,7 @@
     <string name="storetext_connectors_auth_other_team">此授权属于其他团队，或已不再被允许。</string>
     <string name="storetext_connectors_auth_missing">授权已返回，但找不到预期的连接器。请刷新并检查连接器。</string>
     <string name="storetext_connectors_auth_unconfirmed">无法确认授权结果。请刷新并检查连接器，再重新开始。</string>
+    <string name="storetext_personal_credential_no_code">服务提供商没有返回确认码。请重试。</string>
     <string name="storetext_connectors_linked_slack">已关联的 Slack 频道</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="other">%1$d 个已关联频道</item>
@@ -25,7 +26,6 @@
     <string name="storetext_runtime_selected">已选择此运行环境用于新任务。注册不代表提供商已就绪。</string>
     <string name="storetext_runtime_signin_maybe_started">登录可能已开始。重新开始前，请先读取已保存的状态。</string>
     <string name="storetext_runtime_signin_other_saved">已保存另一个登录。此次尝试无法提交或取消它。</string>
-    <string name="storetext_runtime_signin_connected">提供商登录已连接。正在刷新已保存的运行环境注册；尚未确认是否就绪。</string>
     <string name="storetext_runtime_signin_invalid_answer">请为当前登录步骤输入有效的回答。</string>
     <string name="storetext_runtime_signin_other_ignored">已忽略另一个登录的响应。</string>
     <string name="storetext_runtime_signin_cancelled">已取消登录。已注册的运行环境仍会保留。</string>
@@ -34,7 +34,7 @@
     <string name="storetext_runtime_admin_required">需要管理员权限。你的账号仍保持登录。</string>
     <string name="storetext_runtime_unconfirmed">无法确认运行环境的结果。继续之前，请先刷新已保存的状态。</string>
     <string name="storetext_runtimes_refresh_failed">无法刷新运行环境。</string>
-    <string name="storetext_runtimes_access_lost">你已无法再访问此工作区的运行环境。</string>
+    <string name="storetext_runtimes_access_lost">你已无法再访问此团队的运行环境。</string>
     <string name="storetext_runtimes_usage_unavailable">无法获取用量。请尝试刷新。</string>
     <string name="storetext_runtimes_computers_unavailable">无法获取电脑状态。请尝试刷新。</string>
     <string name="storetext_runtime_unknown">未知的运行环境</string>
@@ -52,8 +52,6 @@
     <string name="storetext_signin_active_now">当前活跃</string>
     <string name="storetext_signin_last_active_just_now">上次活跃：刚刚</string>
     <string name="storetext_signin_last_active">上次活跃：%1$s前</string>
-    <string name="storetext_monitoring_status_unknown">未知</string>
-    <string name="storetext_monitoring_provider_failed">无法加载此提供商。请刷新后重试。</string>
     <string name="storetext_credentials_unavailable">不可用</string>
     <string name="storetext_credentials_load_failed">无法加载 IAM，请重试。</string>
     <string name="storetext_permission_auto_subtitle">有风险的命令需经你批准</string>

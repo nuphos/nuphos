@@ -1,11 +1,12 @@
 import type { AgentCredentialAccess } from './agent-credential-types.ts'
 import type { AgentInputRequest } from './agent-input-request.ts'
 import type { AgentChannelPost, AgentMessageMention, AgentMessageReply } from './mention-types.ts'
+import type { AgentMessageReaction } from './reaction-types.ts'
 import type { SessionResource } from './session-resource-types'
 import type { AgentProvider } from '../types/runtime.ts'
 
 export type { AgentMessageMention, AgentMessageReply, ChannelMention } from './mention-types.ts'
-export type { AgentInputRequest }
+export type { AgentInputRequest, AgentMessageReaction }
 
 /** Someone on a conversation: its owner, or a teammate who joined it. */
 export type AgentConversationPerson = {
@@ -65,11 +66,6 @@ export type AgentConversationParticipant = AgentConversationPerson & {
   agent?: AgentFace
 }
 
-export type ConversationAccessState = {
-  generalAccess: GeneralAccess
-  participants: AgentConversationParticipant[]
-}
-
 /** An agent in a channel: its session, which is the agent. */
 export type ChannelAgent = AgentFace & { sessionId: string; title: string; ownerId: string }
 
@@ -82,14 +78,14 @@ export type ChannelFace = {
 }
 
 export type AgentConversation = {
-  /** A Bot's own Tasks at work or waiting on someone, counted for anyone who can see the Bot (#4270). */
-  tasks?: { running: number; waiting: number }
   /** Answered questions whose agent has not run the answer yet, with the line their card shows. */
   waitingAnswers?: { requestId: string; note: string }[]
   /** A channel: a place where people and agents talk. It runs no agent of its own. */
   kind?: 'channel'
+  external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
   group?: true
+  groupPhoto?: string
   faces?: ChannelFace[]
   /** A channel's agents, as their session ids. */
   agentSessionIds?: string[]
@@ -109,8 +105,7 @@ export type AgentConversation = {
   tokenUsage?: AgentTokenUsageSummary
   /** Stable, server-normalized creation origin plus any linked Slack surface. */
   activitySource?: AgentConversationActivitySource
-  /** Present when a trigger fired this conversation. Such conversations are a
-   *  Trigger's run history and never appear in Chats. */
+  /** Trigger-run conversations appear only in the trigger's history. */
   triggerRun?: AgentConversationTriggerRun
   isOwner?: boolean
   readOnly?: boolean
@@ -148,8 +143,8 @@ export type AgentConversation = {
   /** Someone asked who can sign this conversation's agent in; their message waits for it. */
   signInRequest?: AgentSignInRequest
   /** The newest message, for the row's preview: raw markdown cut short, empty for files only.
-   *  `from` names its sender in a group chat, unless it was the viewer. */
-  lastMessage?: { text: string; from?: string }
+   *  `from` names its sender in a group chat, unless it was the viewer; `mine`: the viewer sent it. */
+  lastMessage?: { text: string; from?: string; mine?: true }
 }
 
 export type AgentSignInRequest = {
@@ -168,7 +163,7 @@ export type AgentConversationActivitySource = {
 
 /** How a trigger fired, recorded per run so a schedule, a provider webhook and
  *  a Run-now press are distinguishable in the Trigger's run list. */
-export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'manual'
+export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'event' | 'manual'
 
 export type AgentConversationTriggerRun = {
   id: string
@@ -236,7 +231,7 @@ export type AgentMessageMetadata = {
     /** An agent token's message: the user it acts for. */
     onBehalfOf?: { id: string; displayName: string }
   }
-  source: 'nuphos' | 'slack' | 'discord' | 'lark' | 'agent.thread' | 'agent.resource'
+  source: 'nuphos' | 'slack' | 'discord' | 'lark' | 'whatsapp' | 'agent.thread' | 'agent.resource'
   sentAt: string
   /** The session an agent.thread message came from. */
   sourceSessionId?: string
@@ -251,6 +246,8 @@ export type AgentMessageMetadata = {
   mentions?: AgentMessageMention[]
   /** A channel's wake notice: the newest post it brought. */
   channelPost?: AgentChannelPost
+  /** Triggers a Bot was set up with, created paused. */
+  createdTriggers?: { id: string; name: string }[]
 }
 
 export type AgentPersistedMessage = {
@@ -261,11 +258,12 @@ export type AgentPersistedMessage = {
   turnOrigin?: 'autonomous'
   turnKind?: 'plan-approval'
   stoppedByUser?: boolean
-  /** ISO time the message was first persisted — turn start for user
-   *  messages, turn end for assistant messages. */
+  /** First persisted at turn start for a user message, or turn end for an assistant message. */
   createdAt?: string
   /** Viewer's stored reaction to this assistant message. */
   feedback?: 'up' | 'down'
+  /** Emoji reactions, grouped by emoji in first-seen order. Apart from `feedback`. */
+  reactions?: AgentMessageReaction[]
 }
 
 export type {
@@ -286,6 +284,8 @@ export type AgentConversationDetail = AgentConversation & {
   timelineEvents?: import('./agent-timeline-types').AgentTimelineEvent[]
   /** The runtime's guess at the next prompt, offered in the composer. */
   promptSuggestion?: string | null
+  /** A chat the backend asks this Bot's questions in, for its owner: they show here. */
+  questionsBotId?: string
 }
 
 export type AgentConversationMessagesPage = {

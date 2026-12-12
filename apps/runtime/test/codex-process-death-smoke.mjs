@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -80,5 +80,43 @@ test('the adapter fails the turn with the cause and exits when Codex dies', asyn
   assert.match(reply.error.message, /Send a message to continue/)
   const [code] = await within(exited, 'adapter exit')
 
+  assert.equal(code, 1)
+})
+
+// Codex can close its end of the pipe before the adapter sees it exit. The write
+// that hits the closed pipe must not crash the adapter before it names the cause.
+test('a write to a dying Codex does not crash the adapter with EPIPE', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'nuphos-codex-epipe-'))
+  const codex = join(base, 'codex')
+  const closed = join(base, 'closed')
+
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  writeFileSync(join(base, 'patched.mjs'), patchAdapter(readFileSync(source, 'utf8'), helper))
+  writeFileSync(codex, `#!/bin/sh\nexec 0<&-\ntouch '${closed}'\nsleep 2\nexit 3\n`)
+  chmodSync(codex, 0o755)
+  const child = spawn(process.execPath, [join(base, 'patched.mjs')], {
+    env: { PATH: process.env.PATH, HOME: base, CODEX_PATH: codex },
+    stdio: ['pipe', 'ignore', 'pipe'],
+  })
+  const exited = once(child, 'exit')
+  const rpc = (id, method, params) =>
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+  let stderr = ''
+
+  t.after(() => child.kill('SIGKILL'))
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  rpc(1, 'initialize', { protocolVersion: 1, clientCapabilities: {} })
+  // The next request writes to Codex only after it has closed its stdin.
+  while (!existsSync(closed)) await new Promise((resolve) => setTimeout(resolve, 20))
+  rpc(2, 'session/new', { cwd: base, mcpServers: [] })
+  const [code] = await Promise.race([
+    exited,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('No adapter exit within 10s')), 10000).unref(),
+    ),
+  ])
+
+  assert.doesNotMatch(stderr, /EPIPE/)
+  assert.match(stderr, /Codex stopped unexpectedly \(process exited with code 3\)/)
   assert.equal(code, 1)
 })

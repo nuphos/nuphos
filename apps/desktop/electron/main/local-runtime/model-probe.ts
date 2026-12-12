@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 
 import { agentEnv } from './config.ts'
 import { customProviderLaunch } from './custom-provider.ts'
-import { adapterRpc } from './model-probe-rpc.ts'
+import { adapterRpc, endTree } from './model-probe-rpc.ts'
 
 import type { LocalRuntimeBundle } from './config.ts'
 import type { ProbeModelsRun } from './controller-types.ts'
@@ -104,12 +104,35 @@ export function controlsOf(options: ConfigOption[]): ModelControls {
   }
 }
 
+const isBare = (controls: ModelControls) => !controls.effort.length && !controls.fast.length
+
+/**
+ * Two models read and neither offers a control: the runtime has none per model.
+ * A custom provider's ids are never cut short, since setting each finds the ones refused.
+ */
+function noModelControls(controls: Record<string, ModelControls>, custom?: string[]) {
+  const read = Object.values(controls)
+
+  if (custom?.length) return false
+
+  return read.length > 1 && read.every(isBare)
+}
+
+/** The models but those refused: tried without controls. One not tried yet is kept. */
+function kept(
+  models: LocalModelCatalog['models'],
+  tried: number,
+  controls: Record<string, ModelControls>,
+) {
+  return models.filter(({ id }, index) => index >= tried || controls[id])
+}
+
 /** A runtime's settings when it lists no models, or null when it offers no choices. */
 function settingsOnlyCatalog(configOptions: ConfigOption[]): LocalModelCatalog | null {
   const controls = controlsOf(configOptions)
 
   // Choices only: an empty level is nothing to pick, so it would open an empty popover.
-  if (!controls.effort.length && !controls.fast.length) return null
+  if (isBare(controls)) return null
 
   return {
     models: [],
@@ -132,6 +155,7 @@ export function probeLocalModels(options: {
   secretEnv?: Record<string, string>
   /** A custom provider's own model ids, offered instead of the adapter's list. */
   models?: string[]
+  timeoutMs?: number
 }): Promise<LocalModelCatalog> {
   return new Promise((resolve, reject) => {
     const child = spawn(options.nodeExecPath, [options.adapter], {
@@ -139,11 +163,16 @@ export function probeLocalModels(options: {
       env: { ...options.env, ...options.secretEnv },
       stdio: ['pipe', 'pipe', 'ignore'],
       windowsHide: true,
+      // Its own process group on POSIX, so endTree reaches the agent the adapter starts.
+      detached: process.platform !== 'win32',
     })
     let settled = false
+    // Once listed, a long list (Hermes on OpenCode Go offers ~60, a set taking most of a
+    // second each) is reported when time runs out, those not yet read without controls.
+    let listed: (() => LocalModelCatalog) | undefined
     const timer = setTimeout(() => {
-      finish(new Error('Model discovery timed out'))
-    }, PROBE_TIMEOUT_MS)
+      finish(listed ? null : new Error('Model discovery timed out'), listed?.())
+    }, options.timeoutMs ?? PROBE_TIMEOUT_MS)
     // Every way the adapter can go away ends this probe, never the app.
     const rpc = adapterRpc(child, (error) => finish(error))
     const call = rpc.call
@@ -152,7 +181,7 @@ export function probeLocalModels(options: {
       settled = true
       clearTimeout(timer)
       rpc.stop(error ?? new Error('Model discovery finished'))
-      child.kill()
+      endTree(child)
       if (error) reject(error)
       else if (catalog) resolve(catalog)
     }
@@ -185,20 +214,29 @@ export function probeLocalModels(options: {
 
         return
       }
+      const set = (value: unknown) =>
+        call('session/set_config_option', { sessionId, configId: model.id, value })
       const controls: Record<string, ModelControls> = {
         [defaultModel as string]: controlsOf(configOptions),
       }
+      let tried = 0
 
+      listed = () => ({
+        models: kept(models, tried, controls),
+        defaultModel: defaultModel as string,
+        controls,
+      })
       for (const { id } of models) {
+        // Cursor names each model's settings in its id and has no control to read, and a
+        // set costs it half a second: across its ~50 models, longer than the probe may take.
+        // So once two models show no control, the rest are listed as advertised.
+        if (noModelControls(controls, options.models)) break
+
         // Claude validates full model ids with a network call that can fail
         // once; try again before reporting the model without its controls.
         for (let attempt = 0; attempt < 2 && !controls[id]; attempt++) {
           try {
-            const updated = await call('session/set_config_option', {
-              sessionId,
-              configId: model.id,
-              value: id,
-            })
+            const updated = await set(id)
 
             configOptions = (updated.configOptions ?? configOptions) as ConfigOption[]
             controls[id] = controlsOf(configOptions)
@@ -208,12 +246,11 @@ export function probeLocalModels(options: {
             // would fail the conversation's first message.
           }
         }
+        tried++
       }
-      finish(null, {
-        models: models.filter(({ id }) => controls[id]),
-        defaultModel: defaultModel as string,
-        controls,
-      })
+      // Cursor keeps the last model set as its CLI default, so put the user's back.
+      if (Object.keys(controls).length > 1) await set(model.currentValue).catch(() => undefined)
+      finish(null, listed())
     })().catch((error: unknown) => {
       finish(error instanceof Error ? error : new Error(String(error)))
     })
@@ -228,7 +265,7 @@ export function bundledModelProbe(bundle: () => LocalRuntimeBundle | null, keys?
     const adapter = staged?.adapters[provider]
 
     if (!staged || !adapter) throw new Error('The local runtime is not bundled')
-    const custom = keys && (await customProviderLaunch(keys, provider, agentHome))
+    const custom = keys && (await customProviderLaunch(keys, provider, agentHome, { cliPath, env }))
 
     return probeLocalModels({
       nodeExecPath: process.execPath,

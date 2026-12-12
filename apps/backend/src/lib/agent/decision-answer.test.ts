@@ -9,7 +9,12 @@ import type * as dbActual from '@/lib/db'
 
 // Whether the open question is still open when the answer resolves it.
 let matchedCount = 1
-const turns: { text: string; sender: string; session: string }[] = []
+const turns: {
+  text: string
+  sender: string
+  session: string
+  answers?: Record<string, unknown>
+}[] = []
 const channelRecords: { sessionId: string; messages: Record<string, unknown>[] }[] = []
 
 // The conversations a question can be about, besides the asker's own.
@@ -21,6 +26,8 @@ const others: Record<string, Record<string, unknown>> = {
 // The conversations whose turn cannot start.
 const unreachable = new Set<string>()
 let reopened = 0
+// The owner's private chats with the Bot, as find returns them.
+let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
 useDb({
   db: (() => ({
@@ -30,6 +37,7 @@ useDb({
 
         return { matchedCount }
       },
+      find: () => ({ toArray: async () => ownerChats }),
     }),
   })) as unknown as typeof dbActual.db,
 })
@@ -47,13 +55,19 @@ useAgentDb({
 useConversationTurn({
   startConversationTurn: async (data, _target, text, _source, metadata) => {
     if (unreachable.has(data.targetSessionId)) throw new Error('runtime offline')
-    turns.push({ text, sender: metadata?.sender.id ?? '', session: data.targetSessionId })
+    turns.push({
+      text,
+      sender: metadata?.sender.id ?? '',
+      session: data.targetSessionId,
+      answers: data.answers as Record<string, unknown> | undefined,
+    })
 
     return { status: 'started' as const, run: Promise.resolve(undefined) }
   },
 })
 
 const { answerDecision, dismissDecision } = await import('./decision-answer')
+const { answerWithSameScreen } = await import('./decision-same-screen')
 
 const ask = (extra: Record<string, unknown> = {}, conversation: Record<string, unknown> = {}) =>
   ({
@@ -74,6 +88,15 @@ const ask = (extra: Record<string, unknown> = {}, conversation: Record<string, u
       },
     ],
   }) as never
+const computer = (id: string) => ({
+  id,
+  category: 'computer',
+  question: 'Sign in',
+  options: ['I’m done', 'Skip'],
+  desktop: { deviceId: 'mac', display: 0, title: 'Mac' },
+  status: 'open',
+  askedAt: new Date(),
+})
 const actor = { id: 'owner', displayName: 'Yuanlin' }
 const teammate = { id: 'u2', displayName: 'Sam' }
 
@@ -83,6 +106,7 @@ beforeEach(() => {
   channelRecords.length = 0
   unreachable.clear()
   reopened = 0
+  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
 })
 
 test('an answer wakes the asking agent with the card and the answer, and sends no message', async () => {
@@ -103,6 +127,43 @@ test('an answer wakes the asking agent with the card and the answer, and sends n
   expect(turns[0]!.text).toContain('- Which regions? → us-east, eu-west')
   expect(turns[0]!.text).toContain('Options: us-east | eu-west')
   expect(turns[0]!.text).toContain('About: res-1')
+  expect(channelRecords).toEqual([])
+})
+
+test("a question that names a channel other than the owner's chat with the Bot records nothing there", async () => {
+  // Asked before questions went only to the owner's chat: the channel others read is not told.
+  await answerDecision({
+    conversation: ask({ channelId: 'team-room' }),
+    requestId: 'q1',
+    answer: { choices: ['us-east'], answeredIn: 'inbox' },
+    actor,
+    teamId: 't1',
+  })
+  expect(channelRecords).toEqual([])
+  expect(turns).toHaveLength(1)
+  expect(turns[0]!.session).toBe('bot')
+  // Nor does the Bot speak or get reminded there.
+  expect(turns[0]!.answers).toMatchObject({ id: 'q1' })
+  expect(turns[0]!.answers).not.toHaveProperty('channelId')
+
+  // A dismissed one alike.
+  await dismissDecision({
+    conversation: ask({ channelId: 'team-room' }),
+    requestId: 'q1',
+    actor,
+    teamId: 't1',
+  })
+  expect(turns[1]!.answers).not.toHaveProperty('channelId')
+
+  // Nor when that chat has since been opened to the team.
+  ownerChats = []
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1' }),
+    requestId: 'q1',
+    answer: { choices: ['us-east'], answeredIn: 'inbox' },
+    actor,
+    teamId: 't1',
+  })
   expect(channelRecords).toEqual([])
 })
 
@@ -160,7 +221,9 @@ test("a question asked in a channel gets the answerer's replies there, one per q
   })
   // One wake, the asking agent's: the posts themselves wake no one.
   expect(turns).toHaveLength(1)
-  expect(turns[0]!.text).toContain('reply there with channel_post')
+  // The notice names no place to post: a channel can be external, its members customers.
+  expect(turns[0]!.text).not.toContain('channel_post')
+  expect(turns[0]!.text).toContain('Continue the task with this answer.')
 })
 
 test('an answer given on its card in the chat is a reply that names no Inbox', async () => {
@@ -402,4 +465,96 @@ test('a masked secret card cannot be answered by selecting a status option', asy
     }),
   ).rejects.toThrow('its own card')
   expect(turns).toHaveLength(0)
+})
+
+test("a computer card's I'm done says how long the desktop was held", async () => {
+  const takenOverAt = new Date(Date.now() - 185_000)
+
+  await answerDecision({
+    conversation: ask({ category: 'computer', options: ["I'm done", 'Skip'], takenOverAt }),
+    requestId: 'q1',
+    answer: { choices: ["I'm done"] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(turns[0]!.text).toContain("- Which regions? → I'm done (handed back after 3m 5s)")
+})
+
+test('a skipped computer card, or one nobody took over, is told as answered', async () => {
+  const { withHandBack } = await import('./decision-answer')
+  const request = { category: 'computer', takenOverAt: new Date(0) } as never
+
+  expect(withHandBack(request, { choices: ['Skip'] }, new Date(5_000))).toEqual({
+    choices: ['Skip'],
+  })
+  expect(
+    withHandBack({ category: 'computer' } as never, { choices: ["I'm done"] }, new Date(5_000)),
+  ).toEqual({ choices: ["I'm done"] })
+  expect(
+    withHandBack({ category: 'approval', takenOverAt: new Date(0) } as never, {
+      choices: ["I'm done"],
+    }),
+  ).toEqual({ choices: ["I'm done"] })
+})
+
+test('a hold reads in seconds, minutes or hours', async () => {
+  const { heldFor } = await import('./decision-answer')
+
+  expect(heldFor(45_400)).toBe('45s')
+  expect(heldFor(185_000)).toBe('3m 5s')
+  expect(heldFor(3_725_000)).toBe('1h 2m')
+  expect(heldFor(-10)).toBe('0s')
+})
+
+test("the chat a Bot's questions are asked in names the Bot for its owner, named or not", async () => {
+  const { questionsBotField } = await import('./decision-channel-reply')
+  const chat = { sessionId: 'chan-1', kind: 'channel', userId: 'owner', agentSessionIds: ['bot'] }
+
+  // The owner named it: still where the questions go, so it shows them (#5969).
+  expect(await questionsBotField({ ...chat, title: 'CTO' } as never, 'owner')).toEqual({
+    questionsBotId: 'bot',
+  })
+  // Another chat with the Bot, a teammate viewing, or a chat the questions skip shows none.
+  expect(await questionsBotField({ ...chat, sessionId: 'chan-2' } as never, 'owner')).toEqual({})
+  expect(await questionsBotField(chat as never, 'u2')).toEqual({})
+  ownerChats = []
+  expect(await questionsBotField(chat as never, 'owner')).toEqual({})
+  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
+})
+
+test("the owner's answer to a computer card also wakes their other Task on that screen", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', teamId: 't1', inputRequests: [computer('c2')] },
+  ]
+
+  await answerWithSameScreen({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session).sort((a, b) => a.localeCompare(b))).toEqual([
+    'bot',
+    'second',
+  ])
+  expect(turns.every((turn) => turn.text.includes('- Sign in → Skip'))).toBe(true)
+})
+
+test("a teammate's answer to a computer card wakes only the Task it was asked in", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', teamId: 't1', inputRequests: [computer('c2')] },
+  ]
+
+  await answerWithSameScreen({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor: teammate,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session)).toEqual(['bot'])
 })

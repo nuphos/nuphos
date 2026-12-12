@@ -1,4 +1,5 @@
-import { getConversationPreviewAttachment } from '@/lib/agent/db'
+import { config } from '@/config'
+import { getConversationPreviewAttachment, isConversationArchived } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
@@ -15,11 +16,12 @@ import { markBackgroundWorkLost } from './background-work'
 import { publishLostSessionHandoff } from './runtime-handoff-store'
 import { forgetRuntimeState, holdRuntimeState } from './runtime-state-store'
 import { claimSession, holdSession } from './session-holder'
-import { closeAutonomousTranscript, RUNTIME_CWD } from './team-openab-runtime'
+import { releaseSession } from './session-release'
+import { closeAutonomousTranscript, RUNTIME_CWD, sessionWorking } from './team-openab-runtime'
 
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
-export const REATTACH_DELAYS_MS = [0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000]
+export const REATTACH_DELAYS_MS = config.agent.sessionReattachDelaysMs
 
 type Sleep = (ms: number) => Promise<void>
 const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -186,9 +188,21 @@ async function owned(
 }
 
 async function stillOwned(session: TeamSession, transport: TeamPreviewClient): Promise<boolean> {
+  const key = `${session.teamId}:${session.conversationId}`
+
   if (session.client !== transport) return false
-  if (sessionsByConversation.get(`${session.teamId}:${session.conversationId}`) !== session)
+  if (sessionsByConversation.get(key) !== session) return false
+  // An idle archived conversation's session goes instead of coming back on each reconnect: its
+  // next prompt after an unarchive opens one from the store. One still working comes back.
+  if (
+    !sessionWorking(session) &&
+    (await isConversationArchived(session.conversationId, session.teamId))
+  ) {
+    // A turn that unarchived it may have taken the session over while this read ran.
+    if (session.client === transport) releaseSession(session)
+
     return false
+  }
   const attachment = await getConversationPreviewAttachment(session.conversationId, session.teamId)
 
   if (
@@ -202,7 +216,8 @@ async function stillOwned(session: TeamSession, transport: TeamPreviewClient): P
 }
 
 /** Retries wait for an offline computer, so an outage of any length spends
- *  no attempts and the session comes back when the computer does. */
+ *  no attempts and the session comes back when the computer does. False: someone
+ *  else holds the session now. Rejects once every retry failed against the runtime. */
 export async function reattachAfterTransportLoss(
   session: TeamSession,
   transport: TeamPreviewClient,
@@ -269,6 +284,8 @@ export async function reattachAfterTransportLoss(
         attempts: failure.attempts,
       })
       await markBackgroundWorkLost(session, 'unreachable')
+      // Unlike being superseded, giving up loses the turn: a lost-turn check says so.
+      throw failure.error
     }
 
     return false

@@ -7,12 +7,13 @@ struct ConversationView: View {
     /// First message for a brand-new chat, sent once the view appears.
     var initialPrompt: ComposerSubmission?
     var onArchived: (() -> Void)?
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     /// Top-level page that presented this chat, used by navigation diagnostics.
     var sourcePage = HomePage.agent.rawValue
 
     @State private var draft = ""
+    @State private var reactingTo: ReactionTarget?
     @State private var toolDetail: ChatPart.ToolPart?
+    @State private var openCard: ToolCard?
     /// A plan link tapped in the transcript.
     @State private var planLink: PlanLink.Target?
     @Environment(\.openURL) private var openURL
@@ -26,8 +27,6 @@ struct ConversationView: View {
     @State private var showRename = false
     @State private var renamedTitle = ""
     @State private var showRuntimes = false
-    /// The last sign-in ask from this screen, for the runtime it was about.
-    @State private var signInAsk: (runtimeId: String, status: String, asked: Bool)?
     @State private var showShare = false
     /// The desktop or terminal open from this conversation: beside it where the window is wide, else full screen.
     @State private var pane: (any BesidePane)?
@@ -61,8 +60,15 @@ struct ConversationView: View {
                     Label("Work tools", image: "lucide-monitor")
                 }
             }
-            if session.loaded && !session.isBot {
+            if session.loaded && session.shareable {
                 Button { showShare = true } label: { Label("Share", image: "lucide-user-plus") }
+            }
+            // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+            if !session.isNew, let link = SessionLink.url(teamId: session.teamId, sessionId: session.sessionId) {
+                Button { UIPasteboard.general.string = link.absoluteString } label: { Label("Copy link", image: "lucide-link") }
+                Button { UIPasteboard.general.string = session.sessionId } label: {
+                    Label(session.isBot ? "Copy Bot ID" : "Copy task ID", image: "lucide-copy")
+                }
             }
             if let watching = session.isWatching {
                 Button {
@@ -165,13 +171,12 @@ struct ConversationView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .agentSummary(isPresented: $summaryOpen) {
+        .sheet(isPresented: $summaryOpen) {
             AgentSummaryPanel(session: session, close: { summaryOpen = false }, archive: archiveTask) { row in
                 summaryOpen = false
                 summaryTarget = row
             }
             .environment(store)
-            .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
@@ -250,7 +255,7 @@ struct ConversationView: View {
             if session.loaded && (initialPrompt == nil || !session.isNew) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: toggleSummary) { LucideIcon("panel-right") }
-                        .accessibilityLabel("Agent summary")
+                        .accessibilityLabel("Task summary")
                         .accessibilityIdentifier("agent-summary-button")
                 }
             }
@@ -272,7 +277,7 @@ struct ConversationView: View {
             Text(archiveError ?? "")
         }
         // Wherever the reader is in the transcript, a refused Stop is answered.
-        .alert("Couldn't stop the agent", isPresented: Binding(get: { session.stopRefusal != nil }, set: { if !$0 { session.stopRefusal = nil } })) {
+        .alert("Could not stop the turn on the server", isPresented: Binding(get: { session.stopRefusal != nil }, set: { if !$0 { session.stopRefusal = nil } })) {
             Button("OK") { session.stopRefusal = nil }
         } message: {
             Text(session.stopRefusal ?? "")
@@ -281,9 +286,29 @@ struct ConversationView: View {
             Button("OK") { session.stopNotice = nil }
         }
         .sheet(item: $toolDetail) { ToolDetailSheet(part: $0, session: session) }
-        .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token).presentationDetents([.large]) }
+        .sheet(item: $reactingTo) { target in
+            ReactionPicker { emoji in
+                let server = session.messages.last { $0.id == target.id }?.reactions ?? []
+                Task { await session.reactions.pick(emoji, on: target.id, server: server) }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let failure = session.reactions.failure {
+                Text(failure)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.heading)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .glass(in: Capsule())
+                    .padding(.horizontal, 16).padding(.top, 8)
+                    .accessibilityIdentifier("reaction.failure")
+                    .task { try? await Task.sleep(for: .seconds(5)); session.reactions.failure = nil }
+            }
+        }
+        .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
+        .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
+                                 onEdit: { draft = $0 }).presentationDetents([.large]) }
         .sheet(isPresented: $showShare) {
-            if !session.isBot { ShareSessionSheet(session: session).presentationDetents([.medium, .large]) }
+            if session.shareable { ShareSessionSheet(session: session).presentationDetents([.medium, .large]) }
         }
         .sheet(isPresented: $showRuntimes) {
             RuntimePickerSheet(session: session) { runtime in
@@ -308,8 +333,13 @@ struct ConversationView: View {
                     await store.loadAgentDevices(metrics: false)
                 }
                 try? await Task.sleep(for: .seconds(15))
-                await store.loadRuntimes(force: true)
+                await store.loadRuntimes()
             }
+        }
+        // Whether the viewer manages a signed-out agent's computer reads the devices, which a chat may not have read yet.
+        .task(id: RuntimeInstance.devicesToRead(session.runtimeId ?? session.runtime?.id, runtimes: store.runtimes, error: session.error)) {
+            guard RuntimeInstance.devicesToRead(session.runtimeId ?? session.runtime?.id, runtimes: store.runtimes, error: session.error) != nil else { return }
+            await store.loadAgentDevices(metrics: false)
         }
         .task {
             if session.isNew, let initialPrompt, !didSendInitial {
@@ -375,21 +405,15 @@ struct ConversationView: View {
     }
 
     /// Asking whoever can sign this conversation's signed-out agent in, when the viewer can't.
-    private var signInAskRow: HintRow.Ask? {
+    private func signInAskRow(for row: ChatRow) -> HintRow.Ask? {
         let runtimeId = session.runtimeId ?? session.runtime?.id
         let admin = store.teams.first { $0.id == session.teamId }?.isAdministrator ?? false
-        guard let runtimeId, let label = RuntimeInstance.signInAsk(runtimeId, viewerId: store.userId, isAdministrator: admin)
+        let devices = store.agentDevicesLoaded ? store.agentDevices : nil
+        guard let runtimeId, let label = row.signInAsk(error: session.error, runtimeId: runtimeId, runtimes: store.runtimes, devices: devices, isAdministrator: admin)
         else { return nil }
-        let sent = signInAsk?.runtimeId == runtimeId ? signInAsk : nil
-        return HintRow.Ask(label: label, status: sent?.status, asked: sent?.asked == true) {
-            Task {
-                do {
-                    let name = try await session.askSignIn(runtimeId: runtimeId)
-                    signInAsk = (runtimeId, "Asked \(name). You can send once they sign it in.", true)
-                } catch {
-                    signInAsk = (runtimeId, error.localizedDescription, false)
-                }
-            }
+        let session = session
+        return HintRow.Ask(label: label, reply: { session.signInAsk?.runtimeId == runtimeId ? session.signInAsk : nil }) {
+            Task { await session.askSignIn(runtimeId: runtimeId) }
         }
     }
 
@@ -406,10 +430,11 @@ struct ConversationView: View {
                session.canSubmit, session.failedSubmission == nil {
                 SuggestionChip(text: suggestion) { draft = suggestion }
             }
-            if !session.queued.isEmpty || !session.serverQueued.isEmpty {
+            if !session.queued.isEmpty || !session.serverQueued.isEmpty || session.queueHold != nil {
                 QueuedStrip(
                     items: session.queued.enumerated().map { .init(id: "local.\($0.offset)", text: $0.element, steering: false) }
                         + session.serverQueued.map { .init(id: $0.id, text: $0.text, steering: session.steeringQueued.contains($0.id)) },
+                    hold: session.queueHold,
                     canSteer: session.canSteer,
                     onEdit: { id in
                         Task {
@@ -448,7 +473,6 @@ struct ConversationView: View {
                     }
                 ),
                 voiceTeamId: session.teamId,
-                temporaryDirectory: temporaryDirectory,
                 onSend: { session.send($0) },
                 onStop: { session.stop() }
             ) {
@@ -514,6 +538,40 @@ struct ConversationView: View {
         #endif
     }
 
+    /// Whether the row is the message's last text, where its reactions go.
+    private func isLastText(_ rowId: String, of messageId: String) -> Bool {
+        guard let message = session.messages.last(where: { $0.id == messageId }),
+              let last = message.parts.lastIndex(where: {
+                  if case .text(let p) = $0 { return !p.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                  return false
+              }) else { return false }
+        return rowId == "text.\(messageId).\(last)"
+    }
+
+    /// Whether the agent is still on the message: its turn runs, or a step waits
+    /// for approval. Until it is done, the message takes no reactions.
+    private func inProgress(_ messageId: String) -> Bool {
+        guard let message = session.messages.last(where: { $0.id == messageId }) else { return false }
+        if session.isStreaming, message.id == session.messages.last?.id { return true }
+        return message.parts.contains {
+            if case .tool(let t) = $0 { return t.state == .approvalRequested }
+            return false
+        }
+    }
+
+    /// Opens the picker for the message; nil where the viewer cannot react.
+    private func addReaction(to messageId: String) -> (() -> Void)? {
+        guard session.reactions.viewer != nil else { return nil }
+        return { reactingTo = ReactionTarget(id: messageId) }
+    }
+
+    /// A message's reactions, with a button to add one next to them.
+    private func reactions(on messageId: String, trailing: Bool) -> some View {
+        let server = session.messages.last { $0.id == messageId }?.reactions ?? []
+        return MessageReactionsView(reactions: session.reactions, messageId: messageId, server: server,
+                                    trailing: trailing, onAdd: addReaction(to: messageId))
+    }
+
     private func rowSpacing(_ row: ChatRow) -> CGFloat {
         switch row {
         case .assistantText: 28
@@ -531,19 +589,36 @@ struct ConversationView: View {
         switch row {
         case .timestamp(_, let date):
             TimestampLabel(date: date)
-        case .user(_, _, let text, let images, let sender, let transfers):
-            UserBubble(text: text, images: images, sender: sender, transfers: transfers, session: session)
-        case .assistantText(_, _, let text, let streaming):
-            AssistantMarkdown(text: text, streaming: streaming, onLink: open(link:),
-                              resolveTransfer: { try await session.transferGroup($0) })
-                .frame(maxWidth: .infinity, alignment: .leading)
+        case .user(let id, let messageId, let text, let images, let sender, let transfers):
+            VStack(alignment: .trailing, spacing: 6) {
+                // A steering receipt is part of the agent's message, not one of its own.
+                let reacts = !id.hasPrefix("steering.")
+                UserBubble(text: text, images: images, sender: sender, transfers: transfers, session: session)
+                    .environment(\.addReaction, reacts ? addReaction(to: messageId) : nil)
+                if reacts { reactions(on: messageId, trailing: true) }
+            }
+        case .assistantText(let id, let messageId, let text, let streaming):
+            let done = !inProgress(messageId)
+            VStack(alignment: .leading, spacing: 6) {
+                AssistantMarkdown(text: text, streaming: streaming, onLink: open(link:),
+                                  resolveTransfer: { try await session.transferGroup($0) })
+                    .environment(\.visualizePrompt, { draft = $0 })
+                    .environment(\.addReaction, done ? addReaction(to: messageId) : nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Once, under the answer's last text, as Desktop puts them under the message.
+                if done, isLastText(id, of: messageId) { reactions(on: messageId, trailing: false) }
+            }
         case .reasoning(_, let part):
             ReasoningTile(part: part)
         case .tool(_, let messageId, let part, let canDecide):
             if part.secretRequest != nil {
                 SecretCard(part: part, reply: session.reply(after: messageId), session: session)
+            } else if part.isIntegrationRequest, !session.isAnswered(part) {
+                IntegrationActions(part: part, session: session)
             } else if let reference = ThreadReference(part) {
                 AgentThreadBadge(reference: reference, teamId: session.teamId, agents: referencedAgents, onLink: open(link:))
+            } else if let card = ToolCard(part) {
+                ToolCardView(card: card) { openCard = card }
             } else {
                 ToolCallRow(
                     part: part,
@@ -573,21 +648,22 @@ struct ConversationView: View {
             }
         case .failed:
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, onRetry: session.retryFailed, onEdit: session.editFailed)
+                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed,
+                             ask: signInAskRow(for: row))
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
             HintRow(
                 text: text, isError: isError,
                 onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(text) ? { showRuntimes = true } : nil,
-                ask: text == AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription ? signInAskRow : nil,
+                ask: signInAskRow(for: row),
                 onRetry: session.failedTurn?.rowId == id ? { session.retryFailedTurn() } : nil,
                 copyText: isError ? ChatRow.failureReport(rowId: id, in: session.messages) : nil
             )
         case .event(_, let event):
             EventLine(event: event, onLink: open(link:), teamId: session.teamId)
         case .answered(_, let question):
-            AnsweredLine(question: question, onLink: open(link:))
+            AnsweredLine(question: question, onLink: open(link:), resolveTransfer: { try await session.transferGroup($0) })
         case .channel:
             EmptyView()
         }
@@ -691,30 +767,93 @@ struct SendingBubble: View {
                     .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 10) {
-                // Progress is read, not stored: the bubble re-reads it twice a second.
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    Text(label).font(Theme.Text.label).foregroundStyle(Theme.muted).monospacedDigit()
-                }
+                UploadProgressBar(progress: progress)
                 Button("Cancel", action: onCancel).font(Theme.Text.label)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
     }
+}
 
-    private var label: String {
-        // Nothing to upload, or every byte is out and the server is answering.
-        guard progress.totalUnitCount > 0, progress.completedUnitCount < progress.totalUnitCount else { return "Sending…" }
-        return "Uploading \(progress.completedUnitCount.formatted(.byteCount(style: .file))) of \(progress.totalUnitCount.formatted(.byteCount(style: .file)))"
+/// How far a sending message has got: a short bar that fills as its files go
+/// out, and sweeps while there is no share to show (the size is not known yet,
+/// or every byte is out and the server is answering). It goes with the
+/// sending message once the server has taken it.
+struct UploadProgressBar: View {
+    let progress: Progress
+
+    var body: some View {
+        // Progress is read, not stored: the bar re-reads it twice a second and
+        // eases across each step, so the fill keeps moving between reads.
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in bar(progress.uploadedFraction) }
+    }
+
+    private func bar(_ fraction: Double?) -> some View {
+        Capsule().fill(Theme.sunken)
+            .overlay(alignment: .leading) {
+                if let fraction {
+                    GeometryReader { box in
+                        Capsule().fill(Theme.brand)
+                            .frame(width: box.size.width * fraction)
+                            .animation(.linear(duration: 0.5), value: fraction)
+                    }
+                } else {
+                    UploadSweep()
+                }
+            }
+            .clipShape(Capsule())
+            .frame(width: 72, height: 3)
+            .accessibilityElement()
+            .accessibilityIdentifier("upload.progress")
+            .accessibilityLabel("Uploading")
+            .accessibilityValue(fraction?.formatted(.percent.precision(.fractionLength(0))) ?? "")
+    }
+}
+
+/// A segment crossing the bar again and again while the upload's size is unknown.
+private struct UploadSweep: View {
+    @State private var crossed = false
+
+    var body: some View {
+        GeometryReader { box in
+            Capsule().fill(Theme.brand)
+                .frame(width: box.size.width * 0.4)
+                .offset(x: crossed ? box.size.width : -box.size.width * 0.4)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { crossed = true }
+        }
+    }
+}
+
+extension ChatRow {
+    /// Whether the row offers to ask whoever can sign the agent in: the signed-out error line, or the
+    /// message that error refused, which shows in place of the line (#6055).
+    func asksSignIn(error: String?) -> Bool {
+        let signedOut = AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription
+        switch self {
+        case .failed: return error != nil && error == signedOut
+        case .hint(_, let text, _): return text == signedOut
+        default: return false
+        }
+    }
+
+    /// What the row asks, when it offers to and the viewer can't sign the agent in themselves.
+    func signInAsk(error: String?, runtimeId: String?, runtimes: [RuntimeInstance], devices: [AgentDevice]?, isAdministrator: Bool) -> String? {
+        asksSignIn(error: error) ? RuntimeInstance.signInAsk(runtimeId, runtimes: runtimes, devices: devices, isAdministrator: isAdministrator) : nil
     }
 }
 
 /// A message the server never took, kept where it was sent as messaging apps
-/// do: marked as not sent, to send again as it is or take back to edit.
+/// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 struct FailedBubble: View {
     let submission: ComposerSubmission
+    let reason: String?
     let onRetry: () -> Void
     let onEdit: () -> Void
+    /// Set when the message was refused because the agent is signed out and someone else can sign it in.
+    var ask: HintRow.Ask? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -744,6 +883,30 @@ struct FailedBubble: View {
                 Button("Edit", action: onEdit)
             }
             .font(Theme.Text.label)
+            if let reason {
+                Text(reason)
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
+            if let status = ask?.status {
+                Text(status)
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
+            if let ask, !ask.asked {
+                // The ink fill and surface label of the desktop's Take over: the accent
+                // is near white in dark mode, under the prominent style's white label.
+                Button(action: ask.action) {
+                    Label { Text(ask.label) } icon: { Image("lucide-hand") }
+                        .foregroundStyle(Theme.surface)
+                }
+                .font(Theme.Text.label.weight(.medium))
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.brand)
+                .controlSize(.small)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
@@ -774,7 +937,7 @@ struct TimestampLabel: View {
     let date: Date
 
     var body: some View {
-        Text(ChatTime.label(for: date))
+        (Date.now.timeIntervalSince(date) < 60 ? Text("Just now") : Text(ChatTime.label(for: date)))
             .font(Theme.Text.caption)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity)
@@ -802,9 +965,12 @@ struct HintRow: View {
     /// Asks them through their Inbox and a push; once asked, says so instead.
     struct Ask {
         let label: String
-        var status: String?
-        var asked = false
+        /// Read in the row's own body: the transcript redraws a cell only when
+        /// its row changes, so the answer has to be observed from inside it.
+        let reply: () -> ChatSession.SignInAsk?
         let action: () -> Void
+        var status: String? { reply()?.status }
+        var asked: Bool { reply()?.asked == true }
     }
 
     var body: some View {
@@ -1143,7 +1309,8 @@ struct SuggestionChip: View {
 
 /// This person's messages waiting in the session queue, in the order they
 /// run, as on Desktop: each can go into the running turn, come back to the
-/// composer to edit (tap), or be taken back.
+/// composer to edit (tap), or be taken back. A usage hold on turns from
+/// someone else (an agent or a Trigger) shows its status line alone.
 struct QueuedStrip: View {
     struct Item: Identifiable, Equatable {
         let id: String
@@ -1151,6 +1318,8 @@ struct QueuedStrip: View {
         let steering: Bool
     }
     let items: [Item]
+    /// The usage limit holding the queue: the status line says so in place of the turn ahead.
+    var hold: AgentChatAPI.QueueHold? = nil
     var canSteer = false
     var onEdit: (String) -> Void
     var onSteer: (String) -> Void
@@ -1158,7 +1327,9 @@ struct QueuedStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Queued messages · run after the turn ahead")
+            Group {
+                if let hold { Text(hold.notice()) } else { Text("Queued messages · run after the turn ahead") }
+            }
                 .font(Theme.Text.micro)
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 4)
@@ -1236,3 +1407,8 @@ extension View {
     }
 }
 #endif
+
+/// The message a reaction is being picked for.
+private struct ReactionTarget: Identifiable {
+    let id: String
+}

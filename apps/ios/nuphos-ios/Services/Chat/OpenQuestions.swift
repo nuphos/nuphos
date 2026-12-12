@@ -21,6 +21,12 @@ final class OpenQuestions {
         self.teamId = teamId
     }
 
+    /// A file group a question's body cites, with fresh links. Team-scoped, so any member who sees
+    /// the question can read it, whichever conversation pushed it.
+    func transferGroup(_ groupId: String) async throws -> TransferDownloadGroup {
+        try await WorkspaceAPI.request("teams/\(teamId)/file-transfers/\(groupId)/download", token: token)
+    }
+
     /// Every open question: the listing, less what was answered here. A chat shows them all.
     var list: [BotQuestion] { listed.filter { !answered.contains($0.id) } }
     /// What the Inbox lists and its badge counts: those not snoozed. One whose time passes is back
@@ -88,12 +94,17 @@ final class OpenQuestions {
             return
         }
         guard ids.allSatisfy(connected.contains) else {
-            failures[question.id] = String(localized: "Connect it in Settings → Personal Credentials first.")
+            failures[question.id] = String(localized: "Connect it in Connectors on Nuphos Desktop first.")
             return
         }
         guard var selection = await storedSelection(for: question) else { return }
         selection.ids["personalCredentialIds", default: []].formUnion(ids)
         await select(selection, for: question)
+    }
+
+    /// Says on its card why a step before answering it failed, or clears that with nil.
+    func fail(_ question: BotQuestion, _ why: String?) {
+        failures[question.id] = why
     }
 
     /// Saves the asking conversation's selection, as its credential picker would. The server

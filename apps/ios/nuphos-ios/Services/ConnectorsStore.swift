@@ -94,6 +94,35 @@ final class ConnectorsStore {
         }
     }
 
+    /// Signs in to the member's own account for `provider` (e.g. "gmail"), as the desktop's
+    /// Connectors page does: the backend stages the grant and redirects to
+    /// `nuphos://personal-credential?provider&state&code`, and claiming it saves the credential.
+    /// Returns true when it was saved; a cancelled sign-in returns false quietly.
+    @discardableResult
+    func connectPersonal(provider: String, teamId: String) async -> Bool {
+        guard connecting == nil else { return false }
+        connecting = provider
+        defer { connecting = nil }
+
+        do {
+            let pending = try await ConnectorsAPI.startPersonalOAuth(token: token, provider: provider, teamId: teamId)
+            let query = try await ConnectorOAuth().run(url: pending.authorizeUrl, expectedHost: "personal-credential")
+            guard query["provider"] == provider, query["state"] == pending.state else {
+                throw ConnectorOAuth.Failure.provider(String(localized: "The provider came back with a mismatched request. Please try again."))
+            }
+            guard let code = query["code"], !code.isEmpty else {
+                throw ConnectorOAuth.Failure.provider(String(localized: "The provider came back without a confirmation code. Please try again."))
+            }
+            try await ConnectorsAPI.completePersonalOAuth(token: token, provider: provider, state: pending.state, code: code)
+            return true
+        } catch ConnectorOAuth.Failure.cancelled {
+            return false
+        } catch {
+            connectError = error.localizedDescription
+            return false
+        }
+    }
+
     /// GitHub hands the installation back through the redirect rather than
     /// binding server-side, so the app records it in a second call — which
     /// means the app, not the backend, has to prove the redirect belongs to

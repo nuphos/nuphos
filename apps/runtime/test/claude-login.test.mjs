@@ -438,3 +438,55 @@ test('a key sent as the last line still signs in after stdin closes', spawnsCli,
     await rm(home, { recursive: true, force: true })
   }
 })
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test(
+  'a sign-in stopped the way OpenAB stops it leaves no CLI behind',
+  { skip: spawnsCli.skip || (process.platform === 'win32' && 'no process groups on Windows') },
+  async () => {
+    const { home } = await fixture()
+    const executable = join(home, 'claude')
+    const pidFile = join(home, 'cli.pid')
+    let cli
+
+    try {
+      await writeFile(
+        executable,
+        // Like the real CLI, which waits on its local callback port, it outlives its stdin.
+        `#!/bin/sh\necho $$ > "${pidFile}"\necho 'visit: https://claude.com/cai/oauth/authorize?x=1'\nexec sleep 30\n`,
+        { mode: 0o755 },
+      )
+      // OpenAB starts the command in a process group of its own and, on cancel, a
+      // superseding sign-in or a lost connection, SIGKILLs that group, so no handler runs.
+      const child = spawn(
+        process.execPath,
+        [fileURLToPath(new URL('../image/claude-login.mjs', import.meta.url))],
+        {
+          env: { PATH: process.env.PATH, HOME: home, CLAUDE_CODE_EXECUTABLE: executable },
+          stdio: ['pipe', 'pipe', 'inherit'],
+          detached: true,
+        },
+      )
+      for await (const line of createInterface({ input: child.stdout })) {
+        if (JSON.parse(line).type === 'authorize') break
+      }
+      cli = Number(await readFile(pidFile, 'utf8'))
+      assert.ok(alive(cli))
+      process.kill(-child.pid, 'SIGKILL')
+      for (let wait = 0; wait < 40 && alive(cli); wait++)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.ok(!alive(cli), 'the CLI outlived its sign-in')
+    } finally {
+      if (cli && alive(cli)) process.kill(cli, 'SIGKILL')
+      await rm(home, { recursive: true, force: true })
+    }
+  },
+)

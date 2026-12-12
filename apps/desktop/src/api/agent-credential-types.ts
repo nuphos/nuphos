@@ -32,18 +32,22 @@ export type AgentCredentialSelection = {
   grafanaInstanceIds: string[]
   sonarqubeIntegrationIds: string[]
   notionIntegrationIds: string[]
+  figmaIntegrationIds: string[]
+  supabaseIntegrationIds: string[]
+  vercelIntegrationIds: string[]
+  canvaIntegrationIds: string[]
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
   deviceIds: string[]
+  mcpServerIds: string[]
   /** Providers this conversation acts as the team on, despite the member's Personal Credential. */
   teamIdentity?: PersonalCredentialProvider[]
   /** The member's own Personal Credentials this conversation may use, binding or not. */
   personalCredentialIds?: PersonalCredentialProvider[]
-  /** Which of the member's own accounts, by connection id. Only the owner receives it. */
-  personalConnectionIds?: string[]
-  /** What everyone else receives instead of personalConnectionIds. Read-only: never sent back. */
-  personalAccountCount?: number
+  /** "All": every credential (or computer) the owner can use when read, including ones added later. */
+  allCredentials?: boolean
+  allDevices?: boolean
 }
 
 export type AgentCredentialAccess = AgentCredentialSelection & {
@@ -101,6 +105,11 @@ export type AgentCredentialOptions = {
     clusterId: string
     label: string
     contextName: string
+  }[]
+  mcpServers: {
+    id: string
+    name: string
+    url?: string
   }[]
   betterStackIntegrations: {
     integrationId: string
@@ -195,6 +204,10 @@ export type AgentCredentialOptions = {
     label: string
     workspaceName: string | null
   }[]
+  figmaIntegrations: { integrationId: string; label: string; handle: string }[]
+  supabaseIntegrations: { integrationId: string; label: string; handle: string }[]
+  vercelIntegrations: { integrationId: string; label: string; handle: string }[]
+  canvaIntegrations: { integrationId: string; label: string; handle: string }[]
   upstashAccounts: {
     accountId: string
     label: string
@@ -212,6 +225,8 @@ export type AgentCredentialOptions = {
   personalCredentials: {
     provider: PersonalCredentialProvider
     login: string
+    // Older backends omit it.
+    status?: 'connected' | 'reconnect_required'
   }[]
   devices: {
     deviceId: string

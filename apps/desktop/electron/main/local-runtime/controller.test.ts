@@ -5,10 +5,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { LocalRuntimeController } from './controller.ts'
+import { writeOwnAgents } from './own-agents.ts'
 
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
+
+const DATA = mkdtempSync(path.join(os.tmpdir(), 'nuphos-controller-'))
+
+process.on('exit', () => rmSync(DATA, { recursive: true, force: true }))
 
 const adapter = (provider: string) => ({
   entry: `/b/${provider}.js`,
@@ -21,7 +26,11 @@ function harness(
   agentHome = true,
   cliCache: Record<string, Partial<Record<LocalAgentProvider, AgentCliStatus>>> = {},
   bundled = { current: true },
+  more: Partial<LocalRuntimeControllerDeps> = {},
 ) {
+  // Both users list the two agents the mock bundle carries.
+  for (const user of ['alice', 'bob'])
+    writeOwnAgents(path.join(DATA, 'users', user), ['claude-code', 'codex'])
   const events: string[] = []
   const probeHomes: (string | undefined)[] = []
   let changes = 0
@@ -44,7 +53,7 @@ function harness(
             adapters: { 'claude-code': adapter('claude'), codex: adapter('codex') },
           }
         : null,
-    dataDir: () => '/data',
+    dataDir: () => DATA,
     nodeExecPath: '/electron',
     backendUrl: 'https://api.example.com',
     userEnv: (fresh = false) => {
@@ -113,6 +122,7 @@ function harness(
         reconnectNow: () => events.push('tunnel:reconnect'),
       }
     },
+    ...more,
   }
 
   // The two agents the mock bundle carries.
@@ -141,9 +151,8 @@ function harness(
   }
 }
 
-const workspace = path.join('/data', 'users', 'alice', 'workspace')
-const home = (provider: LocalAgentProvider) =>
-  path.join('/data', 'users', 'alice', `${provider}-home`)
+const workspace = path.join(DATA, 'users', 'alice', 'workspace')
+const home = (provider: LocalAgentProvider) => path.join(DATA, 'users', 'alice', `${provider}-home`)
 
 const started = (provider: LocalAgentProvider) => `start:${provider}:${workspace}:${home(provider)}`
 
@@ -609,6 +618,10 @@ test('a host run by the `nuphos` CLI reports that CLI, which a Box updates by', 
     dsh: { runtime: null },
     hermes: { runtime: null },
     pi: { runtime: null },
+    cursor: { runtime: null },
+    codebuddy: { runtime: null },
+    minimax: { runtime: null },
+    custom: { runtime: null },
   } as unknown as Parameters<typeof tunnelStatusOf>[0]
   const before = process.env.NUPHOS_CLI_VERSION
 
@@ -633,10 +646,20 @@ test('a running agent reports which account it spends beside its usage, not in i
     accountKey: '359cc9796000792b',
   }
   const agents = Object.fromEntries(
-    ['claude-code', 'codex', 'grok', 'antigravity', 'opencode', 'dsh', 'hermes', 'pi'].map((p) => [
-      p,
-      p === 'claude-code' ? { runtime: {}, cli: signedIn } : { runtime: null },
-    ]),
+    [
+      'claude-code',
+      'codex',
+      'grok',
+      'antigravity',
+      'opencode',
+      'dsh',
+      'hermes',
+      'pi',
+      'cursor',
+      'codebuddy',
+      'minimax',
+      'custom',
+    ].map((p) => [p, p === 'claude-code' ? { runtime: {}, cli: signedIn } : { runtime: null }]),
   ) as unknown as Parameters<typeof tunnelStatusOf>[0]
 
   assert.deepEqual(tunnelStatusOf(agents, 'https://api.test').agents['claude-code'], {

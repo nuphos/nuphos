@@ -65,3 +65,50 @@ describe('parsePayloadFilters', () => {
     expect(() => parsePayloadFilters(type, value)).toThrow()
   })
 })
+
+describe('sender filters on email and calendar Triggers', () => {
+  test('store the address in lower case, so any capitalisation matches', () => {
+    const filters = parsePayloadFilters('composio', [
+      { path: 'sender_email', in: [' Boss@Example.com '] },
+    ])
+
+    expect(filters).toEqual([{ path: 'sender_email', in: ['boss@example.com'] }])
+    expect(matchesPayloadFilters({ sender_email: 'boss@example.com' }, filters)).toBe(true)
+  })
+
+  test('store an organizer in lower case too', () => {
+    expect(
+      parsePayloadFilters(
+        'composio',
+        [{ path: 'organizer_email', notIn: ['Me@Example.com'] }],
+        'google-calendar.event_created',
+      ),
+    ).toEqual([{ path: 'organizer_email', notIn: ['me@example.com'] }])
+  })
+
+  test('refuse a rule on a field the event does not have', () => {
+    expect(() =>
+      parsePayloadFilters(
+        'composio',
+        [{ path: 'organizer_email', in: ['a@example.com'] }],
+        'gmail.new_message',
+      ),
+    ).toThrow(/tests nothing this event has/)
+    expect(() =>
+      parsePayloadFilters('composio', [{ path: 'change_type', in: ['x'] }], 'gmail.new_message'),
+    ).toThrow(/sender_email/)
+    expect(
+      parsePayloadFilters(
+        'composio',
+        [{ path: 'change_type', in: ['moved'] }],
+        'google-calendar.event_updated',
+      ),
+    ).toEqual([{ path: 'change_type', in: ['moved'] }])
+  })
+
+  test('leave other paths and webhook filters as typed', () => {
+    expect(parsePayloadFilters('webhook', [{ path: 'sender_email', in: ['A'] }])).toEqual([
+      { path: 'sender_email', in: ['A'] },
+    ])
+  })
+})

@@ -1,0 +1,17 @@
+<resources>
+    <string name="chat_dock_new_tab">แท็บใหม่</string>
+    <string name="chat_dock_recent">ล่าสุด</string>
+    <string name="chat_dock_workspace">เวิร์กสเปซ</string>
+    <string name="chat_dock_browser">เบราว์เซอร์</string>
+    <string name="chat_dock_files">ไฟล์</string>
+    <string name="chat_dock_local_terminal">เทอร์มินัลในเครื่อง</string>
+    <string name="chat_dock_runtime_terminal">เทอร์มินัลรันไทม์</string>
+    <string name="chat_dock_architecture">สถาปัตยกรรม</string>
+    <string name="chat_dock_designs">ดีไซน์</string>
+    <string name="chat_dock_dashboards">แดชบอร์ด</string>
+    <string name="chat_dock_monitoring">การตรวจสอบ</string>
+    <string name="chat_dock_opened_on_mac">เปิด %1$s บน Mac ของคุณแล้ว</string>
+    <string name="chat_dock_favorites">รายการโปรด</string>
+    <string name="chat_dock_search_destinations">ค้นหาปลายทางหรือประวัติ</string>
+    <string name="chat_dock_search_for">ค้นหา “%1$s”</string>
+</resources>

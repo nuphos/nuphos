@@ -209,7 +209,13 @@ export function GalleryPanels({
         <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
         {t('All cards')}
       </Button>
-      <h3 className="mt-2 text-[13px] font-medium text-main">{t('Dashboard panels')}</h3>
+      <div
+        aria-hidden
+        className="relative mt-2 h-24 overflow-hidden rounded-lg border border-main bg-state-selected"
+      >
+        <CardPreview kind="panel" />
+      </div>
+      <h3 className="mt-3 text-[13px] font-medium text-main">{t('Dashboard panels')}</h3>
       <p className="mb-3 mt-0.5 text-[12px] text-tertiary">
         {t('Each panel you check is pinned to the home page as a card of its own.')}
       </p>

@@ -18,6 +18,7 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
+import { cmdShell } from './cmd-shell.mjs'
 import { MODEL_SETTINGS, readJson, writeJson } from './pi-session.mjs'
 
 const PI = process.env.NUPHOS_AGENT_EXECUTABLE || 'pi'
@@ -76,11 +77,31 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 class LoginError extends Error {}
 
+// The sign-in ends here when nobody finishes it; a test shortens it.
+// The backend's `timeout` sign-in message (runtime-login-frames.ts) says 15 minutes; keep the two in step.
+const LOGIN_TIMEOUT_MS = Number(process.env.NUPHOS_PI_LOGIN_TIMEOUT_MS) || 15 * 60_000
+
 const restore = (file, before) =>
   Object.keys(before).length ? writeJson(file, before) : rmSync(file, { force: true })
 
+const NETWORK_ENV = [
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+  'https_proxy',
+  'http_proxy',
+  'all_proxy',
+  'no_proxy',
+]
+
 // Not the gateway's environment: no transport keys or session tokens.
 const piEnv = (agentDir) => ({
+  ...Object.fromEntries(
+    NETWORK_ENV.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
+  ),
   HOME,
   USERPROFILE: HOME,
   PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
@@ -93,15 +114,17 @@ const piEnv = (agentDir) => ({
 
 /** Runs a Pi command in the agent's home and resolves with what it printed. */
 export function runPi(args, agentDir) {
+  const command = cmdShell(PI, args)
+
   return new Promise((resolve, reject) => {
     execFile(
-      PI,
-      args,
+      command.file,
+      command.args,
       {
         env: piEnv(agentDir),
         timeout: 60_000,
         windowsHide: true,
-        shell: PI.endsWith('.cmd'),
+        shell: command.shell,
       },
       (error, stdout) => (error ? reject(new LoginError('pi failed')) : resolve(stdout)),
     )
@@ -124,13 +147,16 @@ export function listedModels(output, provider) {
 export async function piAccountLogin(provider, agentDir, { emit, answer }) {
   const command = [PI, 'auth', 'login', provider, '--no-browser']
   const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`
-  const child = spawn(
-    'script',
+  // BSD `script` fails on a stdin that is a socket, which is what Node's pipe is on macOS.
+  // The pipe `<(cat)` makes is one it accepts, and zsh does not wait for the `cat`.
+  const [file, args] =
     process.platform === 'darwin'
-      ? ['-q', '/dev/null', ...command]
-      : ['-qfec', command.map(quote).join(' '), '/dev/null'],
-    { env: { ...piEnv(agentDir), TERM: 'dumb' }, stdio: ['pipe', 'pipe', 'ignore'] },
-  )
+      ? ['/bin/zsh', ['-fc', 'script -q /dev/null "$@" < <(cat)', 'zsh', ...command]]
+      : ['script', ['-qfec', command.map(quote).join(' '), '/dev/null']]
+  const child = spawn(file, args, {
+    env: { ...piEnv(agentDir), TERM: 'dumb' },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
   const stop = () => child.kill('SIGKILL')
   process.once('exit', stop)
   child.stdin.on('error', stop)
@@ -163,6 +189,8 @@ export async function piAccountLogin(provider, agentDir, { emit, answer }) {
   })
   const code = await exited
   process.off('exit', stop)
+  // Ends the `cat` on macOS.
+  child.stdin.destroy()
   if (code !== 0) throw new LoginError('Account sign-in failed')
 }
 
@@ -190,10 +218,10 @@ export async function runPiLogin({
     return value
   }
 
-  const choice = await choose(
-    'Choose a model provider',
-    [...ACCOUNTS, ...PROVIDERS].map(({ value, label }) => ({ value, label })),
-  )
+  const choice = await choose('Choose a model provider', [
+    ...ACCOUNTS.map(({ value, label }) => ({ value, label, hint: 'Account' })),
+    ...PROVIDERS.map(({ value, label }) => ({ value, label, hint: 'API key' })),
+  ])
   const account = ACCOUNTS.find((entry) => entry.value === choice)
   const {
     label,
@@ -264,13 +292,13 @@ export async function runPiLogin({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Provider output can contain sensitive values; report only a fixed reason.
-  const fail = () => {
-    process.stdout.write(`${JSON.stringify({ type: 'error', reason: 'failed' })}\n`)
+  const fail = (reason = 'failed') => {
+    process.stdout.write(`${JSON.stringify({ type: 'error', reason })}\n`)
     process.exit(1)
   }
-  for (const event of ['SIGTERM', 'SIGINT']) process.once(event, fail)
-  process.stdout.on('error', fail)
-  setTimeout(fail, 15 * 60_000).unref()
+  for (const event of ['SIGTERM', 'SIGINT']) process.once(event, () => fail())
+  process.stdout.on('error', () => fail())
+  setTimeout(() => fail('timeout'), LOGIN_TIMEOUT_MS).unref()
   try {
     await runPiLogin({
       lines: createInterface({ input: process.stdin })[Symbol.asyncIterator](),

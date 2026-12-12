@@ -1,18 +1,23 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
 import { toast } from '../components/ui/toast'
 import { t } from '../i18n'
 import { CONNECTOR_INFO_LABELS } from '../lib/appRoutes'
+import { deleteMcpServer, mcpServersQuery } from '../lib/query/mcp-servers'
 
 import { installedConnectorAddAction } from './cloud/connector-actions'
 import { TeamHomeBindFlow } from './cloud/team-home-bind-flow'
 import { ConnectorInfoPage } from './connector-info/ConnectorInfoPage'
+import { ConnectorInfoSkeleton } from './connector-info/ConnectorInfoSkeleton'
 import { ConnectorManagementSection } from './connector-info/ConnectorManagementSection'
 import { DisconnectConnectorDialog } from './connector-info/DisconnectConnectorDialog'
 import { loadConnectorInfos } from './connector-info/loadConnectorInfo'
 import { hasConnectorManagement } from './connector-info/managementProviders'
+import { McpServerEditorDialog } from './connector-info/McpServerEditorDialog'
 import { useEscapeToExit } from './connector-info/useEscapeToExit'
 import { ManageOnpremCredentialDialog } from './ManageOnpremCredentialDialog'
+import { ReplaceInstaboxKeyDialog } from './ReplaceInstaboxKeyDialog'
 import { useResetOnKey } from './useResetOnKey'
 
 import type { ConnectorInfoProvider } from '../lib/appRoutes'
@@ -21,6 +26,7 @@ import type { TeamHomeBindFlowHandle } from './cloud/team-home-bind-flow'
 import type { ConnectorInfoAction } from './connector-info/ConnectorInfoPage'
 import type { DisconnectTarget } from './connector-info/DisconnectConnectorDialog'
 import type { LoadedConnectorInfo } from './connector-info/loadConnectorInfo'
+import type { McpServerEditorTarget } from './connector-info/mcpServerEditorDraft'
 
 // Every installed connector row opens this shared info page. Providers with a
 // resource browser expose it as a primary action; providers with management UI
@@ -30,40 +36,6 @@ export {
   CONNECTOR_INFO_LABELS,
   type ConnectorInfoProvider,
 } from '../lib/appRoutes'
-
-function ConnectorInfoSkeleton() {
-  return (
-    <div
-      className="w-full animate-pulse px-8 pb-8 pt-2"
-      aria-label={t('Loading connector')}
-      aria-busy="true"
-    >
-      <div className="h-14 w-14 rounded-[14px] bg-surface-sunken" />
-      <div className="mt-5 h-6 w-32 rounded-md bg-surface-sunken" />
-      <div className="mt-2.5 h-3.5 w-80 max-w-full rounded bg-state-selected" />
-
-      <div className="mt-10 flex items-center justify-between border-b border-line-control/55 pb-2.5">
-        <div className="h-4 w-24 rounded bg-surface-sunken" />
-        <div className="h-3 w-16 rounded bg-state-selected" />
-      </div>
-      <div className="mt-3 space-y-2">
-        {[0, 1, 2].map((item) => (
-          <div
-            key={item}
-            className="flex items-center gap-3 rounded-xl border border-line-control/35 px-3 py-3.5"
-          >
-            <div className="h-9 w-9 flex-none rounded-[10px] bg-surface-sunken" />
-            <div className="min-w-0 flex-1">
-              <div className="h-3.5 w-36 rounded bg-surface-sunken" />
-              <div className="mt-2 h-3 w-24 rounded bg-state-selected" />
-            </div>
-            <div className="h-7 w-20 rounded-full bg-state-selected" />
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 /** On-prem clusters edit their access credential from the detail view. */
 function withManageAccess(
@@ -129,6 +101,9 @@ export function ConnectorInfoView({
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
   const [disconnectTarget, setDisconnectTarget] = useState<DisconnectTarget | null>(null)
   const [manageAccess, setManageAccess] = useState<OnpremCluster | null>(null)
+  const [replaceKey, setReplaceKey] = useState<{ id: string; name: string } | null>(null)
+  const [mcpEditor, setMcpEditor] = useState<McpServerEditorTarget>(null)
+  const mcpServers = useQuery({ ...mcpServersQuery(teamId), enabled: provider === 'mcp' }).data
 
   useResetOnKey(
     `${teamId}|${provider}|${connectorId}|${String(refreshKey)}|${String(reloadKey)}`,
@@ -171,6 +146,9 @@ export function ConnectorInfoView({
 
   const providerLabel = CONNECTOR_INFO_LABELS[provider]
   const addAction = installedConnectorAddAction(provider)
+  const mcpServer = (id: string) => mcpServers?.find((server) => server.id === id) ?? null
+  const disconnectAction = (id: string) =>
+    provider === 'mcp' ? () => deleteMcpServer(teamId, id) : disconnectActionForConnection(id)
   const onBindingsChanged = () => {
     setReloadKey((key) => key + 1)
     onConnectionsChanged()
@@ -200,12 +178,26 @@ export function ConnectorInfoView({
           providerLabel={providerLabel}
           connections={connections.map((connection) => ({
             ...connection,
-            inAppActions: withManageAccess(
-              inAppActionsForConnection(connection.id),
-              provider === 'onprem-k8s' ? onpremCluster?.(connection.id) : undefined,
-              setManageAccess,
-            ),
-            canDisconnect: Boolean(disconnectActionForConnection(connection.id)),
+            inAppActions: [
+              ...withManageAccess(
+                inAppActionsForConnection(connection.id),
+                provider === 'onprem-k8s' ? onpremCluster?.(connection.id) : undefined,
+                setManageAccess,
+              ),
+              ...(provider === 'instabox'
+                ? [
+                    {
+                      label: t('Replace key'),
+                      onOpen: () =>
+                        setReplaceKey({ id: connection.id, name: connection.info.name }),
+                    },
+                  ]
+                : []),
+              ...(provider === 'mcp'
+                ? [{ label: t('Edit'), onOpen: () => setMcpEditor(mcpServer(connection.id)) }]
+                : []),
+            ],
+            canDisconnect: Boolean(disconnectAction(connection.id)),
             attention: attentionForConnection?.(connection.id),
             details:
               connection.id === selectedId && hasConnectorManagement(provider) ? (
@@ -232,7 +224,7 @@ export function ConnectorInfoView({
               : undefined
           }
           onDisconnect={(id, name) => {
-            const action = disconnectActionForConnection(id)
+            const action = disconnectAction(id)
 
             if (action) setDisconnectTarget({ id, name, action })
           }}
@@ -256,6 +248,20 @@ export function ConnectorInfoView({
           onSaved={onBindingsChanged}
         />
       )}
+      {replaceKey && (
+        <ReplaceInstaboxKeyDialog
+          teamId={teamId}
+          account={replaceKey}
+          onClose={() => setReplaceKey(null)}
+          onSaved={onBindingsChanged}
+        />
+      )}
+      <McpServerEditorDialog
+        teamId={teamId}
+        target={mcpEditor}
+        onClose={() => setMcpEditor(null)}
+        onSaved={onBindingsChanged}
+      />
       {disconnectTarget && (
         <DisconnectConnectorDialog
           target={disconnectTarget}

@@ -20,7 +20,7 @@ async function readZip(request: Request): Promise<Buffer> {
   const length = Number(request.headers.get('Content-Length') ?? 0)
 
   if (length > MIGRATION_LIMITS.compressedBytes)
-    throw new AppError(413, 'migration_limit', 'ZIP exceeds 100 MiB')
+    throw new AppError(413, 'migration_limit', 'ZIP exceeds 100 MB')
   const reader = request.body?.getReader() as ReadableStreamDefaultReader<Uint8Array> | undefined
 
   if (!reader) throw new AppError(400, 'zip_required', 'Upload a team ZIP archive')
@@ -34,7 +34,7 @@ async function readZip(request: Request): Promise<Buffer> {
       if (done) break
       size += value.byteLength
       if (size > MIGRATION_LIMITS.compressedBytes)
-        throw new AppError(413, 'migration_limit', 'ZIP exceeds 100 MiB')
+        throw new AppError(413, 'migration_limit', 'ZIP exceeds 100 MB')
       chunks.push(value)
     }
   } finally {

@@ -17,6 +17,8 @@ def docker(*args):
 
 with tempfile.TemporaryDirectory() as directory:
     env_file = Path(directory) / 'runtime.env'
+    # Without a join token the image serves its setup console, which is enough to check the
+    # wrapper (uid, volume); joining needs a backend and is not exercised here.
     env_file.write_text('OPENAB_ACP_AUTH_KEY=' + secrets.token_hex(32) + '\n')
     env_file.chmod(0o600)
     try:

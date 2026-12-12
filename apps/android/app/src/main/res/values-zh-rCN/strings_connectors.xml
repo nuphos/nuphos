@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">源代码管理</string>
     <string name="connectors_category_project_management">项目管理</string>
     <string name="connectors_category_document">文档</string>
+    <string name="connectors_category_design">设计</string>
     <string name="connectors_category_email">邮件</string>
     <string name="connectors_category_messaging">即时通讯</string>
     <string name="connectors_category_other">其他</string>
@@ -61,4 +62,27 @@
     <string name="connectors_error_invalid">请输入有效的 %1$s。</string>
     <string name="connectors_error_need_api_token">请至少提供一个 API 令牌。</string>
     <string name="connectors_error_need_token_or_login">请提供令牌，或同时提供用户名和密码。</string>
+    <string name="connectors_personal_title">我的连接</string>
+    <string name="connectors_shared_title">与团队共享</string>
+    <string name="connectors_personal_intro">连接你自己的账号，让你的 Bot 和任务以你的身份操作。</string>
+    <string name="connectors_personal_summary_github">commit、PR 和评论都以你的身份发出。</string>
+    <string name="connectors_personal_summary_linear">Issue 和评论都以你的身份发出。</string>
+    <string name="connectors_personal_summary_gmail">读取、草拟并发送你的邮件。</string>
+    <string name="connectors_personal_summary_google_drive">搜索、读取并保存你自己的文件。</string>
+    <string name="connectors_personal_summary_google_calendar">查看你的日程并安排活动。</string>
+    <string name="connectors_personal_summary_outlook">读取、起草并发送你的 Outlook 邮件。</string>
+    <string name="connectors_personal_summary_outlook_calendar">查看你的 Outlook 日程并安排活动。</string>
+    <string name="connectors_personal_summary_onedrive">查找、读取并保存你自己的 OneDrive 文件。</string>
+    <string name="connectors_personal_summary_microsoft_teams">读取并发送你的聊天与频道消息。需使用工作或学校账号。</string>
+    <string name="connectors_personal_connected_as">已以 %1$s 身份连接</string>
+    <string name="connectors_personal_reconnect_required">需要重新连接</string>
+    <string name="connectors_personal_reconnect">重新连接</string>
+    <string name="connectors_personal_disconnect">断开连接</string>
+    <string name="connectors_personal_disconnect_title">断开 %1$s</string>
+    <string name="connectors_personal_connect_another">再连接一个账号</string>
+    <string name="connectors_personal_disconnect_failed">无法断开 %1$s</string>
+    <string name="connectors_personal_google_client">需要先在团队设置中添加 Google OAuth 客户端。</string>
+    <string name="connectors_personal_disconnect_account">%1$s 将被断开连接，并在服务提供方处撤销其授权。你的其他账号仍保持连接。使用 %1$s 的 Bot 和任务可能需要改选其他账号。</string>
+    <string name="connectors_personal_disconnect_google">你的 Bot 和任务将无法再访问。当 Gmail 和 Google 云端硬盘都断开连接后，Google 会撤销授权。</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s 将被断开连接。使用它的 Bot 和任务将无法再访问。</string>
 </resources>

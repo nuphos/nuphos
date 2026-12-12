@@ -16,7 +16,6 @@ const bridge = [
 const box = {
   NUPHOS_DESKTOP_SESSION: '/bundle/desktop-session.mjs',
   NUPHOS_DESKTOP_POOL: '/agent/desktops',
-  NUPHOS_DESKTOP_POOL_SIZE: '4',
   PATH: '/usr/bin',
 }
 
@@ -31,7 +30,6 @@ test('a session on a Box gets a nuphos-desktop server on its own desktop', () =>
     env: [
       { name: 'NUPHOS_SESSION_ID', value: 's1' },
       { name: 'NUPHOS_DESKTOP_POOL', value: '/agent/desktops' },
-      { name: 'NUPHOS_DESKTOP_POOL_SIZE', value: '4' },
       { name: 'HOME', value: '/homes/s1' },
       { name: 'PATH', value: '/usr/bin' },
       { name: 'ELECTRON_RUN_AS_NODE', value: '1' },

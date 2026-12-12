@@ -1,6 +1,6 @@
 import { call } from '../atlas/client.ts'
 
-import { callJson, callJsonForRenderer, teamQuery } from './http'
+import { callJson, teamQuery } from './http'
 
 export async function renameConversation(
   sessionId: string,
@@ -37,8 +37,7 @@ export async function setBotInstructions(
   instructions: string,
   teamId?: string,
 ): Promise<{ instructions: string }> {
-  // A refusal's reason shows under the field, so its code has to survive IPC.
-  return callJsonForRenderer(
+  return callJson(
     'PATCH',
     `/agent/conversations/${encodeURIComponent(sessionId)}/instructions${teamQuery(teamId)}`,
     { instructions },
@@ -57,4 +56,14 @@ export async function uploadConversationAvatar(
     image,
     { retry: false },
   )
+}
+
+export function setGroupPhoto(
+  sessionId: string,
+  image: Uint8Array | null,
+  teamId: string,
+): Promise<{ groupPhoto: string | null }> {
+  const path = `/agent/conversations/${encodeURIComponent(sessionId)}/group-photo${teamQuery(teamId)}`
+
+  return image ? call('PUT', path, image, { retry: false }) : call('DELETE', path)
 }

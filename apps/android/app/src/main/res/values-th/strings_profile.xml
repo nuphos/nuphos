@@ -18,7 +18,6 @@
     <string name="profile_edit_remove_photo">นำรูปภาพออก</string>
     <string name="profile_name">ชื่อ</string>
     <string name="profile_username">ชื่อผู้ใช้</string>
-    <string name="profile_email">อีเมล</string>
     <string name="profile_deletion_title">ลบบัญชี</string>
     <string name="profile_privacy_policy">นโยบายความเป็นส่วนตัว</string>
     <string name="profile_deletion_received">ได้รับคำขอแล้ว</string>
@@ -49,11 +48,10 @@
     <string name="profile_accounts_sign_out_confirm">ออกจากระบบบัญชีนี้ใช่ไหม</string>
     <string name="profile_accounts_sign_in_again">ลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="profile_accounts_active">บัญชีที่ใช้งานอยู่</string>
-    <string name="profile_workspace_back">กลับไปที่บัญชี</string>
-    <string name="profile_workspace">เวิร์กสเปซ</string>
-    <string name="profile_workspace_none">ไม่มีเวิร์กสเปซที่ใช้ได้</string>
-    <string name="profile_workspace_current">เวิร์กสเปซปัจจุบัน</string>
-    <string name="profile_workspace_setup">ตั้งค่าเวิร์กสเปซ</string>
+    <string name="profile_workspace">ทีม</string>
+    <string name="profile_workspace_none">ไม่มีทีมที่ใช้ได้</string>
+    <string name="profile_workspace_current">ทีมปัจจุบัน</string>
+    <string name="profile_workspace_setup">ตั้งค่าทีม</string>
     <string name="profile_two_factor">การยืนยันตัวตนแบบสองขั้นตอน</string>
     <string name="profile_two_factor_intro">ขอรหัสจากแอปยืนยันตัวตนทุกครั้งที่ลงชื่อเข้าใช้ เพื่อให้รหัสผ่านหรืออีเมลที่ถูกขโมยไม่เพียงพอ</string>
     <string name="profile_two_factor_load_failed">โหลดการยืนยันตัวตนแบบสองขั้นตอนไม่ได้</string>
@@ -86,7 +84,6 @@
     <string name="profile_group_app_icon">ไอคอนแอป</string>
     <string name="profile_group_privacy">ความเป็นส่วนตัว</string>
     <string name="profile_withdraw_action">ถอนความยินยอมในการแชร์ข้อมูลกับ AI</string>
-    <string name="profile_deletion_request_action">คำขอลบบัญชี</string>
     <string name="profile_ai_sharing_off">การแชร์ข้อมูลกับ AI ปิดอยู่ ปิดหน้าบัญชีเพื่ออ่านประกาศ</string>
     <string name="profile_edit_image_unreadable">ไม่สามารถอ่านรูปภาพนี้</string>
     <string name="profile_edit_photo_failed">เราอัปเดตรูปภาพของคุณไม่ได้ โปรดลองอีกครั้ง</string>
@@ -117,11 +114,14 @@
     <string name="profile_devices_sign_out_device_confirm">ออกจากระบบ %1$s ใช่ไหม</string>
     <string name="profile_accounts_options">ตัวเลือกบัญชีสำหรับ %1$s</string>
     <string name="profile_two_factor_remove_passkey_body">\"%1$s\" จะใช้กับบัญชีนี้ไม่ได้อีก ป้อนรหัสเพื่อยืนยัน</string>
-    <string name="profile_copy_user_id">คัดลอก ID ผู้ใช้</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">ออกจากระบบอุปกรณ์อื่น %1$d เครื่องแล้ว</item>
     </plurals>
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">เหลือรหัสกู้คืน %1$d รหัส</item>
     </plurals>
+    <string name="account_danger_zone">โซนอันตราย</string>
+    <string name="account_delete_account">ลบบัญชี</string>
+    <string name="profile_usage_data">ส่งข้อมูลการใช้งาน</string>
+    <string name="profile_usage_data_help">การตั้งค่านี้บันทึกไว้ในอุปกรณ์เครื่องนี้ Nuphos สำหรับ Android ยังไม่ส่งข้อมูลการใช้งาน</string>
 </resources>

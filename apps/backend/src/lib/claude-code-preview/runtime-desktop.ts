@@ -1,42 +1,34 @@
-// A conversation's own desktop on its Box, streamed to the conversation's owner:
+// The desktop of a conversation's Box, streamed to the conversation's owner:
 // the client's WebSocket carries RFB bytes as base64 text frames, which the
 // device tunnel relays to the host's VNC server for that display: a Box's Xvnc,
 // or a Mac's own screen from the bundle's mac-screen-host (see the host's
-// mac-screen.ts and vnc-stream.ts). The first frame
-// tells the host the session, the display and the viewer; the host connects
-// only if that display's lock is the session's. The viewer only watches until a
-// control frame hands the desktop to them: this route drops their input
-// messages until then, whatever their client does, and on a Box the host turns
-// the frame into the lock that pauses the agent's input tools on that display.
-// The stream closing hands it back. Links carry ids only: the route is the
-// authorization, and it admits only the conversation's owner. That does not
-// isolate desktops on a shared Box: every session there runs as one Unix user
-// against an X server and VNC without authentication, so any agent on the Box
-// can reach another session's display. The team accepts this until each
-// session gets its own Unix user (see the host's desktop-session.mjs). A Mac
-// asks for no account: it shows its screen only to the Nuphos process that
-// started its host, and that process streams it only to the account signed in
-// on the Mac.
-
+// mac-screen.ts and vnc-stream.ts). The first frame tells the host the session,
+// the display and the viewer; the host connects only if the desktop is open
+// for that session. The viewer only watches until a control frame hands the desktop
+// to them: this route drops their input messages until then, whatever their
+// client does, and on a Box the host turns the frame into the lock that pauses
+// the agent's input tools on that display. The stream closing hands it back.
+// Links carry ids only: the route is the authorization. It admits the owner, and a
+// teammate who may reply in it to watch; they take over only what a `computer` card hands.
+// Every session on a Box runs as one Unix user, so whoever may use the Box can already
+// reach its displays through their own agents; a shared Box still hands its desktop over
+// (computer-desktop.ts, desktop-invitation.ts, runtime-desktop-stream.ts; the host's
+// desktop-session.mjs keeps each display to that user). A Mac asks
+// for no account: it shows its screen only to the Nuphos process that started
+// its host, and that process streams it only to the account signed in on the Mac.
 import { getReadableConversation } from '@/lib/agent/db'
 import { allows, deviceAccess } from '@/lib/agent/devices/box-access'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
-import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 
-import { clientInputFilter } from './rfb-client-input'
+import { cardComputer, desktopInvitation } from './desktop-invitation'
 import { requireRuntimeInstance } from './runtime-catalog'
 
+import type { Invited } from './desktop-invitation'
 import type { LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
-import type { DeviceRuntimeSocketDeps } from '@/lib/agent/devices/local-runtime/socket'
-import type { WSEvents } from 'hono/ws'
-
-/** A client-to-server RFB message in base64 (a few bytes; a clipboard paste at most), or a control frame. */
-const MAX_FRAME_CHARS = 64 * 1024
 
 export type RuntimeDesktopTarget = {
   userId: string
@@ -48,6 +40,8 @@ export type RuntimeDesktopTarget = {
   viewer: string
   /** A dock browser tab instead of a display: the Desktop's `browserView` stream serves it. */
   tab?: { id: string; width: number; height: number }
+  /** A teammate who may reply: they watch, and take over while an open `computer` card names the display. */
+  invited?: Invited
 }
 
 const notFound = () => new AppError(404, 'not_found', 'Conversation desktop not found')
@@ -75,19 +69,32 @@ async function desktopHost(
   ref: LocalRuntimeRef,
   sessionId: string,
   presence: ReturnType<typeof runtimePresenceStore>,
+  invited?: Invited,
 ) {
   if (sessionId.length > MAX_SESSION_ID) throw notFound()
   const status = (await presence.get(ref.userId, ref.deviceId))?.status
 
-  return { ref, sessionId, desktops: status?.desktops, canOpen: status?.desktopOpen === true }
+  return {
+    ref,
+    sessionId,
+    desktops: status?.desktops,
+    canOpen: status?.desktopOpen === true,
+    invited,
+  }
 }
 
-/** The conversation's Box for its owner, or a computer for the person it belongs to. */
+/**
+ * The conversation's Box for its owner, or a computer for the person it belongs to.
+ * With `display`, also for a teammate who may reply in the conversation. With `device`,
+ * another computer the conversation's `computer` card hands over, or opens one for.
+ */
 async function ownedDesktopHost(
   teamId: string,
   userId: string,
   owner: DesktopOwner,
   presence: ReturnType<typeof runtimePresenceStore>,
+  display?: number,
+  device?: string,
 ) {
   if (typeof owner !== 'string') {
     const ref = parseLocalRuntimeId(owner.runtimeId)
@@ -109,50 +116,106 @@ async function ownedDesktopHost(
   }
   const conversation = await getReadableConversation(owner, userId, teamId)
 
-  if (!conversation?.runtimeId || conversation.userId !== userId || conversation.teamId !== teamId)
-    throw notFound()
-  const ref = parseLocalRuntimeId(conversation.runtimeId)
+  if (!conversation || conversation.teamId !== teamId) throw notFound()
+  const ref = conversation.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
 
-  if (!ref) throw notFound()
+  if (device && device !== ref?.deviceId) {
+    const other = await cardComputer(conversation, device, display, userId)
+
+    if (!other) throw notFound()
+
+    return desktopHost(other.ref, owner, presence, other.invited)
+  }
+  if (!ref || !conversation.runtimeId) throw notFound()
+  if (conversation.userId !== userId) {
+    const invited =
+      display === undefined
+        ? undefined
+        : await desktopInvitation(conversation, ref, display, userId)
+
+    if (!invited) throw notFound()
+
+    return desktopHost(ref, owner, presence, invited)
+  }
   // The same access the runtime terminal requires; a local runtime admits only its owner.
   await requireRuntimeInstance(teamId, conversation.runtimeId, userId)
 
   return desktopHost(ref, owner, presence)
 }
 
-/** The owner, for a display the host reports as held by this conversation or computer. */
+/** The owner or an invited teammate, for a display the host reports as held by this conversation or computer. */
 export async function runtimeDesktopTarget(
   teamId: string,
   userId: string,
   owner: DesktopOwner,
   displayParam: string,
   presence = runtimePresenceStore(),
+  device?: string,
+  /** A viewer connecting passes it; the invitation recheck does not, so it never opens. */
+  open?: typeof openLocalDesktop,
 ): Promise<RuntimeDesktopTarget> {
   const display = Number(displayParam)
-  const { ref, sessionId, desktops = [] } = await ownedDesktopHost(teamId, userId, owner, presence)
+  const host = await ownedDesktopHost(teamId, userId, owner, presence, display, device)
+  const { ref, sessionId, invited } = host
+  // A desktop nobody watched may be gone: a Mac's screen host leaves a minute after its
+  // last viewer, while the host still lists the lock for three. Whoever may open it by hand
+  // opens it again on connecting, or a card shown later never connects. Another display
+  // than the one asked for is the host's answer; this stream just isn't it.
+  let refusal: unknown
+  const reopened =
+    open !== undefined &&
+    (await openRuntimeDesktop(teamId, userId, owner, { presence, open, device }).then(
+      (opened) => opened.display === display,
+      (error: unknown) => {
+        refusal = error
 
-  if (!desktops.some((desktop) => desktop.display === display && desktop.sessionId === sessionId))
-    throw notFound()
+        return false
+      },
+    ))
 
-  return { userId: ref.userId, deviceId: ref.deviceId, teamId, sessionId, display, viewer: userId }
+  if (
+    !reopened &&
+    !(host.desktops ?? []).some(
+      (desktop) => desktop.display === display && desktop.sessionId === sessionId,
+    )
+  )
+    // The host's own refusal (a missing permission) says why; not-found says nothing.
+    throw refusal instanceof AppError && refusal.status !== 404 ? refusal : notFound()
+
+  return {
+    userId: ref.userId,
+    deviceId: ref.deviceId,
+    teamId,
+    sessionId,
+    display,
+    viewer: userId,
+    ...(invited && { invited }),
+  }
 }
 
 /**
- * The owner opens the desktop by hand: the Box claims a display from the same
- * pool the agent's desktop tool does, or answers the one already held (a Mac
+ * The owner opens the desktop by hand: the Box joins its one desktop as the
+ * agent's desktop tool does, starting it if it is not running yet (a Mac
  * hands over its screen). It then shows up in the runtime snapshot like any other.
  */
 export async function openRuntimeDesktop(
   teamId: string,
   userId: string,
   owner: DesktopOwner,
-  deps: { presence?: ReturnType<typeof runtimePresenceStore>; open?: typeof openLocalDesktop } = {},
+  deps: {
+    presence?: ReturnType<typeof runtimePresenceStore>
+    open?: typeof openLocalDesktop
+    /** Another computer selected for the conversation, for a `computer` card. */
+    device?: string
+  } = {},
 ): Promise<{ display: number }> {
   const { ref, sessionId, canOpen } = await ownedDesktopHost(
     teamId,
     userId,
     owner,
     deps.presence ?? runtimePresenceStore(),
+    undefined,
+    deps.device,
   )
 
   // Only a host whose bundle opens desktops on request says so.
@@ -163,70 +226,4 @@ export async function openRuntimeDesktop(
   const target = { userId: ref.userId, actorId: userId, deviceId: ref.deviceId, teamId }
 
   return { display: await (deps.open ?? openLocalDesktop)(target, sessionId) }
-}
-
-/** Relays the client's frames to one `vnc` stream on the Box's tunnel and back. */
-export function runtimeDesktopEvents(
-  target: RuntimeDesktopTarget,
-  deps: DeviceRuntimeSocketDeps = { bus: tunnelBus(), presence: runtimePresenceStore() },
-): WSEvents {
-  const { sessionId, display, viewer, tab, ...device } = target
-  // The viewer is the actor: revoking them closes this stream and nobody else's.
-  const stream = new DeviceRuntimeSocket(
-    { ...device, actorId: viewer, purpose: tab ? 'browserView' : 'vnc' },
-    deps,
-  )
-  const input = clientInputFilter()
-  let holding = false
-  const close = () => {
-    stream.close()
-  }
-  /** What goes on to the host: control frames as they are, RFB bytes minus input the viewer may not send yet. */
-  const forward = (data: string): void => {
-    if (data.startsWith('{')) {
-      holding = (JSON.parse(data) as { owner?: string }).owner === 'human'
-      stream.send(JSON.stringify({ t: 'control', owner: holding ? 'human' : 'agent' }))
-
-      return
-    }
-    const bytes = input.push(Buffer.from(data, 'base64'), holding)
-
-    if (!bytes) throw new Error('Invalid desktop frame')
-    if (bytes.length) stream.send(bytes.toString('base64'))
-  }
-
-  return {
-    onOpen(_event, ws) {
-      stream.addEventListener('open', () => {
-        stream.send(
-          JSON.stringify(
-            tab
-              ? { t: 'open', sessionId, tab: tab.id, width: tab.width, height: tab.height }
-              : { t: 'open', sessionId, display, viewer },
-          ),
-        )
-      })
-      stream.addEventListener('message', ({ data }) => {
-        if (typeof data !== 'string') return
-        input.server(Buffer.from(data, 'base64'))
-        ws.send(data)
-      })
-      stream.addEventListener('close', () => {
-        ws.close(1011, 'The desktop is gone')
-      })
-      void stream.connect()
-    },
-    onMessage(event, ws) {
-      try {
-        if (typeof event.data !== 'string' || event.data.length > MAX_FRAME_CHARS)
-          throw new Error('Invalid desktop frame')
-        forward(event.data)
-      } catch {
-        close()
-        ws.close(1008, 'Invalid desktop frame')
-      }
-    },
-    onClose: close,
-    onError: close,
-  }
 }

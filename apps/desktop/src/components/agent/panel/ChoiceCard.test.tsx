@@ -6,17 +6,26 @@ import { act, createElement } from 'react'
 
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
+import type { CardAnswerState } from './replyTarget'
 import type { DecisionAnswer } from '../../../api/agent-chat-types'
 import type { ReactNode } from 'react'
 
 // The answer field's voice input reads the team role, which needs no query client here.
 mock.module('../../../hooks/useTeamRole', () => ({ useTeamRole: () => 'ADMINISTRATOR' }))
+// The team the body is read with, where a cited file needs it.
 mock.module('../MessageResponse', () => ({
-  MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+  MessageResponse: ({ children, teamId }: { children: ReactNode; teamId?: string }) =>
+    createElement('div', { 'data-team-id': teamId }, children),
+}))
+
+// The files a question attaches, as the ids and team they are read with.
+mock.module('../../channels/ChannelFiles', () => ({
+  PushedFiles: ({ teamId, groupIds }: { teamId: string; groupIds: string[] }) =>
+    createElement('div', { 'data-files': groupIds.join(','), 'data-files-team': teamId }),
 }))
 
 const { ChoiceCard } = await import('./ChoiceCard')
-const { ConnectCardContext } = await import('./connectCardContext')
+const { CardConversationContext, ConnectCardContext } = await import('./connectCardContext')
 
 test('the card leads with its question, answers with its buttons, and is snoozed or dismissed with them', async () => {
   const dom = new Window()
@@ -28,6 +37,7 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     HTMLTextAreaElement: dom.HTMLTextAreaElement,
     Element: dom.Element,
     Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
   }
   const originals = Object.keys(values).map(
@@ -62,19 +72,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     snooze: () => {},
     source: createElement('span', null, 'Release notes · 5:52 PM'),
   }
-  const render = (value: ConnectCardContextValue | null, canAct = true) =>
+  const render = (value: ConnectCardContextValue | null, state: CardAnswerState = 'open') =>
     act(() =>
       root.render(
         createElement(
           ConnectCardContext.Provider,
           { value },
           createElement(ChoiceCard, {
+            // A fresh card for each state, so a dismiss drawn before doesn't carry over.
+            key: state,
             toolCallId: 'q1',
             category: 'approval',
             question: 'Merge the release branch?',
             body: 'CI is green.',
             options: ['Merge', 'Wait'],
-            canAct,
+            state,
           }),
         ),
       ),
@@ -162,10 +174,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     assert.equal(button('Merge')?.disabled, true)
 
     // A card that cannot be answered here offers neither, and one from this chat names no source.
-    await render({ ...ctx, source: undefined }, false)
+    await render({ ...ctx, source: undefined }, 'offline')
     assert.equal(button('Dismiss'), undefined)
     assert.equal(button('Snooze'), undefined)
     assert.match(container.textContent ?? '', /^Merge the release branch\?/)
+    assert.match(container.textContent ?? '', /You can read this question here but not answer it\./)
+    assert.equal(button('Merge')?.disabled, true)
+    // A question no longer open, as one its agent withdrew, says so beside its disabled options.
+    await render(ctx, 'closed')
+    assert.equal(button('Merge')?.disabled, true)
+    assert.equal(button('Wait')?.disabled, true)
+    assert.match(
+      container.textContent ?? '',
+      /This question is no longer open\. It was answered elsewhere or withdrawn\./,
+    )
+    assert.doesNotMatch(container.textContent ?? '', /Reply below to answer\./)
   } finally {
     await act(() => root.unmount())
     for (const [key, descriptor] of originals)
@@ -221,7 +244,7 @@ test('a single- and a multi-select question are one option row: multiSelect only
             options: ['us-east', 'eu-west', 'ap-northeast'],
             multiSelect,
             questions,
-            canAct: true,
+            state: 'open',
           }),
         ),
       ),
@@ -246,15 +269,23 @@ test('a single- and a multi-select question are one option row: multiSelect only
     assert.deepEqual(row(), ['us-east', 'eu-west', 'ap-northeast', 'Other…', 'Dismiss'])
 
     await render(true)
-    // The same row of pills, with Send for the picks at its end.
-    assert.deepEqual(row(), ['us-east', 'eu-west', 'ap-northeast', 'Other…', 'Dismiss', 'Send'])
+    // The same pills, then one footer: Dismiss, and the send button, saying what is left.
+    assert.deepEqual(row(), [
+      'us-east',
+      'eu-west',
+      'ap-northeast',
+      'Other…',
+      'Dismiss',
+      'Answer 1 more',
+    ])
     assert.equal(container.querySelector('input'), null)
-    // Its options are checkboxes: a click picks, and only Send answers.
+    // Its options are checkboxes: a click picks, and only Send answers. Other opens a field.
     assert.deepEqual(
       [...container.querySelectorAll('[role="checkbox"]')].map((item) => item.textContent),
       ['us-east', 'eu-west', 'ap-northeast'],
     )
-    assert.equal(button('Send')?.disabled, true)
+    assert.equal(button('Other…')?.getAttribute('aria-expanded'), 'false')
+    assert.equal(button('Answer 1 more')?.disabled, true)
     await click('us-east')
     await click('ap-northeast')
     assert.equal(answers.length, 1)
@@ -268,7 +299,7 @@ test('a single- and a multi-select question are one option row: multiSelect only
     await render(false, [
       { question: 'Which regions first?', options: ['x', 'y'], multiSelect: true },
     ])
-    assert.deepEqual(row(), ['x', 'y', 'Other…', 'Dismiss', 'Send'])
+    assert.deepEqual(row(), ['x', 'y', 'Other…', 'Dismiss', 'Answer 1 more'])
     assert.equal(container.querySelectorAll('[role="checkbox"]').length, 2)
     const sent = answers.length
 
@@ -331,7 +362,7 @@ test('an integration this app has no Connect card for offers no words or option,
             category: 'integration',
             question: 'Connect Slack',
             options: ['Done'],
-            canAct: true,
+            state: 'open',
             selectOnly: true,
           }),
         ),
@@ -348,4 +379,203 @@ test('an integration this app has no Connect card for offers no words or option,
       if (descriptor) Object.defineProperty(globalThis, key, descriptor)
       else Reflect.deleteProperty(globalThis, key)
   }
+})
+
+test('a card snoozed out of the Inbox says until when, offers Unsnooze, and still takes an answer', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    HTMLInputElement: dom.HTMLInputElement,
+    HTMLTextAreaElement: dom.HTMLTextAreaElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const answers: DecisionAnswer[] = []
+  const snoozed: Date[] = []
+  const unsnoozed: string[] = []
+  const later = new Date(Date.now() + 3_600_000).toISOString()
+  const earlier = new Date(Date.now() - 60_000).toISOString()
+  const ctx = (snoozedUntil: string): ConnectCardContextValue => ({
+    send: () => true,
+    answer: (answer) => {
+      answers.push(answer)
+
+      return true
+    },
+    dismiss: () => Promise.resolve(true),
+    snooze: (_card, until) => void snoozed.push(until),
+    unsnooze: (card) => void unsnoozed.push(card.toolCallId),
+    openQuestions: [
+      { id: 'q1', question: 'Merge the release branch?', options: ['Merge', 'Wait'], snoozedUntil },
+    ],
+  })
+  const render = (value: ConnectCardContextValue) =>
+    act(() =>
+      root.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+  const labels = () => [...container.querySelectorAll('button')].map((item) => item.textContent)
+
+  try {
+    await render(ctx(later))
+    // Snoozed until a time still to come: when it comes back and Unsnooze, in place of Snooze.
+    assert.deepEqual(labels(), ['Merge', 'Wait', 'Other…', 'Unsnooze', 'Dismiss'])
+    assert.match(container.textContent ?? '', /Snoozed until /)
+    assert.equal(container.querySelector('time')?.getAttribute('datetime'), later)
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((item) => item.textContent === 'Unsnooze')
+        ?.click(),
+    )
+    assert.deepEqual(unsnoozed, ['q1'])
+    assert.deepEqual(snoozed, [])
+    // Its options still answer it.
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((item) => item.textContent === 'Wait')
+        ?.click(),
+    )
+    assert.deepEqual(answers, [{ choices: ['Wait'] }])
+
+    // Once its time has passed it is not snoozed: Snooze again, and no time.
+    await act(() => root.unmount())
+    const again = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      again.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value: ctx(earlier) },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'approval',
+            question: 'Merge the release branch?',
+            options: ['Merge', 'Wait'],
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+    assert.deepEqual(labels(), ['Merge', 'Wait', 'Other…', 'Snooze', 'Dismiss'])
+    assert.doesNotMatch(container.textContent ?? '', /Snoozed until/)
+    await act(() => again.unmount())
+  } finally {
+    for (const [key, descriptor] of originals)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+  }
+})
+
+test("a card reads its body with the asking conversation's team, so a file it cites can load", async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(
+        CardConversationContext.Provider,
+        { value: { teamId: 'team', sessionId: 'task-1' } },
+        createElement(ChoiceCard, {
+          toolCallId: 'q-files',
+          category: 'approval',
+          question: 'Ship the new header?',
+          body: '![header](https://nuphos.ai/_reply-images/0123456789abcdef01234567)',
+          options: ['Ship it', 'Wait'],
+          state: 'open',
+        }),
+      ),
+    ),
+  )
+  const body = [...container.querySelectorAll('[data-team-id]')].find((el) =>
+    el.textContent?.includes('_reply-images'),
+  )
+
+  assert.equal(body?.getAttribute('data-team-id'), 'team')
+  await act(() => root.unmount())
+})
+
+test("a card shows the files the agent attached, read with the asking conversation's team", async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const card = (files?: string[]) =>
+    createElement(
+      CardConversationContext.Provider,
+      { value: { teamId: 'team', sessionId: 'task-1' } },
+      createElement(ChoiceCard, {
+        toolCallId: 'q-attached',
+        category: 'approval',
+        question: 'Ship the new header?',
+        body: 'The new header, as built.',
+        options: ['Ship it', 'Wait'],
+        ...(files ? { files } : {}),
+        state: 'open',
+      }),
+    )
+
+  await act(() => root.render(card(['0123456789abcdef01234567'])))
+  const files = container.querySelector('[data-files]')
+
+  assert.equal(files?.getAttribute('data-files'), '0123456789abcdef01234567')
+  assert.equal(files?.getAttribute('data-files-team'), 'team')
+  await act(() => root.render(card()))
+  assert.equal(container.querySelector('[data-files]'), null)
+  await act(() => root.unmount())
 })

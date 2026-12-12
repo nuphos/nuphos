@@ -22,6 +22,8 @@ import { signNuphosToken } from './token'
 
 import { errorHandler } from '@/lib/errors'
 import { sha256Hex } from '@/lib/journal/hashing'
+import { clientIp } from '@/lib/request-origin'
+import { contextWithPeer } from '@/lib/test/client-peer'
 import { useDb } from '@/lib/test/doubles/db'
 import { useDownloadHandoffRateLimit } from '@/lib/test/doubles/download-handoff-rate-limit'
 import { useEmailOtp } from '@/lib/test/doubles/email-otp'
@@ -320,6 +322,77 @@ test('iOS AI requests require current saved consent, including after withdrawal'
   ).toBe(401)
 })
 
+// Shipped iOS 0.50.0 and Android 1.21.0 send 2026-09-28; any other value locks them out.
+test('the consent version shipped clients send passes auth and can be saved', async () => {
+  const app = new Hono().onError(errorHandler)
+
+  app.use('*', requireAuth)
+  app.post('/agent/chat', (c) => c.json({ ran: true }))
+  const headers = {
+    Authorization: 'Bearer valid-session',
+    'x-nuphos-ai-consent-version': '2026-09-28',
+  }
+
+  await saveAIConsent(String(USER), { version: '2026-09-28', accepted: true })
+  expect(await readAIConsent(String(USER))).toEqual({ version: '2026-09-28', accepted: true })
+  expect((await app.request('/agent/chat', { method: 'POST', headers })).status).toBe(200)
+})
+
+// #4853: newer clients show the 2026-11-23 notice while shipped ones still show 2026-09-28.
+test('both shown notices pass auth on their own consent and unknown ones are refused', async () => {
+  const app = new Hono().onError(errorHandler)
+
+  app.use('*', requireAuth)
+  app.post('/agent/chat', (c) => c.json({ ran: true }))
+  const chat = (version: string) =>
+    app.request('/agent/chat', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-session', 'x-nuphos-ai-consent-version': version },
+    })
+
+  await saveAIConsent(String(USER), { version: '2026-09-28', accepted: true })
+  expect((await chat('2026-09-28')).status).toBe(200)
+  // Consent to the earlier notice does not cover the later one, so the new client asks again.
+  expect((await chat('2026-11-23')).status).toBe(403)
+  expect(await saveAIConsent(String(USER), { version: '2026-11-23', accepted: true })).toEqual({
+    version: '2026-11-23',
+    accepted: true,
+  })
+  expect((docs('users')[0] as NuphosUserDoc).aiConsent?.version).toBe('2026-11-23')
+  expect((await chat('2026-11-23')).status).toBe(200)
+  // The later notice covers the earlier one, so the old client keeps working.
+  expect((await chat('2026-09-28')).status).toBe(200)
+  expect((await chat('2026-12-31')).status).toBe(403)
+  await expect(
+    saveAIConsent(String(USER), { version: '2026-12-31', accepted: true }),
+  ).rejects.toMatchObject({ code: 'invalid_consent' })
+})
+
+// Clients read which notice to show from GET /auth/ai-consent, so it answers in the version they send.
+test('GET ai-consent answers for the notice the client shows', async () => {
+  const { auth } = await import('@/routes/auth')
+  const app = new Hono().onError(errorHandler).route('/auth', auth)
+  const read = async (version?: string) =>
+    (
+      await app.request('/auth/ai-consent', {
+        headers: {
+          Authorization: 'Bearer valid-session',
+          ...(version && { 'x-nuphos-ai-consent-version': version }),
+        },
+      })
+    ).json()
+
+  await saveAIConsent(String(USER), { version: '2026-09-28', accepted: true })
+  expect(await read('2026-11-23')).toEqual({ version: '2026-11-23', accepted: false })
+  expect(await read('2026-09-28')).toEqual({ version: '2026-09-28', accepted: true })
+  // Shipped clients send no version and keep seeing 2026-09-28.
+  expect(await read()).toEqual({ version: '2026-09-28', accepted: true })
+  expect(await read('2026-12-31')).toEqual({ version: '2026-09-28', accepted: true })
+  await saveAIConsent(String(USER), { version: '2026-11-23', accepted: true })
+  expect(await read('2026-11-23')).toEqual({ version: '2026-11-23', accepted: true })
+  expect(await read()).toEqual({ version: '2026-09-28', accepted: true })
+})
+
 test('password reset revokes earlier sessions and run tokens', async () => {
   const earlier = Date.now() - 60_000
   const clock = spyOn(Date, 'now').mockReturnValue(earlier)
@@ -392,7 +465,7 @@ test('an expired session is refused', async () => {
   expect(await realIdentity.authenticateToken(token)).toBeNull()
 })
 
-test('sign-in JWTs issued before sessions work until they expire; longer ones are refused', async () => {
+test('only JWTs signed for a day or less verify; 30-day sign-in JWTs are refused', async () => {
   // Re-signs a run token with a longer lifetime, as the old sign-in code did.
   const forge = (lifetimeSec: number) => {
     const [header, payload] = signNuphosToken(USER, 60).split('.')
@@ -407,15 +480,12 @@ test('sign-in JWTs issued before sessions work until they expire; longer ones ar
     return `${header}.${body}.${sig}`
   }
 
-  const legacy = await realIdentity.authenticateToken(forge(30 * 24 * 60 * 60))
+  expect(await realIdentity.authenticateToken(forge(30 * 24 * 60 * 60))).toBeNull()
+  expect(await realIdentity.authenticateToken(forge(24 * 60 * 60 + 1))).toBeNull()
+  const current = await realIdentity.authenticateToken(signNuphosToken(USER, 8 * 60 * 60))
 
-  expect(legacy?.user.id).toBe(String(USER))
-  expect(legacy?.agentRun).toBeUndefined()
-  expect((await realIdentity.authenticateToken(signNuphosToken(USER, 8 * 60 * 60)))?.agentRun).toBe(
-    true,
-  )
-  expect(await realIdentity.authenticateToken(forge(31 * 24 * 60 * 60))).toBeNull()
-  expect((await realIdentity.authenticateToken(forge(8 * 60 * 60)))?.user.id).toBe(String(USER))
+  expect(current?.user.id).toBe(String(USER))
+  expect(current?.agentRun).toBe(true)
   expect(() => signNuphosToken(USER, 30 * 24 * 60 * 60)).toThrow()
 })
 
@@ -450,7 +520,6 @@ test('password sign-in is bounded per IP, not per email', async () => {
   // Mongo write, so a limited IP never leaves a per-email attempt behind.
   const ip = '1.2.3.4'
   const ipKey = `password-login:ip:${sha256Hex(ip)}`
-  const headers = new Headers({ 'CF-Connecting-IP': ip })
 
   setRateLimit({
     consumeQuota: (window: QuotaWindow) => {
@@ -461,7 +530,7 @@ test('password sign-in is bounded per IP, not per email', async () => {
   })
 
   await expect(
-    signInWithPassword({ email: 'victim@example.com', password: testPassword }, headers),
+    signInWithPassword({ email: 'victim@example.com', password: testPassword }, ip),
   ).rejects.toMatchObject({ code: 'login_busy' })
   expect(calls).toHaveLength(1)
   expect(calls[0]!.key).toBe(ipKey)
@@ -475,7 +544,7 @@ test('password sign-in is bounded per IP, not per email', async () => {
   // uses the same IP-keyed window.
   calls.length = 0
   await expect(
-    signInWithPassword({ email: 'attacker-2@example.com', password: testPassword }, headers),
+    signInWithPassword({ email: 'attacker-2@example.com', password: testPassword }, ip),
   ).rejects.toMatchObject({ code: 'login_busy' })
   expect(calls).toHaveLength(1)
   expect(calls[0]!.key).toBe(ipKey)
@@ -489,10 +558,7 @@ test('password sign-in is bounded per IP, not per email', async () => {
   calls.length = 0
   setRateLimit()
   await expect(
-    signInWithPassword(
-      { email: 'victim@example.com', password: wrongPassword },
-      new Headers({ 'CF-Connecting-IP': '5.6.7.8' }),
-    ),
+    signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, '5.6.7.8'),
   ).rejects.toMatchObject({ code: 'invalid_credentials' })
   expect(calls).toHaveLength(1)
   expect(calls[0]!.key).toBe(`password-login:ip:${sha256Hex('5.6.7.8')}`)
@@ -515,18 +581,12 @@ test('password sign-in keys the IP quota per client IP, so one client cannot spe
 
   try {
     await expect(
-      signInWithPassword(
-        { email: 'victim@example.com', password: wrongPassword },
-        new Headers({ 'CF-Connecting-IP': limitedIp }),
-      ),
+      signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, limitedIp),
     ).rejects.toMatchObject({ code: 'login_busy' })
 
     // The second client has its own bucket and reaches the real password check.
     await expect(
-      signInWithPassword(
-        { email: 'victim@example.com', password: wrongPassword },
-        new Headers({ 'CF-Connecting-IP': '5.6.7.8' }),
-      ),
+      signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, '5.6.7.8'),
     ).rejects.toMatchObject({ code: 'invalid_credentials' })
   } finally {
     setRateLimit()
@@ -539,16 +599,50 @@ test('password sign-in keys the IP quota per client IP, so one client cannot spe
 })
 
 test('password sign-in without a usable client IP skips the IP quota', async () => {
-  // Neither an absent header nor a value that is not an address yields an IP.
-  // There is no honest key, so nothing is charged to a shared "unknown" bucket
-  // that would throttle every IP-less caller together.
-  for (const headers of [new Headers(), new Headers({ 'X-Forwarded-For': 'not-an-ip' })]) {
+  // No usable address, which is what request-origin.ts yields for a request
+  // whose source has none (see its own tests). There is no honest key, so
+  // nothing is charged to a shared "unknown" bucket that would throttle every
+  // IP-less caller together.
+  for (const ip of [undefined, '']) {
     await expect(
-      signInWithPassword({ email: 'review@example.com', password: wrongPassword }, headers),
+      signInWithPassword({ email: 'review@example.com', password: wrongPassword }, ip),
     ).rejects.toMatchObject({ code: 'invalid_credentials' })
   }
 
   expect(calls).toHaveLength(0)
   // The per-email limit still counts both attempts.
   expect(docs('password_login_attempts')[0]!.count).toBe(2)
+})
+
+test('rotating CF-Connecting-IP does not buy a second bucket for password sign-in', async () => {
+  const peer = '203.0.113.7'
+  const key = `password-login:ip:${sha256Hex(peer)}`
+
+  setRateLimit({
+    consumeQuota: (window: QuotaWindow) => {
+      calls.push(window)
+
+      return Promise.resolve('allowed')
+    },
+  })
+
+  try {
+    // Each attempt forges a different Cloudflare address — the whole bypass,
+    // since a caller that reaches the backend directly writes that header. The
+    // route reads the connection's peer instead, so both attempts are one
+    // client: same key, same window.
+    for (const forged of ['192.0.2.10', '192.0.2.20']) {
+      const ip = clientIp(contextWithPeer({ 'CF-Connecting-IP': forged }, peer))
+
+      expect(ip).toBe(peer)
+      await expect(
+        signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, ip),
+      ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    }
+  } finally {
+    setRateLimit()
+  }
+
+  expect(calls.map((window) => window.key)).toEqual([key, key])
+  expect(calls.map((window) => window.limit)).toEqual([30, 30])
 })

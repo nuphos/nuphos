@@ -20,23 +20,27 @@ import {
   renameDeviceAgent,
 } from '@/lib/agent/devices/agent-registry-store'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
+import { tooOldFor } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { AppError } from '@/lib/errors'
 import { isTeamIdShape } from '@/lib/team-id'
 import { zv } from '@/lib/validate'
 
+import { existingAgent, ownPendingAgent } from './device-agent-host'
+import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
+import type { HostDevice } from './device-agent-host'
+import type { VaultTokenDeps } from './routes-device-vault-tokens'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
-import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
-import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
 const createSchema = z.object({
   teamId: z.string().trim().min(1).max(64).optional(),
-  provider: z.enum(LOCAL_AGENT_PROVIDERS),
+  // The custom agent is the owner's to set on the computer; it has no instances.
+  provider: z.enum(LOCAL_AGENT_PROVIDERS).exclude(['custom']),
   label: z.string().trim().min(1).max(100).optional(),
   // A retry keeps the same id, so a lost response never creates a duplicate.
   instanceId: z.string().uuid().optional(),
@@ -60,37 +64,7 @@ export type DeviceAgentRouteDeps = {
   forgetAddition: typeof forgetAgentAddition
   recordRemoval: typeof recordAgentRemoval
   settle: typeof settleIfConnected
-}
-
-type HostDevice = {
-  target: { userId: string; actorId: string; deviceId: string; teamId: string }
-  device: AgentDevice
-  presence: LocalRuntimePresence
-}
-
-/** An agent the host already has, signed in or still pending. */
-function existingAgent({ device, presence }: HostDevice, instanceId: string): boolean {
-  return (
-    device.agents?.some((agent) => agent.instanceId === instanceId) === true ||
-    presence.status?.instances?.some((instance) => instance.instanceId === instanceId) === true
-  )
-}
-
-/** The caller added this agent and it never signed in, so cancelling its setup may remove it. */
-function ownPendingAgent({ device, presence, target }: HostDevice, instanceId: string): boolean {
-  const reported = presence.status?.instances?.find(
-    (instance) => instance.instanceId === instanceId,
-  )
-
-  return (
-    device.addedAgents?.some(
-      (entry) => entry.instanceId === instanceId && entry.userId === target.actorId,
-    ) === true &&
-    !device.agents?.some((agent) => agent.instanceId === instanceId) &&
-    // An older host reports no state, so only a reported pending one counts.
-    (!reported || reported.state === 'pending')
-  )
-}
+} & VaultTokenDeps
 
 const isNotFound = (error: unknown) =>
   error instanceof Error && 'status' in error && error.status === 404
@@ -102,6 +76,7 @@ export function createDeviceAgentRoutes(
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
     removeInstance: removeLocalAgentInstance,
+    ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
     renameAgent: renameDeviceAgent,
     recordAddition: recordAgentAddition,
@@ -160,7 +135,15 @@ export function createDeviceAgentRoutes(
     const body = c.req.valid('json')
     const host = await hostDevice(c, 'manage', body.teamId)
     const { target, device } = host
+
+    if (tooOldFor(host.presence, body.provider))
+      throw new AppError(
+        409,
+        'runtime_outdated',
+        `Nuphos on this computer is too old to add ${runtimeLabel(body.provider)}. Update it there, then try again.`,
+      )
     const { deviceId } = target
+
     const instanceId = body.instanceId ?? randomUUID()
     // The host answers an id it has as a retry, so only a new agent is noted, and before the
     // host makes it: a status report then never lists the agent without its addition.
@@ -221,18 +204,20 @@ export function createDeviceAgentRoutes(
   }
 
   /**
-   * A computer that is offline cannot delete its agent now, so the agent leaves the workspace
-   * at once and the computer deletes it when it next reports in (see pending-removals).
-   * Undefined when the computer is connected: an agent missing from its report is removed
-   * from it directly, as without `force`.
+   * A computer that cannot delete its agent now: offline (with `force`), or a person's own
+   * computer from before agents could be removed for good, for its own agent (#6501). The agent
+   * leaves the workspace at once and the computer deletes it once it reports in and can (see
+   * pending-removals). Undefined when the computer can remove it directly.
    */
-  const removeWhileOffline = async (
-    c: Context<{ Variables: AuthVariables }>,
-    agent: RemovableAgent,
-  ) => {
-    const { userId, deviceId, teamId, device } = await authorized(c, 'manage')
+  const queuedRemoval = async (c: Context<{ Variables: AuthVariables }>, agent: RemovableAgent) => {
+    const force = c.req.query('force') === 'true'
 
-    if (await deps.getPresence(device.userId, deviceId)) return undefined
+    if (!force && 'instanceId' in agent) return undefined
+    const { userId, deviceId, teamId, device } = await authorized(c, 'manage')
+    const presence = await deps.getPresence(device.userId, deviceId)
+    const removesOwn = 'instanceId' in agent || device.box || presence?.status?.agentInventory
+
+    if (removesOwn && (!force || presence)) return undefined
     // Marked first: a report that lands between the two writes cannot register it again.
     await deps.recordRemoval(device.userId, deviceId, {
       id: randomUUID(),
@@ -259,18 +244,7 @@ export function createDeviceAgentRoutes(
         : undefined
 
     if (!agent) throw new AppError(400, 'agent_not_removable', 'This agent cannot be removed.')
-    if ('provider' in agent) {
-      const { device, deviceId } = await authorized(c, 'manage')
-
-      // A person's own computer's default agent is their CLI login: Nuphos only forgets it,
-      // online or not, and it is listed again while that CLI is signed in.
-      if (!device.box) {
-        await deps.forgetAgent(device.userId, deviceId, agent)
-
-        return c.body(null, 204)
-      }
-    }
-    const queued = c.req.query('force') === 'true' && (await removeWhileOffline(c, agent))
+    const queued = await queuedRemoval(c, agent)
 
     if (queued) return queued
     const { target } = await removableBy(c, agent)
@@ -281,6 +255,8 @@ export function createDeviceAgentRoutes(
 
     return c.body(null, 204)
   })
+
+  vaultTokenRoutes(routes, { hostDevice, removableBy, ...deps })
 
   return routes
 }

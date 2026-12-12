@@ -8,12 +8,18 @@ import { t } from '../i18n'
 
 import { ChannelMentions } from './inbox/ChannelMentions'
 import { DecisionCard } from './inbox/DecisionCard'
-import { openQuestion } from './inbox/inboxItems'
-import { selectInboxQuestion, useInboxSelection } from './inbox/inboxSelection'
+import { isToolApprovalRow, openQuestion, shownQuestions } from './inbox/inboxItems'
+import {
+  selectInboxQuestion,
+  useDismissAllAsking,
+  useInboxSearch,
+  useInboxSelection,
+} from './inbox/inboxSelection'
 import { openListed } from './inbox/openListed'
 import { useChannelMentions } from './inbox/useChannelMentions'
 import { snoozeQuestion } from './inbox/dismissQuestion'
 import { replyInInbox } from './inbox/useInbox'
+import { ToolApprovalCard } from './inbox/ToolApprovalCard'
 import { useInboxQuestions } from './inbox/useInboxQuestions'
 
 import type { InboxQuestion } from './inbox/inboxItems'
@@ -21,7 +27,6 @@ import type { InboxReply } from './inbox/useInbox'
 
 type Props = {
   teamId: string
-  query: string
   refreshKey: number
   onCount?: (n: number) => void
   onLoading?: (loading: boolean) => void
@@ -30,31 +35,22 @@ type Props = {
 
 /**
  * Teammates asking to use the viewer's own computer and channel @mentions,
- * above one open question at a time, the one the sidebar's Inbox list opens.
+ * above one open question at a time, the one the sidebar's Inbox list opens:
+ * only the matches of the search above that list.
  * Answering or dismissing it opens the next and wakes the agent that asked at once.
  * Snooze sets it aside until a time. ↑ ↓ move between them. Who asked opens from the question's source line, where the sidebar lists it.
  */
-export function InboxView({
-  teamId,
-  query,
-  refreshKey,
-  onCount,
-  onLoading,
-  onOpenConversation,
-}: Props) {
+export function InboxView({ teamId, refreshKey, onCount, onLoading, onOpenConversation }: Props) {
   const { isActive } = useWorkspaceTab()
+  const asking = useDismissAllAsking(teamId)
+  // Keys rest while the sidebar's "Dismiss all" asks first.
+  const keys = isActive && !asking
   const all = useInboxQuestions(teamId, refreshKey)
   const selected = useInboxSelection(teamId)
   // An invite is only announced, never listed.
   const mentions = useChannelMentions(teamId)?.filter((mention) => !mention.invited) ?? []
-  const needle = query.trim().toLowerCase()
-  const rows = all?.filter(
-    ({ conversation, request }) =>
-      !needle ||
-      [request.question, request.body, conversation.title].some((text) =>
-        text?.toLowerCase().includes(needle),
-      ),
-  )
+  const search = useInboxSearch(teamId)
+  const rows = all ? shownQuestions(all, search) : undefined
   const open = rows ? openQuestion(rows, selected) : undefined
   const openId = open?.request.id
   const at = open && rows ? rows.indexOf(open) : -1
@@ -75,7 +71,7 @@ export function InboxView({
 
   // ↑ and ↓ open the question above or below, unless a field has the caret.
   useEffect(() => {
-    if (!isActive || !rows) return
+    if (!keys || !rows) return
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
 
@@ -94,7 +90,7 @@ export function InboxView({
     window.addEventListener('keydown', onKeyDown)
 
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isActive, rows, at, move])
+  }, [keys, rows, at, move])
 
   const answer = (row: InboxQuestion, reply: InboxReply) => {
     // The answered question leaves the list, and the one that takes its place opens.
@@ -128,14 +124,22 @@ export function InboxView({
           )}
         />
       )}
-      {open && (
+      {open && isToolApprovalRow(open) && (
+        <ToolApprovalCard
+          key={open.request.id}
+          teamId={teamId}
+          row={open}
+          onOpenSource={(source) => openListed(teamId, source, onOpenConversation)}
+        />
+      )}
+      {open && !isToolApprovalRow(open) && (
         <DecisionCard
           key={open.request.id}
           teamId={teamId}
           conversation={open.conversation}
           bot={open.bot}
           request={open.request}
-          keys={isActive}
+          keys={keys}
           onAnswer={(reply) => answer(open, reply)}
           onSnooze={(until) => {
             // The snoozed question leaves the list, and its neighbour opens, as after an answer.

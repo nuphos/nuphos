@@ -1,5 +1,7 @@
 import { t } from '../../i18n/index.ts'
 
+import { LINKED_LOGIN } from './agentPresentation.ts'
+
 import type { QuotaTone } from '../../lib/runtimeQuota'
 import type { RuntimeInstance, RuntimeMetricSample } from '../../types/runtime'
 import type { OpenAbRuntimeStatus } from '../../types/team'
@@ -97,17 +99,18 @@ export function runtimeRemovalDescription(instance: RuntimeInstance): string {
     return t(
       'This disconnects the external runtime. Its files remain on the external machine. Your tasks stay in Nuphos and can be moved to another runtime with their history.',
     )
-  if (!local.instanceId && !local.box)
+  // A person's own Claude Code and Codex use the CLI's sign-in there, which is never touched.
+  if (!local.instanceId && !local.box && LINKED_LOGIN.has(instance.provider))
     return t(
-      'This removes {name} from Nuphos. Its CLI sign-in on {device} is yours and stays; while it is signed in there, {name} is listed again.',
+      'This removes {name} and its settings from {device}. The CLI sign-in on {device} is yours and stays.',
       { name: instance.label, device: local.deviceLabel },
     )
   if (local.online === false)
     return t(
-      '{device} is offline. The runtime leaves this workspace now, and {device} deletes it and its sign-in the next time it connects.',
+      '{device} is offline. The runtime leaves this team now, and {device} deletes it and its sign-in the next time it connects.',
       { device: local.deviceLabel },
     )
-  if (local.instanceId)
+  if (local.instanceId || !local.box)
     return t(
       'This removes the runtime and its sign-in from {device}. Your conversation history stays in Nuphos.',
       { device: local.deviceLabel },

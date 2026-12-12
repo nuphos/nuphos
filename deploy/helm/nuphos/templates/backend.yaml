@@ -1,6 +1,12 @@
 {{- $name := printf "%s-backend" (include "nuphos.fullname" .) }}
 {{- $secret := include "nuphos.secretName" . }}
 {{- $storageUrl := include "nuphos.storageUrl" . }}
+{{- /* An explicit CLIENT_IP_SOURCE in extraEnv wins, so it is never set twice. */}}
+{{- $extraEnv := .Values.backend.extraEnv | default list }}
+{{- $extraEnvNames := dict }}
+{{- range $extraEnv }}
+{{- if .name }}{{ $_ := set $extraEnvNames .name true }}{{ end }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -59,16 +65,15 @@ spec:
               value: mongodb://nuphos:$(MONGO_PASSWORD)@{{ include "nuphos.mongoHost" . }}:27017/nuphos?authSource=admin&replicaSet=rs0&directConnection=true
             - name: MONGODB_DB
               value: nuphos
+            {{- if not (hasKey $extraEnvNames "CLIENT_IP_SOURCE") }}
+            - name: CLIENT_IP_SOURCE
+              value: {{ .Values.backend.clientIpSource | quote }}
+            {{- end }}
             - name: NUPHOS_JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: {{ $secret }}
                   key: NUPHOS_JWT_SECRET
-            - name: OPENAB_RUNTIME_TOKEN_ENCRYPTION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: RUNTIME_TOKEN_ENCRYPTION_KEY
             - name: NUPHOS_AUTH_BASE_URL
               value: {{ include "nuphos.backendUrl" . }}
             - name: NUPHOS_BACKEND_URL
@@ -133,7 +138,7 @@ spec:
               value: {{ .Values.storage.accessKey | quote }}
             - name: ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
               value: $(STORAGE_SECRET_KEY)
-            {{- with .Values.backend.extraEnv }}
+            {{- with $extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           ports:

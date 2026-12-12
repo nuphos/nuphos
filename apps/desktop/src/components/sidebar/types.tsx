@@ -25,6 +25,8 @@ export type Item = {
   description?: ReactNode
   /** A chat's newest message, shown under its name in Bots. */
   preview?: string
+  /** The preview is the viewer's own post, which a pinned face never says. */
+  previewMine?: boolean
   /** When the chat was last active, beside its name in Bots. */
   time?: string
   icon?: LucideIcon
@@ -36,8 +38,6 @@ export type Item = {
   task?: boolean
   enabled: boolean
   active?: boolean
-  /** Optional count to render as a small badge to the right of the label. */
-  badge?: number
   /** Status content preserved when the item is pinned. */
   trailing?: ReactNode
   /** Shown after the label even while the row's actions take the trailing slot on hover. */
@@ -59,14 +59,14 @@ export type Item = {
   watching?: boolean
   /** This row's activity, shown on its parent while the parent is folded. */
   foldedStatus?: ReactNode
-  /** A finished thread with nothing left to show; its parent counts it instead. */
-  finished?: boolean
   /** A channel: listed under Channels rather than Agents. */
   channel?: boolean
   /** A Bot's sub-agent repeated under its chat in Bots (the tree status style). */
   botNested?: boolean
   /** Replaces the preview line while a Bot works (its live status). */
   previewNode?: ReactNode
+  /** A Bot's chat while the Bot types in it: a pinned face shows the dots in place of its row. */
+  typing?: boolean
   /** Runs on a click before the row navigates (which copy of a twice-listed row was opened). */
   onPress?: () => void
   /** A Bot's face, shown where Bots are listed; elsewhere its row shows its Runtime. */

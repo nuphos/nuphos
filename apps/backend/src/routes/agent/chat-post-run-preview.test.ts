@@ -269,7 +269,7 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
   })
 
   test('a message left waiting in the queue is logged as queued, not as a failed request', async () => {
-    const queued = queuedRefusal(refusal('Responding…'), { id: 'queued' }) as Error
+    const queued = queuedRefusal(refusal('Responding…'), true) as Error
     const { run, info, errors } = await logsOfTurnEndingWith('conv-queued', queued)
 
     expect(errors).toEqual([])
@@ -279,6 +279,8 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
         event: 'agent.chat.request.queued',
         error_status: 409,
         provider_error_code: 'message_queued',
+        cause_code: 'runtime_not_accepting_message',
+        cause_message: 'Responding…',
       }),
     )
     // The client still hears the same answer.

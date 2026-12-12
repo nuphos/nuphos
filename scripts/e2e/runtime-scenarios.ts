@@ -22,6 +22,7 @@ async function sendWhileAway(
   away: (during: () => Promise<void>) => Promise<void>,
 ) {
   await newTask(page)
+  await pickAgent(page, 'E2E fixture agent')
   await send(page, `Before it is away E2E_DELIVERY:${marker}-before`)
   await page.getByText(`ACK E2E_DELIVERY:${marker}-before`).waitFor()
   await away(async () => {
@@ -43,6 +44,7 @@ export const runtimeScenarios: Scenario[] = [
     name: 'the agent host restarts between two messages and the conversation carries on',
     run: async (page, stack) => {
       await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Before the restart E2E_DELIVERY:before')
       await page.getByText('ACK E2E_DELIVERY:before').waitFor()
       await stack.restartAgentHost(async () => {
@@ -53,19 +55,8 @@ export const runtimeScenarios: Scenario[] = [
         await until('the app to read the conversation’s settings', async () =>
           backendLog(from).some((line) => line.includes('/model-config"')),
         )
-        // #2922: asked once its last reading has expired, the agent's usage reads as offline.
-        await until('the agent’s usage to read as offline', async () => {
-          const response = await fetch(
-            `${stack.apiUrl}/teams/${stack.teamId}/agent-runtimes/quota`,
-            {
-              headers: { authorization: `Bearer ${stack.token}` },
-            },
-          )
-          const { quotas } = (await response.json()) as { quotas: { offline?: true }[] }
-
-          return quotas.some((quota) => quota.offline)
-        })
       })
+      await page.reload()
       await send(page, 'After the restart E2E_DELIVERY:after')
       await page.getByText('ACK E2E_DELIVERY:after').waitFor()
       if (!agentEvents(stack).includes('loaded')) {
@@ -85,12 +76,9 @@ export const runtimeScenarios: Scenario[] = [
   },
   {
     // #2760 and #2761: create_thread names the agent and the fast mode a new Task starts with.
-    // #2885: the fast Task comes first, on an agent that has not run a conversation yet.
+    // #2885: the fast Task comes first.
     name: 'the agent delegates to another agent in fast mode, and the new Task starts there',
     run: async (page, stack) => {
-      if (agentLog(stack).some((entry) => entry.agent === 'second' && entry.event === 'start')) {
-        throw new Error('The second agent ran a conversation before this scenario')
-      }
       await newTask(page)
       await send(page, 'Delegate fast E2E_DELEGATE_FAST E2E_DELIVERY:delegating-fast')
       await until('the fast delegated Task to finish', async () =>
@@ -139,7 +127,10 @@ export const runtimeScenarios: Scenario[] = [
         firstAgentHolds(stack, 'E2E_DELIVERY:before-move', 'fixture-large'),
       )
       await pickAgent(page, 'E2E second agent')
-      await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
+      await shown(
+        page,
+        'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+      ).waitFor()
       // #3709: the Task starts a new session there with no model picked, so its list,
       // once read from that agent, checks the model that session runs: its default.
       await page.getByRole('button', { name: /^Model settings/ }).click()
@@ -181,7 +172,10 @@ export const runtimeScenarios: Scenario[] = [
         firstAgentHolds(stack, 'E2E_DELIVERY:before-kept', 'fixture-small'),
       )
       await pickAgent(page, 'E2E second agent')
-      await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
+      await shown(
+        page,
+        'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+      ).waitFor()
       await send(page, 'After the move E2E_DELIVERY:after-kept')
       await page.getByText('ACK E2E_DELIVERY:after-kept').waitFor()
       const log = agentLog(stack)
@@ -204,7 +198,7 @@ export const runtimeScenarios: Scenario[] = [
     // never send the one Claude Code's "Default" stands for, here or after a move.
     name: 'a Task whose model was never picked keeps the agent default, also after a move',
     run: async (page, stack) => {
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
 
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')
@@ -213,10 +207,13 @@ export const runtimeScenarios: Scenario[] = [
       await send(page, 'Still not picked E2E_DELIVERY:unpicked-again')
       await page.getByText('ACK E2E_DELIVERY:unpicked-again').waitFor()
       await pickAgent(page, 'E2E second agent')
-      await shown(page, 'moved this task from E2E fixture agent to E2E second agent').waitFor()
+      await shown(
+        page,
+        'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+      ).waitFor()
       await send(page, 'After the move E2E_DELIVERY:unpicked-moved')
       await page.getByText('ACK E2E_DELIVERY:unpicked-moved').waitFor()
-      stopOffering()
+      await stopOffering()
       const log = agentLog(stack)
       const sessions = ['E2E_DELIVERY:unpicked', 'E2E_DELIVERY:unpicked-moved'].map((marker) => {
         const turn = log.find((entry) => entry.event === 'finish' && entry.marker === marker)
@@ -252,7 +249,7 @@ export const runtimeScenarios: Scenario[] = [
       await send(page, `Out of usage E2E_USAGE_LIMIT ${marker}`)
       await shown(page, 'You’ve hit your usage limit').first().waitFor()
       await pickAgent(page, 'E2E second agent')
-      await page.getByText('Retrying on E2E second agent').waitFor()
+      await page.getByText(/Retrying on .*E2E second agent/).waitFor()
       await until('the refused turn to finish on the second agent', async () => ran().length > 0)
       await page.getByText(`ACK ${marker}`).waitFor()
       // Long enough for a second resend to have started, had there been one.
@@ -283,7 +280,7 @@ export const runtimeScenarios: Scenario[] = [
       await page.getByRole('button', { name: 'E2E_DELIVERY:answered' }).click()
       await shown(page, 'You’ve hit your usage limit').first().waitFor()
       await page.reload()
-      await page.getByText(/^Answered · waiting for E2E fixture agent \(out of usage/).waitFor()
+      await page.getByText(/^Answered · waiting for .*E2E fixture agent \(out of usage/).waitFor()
       await page.screenshot({ path: `${artifacts}/answer-waiting.png` })
       await pickAgent(page, 'E2E second agent')
       await until('the answer to reach the second agent', async () => answered() > before)

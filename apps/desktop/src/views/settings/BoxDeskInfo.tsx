@@ -2,9 +2,8 @@ import clsx from 'clsx'
 
 import { t } from '../../i18n'
 
-import { visibleAgent } from './agentPresentation'
 import { deskReadings } from './boxMetricsPresentation'
-import { AgentTile, NewAgentMenu } from './BoxParts'
+import { AgentTile, MoreAgentsMenu, NewAgentMenu } from './BoxParts'
 
 import './BoxDeskInfo.css'
 
@@ -67,6 +66,9 @@ export function DeskReadings({
   )
 }
 
+/** Two rows of three: what the card's panel holds without rising out of the art. */
+const DESK_SLOTS = 6
+
 /** The machine's agents, or one short line about why there are none yet. Never empty slots. */
 export function DeskAgents({
   device,
@@ -75,6 +77,7 @@ export function DeskAgents({
   away,
   dim,
   busy,
+  here,
   onSelect,
   onAdd,
   canAdd,
@@ -88,6 +91,8 @@ export function DeskAgents({
   away: boolean
   dim: boolean
   busy: boolean
+  /** This is the computer the app runs on. */
+  here: boolean
   onSelect: (runtimeId: string) => void
   onAdd: (provider: LocalAgentProvider) => void
   /** Whether + shows (see canAddAgent); without it and without agents the row stays empty. */
@@ -97,18 +102,26 @@ export function DeskAgents({
 }) {
   if (away) return null
   if (starting) return <p className="desk-note">{t('Starting runtimes…')}</p>
-  const visible = agents.filter(visibleAgent)
-
-  if (visible.length === 0 && (dim || (!canAdd && !ask))) return null
+  if (agents.length === 0 && (dim || (!canAdd && !ask))) return null
+  const plus = !dim && canAdd
+  const room = DESK_SLOTS - (plus ? 1 : 0)
+  // Past two rows, the last tile that fits says how many more there are.
+  const shown = agents.length > room ? agents.slice(0, room - 1) : agents
+  const hidden = agents.slice(shown.length)
 
   return (
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
-      {visible.map((agent) => (
+      {shown.map((agent) => (
         <AgentTile key={agent.id} agent={agent} onSelect={() => onSelect(agent.id)} />
       ))}
-      {!dim && canAdd && (
+      {hidden.length > 0 && (
         <li className="shrink-0">
-          <NewAgentMenu device={device} agents={agents} busy={busy} onAdd={onAdd} />
+          <MoreAgentsMenu agents={hidden} onSelect={onSelect} />
+        </li>
+      )}
+      {plus && (
+        <li className="shrink-0">
+          <NewAgentMenu device={device} agents={agents} busy={busy} here={here} onAdd={onAdd} />
         </li>
       )}
       {!dim && ask && <li className="desk-note min-w-0 max-w-full truncate">{ask}</li>}

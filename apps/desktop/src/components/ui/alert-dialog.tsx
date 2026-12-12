@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
+import { parseAtlasError } from '../../api/errors'
 import { t } from '../../i18n'
 import { reportFrontendError } from '../../lib/frontendErrorReporter'
 
@@ -57,7 +58,7 @@ export function AppAlertDialog({
       await onConfirm()
       onClose()
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
+      const { message } = parseAtlasError(err)
 
       reportFrontendError({ source: 'alert_dialog', phase: 'confirm_failed', message }, err)
       setError(message)
@@ -74,8 +75,8 @@ export function AppAlertDialog({
       }}
     >
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Backdrop className="fixed inset-0 z-[1000] bg-black/40 backdrop-blur-sm opacity-100 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
-        <AlertDialogPrimitive.Popup className="fixed left-1/2 top-1/2 z-[1001] flex w-[420px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-control bg-surface-sheet shadow-2xl shadow-black/50 outline-none transition-[opacity,transform] duration-150 data-[ending-style]:-translate-y-[48%] data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:-translate-y-[48%] data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
+        <AlertDialogPrimitive.Backdrop className="fixed inset-0 z-modal bg-black/40 backdrop-blur-sm opacity-100 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <AlertDialogPrimitive.Popup className="fixed left-1/2 top-1/2 z-modal flex w-[420px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-control bg-surface-sheet shadow-2xl shadow-black/50 outline-none transition-[opacity,transform] duration-150 data-[ending-style]:-translate-y-[48%] data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:-translate-y-[48%] data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
           <div className="flex items-start gap-3 px-5 py-4">
             <div
               className={clsx(

@@ -74,6 +74,15 @@ final class ConversationUnread {
         return target
     }
 
+    /// A Bot opens in its chat, so its own session is never on screen: opening it reads it whole.
+    func readAll(team: String, session: String) {
+        let value = key(team, session)
+        guard let markRead, let target = markers[value]?.activity,
+              target > max(markers[value]?.read ?? 0, pending[value] ?? 0) else { return }
+        pending[value] = target
+        Task { confirm(team: team, session: session, target: target, await markRead(team, session, target)) }
+    }
+
     /// A failed request (`nil`) releases the claim so the next transcript fetch retries.
     func confirm(team: String, session: String, target: Int, _ confirmed: Marker?) {
         let value = key(team, session)

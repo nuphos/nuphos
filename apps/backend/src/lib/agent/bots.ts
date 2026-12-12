@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { resolveNewConversationRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { defaultCredentialAccess } from '@/routes/agent/credential-access'
 
 import { initializeSessionBypass } from './auto-mode/store'
@@ -21,6 +22,8 @@ export type NewBot = {
   title?: string
   avatar?: BotAvatar
   background?: BotAvatarBackground
+  /** Any teammate may find it and bring it into a chat (#5683). Left out, it is private. */
+  public?: boolean
   agentRuntime?: NonNullable<AgentConversation['agentRuntime']>
   runtimeId?: string
   runtimeLabel?: string
@@ -48,7 +51,11 @@ export async function createBot(
 ) {
   const avatar = bot.avatar ?? derivedAvatar(sessionId)
   const title = bot.title ?? 'New Bot'
-  const { source, agentRuntime, runtimeId, runtimeLabel } = bot
+  const { source } = bot
+  // Stored on its runtime before its first turn, so every list shows the right mark.
+  const { agentRuntime, runtimeId, runtimeLabel } = bot.agentRuntime
+    ? bot
+    : await resolveNewConversationRuntime(teamId, userId, bot.runtimeId)
   const background = bot.background === 'none' ? undefined : bot.background
   const credentialAccess =
     bot.credentialAccess === undefined
@@ -70,15 +77,22 @@ export async function createBot(
     bot: {
       avatar,
       ...(background ? { background } : {}),
+      ...(bot.public ? { public: true } : {}),
       change: botChange({ actorId: userId, ...source }, avatar),
     },
     ...(bot.onboarding || bot.starter ? { instructions: botStarterInstructions(bot.starter) } : {}),
     ...(bot.onboarding ? { botOnboarding: 'pending' as const } : {}),
     ...(bot.locale ? { locale: bot.locale } : {}),
-    ...(agentRuntime ? { agentRuntime } : {}),
+    agentRuntime,
     ...(runtimeId ? { runtimeId, ...(runtimeLabel ? { runtimeLabel } : {}) } : {}),
   })
   await initializeSessionBypass(sessionId, userId, bypass)
 
-  return { sessionId, title, avatar, ...(background ? { avatarBackground: background } : {}) }
+  return {
+    sessionId,
+    title,
+    avatar,
+    public: Boolean(bot.public),
+    ...(background ? { avatarBackground: background } : {}),
+  }
 }

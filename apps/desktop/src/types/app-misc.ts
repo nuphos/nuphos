@@ -15,6 +15,10 @@ import type {
   OnpremCluster,
   SentryAccount,
 } from './onprem-git.ts'
+import type { FigmaIntegration } from './figma.ts'
+import type { SupabaseIntegration } from './supabase.ts'
+import type { VercelIntegration } from './vercel.ts'
+import type { CanvaIntegration } from './canva.ts'
 import type { PlaudAccount } from './plaud.ts'
 import type { PosthogIntegration } from './posthog.ts'
 import type {
@@ -100,6 +104,7 @@ export type FileTransferGroup = {
 // binding the Connectors page shows, in one round trip. Field shapes match the
 // corresponding per-provider list endpoints exactly.
 export type TeamConnectorsBundle = {
+  sharing?: Record<string, { owned: boolean; shared: boolean }>
   // Optional: an older/mismatched backend may omit it, in which case the
   // catalog simply doesn't pre-warn (the backend still enforces on bind).
   aws: AwsAccount[]
@@ -134,6 +139,10 @@ export type TeamConnectorsBundle = {
   sentry: SentryAccount[]
   posthog?: PosthogIntegration[]
   plaud?: PlaudAccount[]
+  figma?: FigmaIntegration[]
+  supabase?: SupabaseIntegration[]
+  vercel?: VercelIntegration[]
+  canva?: CanvaIntegration[]
   discord?: DiscordConnection
   slack: {
     installation: SlackInstallation | null

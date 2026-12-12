@@ -3,22 +3,30 @@ import SwiftUI
 /// Conversation history for the selected team. Task creation lives in a sheet.
 struct AgentPage: View {
     @Environment(AgentStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @Binding var page: HomePage
     /// True once the large header has scrolled under the bar.
     @Binding var titleCollapsed: Bool
     /// The chat shown beside (or, when compact, on top of) the list.
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
+    var insetSelection = false
 
     /// Whether the keyboard on screen is this page's composer's.
     @State private var ownsKeyboard = false
     @State private var showRuntimeSetup = false
     @State private var showWorkspaceSetup = false
+    /// Invitations to join a team that this account has not answered, listed on the Bots tab.
+    @State private var invitations: [TeamInvitation] = []
+    @State private var showInvitations = false
     @State private var renaming: AgentConversation?
     @State private var archivingBot: AgentConversation?
+    @State private var showArchived = false
     @State private var renamedTitle = ""
     @State private var refreshing = false
     @State private var pulling = false
+    /// The unlisted chat a link names while its kind is being read.
+    @State private var openingLink: String?
     #if DEBUG
     /// `-preview-agent-login`: the authorization-code step with a canned attempt.
     @State private var previewLogin = false
@@ -29,27 +37,33 @@ struct AgentPage: View {
 
     /// A chat to show, with the prompt a new one starts with. Keyed by
     /// session id, so the list highlights its row once it is listed.
-    struct OpenChat: Identifiable, Hashable {
+    struct OpenChat: Identifiable {
         /// An agent's conversation, or else a chat.
         var session: ChatSession?
         var prompt: ComposerSubmission?
         var channel: ChannelSession?
         var id: String { channel?.channelId ?? session?.sessionId ?? "" }
-        static func == (a: OpenChat, b: OpenChat) -> Bool { a.id == b.id }
-        func hash(into hasher: inout Hasher) { hasher.combine(id) }
     }
 
     var body: some View {
         @Bindable var store = store
 
         content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if page == .chats, !invitations.isEmpty {
+                    TeamInvitationsBanner(invitations: invitations) { showInvitations = true }
+                }
+            }
+            .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
             // On the switch, so the empty and error states refresh too.
             .refreshable {
                 // An alert shown before the pull has settled leaves the spinner running for good.
                 refreshing = true
                 pulling = true
                 defer { pulling = false }
-                if store.selectedTeam == nil { await store.loadTeams() } else { await store.reload() }
+                // Its own task: a read that redraws this page (an empty state does) hands SwiftUI
+                // a new refresh action, and SwiftUI cancels the pull it replaces.
+                await Task { if store.selectedTeam == nil { await store.loadTeams() } else { await store.reload() } }.value
             }
             // SwiftUI ends the pull only after its task returns, and this runs only when the
             // phase changes, so the first idle after `pulling` ends follows that end at any speed.
@@ -57,7 +71,14 @@ struct AgentPage: View {
                 if phase == .idle, !pulling { refreshing = false }
             }
             .sheet(isPresented: $showRuntimeSetup) { RuntimeSetupGuide().environment(store) }
-            .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
+            .sheet(isPresented: $showArchived) {
+                ArchivedList { row in
+                    showArchived = false
+                    openChat = OpenChat(session: store.session(for: row))
+                }
+            }
+            .sheet(isPresented: $showWorkspaceSetup, onDismiss: reloadInvitations) { WorkspaceSetupSheet() }
+            .sheet(isPresented: $showInvitations, onDismiss: reloadInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
             .sheet(isPresented: $showNewBot) {
                 NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }) { title, avatar in
                     guard let bot = try await store.createBot(title: title, avatar: avatar) else { return }
@@ -104,6 +125,11 @@ struct AgentPage: View {
             .ignoresSafeArea(ownsKeyboard ? [] : .keyboard, edges: .bottom)
             .onPreferenceChange(ComposerOwnsKeyboard.self) { ownsKeyboard = $0 }
             .task(id: store.selectedTeam?.id) { await store.loadCredentialOptions() }
+            .task(id: store.selectedTeam?.id) { await loadInvitations() }
+            // A runtime that joined while the app was away shows when it comes back.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await store.loadRuntimes() }; Task { await loadInvitations() } }
+            }
             .onChange(of: store.teamsPhase) { _, phase in if phase == .loaded { openPushTarget() } }
             .onChange(of: PushNotifications.shared.pendingTarget) { _, _ in openPushTarget() }
             .task {
@@ -118,17 +144,6 @@ struct AgentPage: View {
                 // actions must not reopen chats (or resend a preview prompt).
                 guard !didHandleLaunchAction, !Task.isCancelled else { return }
                 didHandleLaunchAction = true
-                // `-open-links <url>…`: open each link as if tapped, two seconds
-                // apart. Not tied to this page, which leaves when a chat opens.
-                if let i = CommandLine.arguments.firstIndex(of: "-open-links") {
-                    let links = CommandLine.arguments[(i + 1)...].prefix { !$0.hasPrefix("-") }.compactMap(URL.init(string:))
-                    Task {
-                        for link in links {
-                            try? await Task.sleep(for: .seconds(2))
-                            PushNotifications.shared.open(link)
-                        }
-                    }
-                }
                 if CommandLine.arguments.contains("-open-first-chat") {
                     openChat = store.conversations.first.map { OpenChat(session: store.session(for: $0)) }
                 }
@@ -186,9 +201,12 @@ struct AgentPage: View {
     /// reported over the list, and trying again opens the chat (#1738).
     private func openBotChat(_ botId: String) async {
         do {
-            if let channel = try await store.botChannel(botId: botId) { openChat = OpenChat(channel: channel) }
+            if let channel = try await store.botChannel(botId: botId) {
+                openChat = OpenChat(channel: channel)
+                store.unread.readAll(team: channel.teamId, session: botId)
+            }
         } catch {
-            store.rowActionFailure = .init(title: "Couldn't open chat", message: error.localizedDescription) {
+            store.rowActionFailure = .init(title: String(localized: "Couldn't open chat"), message: error.localizedDescription) {
                 await openBotChat(botId)
             }
         }
@@ -199,16 +217,33 @@ struct AgentPage: View {
         PushNotifications.shared.pendingTarget = nil
         // The chat on screen already has this session loaded. A new session
         // with the same id keeps the view's identity, so it would never load.
-        guard target.sessionId != openChat?.id else { return }
+        guard target.sessionId != openChat?.id, target.sessionId != openingLink else { return }
         if let team = store.teams.first(where: { $0.id == target.teamId }) { store.select(team: team) }
         endEditing()
-        // A chat not listed yet opens as a session first; HomeView switches it once loaded.
+        // A Bot's notification opens the Bot's chat, not the Task it started.
+        if let botId = target.botId {
+            Task { await openBotChat(botId) }
+            return
+        }
         if let channel = store.channels.first(where: { $0.sessionId == target.sessionId }) {
             openChat = OpenChat(channel: store.channel(for: channel))
             return
         }
-        let session = store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId)
-        openChat = OpenChat(session: session)
+        // Not listed yet: learn whether it is a chat or a Task, and open that screen
+        // directly (#5799). The read is cached, so the screen then shows at once. A failed
+        // read falls back to the last one kept on this device.
+        let before = openChat?.id
+        openingLink = target.sessionId
+        Task {
+            let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: target.sessionId, displayed: false)
+            defer { if openingLink == target.sessionId { openingLink = nil } }
+            // Another link or chat may have opened while this read was on its way.
+            guard openingLink == target.sessionId, openChat?.id == before else { return }
+            let known = detail ?? NuphosAPI.cachedConversationDetail(token: store.token, sessionId: target.sessionId)
+            openChat = known?.isChannel == true
+                ? OpenChat(channel: store.channel(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+                : OpenChat(session: store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+        }
     }
 
     @ViewBuilder
@@ -222,22 +257,39 @@ struct AgentPage: View {
             // content the bar paints an opaque system-black edge.
             ScrollView {
                 VStack(spacing: 0) {
+                    // Centred on the whole page, as the Inbox's states are.
                     status
-                        .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+                        .containerRelativeFrame(.vertical)
                 }
             }
+            // The canvas, as the Inbox's empty state.
             .background(Theme.canvas)
             .onAppear { titleCollapsed = false }
         }
+    }
+
+    /// Each sheet that answers invitations keeps its own list, so this one is read again behind it.
+    private func reloadInvitations() { Task { await loadInvitations() } }
+
+    /// A read that fails keeps what is listed: a bar that came and went with the network would flicker.
+    private func loadInvitations() async {
+        guard let pending = try? await NuphosAPI.pendingInvitations(token: store.token) else { return }
+        invitations = pending
     }
 
     @ViewBuilder
     private var status: some View {
         switch store.phase {
         case .loaded where store.selectedTeam == nil:
-            SetupEmptyState(title: "Welcome to Nuphos", message: "Create or join a workspace to start working with your team.", actionTitle: "Set up workspace") { showWorkspaceSetup = true }
+            SetupEmptyState(title: "Welcome to Nuphos", message: "Create or join a team to get started.", actionTitle: "Set up a team") { showWorkspaceSetup = true }
         case .loaded where store.runtimesLoaded && store.runtimes.isEmpty:
-            SetupEmptyState(title: "Connect your first runtime", message: "Connect a computer so your Bots and tasks have a place to work.", actionTitle: "Set up a computer") { showRuntimeSetup = true }
+            if let box = store.agentDevices.first(where: \.isStarting) {
+                BoxStartingState(label: box.label)
+            } else {
+                SetupEmptyState(title: "Connect your first runtime", message: "Connect a computer so your Bots and tasks have a place to work.", actionTitle: "Set up a computer") { showRuntimeSetup = true }
+                    // An empty workspace may already have a Box on its way, as a new account's free one is.
+                    .task(id: store.selectedTeam?.id) { await store.loadAgentDevices(metrics: false) }
+            }
         case .idle, .loading:
             ProgressView("Loading tasks…")
                 .tint(Theme.muted)
@@ -256,10 +308,22 @@ struct AgentPage: View {
                 .tint(Theme.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded where store.listedConversations.isEmpty:
-            ContentUnavailableView {
-                Label(store.search.isEmpty ? "No tasks yet" : "No matches", image: "lucide-message-circle")
-            } description: {
-                if !store.search.isEmpty { Text("No tasks match your search.") }
+            PageEmptyState(image: "home-tab-tasks",
+                           title: store.search.isEmpty ? "No tasks yet" : "No matches",
+                           message: store.search.isEmpty
+                               ? "Tasks you start show up here. Tap + to start one."
+                               : "No tasks match your search.",
+                           identifier: "tasks.empty") {
+                // With no live Tasks the list, and its Archived row, is gone.
+                if page != .chats, store.search.isEmpty, !store.archived.isEmpty || store.archivedFailed {
+                    Button { showArchived = true } label: {
+                        Label { Text("Archived") } icon: { LucideIcon("archive") }
+                            .font(Theme.Text.label.weight(.medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         case .loaded:
             EmptyView()
@@ -269,40 +333,70 @@ struct AgentPage: View {
     /// One row: a Task with the threads it opened under it, or on Bots a chat or a Bot.
     @ViewBuilder
     private func agentRow(_ item: NestedConversation) -> some View {
+        if item.conversation.isProject {
+            // A folder, not a conversation: the whole row folds what it holds.
+            Button { store.toggleFolded(item.id) } label: {
+                Label { Text(item.conversation.title) } icon: { LucideIcon(item.id == ConversationNesting.noProject ? "circle-dashed" : "folder") }
+                    .font(Theme.Text.label.weight(.medium))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.leading, ListRowMetrics.gutter + CGFloat(item.depth) * ThreadTree.indent)
+                    .padding(.vertical, 8)
+                    .background(alignment: .leading) {
+                        ThreadTree(trail: item.trail, expanded: item.hasChildren && !store.isFolded(item.id))
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 16))
+            .listRowSeparator(.hidden)
+        } else {
                 let conversation = item.conversation
                 // A Bot's chat acts for the Bot, as on Desktop; a group chat has no actions here.
                 let acted = conversation.isChannel ? store.bot(of: conversation) : conversation
                 let row = Group {
                     if conversation.isChannel {
-                        NavigationLink(value: conversation.sessionId) { treeRow(item) { ChannelRow(channel: conversation) } }
+                        NavigationLink(value: conversation.sessionId) { ChannelRow(channel: conversation) }
+                            // The row draws its chevron on the title's line, after the time.
+                            .navigationLinkIndicatorVisibility(.hidden)
                     } else if conversation.isBot {
                         // A Bot with no 1:1 chat yet: the list stays while it is made.
                         // A Button, not a link: picking a link would show the chat before it exists, and
                         // hide the list that reports a failure (#1738). It ends with the links' chevron (#3614).
                         Button { Task { await openBotChat(conversation.sessionId) } } label: {
-                            HStack(spacing: 0) {
-                                treeRow(item) { ChannelRow(channel: conversation) }
-                                Image(systemName: "chevron.forward")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.tertiary)
-                                    .padding(.leading, 11)
-                                    .opacity(store.creatingBot ? 0 : 1)
-                            }
-                            .contentShape(Rectangle())
+                            ChannelRow(channel: conversation, busy: store.creatingBot)
                         }
                         .buttonStyle(.plain)
                         .disabled(store.creatingBot)
-                        .overlay(alignment: .trailing) { if store.creatingBot { ProgressView() } }
                     } else {
                         NavigationLink(value: conversation.sessionId) {
-                            treeRow(item) { ConversationRow(conversation: conversation, hidden: item.hidden) }
+                            ConversationRow(conversation: conversation, hidden: item.hidden, depth: item.depth) { threads(item) }
+                                .background(alignment: .leading) {
+                                    ThreadTree(trail: item.trail, expanded: item.hasChildren && !store.isFolded(item.id))
+                                }
                         }
+                        .navigationLinkIndicatorVisibility(.hidden)
                     }
                 }
                 // A custom row background hides the system selection
                 // highlight, so the open chat's row draws its own.
-                .listRowBackground(openChat?.id == conversation.sessionId ? Theme.muted.opacity(0.12) : Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 16))
+                .listRowBackground(Group {
+                    if openChat?.id == conversation.sessionId {
+                        if insetSelection {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Theme.muted.opacity(0.12))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 2)
+                        } else {
+                            Theme.muted.opacity(0.12)
+                        }
+                    } else {
+                        Color.clear
+                    }
+                })
+                // The state gutter starts at the screen's edge; the row's own metrics place the rest.
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 16))
                 .listSectionSeparator(.hidden, edges: .top)
                 // A separator would cut through the lines of an open tree.
                 .listRowSeparator(.hidden)
@@ -335,40 +429,29 @@ struct AgentPage: View {
                     }
                     .contextMenu { if let acted { rowActions(acted, tinted: false) } }
                 }
+        }
     }
 
-    /// A row's content with its thread count, indented on the tree's lines.
-    private func treeRow<Row: View>(_ item: NestedConversation, @ViewBuilder row: () -> Row) -> some View {
-        let folded = item.hasChildren && store.isFolded(item.id)
-        return HStack(spacing: 0) {
-            row()
-            if item.hasChildren {
-                // The thread count, so it never reads as the row's own disclosure chevron.
-                Button { store.toggleFolded(item.id) } label: {
-                    HStack(spacing: 3) {
-                        Text("\(item.threads)")
-                        LucideIcon(systemName: folded ? "chevron.down" : "chevron.up")
-                            .font(Theme.Text.caption.weight(.semibold))
-                    }
-                    .font(Theme.Text.label.weight(.medium))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal, 8)
-                    .frame(height: 24)
-                    .background(Capsule().fill(Theme.muted.opacity(0.12)))
-                    .padding(.leading, 8)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+    /// A Task's thread count, so it never reads as the row's own disclosure chevron.
+    @ViewBuilder
+    private func threads(_ item: NestedConversation) -> some View {
+        if item.hasChildren {
+            let folded = store.isFolded(item.id)
+            Button { store.toggleFolded(item.id) } label: {
+                HStack(spacing: 3) {
+                    Text("\(item.threads)")
+                    LucideIcon(systemName: folded ? "chevron.down" : "chevron.up")
+                        .font(Theme.Text.caption.weight(.semibold))
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(folded ? "Show \(item.threads) sub-agents" : "Hide \(item.threads) sub-agents")
+                .font(Theme.Text.label.weight(.medium))
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Capsule().fill(Theme.muted.opacity(0.12)))
+                .contentShape(Rectangle())
             }
-        }
-        // Insets live here, not on the row, so the tree lines span the whole row.
-        .padding(.leading, CGFloat(item.depth) * ThreadTree.indent)
-        .padding(.vertical, page == .chats ? 12 : 8)
-        .frame(minHeight: 44)
-        .background(alignment: .leading) {
-            ThreadTree(trail: item.trail, expanded: item.hasChildren && !folded)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(folded ? "Show sub-tasks" : "Hide sub-tasks")
         }
     }
 
@@ -482,21 +565,36 @@ struct AgentPage: View {
                 }
             } else {
                 Section {
-                    ForEach(store.nestedConversations) { item in agentRow(item) }
-
-                    if store.hasMore {
-                        HStack {
-                            Spacer()
-                            ProgressView().tint(Theme.muted)
-                            Spacer()
+                    ForEach(store.nestedConversations) { item in
+                        // Tasks that need the viewer sit above this line, as on Desktop.
+                        if item.divider {
+                            Theme.separator
+                                .frame(height: 1)
+                                .listRowInsets(EdgeInsets(top: 8, leading: ListRowMetrics.gutter, bottom: 8, trailing: 16))
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                         }
+                        agentRow(item)
+                    }
+                    if !store.archived.isEmpty || store.archivedFailed {
+                        Button { showArchived = true } label: {
+                            Label { Text("Archived") } icon: { LucideIcon("archive") }
+                                .font(Theme.Text.label.weight(.medium))
+                                .foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                         .listRowBackground(Color.clear)
-                        .task { await store.loadMore() }
+                        .listRowInsets(EdgeInsets(top: 8, leading: ListRowMetrics.gutter, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
                     }
                 }
             }
         }
         .listStyle(.plain)
+        // Rows set their own height; the line between Tasks is one point.
+        .environment(\.defaultMinListRowHeight, 1)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top > PageTitleHeader.collapseThreshold
         } action: { _, collapsed in
@@ -504,8 +602,25 @@ struct AgentPage: View {
         }
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
-        .background(Theme.canvas)
+        // Bots always lists, so its "+" can make the first one: an empty one says so, as the Inbox does.
+        .overlay { if botsEmpty { botsEmptyState } }
+        .background(botsEmpty ? Theme.canvas : Theme.surface)
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var botsEmpty: Bool {
+        page == .chats && store.nestedBots.isEmpty && (store.pins.isEmpty || !store.search.isEmpty)
+    }
+
+    private var botsEmptyState: some View {
+        PageEmptyState(image: "home-tab-bots",
+                       title: store.search.isEmpty ? "No Bots yet" : "No matches",
+                       message: store.search.isEmpty
+                           ? "A Bot is a teammate you chat with and hand work to. Tap + to make your first one."
+                           : "No Bots match your search.",
+                       identifier: "bots.empty")
+            // The list under it still takes the pull to refresh.
+            .allowsHitTesting(false)
     }
 }
 
@@ -516,47 +631,53 @@ struct AgentPage: View {
 /// in the Inbox (#4508), and a Bot at work adds nothing else here.
 struct ChannelRow: View {
     let channel: AgentConversation
+    var busy = false
     @Environment(AgentStore.self) private var store
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let team = channel.teamId ?? store.selectedTeam?.id ?? ""
         let title = store.title(of: channel)
-        HStack(spacing: 12) {
-            if channel.isChannel {
-                ChatIcon(faces: channel.faces ?? [], title: title, size: 36)
-            } else {
-                AgentAvatar(agentId: channel.sessionId, runtime: channel.agentRuntime, size: 36)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title)
-                        .font(Theme.Text.body.weight(.medium))
-                        .foregroundStyle(Theme.heading)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(HistoryTime.format(channel.lastActiveAt))
-                        .font(Theme.Text.label)
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                }
-                if channel.botTyping(in: store.observations, team: team) {
-                    // As iMessage does: the dots stand in for the newest post until the reply lands.
-                    TypingDots(size: 5)
-                        .frame(height: 16)
-                        .accessibilityLabel("\(title) is thinking")
-                } else if let preview = channel.previewLine {
-                    Text(preview)
-                        .font(Theme.Text.label)
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(2)
-                }
-            }
+        let typing = channel.botTyping(in: store.observations, team: team)
+        ListRow(title: title, time: channel.lastActiveAt, busy: busy) {
             if store.unread.contains(team: team, session: channel.sessionId) {
-                Circle().fill(Theme.unread).frame(width: 7, height: 7).accessibilityLabel("Unread posts")
+                ListRowMetrics.dot().accessibilityLabel("Unread posts")
             }
+        } avatar: {
+            // Every Bot sits on a disc, its tint or white; a group's faces keep their cluster.
+            let group = (channel.faces?.count ?? 0) >= 2
+            Group {
+                if channel.isChannel {
+                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar, groupPhoto: channel.groupPhoto)
+                } else {
+                    AgentAvatar(agentId: channel.sessionId, runtime: channel.agentRuntime, size: ListRowMetrics.avatar)
+                }
+            }
+            // Beneath the art and its runtime badge; a Bot's tint covers the white.
+            .background {
+                if !group {
+                    Circle().fill(Theme.raised)
+                        .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1 / displayScale))
+                }
+            }
+        } detail: {
+            // Two lines held even for a short post, so every row keeps one pitch.
+            Text(channel.previewLine ?? "")
+                .foregroundStyle(Theme.preview)
+                .lineSpacing(2)
+                .lineLimit(2, reservesSpace: true)
+                .opacity(typing ? 0 : 1)
+                .overlay(alignment: .topLeading) {
+                    if typing {
+                        // As iMessage does: the dots stand in for the newest post until the reply lands.
+                        TypingDots(size: 5)
+                            .frame(height: 20)
+                            .accessibilityLabel("\(title) is thinking")
+                    }
+                }
+        } accessory: {
+            EmptyView()
         }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
     }
 }
 
@@ -575,13 +696,9 @@ struct NewChatComposer: View {
     var autoFocus = false
     @Environment(AgentStore.self) private var store
     @Binding var openChat: AgentPage.OpenChat?
-    var initialContent: ComposerSubmission? = nil
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
-    var admissionCheck: (() throws -> Void)? = nil
     @State private var draft = ""
     @State private var admissionError: String?
     @State private var failedSubmission: ComposerSubmission?
-    @State private var importedContent = false
     @State private var focusRequest = 0
 
     private var draftTeam: String { store.selectedTeam?.id ?? "" }
@@ -600,11 +717,9 @@ struct NewChatComposer: View {
                 await store.loadMentionableSessions(teamId: draftTeam)
                 await devices
             }
-        ), voiceTeamId: draftTeam.isEmpty ? nil : draftTeam, initialAttachments: initialContent?.attachments ?? [], temporaryDirectory: temporaryDirectory, focusRequest: focusRequest, onSend: { submission in
+        ), voiceTeamId: draftTeam.isEmpty ? nil : draftTeam, focusRequest: focusRequest, onSend: { submission in
             do {
-                try admissionCheck?()
                 guard let session = store.newSession() else { throw SharedShareSession.Failure.workspace }
-                session.admissionCheck = admissionCheck
                 endEditing()
                 openChat = AgentPage.OpenChat(session: session, prompt: submission)
             } catch {
@@ -620,16 +735,13 @@ struct NewChatComposer: View {
             focusRequest += 1
         }
         .onAppear {
-            if let initialContent, !importedContent {
-                importedContent = true
-                draft = initialContent.text
-            } else if initialContent == nil, draft.isEmpty { draft = ComposerDrafts.text(team: draftTeam, session: "new", identity: store.token) }
+            if draft.isEmpty { draft = ComposerDrafts.text(team: draftTeam, session: "new", identity: store.token) }
         }
         .onChange(of: store.selectedTeam?.id) { old, new in
-            if initialContent == nil { draft = ComposerDrafts.switchTeam(visible: draft, session: "new", from: old ?? "", to: new ?? "", identity: store.token) }
+            draft = ComposerDrafts.switchTeam(visible: draft, session: "new", from: old ?? "", to: new ?? "", identity: store.token)
         }
         .onChange(of: draft) { _, text in
-            if initialContent == nil { ComposerDrafts.set(text, team: draftTeam, session: "new", identity: store.token) }
+            ComposerDrafts.set(text, team: draftTeam, session: "new", identity: store.token)
         }
         .alert("Couldn't send", isPresented: Binding(get: { admissionError != nil }, set: { if !$0 { admissionError = nil } })) {
             Button("OK", role: .cancel) { admissionError = nil }
@@ -644,4 +756,19 @@ private func endEditing() {
     #if canImport(UIKit) && !NUPHOS_SHARE_EXTENSION
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     #endif
+}
+
+/// Shown for a Box still coming up while the workspace has no runtime, in place of advice to
+/// connect a computer. The store's poll re-reads both lists until a runtime is selectable,
+/// which takes this view off screen.
+private struct BoxStartingState: View {
+    let label: String
+    var body: some View {
+        VStack(spacing: 16) {
+            ProgressView().tint(Theme.muted)
+            Text("\(label) is getting ready").font(.title3.weight(.semibold)).foregroundStyle(Theme.heading).multilineTextAlignment(.center)
+            Text("It will show up here as soon as it is online. This can take a minute or two.").font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
+        }
+        .padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }

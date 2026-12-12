@@ -5,6 +5,7 @@ import {
   deviceAccess,
   listAccessibleDevices,
   losingUse,
+  requireBoxDeletion,
   requireDeviceAccess,
 } from './box-access'
 
@@ -147,4 +148,24 @@ test('losing use spares the owner, managers and whoever stays on the list', () =
   expect(losingUse(members, box, 't1', { everyone: false, userIds: ['mate'] })).toEqual(['other'])
   expect(losingUse(members, box, 't1', { everyone: false, userIds: [] })).toEqual(['mate', 'other'])
   expect(losingUse(members, box, 't1', { everyone: true, userIds: [] })).toEqual([])
+})
+
+test('a team Box is deleted by its owner or any team administrator, not by a manager or member', async () => {
+  const d = deps({ boxes: [box] }, ['creator', 'lead', 'mate', 'admin'])
+  const asAdmin: DeviceAccessDeps = {
+    ...d,
+    role: (actor, team) =>
+      Promise.resolve(team === 't1' ? (actor === 'admin' ? 'ADMINISTRATOR' : 'EDITOR') : null),
+  }
+
+  expect(await requireBoxDeletion('creator', 't1', 'b1', asAdmin)).toBe(box)
+  expect(await requireBoxDeletion('admin', 't1', 'b1', asAdmin)).toBe(box)
+  for (const actor of ['lead', 'mate'])
+    await expect(requireBoxDeletion(actor, 't1', 'b1', asAdmin)).rejects.toMatchObject({
+      status: 404,
+    })
+  // An administrator of another team reaches nothing here.
+  await expect(requireBoxDeletion('admin', 't2', 'b1', asAdmin)).rejects.toMatchObject({
+    status: 404,
+  })
 })

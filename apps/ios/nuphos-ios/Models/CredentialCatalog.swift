@@ -1,7 +1,9 @@
 import Foundation
 
-enum CredentialScope {
+enum CredentialScope: Identifiable {
     case credentials, devices
+
+    var id: Self { self }
 
     func includes(_ selectionKey: String) -> Bool {
         (selectionKey == "deviceIds") == (self == .devices)
@@ -52,6 +54,7 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "tencentAccounts", selectionKey: "tencentAccountIds", title: "Tencent Cloud", logo: "logo-tencent", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleArn"]),
         .init(optionsKey: "aliyunAccounts", selectionKey: "aliyunAccountIds", title: "Alibaba Cloud", logo: "logo-aliyun", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleArn"]),
         .init(optionsKey: "volcengineAccounts", selectionKey: "volcengineAccountIds", title: "Volcengine", logo: "logo-volcengine", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleTrn"]),
+        .init(optionsKey: "huaweiAccounts", selectionKey: "huaweiAccountIds", title: "Huawei Cloud", logo: "logo-huawei", idKey: "accountId", labelKeys: ["label"], detailKeys: ["domainId"]),
         .init(optionsKey: "zeaburProviders", selectionKey: "zeaburIds", title: "Zeabur", logo: "logo-zeabur", idKey: "zeaburId", labelKeys: ["name"], detailKeys: ["kind"]),
         .init(optionsKey: "onpremClusters", selectionKey: "onpremClusterIds", title: "Clusters", logo: "logo-kubernetes", idKey: "clusterId", labelKeys: ["label"], detailKeys: ["contextName"]),
         .init(optionsKey: "tailscaleClients", selectionKey: "tailscaleClientIds", title: "Tailscale", logo: "logo-tailscale", idKey: "clientId", labelKeys: ["label"], detailKeys: ["oauthClientId"]),
@@ -62,6 +65,10 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "linearWorkspaces", selectionKey: "linearWorkspaceIds", title: "Linear", logo: "logo-linear", idKey: "workspaceId", labelKeys: ["label", "workspaceName"], detailKeys: ["workspaceName"]),
         .init(optionsKey: "jiraSites", selectionKey: "jiraSiteIds", title: "Jira", logo: "logo-jira", idKey: "siteId", labelKeys: ["label"], detailKeys: ["siteUrl"]),
         .init(optionsKey: "trelloIntegrations", selectionKey: "trelloIntegrationIds", title: "Trello", logo: "logo-trello", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["username"]),
+        .init(optionsKey: "figmaIntegrations", selectionKey: "figmaIntegrationIds", title: "Figma", logo: "logo-figma", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
+        .init(optionsKey: "supabaseIntegrations", selectionKey: "supabaseIntegrationIds", title: "Supabase", logo: "logo-supabase", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
+        .init(optionsKey: "vercelIntegrations", selectionKey: "vercelIntegrationIds", title: "Vercel", logo: "logo-vercel", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
+        .init(optionsKey: "canvaIntegrations", selectionKey: "canvaIntegrationIds", title: "Canva", logo: "logo-canva", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "asanaAccounts", selectionKey: "asanaAccountIds", title: "Asana", logo: "logo-asana", idKey: "accountId", labelKeys: ["label"], detailKeys: ["accountEmail"]),
         .init(optionsKey: "plaudAccounts", selectionKey: "plaudAccountIds", title: "Plaud", logo: "logo-plaud", idKey: "bindingId", labelKeys: ["label"], detailKeys: []),
         .init(optionsKey: "vantaIntegrations", selectionKey: "vantaIntegrationIds", title: "Vanta", logo: "logo-vanta", idKey: "integrationId", labelKeys: ["label"], detailKeys: []),
@@ -114,7 +121,7 @@ struct CredentialCatalog: Equatable, Sendable {
         "jira": "jiraSiteIds", "asana": "asanaAccountIds", "sentry": "sentryAccountIds",
         "posthog": "posthogIntegrationIds", "plaud": "plaudAccountIds", "grafana": "grafanaInstanceIds",
         "sonarqube": "sonarqubeIntegrationIds", "notion": "notionIntegrationIds", "upstash": "upstashAccountIds",
-        "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "cloudflare": "cloudflareAccountIds",
+        "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "figma": "figmaIntegrationIds", "supabase": "supabaseIntegrationIds", "vercel": "vercelIntegrationIds", "canva": "canvaIntegrationIds", "cloudflare": "cloudflareAccountIds",
         "betterstack": "betterStackIntegrationIds", "uptime-kuma": "uptimeKumaInstanceIds",
         "tailscale": "tailscaleClientIds", "zeabur": "zeaburIds", "vanta": "vantaIntegrationIds",
         "secureframe": "secureframeIntegrationIds", "aws": "awsRoleIds", "gcp": "gcpServiceAccountIds",
@@ -161,10 +168,15 @@ struct CredentialSelection: Equatable, Sendable {
     /// A stored selection sends only these and the kinds changed here: for several kinds a missing
     /// key means "all", which an empty list would revoke.
     var stored: Set<String>?
+    /// All: every credential (or computer) the owner can use when the server reads the
+    /// selection, ones added later included, as the desktop's `allCredentials` / `allDevices`.
+    /// Narrowing a scope here turns its All off; adding to it keeps All.
+    var allCredentials = false
+    var allDevices = false
 
     var isEmpty: Bool { ids.values.allSatisfy(\.isEmpty) }
-    /// Nothing to send: no selection here and no keys only a newer client understands.
-    var isBlank: Bool { isEmpty && (unknown ?? [:]).isEmpty }
+    /// Nothing to send: no selection or All here and no keys only a newer client understands.
+    var isBlank: Bool { isEmpty && !allCredentials && !allDevices && (unknown ?? [:]).isEmpty }
     var count: Int { ids.values.reduce(0) { $0 + $1.count } }
 
     func count(in scope: CredentialScope) -> Int {
@@ -178,7 +190,12 @@ struct CredentialSelection: Equatable, Sendable {
 
     mutating func toggle(_ item: CredentialCatalog.Item) {
         var set = ids[item.provider.selectionKey] ?? []
-        if set.contains(item.id) { set.remove(item.id) } else { set.insert(item.id) }
+        if set.contains(item.id) {
+            set.remove(item.id)
+            if item.provider.selectionKey == "deviceIds" { allDevices = false } else { allCredentials = false }
+        } else {
+            set.insert(item.id)
+        }
         ids[item.provider.selectionKey] = set
     }
 
@@ -190,7 +207,9 @@ struct CredentialSelection: Equatable, Sendable {
         }
         if scope != .devices {
             unknown = unknown?.mapValues { $0.arrayValue == nil ? $0 : .array([]) }
+            allCredentials = false
         }
+        if scope != .credentials { allDevices = false }
     }
 
     /// Every usable credential, the member's own GitHub / Linear included, as the desktop's Select all.
@@ -198,14 +217,22 @@ struct CredentialSelection: Equatable, Sendable {
         for item in catalog.allItems where item.selectable && !contains(item) { toggle(item) }
     }
 
-    /// What a conversation starts with when nobody has chosen: everything
-    /// usable, the member's own Personal Credentials included, except Resend,
-    /// whose mail is irreversible and so stays opt-in, and Trello.
-    /// Mirrors the desktop's `defaultCredentialAccess`.
+    /// What a conversation starts with when nobody has chosen: All, so ones added later are
+    /// included too, with every usable one ticked, Resend, Trello and the member's own Personal
+    /// Credentials included. Mirrors the desktop's `defaultCredentialAccess` (#4940).
     mutating func selectDefaults(in catalog: CredentialCatalog) {
         selectAll(in: catalog)
-        ids["resendIntegrationIds"] = []
-        ids["trelloIntegrationIds"] = []
+        allCredentials = true
+        allDevices = true
+    }
+
+    func isAll(in scope: CredentialScope) -> Bool { scope == .devices ? allDevices : allCredentials }
+
+    /// The All switch, as the desktop's `setAll`: every usable row of the scope is ticked either
+    /// way, and on also covers ones added later; off leaves the ticks as they are.
+    mutating func setAll(_ on: Bool, in catalog: CredentialCatalog, scope: CredentialScope) {
+        selectAll(in: catalog)
+        if scope == .devices { allDevices = on } else { allCredentials = on }
     }
 
     func containsAll(in catalog: CredentialCatalog) -> Bool {
@@ -220,6 +247,9 @@ struct CredentialSelection: Equatable, Sendable {
         where stored.map({ $0.contains(provider.selectionKey) || ids[provider.selectionKey] != nil }) ?? true {
             o[provider.selectionKey] = .array((ids[provider.selectionKey] ?? []).sorted().map(JSONValue.string))
         }
+        // Sent only when on: the server reads a missing flag as off, so a narrowed All is stored as the list.
+        if allCredentials { o["allCredentials"] = .bool(true) }
+        if allDevices { o["allDevices"] = .bool(true) }
         return .object(o)
     }
 
@@ -236,6 +266,10 @@ struct CredentialSelection: Equatable, Sendable {
                 if value != .null { stored?.insert(key) }
                 let set = Set(value.arrayValue?.compactMap(\.stringValue) ?? [])
                 if !set.isEmpty { ids[key] = set }
+            } else if key == "allCredentials" {
+                allCredentials = value.boolValue == true
+            } else if key == "allDevices" {
+                allDevices = value.boolValue == true
             } else if !Self.metadataKeys.contains(key) {
                 unknown = (unknown ?? [:]).merging([key: value]) { _, new in new }
             }
@@ -251,14 +285,17 @@ struct CredentialSelection: Equatable, Sendable {
         "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
     ]
 
-    /// What a stored selection reaches: each of those kinds it left unset ticked in full, so the
-    /// picker shows what the agent can use and an edit there stores it as a list (#4034).
+    /// What a stored selection reaches: each of those kinds it left unset ticked in full, and every
+    /// usable row of a scope whose All is on, so the picker shows what the agent can use and an
+    /// edit there stores it as a list (#4034).
     func reaching(_ catalog: CredentialCatalog?) -> CredentialSelection {
-        guard let stored, let catalog else { return self }
+        guard let catalog else { return self }
         var copy = self
-        for item in catalog.allItems
-        where Self.teamWideWhenUnset.contains(item.provider.selectionKey) && !stored.contains(item.provider.selectionKey) {
-            copy.ids[item.provider.selectionKey, default: []].insert(item.id)
+        for item in catalog.allItems {
+            let key = item.provider.selectionKey
+            let unset = Self.teamWideWhenUnset.contains(key) && !(stored?.contains(key) ?? true)
+            let all = isAll(in: key == "deviceIds" ? .devices : .credentials) && item.selectable
+            if unset || all { copy.ids[key, default: []].insert(item.id) }
         }
         return copy
     }
@@ -322,8 +359,8 @@ enum PermissionMode: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .auto: "Auto Mode"
-        case .bypass: "Full Access"
+        case .auto: String(localized: "Auto Mode")
+        case .bypass: String(localized: "Full Access")
         }
     }
 

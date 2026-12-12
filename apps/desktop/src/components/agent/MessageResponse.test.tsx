@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { ChatLinkMenuActions } from './chatLinkMenuContext'
 
@@ -74,4 +75,18 @@ test('a link rendered without its own handler opens through the workspace one', 
       else delete (globalThis as Record<string, unknown>)[key]
     }
   }
+})
+
+// The sanitizer drops hrefs it does not allow; what is left must not look
+// clickable.
+test('a link whose href was stripped renders as plain text', () => {
+  const html = renderToStaticMarkup(
+    createElement(MessageResponse, {
+      streaming: false,
+      children: '[stripped](javascript:alert(1)) and [kept](https://example.com/run/1)',
+    }),
+  )
+
+  assert.equal(html.match(/<a /g)?.length, 1)
+  assert.match(html, /stripped/)
 })

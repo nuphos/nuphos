@@ -7,7 +7,7 @@ import Foundation
 struct Connector: Identifiable, Hashable, Sendable {
     enum Category: String, CaseIterable, Sendable {
         case infrastructure, observability, networking, compliance
-        case sourceControl, projectManagement, document, email
+        case sourceControl, projectManagement, document, design, email
 
         /// Mirrors the desktop's `CONNECTOR_CATEGORIES` labels and order.
         var title: String {
@@ -19,6 +19,7 @@ struct Connector: Identifiable, Hashable, Sendable {
             case .sourceControl: "Source control"
             case .projectManagement: "Project management"
             case .document: "Document"
+            case .design: String(localized: "Design")
             case .email: "Email"
             }
         }
@@ -133,6 +134,12 @@ extension Connector {
             ]),
             labelKeys: ["name"], detailKeys: ["kind"]
         ),
+        .init(key: "supabase", title: "Supabase", logo: "logo-supabase", category: .infrastructure,
+              bind: .oauth(path: "supabase-integrations", callbackHost: "supabase-callback"), detailKeys: ["handle"]),
+        .init(key: "vercel", title: "Vercel", logo: "logo-vercel", category: .infrastructure,
+              bind: .oauth(path: "vercel-integrations", callbackHost: "vercel-callback"), detailKeys: ["handle"]),
+        .init(key: "canva", title: "Canva", logo: "logo-canva", category: .design,
+              bind: .oauth(path: "canva-integrations", callbackHost: "canva-callback"), detailKeys: ["handle"]),
         .init(key: "onprem", title: "Clusters", logo: "logo-kubernetes", category: .infrastructure, bind: .desktopOnly,
               detailKeys: ["contextName"]),
 
@@ -245,6 +252,10 @@ extension Connector {
             ]),
             detailKeys: ["email"]
         ),
+
+        // MARK: Design
+        .init(key: "figma", title: "Figma", logo: "logo-figma", category: .design,
+              bind: .oauth(path: "figma-integrations", callbackHost: "figma-callback"), detailKeys: ["handle"]),
 
         // MARK: Email
         .init(

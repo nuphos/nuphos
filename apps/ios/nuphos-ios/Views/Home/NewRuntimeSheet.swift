@@ -13,9 +13,10 @@ struct NewRuntimeSheet: View {
     /// The runtimes this computer already has: what to sign in, and the default name.
     let existing: [RuntimeInstance]
 
-    /// What the backend answers with: the runtime is pending until it signs in.
+    /// What the backend answers with: the runtime is pending until it signs in, and its
+    /// instance is what leaving the sign-in removes.
     struct Created: Decodable, Equatable {
-        let instanceId: String
+        let instanceId: String?
         let runtimeId: String
         let label: String
     }
@@ -54,16 +55,18 @@ struct NewRuntimeSheet: View {
             Section {
                 ForEach(NewRuntime.providers, id: \.rawValue) { candidate in
                     let action = NewRuntime.action(existing, candidate)
-
                     Button { choose(candidate, action) } label: { row(candidate, action) }
                         .buttonStyle(.plain)
-                        .disabled(action == .unavailable)
                         .accessibilityIdentifier("provider-\(candidate.rawValue)")
                 }
             } header: {
                 Text(device.label)
             }
+            if let error {
+                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
+            }
         }
+        .disabled(busy)
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -72,13 +75,7 @@ struct NewRuntimeSheet: View {
     private func row(_ candidate: RuntimeInstance.Provider, _ action: NewRuntime.Action) -> some View {
         HStack(spacing: 12) {
             ProviderIcon(provider: candidate, size: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title(candidate, action)).font(.system(size: 15)).foregroundStyle(Theme.heading)
-                if action == .unavailable {
-                    Text("Antigravity uses this computer’s shared sign-in")
-                        .font(.footnote).foregroundStyle(Theme.muted)
-                }
-            }
+            Text(title(candidate, action)).font(.system(size: 15)).foregroundStyle(Theme.heading)
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
@@ -94,14 +91,13 @@ struct NewRuntimeSheet: View {
     }
 
     private func choose(_ candidate: RuntimeInstance.Provider, _ action: NewRuntime.Action) {
+        error = nil
         switch action {
         case .create:
             name = box.defaultRuntimeName(candidate)
             provider = candidate
         case .signIn(let runtimeId):
             signingIn = existing.first { $0.id == runtimeId }
-        case .unavailable:
-            break
         }
     }
 
@@ -129,7 +125,7 @@ struct NewRuntimeSheet: View {
             } footer: {
                 Text(box.nameTaken(name)
                     ? "Another runtime on this computer already has this name."
-                    : "How this runtime appears on the computer and when choosing a runtime for an agent.")
+                    : "How this runtime appears on the computer and when choosing a runtime for a Bot or task.")
             }
             if let error {
                 Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
@@ -179,18 +175,19 @@ struct NewRuntimeSheet: View {
             if trimmed != RuntimeInstance.Provider.name(candidate.rawValue) { body["label"] = .string(trimmed) }
             do {
                 created = try await WorkspaceAPI.request(path, token: token, method: "POST", body: .object(body))
+                provider = candidate
             } catch { self.error = error.localizedDescription }
         }
     }
 
     /// Leaving a new runtime's sign-in removes it again.
     private func leave(_ created: Created) {
-        if let token = auth.token {
+        if let token = auth.token, let instanceId = created.instanceId {
             Task {
                 _ = try? await AgentChatAPI.send(
-                    "DELETE", "\(path)/\(created.instanceId)",
+                    "DELETE", "\(path)/\(instanceId)",
                     query: [URLQueryItem(name: "teamId", value: team.id)], token: token, body: JSONValue?.none)
-                await store.loadRuntimes(force: true)
+                await store.loadRuntimes()
             }
         }
         dismiss()

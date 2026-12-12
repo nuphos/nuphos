@@ -1,7 +1,7 @@
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 
-import { teamGrant } from './device-grants'
+import { teamGrant } from './access-audit'
 import { tunnelBus } from './local-runtime/bus'
 import { holderChannel } from './local-runtime/protocol'
 import {
@@ -218,6 +218,21 @@ export async function requireDeviceAccess(
     throw new AppError(404, 'device_not_found', 'Device is not available')
 
   return device
+}
+
+/** Whoever owns a team's Box may delete it, and so may any administrator of the team. */
+export async function requireBoxDeletion(
+  actorId: string,
+  teamId: string | undefined,
+  deviceId: string,
+  deps: DeviceAccessDeps = deviceAccessDeps,
+): Promise<AgentDevice> {
+  const asAdmin =
+    teamId && (await deps.role(actorId, teamId)) === 'ADMINISTRATOR'
+      ? (await deps.listBoxes(teamId)).find((box) => box.deviceId === deviceId)
+      : undefined
+
+  return asAdmin ?? requireDeviceAccess(actorId, teamId, deviceId, 'owner', deps)
 }
 
 /**

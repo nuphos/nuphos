@@ -1,10 +1,13 @@
 import { useContext, useRef, useState } from 'react'
 
 import { api } from '../../../api'
+import { COMPUTER_OPTIONS } from '../../../api/agent-input-request'
 import { useTeamRole } from '../../../hooks/useTeamRole'
 import { TeamHomeBindFlow } from '../../../views/cloud/team-home-bind-flow'
 
-import { ChoiceCard } from './ChoiceCard'
+import { ChoiceCard, WhyNotOpen } from './ChoiceCard'
+import { ComputerCard } from './ComputerCard'
+import { parseComputerRequest } from './computerCardModel'
 import { ConnectCardContext } from './connectCardContext'
 import {
   CONNECT_SELECTION_KEY,
@@ -29,7 +32,7 @@ import { isDecisionFailed } from './toolRuns'
 import type { ConnectPhase, ConnectProvider, ConnectRowStatus } from './connectCardModel'
 import type { CredentialSelectorControl } from './credentialSections'
 import type { ToolPart } from './parts'
-import type { DecisionCardRef } from './replyTarget'
+import type { CardAnswerState, DecisionCardRef } from './replyTarget'
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
 import type { TeamHomeBindFlowHandle } from '../../../views/cloud/team-home-bind-flow'
 
@@ -83,14 +86,14 @@ export function ConnectCard({
   teamId,
   providers,
   reason,
-  canAct,
+  state,
 }: {
   toolCallId: string
   teamId?: string
   providers: ConnectProvider[]
   reason: string
-  /** The latest reply and no turn running: only then can the card act. */
-  canAct: boolean
+  /** Whether the viewer may act on this question now, and if not, why. */
+  state: CardAnswerState
 }) {
   const ctx = useContext(ConnectCardContext)
   const credentials = ctx?.credentials
@@ -107,7 +110,7 @@ export function ConnectCard({
     null,
   )
   const boundRef = useRef(false)
-  const interactive = Boolean(credentials && teamId && canAct)
+  const interactive = Boolean(credentials && teamId) && state === 'open'
   const available = currentAvailable(credentials, fresh)
   const setPhase = (provider: ConnectProvider, phase: ConnectPhase) =>
     setPhases((prev) => ({ ...prev, [provider]: phase }))
@@ -179,6 +182,10 @@ export function ConnectCard({
           />
         ))}
       </ul>
+      {/* What it connected is its answer, so only a card that connected nothing says why. */}
+      {!providers.some((provider) => statusOf(provider) === 'connected') && (
+        <WhyNotOpen state={state} className="px-4 pb-3" />
+      )}
       {interactive && teamId && (
         <TeamHomeBindFlow
           ref={bindFlowRef}
@@ -192,39 +199,34 @@ export function ConnectCard({
   )
 }
 
-/** A user decision: a Connect card when it lists `providers`, a secure input card when it names a `secretName`, else its question card; the plain tool row until the input parses. */
+/** A user decision: a Connect card when it lists `providers`, a secure input card when it names a `secretName`, a Computer card when it hands over a desktop, else its question card; the plain tool row until the input parses. */
 export function DecisionToolPart({
   part,
   now,
   teamId,
-  canAct,
   canReply,
 }: {
   part: ToolPart
   now: number
   teamId?: string
-  /** The latest idle reply. */
-  canAct: boolean
   canReply: boolean
 }) {
   const openQuestions = useContext(ConnectCardContext)?.openQuestions
   const failed = isDecisionFailed(part)
   const connect = failed ? null : parseConnectRequest(part.input)
   const secret = failed || connect ? null : parseSecretRequest(part.input)
-  const choice = failed || connect || secret ? null : parseChoiceRequest(part.input)
+  const computer = failed ? null : parseComputerRequest(part.input, part.output)
+  const choice = failed || connect || secret || computer ? null : parseChoiceRequest(part.input)
   const requestId = decisionRequestId(part.output)
   const state = (card: Omit<DecisionCardRef, 'toolCallId' | 'requestId'>) =>
-    cardAnswerState({ toolCallId: part.toolCallId, requestId, ...card }, openQuestions, {
-      latestIdle: canAct,
-      canReply,
-    })
+    cardAnswerState({ toolCallId: part.toolCallId, requestId, ...card }, openQuestions, canReply)
 
   if (connect) {
     const card = {
       toolCallId: part.toolCallId,
       teamId,
       reason: connect.reason,
-      canAct: state({ question: connect.reason }) === 'open',
+      state: state({ question: connect.reason }),
     }
 
     return connect.personal ? (
@@ -243,6 +245,15 @@ export function DecisionToolPart({
       />
     )
   }
+  if (computer) {
+    return (
+      <ComputerCard
+        {...computer}
+        toolCallId={part.toolCallId}
+        state={state({ question: computer.question, options: [...COMPUTER_OPTIONS] })}
+      />
+    )
+  }
   if (choice) {
     const answer = state({ question: choice.question, options: choice.options })
 
@@ -250,7 +261,7 @@ export function DecisionToolPart({
       <ChoiceCard
         {...choice}
         toolCallId={part.toolCallId}
-        canAct={answer === 'open'}
+        state={answer}
         // An integration naming what this app cannot connect: never words the server refuses.
         selectOnly={answeredBySelection(part.input) && answer !== 'closed'}
       />

@@ -11,6 +11,7 @@ import { setSendDiagnostics } from '../crash-reporter'
 import { selectAsciiInputSource } from '../input-source'
 import * as atlas from '../atlas'
 import * as auth from '../auth'
+import { readAIConsent, saveAIConsent } from '../auth/ai-consent'
 import { removeAvatar, updateProfile, uploadAvatar } from '../auth/profile'
 import * as fileTransfer from '../fileTransfer'
 import { readImageAttachment } from '../imageAttachment'
@@ -23,11 +24,13 @@ import { importLocalSession } from '../agent/local-session-import'
 
 import { listLocalAgentSessions, validateLocalSessionSource } from './local-sessions'
 import { openExternal } from './open-external'
-import { readAppIcon, setAppIcon } from './app-icon'
+import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { readLoginItem, writeLoginItem } from './login-item'
 import { writePersistedThemeSource } from './theme'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
+import { openNotificationSettings, requestNotifications } from './notification-permission'
+import { askMacPermission, readMacPermissions } from './mac-permissions'
 import { mostRecentlyFocusedVisibleAppWindow } from './windows'
 
 import type { PastedAttachmentPayload } from './dialogs'
@@ -40,6 +43,15 @@ export const appChannels = {
     _e: unknown,
     input: { name: string; username: string; avatarURL: string },
   ) => updateProfile(input),
+  'auth:aiConsent': () => readAIConsent(),
+  'auth:setAIConsent': (_e: unknown, accepted: unknown) => saveAIConsent(accepted === true),
+  'app:requestNotifications': () => requestNotifications(),
+  'app:openNotificationSettings': () => openNotificationSettings(),
+  'app:macPermissions': () => readMacPermissions(),
+  'app:askMacPermission': (_e: unknown, permission: unknown) =>
+    permission === 'screen' || permission === 'accessibility'
+      ? askMacPermission(permission)
+      : undefined,
   'atlas:listPersonalCredentials': () => atlas.listPersonalCredentials(),
   'atlas:startPersonalCredential': (
     _e: unknown,
@@ -107,6 +119,7 @@ export const appChannels = {
   },
   'app:getAppIcon': () => readAppIcon(),
   'app:setAppIcon': (_e: unknown, icon: string) => setAppIcon(icon),
+  'app:setDockBadge': (_e: unknown, count: unknown) => setDockBadge(count),
   'app:setLocale': (_e: unknown, locale: unknown) => setMainLocale(locale),
   'app:getLoginItem': () => readLoginItem(app, process.platform),
   'app:setLoginItem': (_e: unknown, openAtLogin: unknown) =>
@@ -162,6 +175,7 @@ export const appChannels = {
       teamId: string
       runtimeId: string
       agentRuntime: AgentProvider
+      withChildren?: boolean
     },
   ) => importLocalSession(args),
   'dialog:listLocalAgentSessions': async (_e: IpcMainInvokeEvent, rawSource: string) => {

@@ -21,6 +21,10 @@ import {
 import {
   asanaPendingOAuth,
   trelloPendingOAuth,
+  figmaPendingOAuth,
+  supabasePendingOAuth,
+  vercelPendingOAuth,
+  canvaPendingOAuth,
   cloudflareOAuthResult,
   cloudflarePendingOAuth,
   gitlabPendingOAuth,
@@ -68,6 +72,22 @@ export async function setupCoreIndexes(): Promise<void> {
   await trelloPendingOAuth().createIndex(
     { expiresAt: 1 },
     { expireAfterSeconds: 0, name: 'trello_oauth_pending_ttl' },
+  )
+  await figmaPendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'figma_oauth_pending_ttl' },
+  )
+  await supabasePendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'supabase_oauth_pending_ttl' },
+  )
+  await vercelPendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'vercel_oauth_pending_ttl' },
+  )
+  await canvaPendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'canva_oauth_pending_ttl' },
   )
   await sentryPendingOAuth().createIndex(
     { expiresAt: 1 },
@@ -243,20 +263,16 @@ export async function setupCoreIndexes(): Promise<void> {
     { expiresAt: 1 },
     { expireAfterSeconds: 0, name: 'file_transfer_groups_ttl' },
   )
-  // Matches listTransferGroups: equality on teamId/userId/direction (+ optional
-  // sessionId), sorted by createdAt. Two shapes cover the with/without-session
-  // query paths.
+  // Matches listTransferGroups without a session: equality on
+  // teamId/userId/direction, sorted by createdAt. With a session it uses the
+  // teamId/sessionId/direction index below.
   await fileTransferGroups().createIndex(
     { teamId: 1, userId: 1, direction: 1, createdAt: -1 },
     { background: true, name: 'file_transfer_groups_user_direction_createdAt' },
   )
-  await fileTransferGroups().createIndex(
-    { teamId: 1, userId: 1, direction: 1, sessionId: 1, createdAt: -1 },
-    { background: true, name: 'file_transfer_groups_user_direction_session_createdAt' },
-  )
-  // Matches listSessionDownloadsSince (no userId — a plan-approval turn pushes
-  // with the approver's token): equality on teamId/sessionId/direction, range +
-  // sort on createdAt. Runs on every Slack agent turn.
+  // Matches listTransferGroups with a session and listSessionDownloadsSince (no
+  // userId — a plan-approval turn pushes with the approver's token): equality on
+  // teamId/sessionId/direction, range + sort on createdAt.
   await fileTransferGroups().createIndex(
     { teamId: 1, sessionId: 1, direction: 1, createdAt: 1 },
     { background: true, name: 'file_transfer_groups_session_direction_createdAt' },

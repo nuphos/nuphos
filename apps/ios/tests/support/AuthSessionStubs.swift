@@ -31,7 +31,7 @@ enum NuphosAPI {
 }
 
 enum AccountAPI {
-    static let aiConsentVersion = "2026-09-28"
+    static let aiConsentVersion = "2026-11-23"
     struct Consent: Codable { let version: String; let accepted: Bool }
     struct SignIn: Decodable { let token: String; let user: NuphosUser }
 
@@ -41,8 +41,11 @@ enum AccountAPI {
     nonisolated(unsafe) static var mfaChallenge: String?
 
     nonisolated(unsafe) static var consentReply: ((String) async throws -> Consent)?
+    /// The body of the last `PUT ai-consent`.
+    nonisolated(unsafe) static var sentConsent: [String: Any]?
 
     static func request<T: Decodable>(_ path: String, method: String = "GET", token: String? = nil, body: [String: Any]? = nil, upload: Data? = nil) async throws -> T {
+        if path == "ai-consent", method == "PUT" { sentConsent = body }
         if path == "ai-consent", let consentReply { return try await consentReply(token ?? "") as! T }
         if path == "email/verify-code", let mfaChallenge { throw NuphosAPI.Failure.mfaRequired(token: mfaChallenge) }
         if path == "mfa/verify", body?["mfaToken"] as? String != mfaChallenge || body?["code"] as? String != "654321" {
@@ -115,4 +118,9 @@ enum SharedShareSession {
     static func validate(_ record: Record) throws {}
     static func publishLogin(token: String, accountID: String, backend: URL) throws -> UUID { publishedToken = token; return UUID() }
     static func revoke() { publishedToken = nil }
+}
+
+enum BotShareSuggestions {
+    nonisolated(unsafe) static var forgets = 0
+    static func forgetAll() { forgets += 1 }
 }

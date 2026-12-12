@@ -86,7 +86,7 @@ export function Tooltip({
             side={side}
             align={align}
             sideOffset={6}
-            className="z-[1000]"
+            className="z-floating"
           >
             <TooltipPrimitive.Popup
               className={(state) =>

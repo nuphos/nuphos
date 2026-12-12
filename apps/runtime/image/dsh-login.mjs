@@ -2,7 +2,8 @@
 // NDJSON protocol, never pod logs; stdin carries one answer per line. Frames are
 // OpenCode's (see opencode-login.mjs).
 //
-// DeepSeek Harness signs in with a DeepSeek API key or a DeepSeek account. Its ACP server
+// DeepSeek Harness signs in with a DeepSeek API key, a DeepSeek account or an OpenCode Go
+// API key, which DSH's pi-ai plugin serves with OpenCode Go's own models. Its ACP server
 // offers no sign-in, so this boots the same `acp` profile once more with a `--patch`
 // overlay: the ACP server off, DSH's web server on a loopback port for the account's
 // OAuth callback, and dsh-sign-in.mjs, which asks DSH's own services to sign in. DSH
@@ -15,6 +16,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { cmdShell } from './cmd-shell.mjs'
 import { pastedAddress } from './opencode-login.mjs'
 
 // A computer running DSH as a local agent names its own CLI and the home it runs with.
@@ -26,14 +28,34 @@ const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), 'dsh-sign-in.mjs')
 const METHODS = [
   { value: 'account', label: 'DeepSeek account' },
   { value: 'api-key', label: 'DeepSeek API key' },
+  { value: 'opencode-go', label: 'OpenCode Go API key' },
 ]
-// The `acp` profile starts every session on the API-key route; an account needs its own.
-const ACCOUNT_PROFILE_PATCH = `# Written by Nuphos after a DeepSeek account sign-in.
+// The `acp` profile starts every session on the DeepSeek API-key route; the other
+// sign-ins need their own. pi-ai's OpenCode Go route is dormant until a patch declares it.
+const PROFILE_PATCHES = {
+  'api-key': '[]\n',
+  account: `# Written by Nuphos after a DeepSeek account sign-in.
 - id: acp
   config:
     provider: deepseek-account
     model: deepseek-v4-pro
-`
+`,
+  'opencode-go': `# Written by Nuphos after an OpenCode Go sign-in.
+- id: llm-pi-ai
+  config:
+    providers:
+      opencode-go:
+        apiKeyEnv: OPENCODE_API_KEY
+- id: acp
+  config:
+    provider: opencode-go
+    model: kimi-k3
+`,
+}
+const KEY_PROMPTS = {
+  'api-key': { message: 'DeepSeek API key', placeholder: 'sk-…' },
+  'opencode-go': { message: 'OpenCode Go API key' },
+}
 
 class LoginError extends Error {}
 
@@ -55,11 +77,11 @@ ${server}    - id: nuphos-sign-in
 `
 }
 
-/** Points the `acp` profile at the account route, or back to its shipped API-key default. */
-export async function setDefaultProvider(dshHome, account) {
+/** Points the `acp` profile at the route of the sign-in `method`. */
+export async function setDefaultProvider(dshHome, method) {
   const file = join(dshHome, 'profiles', 'acp', 'cordis.patch.yml')
   await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-  await writeFile(file, account ? ACCOUNT_PROFILE_PATCH : '[]\n', { mode: 0o600 })
+  await writeFile(file, PROFILE_PATCHES[method], { mode: 0o600 })
 }
 
 function freePort() {
@@ -75,7 +97,11 @@ function freePort() {
 
 function dshVersion() {
   return new Promise((resolve) => {
-    const child = spawn(DSH_EXECUTABLE, ['--version'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    const command = cmdShell(DSH_EXECUTABLE, ['--version'])
+    const child = spawn(command.file, command.args, {
+      shell: command.shell,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
     let output = ''
     child.stdout.on('data', (chunk) => (output += chunk))
     child.once('error', () => resolve(undefined))
@@ -90,7 +116,10 @@ export async function startSignIn({ method }) {
   const patch = join(dir, 'sign-in.patch.yml')
   await writeFile(patch, signInPatch({ plugin: PLUGIN, port }), { mode: 0o600 })
   const version = await dshVersion()
-  const child = spawn(DSH_EXECUTABLE, ['--profile', 'acp', '--patch', patch], {
+  // The patch is in the temporary directory, whose path has spaces on Windows.
+  const command = cmdShell(DSH_EXECUTABLE, ['--profile', 'acp', '--patch', patch])
+  const child = spawn(command.file, command.args, {
+    shell: command.shell,
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
       HOME,
@@ -139,13 +168,13 @@ export async function runDshLogin({
     if (done) throw new LoginError('No answer')
     return value.trim()
   }
-  emit({ type: 'choose', message: 'Sign in to DeepSeek', options: METHODS })
+  emit({ type: 'choose', message: 'Sign in to DeepSeek Harness', options: METHODS })
   const method = await answer()
   if (!METHODS.some((option) => option.value === method)) throw new LoginError('Unknown choice')
 
   let key
-  if (method === 'api-key') {
-    emit({ type: 'input', message: 'DeepSeek API key', placeholder: 'sk-…', secret: true })
+  if (KEY_PROMPTS[method]) {
+    emit({ type: 'input', ...KEY_PROMPTS[method], secret: true })
     key = await answer()
     if (!key) throw new LoginError('Empty answer')
   }
@@ -171,7 +200,7 @@ export async function runDshLogin({
   } finally {
     dsh.stop()
   }
-  await setDefaultProvider(dshHome, method === 'account')
+  await setDefaultProvider(dshHome, method)
   emit({ type: 'authenticated' })
 }
 

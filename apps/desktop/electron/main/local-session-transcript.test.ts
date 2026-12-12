@@ -68,6 +68,16 @@ describe('readLocalSessionTranscript (claude-code)', () => {
 
     assert.equal((await readLocalSessionTranscript('claude-code', file)).title, 'Deploy triage')
   })
+
+  it('titles a Claude Desktop side session by its task and keeps the background', async () => {
+    const prompt =
+      'Background (from the session that started this one):\nWe are building a demo garden website.\n\nTask:\nDemo child task 1'
+    const file = logFile('c.jsonl', [{ type: 'user', message: { role: 'user', content: prompt } }])
+    const transcript = await readLocalSessionTranscript('claude-code', file)
+
+    assert.equal(transcript.title, 'Demo child task 1')
+    assert.equal(transcript.messages[0]?.parts[0]?.text, prompt)
+  })
 })
 
 describe('readLocalSessionTranscript (codex)', () => {

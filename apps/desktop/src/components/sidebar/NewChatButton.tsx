@@ -9,12 +9,15 @@ import { botAvatarName, derivedBotAvatar } from '../../lib/botAvatars'
 import { LocalAgentSetupCards } from '../../views/onboarding/setup/LocalAgentsStep'
 import { BotIdentityFields } from '../agent/BotIdentityFields'
 import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
+import { PublicBotField } from '../agent/PublicBotField'
 import { createBotChannel } from '../channels/botChannel'
 import { BotImportDialog } from '../channels/BotImportDialog'
+import { BotTemplateDialog } from '../channels/BotTemplateDialog'
+import { BotTemplatePicker } from '../channels/BotTemplatePicker'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
 import { Checkbox } from '../ui/checkbox'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
 import { toast } from '../ui/toast'
 
 import { BotStartIntro } from './BotStartIntro'
@@ -40,6 +43,8 @@ export function NewChatButton({
   const [connecting, setConnecting] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [groupOpen, setGroupOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [template, setTemplate] = useState<{ id: string; version: string } | null>(null)
   const created = (sessionId: string) => {
     setOpen(false)
     onCreated(sessionId)
@@ -52,6 +57,7 @@ export function NewChatButton({
           firstBot={firstBot}
           visible={visible}
           onCreate={() => setOpen(true)}
+          onTemplate={() => setPickerOpen(true)}
           onImport={() => setImportOpen(true)}
         />
       ) : (
@@ -106,16 +112,26 @@ export function NewChatButton({
                 onCreated={created}
                 onNeedRuntime={() => setConnecting(true)}
               />
-              <Button
-                variant="ghost"
-                className="mt-3"
-                onClick={() => {
-                  setOpen(false)
-                  setImportOpen(true)
-                }}
-              >
-                {t('Import from Grok Bot…')}
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-1">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setOpen(false)
+                    setPickerOpen(true)
+                  }}
+                >
+                  {t('Start from a template…')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setOpen(false)
+                    setImportOpen(true)
+                  }}
+                >
+                  {t('Import from Grok Bot…')}
+                </Button>
+              </div>
             </div>
           </div>
         </Modal>
@@ -128,6 +144,24 @@ export function NewChatButton({
             setGroupOpen(false)
             onCreated(sessionId)
           }}
+        />
+      )}
+      {pickerOpen && (
+        <BotTemplatePicker
+          onClose={() => setPickerOpen(false)}
+          onPick={(picked) => {
+            setPickerOpen(false)
+            setTemplate(picked)
+          }}
+        />
+      )}
+      {template && (
+        <BotTemplateDialog
+          key={template.id}
+          teamId={teamId}
+          template={template}
+          onClose={() => setTemplate(null)}
+          onOpen={onCreated}
         />
       )}
       {importOpen && (
@@ -153,6 +187,8 @@ function NewBotForm({
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [coordinate, setCoordinate] = useState(false)
+  // A new Bot is private until its maker makes it public.
+  const [isPublic, setIsPublic] = useState(false)
   const [createdBot, setCreatedBot] = useState<{
     sessionId: string
     title: string
@@ -192,6 +228,7 @@ function NewBotForm({
           locale,
           ...(coordinate ? { starter: 'coordinate' as const } : {}),
           title,
+          public: isPublic,
           avatar: botAvatarName(avatar),
           ...(background === 'none' ? {} : { background }),
           ...(runtime
@@ -229,7 +266,7 @@ function NewBotForm({
         background={background}
         onBackgroundChange={setBackground}
         busy={busy}
-        identityLocked={!!createdBot}
+        identityLocked={Boolean(createdBot)}
         disabled={loading}
         submitLabel={createdBot ? t('Retry setup') : t('Create')}
       >
@@ -238,7 +275,7 @@ function NewBotForm({
             <Checkbox
               checked={coordinate}
               onCheckedChange={(checked) => setCoordinate(checked)}
-              disabled={busy || !!createdBot}
+              disabled={busy || Boolean(createdBot)}
               aria-describedby="bot-coordination-description"
             />
             {t('Help me coordinate work')}
@@ -250,6 +287,11 @@ function NewBotForm({
             {t('Break down work, delegate tasks, and follow up on results.')}
           </p>
         </div>
+        <PublicBotField
+          checked={isPublic}
+          onChange={setIsPublic}
+          disabled={busy || Boolean(createdBot)}
+        />
       </BotIdentityFields>
     </form>
   )

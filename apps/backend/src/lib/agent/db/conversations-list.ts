@@ -1,8 +1,12 @@
 import { readableByFilter } from './access'
-import { attentionInputRequests, OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
+import { withoutBotWork } from './bot-work'
+import { after, decodeCursor, encodeCursor } from './conversations-cursor'
+import { attentionRows } from './one-card-per-desktop'
+import { OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
 import { agentConversations, escapeRegExp } from './shared'
 
 import type { AgentConversation } from './shared'
+import type { WithId } from 'mongodb'
 
 /** A sign-in ask holds its requester's messages this long; after that they run as usual. */
 export const ASK_OPEN_MS = 60 * 60_000
@@ -43,15 +47,14 @@ export async function getConversations(
     // seeing everything); 'exclude' powers the sidebar, 'only' the archive.
     archived?: ConversationsArchivedFilter
     /**
-     * A trigger's run history. Omitted means the other side of the same coin:
-     * Chats, which excludes every trigger-stamped conversation — a run belongs
-     * to its Trigger, not to the chat list. An empty array is a Watch group
-     * with no partitions yet, and matches nothing rather than degrading into
-     * the unfiltered list.
+     * A trigger's run history: its runs, not the threads they start, which carry its stamp too.
+     * Omitted means the other side of the same coin: Chats, which excludes every trigger-stamped
+     * conversation — a run belongs to its Trigger, not to the chat list. An empty array is a Watch
+     * group with no partitions yet, and matches nothing instead of the unfiltered list.
      *
-     * Conversations from before the stamp existed carry no `metadata.trigger`,
-     * so they stay in Chats. There is nothing to attribute them to, and
-     * hiding them would strand them in a Runs list they can never reach.
+     * Conversations from before the stamp existed carry no `metadata.trigger`, so they stay in
+     * Chats. There is nothing to attribute them to, and hiding them would strand them in a Runs
+     * list they can never reach.
      */
     triggerIds?: string[]
     parentSessionId?: string // Only threads nested under this conversation: its sub-agents.
@@ -109,6 +112,7 @@ export async function getConversations(
     query['metadata.trigger.id'] = options.triggerIds
       ? { $in: options.triggerIds }
       : { $exists: false }
+  if (options.triggerIds) query.parentSessionId ??= { $exists: false }
   if (options.archived === 'only' || options.sort === 'archived') {
     query.archivedAt = { $exists: true }
   } else if (options.archived === 'exclude') {
@@ -145,22 +149,26 @@ export async function getConversations(
       options.includeOnboarding,
     )
 
-  const page = (filter: Record<string, unknown>, field: string) =>
-    agentConversations()
-      .find(
-        options.cursor
-          ? {
-              ...filter,
-              [field]: {
-                ...(filter[field] as Record<string, unknown> | undefined),
-                $lt: new Date(options.cursor),
-              },
-            }
-          : filter,
-      )
-      .sort({ [field]: -1 })
-      .limit(limit + 1)
+  const cursor = options.cursor ? decodeCursor(options.cursor) : undefined
+  const page = (filter: Record<string, unknown>, field: string) => {
+    const match = cursor ? after(filter, field, cursor) : filter
+
+    if (options.sort !== 'archived')
+      return agentConversations()
+        .find(match)
+        .sort({ [field]: -1, _id: -1 })
+        .limit(limit + 1)
+        .toArray()
+
+    return agentConversations()
+      .aggregate<WithId<AgentConversation>>([
+        { $match: match },
+        { $sort: { [field]: -1, _id: -1 } },
+        ...withoutBotWork(options.teamId),
+        { $limit: limit + 1 },
+      ])
       .toArray()
+  }
   // My Archived also lists the shared Tasks I archived for myself, by when I did.
   const sharedArchived = options.sort === 'archived' && scope === 'mine'
   const sortedBy = (row: AgentConversation) =>
@@ -179,16 +187,20 @@ export async function getConversations(
     }
 
     conversations.push(...(await page(shared, archivedForMe)))
-    conversations.sort((a, b) => Number(sortedBy(b)) - Number(sortedBy(a)))
+    conversations.sort(
+      (a, b) =>
+        Number(sortedBy(b)) - Number(sortedBy(a)) ||
+        (b._id.toHexString() > a._id.toHexString() ? 1 : -1),
+    )
     conversations.splice(limit + 1)
   }
 
   const hasMore = conversations.length > limit
 
   if (hasMore) conversations.pop()
-
   const last = conversations[conversations.length - 1]
-  const nextCursor = hasMore ? ((last && sortedBy(last)?.toISOString()) ?? null) : null
+  const lastTime = last && sortedBy(last)
+  const nextCursor = hasMore && last && lastTime ? encodeCursor(lastTime, last._id) : null
   const parents = options.withParents
     ? await listedParents(viewerUserId, scope, filters, conversations)
     : []
@@ -196,7 +208,7 @@ export async function getConversations(
   return {
     conversations:
       options.pendingDecision && !options.includeOnboarding
-        ? conversations.map((row) => ({ ...row, inputRequests: attentionInputRequests(row) }))
+        ? attentionRows(conversations)
         : conversations,
     parents,
     nextCursor,

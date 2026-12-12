@@ -67,16 +67,37 @@ enum ConnectorsAPI {
         try await sendIgnoringResponse("POST", "teams/\(teamId)/\(path)", token: token, body: body)
     }
 
+    /// `POST /personal-credentials/:provider/start` — the member's own account, as the desktop's
+    /// Connectors page signs in to it. A Google provider names the team whose OAuth client it uses.
+    static func startPersonalOAuth(token: String, provider: String, teamId: String) async throws -> PendingOAuth {
+        struct Body: Encodable { let teamId: String }
+        struct Response: Decodable { let authorizeUrl: String; let state: String }
+        let response: Response = try await send(
+            "POST", "personal-credentials/\(provider)/start", token: token, body: Body(teamId: teamId)
+        )
+        guard let url = URL(string: response.authorizeUrl) else { throw NuphosAPI.Failure.invalidResponse }
+        return PendingOAuth(authorizeUrl: url, state: response.state)
+    }
+
+    /// `POST /personal-credentials/:provider/complete` — claims the grant the callback staged with
+    /// the redirect's one-time code, so only the app that received the redirect saves it.
+    static func completePersonalOAuth(token: String, provider: String, state: String, code: String) async throws {
+        struct Body: Encodable { let state: String; let code: String }
+        try await sendIgnoringResponse(
+            "POST", "personal-credentials/\(provider)/complete", token: token, body: Body(state: state, code: code)
+        )
+    }
+
     // MARK: - Transport
 
-    private struct Empty: Encodable {}
+    struct Empty: Encodable {}
 
     private struct ErrorEnvelope: Decodable {
         struct Inner: Decodable { let message: String? }
         let error: Inner?
     }
 
-    private static func send<B: Encodable, T: Decodable>(
+    static func send<B: Encodable, T: Decodable>(
         _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval = 30
     ) async throws -> T {
         let data = try await raw(method, path, token: token, body: body, timeout: timeout)
@@ -85,7 +106,7 @@ enum ConnectorsAPI {
 
     /// For the binds and teardowns whose response the app never reads — several
     /// of them answer 204, which no decoder can turn into a value.
-    private static func sendIgnoringResponse<B: Encodable>(
+    static func sendIgnoringResponse<B: Encodable>(
         _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval = 30
     ) async throws {
         _ = try await raw(method, path, token: token, body: body, timeout: timeout)

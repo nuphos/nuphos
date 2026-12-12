@@ -46,7 +46,7 @@ test('concrete and unlisted current models retain their acknowledged names', () 
 test('a picker with nothing to set says why, and nothing without a reason', () => {
   assert.equal(
     modelHint('dormant', false, false, false, 'unreported'),
-    'This computer hasn’t reported its models yet. Try again in a moment.',
+    'Waiting for this computer to report its models…',
   )
   assert.equal(
     modelHint('ready', false, false, false, 'signed-out'),

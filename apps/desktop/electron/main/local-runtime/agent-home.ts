@@ -5,7 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   readlinkSync,
-  rmSync,
+  renameSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -13,7 +13,10 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
-import { applyCodexProvider, claudeProviderSettings } from './custom-provider.ts'
+import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
+import { applyCodexProvider } from './custom-provider-codex.ts'
+import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
+import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
 import { prepareShimHome } from './providers.ts'
 
@@ -120,7 +123,7 @@ export function prepareCodexHome(
           mode: 0o600,
         },
       )
-    applyCodexProvider(userDir, config)
+    applyCodexProvider(config, readCustomProviders(userDir).codex)
 
     return home
   } catch {
@@ -193,20 +196,23 @@ export function prepareClaudeHome(userDir: string, workspace: string): string | 
   }
 }
 
-/**
- * Deletes a default agent's home, and for Codex the login that home links to, so the next
- * launch finds nothing to link. Only for a Box, whose whole computer is Nuphos's.
- */
-export function deleteDefaultLogin(
-  provider: LocalAgentProvider,
-  userDir: string,
-  env: NodeJS.ProcessEnv,
-): void {
-  rmSync(path.join(userDir, provider === 'claude-code' ? 'claude-home' : `${provider}-home`), {
-    recursive: true,
-    force: true,
-  })
-  if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
+/** A plain home, which for OpenCode and Antigravity also carries the provider saved beside it. */
+function prepareOwnHome(provider: LocalAgentProvider, userDir: string): string | undefined {
+  const home = prepareShimHome(provider, userDir)
+
+  try {
+    if (home && provider === 'opencode') applyOpenCodeProvider(userDir, home)
+    if (home && provider === 'antigravity') {
+      const saved = readCustomProviders(userDir).antigravity
+
+      // Google Cloud runs on its variables alone; the Gemini API needs the switch.
+      applyAntigravityProvider(home, saved !== undefined && saved.type !== 'google-cloud')
+    }
+
+    return home
+  } catch {
+    return undefined
+  }
 }
 
 export function prepareAgentHome(
@@ -217,18 +223,42 @@ export function prepareAgentHome(
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
+  const home = prepareOwnHome(provider, userDir)
 
-  return prepareShimHome(provider, userDir)
+  if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
+
+  return home
 }
 
-/** Added instances do not import file-based logins. AGY cannot be added: its keyring is shared. */
+/**
+ * A free Box's OpenCode signed out before #5341 kept the gifted OpenRouter model (box-openrouter.ts
+ * in the backend) beside an OpenRouter entry holding nothing, so every prompt asked for a key.
+ * Without that entry OpenCode falls back to its free model. Any other config stays as it is.
+ */
+function dropEmptyOpenRouterGift(home: string): void {
+  const file = path.join(home, '.config', 'opencode', 'opencode.json')
+
+  try {
+    const config = JSON.parse(readFileSync(file, 'utf8'))
+
+    if (config.model !== 'openrouter/deepseek/deepseek-v4.1-flash') return
+    if (JSON.stringify(config.provider?.openrouter) !== '{"options":{}}') return
+    delete config.provider.openrouter
+    writeFileSync(`${file}.tmp`, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 })
+    renameSync(`${file}.tmp`, file)
+  } catch {
+    // Missing or not plain JSON: not the gift's config.
+  }
+}
+
+/** Added instances do not import file-based logins. */
 export function prepareIsolatedAgentHome(
   provider: LocalAgentProvider,
   userDir: string,
   workspace: string,
 ): string | undefined {
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
-  if (provider !== 'codex') return prepareShimHome(provider, userDir)
+  if (provider !== 'codex') return prepareOwnHome(provider, userDir)
   const home = path.join(userDir, 'codex-home')
 
   try {
@@ -238,6 +268,7 @@ export function prepareIsolatedAgentHome(
 
     if (!existsSync(config))
       writeFileSync(config, 'cli_auth_credentials_store = "file"\n', { mode: 0o600 })
+    applyCodexProvider(config, readCustomProviders(userDir).codex)
 
     return home
   } catch {

@@ -136,17 +136,22 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
 
     /**
      * Answers a question naming the member's own credentials: adds them to the asking conversation's stored
-     * selection, nothing else. [connected] is the member's own, null when they could not be read; either way
-     * short of all of them is said on the card.
+     * selection, nothing else. [connected] is the member's own, null when they could not be read, which is
+     * said on the card. One not connected yet is signed in to first with [signIn], as iOS: closed, the card
+     * stays to try again; failed, it says why.
      */
-    suspend fun useOwn(ids: List<String>, question: BotQuestion, connected: Set<String>?) {
+    suspend fun useOwn(ids: List<String>, question: BotQuestion, connected: Set<String>?, signIn: suspend (String) -> PersonalSignIn) {
         if (connected == null) {
             failures = failures + (question.id to "Couldn't load your credentials. Try again.")
             return
         }
-        if (!connected.containsAll(ids)) {
-            failures = failures + (question.id to "Connect it in Settings → Personal Credentials first.")
-            return
+        failures = failures - question.id
+        for (provider in ids - connected) {
+            when (val result = signIn(provider)) {
+                PersonalSignIn.Saved -> Unit
+                PersonalSignIn.Cancelled -> return
+                is PersonalSignIn.Failed -> { failures = failures + (question.id to result.message); return }
+            }
         }
         val stored = storedSelection(question) ?: return
         val own = stored.ids["personalCredentialIds"].orEmpty() + ids
@@ -178,18 +183,22 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
      * wakes the agent that asked, which replies where it asked; no message is sent. Hidden at once;
      * if the answer is refused, the card comes back with why.
      */
-    fun answer(question: BotQuestion, text: String, scope: CoroutineScope) =
+    fun answer(question: BotQuestion, text: String, scope: CoroutineScope, inInbox: Boolean = false) =
         answer(question, if (question.request.options.orEmpty().contains(text))
             JsonValue.obj("choices" to JsonValue.Arr(listOf(JsonValue.Str(text))))
-        else JsonValue.obj("text" to JsonValue.Str(text)), scope)
+        else JsonValue.obj("text" to JsonValue.Str(text)), scope, inInbox)
 
-    /** Answers a question with [body] as its form builds it: one question's choices or text, or one per question. */
-    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope) {
+    /**
+     * Answers a question with [body] as its form builds it: one question's choices or text, or one per question.
+     * [inInbox] tells the server it was given in the Inbox, which the chat's record of it says, as on iOS (#3548).
+     */
+    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope, inInbox: Boolean = false) {
         answered = answered + question.id
         failures = failures - question.id
+        val sent = if (inInbox && body is JsonValue.Obj) JsonValue.Obj(body.value + ("answeredIn" to JsonValue.Str("inbox"))) else body
         scope.launch {
             try {
-                source.answer(question.sessionId, question.request.id, body)
+                source.answer(question.sessionId, question.request.id, sent)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

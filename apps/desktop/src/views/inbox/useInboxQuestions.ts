@@ -1,5 +1,6 @@
 import { useAgentSessions } from '../../components/sidebar/agentSessions.ts'
 import { isBotRow, useAgentAvatarPicks } from '../../lib/agentAvatarChoices.ts'
+import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates.ts'
 
 import { botAbove, inboxQuestions } from './inboxItems.ts'
 import { useAnsweredOnDevice, useInboxListing } from './useInbox.ts'
@@ -20,6 +21,7 @@ export function useInboxQuestions(
   // The sidebar's chats hold the parents a waiting task hangs under, up to its Bot.
   const chats = useAgentSessions(teamId).data ?? []
   const picks = useAgentAvatarPicks()
+  const states = useAgentRuntimeStates()
 
   if (!listing) return null
   const byId = new Map([...chats, ...listing].map((row) => [row.sessionId, row]))
@@ -29,6 +31,13 @@ export function useInboxQuestions(
     onDevice,
     (conversation) =>
       botAbove(conversation, byId, (row) => isBotRow(row, picks.get(row.sessionId))),
-    { snoozed },
+    {
+      snoozed,
+      approvals: {
+        // Only a Bot's approvals are answered from outside its panel.
+        conversations: chats.filter((row) => isBotRow(row, picks.get(row.sessionId))),
+        states,
+      },
+    },
   )
 }

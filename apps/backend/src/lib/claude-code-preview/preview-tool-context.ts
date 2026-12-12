@@ -35,6 +35,23 @@ export type PreviewToolModule = {
   handlers: (ctx: PreviewToolContext) => Record<string, ToolHandler>
 }
 
+/** Every module's handlers by tool name. Two modules may not claim the same name. */
+export function mergeToolHandlers(
+  modules: readonly PreviewToolModule[],
+  ctx: PreviewToolContext,
+): Record<string, ToolHandler> {
+  const merged: Record<string, ToolHandler> = {}
+
+  for (const module of modules) {
+    for (const [name, handler] of Object.entries(module.handlers(ctx))) {
+      if (name in merged) throw new Error(`Duplicate preview tool name: ${name}`)
+      merged[name] = handler
+    }
+  }
+
+  return merged
+}
+
 /**
  * Publish an SSE frame (same vocabulary the desktop renders for the classic
  * agent: tool-input-available, tool-output-available, data-* cards, …) into

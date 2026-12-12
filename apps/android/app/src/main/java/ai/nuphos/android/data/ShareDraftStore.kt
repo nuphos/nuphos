@@ -13,7 +13,6 @@ import kotlinx.serialization.json.Json
 /** App-private, no-backup journal. Payloads are immutable; publish metadata before deleting old copies. */
 class ShareDraftStore(
     private val directory: File,
-    private val discardLegacyText: (Set<ComposerDrafts.Key>) -> Boolean = { true },
     private val fileWriter: ShareDraftWriter = AtomicShareDraftWriter,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -42,10 +41,9 @@ class ShareDraftStore(
     private val metadata = File(directory, "state.json")
     private val json = Json { ignoreUnknownKeys = false; encodeDefaults = true }
     private var previous = Snapshot()
+    /** Addresses this journal took over; the composer drops any in-memory text it still holds for them. */
     private val erasedLegacy = mutableSetOf<ComposerDrafts.Key>()
-    private fun discardLegacy(keys: Set<ComposerDrafts.Key>): Boolean = runCatching {
-        discardLegacyText(keys).also { if (it) erasedLegacy.addAll(keys) }
-    }.getOrDefault(false)
+    private fun discardLegacy(keys: Set<ComposerDrafts.Key>) { erasedLegacy.addAll(keys) }
     @Synchronized internal fun takeErasedLegacy(): Set<ComposerDrafts.Key> = erasedLegacy.toSet().also { erasedLegacy.clear() }
     private val blobName = Regex("attachment-[A-Za-z0-9_-]+\\.upload")
 
@@ -143,19 +141,15 @@ class ShareDraftStore(
         }.forEach { retireGuard(it.address.key()) } // Prepared but never published: preserve the ordinary draft.
         val cutoff = now() - RETENTION_MS
         val expired = loaded.drafts.filter { it.updated <= cutoff }
-        val clearedText = expired.isEmpty() || discardLegacy(expired.map { it.address.key() }.toSet())
+        if (expired.isNotEmpty()) discardLegacy(expired.map { it.address.key() }.toSet())
         val current = loaded.copy(pending = loaded.pending?.takeIf { it.updated > cutoff },
-            drafts = loaded.drafts.mapNotNull {
-                if (it.updated > cutoff) it
-                else if (clearedText) null
-                else it.copy(text = "", blobs = emptyList())
-            })
+            drafts = loaded.drafts.filter { it.updated > cutoff })
         // Legacy journals are upgraded before they may be unlinked by a later failed deletion.
         runCatching { loaded.drafts.forEach { ensureGuard(it.address, loaded.epoch, loaded.revision) } }.onFailure { unsafeAuthorities = true }
         if (current != loaded) runCatching { commit(current) }.onFailure { metadata.delete() }
         val active = current.drafts.map { it.address.key() }.toSet()
         guards.keys.toList().filter { it !in active && guards[it]?.let(::isPrepared) != true }.forEach { key ->
-            if (discardLegacy(setOf(key))) retireGuard(key)
+            discardLegacy(setOf(key)); retireGuard(key)
         }
         cleanOrphans(current)
         return current
@@ -203,10 +197,7 @@ class ShareDraftStore(
         assets.listFiles()?.filter { it.name !in retained }?.forEach { if (!it.isDirectory || Files.isSymbolicLink(it.toPath())) it.delete() }
         File(directory, "state.next").delete()
     }
-    fun eraseLegacyText(keys: Set<ComposerDrafts.Key>) {
-        // The journal tombstone is already committed. On failure, expiry retries before retiring it.
-        discardLegacy(keys)
-    }
+    @Synchronized fun eraseLegacyText(keys: Set<ComposerDrafts.Key>) = discardLegacy(keys)
     fun usedBytes(): Long {
         if (Files.isSymbolicLink(directory.toPath()) || Files.isSymbolicLink(assets.toPath())) return AttachmentTransfers.MAX_TOTAL_BYTES
         return assets.listFiles().orEmpty().fold(0L) { total, file ->

@@ -11,12 +11,15 @@ import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.model.ChannelPost
 import ai.nuphos.android.model.ChannelReply
+import ai.nuphos.android.model.ReactionDrafts
+import ai.nuphos.android.model.Reactor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ai.nuphos.android.data.AgentChatApi
 import ai.nuphos.android.data.AttachmentTransfers
@@ -37,6 +40,7 @@ class ChannelSession(
     val channelId: String,
     title: String,
     private val transport: Transport,
+    private val kept: LaunchChats.Login? = null,
 ) {
     interface Transport : OpenQuestions.Source {
         suspend fun detail(tail: Int): AgentConversationDetail
@@ -44,16 +48,23 @@ class ChannelSession(
         suspend fun attachment(groupId: String): TransferDownloadGroup
         /** Uploads a post's files to the transfer store and returns their group. */
         suspend fun upload(attachments: List<ComposerAttachment>): String
+        /** [upload], telling [onProgress] how far the files have gone. */
+        suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String = upload(attachments)
         /** `POST …/channel-messages` with `{text, id, upload, replyTo}`; a repeated id is not posted twice. */
         suspend fun post(text: String, id: String, upload: String?, replyTo: String?)
-        /** Retry after an agent could not reply: it reads again what it has not read yet. */
-        suspend fun wake(agentId: String) {}
         /**
          * Follows which of the team's conversations change (#3906) until the stream ends or fails:
          * [opened] once it is up, [changed] with each changed session. False when the backend has
          * no such stream, so the chat keeps polling.
          */
         suspend fun changes(opened: () -> Unit, changed: (String) -> Unit): Boolean = false
+        /**
+         * `GET /teams/:id/agent-runtimes/:runtimeId/status`: whether the runtime is up. With [wake], a paused
+         * Box it runs on is woken too, as iOS asks before a post to a paused computer (ChannelSession.swift:319-321).
+         */
+        suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean = false
+        /** `PUT` adds and `DELETE` removes the viewer's [emoji] on a post. */
+        suspend fun react(messageId: String, emoji: String, add: Boolean): Unit = throw UnsupportedOperationException()
     }
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
@@ -61,9 +72,10 @@ class ChannelSession(
         override suspend fun agents() = NuphosApi.channelAgents(token, teamId, channelId)
         override suspend fun attachment(groupId: String) = NuphosApi.channelAttachment(token, teamId, channelId, groupId)
         private val transfers = AttachmentTransfers()
-        override suspend fun upload(attachments: List<ComposerAttachment>): String {
+        override suspend fun upload(attachments: List<ComposerAttachment>) = upload(attachments) {}
+        override suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String {
             val pending = transfers.retain(attachments)
-            return transfers.prepare(token, teamId, pending, allowed = { AiAccess.bind(token)() }).groupId
+            return transfers.prepare(token, teamId, pending, allowed = { AiAccess.bind(token)() }, onProgress = onProgress).groupId
         }
         override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
             val body = buildList {
@@ -73,10 +85,6 @@ class ChannelSession(
             }
             AgentChatApi.send("POST", "agent/conversations/${android.net.Uri.encode(channelId)}/channel-messages", token,
                 query = listOf("teamId" to teamId), body = JsonValue.obj(*body.toTypedArray()))
-        }
-        override suspend fun wake(agentId: String) {
-            AgentChatApi.send("POST", "agent/conversations/${android.net.Uri.encode(channelId)}/agents/${android.net.Uri.encode(agentId)}/wake",
-                token, query = listOf("teamId" to teamId))
         }
         override suspend fun changes(opened: () -> Unit, changed: (String) -> Unit): Boolean {
             val request = okhttp3.Request.Builder()
@@ -97,6 +105,13 @@ class ChannelSession(
             }
             return true
         }
+        override suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean {
+            val data = AgentChatApi.send("GET", "teams/${android.net.Uri.encode(teamId)}/agent-runtimes/${android.net.Uri.encode(runtimeId)}/status",
+                token, query = if (wake) listOf("wake" to "1") else emptyList(), encodedPath = true)
+            return JsonValue.parse(data)?.get("online")?.boolValue == true
+        }
+        override suspend fun react(messageId: String, emoji: String, add: Boolean) =
+            AgentChatApi.setReaction(token, teamId, channelId, messageId, emoji, add)
         private val questions = OpenQuestions.Api(token, teamId)
         override suspend fun pending() = questions.pending()
         override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) =
@@ -111,8 +126,13 @@ class ChannelSession(
         private set
     /** The chat's icon: the members other than the viewer that it shows. */
     var faces by mutableStateOf<List<ChatFace>>(emptyList())
+    /** The group's own photo, which its icon shows in place of the faces. */
+    var groupPhoto by mutableStateOf<String?>(null)
     /** The Bot this is the 1:1 chat of; null in a group chat, even one with only a Bot in it. */
     var botId by mutableStateOf<String?>(null)
+    /** The Bot whose questions this chat shows: the backend's choice, named chat or not. */
+    var questionsBotId by mutableStateOf<String?>(null)
+        private set
     var stored by mutableStateOf<List<ChannelPost>>(emptyList())
         private set
     var events by mutableStateOf<List<AgentConversationDetail.TimelineEvent>>(emptyList())
@@ -123,6 +143,18 @@ class ChannelSession(
         private set
     var loaded by mutableStateOf(false)
         private set
+
+    /** The viewer's reactions not yet in the chat's read. */
+    val reactionDrafts = ReactionDrafts()
+
+    /**
+     * Adds or removes [viewer]'s [emoji] on a post the chat has returned; false when it could not be
+     * saved and was taken back. Whoever may post here may react, as on Desktop.
+     */
+    suspend fun react(post: ChannelPost, emoji: String, viewer: Reactor, add: Boolean): Boolean {
+        if (readOnly || post.sending) return false
+        return reactionDrafts.set(post.id, post.reactions, emoji, viewer, add) { transport.react(post.id, emoji, add) }
+    }
     var loadError by mutableStateOf<String?>(null)
         private set
     /** The newest activity this chat reported, for its read marker. */
@@ -140,8 +172,16 @@ class ChannelSession(
     /** What a sending post attached, drawn from the device until it is posted. */
     var sendingAttachments by mutableStateOf<Map<String, List<ComposerAttachment>>>(emptyMap())
         private set
+    /**
+     * How far a sending post's files have uploaded, shown under it as in a Task's chat. Once they
+     * are all out it holds [AttachmentTransfers.Progress.filesSent] until the chat returns the post.
+     */
+    var sendingProgress by mutableStateOf<Map<String, AttachmentTransfers.Progress>>(emptyMap())
+        private set
     /** A post that could not be sent goes back into the composer. */
     var unsent by mutableStateOf<ComposerSubmission?>(null)
+    /** What was shared to this chat (#5751); the composer puts it above anything already typed. */
+    var shared by mutableStateOf<ComposerSubmission?>(null)
     /** The post the next one answers, quoted above the composer. */
     var replying by mutableStateOf<ChannelReply?>(null)
     /** Bumped by each Reply, so choosing the same post again still raises the keyboard. */
@@ -154,6 +194,8 @@ class ChannelSession(
     }
 
     var sendError by mutableStateOf<String?>(null)
+    /** A short word over the chat as it opens, as when a new group chat couldn't bring everyone in. */
+    var notice by mutableStateOf<String?>(null)
     /** The latest send, so the transcript returns to the end for it. */
     var lastSubmittedKey by mutableStateOf<String?>(null)
         private set
@@ -167,9 +209,9 @@ class ChannelSession(
     /** In a Bot's chat: the open questions of the Bot and of every agent under it. */
     val questions: List<BotQuestion> get() = open.list
 
-    /** A Bot's chat reads the pending listing, as Desktop's does; any other chat has none. */
+    /** The chat the backend asks a Bot's questions in reads the pending listing, as Desktop's does; any other has none. */
     suspend fun refreshQuestions() {
-        val bot = botId ?: return
+        val bot = questionsBotId ?: return
         open.refresh { BotQuestions.under(bot, it) }
     }
 
@@ -184,23 +226,40 @@ class ChannelSession(
     /** Dismisses a question in this chat at once, without a reason: the agent that asked is told. */
     fun dismiss(question: BotQuestion, scope: kotlinx.coroutines.CoroutineScope) = open.dismiss(question, null, scope)
 
-    fun retry(agentId: String, scope: kotlinx.coroutines.CoroutineScope) {
-        scope.launch {
-            try { transport.wake(agentId); refresh(force = true) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { sendError = postFailureMessage(e) }
-        }
-    }
-
     /** Why the last answer to [question] failed, shown on its card. */
     fun answerFailure(question: BotQuestion): String? = open.failures[question.id]
 
-    /** Shown at once; files upload first, then the post goes out with their group. */
+    /** The Bot's runtime on a paused Box, woken before the post goes out (iOS ChannelSession.swift:278-280). */
+    data class BoxWake(val runtimeId: String)
+
+    /** The post whose computer is being woken now: "Starting computer…" shows over it and the composer waits. */
+    var wakingPostId by mutableStateOf<String?>(null)
+        private set
+    /** The computer didn't come up: "Couldn't wake the computer." and Retry over [waitingPostId]. */
+    var wakeFailed by mutableStateOf(false)
+        private set
+    /** The post held until its computer is up; it goes out once it is, and only one is held at a time. */
+    var waitingPostId by mutableStateOf<String?>(null)
+        private set
+    /**
+     * The held post. It keeps no scope: the wake, and the post after it, run in the scope of whoever starts them, so a
+     * Retry after the chat was left and opened again runs in the screen that shows it, never in the gone composer's.
+     */
+    private class Waiting(val id: String, val text: String, val reply: ChannelReply?, val submission: ComposerSubmission, val box: BoxWake,
+        val allowed: () -> Boolean, val posted: () -> Unit)
+    private var waiting: Waiting? = null
+
+    /**
+     * Shown at once; files upload first, then the post goes out with their group. With [waking], the post
+     * waits under "Starting computer…" until the Bot's paused computer is up, as on iOS.
+     */
     fun send(submission: ComposerSubmission, viewerId: String?, viewerName: String?, viewerAvatar: String?,
              scope: kotlinx.coroutines.CoroutineScope, allowed: () -> Boolean = { true },
+             posted: () -> Unit = {},
+             waking: BoxWake? = null,
              newId: () -> String = { java.util.UUID.randomUUID().toString().lowercase() }): Boolean {
         val text = submission.text.trim()
-        if (readOnly || !allowed() || (text.isEmpty() && submission.attachments.isEmpty())) return false
+        if (waiting != null || readOnly || !allowed() || (text.isEmpty() && submission.attachments.isEmpty())) return false
         // The same post is the same words and the same attached files (their own ids, not their
         // names): a post put back after a failure keeps its id, while a newly picked file never does.
         val reply = replying
@@ -213,49 +272,127 @@ class ChannelSession(
         if (submission.attachments.isNotEmpty()) sendingAttachments = sendingAttachments + (id to submission.attachments)
         lastSubmittedKey = "post.$id"
         sendError = null
-        fun drop() {
-            sending = sending.filter { it.id != id }
-            sendingAttachments = sendingAttachments - id
-        }
+        if (waking != null) {
+            waiting = Waiting(id, text, reply, submission, waking, allowed, posted)
+            waitingPostId = id
+            retryBoxWake(scope)
+        } else submit(id, text, reply, submission, scope, allowed, posted)
+        return true
+    }
+
+    private fun drop(id: String) {
+        sending = sending.filter { it.id != id }
+        sendingAttachments = sendingAttachments - id
+        sendingProgress = sendingProgress - id
+    }
+
+    private fun submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission,
+                       scope: kotlinx.coroutines.CoroutineScope, allowed: () -> Boolean, posted: () -> Unit) {
         scope.launch {
             try {
-                val upload = if (submission.attachments.isEmpty()) null else transport.upload(submission.attachments)
+                val upload = if (submission.attachments.isEmpty()) null else transport.upload(submission.attachments) { progress ->
+                    // A post already dropped keeps no progress behind.
+                    if (sending.any { it.id == id }) sendingProgress = sendingProgress + (id to progress)
+                }
+                // The files are up; the post itself is on its way, and reads as sending until the chat has it.
+                if (upload != null && sending.any { it.id == id }) sendingProgress = sendingProgress +
+                    (id to AttachmentTransfers.Progress(AttachmentTransfers.Stage.Ready, filesSent = true))
                 // The account, workspace, consent or chat may have changed while files uploaded.
                 currentCoroutineContext().ensureActive()
-                if (!allowed() || readOnly) { drop(); return@launch }
-                transport.post(text, id, upload, reply?.id)
-                retry = null
+                if (!allowed() || readOnly) { drop(id); return@launch }
+                // Once on its way, the post finishes even if the screen that sent it leaves: cancelling here would drop
+                // a post the server may already have, with no error and no Retry.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    transport.post(text, id, upload, reply?.id)
+                    retry = null
+                    // Only for the identity that posted: a Direct Share suggestion never outlives a sign-out (#5751).
+                    if (allowed()) posted()
+                }
                 if (allowed()) refresh(force = true)
             } catch (e: CancellationException) {
                 // Left, or the scope ended: never posted later, never put back into another composer.
-                drop()
+                drop(id)
                 throw e
             } catch (e: Exception) {
-                drop()
+                drop(id)
                 if (!allowed()) return@launch
                 sendError = postFailureMessage(e)
                 unsent = submission
                 replying = reply
             }
         }
-        return true
     }
 
-    /** The probe, then the full read when the chat changed; `force` skips the probe. False if it could not read. */
-    suspend fun refresh(force: Boolean = false): Boolean {
-        try {
-            if (!force && loaded) {
-                val probe = transport.detail(1)
-                // The server bumps a post's activity after appending it, so the probe can see
-                // new activity under a stamp that has not changed.
-                noteActivity(probe)
-                if (stamp(probe) == revision) return true
+    /**
+     * Wakes the held post's computer and sends the post once it is up, as iOS (ChannelSession.swift:313-347):
+     * the first check wakes it, then it is asked every [wakeCheckMs] up to [wakeChecks] times, about 90 s.
+     * It runs in [scope], the transcript's, which outlives the wake row: an ended scope starts nothing and leaves
+     * Retry as it was, and a post already on its way still goes out if the scope ends.
+     */
+    fun retryBoxWake(scope: kotlinx.coroutines.CoroutineScope) {
+        val post = waiting ?: return
+        if (wakingPostId != null || !scope.isActive) return
+        wakingPostId = post.id
+        wakeFailed = false
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.ATOMIC) {
+            try {
+                val up = try { transport.runtimeOnline(post.box.runtimeId, wake = true) }
+                    // A waking computer can still report offline until its runtime reconnects.
+                    catch (e: AgentChatApi.Conflict.RuntimeBlocked) { if (e.code != "runtime_offline") throw e; false }
+                var online = up
+                var checks = 0
+                while (!online && checks < wakeChecks) {
+                    delay(wakeCheckMs)
+                    checks++
+                    online = try { transport.runtimeOnline(post.box.runtimeId, wake = false) }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+                }
+                wakingPostId = null
+                if (!online) { wakeFailed = true; return@launch }
+                waiting = null
+                waitingPostId = null
+                if (!post.allowed() || readOnly) { drop(post.id); return@launch }
+                submit(post.id, post.text, post.reply, post.submission, scope, post.allowed, post.posted)
+            } catch (e: CancellationException) {
+                // Left the chat: the held post is never sent later.
+                wakingPostId = null
+                wakeFailed = false
+                waiting = null
+                waitingPostId = null
+                drop(post.id)
+                throw e
+            } catch (_: Exception) {
+                wakingPostId = null
+                wakeFailed = true
             }
+        }
+    }
+
+    /**
+     * Who is here, then the full read when the chat changed: `force` reads it anyway, and without
+     * `probe` only a pushed change does. False if it could not read.
+     */
+    suspend fun refresh(force: Boolean = false, probe: Boolean = true): Boolean {
+        try {
             coroutineScope {
-                val detail = async { transport.detail(TAIL) }
+                // Presence changes without a post: a computer coming back changes only this list.
                 val listed = async { transport.agents() }
-                val read = detail.await()
-                apply(read, listed.await())
+                var changed = force || !loaded || fromDevice
+                if (!changed && probe) {
+                    val read = transport.detail(1)
+                    // The server bumps a post's activity after appending it, so the probe can see
+                    // new activity under a stamp that has not changed.
+                    noteActivity(read)
+                    changed = stamp(read) != revision
+                }
+                if (changed) {
+                    val detail = transport.detail(TAIL)
+                    val present = listed.await()
+                    apply(detail, present)
+                    fromDevice = false
+                    keep(detail, present)
+                }
+                else listed.await().let { if (it != agents) agents = it }
             }
             return true
         } catch (e: CancellationException) {
@@ -315,7 +452,8 @@ class ChannelSession(
                     Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
                     Wake.DOWN -> pushed = false
                     Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
-                    Wake.TICK -> { if (!pushed && refresh(force = !loaded)) returning = false; refreshQuestions() }
+                    // A pushed chat's posts are read only when it changes; who is here still is.
+                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions() }
                 }
             }
         } finally {
@@ -356,14 +494,44 @@ class ChannelSession(
     /**
      * What an open chat shows, as its probe reports it: a change means a full read. Its name and faces
      * count too: an untitled Bot chat is named after the Bot, so renaming the Bot changes them without a post.
+     * So does a group's photo, which changes without a post too.
      */
     private fun stamp(detail: AgentConversationDetail): List<Any?> =
-        listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces)
+        listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces, detail.groupPhoto)
 
-    private fun apply(detail: AgentConversationDetail, listed: List<ChannelAgent>) {
+    /** On screen is the read an earlier launch kept, until the next full read replaces it. */
+    var fromDevice by mutableStateOf(false)
+        private set
+    /** Not read yet in this launch: opening the chat reads it, even one already showing a kept read. */
+    val needsLoad get() = !loaded || fromDevice
+
+    /** What a full read showed, for the next launch to open on; written off the main thread. */
+    private suspend fun keep(detail: AgentConversationDetail, listed: List<ChannelAgent>) {
+        val cache = kept ?: return
+        runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                cache.keep(channelId, detail)
+                cache.keep(channelId, listed)
+            }
+        }.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+    }
+
+    /**
+     * Opens on the read an earlier launch kept, as a messaging app does; the first refresh reads it
+     * again. Its activity is not taken as read: only a read in this launch marks the chat read.
+     */
+    private fun openOnKept() {
+        val cache = kept ?: return
+        val detail = cache.detail(channelId) ?: return
+        apply(detail, cache.agents(channelId).orEmpty(), fresh = false)
+        fromDevice = true
+    }
+
+    private fun apply(detail: AgentConversationDetail, listed: List<ChannelAgent>, fresh: Boolean = true) {
         stored = detail.messages.mapNotNull(ChannelPost::from)
         sending = ChannelPost.stillSending(stored, sending)
         sendingAttachments = sendingAttachments.filterKeys { id -> sending.any { it.id == id } }
+        sendingProgress = sendingProgress.filterKeys { id -> sending.any { it.id == id } }
         events = detail.timelineEvents
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
@@ -371,14 +539,24 @@ class ChannelSession(
         readOnly = detail.readOnly == true
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
+        groupPhoto = detail.groupPhoto
         botId = detail.botId
-        noteActivity(detail)
-        revision = stamp(detail)
+        questionsBotId = detail.questionsBotId ?: detail.botId
+        if (fresh) {
+            noteActivity(detail)
+            revision = stamp(detail)
+        }
         loadError = null
         loaded = true
     }
 
+    // Last, once every property above holds its first value.
+    init { openOnKept() }
+
     companion object {
+        /** How often a waking computer is asked whether it is up, and how many times: about 90 s, as iOS. Tests shorten them. */
+        @Volatile internal var wakeCheckMs = 2_000L
+        @Volatile internal var wakeChecks = 45
         /** The server's own reason, as iOS shows it; never a raw page or payload. */
         internal fun postFailureMessage(e: Exception): String {
             val message = when (e) {

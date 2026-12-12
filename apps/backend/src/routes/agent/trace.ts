@@ -1,7 +1,7 @@
 import { logSpanError, startTraceSpan } from '@/lib/agent/tracing'
+import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { isMessageQueued } from '@/lib/claude-code-preview/runtime-refusal'
 import { errorTelemetryProperties, logError, logEvent } from '@/lib/observability'
-import { capture } from '@/lib/posthog'
 
 import type { AgentRunTrace } from './types'
 import type { SpanLike } from '@/lib/agent/tracing'
@@ -49,43 +49,6 @@ function agentTraceSpanMetadata(
   }
 }
 
-/**
- * Every agent lifecycle event also becomes one PostHog `agent_lifecycle` row,
- * keyed by `phase` (the event name). One event name rather than a hundred: the
- * point is that a stuck turn can be reconstructed from PostHog alone by
- * filtering `stream_id` and reading `phase` in order, without knowing in
- * advance which of a hundred names to look for.
- *
- * Attributes are flattened to primitives — PostHog stores nested objects but
- * cannot filter on them, and a property you cannot filter on is a property you
- * will not find at 3am.
- */
-function capturePhaseToPostHog(
-  event: string,
-  trace: AgentRunTrace | undefined,
-  extras?: Record<string, unknown>,
-  metrics?: Record<string, number>,
-): void {
-  const properties: Record<string, unknown> = {
-    phase: event,
-    request_id: trace?.requestId,
-    session_id: trace?.sessionId,
-    team_id: trace?.teamId,
-    stream_id: trace?.streamId,
-    route: trace?.route,
-  }
-
-  for (const [key, value] of Object.entries(extras ?? {})) {
-    // Only real objects get flattened. `typeof null === 'object'`, so folding
-    // null in here turned every deliberate `?? null` into the four-character
-    // string "null" — which no `is null` filter matches, defeating the one
-    // query this function exists to make possible.
-    properties[key] = value !== null && typeof value === 'object' ? JSON.stringify(value) : value
-  }
-  for (const [key, value] of Object.entries(metrics ?? {})) properties[key] = value
-  capture('agent_lifecycle', { distinctId: trace?.userId ?? 'unknown', properties })
-}
-
 export function traceAgentChatEvent(
   level: 'info' | 'warn' | 'error',
   event: string,
@@ -101,7 +64,6 @@ export function traceAgentChatEvent(
     })
     span.event(event, { ...extras, ...metrics, level })
   }
-  capturePhaseToPostHog(event, trace, extras, metrics)
 }
 
 export function traceAgentChatError(
@@ -113,7 +75,13 @@ export function traceAgentChatError(
 ): void {
   const errorProps = errorTelemetryProperties(error)
 
-  logError(event, error, agentTraceLogProperties(trace, extras))
+  // A provider throttling the agent's turn clears on its own: a warning, not a fault.
+  logError(
+    event,
+    error,
+    agentTraceLogProperties(trace, extras),
+    isUpstreamRateLimit(error) ? 'warn' : 'error',
+  )
   for (const span of traceSpans(trace)) {
     logSpanError(span, error)
     span.log({
@@ -125,7 +93,6 @@ export function traceAgentChatError(
     })
     span.event(event, { ...extras, ...errorProps, ...metrics, level: 'error' })
   }
-  capturePhaseToPostHog(event, trace, { ...extras, ...errorProps }, metrics)
 }
 
 /** How a turn ended early: a failure, unless the message only waits in the queue. */

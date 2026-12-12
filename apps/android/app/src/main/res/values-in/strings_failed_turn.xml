@@ -6,4 +6,6 @@
     <string name="failed_turn_retry">Coba lagi</string>
     <string name="failed_turn_copy">Salin</string>
     <string name="failed_turn_copied">Disalin</string>
+    <string name="failed_message_not_sent">Tidak terkirim</string>
+    <string name="failed_message_edit">Ubah</string>
 </resources>

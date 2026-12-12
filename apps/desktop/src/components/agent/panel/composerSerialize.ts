@@ -99,6 +99,15 @@ export function focusAtEnd(el: HTMLElement) {
   window.getSelection()?.addRange(caret)
 }
 
+/** `focusAtEnd` on the next frame; returns its cancel, for an effect. */
+export function focusAtEndSoon(ref: { current: HTMLElement | null }) {
+  const frame = window.requestAnimationFrame(() => {
+    if (ref.current) focusAtEnd(ref.current)
+  })
+
+  return () => window.cancelAnimationFrame(frame)
+}
+
 export function restoreEditorText(el: HTMLDivElement, text: string, images = 0) {
   const nodes: Node[] = []
 

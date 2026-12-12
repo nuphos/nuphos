@@ -11,6 +11,7 @@
 // get an openab binary is staged without one, and the app reports the Local
 // runtime as unavailable in that build.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   chmodSync,
   cpSync,
@@ -64,14 +65,21 @@ export const ADAPTERS = {
   dsh: { shim: true, entry: 'index.mjs', version: 'dsh@acp-shim' },
   hermes: { shim: true, entry: 'index.mjs', version: 'hermes@acp-shim' },
   // Pi speaks its own RPC: the shim runs it through the pi-acp adapter, installed beside it.
+  cursor: { shim: true, entry: 'index.mjs', version: 'cursor@acp-shim' },
+  codebuddy: { shim: true, entry: 'index.mjs', version: 'codebuddy@acp-shim' },
+  minimax: { shim: true, entry: 'index.mjs', version: 'minimax@acp-shim' },
+  custom: { shim: true, entry: 'index.mjs', version: 'custom@acp-shim' },
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
 }
 /** The shim and the modules it imports, as the image ships them. */
-const SHIM_SOURCES = [
+export const SHIM_SOURCES = [
   'acp-shim.mjs',
+  'agent-adopt.mjs',
+  'cmd-shell.mjs',
   'hermes-session.mjs',
   'opencode-session.mjs',
   'pi-session.mjs',
+  'process-death.mjs',
   'mcp-bridge-config.mjs',
   'mcp-http-bridge.mjs',
   'runtime-defaults.mjs',
@@ -180,6 +188,97 @@ async function buildAdapter(provider) {
   return out
 }
 
+/**
+ * The Cua Driver (MIT, github.com/trycua/cua) behind `local_cua` on a Mac or a Windows computer,
+ * pinned to one release and a digest per archive. Its LICENSE and THIRD_PARTY_NOTICES ship beside
+ * it. The Mac's archive is universal; Windows publishes one per architecture.
+ */
+const CUA_DRIVER = {
+  version: '0.73.0',
+  archives: {
+    'darwin-universal': {
+      ext: 'tar.gz',
+      sha256: '9e2451ab3f2a41049c8fc6ff2ade97f30e37f0bdbfe28945c9fd8a85378f5035',
+    },
+    'windows-x86_64': {
+      ext: 'zip',
+      sha256: '5b18998aabbd3e3f6b5d0f25473ff661dc167ec3d5e906daf614c22abf78cced',
+    },
+    'windows-arm64': {
+      ext: 'zip',
+      sha256: '0426cf18d7be78191148ae001f6ed3b0c5848e3863e80a58ec5a1f67ae6a3665',
+    },
+  },
+}
+
+/** The tar that reads a .zip: the one Windows ships beside its shell, and elsewhere the one on PATH. */
+function bsdtar() {
+  return process.platform === 'win32'
+    ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar'
+}
+
+/** Downloads one pinned Cua Driver archive once, verifies its digest, and returns its directory. */
+function cuaDriverRelease(flavour) {
+  const { ext, sha256 } = CUA_DRIVER.archives[flavour]
+  const name = `cua-driver-rs-${CUA_DRIVER.version}-${flavour}`
+  const dir = join(homedir(), '.cache', 'nuphos', name)
+  const archive = `${dir}.${ext}`
+
+  if (existsSync(dir)) return dir
+  const partial = `${dir}.partial`
+
+  rmSync(partial, { recursive: true, force: true })
+  mkdirSync(partial, { recursive: true })
+  run('curl', [
+    '-fsSL',
+    '-o',
+    archive,
+    `https://github.com/trycua/cua/releases/download/cua-driver-rs-v${CUA_DRIVER.version}/${name}.${ext}`,
+  ])
+  const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
+
+  if (digest !== sha256) throw new Error(`${name}.${ext} has sha256 ${digest}`)
+  // bsdtar, the tar macOS and Windows ship, reads the .zip too; a Windows bundle is built there.
+  // Windows is named by its full path: on PATH a Git Bash GNU tar can come first, and that one
+  // reads neither a .zip nor the `C:` a Windows path starts with.
+  run(bsdtar(), ['-xf', archive, '-C', partial])
+  renameSync(join(partial, name), dir)
+  rmSync(partial, { recursive: true })
+  rmSync(archive)
+
+  return dir
+}
+
+/**
+ * Stages the driver this target runs: a Mac's thinned to its architecture and ad-hoc signed until
+ * a release signs it as Nuphos, or a Windows computer's `cua-driver.exe`, which the release
+ * already builds per architecture. The helpers beside it in the Windows archive stay out: the
+ * driver imports none of them, and its uiAccess worker is a default-off daemon-internal boundary.
+ */
+function stageCuaDriver(out, target) {
+  const arch = target.endsWith('arm64') ? 'arm64' : 'x86_64'
+
+  if (target.startsWith('win32')) {
+    const dir = cuaDriverRelease(`windows-${arch}`)
+
+    cpSync(join(dir, 'cua-driver.exe'), join(out, 'cua-driver.exe'))
+    stageCuaDriverNotices(dir, out)
+
+    return
+  }
+  const dir = cuaDriverRelease('darwin-universal')
+
+  run('lipo', [join(dir, 'cua-driver'), '-thin', arch, '-output', join(out, 'cua-driver')])
+  run('codesign', ['--force', '--sign', '-', join(out, 'cua-driver')])
+  stageCuaDriverNotices(dir, out)
+}
+
+function stageCuaDriverNotices(dir, out) {
+  cpSync(join(dir, 'LICENSE'), join(out, 'cua-driver-LICENSE'))
+  cpSync(join(dir, 'THIRD_PARTY_NOTICES.md'), join(out, 'cua-driver-THIRD_PARTY_NOTICES.md'))
+}
+
 function buildOpenab(target, revision) {
   const triple = RUST_TARGETS[target]
 
@@ -259,9 +358,16 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'hermes-providers.json'), join(out, 'hermes-providers.json'))
     cpSync(join(RUNTIME_DIR, 'pi-login.mjs'), join(out, 'pi-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'pi-session.mjs'), join(out, 'pi-session.mjs'))
+    // How Pi's and DSH's wrappers launch a `.cmd` on Windows.
+    cpSync(join(RUNTIME_DIR, 'cmd-shell.mjs'), join(out, 'cmd-shell.mjs'))
+    cpSync(join(RUNTIME_DIR, 'browser-login.mjs'), join(out, 'browser-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'cursor-login.mjs'), join(out, 'cursor-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'codebuddy-login.mjs'), join(out, 'codebuddy-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'minimax-auth.mjs'), join(out, 'minimax-auth.mjs'))
+    cpSync(join(RUNTIME_DIR, 'minimax-login.mjs'), join(out, 'minimax-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))
-    // A desktop per session on a Linux Box: the MCP wrapper Claude runs there.
+    // A Linux Box's one desktop, shared by every session: the MCP wrapper Claude runs there.
     cpSync(
       join(desktopDir, 'local-runtime', 'desktop-session.mjs'),
       join(out, 'desktop-session.mjs'),
@@ -296,7 +402,9 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
+      stageCuaDriver(out, target)
     }
+    if (target.startsWith('win32')) stageCuaDriver(out, target)
     const binary = skipOpenab ? null : (openab ?? buildOpenab(target, revision))
 
     if (binary) {

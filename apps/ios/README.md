@@ -11,7 +11,7 @@ xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug
 
 ## UI tests in CI
 
-The UI tests (`nuphos-iosUITests`) take about an hour serially, so they do not run on every pull request.
+The UI tests (`nuphos-iosUITests`) take about three hours serially, so they do not run on every pull request.
 `.github/workflows/ios-ui.yml` runs all of them every night on `main`, and on any branch you dispatch it on.
 A failed test fails the job, and a failed nightly run opens or updates an issue listing the failed tests.
 When a change affects iOS screens or the UI tests themselves, run it on the pull request's branch and link the run:
@@ -66,7 +66,7 @@ fallback on other platforms.
 
 ## Translations
 
-The app follows the system language, using the seven languages Desktop ships (`zh-Hant`, `zh-Hans`, `ja`, `ko`, `th`, `id`, `es`) with English as the fallback. Write user-facing text as a `Text`/`Button` literal, `LocalizedStringKey` or `String(localized:)`; a plain `String` is never translated.
+The app follows the system language, using the eight languages Desktop ships (`zh-Hant`, `zh-Hans`, `ja`, `ko`, `th`, `id`, `es`, `fr`) with English as the fallback. Write user-facing text as a `Text`/`Button` literal, `LocalizedStringKey` or `String(localized:)`; a plain `String` is never translated.
 
 After adding or changing a string, build the app and sync the catalog, then fill what Desktop already translates:
 
@@ -78,9 +78,9 @@ node ../../scripts/fill-mobile-locales.mjs ios
 
 Commit `Shared/Localizable.xcstrings` with the change: CI fails when the catalog does not match the code, and `tests/run.sh` fails when a string is missing any of the languages. Mark text that must stay as written, such as a format or an example value, as not translatable in the catalog.
 
-If you cannot write all seven languages, run the fill script for what Desktop already has, add the rest in English for now, and ask for translations in the pull request; a follow-up commit on the same branch fills them before it merges.
+If you cannot write all eight languages, run the fill script for what Desktop already has, add the rest in English for now, and ask for translations in the pull request; a follow-up commit on the same branch fills them before it merges.
 
-`Shared/Localizable.xcstrings` is shared by the app, the share extension and the widgets, since all three include the `Shared` folder. Legal and consent text, such as the AI consent, account deletion and privacy prompt explanations, stays in English until a native speaker reviews its translations (#3031). Mark it with `comment: "Legal text"` in code (or in the `InfoPlist.xcstrings` entry) and `shouldTranslate: false` in the catalog; `tests/run.sh` fails if such a string gets a translation. After the review, add the translations and change the comment to `"Legal text. Reviewed translations"`.
+`Shared/Localizable.xcstrings` is shared by the app, the share extension and the widgets, since all three include the `Shared` folder. Legal and consent text, such as the AI consent, account deletion and privacy prompt explanations, is translated only into languages a native speaker has confirmed (#3031), currently zh-Hant and zh-Hans; the other languages show English. Mark it with `comment: "Legal text"` in code (or in the `InfoPlist.xcstrings` entry); `tests/run.sh` fails unless such a string is translated in exactly the languages in its `reviewedLegal` set. To add a reviewed language, translate every legal string and add the language to `reviewedLegal`.
 
 ## Run on a device
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
+import { useFileTransferService } from '@/lib/test/doubles/file-transfer-service'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
@@ -48,6 +49,16 @@ const {
 
 useIdentity({ getTeamMembership: async () => ({ role: 'member' }) as never })
 
+// The groups a question may show: a finished push, and one still uploading.
+useFileTransferService({
+  getTransferGroup: async (_scope, groupId) =>
+    ({
+      groupId,
+      direction: 'download',
+      status: groupId === 'g-uploading' ? 'pending' : 'ready',
+    }) as never,
+})
+
 const { decisionToolModule: createDecisionToolModule } = await import('./decisions')
 const { TOOL_PRESENTATION } = await import('../preview-tool-presentation')
 
@@ -55,6 +66,7 @@ const decisionToolModule = (options: Parameters<typeof createDecisionToolModule>
   createDecisionToolModule({ runStreamId: async () => undefined, ...options })
 const { unansweredInstruction } = await import('./decision-specs')
 const { awaitDecisionOnce } = await import('./decision-wait')
+const { COMPUTER_CARDS } = await import('@/lib/agent/tools-skilled/decision-tools')
 const { relatedQuestionsNote, siteAskedFor } = await import('@/lib/agent/db/pending-decision')
 
 const ctx = { userId: 'u1', teamId: 't1', sessionId: 'conv-1', locale: 'zh-TW', localTools: true }
@@ -98,6 +110,85 @@ describe('decision tool module', () => {
     // Nothing polls: a wait lives and dies inside the call that opened it.
     expect(names).not.toContain('check_decision')
   })
+
+  test('request_user_decision is never deferred behind Claude Code tool search', () => {
+    const metas = Object.fromEntries(
+      decisionToolModule({ publish: async () => {} }).definitions.map((definition) => {
+        const { name, _meta } = definition as { name: string; _meta?: Record<string, unknown> }
+
+        return [name, _meta?.['anthropic/alwaysLoad']]
+      }),
+    )
+
+    expect(metas.request_user_decision).toBe(true)
+    // Only the card: the other tools stay behind tool search.
+    expect(metas.port_forward_start).toBeUndefined()
+  })
+
+  test('agents are offered a computer card, now that its live view ships', () => {
+    const definition = decisionToolModule({ publish: async () => {} }).definitions.find(
+      (tool) => (tool as { name: string }).name === 'request_user_decision',
+    ) as { description: string; inputSchema: { properties: { category: { enum: string[] } } } }
+
+    expect(COMPUTER_CARDS).toBe(true)
+    expect(definition.inputSchema.properties.category.enum).toContain('computer')
+    expect(definition.description).toContain('`computer`')
+  })
+
+  test('both decision tools tell the agent to break body lines with real line breaks', () => {
+    const { definitions } = decisionToolModule({ publish: async () => {} })
+
+    for (const name of ['request_user_decision', 'update_user_decision']) {
+      const definition = definitions.find((tool) => (tool as { name: string }).name === name) as {
+        inputSchema: { properties: { body: { description: string } } }
+      }
+
+      expect(definition.inputSchema.properties.body.description).toContain(
+        'Break lines with real line breaks, never the two characters backslash and n.',
+      )
+    }
+  })
+
+  test("the gcp provider says in the schema that it is not the member's Google account", () => {
+    const definition = decisionToolModule({ publish: async () => {} }).definitions.find(
+      (tool) => (tool as { name: string }).name === 'request_user_decision',
+    ) as { inputSchema: { properties: { providers: { items: unknown } } } }
+    const items = JSON.stringify(definition.inputSchema.properties.providers.items)
+
+    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's Gmail/)
+    expect(items).toContain('"aws"')
+    expect(items).not.toMatch(/"enum":\[[^\]]*"gcp"/)
+  })
+
+  test("the member's own Gmail is asked for with credentials even before it is connected", () => {
+    const { description } = decisionToolModule({ publish: async () => {} }).definitions.find(
+      (tool) => (tool as { name: string }).name === 'request_user_decision',
+    ) as { description: string }
+
+    expect(description).toContain(
+      "{provider: 'personal', id: 'gmail'}, whether or not they have connected it yet",
+    )
+    expect(description).toContain('`gcp` is a Google Cloud project, not their Google account')
+  })
+
+  test.skipIf(!COMPUTER_CARDS)(
+    'a computer card needs a desktop to hand over, and opens no card without one',
+    async () => {
+      const tools = decisionToolModule({ publish: async () => undefined }).handlers(ctx)
+      const result = await tools.request_user_decision!({
+        label: 'Hand over the sign-in',
+        category: 'computer',
+        question: 'Sign in to the console',
+        body: 'Type your password on the open page.',
+      })
+
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toContain('no desktop to hand over')
+      expect(
+        conversationUpdates.flat().some((arg) => JSON.stringify(arg).includes('computer')),
+      ).toBe(false)
+    },
+  )
 
   test('request_user_decision returns at once; the answer arrives as a new message', async () => {
     const frames: Record<string, unknown>[] = []
@@ -155,43 +246,7 @@ describe('decision tool module', () => {
     expect(await listPendingPreviewWaits(ctx.userId, ctx.sessionId)).toEqual([])
   })
 
-  test('a question records the channel whose post woke the turn, and only that one', async () => {
-    const tools = decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
-    const ask = (category: string) =>
-      tools.request_user_decision!({
-        label: 'Ask',
-        category,
-        question: 'Ship it?',
-        body: 'CI is green.',
-      })
-
-    // The turn's wake notice: a post in chan-2, though the Bot is in other channels too.
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'system', id: 'channel:chan-2', displayName: '#release' },
-        source: 'agent.resource',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
-    }
-    await ask('approval')
-    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
-      $push: { inputRequests: { $each: [{ channelId: 'chan-2' }] } },
-    })
-    // A person's own message started the turn: no channel is guessed.
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'user', id: 'u1', displayName: 'Yuanlin' },
-        source: 'nuphos',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
-    }
-    await ask('approval')
-    expect(JSON.stringify(conversationUpdates.at(-1))).not.toContain('channelId')
-  })
-
-  test("a question no channel woke is asked in the Bot's one chat with its owner", async () => {
+  test("a question is asked in the Bot's one chat with its owner, whatever woke the turn", async () => {
     const tools = decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
     const ask = () =>
       tools.request_user_decision!({
@@ -200,32 +255,41 @@ describe('decision tool module', () => {
         question: 'Ship it?',
         body: 'CI is green.',
       })
-
-    // A sub-agent's report woke the turn.
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'agent', id: 'thread-1', displayName: 'Worker' },
-        source: 'agent.thread',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
+    const wokenBy = (sender: Record<string, string>, source: string) => {
+      storedConversation = {
+        metadata: { version: 1, sender, source, sentAt: '2026-11-12T00:00:00Z' },
+      }
     }
+
     // The owner's chat with the Bot, and a team channel the Bot is also in.
     foundConversations = [
       { sessionId: 'chat-1', userId: 'u1' },
       { sessionId: 'team-chan', userId: 'u1', participantIds: ['u1', 'u2'] },
     ]
-    await ask()
+    // A post in a channel, a Slack channel, a person and a sub-agent's report: the question
+    // and its answer go to the owner's chat, never to the channel that woke the turn.
+    for (const [sender, source] of [
+      [{ type: 'system', id: 'channel:team-chan', displayName: '#release' }, 'agent.resource'],
+      [{ type: 'system', id: 'slack-channel:slack-1', displayName: '#shared' }, 'agent.resource'],
+      [{ type: 'user', id: 'u1', displayName: 'Yuanlin' }, 'nuphos'],
+      [{ type: 'agent', id: 'thread-1', displayName: 'Worker' }, 'agent.thread'],
+    ] as const) {
+      wokenBy(sender, source)
+      await ask()
+      expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
+        $push: { inputRequests: { $each: [{ channelId: 'chat-1' }] } },
+      })
+    }
     expect(findQuery).toEqual({
       userId: 'u1',
       kind: 'channel',
       agentSessionIds: ['conv-1'],
+      generalAccess: 'none',
+      external: { $exists: false },
       archivedAt: { $exists: false },
     })
-    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
-      $push: { inputRequests: { $each: [{ channelId: 'chat-1' }] } },
-    })
     // Two open chats: which one the owner reads is not known, so none is recorded.
+    wokenBy({ type: 'system', id: 'channel:team-chan', displayName: '#release' }, 'agent.resource')
     foundConversations = [
       { sessionId: 'chat-1', userId: 'u1' },
       { sessionId: 'chat-2', userId: 'u1', participantIds: ['u1'] },
@@ -515,19 +579,35 @@ describe('decision tool module', () => {
     })
   })
 
-  test('withdraw_user_decision takes the open request off the list', async () => {
+  test('withdraw_user_decision takes an open request this conversation asked, or one about it, off the list', async () => {
     const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const result = await tools.withdraw_user_decision!({ label: 'Withdraw', requestId: 'nuphos-1' })
 
     expect(result.structuredContent).toMatchObject({ status: 'withdrawn' })
     expect(conversationUpdates.at(-1)).toEqual([
       {
-        sessionId: 'conv-1',
         userId: 'u1',
         'inputRequests.id': 'nuphos-1',
+        $or: [
+          { sessionId: 'conv-1' },
+          { inputRequests: { $elemMatch: { id: 'nuphos-1', about: 'conv-1' } } },
+        ],
       },
       { $pull: { inputRequests: { id: 'nuphos-1' } } },
     ])
+  })
+
+  test('update_user_decision corrects only a request this conversation asked, never one about it', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+
+    await tools.update_user_decision!({
+      label: 'Correct',
+      requestId: 'nuphos-1',
+      question: 'Approve the new plan?',
+    })
+
+    expect(conversationUpdates.at(-1)?.[0]).toMatchObject({ sessionId: 'conv-1', userId: 'u1' })
+    expect(JSON.stringify(conversationUpdates.at(-1)?.[0])).not.toContain('about')
   })
 
   test('several related questions and a multi-select go out as one card, kept for the Inbox', async () => {
@@ -595,22 +675,62 @@ describe('decision tool module', () => {
 
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result.content)).toContain(
-      'question: Keep the question to one short line (at most 120 characters) and put the details in `body`.',
+      'question: Keep the question short (at most 64 wide, where a CJK character counts as 2: about 64 Latin or 32 CJK characters) and put the details in `body`.',
     )
     expect(frames).toEqual([])
     expect(conversationUpdates).toHaveLength(before)
   })
 
-  test('a question of 120 characters still goes out', async () => {
-    const result = await decisionToolModule({ publish: async () => {} }).handlers(ctx)
-      .request_user_decision!({
+  test('a question of 64 Latin characters or 32 CJK ones still goes out', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+
+    for (const question of [
+      `${'x'.repeat(63)}?`,
+      '是否同意部署到正式環境並重新啟動服務'.repeat(2).slice(0, 32),
+    ]) {
+      const result = await tools.request_user_decision!({
+        label: 'Ask',
+        category: 'preference',
+        question,
+        body: 'Context.',
+      })
+
+      expect(result.isError).toBeFalsy()
+    }
+  })
+
+  test('a CJK question counts two per character, so 33 are refused', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const result = await tools.request_user_decision!({
       label: 'Ask',
       category: 'preference',
-      question: `${'x'.repeat(119)}?`,
+      question: `${'是'.repeat(32)}？`,
       body: 'Context.',
     })
 
-    expect(result.isError).toBeFalsy()
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toContain('at most 64 wide')
+  })
+
+  test('an emoji question counts two per emoji, so 33 are refused and 32 are not', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (count: number) =>
+      tools.request_user_decision!({
+        label: 'Ask',
+        category: 'preference',
+        question: '🚀'.repeat(count),
+        body: 'Context.',
+      })
+
+    expect((await ask(32)).isError).toBeFalsy()
+    expect((await ask(33)).isError).toBe(true)
+  })
+
+  test('update_user_decision refuses a question over the limit too', async () => {
+    const result = await decisionToolModule({ publish: async () => {} }).handlers(ctx)
+      .update_user_decision!({ label: 'x', requestId: 'nuphos-1', question: 'x'.repeat(65) })
+
+    expect(result.isError).toBe(true)
   })
 
   test('a question the user decides without its own card needs a body', async () => {
@@ -627,10 +747,34 @@ describe('decision tool module', () => {
 
       expect(result.isError).toBe(true)
       expect(JSON.stringify(result.content)).toContain(
-        "body: Put what the user needs to decide in `body`; the question is only the card's one-line title.",
+        "body: Put what the user needs to decide in `body`; the question is only the card's short title.",
       )
     }
     expect(conversationUpdates).toHaveLength(before)
+  })
+
+  test('a question with expiresAt keeps it to be withdrawn then; one already past is refused', async () => {
+    const handlers = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (expiresAt: string) =>
+      handlers.request_user_decision!({
+        label: 'Ask about the call',
+        category: 'approval',
+        question: 'Join the weekly sync?',
+        body: 'It starts at 10:00 and ends at 10:30.',
+        options: ['Join', 'Skip'],
+        expiresAt,
+      })
+    const later = new Date(Date.now() + 30 * 60_000)
+
+    await ask(later.toISOString())
+    const [, update] = conversationUpdates.at(-1)!
+
+    expect(update).toMatchObject({ $push: { inputRequests: { $each: [{ expiresAt: later }] } } })
+
+    const past = await ask(new Date(Date.now() - 60_000).toISOString())
+
+    expect(past.isError).toBe(true)
+    expect(JSON.stringify(past.content)).toContain('expiresAt must be in the future')
   })
 
   test('request_user_decision refuses a parameter it does not take, naming it', async () => {
@@ -1067,6 +1211,36 @@ describe('decision tool module', () => {
 
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result.content)).toContain('Do not ask it again')
+  })
+
+  test('a question shows the finished files it names, kept for the Inbox, never one still uploading', async () => {
+    storedConversation = { sessionId: 'conv-1', userId: 'u1', teamId: '0123456789abcdef01234567' }
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (files: string[]) =>
+      tools.request_user_decision!({
+        label: 'Ask about the header',
+        category: 'approval',
+        question: 'Ship the new header?',
+        body: 'The new header, as built.',
+        options: ['Ship', 'Wait'],
+        files,
+      })
+
+    const result = await ask(['g-header', 'g-header'])
+
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ files: ['g-header', 'g-header'] })
+    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
+      $push: {
+        inputRequests: { $each: [{ question: 'Ship the new header?', files: ['g-header'] }] },
+      },
+    })
+    const before = conversationUpdates.length
+    const uploading = await ask(['g-uploading'])
+
+    expect(uploading.isError).toBe(true)
+    expect(JSON.stringify(uploading.content)).toContain('not finished uploading')
+    expect(conversationUpdates).toHaveLength(before)
   })
 
   test('a question names what it is about: a linked resource, never an unknown ref', async () => {

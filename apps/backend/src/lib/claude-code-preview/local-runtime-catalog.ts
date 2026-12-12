@@ -16,13 +16,14 @@ import {
   parseLocalRuntimeId,
 } from '@/lib/agent/devices/local-runtime/address'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { requireAgentSignInAccess, requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 
+import { localAgentSignIn, requireLocalAgentAccess } from './local-agent-access'
 import { runtimeLabel } from './runtime-provider'
 import { runtimeGone } from './runtime-refusal'
 
+import type { LocalAgentSignIn } from './local-agent-access'
 import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 import type { RegisteredAgent } from '@/lib/agent/devices/agent-registry'
 import type { DeviceAccessDeps } from '@/lib/agent/devices/box-access'
@@ -36,7 +37,7 @@ import type {
 import type { LocalShareLevel } from '@/lib/agent/devices/local-share-types'
 import type { AgentDeviceBox } from '@/lib/agent/devices/store'
 
-export type LocalRuntimeSummary = {
+export type LocalRuntimeSummary = LocalAgentSignIn & {
   /** Who owns the computer; its address names the transport owner, which a handover keeps. */
   ownerUserId: string
   deviceId: string
@@ -48,10 +49,8 @@ export type LocalRuntimeSummary = {
   addedBy?: { userId: string; at: string }
   /** Whether the computer reports this agent right now. */
   online: boolean
-  /** Whether the owner's own CLI is signed in; null when the computer cannot tell. */
-  signedIn: boolean | null
-  /** Seen signed in at least once: the agent registry. A host's default agent no one used has none. */
-  everSignedIn?: true
+  /** Why the CLI is unusable, as reported by its existing probe. */
+  probeError?: string
   /** Provider usage the computer reported, raw; normalized in runtime-quota. */
   usage?: unknown
   /** When that computer read the usage above. */
@@ -127,7 +126,15 @@ export async function listOwnLocalRuntimes(
 
       for (const agent of seen)
         known.set(registryKey(agent), withReport(known.get(registryKey(agent)), agent))
-      const running = [...known.values()]
+      // A host from before its inventory (#6501) reports every installed CLI's own agent: one
+      // never signed in, such as a CLI no one set up, is left out.
+      const running = [...known.values()].filter(
+        (agent) =>
+          agent.instanceId ||
+          presence?.status?.agentInventory ||
+          registered.has(registryKey(agent)) ||
+          agent.signedIn === true,
+      )
 
       return Promise.all(
         running.map(async (agent): Promise<LocalRuntimeInstance> => {
@@ -161,8 +168,8 @@ export async function listOwnLocalRuntimes(
               ...(added ? { addedBy: { userId: added.userId, at: added.at.toISOString() } } : {}),
               // Reachable right now; offline, the last report still says who is signed in.
               online: reported !== undefined,
-              signedIn: reported ? reported.cli.loggedIn : agent.signedIn,
-              ...(registered.has(registryKey(agent)) ? { everSignedIn: true as const } : {}),
+              ...localAgentSignIn(device, agent, reported ? reported.cli.loggedIn : agent.signedIn),
+              ...(reported?.cli.probeError ? { probeError: reported.cli.probeError } : {}),
               ...(reported?.accountKey ? { accountKey: reported.accountKey } : {}),
               ...(reported?.usage !== undefined
                 ? {
@@ -188,8 +195,9 @@ export async function resolveLocalRuntimeEndpoint(
   teamId: string,
   runtimeId: string,
   userId: string,
-  /** `login` is the control channel for the agent's own sign-in, so signed out is fine. */
-  purpose: 'transport' | 'control' | 'login',
+  /** `login` and `steer` use the control channel: `login` for the agent's own sign-in, so signed
+   * out is fine; `steer` for new input to a running turn, so its sign-in must still be current. */
+  purpose: 'transport' | 'steer' | 'control' | 'login',
   deps: LocalRuntimeCatalogDeps = defaultDeps,
 ): Promise<TeamRuntimeEndpoint & { runtimeId: string }> {
   const ref = parseLocalRuntimeId(runtimeId)
@@ -199,8 +207,7 @@ export async function resolveLocalRuntimeEndpoint(
   let kept: boolean
 
   try {
-    const access = purpose === 'login' ? requireAgentSignInAccess : requireDeviceUse
-    const device = await access(userId, teamId, ref.deviceId, deps.access)
+    const device = await requireLocalAgentAccess(userId, teamId, ref, purpose, deps.access)
 
     // One removed while its computer was offline is gone, not waiting for the computer.
     if (device.userId !== ref.userId || isPendingRemoval(ref, device.removedAgents ?? []))
@@ -230,16 +237,18 @@ export async function resolveLocalRuntimeEndpoint(
     )
   if (agent?.cli.probeError && purpose !== 'login')
     throw new AppError(409, 'runtime_not_installed', agent.cli.probeError)
-  if (agent?.cli.loggedIn === false && purpose !== 'login')
+  // Only new input needs the CLI signed in. Checking or stopping a turn does not, so a status
+  // read still reaches a signed-out agent instead of reading as a runtime that is away.
+  if (agent?.cli.loggedIn === false && (purpose === 'transport' || purpose === 'steer'))
     throw new AppError(
       409,
       'runtime_login_required',
-      `Sign in to ${runtimeLabel(ref.provider)} on the computer running this agent before it can run conversations.`,
+      `Sign in to ${runtimeLabel(ref.provider)} from the Runtimes page before it can run conversations.`,
     )
 
   return {
     url: localRuntimeUrl(ref, teamId, userId),
-    authKey: purpose === 'login' ? 'control' : purpose,
+    authKey: purpose === 'transport' ? 'transport' : 'control',
     runtimeId,
     external: true,
     local: { userId: ref.userId, deviceId: ref.deviceId },

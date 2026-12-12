@@ -18,6 +18,7 @@ import { otelConfig } from './config/otel'
 import { platformConfig } from './config/platform'
 import { storageConfig } from './config/storage'
 import { voiceConfig } from './config/voice'
+import { webhooksConfig } from './config/webhooks'
 
 export const config = {
   ...coreConfig(),
@@ -37,4 +38,5 @@ export const config = {
   box: boxConfig(),
   voice: voiceConfig(),
   meetings: meetingsConfig(),
+  webhooks: webhooksConfig(),
 }

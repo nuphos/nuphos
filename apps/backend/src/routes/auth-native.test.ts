@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { AppError, errorHandler } from '@/lib/errors'
+import { withCloudflareClientIp } from '@/lib/test/client-peer'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useIdentitySessions } from '@/lib/test/doubles/identity-sessions'
@@ -578,11 +579,16 @@ describe('the legacy path still works', () => {
 })
 
 test('a sign-in the website makes for a browser does not take the website’s address', async () => {
-  const res = await app().request('/auth/google/sign-in', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '198.51.100.7' },
-    body: JSON.stringify({ code: 'google-code', redirectUri: NUPHOS_CALLBACK }),
-  })
+  // This is the hosted shape: it runs behind Cloudflare, so CF-Connecting-IP is
+  // the address the backend would otherwise trust — it is the website's own
+  // server here, which is what must not be recorded as the visitor's.
+  const res = await withCloudflareClientIp(() =>
+    app().request('/auth/google/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '198.51.100.7' },
+      body: JSON.stringify({ code: 'google-code', redirectUri: NUPHOS_CALLBACK }),
+    }),
+  )
 
   expect(res.status).toBe(200)
   expect(sessionSources[0]?.ip).toBeUndefined()

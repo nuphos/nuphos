@@ -10,6 +10,15 @@
 # resolving it; a value here would shadow that env var.
 
 [agent]
+# Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default
+# Credentials, when the operator sets these on the container; unset ones are skipped.
+inherit_env = [
+  "AGY_ADC_AUTH",
+  "GOOGLE_APPLICATION_CREDENTIALS",
+  "GOOGLE_CLOUD_PROJECT",
+  "GOOGLE_CLOUD_QUOTA_PROJECT",
+  "GOOGLE_CLOUD_LOCATION",
+]
 # openab ignores the cwd a client sends and spawns the agent here, defaulting to
 # $HOME. Skills and the agent's files live under /workspace, as on a provisioned pod.
 working_dir = "/workspace"

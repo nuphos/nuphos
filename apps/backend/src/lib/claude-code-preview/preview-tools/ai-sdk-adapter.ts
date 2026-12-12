@@ -66,6 +66,9 @@ function definitionOf(name: string, tool: AiSdkToolLike) {
     name,
     description: tool.description ?? name,
     inputSchema: toolInputJsonSchema(tool.inputSchema),
+    // Claude Code defers MCP tools behind ToolSearch; an agent that never looks the
+    // list up never registers the request it is about to wait on.
+    ...(name === 'todos' ? { _meta: { 'anthropic/alwaysLoad': true } } : {}),
   }
 }
 

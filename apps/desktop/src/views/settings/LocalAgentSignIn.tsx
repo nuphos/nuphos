@@ -4,29 +4,31 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { t } from '../../i18n'
-import { isMac } from '../../lib/platform'
+import { agentProvider } from '../../types/runtime'
 
-import { ApiKeyEntry, ApiKeyLink } from './ApiKeyEntry'
-import { ClaudeSignInCode } from './ClaudeSignInCode'
+import { ApiKeyEntry, MethodSwitch } from './ApiKeyEntry'
 import { useLocalAgentLogin } from './useLocalAgentLogin'
 
-import type { CliLoginProvider } from '../../api'
+import type { SignInMethod } from './ApiKeyEntry'
 
-/** One sign-in dialog for settings, the agent selector and conversation recovery. */
+const provider = 'codex'
+
+/**
+ * This computer's own Codex, signed in with its CLI from settings, the agent selector and
+ * conversation recovery. Every other agent uses the runtime sign-in (RuntimeLoginDialog).
+ */
 export function LocalAgentSignIn({
-  provider = 'claude-code',
   label,
   initiallyOpen = false,
   onClosed,
 }: {
-  provider?: CliLoginProvider
   label?: string
   initiallyOpen?: boolean
   onClosed?: (connected: boolean) => void
 }) {
   const [open, setOpen] = useState(initiallyOpen)
-  const [keyEntry, setKeyEntry] = useState(false)
-  const { name, codex, login, busy, retry, connected, start, applyApiKey, cancel, resume } =
+  const [method, setMethod] = useState<SignInMethod>('account')
+  const { name, login, busy, retry, connected, start, applyApiKey, cancel, resume } =
     useLocalAgentLogin(provider, open)
 
   const closeFromEscape = useStableCallback(close)
@@ -50,7 +52,7 @@ export function LocalAgentSignIn({
   async function close() {
     if (!(await cancel())) return
     setOpen(false)
-    setKeyEntry(false)
+    setMethod('account')
     onClosed?.(connected)
   }
 
@@ -75,13 +77,19 @@ export function LocalAgentSignIn({
           closeOnBackdrop={false}
         >
           <div className="space-y-4 p-5" role="status" aria-live="polite">
-            {keyEntry && !connected && !busy ? (
+            {!connected && !busy && (
+              <MethodSwitch
+                account={agentProvider(provider).account}
+                value={method}
+                onChange={setMethod}
+              />
+            )}
+            {method === 'key' && !connected && !busy ? (
               <ApiKeyEntry
                 provider={provider}
-                onBack={() => setKeyEntry(false)}
                 onSubmit={async (key) => {
                   await applyApiKey(key)
-                  setKeyEntry(false)
+                  setMethod('account')
                 }}
               />
             ) : (
@@ -95,17 +103,9 @@ export function LocalAgentSignIn({
                         ? t('Finish signing in in your browser. This updates on its own.')
                         : retry
                           ? t('Sign-in did not finish. Try again.')
-                          : codex
-                            ? t(
-                                'Sign in with ChatGPT using the one-time code. Device-code login must be enabled in ChatGPT security settings. This updates your terminal Codex login and restarts your local Codex runtime.',
-                              )
-                            : isMac
-                              ? t(
-                                  'Nuphos uses the Claude sign-in from your terminal. Signing in updates that shared login, restarts your local Claude runtime and stops the tasks running on it.',
-                                )
-                              : t(
-                                  'Nuphos keeps its own Claude sign-in on this computer, separate from Claude in your terminal. Signing in restarts your local Claude runtime and stops the tasks running on it.',
-                                )}
+                          : t(
+                              'Sign in with ChatGPT using the one-time code. Device-code login must be enabled in ChatGPT security settings. This updates your terminal Codex login and restarts your local Codex runtime.',
+                            )}
                 </p>
                 {busy && login?.userCode && (
                   <div className="space-y-2">
@@ -125,7 +125,6 @@ export function LocalAgentSignIn({
                     {t('Open the sign-in page')}
                   </a>
                 )}
-                {busy && !codex && login?.url && <ClaudeSignInCode key={login.url} />}
                 <div className="flex gap-2">
                   {connected ? (
                     <Button size="sm" onClick={() => void close()}>
@@ -146,7 +145,6 @@ export function LocalAgentSignIn({
                     </>
                   )}
                 </div>
-                {!connected && !busy && <ApiKeyLink onClick={() => setKeyEntry(true)} />}
               </>
             )}
           </div>

@@ -84,9 +84,32 @@ impl RuntimeJobs {
 }
 
 /// `name=argv` entries separated by `;` or newlines. argv is whitespace-separated, never a
-/// shell line: the value is image configuration, not a place to put a pipeline.
+/// shell line: the value is image configuration, not a place to put a pipeline. A value
+/// that starts with `{` is instead a JSON object of name to argv array, for a program or
+/// argument with a space, `;` or `=` in it.
 pub fn parse_jobs(raw: &str) -> BTreeMap<String, LoginCommand> {
     let mut jobs = BTreeMap::new();
+    if raw.trim().starts_with('{') {
+        let entries: BTreeMap<String, Vec<String>> = serde_json::from_str(raw).unwrap_or_else(|error| {
+            warn!(error = %error, "OPENAB_RUNTIME_JOBS is not a JSON object of argv arrays; it is ignored");
+            BTreeMap::new()
+        });
+        for (name, mut argv) in entries {
+            if !valid_job_name(&name) || argv.is_empty() {
+                warn!("OPENAB_RUNTIME_JOBS has a malformed entry; it is ignored");
+                continue;
+            }
+            let program = argv.remove(0);
+            jobs.insert(
+                name,
+                LoginCommand {
+                    program,
+                    args: argv,
+                },
+            );
+        }
+        return jobs;
+    }
     for entry in raw
         .split([';', '\n'])
         .map(str::trim)
@@ -509,6 +532,25 @@ mod tests {
             ["--max-old-space-size=512", "/opt/job.mjs"]
         );
         assert_eq!(jobs["echo"].args, ["hi"]);
+    }
+
+    #[test]
+    fn a_json_object_carries_paths_with_spaces() {
+        let jobs = parse_jobs(
+            r#" {"session-homes": ["/usr/bin/env", "HOME=/Users/Jane Doe", "/Users/Jane Doe/a;b=c/node", "/opt/job.mjs"],
+                 "bad name": ["/bin/true"], "empty": []} "#,
+        );
+        assert_eq!(jobs.keys().collect::<Vec<_>>(), ["session-homes"]);
+        assert_eq!(jobs["session-homes"].program, "/usr/bin/env");
+        assert_eq!(
+            jobs["session-homes"].args,
+            [
+                "HOME=/Users/Jane Doe",
+                "/Users/Jane Doe/a;b=c/node",
+                "/opt/job.mjs"
+            ]
+        );
+        assert!(parse_jobs(r#"{"a": "/bin/true"}"#).is_empty());
     }
 
     #[test]

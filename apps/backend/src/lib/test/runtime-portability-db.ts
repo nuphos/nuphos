@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
+import { ObjectId } from 'mongodb'
+
 // Small Mongo fixture for the lifecycle state machine, including positional
 // updates (by `placements.id` or a top-level $elemMatch) and duplicate-key
 // behavior used by the placement lease.
@@ -10,13 +12,16 @@ const valueAt = (doc: Doc, key: string): any =>
 function matches(doc: Doc, query: Doc): boolean {
   return Object.entries(query).every(([key, expected]) => {
     if (key === '$or') return expected.some((part: Doc) => matches(doc, part))
-    // A path through an array matches when any element does, as in Mongo.
+    if (key === '$nor') return !expected.some((part: Doc) => matches(doc, part))
+    // A path through an array matches when any element does, and a number indexes it, as in Mongo.
     const [head = key, ...rest] = key.split('.')
 
-    if (rest.length && Array.isArray(doc[head]))
+    if (rest.length && Array.isArray(doc[head]) && !/^\d+$/.test(rest[0]!))
       return doc[head].some((entry: Doc) => matches(entry, { [rest.join('.')]: expected }))
     const actual = valueAt(doc, key)
 
+    // Like Mongo, an ObjectId is compared by value.
+    if (expected instanceof ObjectId) return expected.equals(actual)
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
       if ('$not' in expected) return !matches(doc, { [key]: expected.$not })
       if ('$elemMatch' in expected)
@@ -146,8 +151,7 @@ function update(doc: Doc, query: Doc, mutation: Doc) {
       value && typeof value === 'object' && '$in' in value
         ? value.$in.includes(entry)
         : value && typeof value === 'object'
-          ? Boolean(entry) &&
-            Object.entries(value).every(([field, wanted]) => (entry as Doc)[field] === wanted)
+          ? Boolean(entry) && matches(entry as Doc, value)
           : entry === value
 
     doc[key] = (doc[key] ?? []).filter((entry: unknown) => !drop(entry))
@@ -160,14 +164,46 @@ export function portabilityDb() {
 
     return stores.get(name)!
   }
+  // A projection keeps what Mongo would: a test misses a field a read left out.
+  // Dotted paths keep their whole top-level field.
+  const project = (doc: Doc, projection?: Doc): Doc => {
+    if (!projection) return doc
+    const kept = new Set(Object.keys(projection).map((path) => path.split('.')[0]!))
+    const including = Object.entries(projection).some(([key, on]) => key !== '_id' && on)
+
+    return Object.fromEntries(
+      Object.entries(doc).filter(([key]) =>
+        key === '_id' ? projection._id !== 0 : including === kept.has(key) && projection[key] !== 0,
+      ),
+    )
+  }
   const collection = (name: string) => ({
-    find: (query: Doc) => {
-      let docs = () => rows(name).filter((doc) => matches(doc, query))
+    find: (query: Doc, options?: Doc) => {
+      let docs = () =>
+        rows(name)
+          .filter((doc) => matches(doc, query))
+          .map((doc) => project(doc, options?.projection))
       // Rows come back in insertion order; the fixtures insert them in the order wanted.
       const cursor = {
         toArray: async () => docs(),
         project: () => cursor,
-        sort: () => cursor,
+        map: (fn: (doc: Doc) => unknown) => {
+          const unmapped = docs
+
+          docs = () => unmapped().map(fn) as Doc[]
+
+          return cursor
+        },
+        // Only a descending sort reorders; the rest keep insertion order.
+        sort: (spec?: Record<string, number>) => {
+          const [key, direction] = Object.entries(spec ?? {})[0] ?? []
+          const unsorted = docs
+
+          if (key && direction === -1)
+            docs = () => unsorted().toSorted((a, b) => (b[key] as number) - (a[key] as number))
+
+          return cursor
+        },
         limit: (count: number) => {
           const unlimited = docs
 
@@ -184,7 +220,11 @@ export function portabilityDb() {
 
       return { insertedId: doc._id }
     },
-    findOne: async (query: Doc) => rows(name).find((doc) => matches(doc, query)) ?? null,
+    findOne: async (query: Doc, options?: Doc) => {
+      const doc = rows(name).find((entry) => matches(entry, query))
+
+      return doc ? project(doc, options?.projection) : null
+    },
     countDocuments: async (query: Doc) => rows(name).filter((doc) => matches(doc, query)).length,
     findOneAndUpdate: async (query: Doc, mutation: Doc, options?: Doc) => {
       let doc = rows(name).find((entry) => matches(entry, query))

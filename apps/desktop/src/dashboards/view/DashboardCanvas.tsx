@@ -3,11 +3,13 @@ import { Loader2, Plus } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 import { PanelCard } from '../PanelCard'
+import { useAskBot } from '../useAskBot'
 
 import type { NuphosDashboardDetail, DashboardPanel, OpenAgentChat } from '../schema'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 
 type Props = {
+  teamId: string
   detail: NuphosDashboardDetail | null
   detailError: boolean
   loading: boolean
@@ -18,6 +20,8 @@ type Props = {
   editingLayout: boolean
   dragFromRef: RefObject<number | null>
   onOpenAgentChat: OpenAgentChat
+  /** Opens a conversation in this window; without it a panel offers no Bots to ask. */
+  onOpenConversation?: (sessionId: string) => void
   openPanelAssistant: () => void
   onDashboardOpened?: (d: { dashboardId: string; dashboardName: string } | null) => void
   loadDetail: (id: string, opts?: { silent?: boolean }) => Promise<void>
@@ -30,6 +34,7 @@ type Props = {
 }
 
 export function DashboardCanvas({
+  teamId,
   detail,
   detailError,
   loading,
@@ -40,6 +45,7 @@ export function DashboardCanvas({
   editingLayout,
   dragFromRef,
   onOpenAgentChat,
+  onOpenConversation,
   openPanelAssistant,
   onDashboardOpened,
   loadDetail,
@@ -50,6 +56,10 @@ export function DashboardCanvas({
   setPanelToDelete,
   setAlertPanel,
 }: Props) {
+  const askBot = useAskBot(teamId, selectedId, onOpenConversation)
+  const aboutPanel = (p: DashboardPanel) =>
+    `About the panel "${p.title}" (panel ID "${p.id}") on dashboard ID "${selectedId}": `
+
   return (
     <div className="@container flex-1 overflow-auto p-4">
       {!detail ? (
@@ -123,12 +133,9 @@ export function DashboardCanvas({
                   onEdit={(p) => setEditor({ panel: p })}
                   onDelete={setPanelToDelete}
                   onConfigureAlert={setAlertPanel}
-                  onAskAgent={(p) =>
-                    onOpenAgentChat(
-                      `About the panel "${p.title}" (panel ID "${p.id}") on dashboard ID "${selectedId}": `,
-                      { send: false },
-                    )
-                  }
+                  onAskAgent={(p) => onOpenAgentChat(aboutPanel(p), { send: false })}
+                  askBots={askBot.menu}
+                  onAskBot={(p, bot) => askBot.ask(bot, aboutPanel(p))}
                   dragHandleProps={
                     editingLayout
                       ? {

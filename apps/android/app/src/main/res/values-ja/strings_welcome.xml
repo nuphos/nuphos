@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_tagline">AI のサブスクリプションを一つのテーブルに集めて、\nボットと一緒に働きます。</string>
+    <string name="welcome_sign_in">サインインまたはアカウント作成</string>
+    <string name="welcome_own_server">自分のサーバーを使う</string>
+    <string name="welcome_art">長いテーブルに並んで座るボットのイラスト</string>
+    <string name="welcome_language">言語</string>
+</resources>

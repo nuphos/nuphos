@@ -14,8 +14,7 @@ import { controlRegistry } from './agent-chat-registry'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { parseRuntimeFile, parseRuntimeDirectory, parseRuntimeStat } from './runtime-file-codec'
-import { RUNTIME_FILE_PROGRAM } from './runtime-file-program'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
+import { RUNTIME_FILE_OUTPUT_MAX, RUNTIME_FILE_PROGRAM } from './runtime-file-program'
 
 export { parseRuntimeFile, parseRuntimeDirectory } from './runtime-file-codec'
 export type { RuntimeDirectory } from './runtime-file-codec'
@@ -90,11 +89,19 @@ async function runtimeFileOperation(
   const instance = await requireRuntimeInstance(teamId, runtimeId, userId)
 
   if (instance.status !== 'active') throw unavailable()
-  if (request.action === 'import' && instance.kind === 'local') {
+  const secretRead = 'secret' in request && request.secret
+
+  if (instance.kind === 'local' && (secretRead || request.action === 'import')) {
     const ref = parseLocalRuntimeId(runtimeId)
     const presence = ref && (await runtimePresenceStore().get(ref.userId, ref.deviceId))
 
-    if (!presence?.status?.fileImport)
+    if (secretRead && !presence?.status?.secureFileRead)
+      throw new AppError(
+        409,
+        'secure_file_read_unsupported',
+        'Update Desktop to fill secure inputs.',
+      )
+    if (request.action === 'import' && !presence?.status?.fileImport)
       throw new AppError(
         409,
         'file_import_unsupported',
@@ -106,9 +113,7 @@ async function runtimeFileOperation(
       ? await resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'control')
       : instance.kind === 'development'
         ? developmentRuntimeEndpoint(instance.provider, 'control')
-        : (await resolveTeamRuntimeEndpoints(teamId, instance.provider, 'control')).find(
-            (item) => item.runtimeId === runtimeId,
-          )
+        : undefined
 
   if (!endpoint) throw unavailable()
   if (
@@ -145,7 +150,7 @@ async function runtimeFileOperation(
           env: {},
           stdin: JSON.stringify({ runner: RUNTIME_FILE_PROGRAM, script: '', params }),
           timeoutMs,
-          maxStdoutBytes: 750_000,
+          maxStdoutBytes: RUNTIME_FILE_OUTPUT_MAX,
         },
         timeoutMs + 5_000,
       )
@@ -197,8 +202,19 @@ export async function readRuntimeFile(
   )
 }
 
-/** A file the secure input card saved on the conversation's runtime (`putConversationSecret`). */
-export const SAVED_SECRET_PATH = /[\\/]nuphos-secret-[^\\/]+[\\/]\d+[\\/][^\\/]+$/
+/**
+ * A file the secure input card saved on the conversation's runtime
+ * (`putConversationSecret`). A cloud runtime keeps one under /tmp, in a
+ * `nuphos-secret-` batch. A Desktop's own attachment job is never told a batch
+ * is a secret, so on a computer it sits in the workspace beside the turn's
+ * attachments, in a `nuphos-attachments-` batch of `.nuphos-attachments`.
+ */
+const SAVED_SECRET_PATH =
+  /[\\/](?:nuphos-secret-[^\\/]+|\.nuphos-attachments[\\/]nuphos-attachments-[^\\/]+)[\\/]\d+[\\/][^\\/]+$/
+
+/** Whether a path has the shape of such a file, with no step back out of it. */
+export const isSavedSecretPath = (path: string): boolean =>
+  SAVED_SECRET_PATH.test(path) && !path.split(/[\\/]/).some((part) => part === '.' || part === '..')
 
 /**
  * The value in one of those files, for `local_browser` `fill`. It is returned
@@ -211,7 +227,7 @@ export async function readSavedSecret(
   sessionId: string,
   path: string,
 ): Promise<string> {
-  if (!SAVED_SECRET_PATH.test(path))
+  if (!isSavedSecretPath(path))
     throw new AppError(400, 'invalid_path', 'Not a file the secure input card saved.')
   const file = parseRuntimeFile(
     await runtimeFileOperation(teamId, userId, runtimeId, sessionId, path, {

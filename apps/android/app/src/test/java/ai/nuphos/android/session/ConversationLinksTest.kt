@@ -106,6 +106,17 @@ class ConversationLinksTest {
         assertEquals(destination, read)
     }
 
+    @Test fun resolutionCarriesTheDetailKindSoAChatOpensAsAChat() = runTest {
+        val destination = ConversationLink.parse(url)!!
+        for (kind in listOf("channel", null)) {
+            val detail = ai.nuphos.android.model.AgentConversationDetail(kind = kind)
+            val resolver = ConversationLinkAccess(memberships = { listOf(team) }, teamId = { it }, conversation = { detail })
+            val resolved = resolver.resolve(destination)!!.third
+            assertSame(detail, resolved)
+            assertEquals(kind == "channel", resolved.isChannel)
+        }
+    }
+
     @Test fun inaccessibleOrDeletedConversationNeverResolves() = runTest {
         for (code in listOf(403, 404, 401, 500)) {
             val resolver = ConversationLinkAccess(memberships = { listOf(team) },

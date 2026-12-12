@@ -1,4 +1,4 @@
-import { callJsonForRenderer, teamQuery } from './http.ts'
+import { callJson, teamQuery } from './http.ts'
 
 export function resolveDecision(
   sessionId: string,
@@ -7,10 +7,24 @@ export function resolveDecision(
   resolution: 'answered' | 'dismissed' = 'answered',
   reason?: string,
 ): Promise<{ ok: boolean; resolved: boolean }> {
-  return callJsonForRenderer(
+  return callJson(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/decisions/${encodeURIComponent(toolCallId)}/resolve${teamQuery(teamId)}`,
     { resolution, ...(reason ? { reason } : {}) },
+  )
+}
+
+/** The owner allows or rejects a tool call their conversation's turn waits on, outside its panel. */
+export function decideToolApproval(
+  sessionId: string,
+  toolCallId: string,
+  teamId: string | undefined,
+  decision: 'allow' | 'reject',
+): Promise<{ ok: boolean }> {
+  return callJson(
+    'POST',
+    `/agent/conversations/${encodeURIComponent(sessionId)}/tool-approvals/${encodeURIComponent(toolCallId)}${teamQuery(teamId)}`,
+    { decision },
   )
 }
 
@@ -21,7 +35,7 @@ export function snoozeDecision(
   teamId: string | undefined,
   until: string | null,
 ): Promise<{ ok: boolean; snoozedUntil: string | null }> {
-  return callJsonForRenderer(
+  return callJson(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/decisions/${encodeURIComponent(requestId)}/snooze${teamQuery(teamId)}`,
     { until },
@@ -43,7 +57,7 @@ export function answerDecision(
   teamId: string | undefined,
   answer: DecisionAnswer,
 ): Promise<{ ok: boolean }> {
-  return callJsonForRenderer(
+  return callJson(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/decisions/${encodeURIComponent(requestId)}/answer${teamQuery(teamId)}`,
     answer,

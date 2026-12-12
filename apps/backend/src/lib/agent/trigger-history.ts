@@ -18,6 +18,7 @@ export const TRIGGER_CONFIG = [
   'expiresAt',
   'minIntervalSeconds',
   'payloadFilters',
+  'composio',
   'credentialMode',
   'executionCredentialAccess',
   'source',

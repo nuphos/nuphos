@@ -14,29 +14,41 @@ export type ModelSession = {
   sessionId: string
   teamId: string
   runtimeId?: string
-  /** Why the viewer may see the model but not change it. */
-  lockedHint?: string
+  /** When the transcript last showed a settings change, by anyone. */
+  settingsAt?: string
 }
 
-export function useSessionConfig(session: ModelSession | undefined, streaming: boolean) {
+/** `holdsPick`: this instance picks, so a pick it holds during a reply outlives a quit (#5623).
+ *  Read-only instances leave it be, or each would apply it again when the reply ends. */
+export function useSessionConfig(
+  session: ModelSession | undefined,
+  streaming: boolean,
+  holdsPick = false,
+) {
   const [open, setOpen] = useState(false)
   const sessionId = session?.sessionId
   const teamId = session?.teamId
   const runtimeId = session?.runtimeId
+  const settingsAt = session?.settingsAt
   const sync = useMemo(
     () =>
-      new SessionConfigSync({
-        read: () => api.agentGetSessionConfig(sessionId!, teamId!),
-        write: (selection) =>
-          api.agentSetSessionConfig(sessionId!, teamId!, selection).then((data) => {
-            announceSettingsChanged(sessionId!)
-            // The change's line in the transcript (#3699) shows now, not on the next poll.
-            announceTimelineChange(sessionId!)
+      new SessionConfigSync(
+        {
+          read: () => api.agentGetSessionConfig(sessionId!, teamId!),
+          write: (selection) =>
+            api.agentSetSessionConfig(sessionId!, teamId!, selection).then((data) => {
+              announceSettingsChanged(sessionId!)
+              // The change's line in the transcript (#3699) shows now, not on the next poll.
+              announceTimelineChange(sessionId!)
 
-            return data
-          }),
-      }),
-    [sessionId, teamId],
+              return data
+            }),
+        },
+        holdsPick && sessionId && teamId
+          ? `nuphos.heldModelPick.${teamId}.${sessionId}`
+          : undefined,
+      ),
+    [sessionId, teamId, holdsPick],
   )
   const state = useSyncExternalStore(sync.subscribe, sync.getSnapshot)
   const unnamed = namesNoModel(state.data)
@@ -58,6 +70,11 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
       window.removeEventListener('nuphos:conversation-runtime-moved', refresh)
     }
   }, [sync, sessionId])
+  // A change the session reports itself, as when it opens on a model of its own (#3789), shows
+  // in the transcript; the chip has no other word of it until the turn ends (#5407).
+  useEffect(() => {
+    if (settingsAt) void sync.refresh()
+  }, [sync, settingsAt])
   useEffect(() => {
     sync.setStreaming(streaming)
     if (open) void sync.refresh()
@@ -73,10 +90,16 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
 
   return {
     ...state,
+    teamId,
+    runtimeId,
     open,
     setOpen: (next: boolean) => {
       setOpen(next)
-      if (next) refreshLocalModels(api.localRuntimeRefreshModels, () => void sync.refresh())
+      if (next)
+        refreshLocalModels(
+          () => api.localRuntimeRefreshModels(true),
+          () => void sync.refresh(),
+        )
     },
     select: (selection: SessionConfigSelection) => {
       void sync.select(selection)

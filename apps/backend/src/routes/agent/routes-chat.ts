@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { requestAgentRunCancellation } from '@/lib/agent/run-store'
 import { logSpanError, startTraceSpan } from '@/lib/agent/tracing'
 import { logError, logEvent } from '@/lib/observability'
-import { capture } from '@/lib/posthog'
 
 import { agent } from './router'
 import { signalAgentRunCancellation } from './run-cancel'
@@ -140,17 +139,6 @@ agent.post('/chat/:streamId/report-failure', async (c) => {
     stall_detail: body.detail ?? null,
   }
 
-  capture('agent_lifecycle', {
-    distinctId: userId,
-    properties: {
-      phase: `client.${phase}`,
-      source: 'client',
-      stream_id: streamId,
-      session_id: sessionId,
-      level,
-      message,
-    },
-  })
   if (level !== 'error') {
     logEvent(level, 'agent.chat.client_breadcrumb', extras)
     const span = startTraceSpan({

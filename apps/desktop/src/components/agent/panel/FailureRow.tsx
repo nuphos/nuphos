@@ -8,8 +8,8 @@ import { CopyMessageButton } from './messageActions'
 import type { ReactNode } from 'react'
 
 /**
- * A turn that could not run: what happened and why, then the fix. A Bot chat's
- * "couldn't reply" line and a conversation's failed turn draw it the same way.
+ * A turn that could not run: what happened and why, then the fix. A conversation's
+ * failed turn draws it.
  */
 export function FailureRow({
   children,

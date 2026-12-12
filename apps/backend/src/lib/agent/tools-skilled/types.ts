@@ -47,7 +47,7 @@ export type SlackSearchToolResult = {
 }
 
 export type ExplicitUserDecision = {
-  category: 'preference' | 'approval' | 'credential' | 'integration' | 'risk_tradeoff'
+  category: 'preference' | 'approval' | 'credential' | 'integration' | 'risk_tradeoff' | 'computer'
   question: string
   /** Markdown context the user decides from without reading the chat. */
   body?: string
@@ -56,6 +56,8 @@ export type ExplicitUserDecision = {
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: DecisionQuestion[]
+  /** Transfer groups the agent pushed, shown as file cards with the question. */
+  files?: string[]
 }
 
 export type DecisionQuestion = { question: string; options?: string[]; multiSelect?: boolean }

@@ -32,6 +32,17 @@ class AgentRuntimeApiTest {
         response = """{"runtimes":[{"id":"local","provider":"codex","label":"Computer agent","status":"active","kind":"local","local":{"deviceId":"host","deviceLabel":"Laptop","online":false,"signedIn":true}}]}"""
         assertEquals(RuntimeHost("host", "Laptop", false), api.catalog().single().local)
     }
+    @Test fun statusWakesTheRuntimeAndRequiresAnOnlineAnswer() = runTest {
+        response = """{"online":false,"kind":"local"}"""
+        assertFalse(api.online("saved-id"))
+        assertEquals("GET", requests.last().method)
+        assertEquals("/teams/507f1f77bcf86cd799439011/agent-runtimes/saved-id/status", requests.last().url.encodedPath)
+        assertEquals("1", requests.last().url.queryParameter("wake"))
+        response = """{"online":true}"""
+        assertTrue(api.online("saved-id", wake = false)); assertNull(requests.last().url.queryParameter("wake"))
+        response = "{}"
+        assertThrows(NuphosApi.Failure.InvalidResponse::class.java) { kotlinx.coroutines.runBlocking { api.online("saved-id") } }
+    }
     @Test fun localRuntimeRetainsItsOwnNameSeparatelyFromComputerLabel() = runTest {
         response = """{"runtimes":[{"id":"local","provider":"codex","label":"Codex in Laptop","status":"active","kind":"local","local":{"deviceId":"host","deviceLabel":"Laptop","agentLabel":"Build helper","online":true}}]}"""
         val runtime = api.catalog().single()
@@ -122,5 +133,25 @@ class AgentRuntimeApiTest {
         assertTrue(requests.isEmpty())
         for (url in listOf("http://example.test", "https://user:pass@example.test", "javascript:alert(1)", "https:///bad")) assertFalse(runtimeHttpsUrl(url))
         assertTrue(runtimeHttpsUrl("https://example.test/auth?state=synthetic"))
+    }
+    @Test fun antigravityCallbackAddressIsAcceptedOnThatHostAndWithinTheRuntimeLine() {
+        val callback = "https://antigravity.google/oauth-callback?"
+        for (ok in listOf(
+            "${callback}code=4/0Ab-c_d&scope=https://www.googleapis.com/auth/cloud-platform&state=s",
+            "${callback}state=s&code=4%2F0Ab",
+            callback + "c".repeat(4096 - callback.length),
+        )) assertTrue(ok.take(60), validRuntimeCode(ok))
+        for (bad in listOf(
+            "https://antigravity.google.evil/oauth-callback?code=4/0Ab",
+            "https://antigravity.google@evil.example/oauth-callback?code=4/0Ab",
+            "https://antigravity.google:8443/oauth-callback?code=4/0Ab",
+            "http://antigravity.google/oauth-callback?code=4/0Ab",
+            "https://antigravity.google/other?code=4/0Ab",
+            "${callback}code=4/0Ab c",
+            "https://antigravity.google/oauth-callback",
+            callback + "c".repeat(4097 - callback.length),
+        )) assertFalse(bad.take(60), validRuntimeCode(bad))
+        assertTrue(validRuntimeCode("4/0Ab-c_d"))
+        assertTrue(validRuntimeCode("http://127.0.0.1:51881/?code=x&state=s"))
     }
 }

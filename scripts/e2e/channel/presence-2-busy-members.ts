@@ -28,7 +28,7 @@ export default {
   run: async (page, stack) => {
     await newTask(page)
     // A new Task starts on the runtime picked last, which the scenarios before took away.
-    await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+    await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     await send(page, 'Keep working E2E_HOLD E2E_DELIVERY:busy-elsewhere')
     await until('the held turn to start', async () =>
       agentEvents(stack).includes('start E2E_DELIVERY:busy-elsewhere'),
@@ -57,8 +57,11 @@ export default {
       await api(stack, 'POST', `/agent/conversations/${chat ?? ''}/channel-messages`, {
         text: `Can you look at this? ${stack.apiUrl}/teams/${stack.teamId}/agent/${busy}`,
       })
-      // The held Task's chat, kept hidden for a quick switch back, shows its dots too.
-      await page.locator('.t-typing-dot:visible').first().waitFor({ timeout: 30_000 })
+      // The held Task's chat, kept hidden for a quick switch back, says what it is at too.
+      await page
+        .locator('[role="status"].t-panel-slide:visible')
+        .first()
+        .waitFor({ timeout: 30_000 })
       await page.screenshot({ path: `${artifacts}/presence-busy-joins-turn-light.png` })
     } finally {
       await api(stack, 'POST', `/agent/conversations/${busy}/cancel-runtime`)

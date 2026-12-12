@@ -205,9 +205,19 @@ describe('local_browser', () => {
       'A site or app named by the user ("open up TikTok") means its official URL (https://www.tiktok.com)',
     )
 
-    expect(description).toContain(
-      'open that login or sign-up page here yourself, sub-agents included',
+    expect(description).toContain('open that login or sign-up page yourself, sub-agents included')
+    // show reaches only that computer's screen, so a sign-in is not handed over by it alone.
+    expect(description).toContain('which only someone sitting at it sees')
+  })
+
+  test('describes a computer running only nuphos agent as well as Desktop (#4055)', () => {
+    const description = String(
+      (localBrowserToolModule.definitions[0] as { description?: string }).description,
     )
+
+    expect(description).toContain('a headless Chromium')
+    expect(description).toContain('each conversation starts signed out')
+    expect(description).toContain('show and fill are refused there')
   })
 })
 

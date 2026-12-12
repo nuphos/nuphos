@@ -77,7 +77,17 @@ export function patchAdapter(source, helper) {
     withSteering.split(historyResult).length !== 2
   )
     throw new Error('Expected one Codex load history read and result handoff')
+  // A resume discards the history thread/resume returns. A long one in a single
+  // response line outgrows the longest string Node can read.
+  const resumeEnd =
+    '      threadId: request.sessionId\n    });\n    onSubscribed?.();\n    const codexModels'
+  if (withSteering.split(resumeEnd).length !== 2)
+    throw new Error('Expected one Codex resume without a history read')
   const resubscribing = withSteering
+    .replace(
+      resumeEnd,
+      resumeEnd.replace('request.sessionId\n', 'request.sessionId,\n      excludeTurns: true\n'),
+    )
     .replace(historyRead, '')
     .replace(historyResult, '      thread: response.thread,')
     .replaceAll(
@@ -122,6 +132,9 @@ export function patchAdapter(source, helper) {
   // for a turn/completed that never comes and the adapter keeps running, so
   // OpenAB keeps routing to a dead session. Fail the turn with the cause and
   // exit, as the Claude adapter does; the next message resumes the session.
+  // A write to a dying App Server fails with EPIPE before its exit arrives;
+  // ignore it, or Node throws it and the adapter dies without the cause. Only
+  // the exit is a death signal: a stdin error alone fails nothing.
   const exitHandler = '  codex.on("exit", (_) => {\n    connection.dispose();\n'
   const turnWait =
     '  async awaitTurnCompleted(threadId, turnId) {\n    return await new Promise((resolve) => {\n      const threadResolvers = this.getOrCreatePendingTurnCompletionResolvers(threadId);\n      threadResolvers.set(turnId, resolve);\n    });'
@@ -130,7 +143,7 @@ export function patchAdapter(source, helper) {
   const withDeath = withRestore
     .replace(
       exitHandler,
-      '  codex.on("exit", (code, signal) => {\n    connection.dispose();\n    if (!codex.killed) nuphosCodexDied(code, signal);\n',
+      '  codex.stdin.on("error", () => {});\n  codex.on("exit", (code, signal) => {\n    connection.dispose();\n    if (!codex.killed) nuphosCodexDied(code, signal);\n',
     )
     .replace(
       turnWait,
@@ -149,8 +162,15 @@ export function patchAdapter(source, helper) {
     warning +
       '    if (event.message.startsWith("Codex couldn\'t save diagnostic logs")) return null;\n',
   )
+  // A prompt can carry changed standing instructions; see nuphosInjectInstructions.
+  const turn = '    return await this.codexClient.runTurn({'
+  if (quiet.split(turn).length !== 2) throw new Error('Expected one Codex turn start')
+  const instructed = quiet.replace(
+    turn,
+    '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
+  )
   // request_user_input asks through Nuphos; see native-question.mjs.
-  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(quiet)))
+  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(instructed)))
   const nativeQuestion = readFileSync(
     new URL('../native-question.mjs', import.meta.url),
     'utf8',

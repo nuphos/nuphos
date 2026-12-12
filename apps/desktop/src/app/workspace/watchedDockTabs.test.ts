@@ -122,3 +122,44 @@ test('a watched tab off screen stays laid out invisibly; any other pane is as be
       pointerEvents: 'none',
     })
 })
+
+test("an agent's tab opens unseen in its conversation's dock, painting at a desktop's size", async () => {
+  const shown = { ...createWorkspaceTab(TEAM), id: 'shown' }
+  const store = createWorkspaceStore(
+    createWorkspaceState({
+      chat: { tabs: [shown], activeTabId: 'shown', mountedTabIds: new Set(), dockOpen: false },
+    }),
+  )
+  const globals = globalThis as unknown as { window?: Window }
+
+  globals.window ??= {} as Window
+  const unexpose = exposeDockBrowserTabs({
+    userId: 'u1',
+    getState: store.getState,
+    actions: store.actions,
+  })
+  const opened = window.nuphosOpenAgentTab?.('chat', TEAM, 'https://example.com/a?b=1')
+  const bucket = () => store.getState().buckets.chat
+  const tab = bucket()?.tabs.find((candidate) => candidate.id !== 'shown')
+
+  assert.ok(tab)
+  assert.deepEqual([tab.active, tab.browserUrl], ['team.browser', 'https://example.com/a?b=1'])
+  const unregister = registerBrowserView(tab.id, {
+    getWebContentsId: () => 9,
+  } as unknown as WebviewTag)
+
+  assert.deepEqual(await opened, { tab: tab.id, id: 9 })
+  assert.equal(bucket()?.activeTabId, 'shown')
+  assert.equal(bucket()?.mountedTabIds.has(tab.id), true)
+  // Laid out at a desktop's size while out of sight, and no phone's watch.
+  assert.deepEqual(
+    paneLayout(false, false, { width: 1440, height: 900, sessionId: 'chat', agent: true }).style
+      ?.width,
+    1440,
+  )
+  assert.equal(isWatchedDockTab(tab.id), true)
+  assert.deepEqual(watchedTabsOf('chat'), [])
+  setWatchedDockTab(tab.id, null)
+  unregister()
+  unexpose()
+})

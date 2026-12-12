@@ -11,8 +11,31 @@ class ServerQueueStoreTest {
     private val own = AgentChatApi.QueuedMessage("mine", true, "Waiting text")
     private fun store(current: () -> Boolean = { true }, writable: () -> Boolean = { true }, canSteer: () -> Boolean = { true },
         read: suspend () -> List<AgentChatApi.QueuedMessage> = { listOf(own) },
-        remove: suspend (String) -> AgentChatApi.QueueRecall = { AgentChatApi.QueueRecall(own.text) }, steer: suspend (AgentChatApi.QueuedMessage) -> Unit = {}) =
-        ServerQueueStore(current, writable, canSteer, read, remove, steer)
+        remove: suspend (String) -> AgentChatApi.QueueRecall = { AgentChatApi.QueueRecall(own.text) }, steer: suspend (AgentChatApi.QueuedMessage) -> Unit = {},
+        held: () -> AgentChatApi.UsageHold? = { null }) =
+        ServerQueueStore(current, writable, canSteer, { AgentChatApi.Queue(read(), held()) }, remove, steer)
+
+    @Test fun keepsTheUsageHoldFromTheLastReadAndDropsItOnInvalidate() = runTest {
+        var hold: AgentChatApi.UsageHold? = AgentChatApi.UsageHold("2026-09-15T13:50:00Z")
+        val queue = store(held = { hold })
+        queue.refresh()
+        assertEquals(AgentChatApi.UsageHold("2026-09-15T13:50:00Z"), queue.held)
+        hold = null
+        queue.refresh()
+        assertNull(queue.held)
+        hold = AgentChatApi.UsageHold(null)
+        queue.refresh(); queue.invalidate()
+        assertNull(queue.held)
+    }
+
+    // #5355: the held turns came from a Trigger or another agent, none of them this person's.
+    @Test fun aUsageHoldOnSomeoneElsesMessagesStillShowsTheStrip() = runTest {
+        val queue = store(read = { listOf(own.copy(id = "fire", mine = false)) }, held = { AgentChatApi.UsageHold(null) })
+        queue.refresh()
+        assertTrue(queue.items.isEmpty())
+        assertTrue(queue.shown)
+        assertFalse(store(read = { emptyList() }).also { it.refresh() }.shown)
+    }
 
     @Test fun onlyOwnMessagesRemainInServerOrder() = runTest {
         val second = own.copy(id = "second")
@@ -81,6 +104,19 @@ class ServerQueueStoreTest {
         val noSteer = store(canSteer = { false }, steer = { writes++ })
         noSteer.refresh(); noSteer.sendIntoTurn(own.id)
         assertEquals(0, writes)
+    }
+
+    @Test fun aMessageShowsAsSteeringOnlyWhileItIsSent() = runTest {
+        val held = CompletableDeferred<Unit>()
+        val queue = store(steer = { held.await() })
+        queue.refresh()
+        val steering = async { queue.sendIntoTurn(own.id) }; testScheduler.runCurrent()
+        assertEquals(setOf(own.id), queue.steering)
+        held.complete(Unit); steering.await()
+        assertTrue(queue.steering.isEmpty()); assertTrue(queue.items.isEmpty())
+        // Taking a message back is not steering it.
+        val taken = store(); taken.refresh(); taken.take(own.id)
+        assertTrue(taken.steering.isEmpty())
     }
 
     @Test fun steeringFailureRetainsRowAndCanReconcileWithServer() = runTest {

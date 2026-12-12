@@ -17,6 +17,5 @@ val LocalPlansStore = staticCompositionLocalOf<PlansStore> {
     error("PlansStore not provided")
 }
 
-val LocalConnectorsStore = staticCompositionLocalOf<ai.nuphos.android.session.ConnectorsStore> {
-    error("ConnectorsStore not provided")
-}
+/** Home's; null outside it, where a question's card cannot sign in. */
+val LocalConnectorsStore = staticCompositionLocalOf<ai.nuphos.android.session.ConnectorsStore?> { null }

@@ -226,7 +226,8 @@ export type PanelCtx = {
     activeToolCallId: string | null
     readOnly: boolean
   }
-  removeQueued: (tabId: string, queuedId: string) => Promise<void>
+  removeQueued: (tabId: string, queuedId: string) => Promise<boolean>
+  moveQueuedUp: (tabId: string, queuedId: string) => Promise<void>
   stopActive: () => void
   retractLatest: ComposerRecall['retract']
   openGenerationRef: Ref<number>
@@ -256,6 +257,9 @@ export type PanelRenderState = {
   onPanelDrop: (e: DragEvent<HTMLDivElement>) => void
   credentialSelectorControl: CredentialSelectorControl | undefined
   visibleHomeCredentialSelector: CredentialSelectorControl | undefined
+  /** The conversation's selection, as its Connect cards change it. */
+  conversationCredentialSelector: CredentialSelectorControl | undefined
+  /** The composer's picker: absent where the conversation has none of its own. */
   visibleConversationCredentialSelector: CredentialSelectorControl | undefined
   pendingPromptReady: AgentPromptSeed | null | undefined
   switchingConversation: boolean

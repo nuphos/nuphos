@@ -3,17 +3,17 @@ import { normalizeConversationActivitySource } from '@/lib/agent/conversation-ac
 import { normalizeConversationTriggerRun } from '@/lib/agent/conversation-trigger-run'
 import { canReply, generalAccessOf } from '@/lib/agent/db/access'
 import { conversationReadState } from '@/lib/agent/db/read-state'
-import { fetchCachedUsers } from '@/lib/agent/directory'
+import { isShareable } from '@/lib/agent/db/shareable'
+import { fetchDirectoryUsers } from '@/lib/agent/directory'
 import { slackThreadFallbackUrl } from '@/lib/agent/session-thread-resources'
 import { runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { getTeamMembers } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
-import { redactPersonalAccounts } from '@/lib/personal-credentials/redact'
 
 import { serializeConversationDoc } from './transcript'
 
-import type { ConversationAccess } from '@/lib/agent/db/access'
 import type { AgentConversation } from '@/lib/agent/db'
+import type { ConversationAccess } from '@/lib/agent/db/access'
 import type { NuphosUser } from '@/lib/identity'
 import type { SlackAgentThread } from '@/lib/slack/agent-bot'
 
@@ -120,13 +120,13 @@ export async function buildConversationOwnerMap(
   const missingUserIds = Array.from(new Set(userIds.filter((id) => id && !ownerById.has(id))))
 
   if (missingUserIds.length > 0) {
-    const cachedUsers = await fetchCachedUsers(missingUserIds)
+    const cachedUsers = await fetchDirectoryUsers(missingUserIds)
 
     for (const userId of missingUserIds) {
       const cachedUser = cachedUsers[userId]
 
       if (!cachedUser) continue
-      // In team scope anyone resolved via the directory cache is no longer a
+      // In team scope anyone resolved via the directory is no longer a
       // team member (e.g. their account was deleted outright), so tag them too.
       const cachedName = cachedUser.username || cachedUser.name
 
@@ -180,7 +180,7 @@ export function serializeConversationForViewer(
   const triggerRun = normalizeConversationTriggerRun(metadata)
 
   return {
-    ...serializeConversationDoc(redactPersonalAccounts(conversation, isOwner), answering),
+    ...serializeConversationDoc(conversation, answering),
     claudeCodeRuntimeAttached: true,
     agentRuntime: runtimeProvider(conversation.agentRuntime),
     runtimeId: conversation.runtimeId,
@@ -195,10 +195,14 @@ export function serializeConversationForViewer(
     watching: grants.watcherIds?.includes(viewer.id) ?? false,
     // Someone else's Task is archived for them when they archived it for themselves.
     archivedAt: grants.archivedAt ?? grants.memberArchivedAt?.[viewer.id],
+    // Who archived and restored it names people and agents: the owner's alone.
+    archiveLog: isOwner ? grants.archiveLog : undefined,
     // What this viewer may do; the list and detail routes only return what
     // they may at least read, so null here means a personal conversation.
     access,
     generalAccess: generalAccessOf(grants),
+    // Whether Share is offered: never on a Bot, its chat, or what an agent opened.
+    shareable: isShareable(grants),
     readOnly: !canReply(access),
     // iOS v0.8.0 and earlier read these two and treat a missing value as
     // false, which hides steering, approvals and Stop during a turn. Anyone

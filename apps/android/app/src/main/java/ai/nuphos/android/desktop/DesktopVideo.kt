@@ -32,7 +32,12 @@ internal class DesktopVideo {
         val info=MediaCodec.BufferInfo()
         fun drain() { while(true) { val out=decoder.dequeueOutputBuffer(info,0); if(out>=0) decoder.releaseOutputBuffer(out,true) else if(out==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue else break } }
         drain()
-        val index=decoder.dequeueInputBuffer(10_000)
+        val deadline = android.os.SystemClock.elapsedRealtime() + 250
+        var index = decoder.dequeueInputBuffer(10_000)
+        while (index == MediaCodec.INFO_TRY_AGAIN_LATER && android.os.SystemClock.elapsedRealtime() < deadline) {
+            drain()
+            index = decoder.dequeueInputBuffer(10_000)
+        }
         require(index>=0) { "Video decoder cannot keep up." }
         val input=requireNotNull(decoder.getInputBuffer(index)); require(input.capacity()>=data.size); input.clear(); input.put(data)
         decoder.queueInputBuffer(index,0,data.size,System.nanoTime()/1000,0); drain()

@@ -1,3 +1,7 @@
+import { AppError } from '@/lib/errors'
+
+import { isFolderWorkspace } from './chat-validate'
+
 import type { AgentConversation } from '@/lib/agent/db'
 
 /**
@@ -32,4 +36,30 @@ export function importedCount(
   existing: Pick<AgentConversation, 'messageCount'> | null,
 ): { messageCount?: number } {
   return body.import === true && existing ? { messageCount: existing.messageCount } : {}
+}
+
+export function validateTranscriptImportWorkspace(
+  value: unknown,
+): { kind: 'folder'; path: string } | undefined {
+  if (value === undefined) return undefined
+  if (!isFolderWorkspace(value)) {
+    throw new AppError(
+      400,
+      'invalid_request',
+      'workspace must be { kind: "folder", path } with an absolute path',
+    )
+  }
+
+  return { kind: 'folder', path: value.path }
+}
+
+export function validateTranscriptImportPermissionMode(
+  value: unknown,
+): 'auto' | 'bypass' | undefined {
+  if (value === undefined) return undefined
+  if (value !== 'auto' && value !== 'bypass') {
+    throw new AppError(400, 'invalid_request', "permissionMode must be 'auto' or 'bypass'")
+  }
+
+  return value
 }

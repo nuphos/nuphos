@@ -12,9 +12,10 @@ import type { SlackAgentThreadSummary } from '@/lib/slack/agent-bot'
 
 import { botPresence, botRuntimes } from '@/lib/agent/bot-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
-import { attentionInputRequests } from '@/lib/agent/db/pending-decision'
-import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
+import { liveAttachment } from '@/lib/agent/db/shared'
 import { lastMessage } from '@/lib/agent/last-message'
+import { usageHeld } from '@/lib/agent/pending-message-types'
+import { listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunsForSessions } from '@/lib/agent/run-store'
 import { sessionThreadResources } from '@/lib/agent/session-thread-resources'
@@ -95,43 +96,6 @@ async function activeRunsFor(conversations: ListedConversation[]) {
   )
 }
 
-const TASK_WINDOW_MS = 24 * 60 * 60 * 1000
-
-/**
- * How many of each Bot's own Tasks run or wait on someone, as counts anyone who can see
- * the Bot may read (#4270): the Tasks belong to the Bot's owner, so another member's
- * list never carries them, and their titles stay the owner's.
- */
-async function botTaskCounts(teamId: string, bots: ListedConversation[]) {
-  const counts = new Map(bots.map((bot) => [bot.sessionId, { running: 0, waiting: 0 }]))
-  const kids = (await agentConversations()
-    .find({
-      // Keyed like the { teamId, userId, parentSessionId, lastActiveAt } index: a Bot's Tasks are its owner's.
-      teamId,
-      userId: { $in: [...new Set(bots.map((bot) => bot.userId))] },
-      parentSessionId: { $in: [...counts.keys()] },
-      archivedAt: { $exists: false },
-      lastActiveAt: { $gt: new Date(Date.now() - TASK_WINDOW_MS) },
-    })
-    .limit(200)
-    .toArray()) as unknown as (ListedConversation & AgentConversation)[]
-  const states = await readRuntimeStates(
-    teamId,
-    kids.map((kid) => liveAttachment(kid)?.openabSessionId),
-  )
-  const runs = await activeRunsFor(kids)
-
-  kids.forEach((kid, i) => {
-    const count = counts.get(String(kid.parentSessionId))
-
-    if (!count) return
-    if (attentionInputRequests(kid).length > 0) count.waiting += 1
-    else if (restingRuntimeState(states[i], Boolean(runs[i])).state === 'active') count.running += 1
-  })
-
-  return counts
-}
-
 /** Owner, Slack thread and live-run enrichment for one page of `GET /agent/conversations`. */
 export async function serializeConversationList<T extends ListedConversation>(
   conversations: T[],
@@ -198,7 +162,7 @@ export async function serializeConversationList<T extends ListedConversation>(
   const bots = conversations.filter(
     (conversation) => conversation.avatar && conversation.kind !== 'channel',
   )
-  const [desktops, faces, answering, lastMessages, runtimes, taskCounts] = await Promise.all([
+  const [desktops, faces, answering, lastMessages, runtimes, holds] = await Promise.all([
     Promise.all(conversations.map((conversation) => sessionDesktops(conversation))),
     Promise.all(
       conversations.map((conversation) =>
@@ -215,7 +179,7 @@ export async function serializeConversationList<T extends ListedConversation>(
       conversations.map((conversation) => lastMessage(conversation, viewer.id).catch(() => null)),
     ),
     teamId && bots.length
-      ? botRuntimes(teamId, bots as { userId: string; runtimeId?: string }[]).catch(
+      ? botRuntimes(teamId, bots as unknown as Parameters<typeof botRuntimes>[1]).catch(
           (err: unknown) => {
             logError('agent.conversations.bot_presence.error', err, { team_id: teamId })
 
@@ -223,13 +187,14 @@ export async function serializeConversationList<T extends ListedConversation>(
           },
         )
       : undefined,
+    // A usage limit holding a Bot's queue, so its row says Out of usage as its chat does.
     teamId && bots.length
-      ? botTaskCounts(teamId, bots).catch((err: unknown) => {
-          logError('agent.conversations.bot_tasks.error', err, { team_id: teamId })
-
-          return undefined
-        })
-      : undefined,
+      ? Promise.all(
+          bots.map(async (bot) =>
+            usageHeld((await listPendingUserMessages(bot.userId, bot.sessionId))[0]),
+          ),
+        )
+      : [],
   ])
 
   return conversations.map((conversation, index) => {
@@ -271,11 +236,9 @@ export async function serializeConversationList<T extends ListedConversation>(
               ownerRemoved: Boolean(ownerById.get(conversation.userId)?.deactivated),
               runtime: runtimes[bot] ?? null,
               busy: runtimeState.state === 'active' && Boolean(run),
+              usageHold: holds[bot],
             }),
           }
-        : {}),
-      ...(taskCounts?.has(conversation.sessionId)
-        ? { tasks: taskCounts.get(conversation.sessionId) }
         : {}),
     }
   })

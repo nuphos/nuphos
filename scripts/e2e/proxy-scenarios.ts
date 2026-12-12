@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { E2E_TUNNEL } from './backend-env.ts'
 import { backendLog } from './backend-log.ts'
 import { startDesktop } from './desktop.ts'
 import { artifacts, until } from './processes.ts'
@@ -13,8 +14,8 @@ import type { Proxies } from './proxy.ts'
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 
-/** Longer than the 12 s idle timeout and four 5 s heartbeats: a tunnel left idle stays up. */
-const IDLE_MS = 20_000
+/** Longer than either side's idle timeout and five heartbeats: a tunnel left idle stays up. */
+const IDLE_MS = 5 * E2E_TUNNEL.heartbeatMs
 
 /** The system proxy as Chromium reads it on Linux without a desktop environment. */
 const SYSTEM_PROXY: Record<string, (proxies: Proxies) => Record<string, string>> = {

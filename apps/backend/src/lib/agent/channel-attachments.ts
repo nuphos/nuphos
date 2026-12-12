@@ -76,7 +76,7 @@ export async function agentFileParts(
   agent: Pick<AgentConversation, 'sessionId' | 'userId' | 'teamId'>,
   groupIds: readonly string[],
 ) {
-  if (!agent.teamId) return []
+  if (!agent.teamId || !groupIds.length) return []
   const scope = {
     teamId: new ObjectId(agent.teamId),
     userId: agent.userId,

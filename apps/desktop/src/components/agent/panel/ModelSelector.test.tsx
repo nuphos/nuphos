@@ -2,9 +2,24 @@ import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createContext, createElement, forwardRef, useContext, useEffect } from 'react'
+import {
+  act,
+  createContext,
+  createElement,
+  forwardRef,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
 
-import type { SessionConfigSelection, SessionConfigState } from '../../../api/session-config-types'
+import { decideErrorToast } from '../../../api/errors'
+
+import type { ModelControl } from './ModelSelector'
+import type {
+  SessionConfigPick,
+  SessionConfigSelection,
+  SessionConfigState,
+} from '../../../api/session-config-types'
 import type { ReactNode } from 'react'
 
 // Base UI's menu does not render in happy-dom; these keep the props the selector passes,
@@ -60,7 +75,8 @@ mock.module('../../ui/menu', () => ({
     createElement('div', { role: 'group' }, children),
   MenuGroupLabel: ({ children }: { children: ReactNode }) =>
     createElement('div', { 'data-group-label': '' }, children),
-  MenuItem: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+  MenuItem: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) =>
+    createElement('button', { onClick }, children),
   MenuSeparator: () => null,
   MenuSubmenu: ({ children }: { children: ReactNode }) => createElement('div', null, children),
   MenuSubmenuTrigger: ({ children }: { children: ReactNode }) =>
@@ -91,6 +107,50 @@ mock.module('../../ui/menu', () => ({
     ),
 }))
 
+// The runtime a new chat reads its settings from, and the session an open chat writes to.
+let runtimeRead = async (_pick: SessionConfigPick): Promise<SessionConfigState> => ({
+  status: 'dormant',
+  options: [],
+})
+let sessionRead = async (): Promise<SessionConfigState> => ({ status: 'ready', options: [] })
+let sessionWrite = (_selection: SessionConfigSelection): Promise<SessionConfigState> =>
+  sessionRead()
+
+mock.module('../../../api', () => ({
+  decideErrorToast,
+  api: {
+    atlasGetRuntimeModelConfig: (_teamId: string, _runtimeId: string, pick: SessionConfigPick) =>
+      runtimeRead(pick),
+    agentGetSessionConfig: () => sessionRead(),
+    agentSetSessionConfig: (
+      _sessionId: string,
+      _teamId: string,
+      selection: SessionConfigSelection,
+    ) => sessionWrite(selection),
+    // No computer to ask, so nothing is read again later.
+    localRuntimeRefreshModels: () => Promise.reject(new Error('no local runtime')),
+  },
+}))
+
+// This computer's Claude Code runs on a saved custom provider.
+const LOCAL = 'local_user-1_device-1'
+
+mock.module('../../../hooks/useLocalRuntimeState', () => ({
+  useLocalRuntimeState: () => ({
+    userId: 'user-1',
+    deviceId: 'device-1',
+    customProviders: {
+      'claude-code': { baseUrl: 'https://gateway.acme.example/v1', models: ['claude-sonnet-gw'] },
+    },
+  }),
+}))
+
+const opened: string[] = []
+
+mock.module('../../../app/workspace/openInApp', () => ({
+  openInApp: (href: string) => opened.push(href),
+}))
+
 const dom = new Window()
 const browser: Record<string, unknown> = {
   window: dom,
@@ -104,6 +164,8 @@ for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 const { ModelSelector } = await import('./ModelSelector')
+const { useRuntimeModelConfig } = await import('./useRuntimeModelConfig')
+const { useSessionConfig } = await import('./useSessionConfig')
 const { createRoot } = await import('react-dom/client')
 
 const opencode: SessionConfigState = {
@@ -149,7 +211,7 @@ const withEffort: SessionConfigState = {
   ],
 }
 
-function mount() {
+function mount(where: { teamId?: string; runtimeId?: string } = {}) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -175,6 +237,7 @@ function mount() {
             },
             select: (selection) => selected.push(selection),
             refresh: () => {},
+            ...where,
           },
           disabled: Boolean(hint),
           disabledHint: hint,
@@ -366,4 +429,174 @@ test('closing the menu leaves focus where the person already moved it', async ()
   await act(() => picker.root.unmount())
   message.remove()
   runtime.remove()
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((yes) => {
+    resolve = yes
+  })
+
+  return { promise, resolve }
+}
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 12; i++) await Promise.resolve()
+  })
+/** gpt-5.5 at an effort, listed by a new chat's runtime or an open chat's session. */
+const atEffort = (
+  status: SessionConfigState['status'],
+  configId: string,
+  value: string,
+): SessionConfigState => ({
+  status,
+  options: [
+    { ...withEffort.options[0], currentValue: 'gpt-5.5' },
+    { ...withEffort.options[1], id: configId, currentValue: value },
+  ],
+})
+
+function mountControl(useControl: () => ModelControl) {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  let control!: ModelControl
+
+  function Harness() {
+    control = useControl()
+
+    return createElement(ModelSelector, { control, disabled: false })
+  }
+
+  const chip = () => dom.document.querySelector('[data-model-chip]') as unknown as HTMLButtonElement
+  const slider = () =>
+    dom.document.querySelector('input[type="range"]') as unknown as HTMLInputElement | null
+
+  return {
+    root,
+    render: () => act(() => root.render(createElement(Harness))),
+    select: (selection: SessionConfigSelection) => act(() => control.select(selection)),
+    chip,
+    slider,
+    spinning: () => Boolean(chip().querySelector('.animate-spin')),
+  }
+}
+
+// An effort pick kept the old level on the chip until the runtime answered, though the
+// level was already offered.
+test('a new chat names an offered effort pick at once, before the runtime reads it back', async () => {
+  const reading = deferred<SessionConfigState>()
+
+  runtimeRead = (pick) =>
+    pick.effort === 'high'
+      ? reading.promise
+      : Promise.resolve(atEffort('dormant', 'effort', pick.effort ?? 'low'))
+  const picker = mountControl(() => {
+    const [pick, setPick] = useState<SessionConfigPick>({})
+
+    return useRuntimeModelConfig('team', 'runtime', pick, setPick)
+  })
+
+  await picker.render()
+  await settle()
+  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: gpt-5.5 Low')
+  await act(() => picker.chip().click())
+  await settle()
+  await picker.select({ configId: 'effort', value: 'high' })
+  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: gpt-5.5 High')
+  assert.equal(picker.spinning(), true, 'still being read back')
+  reading.resolve(atEffort('dormant', 'effort', 'high'))
+  await settle()
+  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: gpt-5.5 High')
+  await act(() => picker.root.unmount())
+})
+
+test('an open chat names an effort pick at once, before the session acknowledges it', async () => {
+  const writing = deferred<SessionConfigState>()
+  let confirmed = atEffort('ready', 'reasoning_effort', 'low')
+
+  sessionRead = async () => confirmed
+  sessionWrite = () => writing.promise
+  const picker = mountControl(() =>
+    useSessionConfig({ sessionId: 'session', teamId: 'team' }, false),
+  )
+
+  await picker.render()
+  await settle()
+  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: gpt-5.5 Low')
+  await act(() => picker.chip().click())
+  await settle()
+  await picker.select({ configId: 'reasoning_effort', value: 'high' })
+  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: gpt-5.5 High')
+  assert.equal(picker.spinning(), true, 'still being saved')
+  // One write at a time, so no newer pick can wait behind this one or be lost if it fails.
+  assert.equal(picker.slider()?.disabled, true)
+  confirmed = atEffort('ready', 'reasoning_effort', 'high')
+  writing.resolve(confirmed)
+  await settle()
+  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: gpt-5.5 High')
+  await act(() => picker.root.unmount())
+})
+
+// Paper board 15: behind a custom provider the list is that provider's, and says so.
+test('a custom provider names its host over the models and links to its settings', async () => {
+  const gateway: SessionConfigState = {
+    status: 'ready',
+    options: [
+      {
+        id: 'model',
+        name: 'Model',
+        kind: 'model',
+        currentValue: 'claude-sonnet-gw',
+        options: [
+          { value: 'claude-sonnet-gw', name: 'claude-sonnet-gw' },
+          { value: 'claude-haiku-gw', name: 'claude-haiku-gw' },
+        ],
+      },
+    ],
+  }
+
+  // Earlier tests leave their chips behind.
+  dom.document.body.innerHTML = ''
+  const picker = mount({ teamId: 'team-1', runtimeId: LOCAL })
+
+  await picker.render(gateway)
+  await act(() => picker.chip().click())
+  const labels = [...dom.document.querySelectorAll('[data-group-label]')].map(
+    (label) => label.textContent,
+  )
+
+  assert.deepEqual(labels, ['gateway.acme.exampleCustom provider'])
+  const edit = [...dom.document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Edit custom provider…',
+  )
+
+  await act(() => edit?.click())
+  assert.deepEqual(opened, ['/teams/team-1/agents'], 'Settings › Computers')
+  await act(() => picker.root.unmount())
+
+  // Another runtime's list keeps its own groups and no edit row.
+  const other = mount({ teamId: 'team-1', runtimeId: 'runtime-2' })
+
+  await other.render(opencode)
+  await act(() => other.chip().click())
+  assert.doesNotMatch(dom.document.body.textContent ?? '', /Custom provider|Edit custom provider/)
+  await act(() => other.root.unmount())
+})
+
+test('a runtime with effort and no model list says it picks its model itself', async () => {
+  dom.document.body.innerHTML = ''
+  const picker = mount()
+
+  await picker.render({
+    status: 'ready',
+    options: withEffort.options.filter((option) => option.kind === 'effort'),
+  })
+  await act(() => picker.chip().click())
+  assert.match(
+    dom.document.querySelector('[role="menu"]')?.textContent ?? '',
+    /This runtime picks its model itself\./,
+  )
+  await act(() => picker.root.unmount())
 })

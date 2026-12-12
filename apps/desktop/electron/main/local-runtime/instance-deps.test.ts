@@ -109,3 +109,26 @@ test('an agent this computer already had only probes', async () => {
   assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), missing)
   assert.equal(calls, 0)
 })
+
+test('an install that succeeds but leaves the CLI unfound says so instead of staying silent', async () => {
+  const install: CliInstall = {}
+  const deps = instanceControllerDeps(
+    {
+      probeCli: () => Promise.resolve(missing),
+      userEnv: () => Promise.resolve({}),
+      installCli: () => Promise.resolve(),
+    } as unknown as LocalRuntimeControllerDeps,
+    'instance-dir',
+    'u1',
+    () => undefined,
+    install,
+  )
+
+  assert.deepEqual(await deps.probeCli('codebuddy', { HOME: '/home/u' }, undefined), missing)
+  assert.equal(
+    install.error,
+    process.platform === 'win32'
+      ? 'CodeBuddy installed, but Nuphos could not find it.'
+      : 'CodeBuddy installed, but Nuphos could not find it in /home/u/.local/bin.',
+  )
+})

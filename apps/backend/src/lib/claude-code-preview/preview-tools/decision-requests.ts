@@ -1,19 +1,20 @@
 // Follow-ups to request_user_decision: the agent lists, corrects or withdraws
 // the questions it asked while they are still open in the user's Inbox.
-import { channelIdOf } from '@/lib/agent/channel-wake'
-import { agentConversations, agentMessages, getConversationBySessionId } from '@/lib/agent/db'
-import { conversationParticipantIds } from '@/lib/agent/db/participants'
+import { agentFileParts } from '@/lib/agent/channel-attachments'
+import { getConversationBySessionId } from '@/lib/agent/db'
 import {
   listOpenInputRequests,
-  resolveInputRequest,
   updateInputRequest,
+  withdrawInputRequest,
 } from '@/lib/agent/db/pending-decision'
+import { ownerBotChat } from '@/lib/agent/decision-channel-reply'
 import { botFace } from '@/lib/agent/mentions'
-import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
+
+import { owner } from './channel-members'
 
 import type { PreviewToolContext } from '../preview-tool-context'
 import type { AiSdkToolLike } from './ai-sdk-adapter'
@@ -72,7 +73,7 @@ const requestFollowUps = {
   },
   withdraw_user_decision: async (ctx: PreviewToolContext, { requestId }: RequestFollowUp) =>
     (await closedNotice(ctx, requestId)) ??
-    ((await resolveInputRequest(ctx.sessionId, requestOwner(ctx), requestId))
+    ((await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId))
       ? toolResult({ ok: true, requestId, status: 'withdrawn' })
       : toolError(NOT_OPEN)),
   list_user_decisions: async (ctx: PreviewToolContext) => {
@@ -168,10 +169,28 @@ export async function aboutRefs(
 }
 
 /**
- * The channel a question is asked in: the one whose post woke the turn that
- * asks it, read from that turn's wake notice. Any other turn (a sub-agent's
- * report, a Trigger, an answer) asks in the Bot's chat with its owner, where
- * they talk to it, when it has exactly one open. Otherwise none is guessed,
+ * The files a question shows, as channel_post takes them: finished groups pushed in
+ * this team, which any member who sees the question can then read. Or why one is not.
+ */
+export async function questionFiles(
+  ctx: PreviewToolContext,
+  files: unknown,
+): Promise<string[] | string> {
+  if (!Array.isArray(files) || files.length === 0) return []
+
+  try {
+    const parts = await agentFileParts(await owner(ctx), files as string[])
+
+    return parts.map((part) => part.groupId)
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/**
+ * The channel a question is asked in: the Bot's chat with its owner, where they talk to it,
+ * when it has exactly one open, whatever woke the turn. Other members of a channel never see
+ * the owner's answer; a Bot that wants one there posts it itself. Otherwise none is guessed,
  * nor for the questions a card answers by itself.
  */
 async function askedInChannel(
@@ -179,15 +198,7 @@ async function askedInChannel(
   category: unknown,
 ): Promise<{ channelId?: string }> {
   if (category === 'credential' || category === 'integration') return {}
-  const owner = requestOwner(ctx)
-  const latest = await agentMessages().findOne(
-    { sessionId: ctx.sessionId, userId: owner, role: 'user' },
-    { sort: { index: -1 }, projection: { metadata: 1 } },
-  )
-  const metadata = parseMessageMetadata(latest?.metadata)
-  const channelId =
-    (metadata && channelIdOf({ source: metadata.source, metadata })) ??
-    (await botChat(ctx.sessionId, owner))
+  const channelId = await ownerBotChat(ctx.sessionId, requestOwner(ctx))
 
   return channelId ? { channelId } : {}
 }
@@ -223,23 +234,4 @@ export async function askInChannel(
   }
 
   return asked
-}
-
-/** The owner's one open 1:1 chat with this Bot: a channel whose only members are the two. */
-async function botChat(botId: string, owner: string): Promise<string | undefined> {
-  const chats = (
-    await agentConversations()
-      .find(
-        {
-          userId: owner,
-          kind: 'channel',
-          agentSessionIds: [botId],
-          archivedAt: { $exists: false },
-        },
-        { projection: { sessionId: 1, userId: 1, participantIds: 1 } },
-      )
-      .toArray()
-  ).filter((chat) => conversationParticipantIds(chat).length === 1)
-
-  return chats.length === 1 ? chats[0]!.sessionId : undefined
 }

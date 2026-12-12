@@ -1,5 +1,5 @@
 import { agentConversations } from '@/lib/agent/db'
-import { fetchCachedTeams, fetchCachedUsers } from '@/lib/agent/directory'
+import { fetchDirectoryTeams, fetchDirectoryUsers } from '@/lib/agent/directory'
 import { foldByKey, foldTotals } from '@/lib/agent/finops-fold'
 import { rangeFilter } from '@/lib/agent/finops-range'
 import { agentTokenUsage } from '@/lib/agent/token-usage'
@@ -148,7 +148,7 @@ export async function getFinopsSummary(
   const { rows, totals, counts, tokenRows } = await runLevel(teamKey, {
     createdAt: rangeFilter(range),
   })
-  const teamNames = await fetchCachedTeams(rows.map((row) => row.key).filter(Boolean))
+  const teamNames = await fetchDirectoryTeams(rows.map((row) => row.key).filter(Boolean))
 
   return {
     range: range.key,
@@ -181,7 +181,7 @@ export async function getFinopsTeamUsers(
   range: FinopsRange,
 ): Promise<{ users: FinopsUserRow[] }> {
   const { rows, counts } = await runLevel('$userId', teamMatch(teamId, range))
-  const userNames = await fetchCachedUsers(rows.map((row) => row.key))
+  const userNames = await fetchDirectoryUsers(rows.map((row) => row.key))
 
   return {
     users: rows.map((row) => ({

@@ -1,4 +1,4 @@
-import { attentionInputRequests, botIsOnboarding } from '../../lib/agentInputRequests.ts'
+import { botIsOnboarding, waitingInputRequests } from '../../lib/agentInputRequests.ts'
 import { chatRowIndicator, runtimeTurnActive } from '../../lib/runtimeExecution.ts'
 import { subAgentState } from '../../lib/subAgentState.ts'
 
@@ -19,15 +19,12 @@ export type Activity =
 export function activityOf(bot: Run | undefined, kids: Run[]): Activity {
   const runs = [...(bot ? [bot] : []), ...kids]
 
-  if (runs.some((run) => attentionInputRequests(run.conversation).length > 0))
+  if (runs.some((run) => waitingInputRequests(run.conversation).length > 0))
     return { kind: 'asking' }
   if (bot && runtimeTurnActive(bot.runtimeState)) return { kind: 'working', run: bot }
   const busy = kids.find((kid) => runtimeTurnActive(kid.runtimeState))
 
   if (busy) return { kind: 'working', run: busy }
-  // Someone else's Bot: its Tasks are not in this viewer's list, only how many run (#4270).
-  if (bot && kids.length === 0 && (bot.conversation.tasks?.running ?? 0) > 0)
-    return { kind: 'working', run: bot }
   // A Bot still in setup says so only while nothing runs: a working Bot shows it works.
   if (
     bot &&

@@ -100,6 +100,14 @@ describe('independent Bot bundle admission', () => {
     await expect(readBotBundle(bundle([[path, 'unsafe']]))).rejects.toThrow()
   })
 
+  test('refuses a ZIP over 100 MB, the most a Cloudflare-fronted server takes in one request', async () => {
+    await expect(readBotBundle(new Uint8Array(100_000_001))).rejects.toThrow('upload limit')
+  })
+
+  test('does not refuse a ZIP of exactly 100 MB at the size check', async () => {
+    await expect(readBotBundle(new Uint8Array(100_000_000))).rejects.not.toThrow('upload limit')
+  })
+
   test('rejects links, encrypted archives and normalized duplicate paths', async () => {
     const files: [string, string][] = [['manifest.json', JSON.stringify(manifest())]]
 

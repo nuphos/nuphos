@@ -34,17 +34,20 @@ struct RuntimesPage: View {
         let store = store
         return Group {
             if store.phase == .loaded, store.selectedTeam == nil {
-                SetupEmptyState(title: "No workspace yet", message: "Create or join a workspace before connecting a computer.", actionTitle: "Set up workspace") { showWorkspaceSetup = true }
+                SetupEmptyState(title: "No team yet", message: "Create or join a team before connecting a computer.", actionTitle: "Set up a team") { showWorkspaceSetup = true }
             } else if !store.runtimesLoaded, let error = store.runtimesError {
                 ContentUnavailableView {
                     Label("Couldn't load runtimes", image: "lucide-wifi-off")
                 } description: { Text(error) } actions: {
-                    Button("Try again") { Task { await store.loadRuntimes(force: true) } }.buttonStyle(.bordered)
+                    Button("Try again") { Task { await store.loadRuntimes() } }.buttonStyle(.bordered)
                 }
             } else if !store.runtimesLoaded {
                 ProgressView().tint(Theme.muted)
-            } else if boxes.isEmpty {
+            } else if boxes.isEmpty, !thisIPhoneAvailable {
                 SetupEmptyState(title: "Connect your first runtime", message: "Connect a computer so your Bots and tasks have a place to work.", actionTitle: "Set up a computer") { showSetup = true }
+                    // Home shows the same empty state underneath; this one is the page's own.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("runtimes-empty")
             } else { list }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,7 +65,7 @@ struct RuntimesPage: View {
         .environment(\.desktopBeside, nil)
         .task(id: store.selectedTeam?.id) {
             if store.teams.isEmpty { await store.loadTeams() }
-            async let agents: Void = store.loadRuntimes(force: true)
+            async let agents: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             _ = await (agents, quotas)
         }
@@ -98,14 +101,23 @@ struct RuntimesPage: View {
         } message: { Text($0) }
         // A Box's runtimes join once it is up, and leave when it pauses: read them again then.
         .onChange(of: store.agentDevices.map { $0.box?.state ?? "" }) { _, _ in
-            Task { await store.loadRuntimes(force: true) }
+            Task { await store.loadRuntimes() }
         }
         .refreshable {
-            async let agents: Void = store.loadRuntimes(force: true)
+            async let agents: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             async let devices: Void = store.loadAgentDevices()
             _ = await (agents, quotas, devices)
         }
+    }
+
+    /// This build has the in-app runtime, so this iPhone can be used as a computer (#6335).
+    private var thisIPhoneAvailable: Bool {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        ThisIPhone.offered
+        #else
+        false
+        #endif
     }
 
     private func delete(_ device: AgentDevice) async {
@@ -115,7 +127,7 @@ struct RuntimesPage: View {
                 "DELETE", NewBox.deletePath(deviceId: device.deviceId), query: [URLQueryItem(name: "teamId", value: team.id)],
                 token: store.token, body: JSONValue?.none, timeout: 60)
             async let devices: Void = store.loadAgentDevices()
-            async let runtimes: Void = store.loadRuntimes(force: true)
+            async let runtimes: Void = store.loadRuntimes()
             _ = await (devices, runtimes)
         } catch {
             deleteFailure = error.localizedDescription
@@ -124,54 +136,68 @@ struct RuntimesPage: View {
 
     private var list: some View {
         List {
-            if boxes.isEmpty {
-                ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to connect it and add a runtime."))
-                    .listRowBackground(Color.clear)
+            #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+            // Until Nuphos lists this iPhone as a computer, its rows stand under a heading of their own.
+            if ThisIPhone.offered, thisIPhoneBox == nil {
+                Section {
+                    ThisIPhoneHeader().listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                    ThisIPhoneRows()
+                }
+                .listRowBackground(Theme.surface)
             }
-            ForEach(boxes) { box in
+            #endif
+            ForEach(orderedBoxes) { box in
                 Section {
                     SelectorBoxHeader(box: box, current: false, expanded: true, metricsUnavailable: store.agentDevicesError, showsChevron: false)
                         .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                    #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+                    // This iPhone's own state and Stop, above its runtimes as a Box's are.
+                    if box.id == thisIPhoneBox?.id { ThisIPhoneRows() }
+                    #endif
                     if let device = box.device, let state = device.box?.state, NewBox.stateLabel(state) != nil {
                         BoxStateRow(device: device, state: state)
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                     }
-                    // The backend names it only for a computer the viewer may open; it needs no runtime.
-                    if let runtimeId = box.device?.desktopRuntimeId, let team = store.selectedTeam {
-                        Button {
-                            desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
-                        } label: {
-                            Label { Text("Open computer desktop") } icon: { LucideIcon("monitor") }
-                                .font(.system(size: 15)).foregroundStyle(Theme.heading)
-                        }
-                        .accessibilityIdentifier("desktop-\(box.id)")
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                    }
-                    ForEach(box.agents) { runtime in
-                        NavigationLink {
-                            RuntimeDestination(runtime: runtime).environment(store)
-                        } label: {
-                            SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false)
-                        }
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                    }
-                    // Adding a runtime configures the computer, so it is for its managers,
-                    // exactly as Desktop's + is (canAddRuntime).
-                    if let device = box.device, device.canAddRuntime {
-                        Button {
-                            adding = .init(device: device, existing: box.agents)
-                        } label: {
-                            Label { Text("New runtime") } icon: { LucideIcon("plus") }
-                                .font(.system(size: 15)).foregroundStyle(Theme.heading)
-                        }
-                        .accessibilityIdentifier("new-runtime-\(box.id)")
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                    } else if box.agents.isEmpty, let device = box.device, device.box == nil {
-                        Text(device.access == "use"
-                            ? "No runtime yet. Ask its owner to add one."
-                            : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    // This iPhone's runtimes, and their sign-in, come after Use this iPhone: until it is
+                    // on and online they could not answer, so they stay out of sight.
+                    if !waitsForThisIPhone(box) {
+                        // The backend names it only for a computer the viewer may open; it needs no runtime.
+                        if let runtimeId = box.device?.desktopRuntimeId, let team = store.selectedTeam {
+                            Button {
+                                desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
+                            } label: {
+                                Label { Text("Open computer desktop") } icon: { LucideIcon("monitor") }
+                                    .font(.system(size: 15)).foregroundStyle(Theme.heading)
+                            }
+                            .accessibilityIdentifier("desktop-\(box.id)")
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
+                        ForEach(box.agents) { runtime in
+                            NavigationLink {
+                                RuntimeDestination(runtime: runtime).environment(store)
+                            } label: {
+                                SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false)
+                            }
+                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
+                        // Adding a runtime configures the computer, so it is for its managers,
+                        // exactly as Desktop's + is (canAddRuntime).
+                        if let device = box.device, device.canAddRuntime {
+                            Button {
+                                adding = .init(device: device, existing: box.agents)
+                            } label: {
+                                Label { Text("New runtime") } icon: { LucideIcon("plus") }
+                                    .font(.system(size: 15)).foregroundStyle(Theme.heading)
+                            }
+                            .accessibilityIdentifier("new-runtime-\(box.id)")
+                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        } else if box.agents.isEmpty, let device = box.device, device.box == nil {
+                            Text(device.access == "use"
+                                ? "No runtime yet. Ask its owner to add one."
+                                : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
+                                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                                .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
                     }
                     if let device = box.device, NewBox.deletable(isBox: device.box != nil, access: device.access) {
                         Button(role: .destructive) { deleting = device } label: {
@@ -188,6 +214,41 @@ struct RuntimesPage: View {
         .listSectionSpacing(20)
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        // Nuphos lists this iPhone, or shows it offline, once it starts or stops here.
+        .onChange(of: ThisIPhone.shared.online) { _, _ in
+            Task {
+                async let devices: Void = store.loadAgentDevices()
+                async let runtimes: Void = store.loadRuntimes()
+                _ = await (devices, runtimes)
+            }
+        }
+        #endif
+    }
+
+    /// This iPhone's computer, once Nuphos lists it.
+    private var thisIPhoneBox: SelectorBox? {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        guard ThisIPhone.offered, let deviceId = ThisIPhone.shared.state.deviceId else { return nil }
+        return boxes.first { $0.device?.deviceId == deviceId }
+        #else
+        nil
+        #endif
+    }
+
+    /// This iPhone's computer while it is not running here: only Use this iPhone leads on from it.
+    private func waitsForThisIPhone(_ box: SelectorBox) -> Bool {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        box.id == thisIPhoneBox?.id && !ThisIPhone.shared.online
+        #else
+        false
+        #endif
+    }
+
+    /// This iPhone's computer first, since it is the one this page controls.
+    private var orderedBoxes: [SelectorBox] {
+        guard let mine = thisIPhoneBox else { return boxes }
+        return [mine] + boxes.filter { $0.id != mine.id }
     }
 }
 
@@ -211,7 +272,7 @@ private struct RuntimeDestination: View {
     }
 }
 
-private struct AgentSignInInstructions: View {
+struct AgentSignInInstructions: View {
     let runtime: RuntimeInstance
     /// A teammate's computer: only its owner can sign it in.
     var teammate = false
@@ -234,14 +295,14 @@ private struct AgentSignInInstructions: View {
         return teammate ? String(localized: "Ask its owner to sign in") : String(localized: "Sign in on \(local.deviceLabel)")
     }
 
-    /// The Runtimes page is in Nuphos on a computer, not in this app.
-    private var steps: String {
+    /// The Runtimes page signs a runtime in from this app as well as from Nuphos on a computer.
+    var steps: String {
         guard let local = runtime.local else {
-            return String(localized: "A workspace administrator can sign it in from the Runtimes page in Nuphos on their computer.")
+            return String(localized: "A team administrator can sign it in from the Runtimes page.")
         }
         return teammate
-            ? String(localized: "\(local.deviceLabel) belongs to a teammate, so only they can sign it in. Ask them to open Nuphos on it and choose Sign in on the Runtimes page.")
-            : String(localized: "On \(local.deviceLabel), open Nuphos, go to the Runtimes page and choose Sign in for this runtime.")
+            ? String(localized: "\(local.deviceLabel) belongs to a teammate, so only they can sign it in. Ask them to choose Sign in for this runtime on the Runtimes page.")
+            : String(localized: "Choose Sign in for this runtime on the Runtimes page, here or in Nuphos on \(local.deviceLabel).")
     }
 }
 

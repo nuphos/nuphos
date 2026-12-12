@@ -1,5 +1,7 @@
 import { canEditAccess } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
+import { errorTelemetryProperties, logEvent } from '@/lib/observability'
+import { deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import { teamByosBindings } from '@/models'
 
 import type { BindingCollection } from '@/lib/byos/access-routes'
@@ -83,4 +85,36 @@ export async function disconnectBinding(
   }
 
   return result
+}
+
+/**
+ * `disconnectBinding` for a binding that holds a Composio account, then a best-effort delete of
+ * that account. A reconnect keeps the binding's id and member list and swaps only its account.
+ */
+export async function disconnectComposioBinding(
+  c: Context,
+  teamId: ObjectId,
+  collection: BindingCollection,
+  binding: { id: ObjectId; composioAccountId: string },
+  provider: { key: string; name: string },
+): Promise<void> {
+  const pulled = await disconnectBinding(c, teamId, collection, {
+    id: binding.id,
+    composioAccountId: binding.composioAccountId,
+  })
+
+  // The binding read before the pull is gone or holds another account: that account must stay.
+  if (pulled.matchedCount === 0) {
+    throw new AppError(
+      409,
+      `${provider.key}_reconnect_conflict`,
+      `This ${provider.name} connection was reconnected or removed while you were disconnecting it. Reload and try again.`,
+    )
+  }
+  // After the guarded pull, so a disconnect that loses to an access change never deletes the
+  // connection the binding still uses. Best effort, like the Asana and Plaud revokes: the
+  // binding is already gone, and a failure only leaves an unreferenced Composio account.
+  await deleteComposioAccount(binding.composioAccountId).catch((cause: unknown) => {
+    logEvent('warn', `${provider.key}.disconnect_cleanup_failed`, errorTelemetryProperties(cause))
+  })
 }

@@ -152,36 +152,7 @@ export function readTeamIdCandidate(c: Context, bodyTeamId?: unknown): string | 
 }
 
 export function normalizeCredentialSelection(input: unknown): AgentCredentialSelection {
-  if (!input || typeof input !== 'object') {
-    return {
-      awsRoleIds: [],
-      gcpServiceAccountIds: [],
-      linodeAccountIds: [],
-      hetznerAccountIds: [],
-      tencentAccountIds: [],
-      aliyunAccountIds: [],
-      volcengineAccountIds: [],
-      azureAccountIds: [],
-      huaweiAccountIds: [],
-      onpremClusterIds: [],
-      betterStackIntegrationIds: [],
-      uptimeKumaInstanceIds: [],
-      linearWorkspaceIds: [],
-      jiraSiteIds: [],
-      asanaAccountIds: [],
-      sentryAccountIds: [],
-      tailscaleClientIds: [],
-      zeaburIds: [],
-      vantaIntegrationIds: [],
-      secureframeIntegrationIds: [],
-      resendIntegrationIds: [],
-      trelloIntegrationIds: [],
-      posthogIntegrationIds: [],
-      plaudAccountIds: [],
-      deviceIds: [],
-    }
-  }
-  const raw = input as Record<string, unknown>
+  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
 
   return {
     awsRoleIds: normalizeObjectIdList(raw.awsRoleIds, 'awsRoleIds'),
@@ -220,7 +191,16 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'posthogIntegrationIds',
     ),
     plaudAccountIds: normalizeObjectIdList(raw.plaudAccountIds, 'plaudAccountIds'),
+    figmaIntegrationIds: normalizeObjectIdList(raw.figmaIntegrationIds, 'figmaIntegrationIds'),
+    supabaseIntegrationIds: normalizeObjectIdList(
+      raw.supabaseIntegrationIds,
+      'supabaseIntegrationIds',
+    ),
+    vercelIntegrationIds: normalizeObjectIdList(raw.vercelIntegrationIds, 'vercelIntegrationIds'),
+    canvaIntegrationIds: normalizeObjectIdList(raw.canvaIntegrationIds, 'canvaIntegrationIds'),
     deviceIds: normalizeStringList(raw.deviceIds, 'deviceIds'),
+    // Opt-in. Absent and [] both select nothing; this is not a team-wide connector.
+    mcpServerIds: normalizeObjectIdList(raw.mcpServerIds, 'mcpServerIds'),
     // Absent stays absent for these: undefined is team-wide reach, unlike an explicit empty list.
     githubInstallationIds: normalizeOptionalStringList(
       raw.githubInstallationIds,
@@ -244,10 +224,8 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
     instaboxAccountIds: normalizeOptionalObjectIdList(raw.instaboxAccountIds, 'instaboxAccountIds'),
     teamIdentity: normalizeProviders(raw, 'teamIdentity', ['github', 'linear'] as const),
     personalCredentialIds: normalizeProviders(raw, 'personalCredentialIds', PERSONAL_PROVIDERS),
-    personalConnectionIds: normalizeOptionalObjectIdList(
-      raw.personalConnectionIds,
-      'personalConnectionIds',
-    ),
+    ...(raw.allCredentials === true ? { allCredentials: true } : {}),
+    ...(raw.allDevices === true ? { allDevices: true } : {}),
   }
 }
 

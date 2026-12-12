@@ -44,6 +44,8 @@ function conversationShell(data: ConversationTranscriptSync) {
     runtimeId: data.runtimeId,
     runtimeLabel: data.runtimeLabel,
     parentSessionId: data.parentSessionId,
+    webhookId: data.webhookId,
+    workspace: data.workspace,
   })
 }
 
@@ -58,6 +60,7 @@ async function recordTranscript(
     ...(setFirstMessage ? { firstMessage: data.firstMessage.slice(0, 500) } : {}),
     messageCount: count,
     transcriptUpdatedAt: now,
+    transcriptWrittenAt: now,
     lastActiveAt: now,
     ...(data.teamId ? { teamId: data.teamId } : {}),
     ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),

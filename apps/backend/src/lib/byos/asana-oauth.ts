@@ -129,11 +129,8 @@ export type ExchangedTokens = {
   account: AsanaAccount | null
 }
 
-// Exported for unit testing the refresh-token-not-rotated fallback + expiry math.
-export function parseTokenResponse(
-  raw: RawTokenResponse,
-  fallbackRefreshToken?: string,
-): ExchangedTokens {
+// Exported for unit testing the refresh-token handling + expiry math.
+export function parseTokenResponse(raw: RawTokenResponse): ExchangedTokens {
   const account: AsanaAccount | null = raw.data?.gid
     ? { gid: raw.data.gid, name: raw.data.name ?? null, email: raw.data.email ?? null }
     : null
@@ -141,8 +138,9 @@ export function parseTokenResponse(
   return {
     accessToken: raw.access_token,
     // Asana refresh tokens are long-lived and not rotated, so a refresh
-    // response omits refresh_token — keep the one we already hold.
-    refreshToken: raw.refresh_token ?? fallbackRefreshToken ?? null,
+    // response omits refresh_token. Null tells the caller to keep the stored
+    // ciphertext rather than re-encrypt the same token.
+    refreshToken: raw.refresh_token ?? null,
     expiresAt: raw.expires_in ? new Date(Date.now() + raw.expires_in * 1000) : null,
     scope: raw.scope ?? '',
     account,
@@ -198,7 +196,7 @@ export async function refreshTokens(
     refresh_token: refreshToken,
   })
 
-  return parseTokenResponse(raw, refreshToken)
+  return parseTokenResponse(raw)
 }
 
 // Best-effort revocation of the grant at Asana on unbind. Asana's revoke

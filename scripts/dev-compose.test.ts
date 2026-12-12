@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { parseStackCommand, stackEnvText } from './dev-compose.ts'
+import { hostBackendUrl, parseStackCommand, stackEnvText, withEnv } from './dev-compose.ts'
 
 test('stop, ps and logs map to compose subcommands', () => {
   assert.deepEqual(parseStackCommand(['stop']), { kind: 'run', args: ['stop'] })
@@ -24,11 +24,31 @@ test('reset asks first unless --yes is passed', () => {
   assert.deepEqual(parseStackCommand(['reset', '--yes']), { kind: 'reset', confirmed: true })
 })
 
-test('runtime-password prints the password the runtime generated', () => {
-  assert.deepEqual(parseStackCommand(['runtime-password']), {
-    kind: 'run',
-    args: ['exec', '-T', 'runtime', 'cat', '/home/node/.nuphos-runtime/auth-key'],
+test('join takes a token and, optionally, the backend port', () => {
+  assert.deepEqual(parseStackCommand(['join', 'nbj_x']), {
+    kind: 'join',
+    token: 'nbj_x',
+    port: null,
   })
+  assert.deepEqual(parseStackCommand(['join', 'nbj_x', '3100']), {
+    kind: 'join',
+    token: 'nbj_x',
+    port: 3100,
+  })
+  assert.deepEqual(parseStackCommand(['join']), { kind: 'usage' })
+  assert.deepEqual(parseStackCommand(['join', 'nbj_x', 'abc']), { kind: 'usage' })
+})
+
+test('the runtime container reaches a host backend through host.docker.internal', () => {
+  assert.equal(hostBackendUrl(3100), 'http://host.docker.internal:3100')
+})
+
+test('withEnv replaces a key in place and appends the ones it lacks', () => {
+  assert.equal(
+    withEnv('A=1\nNUPHOS_JOIN_TOKEN=old\n', { NUPHOS_JOIN_TOKEN: 'new', NUPHOS_API_URL: 'u' }),
+    'A=1\nNUPHOS_JOIN_TOKEN=new\nNUPHOS_API_URL=u\n',
+  )
+  assert.equal(withEnv('A=1', { B: '2' }), 'A=1\nB=2\n')
 })
 
 test('instances lists, and rm names the one to remove', () => {

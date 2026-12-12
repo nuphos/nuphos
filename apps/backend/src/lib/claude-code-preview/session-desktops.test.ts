@@ -124,17 +124,37 @@ describe('a computer card’s automatic updates switch', () => {
     const { createMemoryPresenceStore } = await import('@/lib/agent/devices/local-runtime/presence')
     const { ownComputer } = await import('./session-desktops')
     const presence = createMemoryPresenceStore()
-    const ref = { userId: 'owner', deviceId: 'srv', autoInstall: false }
+    const ref = {
+      userId: 'owner',
+      deviceId: 'srv',
+      autoInstall: false,
+      memoryProtection: { enabled: false, stopDocker: false },
+    }
 
     expect((await ownComputer(ref, 'owner', presence)).autoInstall).toBe(false)
+    expect((await ownComputer(ref, 'owner', presence)).memoryProtection).toEqual({
+      enabled: false,
+      stopDocker: false,
+    })
     await presence.claim('owner', 'srv', 'c1', {
       conn: 'c1',
-      status: { agents: {}, autoInstall: true } as LocalRuntimeStatus,
+      status: {
+        agents: {},
+        autoInstall: true,
+        memoryProtection: { enabled: true, stopDocker: true },
+      } as LocalRuntimeStatus,
       seenAt: Date.now(),
     })
     expect((await ownComputer(ref, 'owner', presence)).autoInstall).toBe(true)
+    expect((await ownComputer(ref, 'owner', presence)).memoryProtection).toEqual({
+      enabled: true,
+      stopDocker: true,
+    })
     expect(
       (await ownComputer({ userId: 'owner', deviceId: 'new' }, 'admin', presence)).autoInstall,
+    ).toBeUndefined()
+    expect(
+      (await ownComputer({ userId: 'owner', deviceId: 'new' }, 'admin', presence)).memoryProtection,
     ).toBeUndefined()
   })
 })

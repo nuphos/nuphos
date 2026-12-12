@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { isSubAgentActive, rowDot, rowIndicator, subAgentState } from './subAgentState.ts'
+import { gutterDot, rowDot, subAgentState } from './subAgentState.ts'
 
 import type { RuntimeExecution } from './runtimeExecution.ts'
 import type { AgentInputRequest } from '../api/agent-types.ts'
@@ -27,6 +27,16 @@ test('an open question makes a sub-agent wait, even while it runs', () => {
   assert.equal(subAgentState({ inputRequests: [request('open')] }, turn), 'waiting')
 })
 
+test('a turn held on a tool approval waits, so its row is found without opening it', () => {
+  const approving: RuntimeExecution = {
+    ...turn,
+    requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'tool-1', createdAt: 1 }],
+  }
+
+  assert.equal(subAgentState({}, approving), 'waiting')
+  assert.equal(rowDot({ parentSessionId: 'parent' }, approving, false), 'waiting')
+})
+
 test('a running turn or background work runs', () => {
   assert.equal(subAgentState({}, turn), 'running')
   assert.equal(subAgentState({}, background), 'running')
@@ -37,12 +47,6 @@ test('answered questions, idle, stopped, disconnected and unknown runtimes are d
   assert.equal(subAgentState({}, stopped), 'done')
   assert.equal(subAgentState({}, disconnected), 'done')
   assert.equal(subAgentState({}, undefined), 'done')
-})
-
-test('waiting and running sub-agents are active, done ones are not', () => {
-  assert.equal(isSubAgentActive({ inputRequests: [request('open')] }, undefined), true)
-  assert.equal(isSubAgentActive({}, background), true)
-  assert.equal(isSubAgentActive({}, idle), false)
 })
 
 test('a thread ignores its unread state, whatever it is doing', () => {
@@ -71,16 +75,24 @@ test('a top level chat has a dot while it is unread', () => {
   assert.equal(rowDot({ inputRequests: [request('open')] }, idle, false), null)
 })
 
-test('an open question outranks work but not a failed run', () => {
-  assert.equal(rowIndicator(idle, 'waiting'), 'waiting')
-  assert.equal(rowIndicator(turn, 'waiting'), 'waiting')
-  assert.equal(rowIndicator(background, 'waiting'), 'waiting')
-  assert.equal(rowIndicator({ ...idle, schemaVersion: 2, phase: 'failed' }, 'waiting'), 'error')
+test("a row's gutter shows its own dot, else a folded child's, and only on conversation rows", () => {
+  const row = { key: 'agent-session:a' }
+
+  assert.equal(gutterDot({ ...row, dot: 'unread' }, [{ dot: 'waiting' }]), 'unread')
+  assert.equal(gutterDot(row, [{ dot: null }, { dot: 'waiting' }]), 'waiting')
+  assert.equal(gutterDot(row, []), null)
+  assert.equal(gutterDot({ key: 'agents', dot: 'unread' }, []), undefined)
 })
 
-test('an unread reply still loses to work', () => {
-  assert.equal(rowIndicator(idle, 'unread'), 'unread')
-  assert.equal(rowIndicator(turn, 'unread'), 'turn')
-  assert.equal(rowIndicator(background, 'unread'), 'background')
-  assert.equal(rowIndicator(idle, null), 'none')
+const snoozed = (snoozedUntil: string) => ({
+  inputRequests: [{ ...request('open'), snoozedUntil }],
+})
+
+test('a question snoozed to a time still to come does not make a sub-agent wait until then', () => {
+  assert.equal(subAgentState(snoozed('2999-01-01T09:00:00Z'), turn), 'running')
+  assert.equal(
+    rowDot({ parentSessionId: 'parent', ...snoozed('2999-01-01T09:00:00Z') }, idle, false),
+    null,
+  )
+  assert.equal(subAgentState(snoozed('2026-01-01T09:00:00Z'), idle), 'waiting')
 })

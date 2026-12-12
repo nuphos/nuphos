@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -77,6 +78,21 @@ class QuestionOtherFixtureDeviceTest {
         assertEquals(listOf("After QA signs off"), answers)
     }
 
+    /** #5112: the keyboard's return key sends an answer in words, as Send beside it does, and adds no new line. */
+    @Test fun theReturnKeySendsAnAnswerInWords() {
+        val answers = mutableListOf<String>()
+        screen {
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                BotQuestionCard(deploy, onOpen = {}, onConnect = {}, onAnswer = { answers += it }, showsFrom = false)
+            }
+        }
+        compose.onNodeWithText("Other…").performClick()
+        val words = compose.onNodeWithTag("bot-question-answer")
+        words.performTextInput("Ship after the freeze")
+        words.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        compose.runOnIdle { assertEquals("Return does not send the answer", listOf("Ship after the freeze"), answers) }
+    }
+
     @Test fun inboxGroupsQuestionsAndAnswersOneAtATime() {
         val answers = mutableListOf<Pair<String, String>>()
         val inbox = OpenQuestions(object : OpenQuestions.Source {
@@ -99,13 +115,14 @@ class QuestionOtherFixtureDeviceTest {
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(3)
         compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
         capture("inbox-grouped")
-        compose.onNodeWithText(staging.request.question).performClick()
+        // A Bot's group follows the question with " · <Task title>", as on iOS.
+        compose.onNodeWithText(staging.request.question, substring = true).performClick()
         capture("inbox-detail")
         compose.onNodeWithTag("bot-question-answer").assertIsDisplayed().performTextInput("The arm64 pool")
         compose.onNodeWithTag("bot-question-send").performClick()
         compose.onNodeWithText("Ship it").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(staging.sessionId to staging.request.id), answers) }
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithTag("inbox-back").performClick()
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(2)
     }
 
@@ -126,7 +143,7 @@ class QuestionOtherFixtureDeviceTest {
         compose.onNodeWithTag("inbox-list").performScrollToIndex(28)
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed().performClick()
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithTag("inbox-back").performClick()
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed()
         compose.onNodeWithText("Synthetic question 1").assertIsNotDisplayed()
     }
@@ -223,6 +240,10 @@ class QuestionOtherFixtureDeviceTest {
         }
         // One line, cut, with the body under it.
         val title = compose.onNodeWithTag("bot-question-title")
+        assertTrue(title.fetchSemanticsNode().config.contains(SemanticsProperties.Heading))
+        // No category label under it, as on iOS (#6156).
+        compose.onNodeWithTag("bot-question-category").assertDoesNotExist()
+        compose.onNodeWithText("Approval needed").assertDoesNotExist()
         assertEquals(1, layout(title).lineCount)
         assertTrue(layout(title).hasVisualOverflow)
         compose.onNodeWithText("Idle since the migration.", substring = true).assertExists()

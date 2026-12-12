@@ -1,12 +1,10 @@
 import { useReducer } from 'react'
 
 import { useAccountLabelledInstances } from '../../../hooks/useAccountLabelledInstances'
-import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { useRuntimeInstances } from '../../../hooks/useRuntimeInstances'
 import { useRuntimeQuotas } from '../../../hooks/useRuntimeQuotas'
 import { useThisComputer } from '../../../hooks/useThisComputer'
 import { newChatAgent } from '../../../lib/agentName'
-import { pendingLocalAgents } from '../../../lib/localAgentReady'
 
 import {
   chooseAgent,
@@ -26,12 +24,8 @@ export function useNewConversationRuntime(teamId?: string) {
   const catalog = useRuntimeInstances(teamId)
   const runtimeQuotas = useRuntimeQuotas(teamId)
   const owner = useThisComputer()
-  const localState = useLocalRuntimeState()
   // A computer that holds several accounts for one provider tells its agents apart by account.
-  const listed = useAccountLabelledInstances(catalog.instances)
-  const instances = teamId
-    ? [...listed, ...pendingLocalAgents(localState, catalog.instances)]
-    : listed
+  const instances = useAccountLabelledInstances(catalog.instances)
   const choice = readNewChatChoice(newChatChoiceKey(teamId))
   // The saved agent stands while it is usable; otherwise the nearest one, never none.
   // So an agent connected from the home composer is picked the moment it lists.

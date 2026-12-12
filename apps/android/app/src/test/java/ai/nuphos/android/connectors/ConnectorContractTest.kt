@@ -12,7 +12,7 @@ class ConnectorContractTest {
             JsonValue.arr(JsonValue.obj("id" to JsonValue.Str("saved")), JsonValue.Null, JsonValue.obj("label" to JsonValue.Str("bad")))
         })
         val rows = ConnectorInventory.decode(json).rows
-        assertEquals(31, rows.size)
+        assertEquals(35, rows.size)
         assertEquals(ConnectorCatalog.arrayKeys.toSet(), rows.map { it.provider }.toSet())
     }
     @Test fun idsPreferBindingAndZeaburIdentitiesStayDistinct() {
@@ -35,10 +35,28 @@ class ConnectorContractTest {
         assertEquals("synthetic-org", rows.getValue("github").label)
         assertFalse(rows.toString().contains("do-not-retain"))
     }
-    @Test fun formsHaveExactlyFifteenSupportedProviders() {
+    @Test fun catalogExposesExpectedFormsAndOAuthProviders() {
         assertEquals(15, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
-        assertEquals(6, ConnectorCatalog.all.count { it.oauth })
+        assertEquals(
+            setOf("asana", "figma", "jira", "linear", "plaud", "sentry", "supabase", "trello", "vercel", "canva"),
+            ConnectorCatalog.all.filter { it.oauth }.map { it.key }.toSet(),
+        )
         assertEquals(7, ConnectorCatalog.all.count { it.key in setOf("gcp","cloudflare","tencent","aliyun","volcengine","onprem","gitlab") && !it.canAdd })
+    }
+    @Test fun figmaAppearsInDesignInTheCatalogAndBoundInventory() {
+        val design = ConnectorCatalog.all.filter { it.category == "Design" }
+        assertEquals(listOf("figma", "canva"), design.map { it.key })
+        assertTrue("Design" in ConnectorCatalog.categoryOrder)
+
+        val inventory = ConnectorInventory.decode(
+            JsonValue.parse("""{"figma":[{"id":"figma-fixture","label":"Figma fixture"}]}""")!!,
+        )
+        assertEquals("Design", ConnectorCatalog.named(inventory.rows.single().provider)?.category)
+    }
+    @Test fun supabaseAndVercelSitWithDatabasesAndInfrastructure() {
+        assertEquals("Databases", ConnectorCatalog.named("supabase")?.category)
+        assertEquals("Infrastructure", ConnectorCatalog.named("vercel")?.category)
+        assertEquals("Design", ConnectorCatalog.named("canva")?.category)
     }
     @Test fun optionalTokensAndRawPasswordFollowServerContract() {
         val better = ConnectorCatalog.named("betterstack")!!

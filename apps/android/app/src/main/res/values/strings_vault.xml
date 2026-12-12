@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_title">Vault</string>
+    <string name="vault_intro">Keep secrets that only your approved devices can read. Nuphos stores them encrypted and cannot open them.</string>
+    <string name="vault_load_failed">Couldn’t load your vault.</string>
+    <string name="vault_failed">Something went wrong. Try again.</string>
+    <string name="vault_changed">This changed on another device. Try again.</string>
+    <string name="vault_unlock">Unlock your vault</string>
+    <string name="vault_set_up">Set up this phone</string>
+    <string name="vault_set_up_body">Add this phone to your vault. Its key is kept in the phone’s secure hardware and needs your fingerprint, face or screen lock to use.</string>
+    <string name="vault_needs_lock">Set a screen lock on this phone to use the vault.</string>
+    <string name="vault_devices">Devices</string>
+    <string name="vault_this_device">%1$s (this phone)</string>
+    <string name="vault_waiting">Waiting for approval</string>
+    <string name="vault_waiting_note">Approve this phone from a device already in your vault.</string>
+    <string name="vault_approve">Approve</string>
+    <string name="vault_approve_title">Approve %1$s?</string>
+    <string name="vault_approve_body">Only approve it if this code matches the one shown on that device:\n\n%1$s</string>
+    <string name="vault_remove">Remove</string>
+    <string name="vault_remove_title">Remove %1$s from your vault?</string>
+    <string name="vault_remove_body">It stops receiving new items. Items it already opened may still be readable from a copy it kept.</string>
+    <string name="vault_items">Items</string>
+    <string name="vault_empty">Your vault is empty.</string>
+    <string name="vault_shared_with">Shared with %1$s</string>
+    <string name="vault_add">Add item</string>
+    <string name="vault_edit">Edit</string>
+    <string name="vault_save">Save</string>
+    <string name="vault_show">Show</string>
+    <string name="vault_hide">Hide</string>
+    <string name="vault_copy">Copy</string>
+    <string name="vault_delete">Delete</string>
+    <string name="vault_delete_title">Delete %1$s?</string>
+    <string name="vault_delete_body">Every device loses it. This cannot be undone.</string>
+    <string name="vault_name">Name</string>
+    <string name="vault_name_rules">Letters, digits, “.”, “_” or “-”, up to 128.</string>
+    <string name="vault_value">Value</string>
+    <string name="vault_too_large">Up to 64 KiB.</string>
+    <string name="vault_key_lost">Your key on this phone is no longer usable. Remove this phone and set it up again.</string>
+    <string name="vault_backend_old">Your Nuphos server doesn’t support adding items from this phone yet. Update it or try again later.</string>
+</resources>

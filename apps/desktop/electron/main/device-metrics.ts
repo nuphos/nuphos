@@ -53,6 +53,44 @@ let oomKills: { count?: number; at?: string } = {}
 
 let sample: { at: number; value: Promise<DeviceMetrics | null>; pending: boolean } | undefined
 
+/** Reads available host memory in bytes without sleeping for a CPU delta. */
+export async function readHostMemory(): Promise<{ used: number; total: number }> {
+  const total = totalmem()
+  let available = freemem()
+
+  if (process.platform === 'linux') {
+    const mem = await readFile('/proc/meminfo', 'utf8')
+    const match = /^MemAvailable:\s+(\d+)/mu.exec(mem)
+
+    if (match) available = Number(match[1]) * 1024
+  }
+  if (process.platform === 'darwin') {
+    const { stdout } = await promisify(execFile)('/usr/bin/vm_stat', [], {
+      timeout: 2_000,
+      maxBuffer: 16_384,
+    })
+    const pageSize = Number(/page size of (\d+) bytes/u.exec(stdout)?.[1])
+    const pages = (name: string) =>
+      Number(new RegExp(`^Pages ${name}:\\s+(\\d+)`, 'mu').exec(stdout)?.[1] ?? 0)
+
+    if (pageSize > 0)
+      available = (pages('free') + pages('inactive') + pages('speculative')) * pageSize
+  }
+
+  return { used: Math.max(0, Math.min(total, total - available)), total }
+}
+
+/** Host memory used percentage (0-100), or null when unreadable. */
+export async function readHostMemoryPercent(): Promise<number | null> {
+  try {
+    const { used, total } = await readHostMemory()
+
+    return total > 0 ? (used / total) * 100 : null
+  } catch {
+    return null
+  }
+}
+
 /** Shared by the tunnel's 5-second report and this computer's own devices list; one sample per 5 seconds. */
 export function readDeviceMetrics(): Promise<DeviceMetrics | null> {
   if (sample && (sample.pending || Date.now() - sample.at < 5_000)) return sample.value
@@ -64,29 +102,12 @@ export function readDeviceMetrics(): Promise<DeviceMetrics | null> {
     const delta = after.total - before.total
 
     if (delta <= 0) return null
-    const total = totalmem()
-    let available = freemem()
+    const memory = await readHostMemory()
 
     if (process.platform === 'linux') {
-      const mem = await readFile('/proc/meminfo', 'utf8')
-      const match = /^MemAvailable:\s+(\d+)/mu.exec(mem)
-
-      if (match) available = Number(match[1]) * 1024
       const vmstat = await readFile('/proc/vmstat', 'utf8').catch(() => '')
 
       oomKills = noteOomKills(oomKills, vmstat, new Date().toISOString())
-    }
-    if (process.platform === 'darwin') {
-      const { stdout } = await promisify(execFile)('/usr/bin/vm_stat', [], {
-        timeout: 2_000,
-        maxBuffer: 16_384,
-      })
-      const pageSize = Number(/page size of (\d+) bytes/u.exec(stdout)?.[1])
-      const pages = (name: string) =>
-        Number(new RegExp(`^Pages ${name}:\\s+(\\d+)`, 'mu').exec(stdout)?.[1] ?? 0)
-
-      if (pageSize > 0)
-        available = (pages('free') + pages('inactive') + pages('speculative')) * pageSize
     }
     const paths = [...(process.platform === 'win32' ? [] : ['/']), homedir(), tmpdir()]
     const filesystems = await Promise.all(paths.map((path) => statfs(path).catch(() => null)))
@@ -94,7 +115,7 @@ export function readDeviceMetrics(): Promise<DeviceMetrics | null> {
     return {
       sampledAt: new Date().toISOString(),
       cpuPercent: Math.max(0, Math.min(100, (1 - (after.idle - before.idle) / delta) * 100)),
-      memory: { used: Math.max(0, Math.min(total, total - available)), total },
+      memory,
       disk: fullestDisk(filesystems.filter((fs) => fs !== null)),
       ...(oomKills.at ? { oomKilledAt: oomKills.at } : {}),
     }

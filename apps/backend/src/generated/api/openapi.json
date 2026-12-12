@@ -513,6 +513,106 @@
                       },
                       "default": []
                     },
+                    "figmaIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "supabaseIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "vercelIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "canvaIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -571,6 +671,32 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "mcpServers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "default": []
                     }
                   },
                   "required": [
@@ -794,6 +920,38 @@
                         },
                         "default": []
                       },
+                      "figmaIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
+                      "supabaseIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
+                      "vercelIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
+                      "canvaIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -869,15 +1027,12 @@
                             "linear",
                             "gmail",
                             "google-drive",
-                            "google-calendar"
+                            "google-calendar",
+                            "outlook",
+                            "outlook-calendar",
+                            "onedrive",
+                            "microsoft-teams"
                           ]
-                        }
-                      },
-                      "personalConnectionIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{24}$"
                         }
                       },
                       "deviceIds": {
@@ -887,6 +1042,19 @@
                           "minLength": 1
                         },
                         "default": []
+                      },
+                      "mcpServerIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        }
+                      },
+                      "allCredentials": {
+                        "type": "boolean"
+                      },
+                      "allDevices": {
+                        "type": "boolean"
                       }
                     },
                     "additionalProperties": false
@@ -1038,6 +1206,34 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
+                        "figmaIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "supabaseIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "vercelIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "canvaIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
                         "githubInstallationIds": {
                           "type": "array",
                           "items": {
@@ -1113,20 +1309,13 @@
                               "linear",
                               "gmail",
                               "google-drive",
-                              "google-calendar"
+                              "google-calendar",
+                              "outlook",
+                              "outlook-calendar",
+                              "onedrive",
+                              "microsoft-teams"
                             ]
                           }
-                        },
-                        "personalConnectionIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          }
-                        },
-                        "personalAccountCount": {
-                          "type": "integer",
-                          "minimum": 0
                         },
                         "deviceIds": {
                           "type": "array",
@@ -1134,6 +1323,19 @@
                             "type": "string",
                             "minLength": 1
                           }
+                        },
+                        "mcpServerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "allCredentials": {
+                          "type": "boolean"
+                        },
+                        "allDevices": {
+                          "type": "boolean"
                         },
                         "updatedAt": {
                           "type": "string",
@@ -1623,6 +1825,106 @@
                           },
                           "default": []
                         },
+                        "figmaIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "supabaseIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "vercelIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "canvaIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "resendIntegrations": {
                           "type": "array",
                           "items": {
@@ -1681,6 +1983,32 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "mcpServers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "default": []
                         }
                       },
                       "required": [
@@ -7218,81 +7546,6 @@
                     "approvalProgress",
                     "createdAt",
                     "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        }
-      }
-    },
-    "/agent/plan-approval-policy": {
-      "get": {
-        "operationId": "plans.getApprovalPolicy",
-        "tags": [
-          "Plans"
-        ],
-        "summary": "Get the team plan approval policy",
-        "description": "Return the approval requirement that new plans snapshot for this team.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "teamId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "requesterApprovalRequired": {
-                      "type": "boolean"
-                    },
-                    "minimumOtherApprovals": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 20
-                    },
-                    "policySource": {
-                      "type": "string",
-                      "enum": [
-                        "legacy-default",
-                        "team-policy"
-                      ]
-                    },
-                    "policyVersion": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  },
-                  "required": [
-                    "requesterApprovalRequired",
-                    "minimumOtherApprovals",
-                    "policySource",
-                    "policyVersion"
                   ],
                   "additionalProperties": false
                 }
@@ -16184,7 +16437,7 @@
           "Feedback"
         ],
         "summary": "Report a Nuphos bug or request a feature",
-        "description": "Public, unauthenticated. Any person or agent that hits a problem using Nuphos, or misses a capability, can file it here. Reports are recorded for the Nuphos team to triage by hand. Rate limited per client; 429 means retry later.",
+        "description": "Public, unauthenticated. Any person or agent that hits a problem using Nuphos, or misses a capability, can file it here. Reports are stored for triage. Deployments may notify a webhook with the saved report ID. Rate limited per client; 429 means retry later.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16570,7 +16823,7 @@
                               },
                               "triggerType": {
                                 "type": "string",
-                                "description": "`cron` or `webhook`."
+                                "description": "`cron`, `webhook` or `composio`."
                               },
                               "cronExpression": {
                                 "type": "string"
@@ -16623,7 +16876,7 @@
                               },
                               "triggerType": {
                                 "type": "string",
-                                "description": "`cron` or `webhook`."
+                                "description": "`cron`, `webhook` or `composio`."
                               },
                               "cronExpression": {
                                 "type": "string"
@@ -16800,13 +17053,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -16950,13 +17204,14 @@
                               "unconfirmed",
                               "cancelled"
                             ],
-                            "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                            "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                           },
                           "kind": {
                             "type": "string",
                             "enum": [
                               "text",
-                              "task"
+                              "task",
+                              "alarm"
                             ]
                           },
                           "dispatchedAt": {
@@ -17082,13 +17337,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17205,13 +17461,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17356,13 +17613,14 @@
                         "unconfirmed",
                         "cancelled"
                       ],
-                      "description": "`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
+                      "description": "`delivered` only once a plain reminder is saved in the conversation, a task is confirmed done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. `failed`: it could not be delivered or the Bot said it could not do the work. `unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried."
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {

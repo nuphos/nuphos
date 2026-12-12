@@ -127,7 +127,7 @@ class ChannelEmptyFixtureDeviceTest {
         compose.setContent {
             NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("darkTheme") == "true") {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") })
+                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
             }
         }
@@ -147,7 +147,7 @@ class ChannelEmptyFixtureDeviceTest {
     @Test fun aBotsOwnChatIntroducesTheBotInstead() {
         botChat = true
         render()
-        val intro = "This is your conversation with Release ops. Talk about what you want help with, and shape how you work together."
+        val intro = "This is where you and Release ops get things done. Talk about what you want help with, and shape how you work together."
         compose.waitUntil(8_000) { has(intro) }
         compose.onNodeWithText("You can start by telling Release ops what you would like to do.").assertIsDisplayed()
         // The group chat's line is not for a chat with one person and one Bot.
@@ -157,6 +157,22 @@ class ChannelEmptyFixtureDeviceTest {
         java.io.File(inst.targetContext.getExternalFilesDir("intro")!!, "bot-chat-intro-${if (dark) "dark" else "light"}.png").outputStream().use {
             inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
+    }
+
+    /** #5825: a new group chat that could not add everyone opens anyway, and says so for a moment. */
+    @Test fun aNewGroupChatMissingSomeoneSaysSoForAMoment() {
+        val partial = inst.targetContext.getString(R.string.chats_new_group_partial)
+        inst.runOnMainSync { requireNotNull(store.channelSession("chat-a")).notice = partial }
+        render()
+        compose.waitUntil(5_000) { has(words) }
+        compose.onNodeWithTag("channel-notice").assertIsDisplayed()
+        compose.onNodeWithText(partial).assertIsDisplayed()
+        val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+        java.io.File(inst.targetContext.getExternalFilesDir(null)!!, "group-chat-partial${if (dark) "-dark" else ""}.png").outputStream().use {
+            inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("channel-notice").fetchSemanticsNodes().isEmpty() }
+        assertNull(store.channelSession("chat-a")?.notice)
     }
 
     @Test fun theFirstPostReplacesIt() {
@@ -170,7 +186,7 @@ class ChannelEmptyFixtureDeviceTest {
     @Test fun anAgentAtWorkInAnEmptyChatShowsItsDotsInstead() {
         running = true
         render()
-        compose.waitUntil(8_000) { compose.onAllNodes(hasContentDescription("Release ops is typing")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodes(hasContentDescription("Release ops is thinking")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("chat-empty").assertDoesNotExist()
     }
 
@@ -179,6 +195,9 @@ class ChannelEmptyFixtureDeviceTest {
         render()
         compose.waitUntil(8_000) { has("Try again") }
         compose.onNodeWithTag("chat-empty").assertDoesNotExist()
+        // iOS's "Couldn't load this chat", with Android's Try again under the reason.
+        compose.onNodeWithTag("chat-load-failed").assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chats_load_failed_title)).assertIsDisplayed()
         failFullReads = false
         compose.onNodeWithText("Try again").performClick()
         compose.waitUntil(8_000) { has(words) }

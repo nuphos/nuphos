@@ -30,8 +30,22 @@ jobs:
       contents: read
       actions: read
 
-  validate:
+  # The full CI suite, the same as nightly, on the commit being released: nothing is
+  # built or published from a commit that fails it.
+  ci:
     needs: provenance
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.provenance.outputs.sha }}
+      no_cache: true
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      attestations: read
+
+  validate:
+    needs: [provenance, ci]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -171,15 +185,13 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: true
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # Attested openab from openab-cache.yml on main; otherwise the next step compiles it.
-      - uses: ./.github/actions/openab-binaries
+      # A release uses no cache, so this compiles openab from source.
       - name: Stage local runtime
         env:
           TARGETS: ${{ matrix.targets }}
@@ -191,8 +203,8 @@ jobs:
         with:
           p12-file-base64: ${{ secrets.MAC_CERTS }}
           p12-password: ${{ secrets.MAC_CERTS_PASSWORD }}
-      # Under the CLI, mac-screen-host holds Screen Recording and Accessibility
-      # itself. A Developer ID signature with a fixed identifier keeps those
+      # Under the CLI, mac-screen-host and cua-driver hold Screen Recording and
+      # Accessibility themselves. A Developer ID signature with a fixed identifier keeps those
       # grants across updates; an ad-hoc one would change with every release.
       # Not notarized: the CLI downloads the bundle itself, so it is not quarantined.
       - name: Sign the macOS helpers
@@ -207,7 +219,7 @@ jobs:
             | if length == 1 then .[0].hash else error("Expected one Nuphos Developer ID identity") end
           ' <<< "$SIGNING_IDENTITIES")
           for target in ${TARGETS//,/ }; do
-            for helper in mac-screen-host cua-permission; do
+            for helper in mac-screen-host cua-permission cua-driver; do
               file="build/local-runtime/$target/$helper"
               codesign --force --sign "$IDENTITY" --identifier "ai.nuphos.$helper" \
                 --options runtime --timestamp "$file"

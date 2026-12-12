@@ -45,12 +45,13 @@ RUN chmod -R a+rX /opt/nuphos-runtime \
 COPY --chmod=755 sync-skills.sh /usr/local/bin/nuphos-sync-skills
 COPY --chmod=755 seed-codex-auth.sh /usr/local/bin/nuphos-seed-codex-auth
 COPY reply-image-stream.mjs reply-images.mjs runtime-defaults.mjs mcp-bridge-config.mjs session-home.mjs \
-     process-death.mjs acp-shim.mjs hermes-session.mjs opencode-session.mjs pi-session.mjs native-question.mjs /opt/
+     process-death.mjs acp-shim.mjs agent-adopt.mjs hermes-session.mjs opencode-session.mjs pi-session.mjs native-question.mjs \
+     cmd-shell.mjs /opt/
 # Sourced via BASH_ENV, so it is read, never executed.
 COPY --chmod=644 runtime-guard.sh /opt/nuphos-runtime/runtime-guard.sh
 COPY codex-login.mjs claude-login.mjs mcp-http-bridge.mjs panel-job.mjs /opt/nuphos-runtime/
 COPY grok-login.mjs antigravity-login.mjs antigravity-status.mjs antigravity-status-cli.mjs opencode-login.mjs \
-     hermes-login.mjs hermes-providers.json dsh-login.mjs dsh-sign-in.mjs /opt/nuphos-runtime/
+     hermes-login.mjs hermes-providers.json dsh-login.mjs dsh-sign-in.mjs cmd-shell.mjs /opt/nuphos-runtime/
 # COPY --chmod also affects newly created destination directories.
 # Runtime helpers must be traversable by the non-root init and agent containers.
 RUN chmod 755 /opt/nuphos-runtime \
@@ -65,11 +66,12 @@ FROM common AS claude-code
 # Pin the SDK used by the adapter so the model picker lists current models and
 # retains the idle wakeup fixes introduced in SDK 0.3.238.
 # The committed lockfile is the integrity boundary for this build step.
-ARG CLAUDE_AGENT_SDK_VERSION=0.3.330
+ARG CLAUDE_AGENT_SDK_VERSION=0.3.346
 COPY claude-agent-acp/package.json claude-agent-acp/package-lock.json \
      claude-agent-acp/patch-adapter.mjs claude-agent-acp/session-state.mjs \
      claude-agent-acp/turn-completion.mjs claude-agent-acp/default-effort.mjs \
      claude-agent-acp/project-instructions.mjs claude-agent-acp/ask-user-question.mjs \
+     claude-agent-acp/mcp-delivery.mjs \
      /opt/nuphos-claude-agent-acp/
 # The lockfile carries no libc field, so npm installs the musl build of the
 # SDK's native CLI beside the glibc one this Debian image runs.
@@ -201,7 +203,7 @@ COPY --from=openab /usr/local/bin/openab /usr/local/bin/openab
 
 # The `nuphos agent` host from that CLI release. A container given NUPHOS_JOIN_TOKEN runs
 # it instead of openab and joins Nuphos as a device, the way a Box does (runtime-start.sh).
-ARG NUPHOS_AGENT_VERSION=0.8.3
+ARG NUPHOS_AGENT_VERSION=0.37.2
 RUN arch=$(case "$(dpkg --print-architecture)" in amd64) echo x64 ;; *) dpkg --print-architecture ;; esac) \
  && asset="nuphos-agent-linux-${arch}.tar.gz" \
  && base="https://github.com/nuphos/nuphos/releases/download/cli-v${NUPHOS_AGENT_VERSION}" \
@@ -231,7 +233,7 @@ ENV OPENAB_BUILD_SHA="${OPENAB_BUILD_SHA}" \
 # rather than drop the line, or those platforms are denied instead.
 #
 # The runtime console serves `GET /`: a fresh volume opens a setup page, and each
-# Nuphos team connects with its own revocable key through a pairing code. The console
+# Nuphos team joins the runtime as a computer. The console
 # keeps its state beside the tools on the home volume. Override with
 # OPENAB_RUNTIME_CONSOLE=false and a password in OPENAB_ACP_AUTH_KEY.
 ENV OPENAB_ACP_ENABLED=true \
@@ -239,8 +241,7 @@ ENV OPENAB_ACP_ENABLED=true \
     OPENAB_ACP_STREAMING=true \
     GATEWAY_ALLOWED_USERS=acp_client \
     OPENAB_RUNTIME_CONSOLE=true \
-    OPENAB_RUNTIME_STATE_DIR=/home/node/.nuphos-runtime \
-    OPENAB_RUNTIME_CONNECT_URL_TEMPLATE="nuphos://connect-runtime?url={url}&code={code}&exp={exp}"
+    OPENAB_RUNTIME_STATE_DIR=/home/node/.nuphos-runtime
 
 # What `_openab/runtime/login` runs, and where the credential it produces lands. Empty
 # unless the build supplies them, which makes the runtime report "cannot tell" rather
@@ -312,4 +313,7 @@ RUN test -x /opt/nuphos-runtime \
  && test -x /usr/local/bin/nuphos-runtime-start \
  && test -w /workspace \
  && openab --version \
- && command -v "${OPENAB_AGENT_COMMAND%% *}"
+ && command -v "${OPENAB_AGENT_COMMAND%% *}" \
+ # Loading them resolves what they import, so a module left out of a COPY above fails the
+ # build instead of the first turn. Both only act when started as the program.
+ && node --input-type=module -e "await import('/opt/acp-shim.mjs'); await import('/opt/nuphos-runtime/dsh-login.mjs')"

@@ -2,7 +2,7 @@
 // and shows as one line among the messages.
 import { agentLog } from './agent-log.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, pickAgent, send } from './ui.ts'
+import { newTask, openModelChip, pickAgent, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -22,13 +22,6 @@ const PROMPT =
  *  page, hidden, with its own lines. */
 const line = (page: Page, text: RegExp) =>
   page.locator('div[title]').filter({ hasText: text, visible: true })
-
-async function openChip(page: Page) {
-  await page
-    .getByRole('button', { name: /^Model settings/ })
-    .last()
-    .click()
-}
 
 /** Both themes, at the window's width and at a narrow one. */
 async function capture(page: Page, name: string) {
@@ -68,7 +61,7 @@ export const settingsHistoryScenarios: Scenario[] = [
     name: "a thread's model changed by update_thread, the picker and a move is recorded in the API and the conversation",
     run: async (page, stack) => {
       // The first agent offers effort levels.
-      const stopOffering = stack.offerDefaultStandIn()
+      const stopOffering = await stack.offerDefaultStandIn()
       const theme = await page.evaluate(() => document.documentElement.className)
 
       try {
@@ -97,11 +90,11 @@ export const settingsHistoryScenarios: Scenario[] = [
 
         // The person picks a model only this agent offers and the highest effort, in one go.
         // The chip opens on the model list, with effort pinned below it.
-        await openChip(page)
+        await openModelChip(page)
         await page.getByRole('menuitemcheckbox', { name: 'fixture-large', exact: true }).click()
         await page.keyboard.press('Escape')
         await page.getByRole('button', { name: /^Model settings: fixture-large/ }).waitFor()
-        await openChip(page)
+        await openModelChip(page)
         await page.getByRole('slider').press('End')
         await page.waitForTimeout(500)
         await page.keyboard.press('Escape')
@@ -109,24 +102,33 @@ export const settingsHistoryScenarios: Scenario[] = [
 
         await send(page, 'Next, fast mode E2E_DELIVERY:retune-fast')
         await page.getByText('ACK E2E_DELIVERY:retune-fast', { exact: true }).waitFor()
-        await openChip(page)
-        await page.getByRole('button', { name: 'Turn on fast mode' }).click()
-        await page.keyboard.press('Escape')
-        await line(page, /turned fast mode on/).waitFor()
+        await openModelChip(page)
+        // A new Task starts on the fast mode the latest Task left on, so it may already be on.
+        const off = page.getByRole('button', { name: 'Turn off fast mode' })
+
+        if (await off.isVisible()) {
+          await page.keyboard.press('Escape')
+        } else {
+          await page.getByRole('button', { name: 'Turn on fast mode' }).click()
+          await page.keyboard.press('Escape')
+          await line(page, /turned fast mode on/).waitFor()
+        }
 
         // A move to an agent without that model: what the new agent picks goes on the move's line.
         // The model card closes first; its menu still animates out.
         await page.waitForTimeout(1_000)
         await pickAgent(page, 'E2E second agent')
         await page
-          .getByText('moved this task from E2E fixture agent to E2E second agent')
+          .getByText(
+            'moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent',
+          )
           .filter({ visible: true })
           .waitFor()
         await send(page, 'After the move E2E_DELIVERY:retune-moved')
         await page.getByText('ACK E2E_DELIVERY:retune-moved', { exact: true }).waitFor()
         await line(
           page,
-          /moved this task from E2E fixture agent to E2E second agent\s*·\s*fixture/,
+          /moved this task from Claude Code in E2E fixture agent to Claude Code in E2E second agent\s*·\s*fixture/,
         ).waitFor()
 
         const response = await fetch(
@@ -186,7 +188,7 @@ export const settingsHistoryScenarios: Scenario[] = [
         await newTask(page)
         await pickAgent(page, 'E2E fixture agent')
       } finally {
-        stopOffering()
+        await stopOffering()
         await page.evaluate((previous) => {
           document.documentElement.className = previous
         }, theme)

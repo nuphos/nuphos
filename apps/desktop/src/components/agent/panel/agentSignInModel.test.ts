@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { LOCAL_AGENT_PROVIDERS } from '../../../api/local-agent-providers.ts'
+
 import {
   ASK_OPEN_MS,
   askState,
@@ -89,22 +91,48 @@ test('a Box handed to a new owner is theirs to sign in; its first owner asks the
   })
 })
 
-test("this computer's agent signs in through its own CLI", () => {
+test("only this computer's own Codex signs in through its CLI", () => {
   const route = (runtimeId: string) => signInRoute({ ...base, runtimeId, onThisComputer: true })
 
-  assert.deepEqual(route('local_u-editor_dev-1'), { kind: 'cli', provider: 'claude-code' })
-  assert.deepEqual(route('local_u-editor_dev-1_codex'), { kind: 'cli', provider: 'codex' })
+  // Its Claude Code takes the runtime sign-in, as on any other computer.
+  assert.notEqual(route('local_u-editor_dev-1').kind, 'cli')
+  assert.deepEqual(route('local_u-editor_dev-1_codex'), { kind: 'cli' })
 })
 
-test('Grok Build on this computer signs in with the runtime sign-in, as in settings', () => {
-  const runtimeId = 'local_u-editor_dev-1_grok'
-  const instance = { ...managed, id: runtimeId, kind: 'local' as const }
+test("an ended sign-in on this computer is renewed by the CLI's own login, which runs anywhere", () => {
+  const runtimeId = 'local_u-editor_dev-1_codex'
+  const instance = {
+    ...managed,
+    id: runtimeId,
+    kind: 'local' as const,
+    local: {
+      ownerUserId: 'u-editor',
+      deviceId: 'dev-1',
+      deviceLabel: 'Mac',
+      signedIn: false,
+      signInEnded: true as const,
+    },
+  }
 
-  // It has no CLI sign-in here, and a card with nothing to press was the old answer.
+  // A computer whose runtime cannot sign in (a path with spaces) still signs in here.
   assert.deepEqual(signInRoute({ ...base, runtimeId, instance, onThisComputer: true }), {
-    kind: 'dialog',
-    instance,
+    kind: 'cli',
   })
+})
+
+test("every other agent on this computer signs in with the runtime sign-in, not Claude's", () => {
+  // Antigravity once opened the Claude sign-in (#5576); Grok Build a card with nothing to press.
+  for (const provider of LOCAL_AGENT_PROVIDERS) {
+    if (provider === 'claude-code' || provider === 'codex') continue
+    const runtimeId = `local_u-editor_dev-1_${provider}`
+    const instance = { ...managed, id: runtimeId, provider, kind: 'local' as const }
+
+    assert.deepEqual(
+      signInRoute({ ...base, runtimeId, instance, onThisComputer: true }),
+      { kind: 'dialog', instance },
+      provider,
+    )
+  }
 })
 
 test("an added agent on this computer signs in through the runtime, not the default agent's CLI", () => {

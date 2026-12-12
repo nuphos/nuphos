@@ -2,7 +2,9 @@ import { AppWindow, ChartColumn, FileCode2, FileText, Image, Shapes } from 'luci
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { PageMeta } from '../app/pageMeta'
+import { api } from '../api'
 import { AddToDesignDialog } from '../components/agent/artifacts/AddToDesignDialog'
+import { saveToBoards } from '../components/agent/artifacts/artifactActions'
 import { ArtifactFrame } from '../components/agent/artifacts/ArtifactFrame'
 import { artifactSourceLanguage, fencedSource } from '../components/agent/artifacts/artifactPayload'
 import { svgDataUrl } from '../components/agent/artifacts/artifactSandbox'
@@ -21,8 +23,15 @@ import { ChartPlot } from '../components/ChartPlot'
 import { EmptyState } from '../components/EmptyState'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
-import { isFilePreviewId, readFilePreview, subscribeFilePreviews } from '../lib/filePreviews'
+import {
+  isFilePreviewId,
+  readFilePreview,
+  readSpreadsheetPreview,
+  subscribeFilePreviews,
+} from '../lib/filePreviews'
 import { ARTIFACT_PAGE, pickArtifactVersion } from '../lib/sessionArtifacts'
+
+import { SpreadsheetView } from './SpreadsheetView'
 
 import type { ArtifactKind, ArtifactVersion } from '../components/agent/artifacts/artifactPayload'
 import type { ArtifactViewMode } from '../components/agent/artifacts/ArtifactToolbar'
@@ -58,6 +67,9 @@ export function ArtifactView({
   const sessionLine = useArtifactLine(conversationId, artifactId)
   // An HTML or Markdown file opened from its card is held apart from the chat's artifacts.
   const file = useSyncExternalStore(subscribeFilePreviews, () => readFilePreview(artifactId))
+  const spreadsheet = useSyncExternalStore(subscribeFilePreviews, () =>
+    readSpreadsheetPreview(artifactId),
+  )
   const line = useMemo(() => (file ? [file] : sessionLine), [file, sessionLine])
   const picked = usePickedArtifactVersion(conversationId, artifactId)
   const current = line.find((entry) => entry.version === picked) ?? line.at(-1)
@@ -80,6 +92,18 @@ export function ArtifactView({
       return { version, messages: [...messages, message] }
     })
   }
+
+  if (spreadsheet && !file)
+    return (
+      <PageMeta
+        pageKey={ARTIFACT_PAGE}
+        title={spreadsheet.title}
+        icon={<FileText className="h-3.5 w-3.5" />}
+        iconKey="xlsx"
+      >
+        <SpreadsheetView key={artifactId} source={spreadsheet.source} name={spreadsheet.title} />
+      </PageMeta>
+    )
 
   return (
     <PageMeta
@@ -110,6 +134,9 @@ export function ArtifactView({
             onAskAgent={onAskAgent}
             // A design runs its screens' scripts; a file's preview never does.
             onAddToDesign={onOpenDesign && !file ? () => setAddingToDesign(true) : undefined}
+            onSaveToBoards={
+              file ? undefined : () => void saveToBoards(api.boardsCreate, teamId, current)
+            }
           />
           {onOpenDesign && addingToDesign && !file && (
             <AddToDesignDialog

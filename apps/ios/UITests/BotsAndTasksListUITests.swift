@@ -28,7 +28,8 @@ final class BotsAndTasksListUITests: XCTestCase {
             Self.row("agent-ops", "Release ops", at: "09:00"),
             Self.row("agent-rollout", "Roll out to staging", at: "09:50", parent: "agent-ops"),
             Self.row("agent-staging", "Check the staging cluster", at: "09:30", question: "Scale the staging pool?"),
-            Self.row("agent-notes", "Write the changelog", at: "09:40"),
+            // Unread, as is a Bot chat and the group: the lists show both kinds of row.
+            Self.row("agent-notes", "Write the changelog", at: "09:40").merging(["readSeq": 1]) { $1 },
             // A teammate's: I take part in one, and only read the other (#3686).
             Self.teammates(Self.row("agent-review", "Review the migration", at: "09:35"), canArchive: true),
             Self.teammates(Self.row("agent-offsite", "Plan the offsite", at: "09:34"), canArchive: false),
@@ -45,11 +46,11 @@ final class BotsAndTasksListUITests: XCTestCase {
             // Named before the Bot was renamed: the row shows the Bot's name.
             Self.chat("chat-lead", "release-lead-old", at: "09:55", faces: [Self.face("bot-lead", "Release Lead", "05-rembrandt")],
                       message: Self.longPost),
-            Self.chat("chat-docs", "", at: "09:52", faces: [Self.face("bot-docs", "Docs Bot", "02-leonardo")]),
+            Self.chat("chat-docs", "", at: "09:52", faces: [Self.face("bot-docs", "Docs Bot", "02-leonardo")]).merging(["readSeq": 1]) { $1 },
             Self.chat("chat-notes", "", at: "09:51", faces: [Self.face("bot-notes", "Notes Bot", "13-shakespeare")]),
             // Triage Bot is in this group chat, so it has no row of its own.
             Self.chat("chat-group", "", at: "09:48", faces: [["id": "u-ana", "name": "Ana"], Self.face("bot-triage", "Triage Bot", "07-ada")],
-                      group: true, agents: ["bot-triage"]),
+                      group: true, agents: ["bot-triage"]).merging(["readSeq": 1]) { $1 },
         ]
         responses["GET /agent/conversations"] = Self.page(history)
         responses["GET /agent/conversations?bots=true"] = Self.page(bots)
@@ -90,9 +91,11 @@ final class BotsAndTasksListUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Needs your input: Retry the flaky iOS job?"].exists, "A dispatched question took over the Bot's preview")
         let preview = app.staticTexts[Self.longPost].firstMatch
         XCTAssertTrue(preview.exists, "The Bot's chat row hides its newest post while a question is open")
-        let line = app.staticTexts["On it."].firstMatch.frame.height
+        // Every preview holds two lines, so a short post keeps the row's pitch.
+        let line = lead.frame.height
         XCTAssertGreaterThan(preview.frame.height, line * 1.5, "The preview is cut to one line")
         XCTAssertLessThan(preview.frame.height, line * 2.5, "The preview runs past two lines")
+        XCTAssertEqual(app.staticTexts["On it."].firstMatch.frame.height, preview.frame.height, accuracy: 1, "A short preview does not hold two lines")
         // Its chat shows no typing for a dispatched turn, so neither does its row (#3522).
         XCTAssertFalse(app.descendants(matching: .any)["Docs Bot is thinking"].exists, "A dispatched turn shows typing dots on a chat that isn't typing")
         XCTAssertTrue(app.staticTexts["On it."].exists, "The Bot's chat row hides its latest message")
@@ -107,7 +110,7 @@ final class BotsAndTasksListUITests: XCTestCase {
     func testBotRowsHaveNoExpandControl() throws {
         launch(page: "chats")
         XCTAssertTrue(app.staticTexts["Release Lead"].firstMatch.waitForExistence(timeout: 10), "Bots did not load")
-        let expand = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'sub-agents'"))
+        let expand = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'sub-tasks'"))
         XCTAssertEqual(expand.count, 0, "A Bot row has a control that expands its Tasks")
         for thread in ["Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
             XCTAssertFalse(app.staticTexts[thread].exists, "\(thread) is listed under Bots")
@@ -115,8 +118,17 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("2-bots-flat")
     }
 
-    /// A Bot with no chat yet ends like every other row, with the system chevron,
-    /// so its time lines up with theirs (#3614).
+    /// The Bots list carries no red: the tab shows no system badge (always red),
+    /// and a waiting row wears the same ink dot as an unread one.
+    func testBotsTabHasNoRedBadge() throws {
+        launch(page: "chats")
+        XCTAssertTrue(app.staticTexts["Release Lead"].firstMatch.waitForExistence(timeout: 10), "Bots did not load")
+        let value = app.tabBars.buttons["Bots"].value as? String
+        XCTAssertTrue(value == nil || value == "", "The Bots tab shows a badge: \(value ?? "")")
+    }
+
+    /// A Bot with no chat yet ends like every other row, with the chevron after
+    /// its time, so its time lines up with theirs (#3614).
     func testABotWithNoChatEndsLikeTheOtherRows() throws {
         launch(page: "chats")
         let lead = app.staticTexts["Release Lead"].firstMatch
@@ -133,30 +145,22 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("3-bot-without-chat")
     }
 
-    /// A Bot's page says what its Tasks are doing and opens them (#2983). The state sits
-    /// under the Bot's name, the name opens Bot details with the Bot's own Task and what it
-    /// dispatched, waiting ones first, and Back from one of those returns to the Bot.
+    /// A Bot's page opens what it dispatched (#2983). The header shows only the Bot's name,
+    /// with no count of its Tasks; the name opens Bot details with the Bot's own Task and what
+    /// it dispatched, waiting ones first, and Back from one of those returns to the Bot.
     /// The Bot's own Task button is covered by `BotPinsUITests`, whose fixture can open it.
     func testBotPageShowsAndOpensWhatItDispatched() throws {
         launch(page: "chats")
-        let notes = app.staticTexts["Notes Bot"].firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 10), "Bots did not load")
-        notes.tap()
+        let lead = app.staticTexts["Release Lead"].firstMatch
+        XCTAssertTrue(lead.waitForExistence(timeout: 10), "Bots did not load")
+        lead.tap()
         let name = app.buttons["bot-details-entry"]
         XCTAssertTrue(name.waitForExistence(timeout: 10), "The Bot's name opens nothing")
-        XCTAssertFalse(["needs input", "running"].contains { name.label.contains($0) }, "A Bot with nothing waiting or running shows a state: \(name.label)")
-        shot("3-bot-no-tasks")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        let lead = app.staticTexts["Release Lead"].firstMatch
-        XCTAssertTrue(lead.waitForExistence(timeout: 10))
-        lead.tap()
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
-        XCTAssertTrue(name.label.hasSuffix("1 needs input · 1 running"), "No state under the Bot's name: \(name.label)")
+        XCTAssertFalse(["needs input", "running"].contains { name.label.contains($0) }, "The header counts the Bot's Tasks: \(name.label)")
         // Once the chat and its agents have loaded, so the header and posts show the Bot's face.
         _ = app.buttons["Release Lead"].waitForExistence(timeout: 5)
         sleep(2)
-        shot("4-bot-state")
+        shot("3-bot-header")
 
         name.tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier == 'summary.task'"))
@@ -176,28 +180,25 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("7-back-to-bot")
     }
 
-    /// Someone else's Bot whose Tasks this viewer does not list still says how many run or
-    /// wait, from the counts on its own row (#4270). Its Tasks' titles never reach the viewer.
-    func testASharedBotShowsItsTaskCounts() throws {
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
-        let page = try XCTUnwrap(responses["GET /agent/conversations?bots=true"] as? [String: Any])
-        var body = try XCTUnwrap(page["body"] as? [String: Any])
-        body["conversations"] = try XCTUnwrap(body["conversations"] as? [[String: Any]]).map { row in
-            row["sessionId"] as? String == "bot-notes"
-                ? row.merging(["isOwner": false, "canManage": false, "tasks": ["running": 2, "waiting": 1]]) { $1 } : row
-        }
-        responses["GET /agent/conversations?bots=true"] = ["status": 200, "body": body]
-        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
-
+    /// Rows keep one rhythm, as the list design sets it: the text starts after the
+    /// state gutter and 45pt avatar, a Bot row holds two preview lines and a Task
+    /// row one meta line, so every row of a page has the same pitch.
+    func testRowsKeepTheListRhythm() throws {
         launch(page: "chats")
-        let notes = app.staticTexts["Notes Bot"].firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 10), "Bots did not load")
-        notes.tap()
-        let name = app.buttons["bot-details-entry"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10), "The Bot's name opens nothing")
-        XCTAssertTrue(name.label.hasSuffix("1 needs input · 2 running"), "No counts under a shared Bot's name: \(name.label)")
-        sleep(1)
-        shot("8-shared-bot-counts")
+        let lead = app.staticTexts["Release Lead"].firstMatch
+        XCTAssertTrue(lead.waitForExistence(timeout: 10), "Bots did not load")
+        let docs = app.staticTexts["Docs Bot"].firstMatch
+        XCTAssertEqual(lead.frame.minX, 84, accuracy: 2, "A Bot's title does not start after the gutter and avatar")
+        XCTAssertEqual(docs.frame.minY - lead.frame.minY, 86.67, accuracy: 3, "Bot rows do not keep their pitch")
+
+        app.terminate()
+        launch(page: "agent")
+        let ops = app.staticTexts["Release ops"].firstMatch
+        XCTAssertTrue(ops.waitForExistence(timeout: 10), "Tasks did not load")
+        let rollout = app.staticTexts["Roll out to staging"].firstMatch
+        XCTAssertEqual(ops.frame.minX, 84, accuracy: 2, "A Task's title does not start after the gutter and avatar")
+        XCTAssertEqual(rollout.frame.minX - ops.frame.minX, 32, accuracy: 2, "A thread is not indented one level")
+        XCTAssertEqual(rollout.frame.minY - ops.frame.minY, 66.67, accuracy: 3, "Task rows do not keep their pitch")
     }
 
     func testTasksLeaveOutBotsAndWhatTheyDispatched() throws {
@@ -207,11 +208,11 @@ final class BotsAndTasksListUITests: XCTestCase {
         for gone in ["Release Lead", "Docs Bot", "Helper Bot", "Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
             XCTAssertFalse(app.staticTexts[gone].exists, "\(gone) is listed in Tasks")
         }
-        // A question first, then each family by its newest activity: the rollout lifts Release ops.
+        // Rows that need the viewer first, then each family by its newest activity: the rollout lifts Release ops.
         let ops = app.staticTexts["Release ops"].firstMatch
-        let notes = app.staticTexts["Write the changelog"].firstMatch
+        let review = app.staticTexts["Review the migration"].firstMatch
         XCTAssertLessThan(staging.frame.minY, ops.frame.minY)
-        XCTAssertLessThan(ops.frame.minY, notes.frame.minY)
+        XCTAssertLessThan(ops.frame.minY, review.frame.minY)
         XCTAssertTrue(app.descendants(matching: .any)["Needs your input"].exists, "The waiting Task has no mark")
         shot("3-tasks")
     }
@@ -276,6 +277,50 @@ final class BotsAndTasksListUITests: XCTestCase {
             XCTAssertTrue(tab.isSelected, "\(question) did not go back to \(list)")
             app.terminate()
         }
+    }
+
+    /// #5597: the files a Bot sent start under their title in Bot details. Their list carries no
+    /// links, so each image and video is a chip with its whole name, however long, and on an
+    /// unfolded iPhone Duo two of them pushed every card in Bot details off the screen.
+    func testBotsFilesStayInsideBotDetails() throws {
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
+        let file = { (id: String, name: String, type: String) -> [String: Any] in
+            ["id": id, "fileName": name, "contentType": type, "status": "ready"]
+        }
+        let group: [String: Any] = [
+            "groupId": "g-film", "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [file("f-film", "launch-film-director-preview-render-1080p-final.mp4", "video/mp4"),
+                      file("f-icon", "feature-preview-large-icon-for-the-launch-post.png", "image/png")],
+        ]
+        responses["GET /agent-sessions/bot-lead/teams/\(Self.team)/file-transfers/downloads"] = ["status": 200, "body": ["groups": [group]]]
+        // The Bot's own Task has answered, so its files are listed.
+        responses["GET /agent/conversations/bot-lead"] = ["status": 200, "body": Self.row("bot-lead", "Release Lead", at: "09:00").merging([
+            "messages": [Self.post("b1", from: ["type": "user", "id": "507f1f77bcf86cd799439011", "displayName": "You"], text: "Cut the launch film."),
+                         ["id": "b2", "role": "assistant", "parts": [["type": "text", "text": "Here is the film and its icon."]]]],
+            "messagesFirstIndex": 0, "messageCount": 2]) { $1 }]
+        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
+        openLeadDetails()
+        let list = app.scrollViews["agent-summary-list"]
+        let title = list.staticTexts["Files"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Bot details does not list the Bot's files")
+        list.swipeUp()
+        shot("16-bot-details-files")
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(list.frame.minX, window.minX, "Bot details is wider than the screen: \(list.frame) in \(window)")
+        XCTAssertLessThanOrEqual(list.frame.maxX, window.maxX, "Bot details is wider than the screen: \(list.frame) in \(window)")
+        let film = list.buttons["Open launch-film-director-preview-render-1080p-final.mp4"]
+        XCTAssertTrue(film.waitForExistence(timeout: 5), "The film is not listed under Files")
+        XCTAssertEqual(film.frame.minX, title.frame.minX, accuracy: 1, "The files do not start under their title: \(film.frame), \(title.frame)")
+    }
+
+    private func openLeadDetails() {
+        launch(page: "chats")
+        let lead = app.staticTexts["Release Lead"].firstMatch
+        XCTAssertTrue(lead.waitForExistence(timeout: 10), "Bots did not load")
+        lead.tap()
+        let name = app.buttons["bot-details-entry"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "The Bot's name opens nothing")
+        name.tap()
     }
 
     /// Starts from no stored folds, so earlier runs leave nothing behind.

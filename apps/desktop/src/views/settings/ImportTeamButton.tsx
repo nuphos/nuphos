@@ -61,7 +61,6 @@ export function ImportTeamButton() {
               <AppSelect
                 ariaLabel={t('Your identity in the archive')}
                 className="w-full"
-                positionerClassName="!z-[1100]"
                 value={sourceMember}
                 onValueChange={setSourceMember}
                 options={[

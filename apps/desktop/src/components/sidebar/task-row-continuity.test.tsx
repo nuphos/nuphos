@@ -4,13 +4,14 @@ import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement, useRef } from 'react'
 
-import type { Item } from './types'
+import type { Item, Section } from './types'
 
 mock.module('./use-inbox-badge', () => ({
   useInboxBadge: (_team: string, sections: unknown) => sections,
 }))
 
-test('crossing the read boundary preserves real task rows, focus and the running move', async () => {
+/** The real list and reflow in happy-dom, where a row's top is its index and `animate` is counted. */
+async function mountSidebar() {
   const dom = new Window()
   const values = {
     window: dom,
@@ -38,29 +39,64 @@ test('crossing the read boundary preserves real task rows, focus and the running
       return { top: this.dataset.taskReflowKey ? index * 40 : 0 }
     },
   })
-  let moves = 0
-  let canceled = 0
+  const counts = { moves: 0, canceled: 0 }
 
   Object.defineProperty(dom.HTMLElement.prototype, 'animate', {
     configurable: true,
     value: () => {
-      moves++
+      counts.moves++
 
       return {
         cancel: () => {
-          canceled++
+          counts.canceled++
         },
       }
     },
   })
   const { createRoot } = await import('react-dom/client')
   const { SidebarSectionList } = await import('./sections-list')
-  const { taskPageSections } = await import('./task-page-sections')
   const { useTaskReflow } = await import('./useTaskReflow')
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
+  const props = {
+    scope: { kind: 'team', teamId: 'continuity' },
+    active: '',
+    teamView: true,
+    newChatActive: false,
+    archivingIds: new Set<string>(),
+    isGroupCollapsed: () => false,
+    toggleGroup: () => {},
+    favoriteMatch: () => {},
+    canFavorite: () => false,
+    toggleFavorite: () => {},
+    onItemMenu: () => {},
+    onSelect: () => {},
+  } as const
+
+  function List({ sections }: { sections: Section[] }) {
+    const ref = useRef<HTMLDivElement>(null)
+
+    useTaskReflow(ref)
+
+    return createElement('div', { ref }, createElement(SidebarSectionList, { ...props, sections }))
+  }
+  const render = (sections: Section[]) => act(() => root.render(createElement(List, { sections })))
+  const close = async () => {
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+
+  return { dom, container, root, counts, render, close }
+}
+
+test('crossing the read boundary preserves real task rows, focus and the running move', async () => {
+  const { dom, container, root, counts, render: show, close } = await mountSidebar()
+  const { taskPageSections } = await import('./task-page-sections')
   const row = (id: string, unread: boolean): Item => ({
     key: `agent-session:${id}`,
     label: id,
@@ -68,33 +104,8 @@ test('crossing the read boundary preserves real task rows, focus and the running
     enabled: true,
     unread,
   })
-
-  function Fixture({ unread }: { unread: string }) {
-    const ref = useRef<HTMLDivElement>(null)
-
-    useTaskReflow(ref)
-
-    return createElement(
-      'div',
-      { ref },
-      createElement(SidebarSectionList, {
-        sections: taskPageSections([row('a', unread === 'a'), row('b', unread === 'b')]),
-        scope: { kind: 'team', teamId: 'continuity' },
-        active: '',
-        teamView: true,
-        newChatActive: false,
-        archivingIds: new Set<string>(),
-        isGroupCollapsed: () => false,
-        toggleGroup: () => {},
-        favoriteMatch: () => {},
-        canFavorite: () => false,
-        toggleFavorite: () => {},
-        onItemMenu: () => {},
-        onSelect: () => {},
-      }),
-    )
-  }
-  const render = (unread: string) => act(() => root.render(createElement(Fixture, { unread })))
+  const render = (unread: string) =>
+    show(taskPageSections([row('a', unread === 'a'), row('b', unread === 'b')]))
 
   try {
     await render('a')
@@ -110,18 +121,37 @@ test('crossing the read boundary preserves real task rows, focus and the running
     assert.equal(container.querySelector('[data-task-reflow-key="agent-session:a"]'), a)
     assert.equal(container.querySelector('[data-task-reflow-key="agent-session:b"]'), b)
     assert.equal(dom.document.activeElement, focused)
-    assert.ok(a.classList.contains('t-task-row'))
-    assert.equal(moves, 2)
+    assert.equal(counts.moves, 2)
     await render('b')
-    assert.equal(moves, 2)
-    assert.equal(canceled, 0)
+    assert.equal(counts.moves, 2)
+    assert.equal(counts.canceled, 0)
     await act(() => root.unmount())
-    assert.equal(canceled, 2)
+    assert.equal(counts.canceled, 2)
   } finally {
-    await dom.happyDOM.close()
-    for (const [key, descriptor] of original) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else Reflect.deleteProperty(globalThis, key)
-    }
+    await close()
+  }
+})
+
+test('a chat that moves to the top of Bots slides, and so do the rows it passes', async () => {
+  const { container, counts, render, close } = await mountSidebar()
+  const bot: Item = { key: 'agent-session:bot', label: 'Bot', bot: true, enabled: true }
+  const chat = (id: string): Item => ({
+    key: `agent-session:${id}`,
+    label: id,
+    channel: true,
+    enabled: true,
+  })
+
+  try {
+    await render([{ items: [bot, chat('alpha'), chat('beta')] }])
+    const keys = [...container.querySelectorAll('[data-task-reflow-key]')].map(
+      (row) => (row as unknown as HTMLElement).dataset.taskReflowKey,
+    )
+
+    assert.deepEqual(keys, ['agent-session:bot', 'agent-session:alpha', 'agent-session:beta'])
+    await render([{ items: [chat('beta'), bot, chat('alpha')] }])
+    assert.equal(counts.moves, 3)
+  } finally {
+    await close()
   }
 })

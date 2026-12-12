@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto'
 
 import { streamSSE } from 'hono/streaming'
 
-import { getReadableConversation } from '@/lib/agent/db'
+import { getConversationBySessionId, getReadableConversation } from '@/lib/agent/db'
 import { fail } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { inBotScope } from '@/routes/mcp/bot-scope'
 import { nuphosCheck } from '@/routes/mcp/check'
 import { admitMcpSubscription } from '@/routes/mcp/subscription-limit'
 
@@ -23,6 +24,7 @@ export async function sessionNotification(sessionId: string, userId: string) {
   const report = conversation.taskReport
   const params = {
     session_id: sessionId,
+    ...(conversation.parentSessionId ? { parent_session_id: conversation.parentSessionId } : {}),
     status: state.status,
     message_count: conversation.messageCount,
     ...(state.answer !== undefined ? { answer: state.answer } : {}),
@@ -34,6 +36,7 @@ export async function sessionNotification(sessionId: string, userId: string) {
             id: report.id,
             status: report.status,
             summary: report.summary,
+            ...(report.data ? { data: report.data } : {}),
             at: report.at.toISOString(),
           },
         }
@@ -54,6 +57,10 @@ export async function subscribeMcpSession(c: Context<{ Variables: AuthVariables 
   if (after && !/^[a-f0-9]{64}$/.test(after))
     return c.json(fail(null, -32602, 'Invalid Last-Event-ID.'), 400)
   const userId = c.get('userId')
+  const botSessionId = c.get('cliToken')?.botSessionId
+
+  if (botSessionId && !inBotScope(botSessionId, await getConversationBySessionId(sessionId)))
+    return c.json(fail(null, -32000, 'Session not found.'), 404)
   const initial = await sessionNotification(sessionId, userId)
 
   if (!initial) return c.json(fail(null, -32000, 'Session not found.'), 404)

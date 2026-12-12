@@ -7,7 +7,6 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { moveConversationRuntime } from './conversation-runtime-move'
@@ -100,12 +99,9 @@ useRuntimeCatalog({
     provider: 'codex',
     label: 'Codex',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
   }),
-  developmentRuntimeEndpoint: () => {},
-})
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: async () => [{ runtimeId: 'new', url: 'wss://new', authKey: 'k' }],
+  developmentRuntimeEndpoint: () => ({ runtimeId: 'new', url: 'wss://new', authKey: 'k' }),
 })
 useAgentDb({
   getConversationMessages: async () => messages,
@@ -188,7 +184,7 @@ test('an answer that waited for the old runtime goes to the new one with the mov
     },
   ]
   await moveConversationRuntime(conversation(), 'new', 'owner')
-  await Bun.sleep(0)
+  await Bun.sleep(10)
 
   expect(sent).toEqual([{ text: 'Answered q1', runtimeId: 'new', answers: 'q1' }])
   expect(memory.rows('agent_conversations')[0]?.waitingAnswers).toEqual([])

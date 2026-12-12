@@ -11,6 +11,7 @@ import { authorizeThreadActor, createAgentThread } from '@/lib/agent/thread-brid
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
+import { logJoinOutcome } from './join-outcomes'
 import {
   createMeetingBot,
   leaveMeeting,
@@ -60,19 +61,60 @@ function meetingBrief(url: string, brief?: string): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Each call bot has one meeting Task, so a team's recent ones are its usage. */
-export async function assertMeetingBudget(teamId: string, limit: number, now = Date.now()) {
+/** The call a link is for: a query string, a trailing slash, a Meet code's case or a Zoom region is the same call. */
+function callOf({ host, pathname }: URL) {
+  const path = stripTrailingSlashes(pathname)
+
+  if (host === 'meet.google.com') return host + path.toLowerCase()
+
+  return (host.endsWith('.zoom.us') ? 'zoom.us' : host) + path
+}
+
+/** Recall's statuses for a bot that is out of its call. */
+const OUT_OF_CALL = new Set([
+  'call_ended',
+  'done',
+  'fatal',
+  'analysis_done',
+  'analysis_failed',
+  'media_expired',
+])
+
+/** A Task's bot is still in its call unless Recall says it left: its end webhook may never have come. */
+const stillInCall = (botId: string) =>
+  meetingBotStatus(botId).then(
+    ({ last }) => !OUT_OF_CALL.has(last?.code ?? ''),
+    () => true,
+  )
+
+/**
+ * Each call bot has one meeting Task, so a team's recent ones are its usage, and
+ * one that has not ended is a bot already in its call.
+ */
+export async function assertCanJoin(teamId: string, url: URL, limit: number, now = Date.now()) {
   const since = new Date(now - DAY_MS)
   // A Task is never last active before it was created: this bound uses the
   // { teamId, lastActiveAt } index.
-  const used = await agentConversations().countDocuments({
-    teamId,
-    lastActiveAt: { $gte: since },
-    createdAt: { $gte: since },
-    'meeting.botId': { $exists: true },
-  })
+  const recent = await agentConversations()
+    .find(
+      {
+        teamId,
+        lastActiveAt: { $gte: since },
+        createdAt: { $gte: since },
+        'meeting.botId': { $exists: true },
+      },
+      { projection: { meeting: 1 } },
+    )
+    .toArray()
+  // Every bot sent to the call is asked about: one whose end webhook was lost says nothing of the others.
+  const sent = recent.flatMap(({ meeting }) =>
+    meeting && !meeting.endedAt && callOf(new URL(meeting.url)) === callOf(url) ? [meeting] : [],
+  )
+  const inCall = await Promise.all(sent.map(({ botId }) => stillInCall(botId)))
+  const there = sent.find((_, i) => inCall[i])
 
-  if (used >= limit)
+  if (there) throw new Error(`${there.botName} from this team is already in that call.`)
+  if (recent.length >= limit)
     throw new Error(
       `This team has sent ${String(limit)} bots to meetings in the last 24 hours, its limit. Try again later.`,
     )
@@ -96,7 +138,7 @@ export async function joinMeeting(actor: ThreadActor, meetingUrl: string, brief?
   // The call carries a Bot's name, so a Task joins as the Bot above it.
   const bot = await speakingBot(await authorizeThreadActor(actor))
 
-  await assertMeetingBudget(actor.teamId, recallConfig().botsPerTeamPerDay)
+  await assertCanJoin(actor.teamId, url, recallConfig().botsPerTeamPerDay)
   const botName = bot.title || 'Nuphos agent'
   const botId = await createMeetingBot({
     meetingUrl: url.href,
@@ -188,42 +230,6 @@ export function eventText(event: RecallEvent, botName: string): string | undefin
   return text ? `[chat] ${text}` : undefined
 }
 
-/** A bot that is not in its call this long after it was sent never got in. */
-export const JOIN_TIMEOUT_MS = 30 * 60_000
-
-/**
- * Logs each bot sent between `JOIN_TIMEOUT_MS` and one `windowMs` earlier that has not ended and,
- * by Recall's own account, never got into its call. Asking Recall once per bot covers a status
- * webhook that never came. Each run looks at its own window, so a bot is reported once per replica.
- */
-export async function reportJoinTimeouts(windowMs: number, now = Date.now()): Promise<void> {
-  const to = new Date(now - JOIN_TIMEOUT_MS)
-  const from = new Date(to.getTime() - windowMs)
-  // A Task is never last active before it was created: this bound uses the lastActiveAt index.
-  const waiting = await agentConversations()
-    .find({
-      lastActiveAt: { $gte: from },
-      createdAt: { $gte: from, $lt: to },
-      'meeting.botId': { $exists: true },
-      'meeting.endedAt': { $exists: false },
-    })
-    .toArray()
-
-  for (const task of waiting) {
-    const botId = task.meeting?.botId ?? ''
-    // A refused request is already logged as request_failed.
-    const status = await meetingBotStatus(botId).catch(() => null)
-
-    if (status && !status.joined)
-      logMeetingBotFailure('join_timeout', {
-        code: status.last?.code,
-        sub_code: status.last?.sub_code,
-        bot_id: botId,
-        session_id: task.sessionId,
-      })
-  }
-}
-
 function logFatal({ data }: RecallEvent): void {
   const { code, sub_code } = data.data
 
@@ -252,6 +258,7 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
   const task = await taskHearing(event)
 
   if (!task?.meeting || !task.teamId) return
+  if (event.event === 'bot.call_ended') await logJoinOutcome(task, event.data.data)
   // An archived Task stays archived, and nobody is left to hear the call.
   if (task.archivedAt) return ended ? undefined : leaveMeeting(task.meeting.botId)
   const text = eventText(event, task.meeting.botName)

@@ -10,14 +10,30 @@ export type QueuedConversationMessage = {
   streamId?: string
 }
 
+/** The agent's usage limit holds the queue, until its reset when known. */
+export type QueueHeld = { reason: 'usage_limit'; until?: string }
+
 /** What waits in the session queue, in the order it runs. */
 export async function listConversationQueue(
   sessionId: string,
   teamId?: string,
-): Promise<{ messages: QueuedConversationMessage[] }> {
-  return callJson<{ messages: QueuedConversationMessage[] }>(
+): Promise<{ messages: QueuedConversationMessage[]; held?: QueueHeld }> {
+  return callJson<{ messages: QueuedConversationMessage[]; held?: QueueHeld }>(
     'GET',
     `/agent/conversations/${encodeURIComponent(sessionId)}/queue${teamQuery(teamId)}`,
+  )
+}
+
+/** Run the sender's own waiting messages in this order, in the places they hold. */
+export async function reorderQueue(
+  sessionId: string,
+  ids: string[],
+  teamId?: string,
+): Promise<{ ok: boolean }> {
+  return callJson<{ ok: boolean }>(
+    'PUT',
+    `/agent/conversations/${encodeURIComponent(sessionId)}/queue/order${teamQuery(teamId)}`,
+    { ids },
   )
 }
 

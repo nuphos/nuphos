@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 
 /// "Set up agent" as its own sheet, for screens without a navigation stack.
@@ -21,6 +22,7 @@ struct AgentSetupView: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     let team: Team
     private let selectOnCompletion: Bool
     private let runtime: RuntimeInstance
@@ -34,6 +36,10 @@ struct AgentSetupView: View {
     @State private var starting: Task<Void, Never>?
     @State private var copied = false
     @State private var error: String?
+    /// The sign-in page, shown inside the app when this iPhone runs the agent.
+    @State private var signInPage: SignInPage?
+    /// The one sign-in recheck running; a new one replaces it.
+    @State private var recheck: Task<Void, Never>?
 
     init(team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil, selectOnCompletion: Bool = true) {
         self.team = team
@@ -52,6 +58,41 @@ struct AgentSetupView: View {
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
     private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// Whether this runtime runs on this iPhone. iOS suspends it once the app leaves the
+    /// foreground, which would cut off its sign-in, so its sign-in page stays in the app.
+    private var onThisIPhone: Bool {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        guard ThisIPhone.available, let deviceId = ThisIPhone.shared.state.deviceId else { return false }
+        return runtime.local?.deviceId == deviceId
+        #else
+        false
+        #endif
+    }
+
+    private func openSignInPage(_ url: URL) {
+        if onThisIPhone { signInPage = SignInPage(url: url) } else { openURL(url) }
+    }
+
+    /// Asks this iPhone's runtime itself whether it is signed in once an attempt ended without it:
+    /// iOS may have suspended the runtime mid sign-in, so Nuphos ended the attempt, and the runtime
+    /// finished signing in after the app came back. It reconnects first, so ask a few times.
+    private func recheckSignIn() {
+        guard onThisIPhone, let ended = login, !ended.pending, !connected, let token = auth.token else { return }
+        struct Status: Decodable { let authenticated: Bool? }
+        recheck?.cancel()
+        recheck = Task {
+            for _ in 0..<5 {
+                guard !Task.isCancelled else { return }
+                if let status: Status = try? await WorkspaceAPI.request(path(runtime) + "/status", token: token),
+                   !Task.isCancelled, status.authenticated == true {
+                    if login?.attemptId == ended.attemptId { login = ended.settled(runtimeSignedIn: true) }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
     var body: some View {
         Form {
             signIn(runtime)
@@ -66,14 +107,19 @@ struct AgentSetupView: View {
                 if busy {
                     ProgressView()
                 } else if needsCode {
-                    Button("Continue") { submitCode() }.glassProminentButton().disabled(trimmedCode.isEmpty)
+                    Button("Continue") { submitCode() }.glassProminentButton()
                 } else if connected {
                     Button("Done") { finish(runtime) }.glassProminentButton()
                 }
             }
         }
         .interactiveDismissDisabled(busy || login?.pending == true)
-        .onDisappear { starting?.cancel() }
+        .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { recheckSignIn() } }
+        .onDisappear {
+            starting?.cancel()
+            recheck?.cancel()
+        }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
             while !Task.isCancelled, login?.pending == true {
@@ -82,6 +128,7 @@ struct AgentSetupView: View {
                     let value: WorkspaceAPI.Login = try await WorkspaceAPI.request(path(runtime) + "/login", token: token)
                     guard !Task.isCancelled else { return }
                     login = value
+                    if !value.pending { recheckSignIn() }
                 } catch is CancellationError { return }
                 catch {}
             }
@@ -147,7 +194,7 @@ struct AgentSetupView: View {
                 }
                 if let url = login.url {
                     Section {
-                        Button { openURL(url) } label: {
+                        Button { openSignInPage(url) } label: {
                             Text("Open Sign-In Page").frame(maxWidth: .infinity)
                         }
                         .prominentButton()
@@ -159,11 +206,11 @@ struct AgentSetupView: View {
                 if needsCode {
                     Section {
                         HStack {
-                            TextField(runtime.provider == .antigravity ? "http://127.0.0.1…" : "Authorization code", text: $code)
+                            TextField("Authorization code", text: $code)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .submitLabel(.continue)
-                                .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                                .onSubmit(submitCode)
                             PasteButton(payloadType: String.self) { values in
                                 guard let value = values.first else { return }
                                 Task { @MainActor in code = value; submitCode() }
@@ -172,11 +219,9 @@ struct AgentSetupView: View {
                             .buttonBorderShape(.circle)
                         }
                     } header: {
-                        Text(runtime.provider == .antigravity ? "Redirect Address" : "Authorization Code")
+                        Text("Authorization Code")
                     } footer: {
-                        Text(runtime.provider == .antigravity
-                            ? "After signing in, your browser opens a page that won't load. Copy its full address and paste it here."
-                            : "After signing in, copy the code shown on the page and paste it here.")
+                        Text("After signing in, copy the code shown on the page and paste it here.")
                     }
                 } else {
                     Section { HStack { Spacer(); ProgressView("Waiting for \(runtime.providerName)…"); Spacer() } }
@@ -242,7 +287,7 @@ struct AgentSetupView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.continue)
-                .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                .onSubmit(submitCode)
             } header: {
                 Text(step.message ?? "")
             } footer: {
@@ -254,7 +299,7 @@ struct AgentSetupView: View {
             }
             if let url = login.url {
                 Section {
-                    Button { openURL(url) } label: {
+                    Button { openSignInPage(url) } label: {
                         Text("Open \(url.host() ?? "Sign-In Page")").frame(maxWidth: .infinity)
                     }
                     .prominentButton()
@@ -269,7 +314,7 @@ struct AgentSetupView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.continue)
-                        .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                        .onSubmit(submitCode)
                 } header: {
                     Text(paste == "address" ? "Redirect Address" : "Authorization Code")
                 } footer: {
@@ -337,7 +382,8 @@ struct AgentSetupView: View {
     }
 
     private func submitCode() {
-        guard let token = auth.token, let login, !trimmedCode.isEmpty else { return }
+        guard !trimmedCode.isEmpty else { error = String(localized: "Fill in the field above, then tap Continue."); return }
+        guard let token = auth.token, let login else { return }
         busy = true; error = nil
         Task {
             defer { busy = false }
@@ -350,7 +396,7 @@ struct AgentSetupView: View {
 
     private func finish(_ runtime: RuntimeInstance) {
         Task {
-            async let runtimes: Void = store.loadRuntimes(force: true)
+            async let runtimes: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }
@@ -371,4 +417,26 @@ struct ProviderIcon: View {
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(Theme.hairline))
     }
+}
+
+extension WorkspaceAPI.Login {
+    /// An attempt that ended without signing in, settled by what the runtime itself reports.
+    func settled(runtimeSignedIn: Bool?) -> Self {
+        guard !pending, state != "connected", runtimeSignedIn == true else { return self }
+        return Self(attemptId: attemptId, state: "connected", authorizationUrl: nil, verificationUri: nil,
+                    userCode: nil, error: nil, codeSubmitted: codeSubmitted)
+    }
+}
+
+private struct SignInPage: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// A sign-in page in Safari's in-app view, so the app stays in the foreground.
+private struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }

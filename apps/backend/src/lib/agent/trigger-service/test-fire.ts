@@ -23,10 +23,13 @@ export async function testFireTrigger(
 
   await assertTriggerAccess(trigger, actor, 'manage')
 
+  // A Composio Trigger's test carries only its event name, as no real id exists to read.
   const payload =
     trigger.triggerType === 'webhook'
       ? (payloadOverride ?? { event: 'test_fire', firedAt: new Date().toISOString() })
-      : undefined
+      : trigger.composio
+        ? { event: trigger.composio.event, test: true }
+        : undefined
 
   void executeTrigger(trigger, payload, { runKind: 'manual' }).catch((err: unknown) => {
     logError('agent.trigger.test_fire_failed', err, { trigger_id: triggerId })

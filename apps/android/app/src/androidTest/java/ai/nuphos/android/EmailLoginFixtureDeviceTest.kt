@@ -1,12 +1,18 @@
 package ai.nuphos.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.view.WindowInsets
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,7 +29,7 @@ import org.junit.Assume.assumeTrue
 
 /** Standalone synthetic content; never reads tokens, preferences or a live API. */
 class EmailLoginFixtureDeviceTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val clock = AtomicLong(1_000_000L)
     private val busy = mutableStateOf(false)
     private val authError = mutableStateOf<String?>(null)
@@ -77,6 +83,50 @@ class EmailLoginFixtureDeviceTest {
         }
     }
 
+    @Test fun pasteSixDigitsSignsInOnce() {
+        render()
+        send()
+        code().performClick()
+        compose.runOnIdle {
+            compose.activity.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("Fixture code", "123456"))
+        }
+        code().performKeyInput {
+            keyDown(Key.CtrlLeft); pressKey(Key.V); keyUp(Key.CtrlLeft)
+        }
+        assertEquals(1, submits)
+        assertEquals(1, requests)
+    }
+
+    @Test fun signInIsVisibleAboveTheKeyboardOnASmallScreen() {
+        compose.runOnIdle {
+            compose.activity.enableEdgeToEdge()
+            compose.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        render()
+        send()
+        code().performTextInput("123456")
+        compose.runOnIdle {
+            busy.value = false
+            authError.value = "Incorrect or expired code. Request a new code if needed."
+        }
+        code().performClick()
+        compose.waitUntil(8_000) {
+            compose.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        }
+        // Wait for the platform IME animation before capturing the screenshot.
+        Thread.sleep(500)
+        shot("email-code-320x640")
+        val button = compose.onNodeWithText("Sign in")
+        button.assertIsDisplayed()
+        val bounds = button.getUnclippedBoundsInRoot()
+        val keyboardBottom = compose.activity.window.decorView.rootWindowInsets!!.getInsets(WindowInsets.Type.ime()).bottom
+        val available = compose.activity.window.decorView.height - keyboardBottom
+        assertTrue("Sign in must be fully visible above the keyboard without scrolling", with(compose.density) { bounds.bottom.roundToPx() } <= available)
+        button.performClick()
+        assertEquals(2, submits)
+    }
+
     @Test fun captureSyntheticWelcomeAndCodeScreens() {
         render()
         compose.onNodeWithText("Continue").assertIsNotEnabled()
@@ -85,12 +135,11 @@ class EmailLoginFixtureDeviceTest {
         send()
         shot("email-code")
         code().performTextInput("123456")
-        compose.onNodeWithText("Sign in").performClick()
         compose.runOnIdle { busy.value = false; authError.value = "That code is invalid or has expired. Request a new code." }
         shot("email-code-error")
     }
 
-    @Test fun continueSendsOnceAndOpensTheCodeScreenWithoutPasswordReset() {
+    @Test fun continueSendsOnceAndTheSixthDigitSignsInWithoutTappingTheButton() {
         render(); send()
         compose.onNodeWithText("Enter the 6-digit code sent to").assertExists()
         compose.onNodeWithText("fixture@example.com").assertExists()
@@ -99,7 +148,6 @@ class EmailLoginFixtureDeviceTest {
         compose.onNodeWithText("Sign in").assertIsNotEnabled()
         code().performTextInput("12a3456789")
         code().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("123456")))
-        compose.onNodeWithText("Sign in").assertIsEnabled().performClick()
         compose.onNodeWithText("Please wait…").assertIsNotEnabled()
         assertEquals(1, submits); assertEquals(1, requests)
     }
@@ -108,7 +156,7 @@ class EmailLoginFixtureDeviceTest {
         render(); send()
         compose.onNodeWithText("Resend code in 60s").assertExists()
         compose.onNodeWithText("Resend code").assertDoesNotExist()
-        code().performTextInput("123456")
+        code().performTextInput("12345")
         advance(60_000)
         compose.onNodeWithText("Resend code").performScrollTo().performClick()
         compose.waitUntil { requests == 2 }
@@ -119,13 +167,11 @@ class EmailLoginFixtureDeviceTest {
     @Test fun wrongCodeShowsErrorClearsOnEditAndRetriesWithoutAnotherEmail() {
         render(); send()
         code().performTextInput("123456")
-        compose.onNodeWithText("Sign in").performClick()
         compose.runOnIdle { busy.value = false; authError.value = "Incorrect or expired code. Request a new code if needed." }
         compose.onNodeWithText("Incorrect or expired code. Request a new code if needed.").assertExists()
         code().performTextClearance(); code().performTextInput("654321")
         compose.onNodeWithText("Incorrect or expired code. Request a new code if needed.").assertDoesNotExist()
         assertTrue(dismissals > 0)
-        compose.onNodeWithText("Sign in").performClick()
         assertEquals(2, submits); assertEquals(1, requests)
     }
 
@@ -145,7 +191,6 @@ class EmailLoginFixtureDeviceTest {
     @Test fun backWhileVerifyingCancelsTheAttempt() {
         render(); send()
         code().performTextInput("123456")
-        compose.onNodeWithText("Sign in").performClick()
         Espresso.pressBack()
         compose.onNodeWithText("Email address").assertExists()
         assertEquals(1, cancellations); assertEquals(1, submits)
@@ -153,7 +198,7 @@ class EmailLoginFixtureDeviceTest {
 
     @Test fun expiredCodeCannotSubmitAndCanRequestAnother() {
         render(); send()
-        code().performTextInput("123456")
+        code().performTextInput("12345")
         advance(600_000)
         compose.onNodeWithText("Sign in").assertIsNotEnabled()
         compose.onNodeWithText("Code expired. Request a new code.").assertExists()
@@ -165,7 +210,7 @@ class EmailLoginFixtureDeviceTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { NuphosTheme(darkTheme = dark) { content() } }
         send()
-        code().performTextInput("123456")
+        code().performTextInput("12345")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Check your email").assertExists()
         compose.onNodeWithText("fixture@example.com").assertExists()
@@ -223,5 +268,16 @@ class EmailLoginFixtureDeviceTest {
         compose.onNodeWithText("Continue").performScrollTo().performClick()
         compose.waitUntil { requests == 2 }
         assertEquals(0, submits)
+    }
+
+    @Test fun fieldIsAsTallAsTheIosOne() {
+        render()
+        val field = compose.onNodeWithTag("login-field", useUnmergedTree = true)
+        field.assertExists()
+        val height = field.fetchSemanticsNode().size.height / compose.density.density
+        assertEquals("iOS text fields are 52 points tall", 52f, height, 0.5f)
+        // The email field stays reachable by its label, with the label above the field.
+        typeEmail()
+        compose.onNodeWithText("fixture@example.com").assertExists()
     }
 }

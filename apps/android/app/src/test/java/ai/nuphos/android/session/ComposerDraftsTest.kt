@@ -4,46 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ComposerDraftsTest {
-    private class Disk : ComposerDrafts.Persistence {
-        val values = mutableMapOf<ComposerDrafts.Key, String>()
-        override fun load(accountId: String) = values.filterKeys { it.accountId == accountId }
-        override fun write(key: ComposerDrafts.Key, text: String) {
-            if (text.isEmpty()) values.remove(key) else values[key] = text
-        }
-        override fun clear() { values.clear() }
-    }
-    @Test fun clearBeforeIdentityRestoreRemovesOrphanedDrafts() {
-        val disk = Disk()
-        ComposerDrafts(disk).bind("expired-account", "team", ComposerDrafts.Destination.NewChat)!!.write("private")
-        val restoring = ComposerDrafts(disk)
-        restoring.clear()
-        assertTrue(disk.values.isEmpty())
-        restoring.onIdentity("expired-account")
-        assertEquals("", restoring.bind("expired-account", "team", ComposerDrafts.Destination.NewChat)!!.text)
-    }
-    @Test fun processRecreationAndSuccessfulSendKeepDestinationsSeparate() {
-        val disk = Disk()
-        val first = ComposerDrafts(disk)
-        first.onIdentity(null)
+    @Test fun draftsLiveInMemoryOnlyLikeIos() {
+        val first = ComposerDrafts()
         first.onIdentity("a")
-        first.bind("a", "t", ComposerDrafts.Destination.NewChat)!!.write(" new ")
+        val fresh = first.bind("a", "t", ComposerDrafts.Destination.NewChat)!!
+        fresh.write(" new ")
         first.bind("a", "t", ComposerDrafts.Destination.Chat("one"))!!.write("chat")
-        val restored = ComposerDrafts(disk)
-        restored.onIdentity(null)
-        restored.onIdentity("a")
-        val fresh = restored.bind("a", "t", ComposerDrafts.Destination.NewChat)!!
-        assertEquals(" new ", fresh.text)
-        assertEquals("chat", restored.bind("a", "t", ComposerDrafts.Destination.Chat("one"))!!.text)
-        assertEquals("", restored.bind("a", "other", ComposerDrafts.Destination.NewChat)!!.text)
-        fresh.submitted(true, " new ")
-        val again = ComposerDrafts(disk)
-        again.onIdentity("a")
-        assertEquals("", again.bind("a", "t", ComposerDrafts.Destination.NewChat)!!.text)
-        assertEquals("chat", again.bind("a", "t", ComposerDrafts.Destination.Chat("one"))!!.text)
-        again.onIdentity(null)
-        assertTrue(disk.values.isEmpty())
-        restored.onIdentity(null)
+        // A new process starts with an empty store; nothing comes back from disk.
+        val next = ComposerDrafts()
+        next.onIdentity("a")
+        assertEquals("", next.bind("a", "t", ComposerDrafts.Destination.NewChat)!!.text)
+        assertEquals("", next.bind("a", "t", ComposerDrafts.Destination.Chat("one"))!!.text)
+        // Within the process, a successful send clears only its own destination.
+        assertTrue(fresh.submitted(true, " new "))
+        assertEquals("", fresh.text)
+        assertEquals("chat", first.bind("a", "t", ComposerDrafts.Destination.Chat("one"))!!.text)
+        first.onIdentity(null)
         assertFalse(fresh.write("late"))
+        first.onIdentity("a")
+        assertEquals("", first.bind("a", "t", ComposerDrafts.Destination.Chat("one"))!!.text)
     }
 
     @Test fun destinationsPreserveWhitespaceAcrossRebinding() {

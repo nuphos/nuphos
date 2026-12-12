@@ -3,6 +3,8 @@ import { tokenTeamFilter } from '@/lib/identity/token-team-scope'
 
 import type { SessionResource } from '../session-resources'
 import type { GeneralAccess } from './access'
+import type { ArchiveChange } from './archive-log'
+import type { AgentCredentialAccess } from './credential-access'
 import type { ChannelFields } from './channels'
 import type { ConversationTaskState } from '../task-state'
 import type { SettingsChange } from './settings-history'
@@ -10,7 +12,6 @@ import type { ConversationTimelineEvent } from './timeline-events'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
 import type { AgentMessageOrigin, AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { AgentTokenUsageSummary } from '@/lib/agent/token-usage'
-import type { PersonalCredentialProvider } from '@/models/personal-credentials'
 import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import type { SessionConfigOption } from '@/lib/claude-code-preview/session-config-options'
@@ -69,6 +70,8 @@ export type AgentConversation = ConversationTaskState & {
   avatar?: string
   /** The tint a Bot's character sits on, e.g. `sky`. Absent = none. */
   avatarBackground?: string
+  /** A Bot any teammate may find and bring into a chat. Absent = private, as Bots made before #5683 are. */
+  public?: boolean
   botTemplate?: {
     templateId: string
     version: string
@@ -79,6 +82,8 @@ export type AgentConversation = ConversationTaskState & {
   firstMessage: string
   messageCount: number
   transcriptUpdatedAt?: Date
+  /** When the messages were last written; a reaction moves `transcriptUpdatedAt` only. */
+  transcriptWrittenAt?: Date
   createdAt: Date
   lastActiveAt: Date
   // Archive marker, set by the owner. Archived conversations stay fully intact and
@@ -88,6 +93,7 @@ export type AgentConversation = ConversationTaskState & {
   // When it was last un-archived by hand. The idle sweep counts from here as well as from
   // lastActiveAt, so a restored conversation is not filed away again an hour later.
   archiveRestoredAt?: Date
+  archiveLog?: ArchiveChange[] // Each archive and restore, oldest first: who, and through what.
   // Teammates beside its owner, by speaking or by invite alike: it lists for them and they may
   // read it; reply follows its computer (access.ts). Older rows also carry unread managerIds.
   participantIds?: string[]
@@ -107,6 +113,7 @@ export type AgentConversation = ConversationTaskState & {
   compactionSummary?: string
   compactionMessageCount?: number
   parentSessionId?: string // The managing conversation: create_thread's opener or set_thread_parent's choice.
+  webhookId?: string // The team webhook this session and its Tasks report to: nuphos_ask's webhook_id.
   // Native Mongo parent reference. Legacy vendor fields stay stored but unused.
   conversationTraceParent?: string
   credentialAccess?: AgentCredentialAccess
@@ -143,6 +150,8 @@ export type AgentConversation = ConversationTaskState & {
   // `claudeCodePreview` so a re-attachment write cannot drop it, and durable
   // so the notice survives a backend replica roll. The next prompt consumes it.
   claudeCodePreviewWorkLost?: { at: Date; reason: BackgroundWorkLoss }
+  /** sha256 of the standing instructions the attached agent was last given (see `instructionsUpdate`). */
+  instructionsDigest?: string
   /** `started` is the legacy one-time introduction, not an active setup lifecycle. */
   botOnboarding?: 'pending' | 'active' | 'completed' | 'started'
   metadata?: {
@@ -177,51 +186,7 @@ export type AgentClientMeta = {
   userAgent?: string
 }
 
-export type AgentCredentialAccess = {
-  awsRoleIds: string[]
-  gcpServiceAccountIds: string[]
-  linodeAccountIds: string[]
-  hetznerAccountIds: string[]
-  tencentAccountIds?: string[]
-  aliyunAccountIds?: string[]
-  volcengineAccountIds?: string[]
-  azureAccountIds?: string[]
-  huaweiAccountIds?: string[]
-  onpremClusterIds?: string[] // optional: older docs predate on-prem relay clusters
-  betterStackIntegrationIds: string[]
-  uptimeKumaInstanceIds: string[]
-  // Optional for docs written before Linear joined the session-isolation tier.
-  linearWorkspaceIds?: string[]
-  jiraSiteIds: string[]
-  asanaAccountIds: string[]
-  // Optional for docs written before Sentry joined the session-isolation tier.
-  sentryAccountIds?: string[]
-  tailscaleClientIds: string[]
-  zeaburIds: string[]
-  vantaIntegrationIds: string[]
-  secureframeIntegrationIds: string[]
-  // Optional for docs written before Resend joined the session-isolation tier.
-  resendIntegrationIds?: string[]
-  trelloIntegrationIds?: string[]
-  posthogIntegrationIds?: string[]
-  plaudAccountIds?: string[]
-  // Optional for docs written before these left self-discovery for selection.
-  githubInstallationIds?: string[]
-  gitlabBindingIds?: string[]
-  grafanaInstanceIds?: string[]
-  sonarqubeIntegrationIds?: string[]
-  notionIntegrationIds?: string[]
-  upstashAccountIds?: string[]
-  cloudflareAccountIds?: string[]
-  instaboxAccountIds?: string[]
-  // Optional for docs older than device selection; devices are user-owned, never team-shared.
-  deviceIds?: string[]
-  teamIdentity?: ('github' | 'linear')[] // act as the team, not a member's Personal Credential
-  personalCredentialIds?: PersonalCredentialProvider[] // the owner's own, with no team binding
-  personalConnectionIds?: string[] // which of the owner's own connections, by id
-  updatedAt: Date
-  updatedBy: string
-}
+export type { AgentCredentialAccess } from './credential-access'
 
 export type AgentMessage = {
   _id?: ObjectId
@@ -241,8 +206,18 @@ export type AgentMessage = {
   metadata?: MessageMetadata
   origin?: AgentMessageOrigin
   feedback?: AgentMessageFeedback
+  /** Emoji reactions, one per emoji and reactor. Never a rating, an approval or a wake. */
+  reactions?: AgentMessageReaction[]
   createdAt: Date
   updatedAt: Date
+}
+
+// One person's or agent's emoji on a message. Apart from `feedback`: a 👍
+// here is not a rating, and the rating is never shown to the agent.
+export type AgentMessageReaction = {
+  emoji: string
+  by: { type: 'user' | 'agent'; id: string; name: string }
+  at: Date
 }
 
 // Viewer reaction to an assistant message. One feedback per message — a later
@@ -269,18 +244,14 @@ export type AgentEventDoc = {
   data?: Record<string, unknown>
 }
 
-const COLLECTION_NAME = 'agent_conversations'
-const MESSAGE_COLLECTION_NAME = 'agent_messages'
-const EVENT_COLLECTION_NAME = 'agent_events'
-
 export const agentConversations = (): Collection<AgentConversation> =>
-  db().collection<AgentConversation>(COLLECTION_NAME)
+  db().collection<AgentConversation>('agent_conversations')
 
 export const agentMessages = (): Collection<AgentMessage> =>
-  db().collection<AgentMessage>(MESSAGE_COLLECTION_NAME)
+  db().collection<AgentMessage>('agent_messages')
 
 export const agentEvents = (): Collection<AgentEventDoc> =>
-  db().collection<AgentEventDoc>(EVENT_COLLECTION_NAME)
+  db().collection<AgentEventDoc>('agent_events')
 
 // Keep legacy user rows reachable, but scope conversation tokens strictly to their own team.
 export function withTeamScope(

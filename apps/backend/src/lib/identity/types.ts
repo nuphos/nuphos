@@ -27,6 +27,8 @@ export type NuphosTeam = {
   createdAt: string
   role?: NuphosTeamRole
   billing: TeamBillingSummary
+  /** Free Boxes the cleanup deleted, newest last; a Task on one says why it is gone. */
+  freeBoxesDeleted?: { deviceId: string; at: string }[]
 }
 
 export type TeamUpdateInput = {

@@ -38,14 +38,10 @@ const collection = {
 
 useDb({ db: () => ({ collection: () => collection }) })
 
-const {
-  addTeamUse,
-  dropFromTeamGrants,
-  dropOwnerTeamGrants,
-  setTeamUse,
-  teamGrant,
-  transferTeamComputers,
-} = await import('./device-grants')
+const { addTeamUse, dropFromTeamGrants, setTeamUse, teamGrant, transferTeamComputers } =
+  await import('./device-grants')
+
+const { dropOwnerTeamGrants, removeTeamGrant } = await import('./owner-grants')
 
 const by = { actorUserId: 'lead', via: 'share' as const }
 
@@ -203,9 +199,24 @@ test('leaving a team drops the person from its grants and their own grants, one 
   })
   expect(calls[3]).toEqual({
     op: 'findOneAndUpdate',
-    filter: { userId: 'mate', box: { $exists: false }, 'access.teamId': 'team' },
-    update: { $pull: { access: { teamId: 'team' } } },
-    options: { returnDocument: 'before' },
+    filter: {
+      userId: 'mate',
+      box: { $exists: false },
+      access: {
+        $elemMatch: {
+          teamId: 'team',
+          $or: [{ everyone: true }, { userIds: { $ne: [] } }, { managerIds: { $ne: [] } }],
+        },
+      },
+    },
+    update: {
+      $set: {
+        'access.$[grant].everyone': false,
+        'access.$[grant].userIds': [],
+        'access.$[grant].managerIds': [],
+      },
+    },
+    options: { returnDocument: 'before', arrayFilters: [{ 'grant.teamId': 'team' }] },
   })
   expect(audits.map((audit) => audit.deviceId)).toEqual(['mac', 'mini', 'pc'])
   expect(audits[0]).toMatchObject({
@@ -215,10 +226,10 @@ test('leaving a team drops the person from its grants and their own grants, one 
     previous: { everyone: false, userIds: ['old'], managerIds: ['lead'] },
     next: { everyone: false, userIds: ['old'], managerIds: [] },
   })
-  // Their own computer stops being granted in the team at all.
+  // Their own computer stays on the team's list with no one granted, so an administrator can remove it.
   expect(audits[2]).toMatchObject({
     previous: { everyone: true, userIds: [], managerIds: [] },
-    next: null,
+    next: { everyone: false, userIds: [], managerIds: [] },
   })
 })
 
@@ -260,4 +271,22 @@ test('a person leaving hands the team’s cloud computers they own to its owner,
       owner: { from: 'owner', to: 'boss' },
     }),
   ])
+})
+
+test('an administrator removing a computer from a team pulls its grant, audited as theirs', async () => {
+  calls.length = 0
+  audits.length = 0
+  queue = [stored, null as never]
+  db.exists = true
+
+  await removeTeamGrant('team', 'owner', 'mac', { actorUserId: 'admin', via: 'admin_remove' })
+  expect(calls[0]?.update).toEqual({ $pull: { access: { teamId: 'team' } } })
+  expect(audits[0]).toMatchObject({
+    actorUserId: 'admin',
+    actorAuthority: 'team_admin',
+    via: 'admin_remove',
+    next: null,
+  })
+
+  queue = null
 })

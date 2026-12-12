@@ -1,7 +1,10 @@
 import { CONNECTOR_COLLECTIONS } from './conversation-denial'
 
 const ROUTES: { method: string; path: RegExp }[] = [
-  { method: 'POST', path: /^\/trello-integrations\/[^/]+\/execute$/u },
+  {
+    method: 'POST',
+    path: /^\/(?:trello|figma|supabase|vercel|canva)-integrations\/[^/]+\/execute$/u,
+  },
   { method: 'GET', path: /^\/gcp-projects\/[^/]+\/firebase\/(?:project|apps)$/u },
   { method: 'GET', path: /^\/aws-accounts\/[^/]+\/credentials$/u },
   {
@@ -67,6 +70,17 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
   { method: 'GET', path: /^\/members(?:\/[^/]+)?$/u },
   { method: 'GET', path: /^\/personal-credentials\/[^/]+\/token$/u },
   { method: 'POST', path: /^\/composio\/execute$/u },
+  { method: 'GET', path: /^\/agent-changes$/u },
+  { method: 'GET', path: /^\/board-folders$/u },
+  { method: 'POST', path: /^\/board-folders$/u },
+  { method: 'PATCH', path: /^\/board-folders\/[^/]+$/u },
+  { method: 'DELETE', path: /^\/board-folders\/[^/]+$/u },
+  { method: 'PUT', path: /^\/board-folders\/[^/]+\/position$/u },
+  { method: 'GET', path: /^\/boards(?:\/[^/]+(?:\/items(?:\/[^/]+)?)?)?$/u },
+  { method: 'POST', path: /^\/boards(?:\/[^/]+\/items)?$/u },
+  { method: 'PATCH', path: /^\/boards\/[^/]+(?:\/items\/[^/]+)?$/u },
+  { method: 'DELETE', path: /^\/boards\/[^/]+(?:\/items\/[^/]+|\/pin)?$/u },
+  { method: 'PUT', path: /^\/boards\/[^/]+\/(?:position|pin)$/u },
   { method: '*', path: /^\/(?:cost-)?dashboards(?:\/|$)/u },
   { method: '*', path: /^\/architecture-diagrams(?:\/|$)/u },
   { method: '*', path: /^\/designs(?:\/|$)/u },

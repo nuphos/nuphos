@@ -1,5 +1,6 @@
 // The official CLI owns Google sign-in and its credential store. Only its authorize
-// URL and the final result cross OpenAB's operator-gated login channel.
+// URL, the final result and, when it fails, the CLI's own last line, with any address
+// or token-like string taken out, cross OpenAB's operator-gated login channel.
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
@@ -26,6 +27,19 @@ export function authorizePrompt(output) {
   return null
 }
 
+/** The CLI's last line, why it failed: one line, no address, nothing that reads as a token. */
+function failureDetail(output) {
+  const line = stripVTControlCharacters(output)
+    .split(/\r?\n/u)
+    .map((text) => text.trim())
+    .findLast(Boolean)
+  return line
+    ?.replace(/[a-z][\w+.-]*:\/\/\S+/giu, '[address]')
+    .replace(/\S*[\w/+=-]{32,}\S*/gu, '[redacted]')
+    .replace(/\p{Cc}/gu, '')
+    .slice(0, 300)
+}
+
 export async function runAntigravityLogin({
   executable = process.env.NUPHOS_AGENT_EXECUTABLE || 'agy',
   env = process.env,
@@ -38,34 +52,31 @@ export async function runAntigravityLogin({
   const child = spawn(executable, ['acp', '--login'], {
     env: {
       ...Object.fromEntries(
-        ['PATH', 'SystemRoot'].flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
+        ['PATH', 'SystemRoot', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE'].flatMap((key) =>
+          env[key] ? [[key, env[key]]] : [],
+        ),
       ),
       HOME: home,
       USERPROFILE: home,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
-    detached: process.platform !== 'win32',
   })
   let output = ''
   let announced = false
   let cancelled = false
   const collect = (chunk) => {
-    if (announced) return
     output = (output + chunk.toString()).slice(-16_384)
+    if (announced) return
     const url = authorizePrompt(output)
     if (url) {
       announced = true
+      output = '' // Its prompt is not why it failed; only what follows can be.
       emit({ type: 'authorize', url })
     }
   }
   const stop = () => {
     cancelled = true
-    try {
-      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL')
-      else child.kill()
-    } catch {
-      /* Already gone. */
-    }
+    child.kill('SIGKILL')
   }
   const lines = createInterface({ input })
   lines.on('line', (line) => {
@@ -83,7 +94,10 @@ export async function runAntigravityLogin({
       child.once('error', () => resolve(1))
       child.once('close', (exitCode) => resolve(exitCode))
     })
-    if (code !== 0 || cancelled) throw new Error('Antigravity login did not complete')
+    if (code !== 0 || cancelled)
+      throw Object.assign(new Error('Antigravity login did not complete'), {
+        detail: cancelled ? undefined : failureDetail(output),
+      })
     emit({ type: 'authenticated' })
   } finally {
     clearTimeout(timeout)
@@ -100,8 +114,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.stdout.on('error', () => controller.abort())
   try {
     await runAntigravityLogin({ signal: controller.signal })
-  } catch {
-    process.stdout.write(`${JSON.stringify({ type: 'error', reason: 'failed' })}\n`)
+  } catch (error) {
+    const detail = error?.detail
+    process.stdout.write(
+      `${JSON.stringify({ type: 'error', reason: 'failed', ...(detail ? { detail } : {}) })}\n`,
+    )
     process.exitCode = 1
   }
 }

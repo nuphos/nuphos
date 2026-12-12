@@ -13,6 +13,7 @@ import { isDevicePresent, waitForPresence } from '@/lib/agent/devices/presence'
 import { getAgentDevice, listTeamBoxes } from '@/lib/agent/devices/store'
 import { parseObjectId } from '@/lib/objectid'
 import { teamByosBindings } from '@/models'
+import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 
@@ -33,8 +34,9 @@ async function teamAccounts({ teamId, sessionId }: PreviewToolContext) {
     ),
     credentialSourceOf(sessionId),
   ])
-  const selected =
-    conversation?.teamId === teamId ? conversation.credentialAccess?.instaboxAccountIds : undefined
+  const access =
+    conversation?.teamId === teamId ? await effectiveCredentialAccess(conversation) : undefined
+  const selected = access?.instaboxAccountIds
 
   return (doc?.instaboxAccounts ?? [])
     .map((a) => ({ id: a.id.toHexString(), label: a.label }))
@@ -124,7 +126,7 @@ export function boxToolModule(
           if (!account || !accounts.some((a) => a.id === account))
             throw new Error(
               accounts.length === 0
-                ? 'No instabox account is available here: a team administrator binds one under Settings → Integrations, and the conversation must not have deselected it.'
+                ? 'No instabox account is available here: a team administrator binds one under Settings → Connectors, and the conversation must not have deselected it.'
                 : 'Pass an accountId from list_boxes: this conversation may use several instabox accounts.',
             )
           if ((await deviceAccessDeps.role(ctx.userId, ctx.teamId)) !== 'ADMINISTRATOR')

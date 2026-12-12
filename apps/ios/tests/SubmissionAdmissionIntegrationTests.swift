@@ -32,7 +32,7 @@ import Foundation
             }
             await upload.waitUntilHeld()
             if scenario == "scope-change" {
-                let context = SharedShareSession.Context(teamID: "other-synthetic-team", runtimeID: nil, credentials: nil, permissionMode: "auto")
+                let context = SharedShareSession.Context(teamID: "other-synthetic-team")
                 SharedShareSession.updateContext(token: lease.token, loginID: lease.loginID, context: context)
             } else if scenario == "logout" { SharedShareSession.revoke() }
             else if scenario == "cancel" { job.cancel() }
