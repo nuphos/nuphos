@@ -62,6 +62,8 @@ export async function recordDeviceAgents(
         ...(from ? { lastSeen: from } : {}),
         // Kept so its card shows the switches while it is offline (computer-app-update).
         ...reportedToggles(status),
+        // From here its record holds every agent it lists, so one left out was removed (keepsAgent).
+        ...(status.agentInventory ? { listsAgents: true as const } : {}),
         ...(next ? { agents: next } : {}),
       },
       ...(gone.length > 0 ? { $pull: { addedAgents: { instanceId: { $in: gone } } } } : {}),

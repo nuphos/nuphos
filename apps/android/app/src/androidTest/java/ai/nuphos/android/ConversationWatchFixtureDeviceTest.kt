@@ -57,6 +57,7 @@ class ConversationWatchFixtureDeviceTest {
     @Volatile private var taskSummaryFixture = false
     @Volatile private var emptyTaskSummary = false
     @Volatile private var extraSummaryContext = false
+    @Volatile private var waitingChild = false
     @Volatile private var failArchive = false
     private val summaryTeam = "64b5f1c2e4b0a1d2c3e4f5a6"
     private val summaryGroup = "64b5f1c2e4b0a1d2c3e4f5a7"
@@ -113,6 +114,10 @@ class ConversationWatchFixtureDeviceTest {
                     listing && emptyTaskSummary && req.url.queryParameter("pendingDecision") == "true" ->
                         """{"conversations":[],"hasMore":false}"""
                     listing && emptyTaskSummary -> """{"conversations":[{"sessionId":"parent","teamId":"A","title":"Synthetic shared parent","watching":${watching["parent"]},"readOnly":true,"isOwner":false},{"sessionId":"other","teamId":"A","title":"Synthetic other","isOwner":false,"readOnly":true,"watching":${watching["other"]}}],"hasMore":false}"""
+                    listing && waitingChild && req.url.queryParameter("pendingDecision") == "true" ->
+                        """{"conversations":[{"sessionId":"child","teamId":"$summaryTeam","title":"Synthetic child","parentSessionId":"parent","isOwner":true,
+                            "inputRequests":[{"id":"q-later","question":"Which channel gets the notes?","askedAt":"2026-12-11T09:05:00Z","status":"open"},
+                            {"id":"q-child","question":"\nPick the release branch for the 0.26 build\nmain is ahead by two fixes.","askedAt":"2026-12-11T09:00:00Z","status":"open"}]}],"hasMore":false}"""
                     listing && taskSummaryFixture && req.url.queryParameter("pendingDecision") == "true" ->
                         """{"conversations":[{"sessionId":"parent","teamId":"A","title":"Synthetic task","isOwner":true,
                             "inputRequests":[{"id":"q-summary","category":"preference","question":"Review the plan?","options":["Review"],"status":"open"}]}],"hasMore":false}"""
@@ -278,6 +283,24 @@ class ConversationWatchFixtureDeviceTest {
         val subTasks = compose.activity.getString(R.string.chat_summary_children)
         compose.onNode(hasText(subTasks) and summary).performScrollTo().assertIsDisplayed()
         shot("task-summary-context")
+    }
+
+    @Test fun aWaitingSubTaskNamesItsQuestionAndItsDotSaysItWaits() {
+        taskSummaryFixture = true
+        extraSummaryContext = true
+        waitingChild = true
+        render()
+        compose.onNodeWithText("Synthetic shared parent").performClick()
+        val openLabel = compose.activity.getString(R.string.chat_summary_open)
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(openLabel).performClick()
+        // The row names the oldest question by its first line; the dot reads "Needs your input".
+        val row = hasTestTag("summary-task") and hasText("Synthetic child")
+        compose.waitUntil(8_000) { compose.onAllNodes(row and hasText("Pick the release branch for the 0.26 build")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row).performScrollTo().assertIsDisplayed()
+            .assert(hasContentDescription(compose.activity.getString(R.string.chat_summary_needs_input)))
+        compose.onNode(row and hasText("Which channel gets the notes?")).assertDoesNotExist()
+        shot("task-summary-waiting-child")
     }
 
     @Test fun taskSummaryArchivesTheTaskAndLeavesIt() {

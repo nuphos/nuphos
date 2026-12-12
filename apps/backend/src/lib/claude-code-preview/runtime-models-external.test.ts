@@ -1,17 +1,17 @@
 import { afterAll, expect, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
+import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import type { RuntimeInstance } from './runtime-instances'
 
 const instance: RuntimeInstance = {
-  id: 'external-1',
+  id: 'development-claude-code',
   provider: 'claude-code',
   label: 'External',
   status: 'active',
-  kind: 'external',
+  kind: 'development',
   createdAt: '2026-11-15T00:00:00.000Z',
 }
 const choice = (value: string) => ({ value, name: value })
@@ -63,25 +63,21 @@ const server = Bun.serve({
 afterAll(() => server.stop(true))
 // The team has no conversations stored.
 useDb({ db: () => portabilityDb() })
-useRuntimeRegistry({
+useRuntimeCatalog({
   // No operator key, so nothing answers on the control channel.
-  resolveTeamRuntimeEndpoints: (_teamId, _provider, purpose) =>
-    Promise.resolve(
-      purpose === 'control'
-        ? []
-        : [
-            {
-              url: `ws://127.0.0.1:${String(server.port)}/acp`,
-              authKey: 'key',
-              runtimeId: 'external-1',
-            },
-          ],
-    ),
+  developmentRuntimeEndpoint: (_provider, purpose) =>
+    purpose === 'control'
+      ? undefined
+      : {
+          url: `ws://127.0.0.1:${String(server.port)}/acp`,
+          authKey: 'key',
+          runtimeId: 'development-claude-code',
+        },
 })
 
 const { discoverModels } = await import('./runtime-models')
 
-test('an external runtime reports its models before its first conversation', async () => {
+test('a development runtime reports its models before its first conversation', async () => {
   const catalog = await discoverModels('team-a', instance)
 
   expect(catalog.models.map((model) => model.id)).toEqual(['fixture', 'other'])
@@ -91,7 +87,7 @@ test('an external runtime reports its models before its first conversation', asy
   })
 })
 
-test("an external runtime reports a chosen model's settings", async () => {
+test("a development runtime reports a chosen model's settings", async () => {
   const catalog = await discoverModels('team-a', instance, 'other')
 
   expect(catalog.controls?.modelId).toBe('other')

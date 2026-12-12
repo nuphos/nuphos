@@ -153,6 +153,14 @@ export function onSessionRejected(handler: (() => void) | null): void {
   sessionRejected = handler
 }
 
+let forbidden: (() => void) | null = null
+
+/** Called on every API call refused with `forbidden`. A team that removed this
+ * account answers its polls that way and tells it nothing else. */
+export function onForbidden(handler: (() => void) | null): void {
+  forbidden = handler
+}
+
 export const api = instrumentApi(
   // A call refused for want of a recent code asks for one and runs again.
   withStepUp(rawApi),
@@ -171,6 +179,8 @@ export const api = instrumentApi(
       return
     }
     const parsed = parseAtlasError(error)
+
+    if (parsed.code === 'forbidden') forbidden?.()
 
     // A file transfer is deleted a day after upload, so every view of an older
     // message resolves a group that is gone; its callers show it as expired.

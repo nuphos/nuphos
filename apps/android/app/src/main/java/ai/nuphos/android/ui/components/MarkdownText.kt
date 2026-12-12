@@ -169,7 +169,6 @@ import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMElementTypes.HEADER
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes.CELL
-import java.net.URI
 
 /** Tracks whether we are already inside a [SelectionContainer] so nested blocks never double-wrap. */
 private val LocalInSelectionContainer = compositionLocalOf { false }
@@ -1080,5 +1079,3 @@ internal fun markdownStreamUpdate(applied: String, latest: String): MarkdownStre
     latest.startsWith(applied) -> MarkdownStreamUpdate.Append(latest.substring(applied.length))
     else -> MarkdownStreamUpdate.Restart
 }
-
-fun looksLikeUri(value: String): Boolean = runCatching { URI(value).scheme != null }.getOrDefault(false)

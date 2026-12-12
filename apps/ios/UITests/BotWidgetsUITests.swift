@@ -31,8 +31,35 @@ final class BotWidgetsUITests: XCTestCase {
         shot("widget-signed-out")
     }
 
-    /// Two Bots; Release notes has a reply the viewer has not read.
-    private func launch() throws -> XCUIApplication {
+    /// The viewer wrote last in a Bot's chat: the bubble under the Bot's face says how the Bot is, never
+    /// the viewer's own words as if the Bot had said them, until the Bot replies (#6570).
+    func testWidgetLeavesTheViewersOwnMessageOutOfTheBotsBubble() throws {
+        continueAfterFailure = false
+        let mine = "Thanks, ship the release notes."
+        var app = try launch(lastMessage: ["text": mine, "mine": true])
+        XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 15), "The app listed no Bots")
+
+        XCUIDevice.shared.press(.home)
+        addSmallWidget()
+        let widget = element(containing: "Release notes")
+        XCTAssertTrue(widget.waitForExistence(timeout: 20), "The widget does not show the Bot")
+        XCTAssertTrue(widget.label.contains("New post"), "The widget's Bot is not unread: \(widget.label)")
+        XCTAssertFalse(widget.label.contains(mine), "The Bot's bubble shows the viewer's message: \(widget.label)")
+        shot("widget-viewer-wrote-last")
+
+        let reply = "Shipped. The 0.26 release notes are live."
+        app.terminate()
+        app = try launch(lastMessage: ["text": reply, "from": "bot-plain"])
+        XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 15), "The app listed no Bots")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(element(containing: reply).waitForExistence(timeout: 20), "The widget does not show the Bot's reply")
+        shot("widget-bot-replied")
+    }
+
+    /// Two Bots; Release notes has a reply the viewer has not read, and `lastMessage` is its chat's newest message.
+    private func launch(
+        lastMessage: [String: Any] = ["text": "The 0.26 release notes are ready for review.", "from": "bot-plain"]
+    ) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -42,7 +69,7 @@ final class BotWidgetsUITests: XCTestCase {
         var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
         let index = try XCTUnwrap(rows.firstIndex { $0["sessionId"] as? String == "chat-bot-plain" })
         rows[index]["activitySeq"] = 3
-        rows[index]["lastMessage"] = ["text": "The 0.26 release notes are ready for review.", "from": "bot-plain"]
+        rows[index]["lastMessage"] = lastMessage
         body["conversations"] = rows
         listing["body"] = body
         responses[key] = listing

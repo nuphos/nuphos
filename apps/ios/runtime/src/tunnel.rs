@@ -136,6 +136,10 @@ enum Outcome {
 }
 
 /// What this computer offers; `models` lets Nuphos list and switch Codex's models.
+///
+/// Codex is built into the runtime and is its only agent, so the inventory names it whether it
+/// is signed in or not: Nuphos lists a host's never-signed-in agent only when the host names it
+/// there (#6501), and Codex signs in from that row (#6621).
 fn status(tunnel: &Tunnel) -> Value {
     let mut codex = json!({"cli": {"installed": true, "loggedIn": tunnel.logged_in.load(Ordering::SeqCst), "apiKey": false}, "version": crate::BUILD});
     if let Some(models) = crate::model_catalog() {
@@ -144,6 +148,7 @@ fn status(tunnel: &Tunnel) -> Value {
     let lifecycle = if tunnel.sleeping.load(Ordering::SeqCst) { "sleeping" } else { "active" };
     json!({"t": "status", "status": {
         "agents": {"codex": codex},
+        "agentInventory": ["codex"],
         "lifecycle": lifecycle,
         "agentInstances": false, "agentReset": false, "localMetrics": false, "localExec": false,
         "localUpload": false, "localDownload": false, "localTerminal": false, "localCua": false,
@@ -293,5 +298,18 @@ mod tests {
         assert!(!removed(&refused(404, "")));
         assert!(!removed(&refused(503, r#"{"error":{"code":"device_not_found"}}"#)));
         assert!(!removed(&Error::ConnectionClosed));
+    }
+
+    #[test]
+    fn the_status_names_codex_in_the_inventory_signed_in_or_not() {
+        // Without it Nuphos hides a Codex that was never signed in, and there is no row to sign in from.
+        let tunnel = Tunnel::new();
+        for logged_in in [false, true] {
+            tunnel.logged_in.store(logged_in, Ordering::SeqCst);
+            let report = status(&tunnel);
+
+            assert_eq!(report["status"]["agentInventory"], json!(["codex"]));
+            assert_eq!(report["status"]["agents"]["codex"]["cli"]["loggedIn"], json!(logged_in));
+        }
     }
 }

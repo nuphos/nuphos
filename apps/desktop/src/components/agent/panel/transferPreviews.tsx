@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../../api'
 
 import { copyTransferImage } from './copyTransferImage'
+import { ImageLightbox } from './ImageLightbox'
 import { VideoThumb } from './MediaPreview'
-import { ImageAttachmentThumb, ImageLightbox } from './messageInline'
+import { ImageAttachmentThumb } from './messageInline'
 import { previewKind } from './transferDownloads'
 
 import type { FileTransferFile } from '../../../types'

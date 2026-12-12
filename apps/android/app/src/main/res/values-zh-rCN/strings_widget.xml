@@ -16,5 +16,4 @@
     <string name="widget_working">处理中…</string>
     <string name="widget_new_post">新帖子</string>
     <string name="widget_no_new_posts">没有新帖子</string>
-    <string name="widget_no_posts_yet">还没有帖子</string>
 </resources>

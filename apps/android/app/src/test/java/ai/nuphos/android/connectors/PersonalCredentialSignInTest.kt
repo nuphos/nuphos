@@ -32,7 +32,7 @@ class PersonalCredentialSignInTest {
     private var startFails = false
     private var completeFails = false
     private var time = 1_000L
-    private val personal = PersonalCredentialTransport { method, path, body ->
+    private val personal = PersonalCredentialTransport { method, path, body, _ ->
         calls += "$method $path ${body?.let(::render)}"
         when {
             path.endsWith("/start") -> if (startFails) throw ConnectorHttpFailure(400)

@@ -16,7 +16,6 @@
     <string name="queue_message">메시지 대기열에 추가…</string>
     <string name="send">보내기</string>
     <string name="stop">중지</string>
-    <string name="coming_soon">Nuphos 앱에 곧 제공됩니다.</string>
     <string name="no_chats">아직 작업이 없습니다</string>
     <string name="no_chats_body">내가 시작한 작업이 여기에 표시됩니다. +를 눌러 시작하세요.</string>
     <string name="couldnt_load_chats">작업을 불러오지 못했습니다</string>

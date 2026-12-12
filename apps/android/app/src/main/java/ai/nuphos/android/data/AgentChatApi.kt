@@ -265,15 +265,33 @@ object AgentChatApi {
     )
 
     /**
-     * Who signs this agent in when the viewer can't, as the backend decides: a
-     * computer's agent (`local_<owner>_…`) its owner, a team's agent an
-     * administrator. Null when the viewer can sign it in themselves.
+     * Whether [row] offers to ask whoever can sign the agent in: the signed-out error line, or the
+     * message that error refused, which shows in place of the line (#6055).
      */
-    fun signInAsk(runtimeId: String?, viewerId: String?, isAdministrator: Boolean): String? {
-        if (runtimeId == null || viewerId == null) return null
-        if (runtimeId.startsWith("local_")) return if (runtimeId.startsWith("local_${viewerId}_")) null else Words(R.string.convtext_ask_owner)
+    fun asksSignIn(row: ai.nuphos.android.model.ChatRow, signedOut: Boolean): Boolean =
+        signedOut && (row is ai.nuphos.android.model.ChatRow.Failed || (row is ai.nuphos.android.model.ChatRow.Hint && row.isError))
+
+    /**
+     * Who signs this agent in when the viewer can't, as the backend decides: a
+     * computer's agent those who manage that computer, a team's agent an
+     * administrator. Null when the viewer can sign it in themselves. The computer is
+     * read as the Runtimes page reads it, from [devices] (null until read): one not
+     * listed yet, the viewer does not manage.
+     */
+    fun signInAsk(runtimeId: String?, runtimes: List<AgentRuntime>?, devices: List<RuntimeDevice>?, isAdministrator: Boolean): String? {
+        if (runtimeId == null) return null
+        if (runtimeId.startsWith("local_")) {
+            val deviceId = runtimes?.firstOrNull { it.id == runtimeId }?.local?.deviceId
+            val manages = devices?.firstOrNull { it.id == deviceId }?.canManage == true
+            return if (manages) null else Words(R.string.convtext_ask_owner)
+        }
         return if (isAdministrator) null else Words(R.string.convtext_ask_admin)
     }
+
+    /** What [row] asks, when it is the refused message or the error line and the agent is signed out (#6055). */
+    fun signInAsk(row: ai.nuphos.android.model.ChatRow, signedOut: Boolean, runtimeId: String?, runtimes: List<AgentRuntime>?,
+                  devices: List<RuntimeDevice>?, isAdministrator: Boolean): String? =
+        if (asksSignIn(row, signedOut)) signInAsk(runtimeId, runtimes, devices, isAdministrator) else null
 
     /**
      * `POST /teams/:id/agent-runtimes/:runtimeId/sign-in-requests`: asks whoever can

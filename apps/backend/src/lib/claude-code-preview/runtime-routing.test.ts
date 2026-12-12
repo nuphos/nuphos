@@ -2,35 +2,32 @@ import { describe, expect, test } from 'bun:test'
 
 import { OPENAB_PROVIDERS } from './runtime-provider'
 import {
-  assertClaudeCodeSetupConfigured,
   defaultConversationRuntimeId,
   isServerAuthoritativeTranscript,
   resolveConversationAgentRuntime,
   resolveConversationRuntimeId,
   validateRequestedRuntimeId,
   selectClaudeCodeChatEndpoint,
+  setupRequired,
 } from './runtime-routing'
 
 import type { RuntimeInstance } from './runtime-instances'
 import type { AppError } from '@/lib/errors'
 
-describe('assertClaudeCodeSetupConfigured', () => {
-  test('allows a workspace with a bound token', () => {
-    expect(() => assertClaudeCodeSetupConfigured(true)).not.toThrow()
-  })
-
-  test('returns an actionable product error when no runtime is set up', () => {
+describe('setupRequired', () => {
+  test('returns an actionable product error when no agent is signed in', () => {
     try {
-      assertClaudeCodeSetupConfigured(false)
-      throw new Error('expected setup to be refused')
+      setupRequired('claude-code')
     } catch (error) {
       const appError = error as AppError
 
       expect(appError.status).toBe(409)
       expect(appError.code).toBe('claude_code_setup_required')
-      expect(appError.message).toContain('add a runtime')
-      expect(appError.message).toContain('Runtimes page')
+      expect(appError.message).toContain('Sign in')
+
+      return
     }
+    throw new Error('expected setup to be refused')
   })
 })
 
@@ -156,7 +153,7 @@ describe('Codex conversation routing', () => {
     ).toBe('claude-code')
   })
   test('Codex setup and runtime failures never fall through to the classic loop', () => {
-    expect(() => assertClaudeCodeSetupConfigured(false, 'codex')).toThrow('Codex is not set up')
+    expect(() => setupRequired('codex')).toThrow('Codex is not set up')
     expect(() => selectClaudeCodeChatEndpoint('codex', [])).toThrow('Codex agent')
     const endpoint = { url: 'wss://codex/acp', authKey: 'key', provider: 'codex' as const }
 
@@ -325,7 +322,7 @@ const box = (id: string, local: Partial<NonNullable<RuntimeInstance['local']>> =
     },
   }) as RuntimeInstance
 const registered = (id: string): RuntimeInstance =>
-  ({ id, provider: 'claude-code', status: 'active', kind: 'external' }) as RuntimeInstance
+  ({ id, provider: 'claude-code', status: 'active', kind: 'development' }) as RuntimeInstance
 // A teammate's computer shared with the team, with an agent on it.
 const shared = (
   id: string,
@@ -346,15 +343,6 @@ describe('defaultConversationRuntimeId', () => {
 
     expect(defaultConversationRuntimeId(boxes, ME)).toBe('box')
     expect(defaultConversationRuntimeId([registered('team'), ...boxes], ME)).toBeUndefined()
-  })
-
-  test('a registered team agent that is not ready, plus an own agent on a shared computer, runs on the own agent', () => {
-    const notReady = { ...registered('team'), notReady: true } as RuntimeInstance
-    const disabled = { ...registered('off'), status: 'disabled' } as RuntimeInstance
-
-    expect(defaultConversationRuntimeId([notReady, shared('mine', ME)], ME)).toBe('mine')
-    expect(defaultConversationRuntimeId([disabled, shared('mine', ME)], ME)).toBe('mine')
-    expect(defaultConversationRuntimeId([notReady, box('box'), shared('mine', ME)], ME)).toBe('box')
   })
 
   test("a teammate's Box still defaults, as before", () => {

@@ -3,7 +3,7 @@
 #   NuphosRuntime.xcframework      the staticlib for every SDK built by build-rust.sh, with
 #                                  include/nuphosrt.h and a module map
 #   bundle-<sdk>/Frameworks/       the shell's dynamic frameworks (ios_system, dash, the command
-#                                  sets, jq, curl, git, OpenSSL, libssh2) to embed in the app
+#                                  sets, jq, curl, git, rg, OpenSSL, libssh2) to embed in the app
 #   bundle-<sdk>/commandDictionary.plist  the shell's command table, copied to the app root
 #   nuphos-runtime.xcconfig        links the staticlib into the app target only
 # Builds missing dependencies on demand.
@@ -14,7 +14,7 @@ lib=libnuphos_ios_runtime.a
 mkdir -p "$OUT"
 
 # The runtime's own commands (src/commands.rs), resolved from the app executable by ios_system.
-MAIN_COMMANDS="seq cut mktemp timeout shasum sha1sum sha256sum which yes base64"
+MAIN_COMMANDS="seq cut mktemp timeout shasum sha1sum sha256sum which yes base64 unzip"
 # ios_system commands left out of the table; see the bundle step below.
 UNSHIPPED_COMMANDS="bc dc dig host ifconfig nc nslookup open openurl ping rlogin scp sftp ssh ssh-keygen telnet whois wol"
 
@@ -23,6 +23,7 @@ bash "$S/fetch-ios-system.sh"
 [ -d "$JQ_OUT/jq.xcframework" ] || bash "$S/build-jq.sh"
 [ -d "$NET/curl_ios.xcframework" ] || bash "$S/build-curl.sh"
 [ -d "$NET/lg2.xcframework" ] || bash "$S/build-git.sh"
+[ -d "$NET/rg.xcframework" ] || bash "$S/build-ripgrep.sh"
 
 # xcframework_slice <xcframework> <sdk>: the slice directory for that SDK
 xcframework_slice() {
@@ -61,7 +62,7 @@ for sdk in $built; do
     cp -R "$(xcframework_slice "$DASH_OUT/$f.xcframework" "$sdk")/$f.framework" "$FW/"
   done
   cp -R "$(xcframework_slice "$JQ_OUT/jq.xcframework" "$sdk")/jq.framework" "$FW/"
-  for f in curl_ios libssh2 openssl lg2; do cp -R "$NET/$sdk/$f.framework" "$FW/"; done
+  for f in curl_ios libssh2 openssl lg2 rg; do cp -R "$NET/$sdk/$f.framework" "$FW/"; done
 
   # One command table: the source-built ios_system's, plus the commands added here.
   P=$B/commandDictionary.plist
@@ -72,6 +73,7 @@ for sdk in $built; do
   add lg2 '["lg2.framework/lg2","main","","file"]'
   add git '["lg2.framework/lg2","main","","file"]'
   add curl '["curl_ios.framework/curl_ios","main","","file"]'
+  add rg '["rg.framework/rg","rg_main","","file"]'
   # Present in the frameworks but not registered by default.
   for c in basename dirname realpath sleep id; do add "$c" "[\"shell.framework/shell\",\"${c}_main\",\"\",\"file\"]"; done
   add chksum '["files.framework/files","chksum_main","","file"]'

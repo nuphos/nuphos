@@ -16,7 +16,7 @@ object NewBox {
         now - madeAt > 300_000 -> Phase.Timeout
         else -> Phase.Starting
     }
-    fun resumable(device: RuntimeDevice) = device.box?.state == "paused" && device.access in setOf("owner", "manage")
+    fun resumable(device: RuntimeDevice) = device.box?.state == "paused" && device.canManage
     /** In the New runtime menu's order, Desktop's LOCAL_AGENT_PROVIDERS, so a runtime that joins later never moves the rows already shown. Ties keep a fixed order by id. */
     fun ordered(runtimes: List<AgentRuntime>): List<AgentRuntime> =
         runtimes.sortedWith(compareBy({ NewRuntime.providers.indexOf(it.provider).let { i -> if (i < 0) NewRuntime.providers.size else i } }, { it.id }))

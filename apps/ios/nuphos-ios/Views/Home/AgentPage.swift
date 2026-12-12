@@ -51,7 +51,7 @@ struct AgentPage: View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if page == .chats, !invitations.isEmpty {
-                    TeamInvitationsBanner(count: invitations.count) { showInvitations = true }
+                    TeamInvitationsBanner(invitations: invitations) { showInvitations = true }
                 }
             }
             .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
@@ -648,7 +648,7 @@ struct ChannelRow: View {
             let group = (channel.faces?.count ?? 0) >= 2
             Group {
                 if channel.isChannel {
-                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar)
+                    ChatIcon(faces: channel.faces ?? [], title: title, size: ListRowMetrics.avatar, groupPhoto: channel.groupPhoto)
                 } else {
                     AgentAvatar(agentId: channel.sessionId, runtime: channel.agentRuntime, size: ListRowMetrics.avatar)
                 }

@@ -12,6 +12,8 @@ import {
   codexAuthWatcher,
   codexBundle,
   currentUid,
+  npmEnv,
+  runtimeStatus,
   tlsEnv,
 } from '../phone-lib.ts'
 
@@ -88,10 +90,22 @@ test('the status lists Codex with its sign-in', () => {
   })
 })
 
+test('the status names Codex in the inventory, signed in or not (#6621)', () => {
+  // Without it the backend hides a Codex that was never signed in, and there is no row to sign in from.
+  for (const authenticated of [false, true]) {
+    const status = runtimeStatus({ authenticated, apiKey: false, version: '0.173.0' })
+
+    assert.deepEqual(status.agentInventory, ['codex'])
+    assert.deepEqual(status.agents, {
+      codex: { cli: { installed: true, loggedIn: authenticated, apiKey: false }, version: '0.173.0' },
+    })
+  }
+})
+
 test('only the tools the build ships are linked onto PATH', () => {
   assert.deepEqual(
     TOOL_LIBRARIES.map(([name]) => name),
-    ['node', 'rg', 'git', 'busybox', 'curl', 'git-remote-http', 'git-remote-https'],
+    ['node', 'rg', 'jq', 'npm', 'git', 'busybox', 'curl', 'git-remote-http', 'git-remote-https'],
   )
 })
 
@@ -110,4 +124,18 @@ test('git and curl use the phone CA bundle only when there is one', () => {
     GIT_HTTP_PROXY_AUTHMETHOD: 'basic',
   })
   assert.deepEqual(tlsEnv(undefined), { GIT_HTTP_PROXY_AUTHMETHOD: 'basic' })
+})
+
+test('npm keeps its cache in TMPDIR, trusts the CA bundle and runs no install scripts', () => {
+  assert.deepEqual(npmEnv('/b/npm', '/r/npm-global', '/t', '/certs.pem'), {
+    NUPHOS_NPM_DIR: '/b/npm',
+    npm_config_prefix: '/r/npm-global',
+    npm_config_cache: '/t/npm',
+    npm_config_cafile: '/certs.pem',
+    npm_config_ignore_scripts: 'true',
+    npm_config_update_notifier: 'false',
+    npm_config_fund: 'false',
+    npm_config_audit: 'false',
+  })
+  assert.equal('npm_config_cafile' in npmEnv('/b/npm', '/r/npm-global', '/t', undefined), false)
 })

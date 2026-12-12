@@ -8,6 +8,8 @@ import UIKit
 struct AnsweredLine: View {
     let question: AnsweredQuestion
     var onLink: ((URL) -> Void)?
+    /// Reads a file group the body cites.
+    var resolveTransfer: ((String) async throws -> TransferDownloadGroup)?
     @State private var expanded = false
     @Environment(\.transcriptReadingInteraction) private var readingInteraction
 
@@ -83,7 +85,7 @@ struct AnsweredLine: View {
                 .font(.headline)
                 .foregroundStyle(Theme.heading)
             if let body = question.body {
-                AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: onLink)
+                AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: onLink, resolveTransfer: resolveTransfer)
             }
             let picked = question.picked
             ForEach(question.options, id: \.self) { option in

@@ -21,6 +21,13 @@ const LOGIN_ERRORS = new Map<unknown, string>([
   ],
 ])
 
+/**
+ * The CLI's own reason, which a runtime may add to its fixed one (antigravity-login.mjs
+ * reports agy's last line with addresses and token-like strings taken out): one bounded line.
+ */
+const detailOf = (value: unknown) =>
+  typeof value === 'string' && /^[^\p{Cc}]{1,300}$/u.test(value) ? value : undefined
+
 /** The device pages a runtime may send a user to: ChatGPT for Codex, xAI for Grok Build. */
 const DEVICE_VERIFICATION_URIS = new Set([
   'https://auth.openai.com/codex/device',
@@ -77,11 +84,11 @@ export function loginFrameReader(
       } else if (frame.type === 'signedOut') {
         onFrame({ type: 'signedOut' })
       } else if (frame.type === 'error') {
-        onFrame({
-          type: 'error',
-          message:
-            (frame.reason === 'failed' ? undefined : LOGIN_ERRORS.get(frame.reason)) ?? failed,
-        })
+        const message =
+          (frame.reason === 'failed' ? undefined : LOGIN_ERRORS.get(frame.reason)) ?? failed
+        const detail = detailOf(frame.detail)
+
+        onFrame({ type: 'error', message: detail ? `${message} The CLI said: ${detail}` : message })
       } else throw new Error('Invalid login response')
     }
   }

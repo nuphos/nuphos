@@ -27,8 +27,6 @@ struct ConversationView: View {
     @State private var showRename = false
     @State private var renamedTitle = ""
     @State private var showRuntimes = false
-    /// The last sign-in ask from this screen, for the runtime it was about.
-    @State private var signInAsk: (runtimeId: String, status: String, asked: Bool)?
     @State private var showShare = false
     /// The desktop or terminal open from this conversation: beside it where the window is wide, else full screen.
     @State private var pane: (any BesidePane)?
@@ -338,6 +336,11 @@ struct ConversationView: View {
                 await store.loadRuntimes()
             }
         }
+        // Whether the viewer manages a signed-out agent's computer reads the devices, which a chat may not have read yet.
+        .task(id: RuntimeInstance.devicesToRead(session.runtimeId ?? session.runtime?.id, runtimes: store.runtimes, error: session.error)) {
+            guard RuntimeInstance.devicesToRead(session.runtimeId ?? session.runtime?.id, runtimes: store.runtimes, error: session.error) != nil else { return }
+            await store.loadAgentDevices(metrics: false)
+        }
         .task {
             if session.isNew, let initialPrompt, !didSendInitial {
                 didSendInitial = true
@@ -402,21 +405,15 @@ struct ConversationView: View {
     }
 
     /// Asking whoever can sign this conversation's signed-out agent in, when the viewer can't.
-    private var signInAskRow: HintRow.Ask? {
+    private func signInAskRow(for row: ChatRow) -> HintRow.Ask? {
         let runtimeId = session.runtimeId ?? session.runtime?.id
         let admin = store.teams.first { $0.id == session.teamId }?.isAdministrator ?? false
-        guard let runtimeId, let label = RuntimeInstance.signInAsk(runtimeId, viewerId: store.userId, isAdministrator: admin)
+        let devices = store.agentDevicesLoaded ? store.agentDevices : nil
+        guard let runtimeId, let label = row.signInAsk(error: session.error, runtimeId: runtimeId, runtimes: store.runtimes, devices: devices, isAdministrator: admin)
         else { return nil }
-        let sent = signInAsk?.runtimeId == runtimeId ? signInAsk : nil
-        return HintRow.Ask(label: label, status: sent?.status, asked: sent?.asked == true) {
-            Task {
-                do {
-                    let name = try await session.askSignIn(runtimeId: runtimeId)
-                    signInAsk = (runtimeId, "Asked \(name). You can send once they sign it in.", true)
-                } catch {
-                    signInAsk = (runtimeId, error.localizedDescription, false)
-                }
-            }
+        let session = session
+        return HintRow.Ask(label: label, reply: { session.signInAsk?.runtimeId == runtimeId ? session.signInAsk : nil }) {
+            Task { await session.askSignIn(runtimeId: runtimeId) }
         }
     }
 
@@ -651,21 +648,22 @@ struct ConversationView: View {
             }
         case .failed:
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed)
+                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed,
+                             ask: signInAskRow(for: row))
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
             HintRow(
                 text: text, isError: isError,
                 onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(text) ? { showRuntimes = true } : nil,
-                ask: text == AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription ? signInAskRow : nil,
+                ask: signInAskRow(for: row),
                 onRetry: session.failedTurn?.rowId == id ? { session.retryFailedTurn() } : nil,
                 copyText: isError ? ChatRow.failureReport(rowId: id, in: session.messages) : nil
             )
         case .event(_, let event):
             EventLine(event: event, onLink: open(link:), teamId: session.teamId)
         case .answered(_, let question):
-            AnsweredLine(question: question, onLink: open(link:))
+            AnsweredLine(question: question, onLink: open(link:), resolveTransfer: { try await session.transferGroup($0) })
         case .channel:
             EmptyView()
         }
@@ -829,6 +827,24 @@ private struct UploadSweep: View {
     }
 }
 
+extension ChatRow {
+    /// Whether the row offers to ask whoever can sign the agent in: the signed-out error line, or the
+    /// message that error refused, which shows in place of the line (#6055).
+    func asksSignIn(error: String?) -> Bool {
+        let signedOut = AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription
+        switch self {
+        case .failed: return error != nil && error == signedOut
+        case .hint(_, let text, _): return text == signedOut
+        default: return false
+        }
+    }
+
+    /// What the row asks, when it offers to and the viewer can't sign the agent in themselves.
+    func signInAsk(error: String?, runtimeId: String?, runtimes: [RuntimeInstance], devices: [AgentDevice]?, isAdministrator: Bool) -> String? {
+        asksSignIn(error: error) ? RuntimeInstance.signInAsk(runtimeId, runtimes: runtimes, devices: devices, isAdministrator: isAdministrator) : nil
+    }
+}
+
 /// A message the server never took, kept where it was sent as messaging apps
 /// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 struct FailedBubble: View {
@@ -836,6 +852,8 @@ struct FailedBubble: View {
     let reason: String?
     let onRetry: () -> Void
     let onEdit: () -> Void
+    /// Set when the message was refused because the agent is signed out and someone else can sign it in.
+    var ask: HintRow.Ask? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -870,6 +888,24 @@ struct FailedBubble: View {
                     .font(Theme.Text.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.trailing)
+            }
+            if let status = ask?.status {
+                Text(status)
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
+            if let ask, !ask.asked {
+                // The ink fill and surface label of the desktop's Take over: the accent
+                // is near white in dark mode, under the prominent style's white label.
+                Button(action: ask.action) {
+                    Label { Text(ask.label) } icon: { Image("lucide-hand") }
+                        .foregroundStyle(Theme.surface)
+                }
+                .font(Theme.Text.label.weight(.medium))
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.brand)
+                .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -929,9 +965,12 @@ struct HintRow: View {
     /// Asks them through their Inbox and a push; once asked, says so instead.
     struct Ask {
         let label: String
-        var status: String?
-        var asked = false
+        /// Read in the row's own body: the transcript redraws a cell only when
+        /// its row changes, so the answer has to be observed from inside it.
+        let reply: () -> ChatSession.SignInAsk?
         let action: () -> Void
+        var status: String? { reply()?.status }
+        var asked: Bool { reply()?.asked == true }
     }
 
     var body: some View {

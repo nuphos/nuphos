@@ -14,6 +14,8 @@ final class ChannelSession {
     private(set) var title: String
     /// The chat's icon: the members other than the viewer that it shows.
     var faces: [ChatFace] = []
+    /// The group's own photo, which its icon shows in place of the faces.
+    var groupPhoto: String?
     /// The Bot this is the 1:1 chat of; nil in a group chat, even one with only a Bot in it.
     var botId: String?
     /// The Bot whose questions this chat shows: the backend's choice, named chat or not.
@@ -206,6 +208,7 @@ final class ChannelSession {
         updateReactionViewer()
         if let title = detail.title, !title.isEmpty { self.title = title }
         faces = detail.faces
+        groupPhoto = detail.groupPhoto
         botId = detail.botId
         questionsBotId = detail.questionsBotId ?? detail.botId
         revision = detail.channelRevision

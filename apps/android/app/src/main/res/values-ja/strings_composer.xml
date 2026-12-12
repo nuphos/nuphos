@@ -34,6 +34,7 @@
     <string name="composer_paste">貼り付け</string>
     <string name="composer_paste_failed">この項目を貼り付けられませんでした。「ファイル」から選択してください。</string>
     <string name="composer_runtime_usage">ランタイムの使用量</string>
+    <string name="composer_switch_runtime_label">ランタイムを切り替え、%1$s</string>
     <string name="composer_queue_message">メッセージをキューに追加</string>
     <string name="composer_send_to_current_reply">現在の返信に送信</string>
     <string name="composer_remove">削除</string>

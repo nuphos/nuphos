@@ -16,5 +16,4 @@
     <string name="widget_working">작업 중…</string>
     <string name="widget_new_post">새 게시물</string>
     <string name="widget_no_new_posts">새 게시물이 없습니다</string>
-    <string name="widget_no_posts_yet">아직 게시물이 없습니다</string>
 </resources>

@@ -34,6 +34,7 @@
     <string name="composer_paste">Pegar</string>
     <string name="composer_paste_failed">No se pudo pegar este elemento. Prueba a elegirlo desde Archivos.</string>
     <string name="composer_runtime_usage">Uso del entorno de ejecución</string>
+    <string name="composer_switch_runtime_label">Cambiar entorno de ejecución, %1$s</string>
     <string name="composer_queue_message">Poner mensaje en cola</string>
     <string name="composer_send_to_current_reply">Enviar a la respuesta actual</string>
     <string name="composer_remove">Quitar</string>

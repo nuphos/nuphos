@@ -62,4 +62,27 @@
     <string name="connectors_error_invalid">Saisissez une valeur valide pour %1$s.</string>
     <string name="connectors_error_need_api_token">Indiquez au moins un token d’API.</string>
     <string name="connectors_error_need_token_or_login">Indiquez un token, ou bien un nom d’utilisateur et un mot de passe.</string>
+    <string name="connectors_personal_title">Mes connexions</string>
+    <string name="connectors_shared_title">Partagé avec l’équipe</string>
+    <string name="connectors_personal_intro">Connectez vos propres comptes pour que vos Bots et vos tâches agissent en votre nom.</string>
+    <string name="connectors_personal_summary_github">Commits, PR et commentaires dont vous êtes l’auteur.</string>
+    <string name="connectors_personal_summary_linear">Issues et commentaires dont vous êtes l’auteur.</string>
+    <string name="connectors_personal_summary_gmail">Lisez, rédigez et envoyez vos e-mails.</string>
+    <string name="connectors_personal_summary_google_drive">Trouvez, lisez et enregistrez vos propres fichiers.</string>
+    <string name="connectors_personal_summary_google_calendar">Consultez votre agenda et planifiez des événements.</string>
+    <string name="connectors_personal_summary_outlook">Lisez, rédigez et envoyez vos e-mails Outlook.</string>
+    <string name="connectors_personal_summary_outlook_calendar">Consultez votre agenda Outlook et créez des événements.</string>
+    <string name="connectors_personal_summary_onedrive">Recherchez, lisez et enregistrez vos propres fichiers OneDrive.</string>
+    <string name="connectors_personal_summary_microsoft_teams">Lisez et publiez vos discussions et messages de canal. Compte professionnel ou scolaire requis.</string>
+    <string name="connectors_personal_connected_as">Connecté en tant que %1$s</string>
+    <string name="connectors_personal_reconnect_required">Reconnexion requise</string>
+    <string name="connectors_personal_reconnect">Reconnecter</string>
+    <string name="connectors_personal_disconnect">Déconnecter</string>
+    <string name="connectors_personal_disconnect_title">Déconnecter %1$s</string>
+    <string name="connectors_personal_connect_another">Connecter un autre compte</string>
+    <string name="connectors_personal_disconnect_failed">Impossible de déconnecter %1$s</string>
+    <string name="connectors_personal_google_client">Nécessite un client OAuth Google dans les paramètres de l’équipe.</string>
+    <string name="connectors_personal_disconnect_account">%1$s est déconnecté et son autorisation est révoquée chez le fournisseur. Vos autres comptes restent connectés. Les Bots et tâches qui utilisaient %1$s devront peut-être choisir un autre compte.</string>
+    <string name="connectors_personal_disconnect_google">Vos Bots et tâches n’y auront plus accès. Google révoque l’autorisation dès que ni Gmail ni Google Drive ne sont connectés.</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s sera déconnecté. Les Bots et tâches qui l’utilisaient n’y auront plus accès.</string>
 </resources>
