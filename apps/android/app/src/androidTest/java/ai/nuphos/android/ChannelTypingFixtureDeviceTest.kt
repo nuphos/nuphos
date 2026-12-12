@@ -17,6 +17,7 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.session.RuntimeObservation
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chats.ChannelScreen
@@ -222,6 +223,9 @@ class ChannelTypingFixtureDeviceTest {
         running = true
         step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
         runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        // #6702: the line below sometimes says "Thinking…"; this tells a store that never had the step from a line that lost it.
+        assertEquals("checks=${checks.get()} phase=${store.phase}", "Drafting the release notes",
+            RuntimeObservation.ownWords(store.agentRuntime("agent-ops")))
         val agent = ChannelAgent("agent-ops", "Release ops")
         val agents = mutableStateOf(listOf(agent))
         compose.mainClock.autoAdvance = false

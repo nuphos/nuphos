@@ -16,7 +16,6 @@
     <string name="queue_message">排入一則訊息…</string>
     <string name="send">傳送</string>
     <string name="stop">停止</string>
-    <string name="coming_soon">即將在 Nuphos App 推出。</string>
     <string name="no_chats">還沒有任務</string>
     <string name="no_chats_body">你開始的任務會顯示在這裡。點按 + 開始一個任務。</string>
     <string name="couldnt_load_chats">無法載入任務</string>

@@ -59,6 +59,14 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-zeabur-dark.svg`: `logo-zeabur.imageset/zeabur-dark-bg.svg`
 - `logo-zeabur-light.svg`: `logo-zeabur.imageset/zeabur-light-bg.svg`
 
+The Microsoft marks have no iOS asset. They were copied byte-for-byte from the desktop
+app's `apps/desktop/public/`, which My connections uses on desktop. Outlook Calendar shows
+the Outlook mark, as on desktop.
+
+- `logo-microsoft-teams-light.svg`: `microsoft-teams.svg`
+- `logo-onedrive-light.svg`: `onedrive.svg`
+- `logo-outlook-light.svg`: `outlook.svg`
+
 # Nuphos mark sources
 
 `app/src/main/res/drawable/ic_notification.xml` (notification small icon) and
