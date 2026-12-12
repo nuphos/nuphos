@@ -10,8 +10,8 @@ import ai.nuphos.android.model.Team
  * its free computer) before Home: an account in no workspace, with no pending invitation. As iOS
  * `MobileOnboardingGate`.
  *
- * An invited teamless account goes Home, where it can join the workspace it was invited to: there
- * is no screen to answer an invitation during the tour. Invitations that could not be read count as
+ * An invited teamless account goes Home, where a banner opens the invitation to accept or decline:
+ * there is no screen to answer an invitation during the tour. Invitations that could not be read count as
  * none, so a flaky endpoint never keeps a new user out. Teams that could not be read go Home,
  * unsettled. No Android types, so JVM tests check it as they are.
  */
@@ -26,7 +26,7 @@ object MobileOnboardingGate {
     fun decide(teams: List<Team>?, pendingInvitations: Int?): Decision = when {
         teams == null -> Decision.Home(settle = false)
         teams.isNotEmpty() -> Decision.Home(settle = true)
-        // An invitation is answered on Home. Ask again next launch, in case it is declined.
+        // An invitation is answered from the Home banner. Ask again next launch, in case it is declined.
         (pendingInvitations ?: 0) != 0 -> Decision.Home(settle = false)
         else -> Decision.Onboard
     }

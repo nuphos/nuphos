@@ -8,4 +8,5 @@
     <string name="home_toolbar_new_task">Nueva tarea</string>
     <string name="home_toolbar_account">Cuenta</string>
     <string name="home_toolbar_close_workspace">Cerrar</string>
+    <string name="home_toolbar_add_computer">Añadir ordenador</string>
 </resources>

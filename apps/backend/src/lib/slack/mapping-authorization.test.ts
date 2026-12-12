@@ -2,19 +2,55 @@ import { describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
-
-import { assertChannelMappingCreationAllowed } from './mapping-authorization'
+import { useIdentity } from '@/lib/test/doubles/identity'
+import { useSlackAgentBot } from '@/lib/test/doubles/slack-agent-bot'
+import { useSlackApi } from '@/lib/test/doubles/slack-api'
+import { useSlackInstallations } from '@/lib/test/doubles/slack-installations'
 
 import type { ChannelMappingAuthorizationDependencies } from './mapping-authorization'
 
 const teamId = new ObjectId().toHexString()
 const ownerTeamId = new ObjectId().toHexString()
 
+// Only the default wiring below reaches these; every other test passes its own
+// dependencies. The caller typed in U-TYPED, a member of the channel, as their
+// Slack account, while the workspace reports U-REAL for their email.
+useSlackInstallations({
+  getSlackBindingByWorkspaceId: async () =>
+    ({ nuphosTeamId: new ObjectId(ownerTeamId), binding: {} }) as never,
+  resolveInstalledWorkspaceBot: async () => ({ botToken: 'ws-token' }) as never,
+})
+useIdentity({
+  getTeamMembership: async () => null,
+  getNuphosUserById: async () => ({ id: 'user-1', email: ' Caller@Example.com ' }) as never,
+})
+useSlackAgentBot({
+  getSlackUserMappingForNuphosUser: async () =>
+    ({ slackUserId: 'U-TYPED', enabled: true, createdBy: 'user-1' }) as never,
+})
+let channelMembers = ['U-TYPED']
+let lookedUpEmail: string | null = null
+
+useSlackApi({
+  slackApiGet: (async (_token: string, method: string, params: Record<string, unknown>) => {
+    if (method === 'users.lookupByEmail') {
+      lookedUpEmail = params.email as string
+
+      return { ok: true, user: { id: 'U-REAL' } }
+    }
+    if (method === 'conversations.info') return { ok: true, channel: { id: 'C1', is_member: true } }
+    if (method === 'conversations.members') return { ok: true, members: channelMembers }
+    throw new Error(`unexpected Slack call ${method}`)
+  }) as never,
+})
+
+const { assertChannelMappingCreationAllowed } = await import('./mapping-authorization')
+
 const dependencies: ChannelMappingAuthorizationDependencies = {
   getInstallationTeamId: async () => ownerTeamId,
   resolveWorkspaceBot: async () => ({ botToken: 'ws-token' }),
   getMembership: async () => null,
-  getSelfSlackUserId: async () => 'U-CALLER',
+  getVerifiedSlackUserId: async () => 'U-CALLER',
   assertBotInChannel: async () => ({ id: 'C1' }),
   isChannelMember: async () => true,
   legacyBotConfigured: () => false,
@@ -71,12 +107,18 @@ describe('channel mapping creation authorization', () => {
     ).resolves.toBeUndefined()
   })
 
-  test('allows a caller whose linked Slack identity is in the channel', async () => {
+  test('allows a caller whose Slack account, as the workspace reports it, is in the channel', async () => {
     let membershipChecked: string | null = null
+    let lookedUp: [string, string] | null = null
 
     await expect(
       assertChannelMappingCreationAllowed(input, {
         ...dependencies,
+        getVerifiedSlackUserId: async (botToken, userId) => {
+          lookedUp = [botToken, userId]
+
+          return 'U-CALLER'
+        },
         isChannelMember: async (_token, _channelId, slackUserId) => {
           membershipChecked = slackUserId
 
@@ -85,6 +127,8 @@ describe('channel mapping creation authorization', () => {
       }),
     ).resolves.toBeUndefined()
     expect(membershipChecked as string | null).toBe('U-CALLER')
+    // Asked of the installing workspace's own bot, for the caller.
+    expect(lookedUp as [string, string] | null).toEqual(['ws-token', 'user-1'])
   })
 
   test('rejects cross-team mappings without channel-side proof', async () => {
@@ -100,7 +144,7 @@ describe('channel mapping creation authorization', () => {
     await expect(
       assertChannelMappingCreationAllowed(input, {
         ...dependencies,
-        getSelfSlackUserId: async () => null,
+        getVerifiedSlackUserId: async () => null,
       }),
     ).rejects.toMatchObject({
       code: 'slack_channel_membership_required',
@@ -115,5 +159,16 @@ describe('channel mapping creation authorization', () => {
         },
       }),
     ).rejects.toMatchObject({ code: 'slack_not_in_channel' } satisfies Partial<AppError>)
+  })
+
+  test('the Slack account comes from the workspace, never from a typed-in mapping', async () => {
+    channelMembers = ['U-TYPED']
+    await expect(assertChannelMappingCreationAllowed(input)).rejects.toMatchObject({
+      code: 'slack_channel_membership_required',
+    } satisfies Partial<AppError>)
+    expect(lookedUpEmail as string | null).toBe('caller@example.com')
+
+    channelMembers = ['U-TYPED', 'U-REAL']
+    await expect(assertChannelMappingCreationAllowed(input)).resolves.toBeUndefined()
   })
 })

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invitations_title">Undangan tim</string>
+    <string name="invitations_banner_one">%1$s mengundang Anda</string>
+    <plurals name="invitations_count">
+        <item quantity="other">%1$d undangan tim</item>
+    </plurals>
+    <string name="invitations_review">Tinjau</string>
+    <string name="invitations_retry">Coba lagi</string>
+    <string name="invitations_empty_hint">Undangan baru akan muncul di sini.</string>
+    <string name="invitations_accept">Terima</string>
+    <string name="invitations_reject">Tolak</string>
+    <string name="invitations_none">Tidak ada undangan yang tertunda.</string>
+    <string name="invitations_gone">Undangan ini sudah dijawab atau ditarik.</string>
+    <string name="invitations_team_gone">Tim ini sudah tidak ada.</string>
+    <string name="invitations_forbidden">Anda tidak dapat menjawab undangan ini.</string>
+    <string name="invitations_failed">Tidak dapat menjawab undangan. Coba lagi.</string>
+</resources>

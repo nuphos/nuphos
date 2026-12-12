@@ -278,6 +278,8 @@ export function serializeConversationDoc(
     // kept before inputRequests; it is no longer read or sent.
     pendingDecision: _pendingDecision,
     inputRequests: _inputRequests,
+    // Read only by entity-ref resolve.
+    closedInputRequests: _closedInputRequests,
     // Sent as the line each answered card shows, never the answer it holds.
     waitingAnswers,
     ...rest

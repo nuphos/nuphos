@@ -117,9 +117,10 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
         )
     }
     if (showingConnectors && showIntegrations && auth.aiAllowed) {
+        val connectors = ai.nuphos.android.ui.connectors.rememberConnectorsNavigation()
         PushedPage(stringResource(R.string.account_connectors), { showingConnectors = false },
-            titleTag = "account-connectors-title") {
-            ai.nuphos.android.ui.connectors.ConnectorsPage()
+            titleTag = "account-connectors-title", actions = { ai.nuphos.android.ui.connectors.ConnectedEntry(connectors) }) {
+            ai.nuphos.android.ui.connectors.ConnectorsPage(connectors)
         }
     }
     if (choosingWorkspace && workspacePicker != null) {

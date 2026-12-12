@@ -37,6 +37,23 @@ test("a Bot's change reads every chat it is a member of again", () => {
   client.clear()
 })
 
+test('a change reads again the objects posts name that live in that conversation, or are it', () => {
+  const client = createQueryClient()
+  const inside = queryKeys.entityRef('t', 'todo', 'n1')
+  const itself = queryKeys.entityRef('t', 'thread', 'a')
+  const elsewhere = queryKeys.entityRef('t', 'todo', 'n2')
+
+  client.setQueryData(inside, { accessible: true, target: { sessionId: 'a' } })
+  client.setQueryData(itself, { accessible: true, target: { sessionId: 'a' } })
+  client.setQueryData(elsewhere, { accessible: true, target: { sessionId: 'b' } })
+  applyChange(client, { teamId: 't', sessionId: 'a' })
+  assert.deepEqual(
+    [inside, itself, elsewhere].map((key) => client.getQueryState(key)?.isInvalidated),
+    [true, true, false],
+  )
+  client.clear()
+})
+
 test('being told again that the push is up reads nothing again', () => {
   const client = createQueryClient()
   const key = queryKeys.channel('again', 'a')

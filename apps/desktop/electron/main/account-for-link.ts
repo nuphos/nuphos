@@ -89,19 +89,12 @@ const ROUTING_ATTEMPTS = 3
 
 /**
  * Opens a link to `teamId` as the account in that team: the one in use if it
- * is, else another signed-in account that is, switched to first. `open` is
- * told whether the account changed since the link arrived, by this switch or
- * an earlier one, so that a prompt is never sent as an account that was not
- * in use when its link came in.
+ * is, else another signed-in account that is, switched to first.
  */
 export function openInTeamAccount(
   teamId: string | null,
-  open: (switched: boolean) => void | Promise<unknown>,
+  open: () => void | Promise<unknown>,
 ): Promise<void> {
-  // Taken now, not in its turn: a link queued behind another link's switch
-  // must still count that switch as one.
-  const arrivedAs = activeKey()
-
   return inTurn(async () => {
     // Also with no account in use: a waiting account in the team still takes it.
     const switchedHere =
@@ -112,8 +105,7 @@ export function openInTeamAccount(
         switchTo: (key) => switchThenWait(key, switching()),
         attempts: ROUTING_ATTEMPTS,
       }))
-    const switched = switchedHere || (await activeKey()) !== (await arrivedAs)
-    const queued = open(switched)
+    const queued = open()
 
     // The next switch must not reach the workspace before this link has.
     if (switchedHere) await delivered(queued)

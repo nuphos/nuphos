@@ -14,9 +14,6 @@
     <string name="connectors_search">Rechercher des connecteurs</string>
     <string name="connectors_clear_search">Effacer la recherche de connecteurs</string>
     <string name="connectors_none_found">Aucun connecteur trouvé</string>
-    <string name="connectors_opens_browser">Ouvre l’autorisation dans le navigateur</string>
-    <string name="connectors_opens_form">Ouvrir le formulaire de connexion</string>
-    <string name="connectors_back_to_add">Retour à Ajouter un connecteur</string>
     <string name="connectors_field_optional">%1$s (facultatif)</string>
     <string name="connectors_connecting">Connexion…</string>
     <string name="connectors_connect">Connecter</string>
@@ -74,9 +71,9 @@
     <string name="connectors_personal_summary_outlook_calendar">Consultez votre agenda Outlook et créez des événements.</string>
     <string name="connectors_personal_summary_onedrive">Recherchez, lisez et enregistrez vos propres fichiers OneDrive.</string>
     <string name="connectors_personal_summary_microsoft_teams">Lisez et publiez vos discussions et messages de canal. Compte professionnel ou scolaire requis.</string>
-    <string name="connectors_personal_connected_as">Connecté en tant que %1$s</string>
     <string name="connectors_personal_reconnect_required">Reconnexion requise</string>
     <string name="connectors_personal_reconnect">Reconnecter</string>
+    <string name="connectors_reconnect_named">Reconnecter %1$s</string>
     <string name="connectors_personal_disconnect">Déconnecter</string>
     <string name="connectors_personal_disconnect_title">Déconnecter %1$s</string>
     <string name="connectors_personal_connect_another">Connecter un autre compte</string>
@@ -85,4 +82,17 @@
     <string name="connectors_personal_disconnect_account">%1$s est déconnecté et son autorisation est révoquée chez le fournisseur. Vos autres comptes restent connectés. Les Bots et tâches qui utilisaient %1$s devront peut-être choisir un autre compte.</string>
     <string name="connectors_personal_disconnect_google">Vos Bots et tâches n’y auront plus accès. Google révoque l’autorisation dès que ni Gmail ni Google Drive ne sont connectés.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s sera déconnecté. Les Bots et tâches qui l’utilisaient n’y auront plus accès.</string>
+    <string name="connectors_category_all">Toutes</string>
+    <string name="connectors_status_connected">Connecté</string>
+    <string name="connectors_available_title">Disponibles</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="one">%1$d connectée</item>
+        <item quantity="many">%1$d connectées</item>
+        <item quantity="other">%1$d connectées</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="one">%1$d compte</item>
+        <item quantity="many">%1$d comptes</item>
+        <item quantity="other">%1$d comptes</item>
+    </plurals>
 </resources>

@@ -45,6 +45,15 @@ Out of scope:
 - Vulnerabilities that require a pre-compromised host, a malicious package the user installed deliberately, or social-engineering of the user.
 - Missing security headers, rate limits, or other best-practice gaps without a concrete exploit path.
 
+## Shared computers and Boxes trust boundary
+
+Giving someone `use` of a computer or Box shares one trust boundary with them:
+everyone who can use it shares the same OS account on that host, including its
+files, desktop environment, stored runtime sign-ins and the conversations running
+on it. Share a computer or Box only with people in the same trust group, and give
+teams or members who need isolation their own computer or Box. See
+[Working on a shared computer](docs/shared-computers.md).
+
 ## Disclosure
 
 We aim to release a fix and coordinate public disclosure within **90 days** of the initial report. Sooner if the issue is being actively exploited, later if the fix requires a coordinated rollout across self-hosted and hosted deployments. We are happy to credit reporters in the release notes unless they prefer to remain anonymous.
