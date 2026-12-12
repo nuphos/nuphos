@@ -178,7 +178,7 @@ class ChatRowTest {
             val reducer = ai.nuphos.android.session.UIStreamReducer(ChatMessage(id = "m", parts = emptyList()))
             for (event in example["events"]!!.arrayValue!!) reducer.apply(event)
             val rows = ChatRow.rows(listOf(reducer.message), isStreaming = true)
-                .filterNot { it is ChatRow.Timestamp || it is ChatRow.Activity }
+                .filterNot { it is ChatRow.Timestamp || it is ChatRow.Activity || it == ChatRow.Bottom }
             val expected = example["rows"]!!.arrayValue!!.map { it.stringValue!! }
             assertEquals(example["name"]!!.stringValue, expected, rows.map { shape(it) })
         }
