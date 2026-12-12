@@ -120,8 +120,7 @@ export function PersonalAccountManager({
     } catch (err) {
       toast.apiError(t('Could not disconnect {name}', { name }), err)
     } finally {
-      setBusy(false)
-      refresh()
+      await refresh().finally(() => setBusy(false))
     }
   }
 
