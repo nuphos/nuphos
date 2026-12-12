@@ -121,7 +121,9 @@ import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.ConnectorIntents
 import ai.nuphos.android.session.PersonalCredentialReturns
 import ai.nuphos.android.ui.LocalConnectorsStore
+import ai.nuphos.android.ui.connectors.ConnectedEntry
 import ai.nuphos.android.ui.connectors.ConnectorsPage
+import ai.nuphos.android.ui.connectors.rememberConnectorsNavigation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Badge
@@ -364,11 +366,13 @@ fun HomeRoute(
                         composable("dock-connectors") {
                             if (membershipsLoading) SplashScreen()
                             else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                                val connectors = rememberConnectorsNavigation()
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
-                                    Text(stringResource(R.string.shell_page_connectors), style = MaterialTheme.typography.titleLarge)
+                                    Text(stringResource(R.string.shell_page_connectors), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                    ConnectedEntry(connectors)
                                 }
-                                Box(Modifier.weight(1f)) { ConnectorsPage() }
+                                Box(Modifier.weight(1f)) { ConnectorsPage(connectors) }
                             }
                         }
                         composable("plan/{id}") { entry ->

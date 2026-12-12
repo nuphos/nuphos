@@ -14,9 +14,6 @@
     <string name="connectors_search">커넥터 검색</string>
     <string name="connectors_clear_search">커넥터 검색 지우기</string>
     <string name="connectors_none_found">커넥터를 찾을 수 없습니다</string>
-    <string name="connectors_opens_browser">브라우저에서 승인 열기</string>
-    <string name="connectors_opens_form">연결 양식 열기</string>
-    <string name="connectors_back_to_add">커넥터 추가로 돌아가기</string>
     <string name="connectors_field_optional">%1$s(선택)</string>
     <string name="connectors_connecting">연결 중…</string>
     <string name="connectors_connect">연결</string>
@@ -74,9 +71,9 @@
     <string name="connectors_personal_summary_outlook_calendar">Outlook 일정을 확인하고 이벤트를 만듭니다.</string>
     <string name="connectors_personal_summary_onedrive">내 OneDrive 파일을 찾고, 읽고, 저장합니다.</string>
     <string name="connectors_personal_summary_microsoft_teams">채팅과 채널 메시지를 읽고 게시합니다. 회사 또는 학교 계정이 필요합니다.</string>
-    <string name="connectors_personal_connected_as">%1$s 계정으로 연결됨</string>
     <string name="connectors_personal_reconnect_required">다시 연결 필요</string>
     <string name="connectors_personal_reconnect">다시 연결</string>
+    <string name="connectors_reconnect_named">%1$s 다시 연결</string>
     <string name="connectors_personal_disconnect">연결 해제</string>
     <string name="connectors_personal_disconnect_title">%1$s 연결 해제</string>
     <string name="connectors_personal_connect_another">다른 계정 연결</string>
@@ -85,4 +82,13 @@
     <string name="connectors_personal_disconnect_account">%1$s 연결을 해제하고 제공업체에서 권한을 취소합니다. 다른 계정은 계속 연결됩니다. %1$s을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다.</string>
     <string name="connectors_personal_disconnect_google">봇과 작업이 더 이상 액세스할 수 없습니다. Gmail과 Google 드라이브가 모두 연결 해제되면 Google에서 권한을 취소합니다.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s 연결이 해제됩니다. 이를 사용하던 봇과 작업은 더 이상 액세스할 수 없습니다.</string>
+    <string name="connectors_category_all">전체</string>
+    <string name="connectors_status_connected">연결됨</string>
+    <string name="connectors_available_title">사용 가능</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="other">%1$d개 연결됨</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="other">계정 %1$d개</item>
+    </plurals>
 </resources>

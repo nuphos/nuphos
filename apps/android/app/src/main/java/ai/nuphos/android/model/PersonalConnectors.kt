@@ -9,18 +9,19 @@ import androidx.annotation.StringRes
  * `PERSONAL_CONNECTORS`: the list lives in the app, so a provider added there is added here too.
  */
 object PersonalConnectors {
-    class Entry(val provider: String, val title: String, @StringRes val summary: Int)
+    /** [category] is one of [ConnectorCatalog.categoryOrder], so the catalog lists the service beside the team's. */
+    class Entry(val provider: String, val title: String, @StringRes val summary: Int, val category: String)
 
     val all = listOf(
-        Entry("github", "GitHub", R.string.connectors_personal_summary_github),
-        Entry("linear", "Linear", R.string.connectors_personal_summary_linear),
-        Entry("gmail", "Gmail", R.string.connectors_personal_summary_gmail),
-        Entry("google-drive", "Google Drive", R.string.connectors_personal_summary_google_drive),
-        Entry("google-calendar", "Google Calendar", R.string.connectors_personal_summary_google_calendar),
-        Entry("outlook", "Outlook", R.string.connectors_personal_summary_outlook),
-        Entry("outlook-calendar", "Outlook Calendar", R.string.connectors_personal_summary_outlook_calendar),
-        Entry("onedrive", "OneDrive", R.string.connectors_personal_summary_onedrive),
-        Entry("microsoft-teams", "Microsoft Teams", R.string.connectors_personal_summary_microsoft_teams),
+        Entry("github", "GitHub", R.string.connectors_personal_summary_github, "Source control"),
+        Entry("linear", "Linear", R.string.connectors_personal_summary_linear, "Project management"),
+        Entry("gmail", "Gmail", R.string.connectors_personal_summary_gmail, "Email"),
+        Entry("google-drive", "Google Drive", R.string.connectors_personal_summary_google_drive, "Document"),
+        Entry("google-calendar", "Google Calendar", R.string.connectors_personal_summary_google_calendar, "Project management"),
+        Entry("outlook", "Outlook", R.string.connectors_personal_summary_outlook, "Email"),
+        Entry("outlook-calendar", "Outlook Calendar", R.string.connectors_personal_summary_outlook_calendar, "Project management"),
+        Entry("onedrive", "OneDrive", R.string.connectors_personal_summary_onedrive, "Document"),
+        Entry("microsoft-teams", "Microsoft Teams", R.string.connectors_personal_summary_microsoft_teams, "Messaging"),
     )
 
     private val google = setOf("gmail", "google-drive", "google-calendar")
