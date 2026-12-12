@@ -33,6 +33,9 @@ struct AssistantMarkdown: View {
     var onLink: ((URL) -> Void)?
     /// Reads a file group the text cites. Absent, a cited file shows as a plain image link.
     var resolveTransfer: ((String) async throws -> TransferDownloadGroup)?
+    /// The objects the text links to as read so far, its `nuphos://` links drawn as chips (#6602).
+    /// Nil, they stay links.
+    var chips: [EntityRef: ResolvedEntity]?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -84,7 +87,7 @@ struct AssistantMarkdown: View {
     }
 
     private func markdown(_ text: String, selectionRequest: Int) -> some View {
-        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, selectable: true, selectionRequest: selectionRequest, onLink: onLink)
+        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, selectable: true, selectionRequest: selectionRequest, onLink: onLink, chips: chips)
     }
 
     static var theme: MarkdownTheme {
@@ -192,6 +195,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     let selectable: Bool
     var selectionRequest = 0
     let onLink: ((URL) -> Void)?
+    var chips: [EntityRef: ResolvedEntity]?
 
     func makeUIView(context: Context) -> MarkdownTextView {
         let view = ReactionMenuMarkdownTextView()
@@ -215,7 +219,13 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.onLink = onLink
         context.coordinator.plain = plain
         context.coordinator.keepsLineBreaks = keepsLineBreaks
-        (view as? ReactionMenuMarkdownTextView)?.addReaction = context.environment.addReaction
+        if let view = view as? ReactionMenuMarkdownTextView {
+            view.addReaction = context.environment.addReaction
+            if view.chips != chips {
+                view.chips = chips
+                view.invalidateInlineDecoration()
+            }
+        }
         view.textLabelView.isSelectable = selectable
         context.coordinator.setTextThrottled(text, theme: theme, on: view)
         context.coordinator.selectText(request: selectionRequest, in: view)
@@ -330,10 +340,10 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             fills = content.blocks.contains(where: \.isWide)
             view.setContentImmediately(content, theme: theme)
             // Litext draws glyphs itself, so UIKit cannot infer their spoken text.
-            // Expose the rendered label for plain and Markdown messages alike.
+            // Expose the rendered label for plain and Markdown messages alike; it reads
+            // its words as each document lands.
             let label = view.textLabelView
             label.isAccessibilityElement = true
-            label.accessibilityLabel = label.attributedText.string
             label.accessibilityTraits = .staticText
             view.invalidateIntrinsicContentSize()
             lastText = text
@@ -369,6 +379,52 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
 /// one, as a channel post's menu offers it.
 private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var addReaction: (() -> Void)?
+    /// See `AssistantMarkdown.chips`.
+    var chips: [EntityRef: ResolvedEntity]?
+
+    /// Each `nuphos://` link becomes a chip that is still the link: a tap on it reports the link.
+    override func applyDocument(_ document: NSAttributedString, newContextViews: [UIView], animated: Bool) {
+        textLabelView.accessibilityLabel = document.string
+        guard let chips else { return super.applyDocument(document, newContextViews: newContextViews, animated: animated) }
+        let text = NSMutableAttributedString(attributedString: document)
+        document.enumerateAttribute(.link, in: NSRange(location: 0, length: document.length), options: .reverse) { value, range, _ in
+            let url = value as? URL ?? (value as? String).flatMap(URL.init(string:))
+            guard let url, let ref = EntityRef(url: url),
+                  let font = document.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont else { return }
+            let words = document.attributedSubstring(from: range).string
+            let chip = ChipView(EntityChip(entity: chips[ref], text: words), words: words)
+            let attachment = TextLabel.Attachment(size: chip.size, view: chip)
+            // Centred on the line's capitals, as the desktop's chip sits in its text.
+            attachment.descent = (chip.size.height - font.capHeight) / 2
+            text.replaceCharacters(in: range, with: attachment.attributedString(attributes: [.link: value!, .font: font]))
+        }
+        super.applyDocument(text, newContextViews: newContextViews, animated: animated)
+    }
+
+    /// A chip in the text; the label under it takes the tap, and a copy reads its words.
+    private final class ChipView: UIView, TextLabel.AttachmentRepresentable {
+        private let host: UIHostingController<EntityChip>
+        private let words: String
+        let size: CGSize
+
+        init(_ chip: EntityChip, words: String) {
+            host = UIHostingController(rootView: chip)
+            self.words = words
+            let fit = host.sizeThatFits(in: CGSize(width: 220, height: EntityChip.height))
+            size = CGSize(width: min(ceil(fit.width), 220), height: EntityChip.height)
+            super.init(frame: CGRect(origin: .zero, size: size))
+            isUserInteractionEnabled = false
+            host.view.backgroundColor = .clear
+            host.view.frame = bounds
+            host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(host.view)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        func attributedStringRepresentation() -> NSAttributedString { NSAttributedString(string: words) }
+    }
 
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {

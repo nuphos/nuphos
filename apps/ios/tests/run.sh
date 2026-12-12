@@ -31,6 +31,7 @@ chat_sources=(
   nuphos-ios/Services/Chat/ToolRuns.swift \
   Shared/SessionLink.swift \
   nuphos-ios/Models/Channel.swift \
+  nuphos-ios/Models/EntityRef.swift \
   nuphos-ios/Views/Home/ChatTime.swift \
   nuphos-ios/Services/Chat/TransferDownloads.swift \
   nuphos-ios/Services/Chat/MarkdownImages.swift \

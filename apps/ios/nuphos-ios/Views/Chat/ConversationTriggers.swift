@@ -26,6 +26,8 @@ struct ConversationTriggers: View {
     let token: String
     /// Starts a message asking the agent to change a Trigger; without one, the details say to ask in the conversation.
     var onEdit: ((String) -> Void)? = nil
+    /// The Trigger whose details open over the list once it loads: one a post named (#6602).
+    var opening: String? = nil
     @State private var opened: String?
     @State private var triggers: [ConversationTrigger] = []
     @State private var loading = true
@@ -72,9 +74,11 @@ struct ConversationTriggers: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .refreshable { await reload() }
             .task {
+                await reload()
+                opened = opening
                 while !Task.isCancelled {
-                    await reload()
                     do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                    await reload()
                 }
             }
         }

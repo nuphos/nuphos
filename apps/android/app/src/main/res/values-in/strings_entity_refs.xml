@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entity_todo">Tugas</string>
+    <string name="entity_schedule">Jadwal</string>
+    <string name="entity_inbox">Kotak Masuk</string>
+    <string name="entity_bot">Bot</string>
+    <string name="entity_task">Tugas</string>
+    <string name="entity_done">Selesai</string>
+    <string name="entity_overdue">Terlambat</string>
+    <string name="entity_active">Aktif</string>
+    <string name="entity_paused">Dijeda</string>
+    <string name="entity_ended">Berakhir</string>
+    <string name="entity_needs_reply">Perlu balasan Anda</string>
+    <string name="entity_answered">Terjawab</string>
+    <string name="entity_snoozed">Ditunda</string>
+    <string name="entity_withdrawn">Ditarik</string>
+    <string name="entity_running">Berjalan</string>
+    <string name="entity_waiting">Menunggu Anda</string>
+    <string name="entity_archived">Diarsipkan</string>
+    <string name="entity_due_today">Jatuh tempo hari ini, %1$s</string>
+    <string name="entity_unavailable_title">Item tidak tersedia</string>
+    <string name="entity_unavailable_detail">Dihapus atau tidak dibagikan dengan Anda</string>
+    <string name="entity_unavailable">Tidak tersedia</string>
+    <string name="entity_open_task">Buka tugas</string>
+    <string name="entity_items">Item</string>
+    <string name="entity_more">+%1$d lainnya</string>
+</resources>

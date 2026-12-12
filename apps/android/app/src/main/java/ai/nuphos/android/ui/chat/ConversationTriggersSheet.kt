@@ -37,9 +37,11 @@ fun ConversationTriggersSheet(
     token: String, team: String, session: String,
     /** Starts a message asking the agent to change a Trigger; without one, the details say to ask in the conversation. */
     onEdit: ((String) -> Unit)? = null,
+    /** The Trigger whose details open as soon as it is read, as a post's card does (#6602). */
+    opening: String? = null,
     onDismiss: () -> Unit,
 ) {
-    var opened by remember(token, team, session) { mutableStateOf<String?>(null) }
+    var opened by remember(token, team, session) { mutableStateOf(opening) }
     var triggers by remember(token, team, session) { mutableStateOf<List<ConversationTrigger>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var failure by remember { mutableStateOf<String?>(null) }
