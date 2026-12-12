@@ -749,7 +749,8 @@ forwards the advertised ACP capabilities, and uses the same load/resume, cancel
 and process-exit handling as the other native ACP providers.
 
 Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
-authorization code (or callback URL) to paste back. The CLI writes and refreshes
+authorization code (or callback URL) to paste back. When the sign-in fails, Nuphos
+shows the CLI's own last line, with addresses and token-like strings removed. The CLI writes and refreshes
 its own credentials; Nuphos neither copies OAuth tokens nor uses them in HTTP
 requests. On desktop hosts Nuphos starts every `agy` process with
 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so the token is a file in the runtime's own
@@ -757,6 +758,14 @@ home (`.gemini/antigravity-cli/antigravity-oauth-token`), not an OS keyring entr
 A sign-in kept in the OS keyring by an older Nuphos is not migrated: sign in to
 that runtime once more. Existing standalone ACP-server sign-ins are not migrated
 either: sign in once with the official CLI after updating this image.
+
+To run on Gemini Enterprise Agent Platform (formerly Vertex AI) instead, set
+`AGY_ADC_AUTH=true`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` (for
+example `global`) on the container, plus `GOOGLE_APPLICATION_CREDENTIALS` naming
+a mounted credential file unless the container already has Application Default
+Credentials, such as GKE Workload Identity. `GOOGLE_CLOUD_QUOTA_PROJECT` is
+optional. The baked config inherits exactly these variables, so a replacement
+`config.toml` needs the same `inherit_env`. No sign-in is needed then.
 
 `agy models` probes sign-in without starting a conversation or inference.
 `OPENAB_RUNTIME_AUTH_COMMAND` runs the status helper and accepts only a JSON
