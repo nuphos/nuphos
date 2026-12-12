@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowUpRight, ChevronDown, ExternalLink, Link2, MoreVertical } from 'lucide-react'
+import { useId } from 'react'
 
 import { t } from '../../../i18n'
 import { copyLinkWithFeedback } from '../../../lib/copyLink'
@@ -56,6 +57,11 @@ function SummaryRowBody({
 const rowClass = 'flex h-7 min-w-0 items-center gap-3 text-left text-[13px] text-main'
 
 const rowButtonClass = clsx(rowClass, hoverRowClass, rowFocusClass)
+const blockButtonClass = clsx(
+  'flex min-w-0 flex-col text-left text-[13px] text-main',
+  hoverRowClass,
+  rowFocusClass,
+)
 
 /** A row that opens the menu it sits in, under it; lit while the menu is open. */
 /** A Task before its first reply: nothing to list yet. */
@@ -73,20 +79,42 @@ export function SummaryEmpty() {
 export function SummaryMenuRow({
   title,
   className,
+  footer,
   'aria-label': ariaLabel,
   ...body
 }: Parameters<typeof SummaryRowBody>[0] & {
   title?: string
   className?: string
   'aria-label'?: string
+  /** Sits under the row inside the same button, so hover, focus and the open menu cover both. */
+  footer?: ReactNode
 }) {
+  // A button's children are not exposed, so what the footer shows is its description.
+  const footerId = useId()
+
   return (
     <MenuTrigger
       title={title}
       aria-label={ariaLabel}
-      className={clsx(rowButtonClass, 'data-[popup-open]:bg-state-selected', className)}
+      aria-describedby={footer ? footerId : undefined}
+      className={clsx(
+        footer ? blockButtonClass : rowButtonClass,
+        'data-[popup-open]:bg-state-selected',
+        className,
+      )}
     >
-      <SummaryRowBody {...body} />
+      {footer ? (
+        <>
+          <span className={rowClass}>
+            <SummaryRowBody {...body} />
+          </span>
+          <span id={footerId} className="block min-w-0">
+            {footer}
+          </span>
+        </>
+      ) : (
+        <SummaryRowBody {...body} />
+      )}
     </MenuTrigger>
   )
 }

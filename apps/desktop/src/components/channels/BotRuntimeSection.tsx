@@ -45,7 +45,7 @@ export function BotRuntimeSection({
   return (
     <SummarySection title={t('Runtime')}>
       {owned && runtime ? (
-        <RuntimeSelector {...runtime} asRow />
+        <RuntimeSelector {...runtime} asRow rowFooter={usage(runtime)} />
       ) : (
         <SummaryRow
           icon={<AgentProviderIcon provider={provider} className="size-3.5" />}
@@ -53,7 +53,6 @@ export function BotRuntimeSection({
           note={threadRuntimeName(provider, listed?.runtimeLabel)}
         />
       )}
-      {usage(runtime)}
       <ModelSelector
         control={model}
         disabled={!owned}
@@ -64,15 +63,16 @@ export function BotRuntimeSection({
   )
 }
 
-/** #3252: what is left of each usage window, as the Task composer's runtime menu shows it. */
+/** #3252: what is left of each usage window, as the Task composer's runtime menu shows it, under
+ *  the Runtime row so it is lit and opened with it. */
 function usage(runtime: RuntimeControl | undefined) {
   const id = runtime?.value?.id
   const quota = id ? runtime?.quotas?.get(id) : undefined
 
   return (
     quota && (
-      <span className="block px-3 pb-2">
-        <RuntimeUsageRows quota={quota} />
+      <span className="block min-w-0 pb-2">
+        <RuntimeUsageRows quota={quota} fluid />
       </span>
     )
   )
