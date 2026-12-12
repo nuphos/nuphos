@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { motion, useReducedMotion } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
@@ -84,7 +84,7 @@ export function RuntimesPage({
   // Which edges of the list have more rows past them; those edges fade out instead of showing a
   // scrollbar.
   const [overflow, setOverflow] = useState({ above: false, below: false })
-  const measureOverflow = () => {
+  const measureOverflow = useCallback(() => {
     const list = listRef.current
 
     if (!list) return
@@ -92,7 +92,7 @@ export function RuntimesPage({
     const below = list.scrollTop + list.clientHeight < list.scrollHeight - 1
 
     setOverflow((now) => (now.above === above && now.below === below ? now : { above, below }))
-  }
+  }, [])
 
   useEffect(() => {
     const list = listRef.current
@@ -100,11 +100,12 @@ export function RuntimesPage({
     if (!list) return
     const watch = new ResizeObserver(measureOverflow)
 
+    // The list itself changes size with the window; what it holds, with its rows.
     watch.observe(list)
-    for (const child of list.children) watch.observe(child)
+    if (list.firstElementChild) watch.observe(list.firstElementChild)
 
     return () => watch.disconnect()
-  })
+  }, [measureOverflow])
   const { revealed } = useSequence(() => [
     // A beat before the page counts as shown.
     [1.6, () => null],

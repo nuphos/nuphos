@@ -20,13 +20,10 @@ import type { LocalAgentProvider } from '../../api'
 export function InstallButton({
   provider,
   short = false,
-  quiet = false,
   onDone,
 }: {
   provider: LocalAgentProvider
   short?: boolean
-  /** A text-style button, for a list where every row has one. */
-  quiet?: boolean
   onDone?: () => void
 }) {
   const [installing, setInstalling] = useState(false)
@@ -58,13 +55,7 @@ export function InstallButton({
   }
 
   return (
-    <Button
-      size="sm"
-      variant={quiet ? 'ghost' : 'secondary'}
-      className={quiet ? 'h-7 px-2 text-[12.5px]' : undefined}
-      disabled={installing}
-      onClick={() => void start()}
-    >
+    <Button size="sm" variant="secondary" disabled={installing} onClick={() => void start()}>
       {installing ? (
         <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
       ) : (

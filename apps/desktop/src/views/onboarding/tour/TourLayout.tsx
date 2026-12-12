@@ -31,7 +31,7 @@ export function TourLayout({
   actions: ReactNode
 }) {
   return (
-    <section className="tour-layout mx-auto flex w-full max-w-[560px] flex-col items-center gap-7 pb-10 text-center">
+    <section className="tour-layout mx-auto flex w-full max-w-[560px] flex-col items-center gap-7 pb-20 text-center">
       <header className="tour-header space-y-2.5">
         <h1 className="text-[24px] font-semibold leading-tight text-main">{title}</h1>
         <p className="mx-auto max-w-[480px] text-[14px] leading-6 text-secondary">{subtitle}</p>
@@ -39,7 +39,8 @@ export function TourLayout({
       <div className="flex w-full justify-center">{art}</div>
       {dot !== undefined && <PageDots current={dot} />}
       {/* Fixed to the window's bottom edge, so Next stays put whatever the page's height. The
-          section's bottom padding keeps the page's own content clear of it. */}
+          section's bottom padding (the buttons' height plus the 40px offset) keeps the page's own
+          content clear of it. */}
       <Reveal
         shown={revealed}
         className="pointer-events-none fixed inset-x-0 bottom-10 z-10 [@media(max-height:760px)]:bottom-4"

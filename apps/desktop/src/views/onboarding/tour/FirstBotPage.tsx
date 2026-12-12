@@ -2,7 +2,6 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
-import { isMac } from '../../../lib/platform'
 import { Button } from '../../../components/ui/button'
 import {
   Menu,
@@ -15,6 +14,7 @@ import {
 } from '../../../components/ui/menu'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
+import { isMac } from '../../../lib/platform'
 import { agentProvider } from '../../../types/runtime'
 
 import { resolveOwnTeam, starterRuntime } from './claimComputer'
