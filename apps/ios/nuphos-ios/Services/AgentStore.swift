@@ -566,6 +566,13 @@ final class AgentStore {
         UserDefaults.standard.set(runtime.id, forKey: runtimeKey(for: team))
     }
 
+    /// Forgets the workspace's chosen runtime, so the next pick is made afresh.
+    func deselectRuntime() {
+        guard let team = selectedTeam else { return }
+        selectedRuntimeId = nil
+        UserDefaults.standard.removeObject(forKey: runtimeKey(for: team))
+    }
+
     func loadRuntimes() async {
         guard let team = selectedTeam else { return }
         do {
