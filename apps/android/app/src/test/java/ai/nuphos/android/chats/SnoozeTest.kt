@@ -124,6 +124,13 @@ class SnoozeTest {
         assertTrue(row("a" to "2026-11-17T09:00:00Z", "b" to null).waiting(now))
     }
 
+    @Test fun aWaitingTasksRowNamesItsOldestQuestionThatIsNotSnoozed() {
+        val now = Instant.parse("2026-11-17T08:00:00Z")
+        assertEquals("b", row("a" to "2026-11-17T09:00:00Z", "b" to null).waitingOn(now)?.id)
+        assertEquals("a", row("a" to "2026-11-17T07:00:00Z", "b" to null).waitingOn(now)?.id)
+        assertNull(row("a" to "2026-11-17T09:00:00Z").waitingOn(now))
+    }
+
     @Test fun aTaskWhoseOnlyQuestionIsSnoozedRanksByItsActivityOnTasksAndInItsParentsStatus() {
         fun task(id: String, seconds: Long, until: String?, parent: String? = null) = row(id to until)
             .copy(sessionId = id, teamId = "team", parentSessionId = parent, lastActiveAt = Instant.ofEpochSecond(seconds))
