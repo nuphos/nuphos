@@ -190,17 +190,29 @@ describe('nuphos_update_session', () => {
 })
 
 describe('nuphos_update_session on a Task under a Bot', () => {
-  test('Full Access is refused, naming the Bot, and nothing else changes', async () => {
-    bot = 'bot1'
-    const result = await nuphosUpdateSession(
-      { session_id: 's1', model: 'opus', full_access: true },
-      ctx,
-    )
+  test.each([false, true])(
+    'Full Access %s is refused, naming the Bot, and nothing else changes',
+    async (fullAccess) => {
+      bot = 'bot1'
+      const result = await nuphosUpdateSession(
+        { session_id: 's1', model: 'opus', full_access: fullAccess },
+        ctx,
+      )
 
-    expect(result.isError).toBe(true)
-    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('bot1') })
-    expect(picked).toBeUndefined()
-    expect(events).toEqual([])
+      expect(result.isError).toBe(true)
+      expect(result.content[0]).toMatchObject({ text: expect.stringContaining('bot1') })
+      expect(picked).toBeUndefined()
+      expect(events).toEqual([])
+    },
+  )
+
+  test('model alone changes without overriding the Bot permission mode', async () => {
+    bot = 'bot1'
+    bypass = true
+    const result = body(await nuphosUpdateSession({ session_id: 's1', model: 'opus' }, ctx))
+
+    expect(picked).toEqual({ model: 'opus' })
+    expect(result).toMatchObject({ full_access: true, full_access_follows: 'bot1' })
   })
 
   test('model and effort still change, and the result says whose mode it runs in', async () => {

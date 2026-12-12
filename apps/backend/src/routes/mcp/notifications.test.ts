@@ -150,7 +150,11 @@ test('concurrent subscriptions share a per-user bound and disconnect releases a 
     }),
   )
   await readers[0]!.cancel()
-  const next = await mcp.request('/?session_id=task', { headers })
+  const { sessionNotification } = await import('./notifications')
+  const snapshot = await sessionNotification('task', '111111111111111111111111')
+  const next = await mcp.request('/?session_id=task', {
+    headers: { ...headers, 'Last-Event-ID': snapshot!.id },
+  })
 
   expect(next.status).toBe(200)
   const nextReader = next.body!.getReader()
