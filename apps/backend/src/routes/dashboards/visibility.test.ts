@@ -324,3 +324,77 @@ describe('editing and visibility', () => {
     expect(shared.visibility).toBe('personal')
   })
 })
+
+describe('panel scripts', () => {
+  const base = () => `/${shared._id.toHexString()}`
+  const panel = () => `${base()}/panels/${panelId.toHexString()}`
+  const versionsOf = () => (rowsOf('cost_panels')[0]?.versions as unknown[]).length
+
+  beforeEach(() => {
+    const now = new Date('2026-11-17T00:00:00Z')
+
+    store.cost_panels = [
+      {
+        _id: panelId,
+        teamId,
+        dashboardId: shared._id,
+        title: 'Spend',
+        kind: 'scalar',
+        scriptVersion: 1,
+        versions: [
+          { version: 1, code: 'emit(1)', codeHash: 'h1', authoredBy: owner.user, createdAt: now },
+        ],
+        createdBy: owner.user,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]
+  })
+
+  test('a team dashboard sends panel code to those who can edit it, not to a Viewer', async () => {
+    for (const who of [owner, teammate, admin, viewerOwner]) {
+      const body = (await (await call(who, 'GET', base())).json()) as {
+        canEdit: boolean
+        panels: { code: string; versions: { version: number }[] }[]
+      }
+
+      expect(body.panels[0]?.code).toBe(body.canEdit ? 'emit(1)' : '')
+      expect(body.panels[0]?.versions).toHaveLength(1)
+      expect(body.canEdit).toBe(who !== viewerOwner)
+    }
+  })
+
+  test('code holding a key or a password in a URL is refused and nothing is stored', async () => {
+    const created = await call(owner, 'POST', `${base()}/panels`, {
+      title: 'Spend',
+      kind: 'scalar',
+      code: "const id = 'AKIAIOSFODNN7EXAMPLE'\nemit(1)",
+    })
+
+    expect(created.status).toBe(400)
+    expect(((await created.json()) as { error: string }).error).toContain('credentialAccess')
+    expect(rowsOf('cost_panels')).toHaveLength(1)
+
+    for (const code of [
+      "const db = connect('postgres://app:S3cretPassw0rd@db.example.com:5432/prod')",
+      "const db = connect('mongodb+srv://app:Xy9Lmq2Pzz@cluster0.example.net/db')",
+    ]) {
+      expect((await call(owner, 'PUT', panel(), { code })).status).toBe(400)
+    }
+    expect(versionsOf()).toBe(1)
+  })
+
+  test('code that reads a selected credential when it runs is saved', async () => {
+    const code = [
+      'const creds = await nuphos.get(`/teams/${params.teamId}/cloudflare-accounts/${params.accountId}/credentials`)',
+      'const res = await fetch(url, { headers: { Authorization: `Bearer ${creds.token}` } })',
+      'const apiKey = creds.apiKey',
+      'const db = `postgres://${creds.user}:${creds.password}@${creds.host}/db`',
+    ].join('\n')
+    const res = await call(owner, 'PUT', panel(), { code })
+
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { code: string }).code).toBe(code)
+    expect(versionsOf()).toBe(2)
+  })
+})
