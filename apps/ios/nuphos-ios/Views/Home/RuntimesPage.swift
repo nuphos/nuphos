@@ -180,6 +180,23 @@ struct RuntimesPage: View {
                             }
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
+                        // A Box's versions, and its Update for those who may run it (#6794).
+                        if let device = box.device, let state = device.box, let runtime = box.agents.first, let team = store.selectedTeam {
+                            NavigationLink {
+                                BoxVersionsView(team: team, deviceId: device.deviceId, runtimeId: runtime.id).environment(store)
+                            } label: {
+                                HStack {
+                                    Label { Text("Versions and updates") } icon: { LucideIcon("rotate-cw") }
+                                        .font(.system(size: 15)).foregroundStyle(Theme.heading)
+                                    if state.updateStartedAt != nil {
+                                        Spacer()
+                                        ProgressView().controlSize(.small).tint(Theme.muted)
+                                    }
+                                }
+                            }
+                            .accessibilityIdentifier("versions-\(box.id)")
+                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
                         // Adding a runtime configures the computer, so it is for its managers,
                         // exactly as Desktop's + is (canAddRuntime).
                         if let device = box.device, device.canAddRuntime {
