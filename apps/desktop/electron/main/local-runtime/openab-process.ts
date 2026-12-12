@@ -5,6 +5,7 @@ import net from 'node:net'
 import path from 'node:path'
 
 import { deriveControlKey, openabConfigToml, openabEnv } from './config.ts'
+import { terminateTree } from './process-tree.ts'
 import { writeZshenv } from './shell-guard.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
@@ -280,15 +281,13 @@ export class OpenabProcess {
     if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
 
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL')
-      }, STOP_GRACE_MS)
+      const timer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS)
 
       child.once('exit', () => {
         clearTimeout(timer)
         resolve(this.reaped)
       })
-      child.kill('SIGTERM')
+      terminateTree(child)
     })
   }
 

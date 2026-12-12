@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import childProcess, { spawn } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -15,6 +16,7 @@ import {
 } from './openab-process.ts'
 
 import type { OpenabProcessOptions } from './openab-process.ts'
+import type { ChildProcess } from 'node:child_process'
 
 // Stands in for openab (`node <root>/openab run -c <config>`): like openab it starts
 // its agent in a process group of its own and reaps that agent on SIGTERM.
@@ -224,3 +226,43 @@ test(
     assert.ok(beatAfter < 1_000, `a 100 ms timer fired after ${String(beatAfter)} ms`)
   },
 )
+
+// #6707: on Windows `kill('SIGTERM')` ended openab alone; its agents kept running in the
+// workspace and removing the agent failed with EBUSY.
+test('on Windows, stopping openab ends its whole process tree with taskkill', async (t) => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  const systemRoot = process.env.SystemRoot
+  const spawned: [string, readonly string[]][] = []
+
+  t.mock.method(childProcess, 'spawn', (file: string, args: readonly string[]) => {
+    spawned.push([file, args])
+
+    return new EventEmitter() as ChildProcess
+  })
+  syncBuiltinESMExports()
+  Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
+  process.env.SystemRoot = 'C:\\Windows'
+  t.after(() => {
+    if (platform) Object.defineProperty(process, 'platform', platform)
+    if (systemRoot === undefined) delete process.env.SystemRoot
+    else process.env.SystemRoot = systemRoot
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  })
+  const kill = t.mock.fn(() => true)
+  const openab = Object.assign(new EventEmitter(), {
+    pid: 4242,
+    exitCode: null,
+    signalCode: null,
+    kill,
+  })
+  const runtime = new OpenabProcess()
+
+  Reflect.set(runtime, 'child', openab)
+  const stopped = runtime.stop()
+
+  assert.deepEqual(spawned, [['C:\\Windows\\System32\\taskkill.exe', ['/pid', '4242', '/T', '/F']]])
+  assert.equal(kill.mock.callCount(), 0, 'kill() would end openab alone')
+  openab.emit('exit', 1, null)
+  await stopped
+})
