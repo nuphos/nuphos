@@ -3824,58 +3824,6 @@
         }
       }
     },
-    "An invitation to join a team shows up here." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aquí aparecerá cualquier invitación para unirte a un equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les invitations à rejoindre une équipe apparaissent ici."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undangan untuk bergabung ke tim akan muncul di sini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームへの招待はここに表示されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 참여 초대가 여기에 표시됩니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คำเชิญเข้าร่วมทีมจะแสดงที่นี่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入团队的邀请会显示在这里。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入團隊的邀請會顯示在這裡。"
-          }
-        }
-      }
-    },
     "AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer." : {
       "localizations" : {
         "es" : {
@@ -28642,58 +28590,6 @@
         }
       }
     },
-    "No pending invitations" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay invitaciones pendientes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune invitation en attente"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tidak ada undangan tertunda"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留中の招待はありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "대기 중인 초대가 없습니다"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ไม่มีคำเชิญที่รอดำเนินการ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有待处理的邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有待處理的邀請"
-          }
-        }
-      }
-    },
     "No project" : {
       "localizations" : {
         "es" : {
@@ -44972,54 +44868,54 @@
         }
       }
     },
-    "Tasks you start, and the ones your Bots start, show up here. Tap + to start one." : {
+    "Tasks you start show up here. Tap + to start one." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecen las tareas que inicias tú y las que inician tus Bots. Toca + para iniciar una."
+            "value" : "Aquí aparecen las tareas que inicias. Toca + para iniciar una."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les tâches que vous lancez, et celles que lancent vos Bots, s’affichent ici. Touchez + pour en lancer une."
+            "value" : "Les tâches que vous lancez s’affichent ici. Touchez + pour en lancer une."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tugas yang Anda mulai, dan yang dimulai Bot Anda, muncul di sini. Ketuk + untuk memulai."
+            "value" : "Tugas yang Anda mulai muncul di sini. Ketuk + untuk memulai."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "あなたやボットが始めたタスクがここに表示されます。+ をタップして始めましょう。"
+            "value" : "あなたが始めたタスクがここに表示されます。+ をタップして始めましょう。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내가 시작한 작업과 봇이 시작한 작업이 여기에 표시됩니다. +를 눌러 시작하세요."
+            "value" : "내가 시작한 작업이 여기에 표시됩니다. +를 눌러 시작하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "งานที่คุณเริ่มและงานที่บอทของคุณเริ่มจะแสดงที่นี่ แตะ + เพื่อเริ่มงาน"
+            "value" : "งานที่คุณเริ่มจะแสดงที่นี่ แตะ + เพื่อเริ่มงาน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你和你的 Bot 开始的任务都会显示在这里。点按 + 开始一个任务。"
+            "value" : "你开始的任务会显示在这里。点按 + 开始一个任务。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你和你的 Bot 開始的任務都會顯示在這裡。點按 + 開始一個任務。"
+            "value" : "你開始的任務會顯示在這裡。點按 + 開始一個任務。"
           }
         }
       }

@@ -50,7 +50,6 @@
     <string name="composer_clear">クリア</string>
     <string name="composer_retry">再試行</string>
     <string name="composer_loading_iam">IAM を読み込み中…</string>
-    <string name="composer_no_computers">利用できるコンピュータがありません。ここで使うには、Nuphos でコンピュータを接続してください。</string>
     <string name="composer_no_computers_or_iam">利用できるコンピュータや IAM がありません。ここで使うには、Nuphos でコンピュータまたはクラウドアカウントを接続してください。</string>
     <string name="composer_allow_computers">選択したコンピュータの操作をこのエージェントに許可します。</string>
     <string name="composer_permission_mode">権限モード</string>
@@ -116,4 +115,9 @@
     <string name="composer_attachments_expired">添付ファイルは期限切れか、利用できません</string>
     <string name="composer_save_failed">ファイルを保存できませんでした。もう一度お試しください。</string>
     <string name="composer_retry_attachments">添付ファイルを再試行</string>
+    <string name="composer_no_computers_connected">接続されたコンピュータはありません</string>
+    <string name="composer_no_credentials_connected">接続された認証情報はありません</string>
+    <string name="composer_connect_computer">Nuphos でコンピュータをチームに接続すると、ここで使えます。</string>
+    <string name="composer_connect_credentials">Nuphos でクラウドアカウントと連携を接続すると、ここで使えます。</string>
+    <string name="composer_loading_credentials">認証情報を読み込み中…</string>
 </resources>

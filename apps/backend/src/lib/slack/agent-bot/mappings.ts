@@ -72,29 +72,44 @@ export async function upsertSlackChannelMapping(data: {
   enabled?: boolean
 }): Promise<SlackChannelMapping> {
   const now = new Date()
-  const mapping = await slackChannelMappings().findOneAndUpdate(
-    {
-      slackWorkspaceId: data.slackWorkspaceId,
-      slackChannelId: data.slackChannelId,
-    },
-    {
-      $setOnInsert: {
-        createdAt: now,
-        createdBy: data.createdBy,
-      },
-      $set: {
-        teamId: data.teamId,
-        enabled: data.enabled ?? true,
-        updatedAt: now,
-      },
-      $unset: {
-        agentUserId: '',
-        credentialAccess: '',
-      },
-    },
-    { upsert: true, returnDocument: 'after' },
-  )
+  let mapping: SlackChannelMapping | null
 
+  // A channel belongs to the team that connected it. With teamId in the
+  // filter, another team's row is never matched, so the upsert tries an insert
+  // that the unique (workspace, channel) index rejects.
+  try {
+    mapping = await slackChannelMappings().findOneAndUpdate(
+      {
+        slackWorkspaceId: data.slackWorkspaceId,
+        slackChannelId: data.slackChannelId,
+        teamId: data.teamId,
+      },
+      {
+        $setOnInsert: {
+          createdAt: now,
+          createdBy: data.createdBy,
+        },
+        $set: {
+          enabled: data.enabled ?? true,
+          updatedAt: now,
+        },
+        $unset: {
+          agentUserId: '',
+          credentialAccess: '',
+        },
+      },
+      { upsert: true, returnDocument: 'after' },
+    )
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      throw new AppError(
+        409,
+        'slack_channel_linked_elsewhere',
+        'This Slack channel is already connected to another team; it must be disconnected there first',
+      )
+    }
+    throw err
+  }
   if (!mapping) throw new Error('Failed to upsert Slack channel mapping')
 
   return mapping

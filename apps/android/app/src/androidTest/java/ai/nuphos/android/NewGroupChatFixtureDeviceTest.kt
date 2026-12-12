@@ -100,6 +100,7 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/agent/plans" -> ok(request, """{"plans":[],"hasMore":false}""")
                     request.method == "GET" && path == "/agent/plan-approval-policy" -> ok(request, "{}")
                     request.method == "GET" && path == "/agent/credential-options" -> ok(request, "{}")
+                    request.method == "GET" && path == "/invitations" -> ok(request, """{"invitations":[]}""")
                     request.method == "GET" && path == "/auth/ai-consent" -> ok(request, """{"version":"2026-11-23","accepted":true}""")
                     request.method == "POST" && path == "/agent/channels" && inTeam ->
                         if (createFailures > 0) { createFailures--; ok(request, """{"error":{"code":"limit","message":"Chat limit reached."}}""", 429) }
@@ -261,7 +262,8 @@ class NewGroupChatFixtureDeviceTest {
         pick("Omar Diaz")
         pick("Omar Diaz") // Unpicked again.
         field("new-group-name").performTextInput("  Launch room ")
-        field("new-group-search").performTextInput("omar")
+        // The search is pinned under the bar, as iOS's `.searchable` drawer, so it never scrolls away.
+        compose.onNodeWithTag("new-group-search").performTextInput("omar")
         allInSheet("Lena Park").assertCountEquals(0)
         compose.onNodeWithTag("new-group-list").performScrollToNode(hasText("Omar Diaz"))
         inSheet("Omar Diaz").assertIsDisplayed()

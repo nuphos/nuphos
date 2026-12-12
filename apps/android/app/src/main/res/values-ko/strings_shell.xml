@@ -13,7 +13,8 @@
     <string name="shell_inbox_badge">받은 편지함에 %1$d개</string>
     <string name="shell_tasks_badge">작업에 읽지 않은 항목 %1$d개</string>
     <string name="shell_start_new_task">새 작업 시작</string>
-    <string name="shell_choose_workspace">시작하려면 팀을 선택하거나 설정하세요.</string>
+    <string name="shell_no_team_title">Nuphos에 오신 것을 환영합니다</string>
+    <string name="shell_no_team_body">팀을 만들거나 참여하여 시작하세요.</string>
     <string name="shell_link_error_title">작업을 열 수 없음</string>
     <string name="shell_link_unavailable">이 작업을 사용할 수 없거나 계정에 접근 권한이 없습니다.</string>
     <string name="shell_link_expired">로그인이 만료되었습니다. 이 에이전트를 열려면 다시 로그인하세요.</string>
@@ -75,7 +76,7 @@
     <string name="shell_auth_incomplete">로그인이 완료되지 않았습니다. 입력 정보와 연결을 확인한 후 다시 시도하세요.</string>
     <string name="shell_auth_incomplete_connection">로그인이 완료되지 않았습니다. 연결을 확인한 후 다시 시도하세요.</string>
     <string name="shell_set_up_workspace">팀 설정</string>
-    <string name="shell_workspace_setup_body">팀을 만들거나, 참여 가능한 팀에 참여하거나, 초대 링크로 초대를 수락한 뒤 새로고침하세요.</string>
+    <string name="shell_workspace_setup_body">팀을 만들거나, 참여 가능한 팀에 참여하거나, 받은 초대를 수락하세요.</string>
     <string name="shell_workspace_name">팀 이름</string>
     <string name="shell_create_workspace">팀 만들기</string>
     <string name="shell_workspaces_to_join">참여할 수 있는 팀</string>

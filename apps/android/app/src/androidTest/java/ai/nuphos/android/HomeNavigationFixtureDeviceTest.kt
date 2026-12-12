@@ -125,6 +125,7 @@ class HomeNavigationFixtureDeviceTest {
                 val updateSubscription = computerNotificationsFixture && path == "/push/computer-subscriptions/fixture-mac" &&
                     request.method == "PUT"
                 val teamRead = request.method == "GET" && path == "/teams"
+                val invitationsRead = request.method == "GET" && path == "/invitations"
                 val discovery = request.method == "GET" && path == "/teams/discoverable"
                 val favorites = request.method == "GET" && path in setOf("/teams/${a.id}/favorites", "/teams/${b.id}/favorites")
                 val archive = request.method == "PATCH" && path == "/agent/conversations/fixture-chat/archive" && request.url.queryParameter("teamId") == a.id
@@ -145,7 +146,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -166,6 +167,7 @@ class HomeNavigationFixtureDeviceTest {
                         """{"devices":[{"deviceId":"fixture-mac","label":"Fixture Mac","online":true},{"deviceId":"fixture-other","label":"Other computer","online":false}]}"""
                     else """{"devices":[]}"""
                     teamRead -> { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
+                    invitationsRead -> """{"invitations":[]}"""
                     discovery -> "{\"teams\":[]}"
                     archive -> {
                         val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
@@ -550,21 +552,22 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
             compose.onNodeWithText(app.getString(R.string.account_connectors)).performScrollTo().performClick()
             compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
-            compose.onNodeWithTag("connector-inventory-list").assertIsDisplayed()
+            compose.onNodeWithTag("connector-catalog-list").assertIsDisplayed()
+            compose.onNodeWithTag("connectors-connected-entry").assertIsDisplayed()
+            // Source control follows the cloud categories, below the first screen.
+            compose.waitUntil(8_000) {
+                runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("personal-github")) }.isSuccess
+            }
             compose.onNodeWithTag("personal-github").assertIsDisplayed()
             shot("account-connectors")
-            // The team's connectors follow My connections, further down the list.
+            // The team's connectors share the one catalog, in their categories.
             compose.waitUntil(8_000) {
-                runCatching { compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("synthetic-org")) }.isSuccess
+                runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasText("synthetic-org", substring = true)) }.isSuccess
             }
-            compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("connector-catalog"))
-            compose.onNodeWithTag("connector-catalog").performClick()
-            compose.onNodeWithTag("connector-catalog-panel").assertIsDisplayed()
+            compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-search"))
             compose.onNodeWithTag("connector-search").performTextInput("Linear")
-            compose.onNodeWithTag("connector-add-linear").assertIsDisplayed()
+            compose.onNodeWithTag("team-linear").assertIsDisplayed()
             shot("account-connector-catalog")
-            compose.onNode(hasText(app.getString(R.string.done)) and
-                hasAnyAncestor(hasTestTag("connector-catalog-panel"))).performClick()
             compose.onNodeWithTag("account-page-back").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("account-connectors-title").fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithTag("account-bot-avatars").performScrollTo().performClick()
@@ -812,11 +815,13 @@ class HomeNavigationFixtureDeviceTest {
 
     @Test fun withoutATeamNoTabIsNamedAboveTheList() {
         render(teams = emptyList())
-        waitText(app.getString(ai.nuphos.android.R.string.shell_choose_workspace))
+        waitText(app.getString(ai.nuphos.android.R.string.shell_no_team_title))
         // As iOS's home (HomeView.swift `.navigationTitle("")`): the tab's name is only on its tab.
         for ((route, label) in listOf("chats" to "Bots", "agent" to "Tasks", "inbox" to "Inbox")) {
             select(route)
             compose.onNodeWithTag("home-tab-$route").assertIsSelected()
+            // As iOS's AgentPage and InboxPage: each no-team page is the shared `SetupEmptyState`.
+            compose.onNodeWithTag(if (route == "inbox") "inbox.no-team" else "home.no-team").assertIsDisplayed()
             compose.onAllNodesWithText(label).assertCountEquals(1)
             shot("no-team-$route")
         }
@@ -888,6 +893,30 @@ class HomeNavigationFixtureDeviceTest {
         val recent = compose.onNodeWithText("Recent standalone task").fetchSemanticsNode().boundsInRoot.top
         assertTrue(waiting < recent)
         shot("task-family-order")
+        noWrites()
+    }
+
+    /** iOS's inline bar: Close leading, the title centred, Add computer trailing and opening the connect guide. */
+    @Test fun computersSheetHeaderMatchesIosAndAddsAComputer() {
+        render()
+        select("runtimes")
+        val close = compose.onNodeWithTag("home-runtimes-close").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val add = compose.onNodeWithTag("home-runtimes-add").assertIsDisplayed().assertContentDescriptionEquals("Add computer")
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Computers & runtimes").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(close.right <= title.left && title.right <= add.left)
+        // The sheet is its own full-width window, so centre against the screen rather than one root.
+        assertEquals(app.resources.displayMetrics.widthPixels / 2f, title.center.x, 2f)
+        shot("computers-header")
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        val setup = app.getString(ai.nuphos.android.R.string.box_setup)
+        waitText(setup)
+        shot("computers-add")
+        // Closing the guide hands control back to the header, so + opens it again.
+        compose.onNode(hasContentDescription(app.getString(ai.nuphos.android.R.string.agent_close_runtime_picker))).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithText(setup).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        waitText(setup)
         noWrites()
     }
 
@@ -1040,7 +1069,7 @@ class HomeNavigationFixtureDeviceTest {
         reach("The Account has no Connectors") { compose.onAllNodesWithText("Connectors") }
         compose.onNodeWithText("Connectors").performScrollTo().performClick()
         reach("Connectors did not open") {
-            compose.onAllNodes(hasTestTag("connector-inventory-list") or hasTestTag("connector-catalog"))
+            compose.onAllNodesWithTag("connector-catalog-list")
         }
         noWrites()
     }

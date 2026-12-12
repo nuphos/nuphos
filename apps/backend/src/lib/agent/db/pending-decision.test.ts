@@ -121,13 +121,22 @@ describe('input requests', () => {
     expect(updates.some((update) => '$pull' in update.update)).toBe(false)
   })
 
-  test('resolving takes exactly that request off the list', async () => {
+  test('resolving takes exactly that request off the list, and keeps what became of it', async () => {
+    stored = [{ sessionId: 's1', userId: 'owner', inputRequests: [{ ...request, status: 'open' }] }]
     expect(await resolveInputRequest('s1', 'owner', 'nuphos-1')).toBe(true)
 
     expect(updates).toEqual([
       {
         filter: { sessionId: 's1', userId: 'owner', 'inputRequests.id': 'nuphos-1' },
-        update: { $pull: { inputRequests: { id: 'nuphos-1' } } },
+        update: {
+          $pull: { inputRequests: { id: 'nuphos-1' } },
+          $push: {
+            closedInputRequests: {
+              $each: [{ id: 'nuphos-1', question: 'Merge #468?', outcome: 'answered' }],
+              $slice: -50,
+            },
+          },
+        },
       },
     ])
   })

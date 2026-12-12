@@ -1104,6 +1104,9 @@ class AgentStore(
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** For work that has to finish even when the page that started it is gone. */
+    val workScope: CoroutineScope get() = storeScope
     private var loadGeneration = 0
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
@@ -1223,6 +1226,8 @@ class AgentStore(
                 unlinkError = null
                 selectedTeam = null
                 resetHistory()
+                savedLists = null
+                launchLists.forget(token)
                 credentials = credentials.reset()
             } else {
                 if (refreshed != old) {

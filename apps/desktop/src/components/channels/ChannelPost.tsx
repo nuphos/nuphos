@@ -19,9 +19,12 @@ import { textOf } from './channelReply'
 import { exactTime } from './chatTime'
 import { CreatedTriggersLine } from './CreatedTriggersLine'
 import { DecisionRecord } from './DecisionRecord'
+import { entityRefsOf, linkEntityRefs } from './entityRefParts'
+import { EntityTray } from './EntityRefs'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
 
+import type { OpenEntity } from './EntityRefs'
 import type { AgentMessageMention, AgentPersistedMessage } from '../../api'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 
@@ -32,6 +35,8 @@ export type Links = {
   channelId: string
   /** The chat's agents, named as a post's `@Name` addresses them. */
   agentMentions?: AgentMessageMention[]
+  /** Opens a Nuphos object a post names (#6602); without it, a post shows none. */
+  onOpenEntity?: OpenEntity
 }
 
 /**
@@ -75,11 +80,13 @@ export function ChannelMessage({
   const metadata = parseMessageMetadata(message.metadata)
   const text = textOf(message)
   const posted = channelFiles(message)
+  const refs = links.onOpenEntity ? entityRefsOf(message) : []
 
   // What Nuphos records in the chat (an answer, a new owner): a muted line, never a person's post.
   if (metadata && isChannelRecord(metadata.sender) && text) return <DecisionRecord text={text} />
   // A channel shows people and agents only; any other sender is not a post.
-  if (!metadata || !speaksInChannel(metadata.sender) || (!text && !posted.any)) return null
+  if (!metadata || !speaksInChannel(metadata.sender) || (!text && !posted.any && !refs.length))
+    return null
   const { sender } = metadata
   const agentId = sender.type === 'agent' ? sender.id : null
   const open = agentId ? () => onOpenBot(sender.id) : null
@@ -96,7 +103,10 @@ export function ChannelMessage({
       onLinkClick={links.onLinkClick}
     >
       {/* People last, so a person keeps a name an agent shares. */}
-      {linkMentions(text, [...(links.agentMentions ?? []), ...(metadata.mentions ?? [])])}
+      {linkMentions(linkEntityRefs(text), [
+        ...(links.agentMentions ?? []),
+        ...(metadata.mentions ?? []),
+      ])}
     </MessageResponse>
   )
 
@@ -249,6 +259,9 @@ export function ChannelMessage({
             </div>
           )}
           {shown({ ...posted, uploads: [] })}
+          {links.onOpenEntity && refs.length > 0 && (
+            <EntityTray teamId={teamId} refs={refs} onOpen={links.onOpenEntity} />
+          )}
           {chips}
           {answered}
         </div>

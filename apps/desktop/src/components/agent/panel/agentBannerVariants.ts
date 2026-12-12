@@ -1,9 +1,8 @@
-import { Ban, Coins, HardDrive, Hourglass, KeyRound, Pause, RefreshCw, WifiOff } from 'lucide-react'
+import { Ban, Coins, HardDrive, KeyRound, Pause, RefreshCw, WifiOff } from 'lucide-react'
 
 import { t } from '../../../i18n'
 
 import { reachabilityCopy } from './agentBannerCopy'
-import { sharedComputerLabel, shareApprovalText } from './queuedShareApproval'
 import { runtimeGoneText } from './runtimeControlSignOut'
 
 import type { BannerCopy, BannerFixes } from './agentBannerCopy'
@@ -20,13 +19,6 @@ export const BANNER = {
     tint: 'bg-warning/10',
   },
   offline: { Icon: WifiOff, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
-  waiting: {
-    Icon: Hourglass,
-    icon: 'text-warning',
-    border: 'border-warning/35',
-    tint: 'bg-warning/10',
-  },
-  declined: { Icon: Ban, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
   gone: { Icon: Ban, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
   disk: {
     Icon: HardDrive,
@@ -78,13 +70,6 @@ export function bannerCopy(
           ? { label: t('Switch runtime'), run: onSwitchAgent }
           : null,
     }
-  if (reachability === 'signIn' || reachability === 'offline')
-    return reachabilityCopy(reachability, control, fix, fixes, onSwitchAgent)
-  const computer = sharedComputerLabel(control)
-  // A new chat has nothing to wait for: it just starts on another agent.
-  const switchAgent = onSwitchAgent && { label: t('Switch runtime'), run: onSwitchAgent }
 
-  return reachability === 'waiting'
-    ? { text: shareApprovalText('pending', computer), action: null }
-    : { text: shareApprovalText('denied', computer), action: switchAgent ?? null }
+  return reachabilityCopy(reachability, control, fix, fixes, onSwitchAgent)
 }

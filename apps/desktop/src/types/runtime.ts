@@ -83,7 +83,7 @@ export type LocalRuntimeSummary = {
    *  the provider; this list is polled far too often to ask. */
   box?: { provider: 'instabox' | 'k8s' }
   /** Set when it is a teammate's own computer they share with the viewer. */
-  shared?: { level: 'approve' | 'full' }
+  shared?: { level: 'full' }
 }
 
 export type RuntimeInstance = {

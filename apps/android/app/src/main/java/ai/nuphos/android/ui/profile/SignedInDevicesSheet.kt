@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.profile
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -9,13 +11,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ai.nuphos.android.data.AccountApi
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.model.SignInSession
 import ai.nuphos.android.model.SignInSessions
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.theme.IosColor
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -92,6 +106,15 @@ fun SignedInDevicesSheet(onDismiss: () -> Unit) {
     }
 }
 
+// SignedInDevicesView.swift's inset-grouped List, its points as dp.
+private val Margin = 16.dp
+private val Inset = 20.dp
+private val CardShape = RoundedCornerShape(26.dp)
+private val RowMinHeight = 51.5.dp
+private val NameStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
+private val BadgeStyle = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
+private val DetailStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
+
 /** `onSignOut(null)` signs out every other device. Both actions ask first. */
 @Composable
 internal fun SignedInDevicesContent(
@@ -104,60 +127,59 @@ internal fun SignedInDevicesContent(
     now: Instant = Instant.now(),
 ) {
     var confirming by remember { mutableStateOf<Confirming?>(null) }
+    val description = stringResource(R.string.profile_devices_intro)
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Margin, end = Margin, top = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(25.dp),
     ) {
-        Text(
-            stringResource(R.string.profile_devices_intro),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         when (load) {
-            DevicesLoad.Loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
-            DevicesLoad.SignInAgain -> Card {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.profile_devices_sign_in_again_title), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        stringResource(R.string.profile_devices_sign_in_again_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(onClick = onSignInAgain, modifier = Modifier.padding(top = 6.dp)) { Text(stringResource(R.string.profile_sign_out_and_sign_in_again)) }
+            DevicesLoad.Loading -> Section(footer = description) {
+                Box(Modifier.fillMaxWidth().heightIn(min = RowMinHeight), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
             }
-            DevicesLoad.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.profile_devices_load_failed), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.profile_retry)) }
+            DevicesLoad.SignInAgain -> Section(footer = description) {
+                Column(Modifier.padding(horizontal = Inset, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.profile_devices_sign_in_again_title), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.profile_devices_sign_in_again_body), style = IosText.footnote, color = LocalMuted.current)
+                }
+                RowDivider()
+                ActionRow(stringResource(R.string.profile_sign_out_and_sign_in_again), IosColor.link, onClick = onSignInAgain)
+            }
+            DevicesLoad.Failed -> Section {
+                Text(stringResource(R.string.profile_devices_load_failed), Modifier.padding(horizontal = Inset, vertical = 15.dp),
+                    style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+                RowDivider()
+                ActionRow(stringResource(R.string.profile_retry), IosColor.link, onClick = onRetry)
             }
             is DevicesLoad.Ready -> {
-                Card {
+                Section(footer = description) {
                     load.sessions.forEachIndexed { index, session ->
-                        if (index > 0) HorizontalDivider()
+                        if (index > 0) RowDivider()
                         DeviceRow(session, now, enabled = !busy, onSignOut = { confirming = Confirming(session) })
                     }
                 }
                 if (load.sessions.any { it.current != true }) {
-                    OutlinedButton(onClick = { confirming = Confirming(null) }, enabled = !busy) { Text(stringResource(R.string.profile_devices_sign_out_all)) }
+                    Section(footer = notice, footerTag = "devices-notice") {
+                        ActionRow(stringResource(R.string.profile_devices_sign_out_all), IosColor.destructive, enabled = !busy) {
+                            confirming = Confirming(null)
+                        }
+                    }
                 }
             }
         }
-        notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Spacer(Modifier.height(8.dp))
+        // After the last other device is signed out, the result has no action to sit under.
+        if (notice != null && (load as? DevicesLoad.Ready)?.sessions?.any { it.current != true } != true) {
+            Text(notice, Modifier.padding(horizontal = Inset).testTag("devices-notice"), style = IosText.footnote, color = LocalMuted.current)
+        }
     }
     confirming?.let { (session) ->
-        AlertDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text(if (session == null) stringResource(R.string.profile_devices_sign_out_all_confirm) else stringResource(R.string.profile_devices_sign_out_device_confirm, SignInSessions.device(session))) },
-            text = {
-                Text(if (session == null) stringResource(R.string.profile_devices_sign_out_all_body) else stringResource(R.string.profile_devices_sign_out_device_body))
-            },
-            confirmButton = {
-                TextButton(onClick = { confirming = null; onSignOut(session) }) {
-                    Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
+        ConfirmSheet(
+            title = if (session == null) stringResource(R.string.profile_devices_sign_out_all_confirm)
+                else stringResource(R.string.profile_devices_sign_out_device_confirm, SignInSessions.device(session)),
+            message = stringResource(if (session == null) R.string.profile_devices_sign_out_all_body else R.string.profile_devices_sign_out_device_body),
+            onDismiss = { confirming = null },
+            onConfirm = { confirming = null; onSignOut(session) },
         )
     }
 }
@@ -165,57 +187,106 @@ internal fun SignedInDevicesContent(
 /** Asking before signing out [session], or every other device when it is null. */
 private data class Confirming(val session: SignInSession?)
 
+/** iOS's destructive confirmation dialog, as an Android bottom sheet of actions. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth(), content = content)
+private fun ConfirmSheet(title: String, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("devices-confirm")) {
+            Text(title, Modifier.padding(horizontal = 24.dp), style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
+            Text(message, Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 12.dp), style = IosText.subheadline, color = LocalMuted.current)
+            ActionRow(stringResource(R.string.sign_out), IosColor.destructive, Modifier.testTag("devices-confirm-sign-out"), inset = 24.dp, onClick = onConfirm)
+            ActionRow(stringResource(R.string.cancel), MaterialTheme.colorScheme.onSurface, Modifier.testTag("devices-confirm-cancel"), inset = 24.dp, onClick = onDismiss)
+        }
     }
+}
+
+@Composable
+private fun Section(footer: String? = null, footerTag: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth(), content = content)
+        }
+        if (footer != null) Text(
+            footer,
+            Modifier.padding(start = Inset, end = Inset, top = 10.dp).then(if (footerTag != null) Modifier.testTag(footerTag) else Modifier),
+            style = IosText.footnote,
+            color = LocalMuted.current,
+        )
+    }
+}
+
+@Composable
+private fun RowDivider() = HorizontalDivider(Modifier.padding(horizontal = Inset), thickness = 0.5.dp, color = IosColor.separator)
+
+/** A whole-row button, as a `Button` row in an iOS List. */
+@Composable
+private fun ActionRow(
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    inset: Dp = Inset,
+    onClick: () -> Unit,
+) {
+    Text(
+        label,
+        modifier.fillMaxWidth().heightIn(min = RowMinHeight).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .wrapContentHeight().padding(horizontal = inset).alpha(if (enabled) 1f else 0.4f),
+        style = IosText.body,
+        color = color,
+    )
 }
 
 @Composable
 private fun DeviceRow(session: SignInSession, now: Instant, enabled: Boolean, onSignOut: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Inset, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     SignInSessions.device(session),
                     Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = NameStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (session.current == true) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
-                        Text(
-                            stringResource(R.string.profile_devices_this_device),
-                            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.profile_devices_this_device),
+                        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        color = IosColor.link,
+                        style = BadgeStyle,
+                        maxLines = 1,
+                    )
                 }
             }
             // Keep location and activity separate so long places cannot hide activity.
-            Text(
-                SignInSessions.place(session),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(SignInSessions.place(session), style = DetailStyle, color = LocalMuted.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 SignInSessions.activity(session, now) ?: stringResource(R.string.profile_devices_last_active_unknown),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = DetailStyle,
+                color = LocalMuted.current,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         if (session.current != true) {
-            TextButton(onClick = onSignOut, enabled = enabled) { Text(stringResource(R.string.sign_out)) }
+            // iOS's `.bordered` `.small` button: a grey capsule, 28pt tall.
+            Text(
+                stringResource(R.string.sign_out),
+                Modifier.minimumInteractiveComponentSize().clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onSignOut)
+                    .heightIn(min = 28.dp).wrapContentHeight().padding(horizontal = 11.dp).alpha(if (enabled) 1f else 0.4f),
+                style = IosText.subheadline,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
         }
     }
 }
