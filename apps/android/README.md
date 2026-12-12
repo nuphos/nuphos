@@ -687,8 +687,10 @@ Two modules measure the app on a real device and never ship: `:benchmark` holds 
 Jetpack Macrobenchmarks, `:baselineprofile` records Baseline and Startup Profiles.
 Both run against the `benchmarkRelease` build of `:app`, the release build (R8,
 resource shrinking, not debuggable) signed with the debug key, installed beside a
-store build as `ai.nuphos.android.benchmark`. Macrobenchmark needs a physical
-device with USB debugging; it refuses emulators for timing.
+store build as `ai.nuphos.android.benchmark`; the test APKs install as
+`ai.nuphos.android.benchmark.test` and `ai.nuphos.android.baselineprofile`.
+Macrobenchmark needs a physical device with USB debugging; it refuses emulators
+for timing.
 
 ```sh
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest

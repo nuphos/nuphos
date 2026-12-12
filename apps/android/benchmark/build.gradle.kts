@@ -8,7 +8,9 @@ plugins {
  * build of the app, the release build signed with the debug key. See README.md, "Performance benchmarks".
  */
 android {
-    namespace = "ai.nuphos.android.benchmark"
+    // Also the test APK's application id. It must differ from the app under test, which installs as
+    // `ai.nuphos.android.benchmark`; the Kotlin package stays `ai.nuphos.android.benchmark`.
+    namespace = "ai.nuphos.android.benchmark.test"
     compileSdk = 37
 
     compileOptions {
