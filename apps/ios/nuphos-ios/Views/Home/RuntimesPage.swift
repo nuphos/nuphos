@@ -72,8 +72,9 @@ struct RuntimesPage: View {
         // then the devices are polled until the page goes away.
         .task(id: "\(store.selectedTeam?.id ?? ""): \(scenePhase == .active)") {
             guard scenePhase == .active else { return }
-            await store.loadQuotas()
+            async let quotas: Void = store.loadQuotas()
             await store.pollAgentDevices()
+            await quotas
         }
         // Desktop's Add computer, beside the list as well as in its empty state.
         .toolbar {

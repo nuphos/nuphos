@@ -10,7 +10,6 @@ enum ListHitchRegressionTests {
     @Test static func run() async {
         readingAChatsPostsIsCheap()
         await anAvatarFollowsItsURL()
-        print("List hitch regression passed")
     }
 
     /// A catch-up reads every post of a chat on the main actor. With a formatter made for each post's
