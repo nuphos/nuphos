@@ -24,6 +24,8 @@ android {
     }
 
     targetProjectPath = ":app"
+
+    sourceSets.getByName("main").kotlin.srcDir("../benchmark-shared/java")
 }
 
 baselineProfile {

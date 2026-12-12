@@ -705,7 +705,10 @@ for timing.
 - `StreamingBenchmark`: frame times and peak memory while a 2,000-character
   Markdown reply streams in over about twelve seconds. The measured block sends
   the prompt itself and ends when the session stops streaming, so it covers the
-  request and the whole reply.
+  request and the whole reply. The fixture announces the end with a broadcast, so
+  the block never queries the screen while it streams. The first reply after
+  install is streamed once in the setup block and not measured, because it is
+  slower than the rest and Macrobenchmark pools all iterations into one P99.
 
 Results are under `benchmark/build/outputs/connected_android_test_additional_output`
 as JSON, one object per metric with min, median and max; Android Studio shows the
@@ -719,7 +722,9 @@ so no account exists and nothing reaches a backend. A two-pixel marker reports t
 fixture's phase as a content description (`benchmark:loading`, `benchmark:streaming`,
 `benchmark:ready`), which the benchmarks wait for with UiAutomator. The streamed
 reply starts only when a benchmark sends the `ai.nuphos.android.benchmark.SEND`
-broadcast to the fixture activity.
+broadcast to the fixture activity. The action names live in
+`benchmark-shared/`, which `:app` (benchmark builds), `:benchmark` and
+`:baselineprofile` each compile.
 
 To record profiles, connect a rooted device or an AOSP emulator image and run
 

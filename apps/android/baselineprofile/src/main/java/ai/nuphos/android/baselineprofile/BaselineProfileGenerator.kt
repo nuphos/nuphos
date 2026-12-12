@@ -1,6 +1,7 @@
 package ai.nuphos.android.baselineprofile
 
 import android.content.Intent
+import ai.nuphos.android.benchmark.BenchmarkContract
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,7 +48,7 @@ class BaselineProfileGenerator {
         awaitPhase("benchmark:ready")
         // The fixture streams only when asked, so the journey covers the whole reply.
         InstrumentationRegistry.getInstrumentation().context
-            .sendBroadcast(Intent("ai.nuphos.android.benchmark.SEND").setPackage(packageName))
+            .sendBroadcast(Intent(BenchmarkContract.ACTION_SEND).setPackage(packageName))
         awaitPhase("benchmark:streaming")
         awaitPhase("benchmark:ready", timeoutMs = 60_000)
     }
