@@ -580,6 +580,7 @@ describe('decision tool module', () => {
   })
 
   test('withdraw_user_decision takes an open request this conversation asked, or one about it, off the list', async () => {
+    storedConversation = { inputRequests: [{ id: 'nuphos-1', question: 'Approve the plan?' }] }
     const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const result = await tools.withdraw_user_decision!({ label: 'Withdraw', requestId: 'nuphos-1' })
 
@@ -593,7 +594,16 @@ describe('decision tool module', () => {
           { inputRequests: { $elemMatch: { id: 'nuphos-1', about: 'conv-1' } } },
         ],
       },
-      { $pull: { inputRequests: { id: 'nuphos-1' } } },
+      {
+        $pull: { inputRequests: { id: 'nuphos-1' } },
+        // What became of it, so a post that points to it still reads (#6602).
+        $push: {
+          closedInputRequests: {
+            $each: [{ id: 'nuphos-1', question: 'Approve the plan?', outcome: 'withdrawn' }],
+            $slice: -50,
+          },
+        },
+      },
     ])
   })
 

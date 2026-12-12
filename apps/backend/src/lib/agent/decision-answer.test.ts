@@ -37,6 +37,10 @@ useDb({
 
         return { matchedCount }
       },
+      // The open request, read before it is closed.
+      findOne: async (filter: Record<string, unknown>) => ({
+        inputRequests: [{ id: filter['inputRequests.id'], question: 'Ship it?' }],
+      }),
       find: () => ({ toArray: async () => ownerChats }),
     }),
   })) as unknown as typeof dbActual.db,

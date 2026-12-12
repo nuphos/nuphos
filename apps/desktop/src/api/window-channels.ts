@@ -1,5 +1,6 @@
 import type { ChannelAgent, ChannelMention } from './agent-types.ts'
 import type { BotGuestChat, BotGuestMessage, TeamDirectoryMember } from './bot-directory-types.ts'
+import type { EntityRef, ResolvedEntityRef } from './entity-ref-types.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
@@ -49,6 +50,7 @@ export type WindowChannelsApi = {
     },
   ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }>
   agentGetTeamDirectory(teamId: string): Promise<{ members: TeamDirectoryMember[] }>
+  agentResolveEntityRefs(teamId: string, refs: EntityRef[]): Promise<{ refs: ResolvedEntityRef[] }>
   agentSetBotPublic(
     sessionId: string,
     teamId: string,

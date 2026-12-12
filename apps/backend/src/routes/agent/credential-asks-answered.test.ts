@@ -96,6 +96,10 @@ useDb({
   db: () =>
     ({
       collection: () => ({
+        // The open request, read before it is closed.
+        findOne: async (filter: Record<string, unknown>) => ({
+          inputRequests: [{ id: filter['inputRequests.id'], question: 'Q' }],
+        }),
         updateOne: async (filter: Record<string, unknown>) => {
           // A real write takes longer than the response's own microtasks.
           await new Promise((resolve) => setTimeout(resolve, 5))

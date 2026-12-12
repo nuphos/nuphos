@@ -66,6 +66,15 @@ export function applyChange(
       queryKey.at(-1) === sessionId ||
       (state.data as Cached)?.agents?.some((agent) => agent.sessionId === sessionId) === true,
   })
+  // The objects posts name that live in that conversation, or are it (#6602).
+  void client.invalidateQueries({
+    queryKey: queryKeys.entityRefs(teamId),
+    predicate: ({ queryKey, state }) =>
+      sessionId === null ||
+      queryKey.at(-1) === sessionId ||
+      (state.data as { target?: { sessionId?: string } } | undefined)?.target?.sessionId ===
+        sessionId,
+  })
 }
 
 let listening = false

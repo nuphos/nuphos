@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
+import * as channelChat from '@/lib/agent/channel-chat'
+import * as slack from '@/lib/agent/channel-slack-post'
 import * as transfers from '@/lib/file-transfer/service'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -24,6 +26,7 @@ import type * as dbActual from '@/lib/db'
 const CHANNEL = '00000000-0000-4000-8000-000000000001'
 const OTHER_CHANNEL = '00000000-0000-4000-8000-000000000002'
 const ALICE_DM = '00000000-0000-4000-8000-000000000003'
+const CHANNEL_SLACK = '00000000-0000-4000-8000-000000000099'
 let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
@@ -867,6 +870,53 @@ test('a post can carry its question as a card, opened in the same call', async (
   const self = await agentConversations().findOne({ sessionId: 'agent-a' })
 
   expect(self?.inputRequests).toMatchObject([{ question: decision.question, status: 'open' }])
+  // The post carries the card, live under it (#6602).
+  expect(appended[0]?.messages[0]?.parts.at(-1)).toEqual({
+    type: 'entity-ref',
+    kind: 'decision',
+    id: self?.inputRequests?.[0]?.id,
+  })
+})
+
+test('a post carries the objects it is about, up to ten with its card; a Slack post none', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const refs = Array.from({ length: 10 }, (_, i) => ({ kind: 'todo', id: `todo-${String(i)}` }))
+  const decision = {
+    category: 'preference',
+    question: 'Open an issue?',
+    body: 'For the follow-up.',
+  }
+
+  await tools('agent-a').channel_post?.({ label: 'x', channelId: OWNER_CHAT, text: 'Done.', refs })
+  await tools('agent-a').channel_post?.({
+    label: 'x',
+    channelId: OWNER_CHAT,
+    text: 'One more.',
+    refs,
+    decision,
+  })
+  const [plain, carded] = appended.map((data) => data.messages[0]?.parts.slice(1))
+
+  expect(plain).toEqual(refs.map((ref) => ({ type: 'entity-ref', ...ref })))
+  // The card takes the tenth place.
+  expect(carded).toHaveLength(10)
+  expect(carded?.at(-1)).toMatchObject({ type: 'entity-ref', kind: 'decision' })
+
+  // Slack shows no Nuphos objects, and takes no part but the words.
+  await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
+  const slackPost = spyOn(slack, 'slackPost').mockResolvedValue('slack-ts')
+
+  try {
+    await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: CHANNEL_SLACK,
+      text: 'Hi.',
+      refs,
+    })
+    expect(slackPost.mock.calls[0]?.[3]).toEqual([])
+  } finally {
+    slackPost.mockRestore()
+  }
 })
 
 test('a card a post cannot carry is refused before anything is posted', async () => {
@@ -888,7 +938,7 @@ test('a card a post cannot carry is refused before anything is posted', async ()
   expect(appended).toHaveLength(0)
 })
 
-test('a card that fails after its post says so, and not to post again', async () => {
+test('a post whose card fails goes out without it, and says not to post again', async () => {
   await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
   const module = spyOn(decisions, 'decisionToolModule').mockReturnValue({
     definitions: [],
@@ -907,5 +957,26 @@ test('a card that fails after its post says so, and not to post again', async ()
     decision: { error: 'store down' },
   })
   expect(result.structuredContent.decision.next).toContain('do not post again')
+  expect(appended[0]?.messages[0]?.parts).toHaveLength(1)
   module.mockRestore()
+})
+
+test('a card whose post fails is withdrawn, not left pointing at nothing', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const postAs = spyOn(channelChat, 'postAsAgent').mockRejectedValue(new Error('chat down'))
+
+  try {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+    })
+    const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(self?.inputRequests ?? []).toHaveLength(0)
+  } finally {
+    postAs.mockRestore()
+  }
 })

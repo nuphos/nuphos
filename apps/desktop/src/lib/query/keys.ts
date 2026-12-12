@@ -27,6 +27,10 @@ export const queryKeys = {
   credentialOptions: (teamId: string) => [...queryKeys.team(teamId), 'credential-options'] as const,
   channel: (teamId: string, channelId: string) =>
     [...queryKeys.team(teamId), 'channel', channelId] as const,
+  /** What the objects posts point to are now (#6602), each read once for every post naming it. */
+  entityRefs: (teamId: string) => [...queryKeys.team(teamId), 'entity-ref'] as const,
+  entityRef: (teamId: string, kind: string, id: string) =>
+    [...queryKeys.entityRefs(teamId), kind, id] as const,
   /** A Task's transcript as last read, so it opens without a read first. */
   task: (teamId: string, sessionId: string) =>
     [...queryKeys.team(teamId), 'task', sessionId] as const,
