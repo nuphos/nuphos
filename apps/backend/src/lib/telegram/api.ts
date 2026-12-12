@@ -66,6 +66,7 @@ export function createTelegramClient(options: TelegramClientOptions) {
     try {
       res = await doFetch(`${baseUrl}/bot${token}/${method}`, {
         method: 'POST',
+        signal: AbortSignal.timeout(15_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
       })

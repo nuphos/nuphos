@@ -52,5 +52,3 @@ export async function setupTelegramIndexes(): Promise<void> {
   )
   await telegramChats().createIndex({ externalChatId: 1 }, { sparse: true, background: true })
 }
-
-/** True the first time an update is seen; Telegram redelivers until it gets a 200. */

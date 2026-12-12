@@ -63,7 +63,11 @@ export function isAddressed(m: TgMessage, bot: Pick<TelegramBot, 'botId' | 'user
     return target === undefined || `@${target}` === handle
   })
 
-  return !!mentioned || !!commanded || (!isTopicRoot && String(reply?.from?.id) === bot.botId)
+  return (
+    Boolean(mentioned) ||
+    Boolean(commanded) ||
+    (!isTopicRoot && String(reply?.from?.id) === bot.botId)
+  )
 }
 
 const senderName = (u: TgUser) =>
@@ -157,6 +161,7 @@ export async function handleTelegramUpdate(bot: TelegramBot, update: TgUpdate): 
         displayName: senderName(message.from),
       },
       source: 'telegram',
+      ...(threadId ? { telegramThreadId: threadId } : {}),
       sentAt: new Date().toISOString(),
       unattested: true,
       ...(replyTo ? { replyTo } : {}),

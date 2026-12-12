@@ -18,11 +18,13 @@ import {
   getTelegramBotForTeam,
   publicTelegramBot,
 } from '@/lib/telegram/installations'
+import { withRegistration } from '@/lib/telegram/registration'
 import { telegramBots, telegramChats } from '@/lib/telegram/store'
 import { requireTeamRole } from '@/middleware/auth'
 
 import type { TelegramChat } from '@/lib/telegram/store'
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { MiddlewareHandler } from 'hono'
 
 // A team binds one Telegram bot, made with @BotFather, and connects its group chats.
 export const telegramInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
@@ -56,81 +58,107 @@ telegramInstallationsRoutes.get('/', async (c) => {
   return c.json({ bot: publicTelegramBot(bot), chats: chats.map(chatView) })
 })
 
+const serializeRegistration: MiddlewareHandler<{ Variables: TeamAuthVariables }> = (c, next) =>
+  withRegistration(`team:${c.get('teamId')}`, next)
+
 // Bind (or replace) the team's bot with a BotFather token. Telegram proves the
 // token by answering getMe; the webhook secret is made here and never shown.
-telegramInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = c.get('teamId')
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
-  const token = typeof body.token === 'string' ? body.token.trim() : ''
+telegramInstallationsRoutes.put(
+  '/',
+  requireTeamRole('ADMINISTRATOR'),
+  serializeRegistration,
+  async (c) => {
+    const teamId = c.get('teamId')
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+    const token = typeof body.token === 'string' ? body.token.trim() : ''
 
-  if (!TOKEN_RE.test(token)) throw new AppError(400, 'invalid_request', 'A bot token is required')
-  const client = createTelegramClient({ token })
-  let me: Awaited<ReturnType<typeof client.getMe>>
+    if (!TOKEN_RE.test(token)) throw new AppError(400, 'invalid_request', 'A bot token is required')
+    const client = createTelegramClient({ token })
+    let me: Awaited<ReturnType<typeof client.getMe>>
 
-  try {
-    me = await client.getMe()
-  } catch (err) {
-    if (err instanceof TelegramError && err.failure === 'invalid_token')
-      throw new AppError(400, 'invalid_telegram_token', 'Telegram rejected this bot token')
-    throw new AppError(502, 'telegram_unavailable', 'Telegram did not answer; try again')
-  }
-  const botId = String(me.id)
-  const taken = await telegramBots().findOne({ botId, teamId: { $ne: teamId } })
+    try {
+      me = await client.getMe()
+    } catch (err) {
+      if (err instanceof TelegramError && err.failure === 'invalid_token')
+        throw new AppError(400, 'invalid_telegram_token', 'Telegram rejected this bot token')
+      throw new AppError(502, 'telegram_unavailable', 'Telegram did not answer; try again')
+    }
+    const botId = String(me.id)
+    const existing = await getTelegramBotForTeam(teamId)
+    // Keep the old bot reserved until its webhook has been removed, even after its row changes.
+    const register = async () => {
+      const taken = await telegramBots().findOne({ botId, teamId: { $ne: teamId } })
 
-  if (taken)
-    throw new AppError(409, 'telegram_bot_taken', 'This bot is already connected to another team')
-  const existing = await getTelegramBotForTeam(teamId)
-  const secret = randomBytes(32).toString('base64url')
+      if (taken)
+        throw new AppError(
+          409,
+          'telegram_bot_taken',
+          'This bot is already connected to another team',
+        )
+      const secret = randomBytes(32).toString('base64url')
 
-  // Written before the webhook is set: a team that lost a race for this bot fails on the
-  // unique index without having touched the winner's webhook.
-  await telegramBots().updateOne(
-    { teamId },
-    {
-      $set: {
-        botId,
-        username: me.username,
-        token: sealers.telegram.seal(token),
-        webhookSecret: sealers.telegram.seal(secret),
-        createdBy: c.get('userId'),
-      },
-      $setOnInsert: { createdAt: new Date() },
-    },
-    { upsert: true },
-  )
-  try {
-    await client.setWebhook(webhookUrlFor(botId), secret)
-  } catch {
-    if (existing) await telegramBots().replaceOne({ teamId }, existing)
-    else await telegramBots().deleteOne({ teamId })
-    throw new AppError(502, 'telegram_webhook_failed', 'Telegram did not accept the webhook')
-  }
-  // A different bot starts clean: the old one's chats are not this bot's, and its
-  // webhook must stop pointing at us.
-  if (existing && existing.botId !== botId) {
-    await clientForBot(existing)
-      .deleteWebhook()
-      .catch(() => {})
-    await dropTelegramChats(existing.botId)
-  }
-  const bot = await getTelegramBotForTeam(teamId)
+      // Written before the webhook is set: a team that lost a race for this bot fails on the
+      // unique index without having touched the winner's webhook.
+      await telegramBots().updateOne(
+        { teamId },
+        {
+          $set: {
+            botId,
+            username: me.username,
+            token: sealers.telegram.seal(token),
+            webhookSecret: sealers.telegram.seal(secret),
+            createdBy: c.get('userId'),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true },
+      )
+      try {
+        await client.setWebhook(webhookUrlFor(botId), secret)
+      } catch {
+        if (existing) await telegramBots().replaceOne({ teamId }, existing)
+        else await telegramBots().deleteOne({ teamId })
+        throw new AppError(502, 'telegram_webhook_failed', 'Telegram did not accept the webhook')
+      }
+      // A different bot starts clean: the old one's chats are not this bot's, and its
+      // webhook must stop pointing at us.
+      if (existing && existing.botId !== botId) {
+        await clientForBot(existing)
+          .deleteWebhook()
+          .catch(() => {})
+        await dropTelegramChats(existing.botId)
+      }
+      const bot = await getTelegramBotForTeam(teamId)
 
-  return c.json({ bot: publicTelegramBot(bot!) })
-})
+      return c.json({ bot: publicTelegramBot(bot!) })
+    }
 
-telegramInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const bot = await getTelegramBotForTeam(c.get('teamId'))
+    return withRegistration(`bot:${botId}`, () =>
+      existing && existing.botId !== botId
+        ? withRegistration(`bot:${existing.botId}`, register)
+        : register(),
+    )
+  },
+)
 
-  if (bot) {
-    await clientForBot(bot)
-      .deleteWebhook()
-      .catch(() => {})
-    await dropTelegramChats(bot.botId)
-    await telegramBots().deleteOne({ _id: bot._id })
-  }
+telegramInstallationsRoutes.delete(
+  '/',
+  requireTeamRole('ADMINISTRATOR'),
+  serializeRegistration,
+  async (c) => {
+    const bot = await getTelegramBotForTeam(c.get('teamId'))
 
-  return c.body(null, 204)
-})
+    if (bot) {
+      await clientForBot(bot)
+        .deleteWebhook()
+        .catch(() => {})
+      await dropTelegramChats(bot.botId)
+      await telegramBots().deleteOne({ _id: bot._id })
+    }
+
+    return c.body(null, 204)
+  },
+)
 
 async function dropTelegramChats(botId: string): Promise<void> {
   for (const chat of await telegramChats().find({ botId }).toArray())

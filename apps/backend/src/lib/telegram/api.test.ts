@@ -94,9 +94,15 @@ describe('sendText', () => {
 
   test('splits long text and replies only on the first part', async () => {
     const client = serve([ok({ message_id: 1 }), ok({ message_id: 2 })])
-    const ids = await client.sendText({ chatId: '1', text: 'a'.repeat(5000), replyToMessageId: 9 })
+    const ids = await client.sendText({
+      chatId: '1',
+      text: 'a'.repeat(5000),
+      threadId: 72,
+      replyToMessageId: 9,
+    })
 
     expect(ids).toEqual([1, 2])
+    for (const request of seen) expect(request.body).toHaveProperty('message_thread_id', 72)
     expect(seen[1]?.body).not.toHaveProperty('reply_parameters')
   })
 

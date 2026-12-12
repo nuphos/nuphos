@@ -16,7 +16,13 @@ export async function externalPost(
   if (channel.external === 'telegram') {
     const { postToTelegram } = await import('@/lib/telegram/external-chat-post')
 
-    return await postToTelegram(channel, text, files, quote)
+    return await postToTelegram(
+      channel,
+      text,
+      files,
+      quote,
+      channel.agentReadIndex?.[agent.sessionId],
+    )
   }
   if (files.length > 0) throw new Error('Files cannot be posted to a Slack channel yet.')
   const { postToSlack } = await import('@/lib/slack/external-chat-post')

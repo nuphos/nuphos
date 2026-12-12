@@ -1,6 +1,7 @@
 import { trustedAvatarURL } from '../identity/avatar-url'
 
 import { parseCreatedTriggers } from './message-created-triggers'
+import { messageThread } from './message-thread'
 import { REMINDER_NOTE, resourceInstructions } from './resource-instructions'
 import { fenceUntrusted } from './untrusted-content'
 
@@ -35,6 +36,7 @@ export type MessageMetadata = {
   replyTo?: { id?: string; authorName: string; text: string }
   /** Slack's thread root, retained even when the root predates this connection. */
   slackThreadTs?: string
+  telegramThreadId?: number
   /** Nuphos's record of a person's answer to card `requestId`; `answeredIn` if in the Inbox. */
   requestId?: string
   answeredIn?: 'inbox'
@@ -182,11 +184,7 @@ export function parseMessageMetadata(value: unknown): MessageMetadata | undefine
       ? { resourceUrl: m.resourceUrl }
       : {}),
     ...(replyTo ? { replyTo } : {}),
-    ...(m.source === 'slack' &&
-    typeof m.slackThreadTs === 'string' &&
-    /^\d+\.\d+$/.test(m.slackThreadTs)
-      ? { slackThreadTs: m.slackThreadTs }
-      : {}),
+    ...messageThread(m),
     ...(m.source === 'nuphos' && nonEmpty(m.requestId)
       ? {
           requestId: m.requestId,
