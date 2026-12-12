@@ -15,8 +15,8 @@ export type ConnectCardContextValue = {
   send: (text: string, card?: DecisionCardRef) => boolean | void
   /** Answers a card's question: the server wakes the agent that asked it; no message is sent. */
   answer?: (answer: DecisionAnswer, card: DecisionCardRef) => boolean | void | Promise<boolean>
-  /** Withdraws a card's question unanswered, waking no one; false when it could not be. */
-  dismiss?: (card: DecisionCardRef) => Promise<boolean>
+  /** Withdraws a card's question unanswered, telling the agent why when `reason` is given; false when it could not be. */
+  dismiss?: (card: DecisionCardRef, reason?: string) => Promise<boolean>
   /** Sets a card's question aside until a time; given only to its owner, whose Inbox it is. */
   snooze?: (card: DecisionCardRef, until: Date) => void
   /** Brings a snoozed card's question back to its owner's Inbox now. */

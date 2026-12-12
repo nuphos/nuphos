@@ -7,6 +7,8 @@ import { act, createElement } from 'react'
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { ReactNode } from 'react'
 
+// The reason field's voice input reads the team role, which needs no query client here.
+mock.module('../../../hooks/useTeamRole', () => ({ useTeamRole: () => 'ADMINISTRATOR' }))
 mock.module('../MessageResponse', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
@@ -46,8 +48,8 @@ test('a secret request can be dismissed instead of answered, and never sends a v
       return true
     },
     answer: () => true,
-    dismiss: (card) => {
-      dismissed.push(card.toolCallId)
+    dismiss: (card, reason) => {
+      dismissed.push(`${card.toolCallId}:${reason ?? ''}`)
 
       return Promise.resolve(withdrawn)
     },
@@ -78,13 +80,17 @@ test('a secret request can be dismissed instead of answered, and never sends a v
     await render(ctx)
     assert.notEqual(button('Dismiss'), undefined)
 
-    // A dismiss the server refused leaves the card as it was.
+    // Dismiss asks for its optional reason first, and sends nothing until it is confirmed.
     await click('Dismiss')
-    assert.deepEqual(dismissed, ['s1'])
-    assert.notEqual(container.querySelector('input'), null)
+    assert.deepEqual(dismissed, [])
+    // A dismiss the server refused leaves the card as it was.
+    await click('Dismiss↵')
+    assert.deepEqual(dismissed, ['s1:'])
+    assert.notEqual(container.querySelector('input[type="password"]'), null)
 
     withdrawn = true
-    await click('Dismiss')
+    await click('Dismiss↵')
+    assert.deepEqual(dismissed, ['s1:', 's1:'])
     assert.match(container.textContent ?? '', /Dismissed\. It carries on without an answer\./)
     assert.equal(container.querySelector('input'), null)
     assert.equal(button('Dismiss'), undefined)
@@ -184,6 +190,7 @@ test('while a dismissal is in flight, the value cannot be sent', async () => {
       input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
     })
     await act(async () => button('Dismiss')?.click())
+    await act(async () => button('Dismiss↵')?.click())
     assert.equal(button('Send securely')?.disabled, true)
     await act(async () => button('Send securely')?.click())
     assert.deepEqual(saved, [])

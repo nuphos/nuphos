@@ -14,8 +14,9 @@ import { MessageResponse } from '../MessageResponse'
 import { CardConversationContext, ConnectCardContext } from './connectCardContext'
 import { DecisionAnswersContext } from './decisionAnswers'
 import { clickOptions, formQuestions, ownBody } from './decisionFormModel'
-import { DecisionOptions, PILL } from './DecisionOptions'
+import { DecisionOptions, PILL, SelectToAnswer } from './DecisionOptions'
 import { DecisionTitle } from './DecisionTitle'
+import { DismissReason } from './DismissReason'
 import { matchInputRequest } from './replyTarget'
 import { useDecisionKeys } from './useDecisionKeys'
 import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
@@ -23,7 +24,6 @@ import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
 import type { CardAnswerState, DecisionCardRef } from './replyTarget'
-import type { ReactNode } from 'react'
 
 /**
  * A user decision other than a Connect card: the question as its heading, under
@@ -71,6 +71,8 @@ export function ChoiceCard({
   const card = { toolCallId, question, options }
   const { chosen, failed, submit } = useSubmit(ctx, card, recorded)
   const [dismissed, setDismissed] = useState<'no' | 'sending' | 'yes'>('no')
+  // Dismiss asks for its optional reason first, in a field under the options.
+  const [asking, setAsking] = useState(false)
   const canAct = state === 'open'
   const interactive = Boolean(ctx?.answer) && canAct && !chosen && dismissed !== 'yes'
   const answers = interactive && !selectOnly
@@ -99,10 +101,7 @@ export function ChoiceCard({
           size="sm"
           className={PILL}
           disabled={dismissed === 'sending'}
-          onClick={() => {
-            setDismissed('sending')
-            void ctx.dismiss?.(card).then((ok) => setDismissed(ok ? 'yes' : 'no'))
-          }}
+          onClick={() => setAsking((open) => !open)}
         >
           <X aria-hidden className="size-3.5" />
           {t('Dismiss')}
@@ -153,10 +152,23 @@ export function ChoiceCard({
               index < 9 ? comboText(`mod+alt+${String(index + 1)}`) : undefined
             }
             onSubmit={(answer) => act(() => submit(answer))}
+            onTyping={(open) => open && setAsking(false)}
+            closesWords={asking}
           >
             {asides}
           </DecisionOptions>
         ))}
+      {asking && interactive && (
+        <div className="pt-3">
+          <DismissReason
+            onDismiss={(reason) => {
+              setDismissed('sending')
+              void ctx?.dismiss?.(card, reason).then((ok) => setDismissed(ok ? 'yes' : 'no'))
+            }}
+            onClose={() => setAsking(false)}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -180,18 +192,6 @@ function SnoozeAside({ ctx, card }: { ctx: ConnectCardContextValue; card: Decisi
         </Button>
       )}
     </span>
-  )
-}
-
-/** In place of the options of a question only a selection answers: where to make it, then Snooze and Dismiss. */
-function SelectToAnswer({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 pt-3">
-      <span className="text-[12px] text-tertiary">
-        {t('Select what it asks for in the credential picker to answer.')}
-      </span>
-      {children}
-    </div>
   )
 }
 
