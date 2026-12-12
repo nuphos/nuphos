@@ -235,11 +235,15 @@ describe('conversation participants API', () => {
       actorId: TEAMMATE,
       targetId: INVITEE,
     })
+    // On the team but not in the chat: team membership alone is not the right to invite.
+    viewer = NEWCOMER
+    expect((await invite([NEWCOMER])).status).toBe(403)
+    expect(participantIds()).toEqual([TEAMMATE, INVITEE])
     // Joined by someone else's invite, they may bring in the next person too.
     viewer = INVITEE
     expect((await invite([NEWCOMER])).status).toBe(200)
     expect(participantIds()).toEqual([TEAMMATE, INVITEE, NEWCOMER])
-    // Not in the chat: team-wide reading is not membership.
+    // Not even on the team.
     viewer = OUTSIDER
     expect((await invite([INVITEE])).status).toBe(403)
   })
