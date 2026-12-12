@@ -3824,58 +3824,6 @@
         }
       }
     },
-    "An invitation to join a team shows up here." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aquí aparecerá cualquier invitación para unirte a un equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les invitations à rejoindre une équipe apparaissent ici."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undangan untuk bergabung ke tim akan muncul di sini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームへの招待はここに表示されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 참여 초대가 여기에 표시됩니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คำเชิญเข้าร่วมทีมจะแสดงที่นี่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入团队的邀请会显示在这里。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入團隊的邀請會顯示在這裡。"
-          }
-        }
-      }
-    },
     "AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer." : {
       "localizations" : {
         "es" : {
@@ -28642,58 +28590,6 @@
         }
       }
     },
-    "No pending invitations" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay invitaciones pendientes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune invitation en attente"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tidak ada undangan tertunda"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留中の招待はありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "대기 중인 초대가 없습니다"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ไม่มีคำเชิญที่รอดำเนินการ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有待处理的邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有待處理的邀請"
-          }
-        }
-      }
-    },
     "No project" : {
       "localizations" : {
         "es" : {
@@ -30897,58 +30793,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請只分享你有權分享的資訊。即使拒絕，你仍然可以管理帳號或申請刪除帳號。你可以在「帳號 → AI 資料分享」撤回同意。撤回後，這個 App 將停止新的 AI 使用；已完成的傳輸不會被撤銷，已在執行的工作也不會停止，包括在其他裝置上或由排程 Agent 啟動的工作。"
-          }
-        }
-      }
-    },
-    "Only the owner can add people." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo el propietario puede añadir personas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seul le propriétaire peut ajouter des personnes."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hanya pemilik yang dapat menambahkan orang."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを追加できるのはオーナーだけです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "소유자만 사람을 추가할 수 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เฉพาะเจ้าของเท่านั้นที่เพิ่มคนได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有所有者可以添加成员。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有擁有者可以新增成員。"
           }
         }
       }

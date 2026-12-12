@@ -181,7 +181,10 @@ private fun TeamAccessRow(state: SharingState, access: SessionAccess, titles: Ma
 private fun ParticipantRow(state: SharingState, person: SessionAccess.Participant, viewerId: String?, run: (suspend () -> Unit) -> Unit) {
     val name = if (person.id == viewerId) stringResource(R.string.chats_members_you, person.displayName) else person.displayName
     val role = stringResource(person.roleTitle)
-    Line(Modifier.testTag("share-participant"), gap = Grouped.inviteGap) {
+    // iOS's role menu makes the row taller than the Owner's.
+    val menu = !person.isOwner && state.canManage
+    Line(Modifier.testTag("share-participant"), gap = Grouped.inviteGap,
+        minHeight = if (menu) Grouped.controlRowHeight else Grouped.rowHeight) {
         NuphosAvatar(NuphosUser(person.id, person.email, person.name, avatarURL = person.avatarURL.orEmpty()), Grouped.avatar,
             Modifier.alpha(if (person.deactivated) 0.5f else 1f))
         Column(Modifier.weight(1f)) {
@@ -250,7 +253,7 @@ private fun InviteCard(state: SharingState, search: String, onSearch: (String) -
             if (invitable.isEmpty()) { RowDivider(0.dp); Line { Text(stringResource(R.string.chat_share_no_teammates), style = IosText.body, color = LocalMuted.current) } }
             invitable.forEach { member ->
                 RowDivider(0.dp)
-                Line(Modifier.testTag("share-invite-row"), gap = Grouped.inviteGap, enabled = state.canInvite, onClick = { onInvite(member) }) {
+                Line(Modifier.testTag("share-invite-row"), gap = Grouped.inviteGap, minHeight = Grouped.twoLineRowHeight, enabled = state.canInvite, onClick = { onInvite(member) }) {
                     NuphosAvatar(member.asUser(), Grouped.avatar)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(member.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)

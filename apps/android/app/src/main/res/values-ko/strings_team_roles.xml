@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_role_admin">관리자</string>
+    <string name="team_role_editor">편집자</string>
+    <string name="team_role_viewer">뷰어</string>
+</resources>

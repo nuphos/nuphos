@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../api'
 import { Modal } from '../components/Modal'
@@ -16,6 +16,7 @@ import { submitBind } from './bind-account/submit'
 import { useBindAccountState, useBindDialogEffects } from './bind-account/use-bind-state'
 import { useCloudCliCheck } from './bind-account/use-cloud-cli-check'
 import { bindFormValid, providerLabelOf } from './bind-account/validity'
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 import type { Provider } from './bind-account/constants'
@@ -55,13 +56,11 @@ export function BindAccountDialog({
   const cliCheck = useCloudCliCheck(open && Boolean(onOpenAgentChat), provider, teamId)
   // Closing the dialog cancels the attempt in flight; its rejection must not
   // toast, and a late result must not touch the next attempt.
-  const cloudflareAttempt = useRef(0)
+  const begin = useOAuthAttempt(open, teamId, api.atlasCancelCloudflareConnect)
 
   function close() {
     if (submitting) return
     if (cloudflareConnecting) {
-      cloudflareAttempt.current += 1
-      void api.atlasCancelCloudflareConnect(teamId).catch(() => {})
       st.setCloudflareConnecting(false)
     }
     reset()
@@ -69,7 +68,7 @@ export function BindAccountDialog({
   }
 
   async function connectCloudflareOAuth(scopes?: string[]) {
-    const attempt = ++cloudflareAttempt.current
+    const finish = begin()
 
     st.setCloudflareConnecting(true)
     try {
@@ -80,17 +79,17 @@ export function BindAccountDialog({
         scopes,
         shareList ? shareFromAllowList(shareList) : undefined,
       )
-      if (attempt !== cloudflareAttempt.current) return
+      if (!finish()) return
+      st.setCloudflareConnecting(false)
       reset()
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== cloudflareAttempt.current) return
+      if (!finish()) return
+      st.setCloudflareConnecting(false)
       toast.apiError(t('Could not connect {name}', { name: 'Cloudflare' }), e, {
         fallback: t('Check the details and your connection, then try again.'),
       })
-    } finally {
-      if (attempt === cloudflareAttempt.current) st.setCloudflareConnecting(false)
     }
   }
 

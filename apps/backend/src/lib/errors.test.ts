@@ -117,3 +117,104 @@ describe('a WebSocket upgrade the client abandoned', () => {
     expect(res.status).toBe(499)
   })
 })
+
+describe('cloud provider routes', () => {
+  const team = '/teams/:teamId'
+  const agent = `/agent-sessions/:sessionId${team}`
+
+  test.each([
+    [
+      `${agent}/aws-accounts/:accountId/credentials`,
+      { name: 'RequestTimeoutException', $metadata: { httpStatusCode: 400 } },
+      503,
+      'cloud_transient_error',
+    ],
+    [
+      `${team}/aws-accounts/:accountId/credentials`,
+      { $retryable: {}, $metadata: { httpStatusCode: 400 } },
+      503,
+      'cloud_transient_error',
+    ],
+    [
+      `${team}/gcp-projects/:projectId/credentials`,
+      { response: { status: 408 } },
+      503,
+      'cloud_transient_error',
+    ],
+    [
+      '/:sessionId/teams/:teamId/aws-accounts/:accountId/credentials',
+      { $metadata: { httpStatusCode: 403 } },
+      409,
+      'aws_access_denied',
+    ],
+    [
+      `${agent}/aws-accounts/:accountId/credentials`,
+      { $metadata: { httpStatusCode: 403 } },
+      409,
+      'aws_access_denied',
+    ],
+    [
+      `${team}/gcp-projects/:projectId/credentials`,
+      { response: { status: 404 } },
+      404,
+      'gcp_not_found',
+    ],
+    [`${agent}/gcp-projects/:projectId/credentials`, { code: 401 }, 409, 'gcp_permission_denied'],
+    [`${team}/azure-accounts/:accountId/credentials`, { status: 412 }, 409, 'azure_conflict'],
+    [`${team}/aws-accounts/:accountId/ec2-instances`, { status: 422 }, 400, 'aws_invalid_request'],
+    [`${agent}/jira-sites/:bindingId/credentials`, { status: 403 }, 503, 'cloud_api_error'],
+  ] as const)('%s handles %j', async (path, fields, status, code) => {
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.get(path, () => {
+      throw Object.assign(new Error('provider message'), fields)
+    })
+    const res = await app.request(path.replaceAll(/:\w+/g, 'id'))
+
+    const body = await res.json()
+
+    expect({ status: res.status, body }).toMatchObject({
+      status,
+      body: { error: { code, message: 'provider message', upstreamStatus: expect.any(Number) } },
+    })
+  })
+
+  test('AWS can throttle with 400 while keeping the original status and retry delay', async () => {
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.get(`${agent}/aws-accounts/:accountId/credentials`, () => {
+      throw Object.assign(new Error('too many requests'), {
+        name: 'ThrottlingException',
+        $metadata: { httpStatusCode: 400 },
+        $response: { headers: { 'retry-after': '12' } },
+      })
+    })
+    const res = await app.request('/agent-sessions/s/teams/t/aws-accounts/a/credentials')
+
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Retry-After')).toBe('12')
+    expect(await res.json()).toMatchObject({
+      error: { code: 'cloud_rate_limited', upstreamStatus: 400 },
+    })
+  })
+
+  test('passes the rate limit retry delay through on the agent credential route', async () => {
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.get(`${agent}/gcp-projects/:projectId/credentials`, () => {
+      throw Object.assign(new Error('slow down'), {
+        response: { status: 429, headers: new Headers({ 'Retry-After': '30' }) },
+      })
+    })
+    const res = await app.request('/agent-sessions/s/teams/t/gcp-projects/p/credentials')
+
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Retry-After')).toBe('30')
+    expect(await res.json()).toMatchObject({
+      error: { code: 'cloud_rate_limited', upstreamStatus: 429 },
+    })
+  })
+})

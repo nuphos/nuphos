@@ -8,4 +8,5 @@
     <string name="home_toolbar_new_task">新建任务</string>
     <string name="home_toolbar_account">账号</string>
     <string name="home_toolbar_close_workspace">关闭</string>
+    <string name="home_toolbar_add_computer">添加电脑</string>
 </resources>

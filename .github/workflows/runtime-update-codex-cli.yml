@@ -41,6 +41,7 @@ jobs:
           npm test
           npm ci --ignore-scripts --prefix image/codex-acp
           node test/codex-acp-smoke.mjs image/codex-acp/node_modules/@agentclientprotocol/codex-acp/dist/index.js
+          node test/adapter-reply-images-smoke.mjs codex
           node --test test/codex-steering.test.mjs test/codex-steering-smoke.mjs
           node test/codex-shell-env-smoke.mjs image/codex-acp/node_modules/.bin/codex
           node test/codex-resume-env-smoke.mjs image/codex-acp/node_modules/.bin/codex

@@ -70,10 +70,10 @@ export function useWorkspaceAgentLinks(a: Args) {
       if (teamId) setSidebarMode(teamId, 1)
       chatPromptNonceRef.current += 1
       workspaceActions.setSessionReadOnly(false)
+      // Left in the composer for the user to read and send.
       enqueueChatPrompt({
         text,
         filePaths: payload.files,
-        autoSend: payload.autoSend,
         newChat: true,
         mode: 'text',
         nonce: chatPromptNonceRef.current,

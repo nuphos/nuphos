@@ -16,6 +16,8 @@ export const channelsApi = {
   agentCreateBot: (teamId: string, bot?: Parameters<typeof window.api.agentCreateBot>[1]) =>
     window.api.agentCreateBot(teamId, bot),
   agentGetTeamDirectory: (teamId: string) => window.api.agentGetTeamDirectory(teamId),
+  agentResolveEntityRefs: (...args: Parameters<typeof window.api.agentResolveEntityRefs>) =>
+    window.api.agentResolveEntityRefs(...args),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     window.api.agentSetBotPublic(sessionId, teamId, isPublic),
   agentListBotGuestChats: (botId: string, teamId: string) =>

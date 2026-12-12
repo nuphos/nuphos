@@ -28,11 +28,7 @@ export const STALL_PHASE_WINDOW_MS: Record<StreamStallPhase, number> = {
   'tool-execution': STALL_WINDOW_TOOL_EXECUTION_MS,
 }
 
-export type AgentRunOutcome = {
-  status: 'completed' | 'paused' | 'failed'
-  finishReason?: string
-  pauseReason?: string
-}
+export type { AgentRunOutcome } from '@/lib/agent/turn-runner'
 
 /** Per-pump mutable state shared between the read loop, the pause helpers,
  *  and the terminal-frame emitter. */

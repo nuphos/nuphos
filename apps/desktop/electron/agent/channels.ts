@@ -6,6 +6,7 @@ import type {
   BotGuestMessage,
   TeamDirectoryMember,
 } from '../../src/api/bot-directory-types'
+import type { EntityRef, ResolvedEntityRef } from '../../src/api/entity-ref-types'
 import type { FileTransferGroup } from '../../src/types'
 
 const at = (sessionId: string) => `/agent/conversations/${encodeURIComponent(sessionId)}`
@@ -137,6 +138,14 @@ export async function getTeamDirectory(
   teamId: string,
 ): Promise<{ members: TeamDirectoryMember[] }> {
   return callJson('GET', `/agent/team-directory${teamQuery(teamId)}`)
+}
+
+/** What the objects posts point to are now, for the viewer (#6602). */
+export function resolveEntityRefs(
+  teamId: string,
+  refs: EntityRef[],
+): Promise<{ refs: ResolvedEntityRef[] }> {
+  return callJson('POST', `/teams/${encodeURIComponent(teamId)}/entity-refs/resolve`, { refs })
 }
 
 /** The owner makes a Bot public, or private again. */

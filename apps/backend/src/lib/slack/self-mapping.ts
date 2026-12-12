@@ -17,7 +17,10 @@ export type SlackSelfMappingDependencies = {
   claim: typeof claimSlackUserMapping
 }
 
-async function lookupSlackUserByEmail(botToken: string, email: string): Promise<string | null> {
+export async function lookupSlackUserByEmail(
+  botToken: string,
+  email: string,
+): Promise<string | null> {
   try {
     const response = await slackApiGet(botToken, 'users.lookupByEmail', { email })
 
@@ -48,6 +51,9 @@ const defaultDependencies: SlackSelfMappingDependencies = {
  * links the installer on new installs; this email-based fallback repairs older
  * installations and lets other team members use "DM me" without copying a
  * Slack member id. A conflicting existing mapping is never overwritten.
+ *
+ * An existing mapping may have been typed in by hand, so the result only says
+ * where to reach this user; it is not proof of who they are in Slack.
  */
 export async function resolveSlackSelfMapping(
   args: {
