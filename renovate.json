@@ -19,8 +19,7 @@
   "automergeType": "pr",
   "platformAutomerge": true,
   "major": {
-    "dependencyDashboardApproval": true,
-    "automerge": false
+    "dependencyDashboardApproval": true
   },
   "packageRules": [
     {
@@ -60,8 +59,8 @@
       "groupName": "desktop (non-major)"
     },
     {
-      "description": "Runtime release workflows update these together with the image.",
-      "matchPackageNames": ["@anthropic-ai/claude-agent-sdk", "@openai/codex"],
+      "description": "Keep ACP adapters and their SDK pins together with runtime image testing.",
+      "matchFileNames": ["apps/runtime/image/**"],
       "enabled": false
     }
   ]

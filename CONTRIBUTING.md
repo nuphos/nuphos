@@ -184,7 +184,14 @@ days after publication and groups minor and patch updates by ecosystem,
 with desktop in a separate group. These groups and GitHub Actions digest
 updates use auto-merge subject to the required checks and review rules.
 Select major upgrades in the Dependency Dashboard to open a PR for review.
-The runtime workflows still own the Claude Agent SDK and Codex CLI.
+Review new transitive crates in `Cargo.lock` before approving a Cargo PR.
+Renovate checks the age of the crate it updates, not every new transitive crate.
+
+Renovate skips `apps/runtime/image/**`. Update ACP adapters with the runtime
+image so their SDK pins, smoke tests and runtime version can be checked
+together. The runtime workflows still update the Claude Agent SDK and Codex CLI.
+Update Dockerfiles, Compose files, Helm values, the Gradle wrapper, Rust
+toolchains and `.bun-version` by hand.
 
 ### Security updates
 
