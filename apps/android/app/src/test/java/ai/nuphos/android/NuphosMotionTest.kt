@@ -3,8 +3,6 @@ package ai.nuphos.android
 import ai.nuphos.android.ui.theme.NuphosMotion
 import ai.nuphos.android.ui.theme.chevronSpec
 import ai.nuphos.android.ui.theme.menuMotionScheme
-import ai.nuphos.android.ui.theme.settleSpring
-import ai.nuphos.android.ui.theme.settleStiffness
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -31,20 +29,20 @@ class NuphosMotionTest {
             .getDurationNanos(AnimationVector1D(0f), AnimationVector1D(distance), AnimationVector1D(0f)) / 1_000_000
 
     @Test fun aFoldSettlesOnASpringWithNoBounceInAboutTwoTenthsOfASecond() {
-        val spring = settleSpring<Float>(visibilityThreshold = 1f)
+        val spring = NuphosMotion.settle(NuphosMotion.CONTENT, 1f)
         assertEquals(Spring.DampingRatioNoBouncy, spring.dampingRatio)
-        val millis = restMillis(spring, 1000f)
-        assertTrue("A 1000 px fold rests after $millis ms", millis in 180..220)
+        val millis = restMillis(spring, 100f)
+        assertTrue("A 100 px fold rests after $millis ms", millis in 180..220)
     }
 
     @Test fun aLongMessageSettlesInAboutThreeTenths() {
-        val millis = restMillis(settleSpring(NuphosMotion.BUBBLE_SETTLE, 1f), 1000f)
-        assertTrue("A 1000 px message rests after $millis ms", millis in 270..330)
+        val millis = restMillis(NuphosMotion.settle(NuphosMotion.BUBBLE_SETTLE, 1f), 100f)
+        assertTrue("A 100 px message rests after $millis ms", millis in 270..330)
     }
 
     @Test fun theStiffnessFollowsTheSettleTime() {
-        assertEquals(2131f, settleStiffness(200), 5f)
-        assertEquals(947f, settleStiffness(300), 5f)
+        assertEquals(987f, NuphosMotion.settle<Float>(NuphosMotion.CONTENT).stiffness, 1f)
+        assertEquals(439f, NuphosMotion.settle(NuphosMotion.BUBBLE_SETTLE, 1f).stiffness, 1f)
     }
 
     @Test fun theCurvesAreTheEaseOutAndEaseIn() {

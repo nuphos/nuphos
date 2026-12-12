@@ -37,13 +37,12 @@ object NuphosMotion {
     /** A surface growing out of the control that opened it. */
     const val GROW = 380
 
-    fun <T> settle(millis: Int): SpringSpec<T> = spring(Spring.DampingRatioNoBouncy, stiffness(millis))
+    fun <T> settle(millis: Int, visibilityThreshold: T? = null): SpringSpec<T> =
+        spring(Spring.DampingRatioNoBouncy, stiffness(millis), visibilityThreshold)
 
     /** The stiffness whose undamped period is [millis]: without bounce, the spring is within 1% of rest by then. */
     internal fun stiffness(millis: Int): Float = (2 * PI * 1000 / millis).let { it * it }.toFloat()
 
-    /** A fold, an agent's message or an answered card settles in about this long. */
-    const val FOLD_SETTLE = CONTENT
     /** A long message opening with "Show more" settles a little slower. */
     const val BUBBLE_SETTLE = 300
     /** A disclosure chevron's quarter turn. */
@@ -58,21 +57,6 @@ object NuphosMotion {
     val easeIn: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 }
 
-/**
- * The stiffness of a spring with no bounce that ends [settleMillis] after it starts, within 0.1 % of its travel.
- * Such a spring is that close once its natural frequency times the time reaches about 9.23.
- */
-internal fun settleStiffness(settleMillis: Int): Float {
-    val frequency = SETTLED_FREQUENCY_TIME / (settleMillis / 1000f)
-    return frequency * frequency
-}
-
-private const val SETTLED_FREQUENCY_TIME = 9.233f
-
-/** A spring with no bounce that settles in about [settleMillis]. */
-fun <T> settleSpring(settleMillis: Int = NuphosMotion.FOLD_SETTLE, visibilityThreshold: T? = null): SpringSpec<T> =
-    spring(Spring.DampingRatioNoBouncy, settleStiffness(settleMillis), visibilityThreshold)
-
 /** A chevron's turn: [NuphosMotion.CHEVRON] ms on the ease-out. */
 fun <T> chevronSpec(): FiniteAnimationSpec<T> = tween(NuphosMotion.CHEVRON, easing = NuphosMotion.easeOut)
 
@@ -80,8 +64,8 @@ fun <T> chevronSpec(): FiniteAnimationSpec<T> = tween(NuphosMotion.CHEVRON, easi
  * Grows and shrinks with the content on the settle spring, only while [enabled]. A row that fills the width takes
  * it before this, so a new width (a turned phone) lands at once and only the height moves.
  */
-fun Modifier.foldSize(enabled: Boolean, settleMillis: Int = NuphosMotion.FOLD_SETTLE): Modifier =
-    if (enabled) animateContentSize(settleSpring(settleMillis, IntSize.VisibilityThreshold)) else this
+fun Modifier.foldSize(enabled: Boolean, settleMillis: Int = NuphosMotion.CONTENT): Modifier =
+    if (enabled) animateContentSize(NuphosMotion.settle(settleMillis, IntSize.VisibilityThreshold)) else this
 
 /**
  * A fold's content. It grows down from the header above it and fades in on the settle spring, so the header
@@ -89,12 +73,12 @@ fun Modifier.foldSize(enabled: Boolean, settleMillis: Int = NuphosMotion.FOLD_SE
  */
 @Composable
 fun Fold(open: Boolean, modifier: Modifier = Modifier, instant: Boolean = false, content: @Composable () -> Unit) {
-    val size = settleSpring(visibilityThreshold = IntSize.VisibilityThreshold)
+    val size = NuphosMotion.settle(NuphosMotion.CONTENT, IntSize.VisibilityThreshold)
     AnimatedVisibility(
         visible = open,
         modifier = modifier,
-        enter = if (instant) EnterTransition.None else expandVertically(size, expandFrom = Alignment.Top) + fadeIn(settleSpring()),
-        exit = if (instant) ExitTransition.None else shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(settleSpring()),
+        enter = if (instant) EnterTransition.None else expandVertically(size, expandFrom = Alignment.Top) + fadeIn(NuphosMotion.settle(NuphosMotion.CONTENT)),
+        exit = if (instant) ExitTransition.None else shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)),
         label = "fold",
     ) { content() }
 }
