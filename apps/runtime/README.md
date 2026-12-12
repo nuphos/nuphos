@@ -768,9 +768,9 @@ optional. The baked config inherits exactly these variables, so a replacement
 
 To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` /
 `GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
-in the runtime's own home directory with file-backed token storage enabled (`agy
-acp --login` and `agy login --no-browser` only support personal Google sign-in,
-and current `agy` releases no longer advertise ACP `oauth-business`).
+in the runtime's own home directory with file-backed token storage enabled
+(`agy acp --login` and `agy login --no-browser` only support personal Google
+sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).
 
 - **Self-hosted container** (`USER node`, `HOME=/home/node`):
   `docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
