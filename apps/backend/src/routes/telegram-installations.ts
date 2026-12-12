@@ -95,7 +95,12 @@ telegramInstallationsRoutes.put(
           'telegram_bot_taken',
           'This bot is already connected to another team',
         )
-      const secret = randomBytes(32).toString('base64url')
+      // Telegram may apply setWebhook even if its response never arrives.
+      // Keep both sides in sync when a reconnect rolls back locally.
+      const secret =
+        existing?.botId === botId
+          ? sealers.telegram.open(existing.webhookSecret)
+          : randomBytes(32).toString('base64url')
 
       // Written before the webhook is set: a team that lost a race for this bot fails on the
       // unique index without having touched the winner's webhook.
