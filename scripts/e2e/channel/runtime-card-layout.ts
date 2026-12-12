@@ -127,6 +127,7 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
 
   for (const name of ['light', 'dark'] as const) {
     await theme(page, name)
+    await showPanel(page)
     await model.hover()
     await page.waitForTimeout(250)
     const underModel = await trigger.evaluate((b) => getComputedStyle(b).backgroundColor)
@@ -147,6 +148,7 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
   // A keyboard user's focus ring covers both rows. A key press puts the page in keyboard mode, where
   // a focus shows its ring. The pointer leaves the gauge for the Model row first: a floating panel
   // closes once the pointer rests on what the gauge opens, its tooltip, outside the panel.
+  await showPanel(page)
   await model.hover()
   await page.keyboard.press('Shift')
   await trigger.focus()
@@ -171,8 +173,8 @@ const scenario: Scenario = {
     try {
       await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
       await openBotChat(page)
-      // An earlier scenario's Browser tab closes a floating panel under the pointer (#6793), so this
-      // one starts without it. Reopen the tab here once that is fixed, as the guard.
+      // A floating panel can close under the pointer in this chain (#6793), so each hover below
+      // reopens it first. The Browser tab an earlier scenario leaves open is closed as well.
       for (const tab of await page.getByRole('button', { name: /^Close tab Browser/ }).all()) {
         await tab.dispatchEvent('click')
       }
