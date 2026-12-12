@@ -42,15 +42,28 @@ export function oneInstallAtATime(
   return [`exec 9>${lock} && flock 9`, '{', ...lines, '} 9>&-']
 }
 
-/** Node 22 and the agents; the template already has all but grok and Pi, so this is mostly checks. */
+/** The agents npm installs, by provider; Box updates install the latest of each. */
+export const NPM_AGENT_PACKAGES = {
+  'claude-code': '@anthropic-ai/claude-code',
+  codex: '@openai/codex',
+  opencode: 'opencode-ai',
+  pi: '@earendil-works/pi-coding-agent',
+} as const
+
+/**
+ * Node 22 and the agents. The npm ones are always installed at their latest, so an update brings
+ * new models with them; a registry that fails keeps the ones already there. grok updates itself.
+ */
 const AGENTS = [
   'if ! node -e "process.exit(+process.versions.node.split(\'.\')[0] >= 22 ? 0 : 1)" 2>/dev/null; then',
   '  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs',
   'fi',
-  'command -v claude >/dev/null && command -v codex >/dev/null && command -v opencode >/dev/null || { npm config set prefix "$HOME/.npm-global" && npm i -g @anthropic-ai/claude-code @openai/codex opencode-ai; }',
+  `{ npm config set prefix "$HOME/.npm-global" && npm i -g ${Object.values(NPM_AGENT_PACKAGES)
+    .map((name) => `${name}@latest`)
+    .join(
+      ' ',
+    )}; } || { command -v claude && command -v codex && command -v opencode && command -v pi; } >/dev/null`,
   'command -v grok >/dev/null || curl -fsSL https://x.ai/cli/install.sh | GROK_BIN_DIR="$HOME/.local/bin" bash',
-  // Its own check, so a Box that already has the others gets it on its next update.
-  'command -v pi >/dev/null || { npm config set prefix "$HOME/.npm-global" && npm i -g @earendil-works/pi-coding-agent; }',
 ]
 
 /**
