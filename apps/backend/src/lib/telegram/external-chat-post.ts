@@ -73,9 +73,7 @@ async function postTopic(
       { projection: { metadata: 1 } },
     )
     .sort({ index: -1 })
-    .limit(51)
   const topics = new Set<number>()
-  let count = 0
 
   try {
     for await (const post of recent) {
@@ -83,7 +81,7 @@ async function postTopic(
 
       if (metadata?.source !== 'telegram') break
       topics.add(metadata.telegramThreadId ?? 0)
-      if (topics.size > 1 || ++count > 50)
+      if (topics.size > 1)
         throw new AppError(
           409,
           'telegram_topic_required',

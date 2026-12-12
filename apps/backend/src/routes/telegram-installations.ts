@@ -168,22 +168,28 @@ async function dropTelegramChats(botId: string): Promise<void> {
 
 // Connect a chat the bot was added to: its Bots then read and post there. A forum
 // topic is connected on its own with `threadId`; without it the whole chat is.
-telegramInstallationsRoutes.put('/chats/:chatId', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = c.get('teamId')
-  const bot = await getTelegramBotForTeam(teamId)
-  const chat =
-    bot &&
-    (await telegramChats().findOne({ _id: chatIdParam(c.req.param('chatId')), botId: bot.botId }))
+telegramInstallationsRoutes.put(
+  '/chats/:chatId',
+  requireTeamRole('ADMINISTRATOR'),
+  serializeRegistration,
+  async (c) => {
+    const teamId = c.get('teamId')
+    const bot = await getTelegramBotForTeam(teamId)
+    const chat =
+      bot &&
+      (await telegramChats().findOne({ _id: chatIdParam(c.req.param('chatId')), botId: bot.botId }))
 
-  if (!chat) throw new AppError(404, 'not_found', 'Add the bot to the chat first')
-  const externalChatId = await ensureTelegramExternalChat(chat, c.get('userId'))
+    if (!chat) throw new AppError(404, 'not_found', 'Add the bot to the chat first')
+    const externalChatId = await ensureTelegramExternalChat(chat, c.get('userId'))
 
-  return c.json({ chat: chatView({ ...chat, externalChatId }) })
-})
+    return c.json({ chat: chatView({ ...chat, externalChatId }) })
+  },
+)
 
 telegramInstallationsRoutes.delete(
   '/chats/:chatId',
   requireTeamRole('ADMINISTRATOR'),
+  serializeRegistration,
   async (c) => {
     const bot = await getTelegramBotForTeam(c.get('teamId'))
     const chat =
@@ -203,7 +209,7 @@ telegramInstallationsRoutes.delete(
 )
 
 // A connected chat answers with one Bot, its owner's choice (as a Slack channel does).
-telegramInstallationsRoutes.post('/chats/:chatId/bots', async (c) => {
+telegramInstallationsRoutes.post('/chats/:chatId/bots', serializeRegistration, async (c) => {
   const teamId = c.get('teamId')
   const userId = c.get('userId')
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
