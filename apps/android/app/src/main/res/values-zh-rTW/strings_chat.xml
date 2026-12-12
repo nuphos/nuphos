@@ -74,6 +74,11 @@
     <string name="chat_image_next">下一個</string>
     <string name="chat_image_zoom_in">放大</string>
     <string name="chat_image_zoom_percent">縮放 %1$d%%</string>
+    <string name="chat_image_zoom_out">縮小</string>
+    <string name="chat_image_zoom_level">縮放比例</string>
+    <string name="chat_image_zoom_fit">縮放至適當大小</string>
+    <string name="chat_image_file_options">檔案選項</string>
+    <string name="chat_image_copy_name">複製檔案名稱</string>
     <string name="chat_video_position">第 %1$d 部影片，共 %2$d 部</string>
     <string name="chat_video_ready">可以播放</string>
     <string name="chat_video_loading">正在載入影片</string>

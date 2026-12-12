@@ -40,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">120 文字以内で入力してください。</string>
     <string name="chats_new_bot_full_access">新しいボットはフルアクセスで始まるため、事前に確認せずに操作できます。</string>
     <string name="chats_back">戻る</string>
+    <string name="chats_bot_inbox_entry">受信トレイ、保留中 %1$d 件</string>
     <string name="chats_desktop">デスクトップ</string>
     <string name="chats_empty_chat_body">ここにいる全員がすべてのメッセージを見て、返信するかどうかを自分で決めます。グループチャットと同じです。</string>
     <string name="chats_scroll_to_latest">最新のメッセージへスクロール</string>
@@ -108,4 +109,5 @@
     <string name="chat_integration_owner_hint">このタスクの認証情報は、タスクの所有者が選べます。</string>
     <string name="chat_integration_connect_hint_admin">アカウントがまだ接続されていませんか？コネクタで追加してから、ここに戻って選んでください。</string>
     <string name="chat_integration_connect_hint_member">アカウントがまだ接続されていませんか？チームの管理者にコネクタで追加してもらい、ここに戻って選んでください。</string>
+    <string name="chats_working_open">タスクを開く</string>
 </resources>

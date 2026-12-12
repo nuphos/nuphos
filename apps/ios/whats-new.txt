@@ -1,1 +1,1 @@
-Feature: Nuphos Vault is now on your iPhone, Canva connector support is available, tapping URLs in inline code opens them, and Bots stay off Live Activities.
+Feature: Nuphos Vault is now on your iPhone, Canva connector support is available, you can accept or reject team invitations from Home, a group chat can show its custom photo, tapping URLs in inline code opens them, the Ask owner option follows your computer access, and Bots stay off Live Activities, with idle Live Activities ending reliably and Bot pushes opening the Bot chat.

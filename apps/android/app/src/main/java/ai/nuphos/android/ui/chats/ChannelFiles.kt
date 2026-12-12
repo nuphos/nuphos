@@ -251,7 +251,7 @@ internal fun ChannelFiles(
     }
     if (pager >= 0 && files.media.isNotEmpty()) {
         val media = files.media.map { it.key }
-        MessageImagePager(media, pager.coerceAtMost(media.lastIndex), loader = loader,
+        MessageImagePager(media, pager.coerceAtMost(media.lastIndex), loader = loader, names = files.media.map { it.file.fileName },
             videos = files.media.filter { it.file.isVideo }.map { it.key }.toSet(),
             videoLoader = ::video,
             onSaveVideo = { key -> byKey[key]?.let { if (idle) download(it) } },

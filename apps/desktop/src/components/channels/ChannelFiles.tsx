@@ -8,13 +8,14 @@ import type { channelFiles } from './postFiles'
 import type { FileTransferGroup } from '../../types'
 
 /** An agent's pushed files, drawn as the files its own chat shows. */
-function PushedFiles({
+export function PushedFiles({
   teamId,
   channelId,
   groupIds,
 }: {
   teamId: string
-  channelId: string
+  /** Posted in a chat: read through it. Otherwise with the team's access. */
+  channelId?: string
   groupIds: readonly string[]
 }) {
   const [groups, setGroups] = useState<FileTransferGroup[]>([])

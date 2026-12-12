@@ -50,6 +50,8 @@ class BotWakeFixtureDeviceTest {
     /** The computer is up from the check after this many. */
     @Volatile private var onlineAfter = Int.MAX_VALUE
     private val posts = CopyOnWriteArrayList<String>()
+    /** When set, the viewer posted again after the Bot's answer, at this time. */
+    @Volatile private var lastMine: String? = null
     private val reads = AtomicInteger()
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
@@ -67,9 +69,10 @@ class BotWakeFixtureDeviceTest {
         val viewer = """{"type":"user","id":"viewer","displayName":"Preview User"}"""
         val bot = """{"type":"agent","id":"bot-1","displayName":"Release Lead"}"""
         val sent = posts.mapIndexed { i, id -> "," + post(id, viewer, "Ship the release notes", "2026-11-03T09:1$i:00Z") }.joinToString("")
+        val recent = lastMine?.let { "," + post("p3", viewer, "Here is the 2.4 diff.", it) }.orEmpty()
         val messages = post("p1", viewer, "Can you draft the 2.4 notes?", "2026-11-03T09:01:00Z") + "," +
-            post("p2", bot, "On it. I'll post them here.", "2026-11-03T09:02:00Z") + sent
-        val count = 2 + posts.size
+            post("p2", bot, "On it. I'll post them here.", "2026-11-03T09:02:00Z") + recent + sent
+        val count = 2 + (if (lastMine != null) 1 else 0) + posts.size
         return """{"kind":"channel","title":"Release Lead","faces":[{"id":"bot-1","name":"Release Lead","agent":{"avatar":"05"}}],"transcriptUpdatedAt":"t$count","messageCount":$count,"activitySeq":$count,"messages":[$messages]}"""
     }
     private fun online() = checks.size > onlineAfter
@@ -211,6 +214,21 @@ class BotWakeFixtureDeviceTest {
         compose.waitUntil(10_000) { posts.isNotEmpty() }
         compose.waitUntil(10_000) { !tagged("channel-wake") }
         assertTrue("Retry wakes it again", checks[4])
+    }
+
+    /** Your post a minute ago and the one that wakes the computer share a run, but the line between them keeps them apart. */
+    @Test fun theWakeLineKeepsTheRunsGapFromThePostAbove() {
+        lastMine = java.time.Instant.now().minusSeconds(60).toString()
+        render()
+        compose.waitUntil(10_000) { has("Paused") && has("Here is the 2.4 diff.") }
+        send("Ship the release notes")
+        compose.waitUntil(5_000) { tagged("channel-wake") }
+        val wake = compose.onNodeWithTag("channel-wake", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val above = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.filter { it.bottom <= wake.top }.maxBy { it.bottom }
+        val gap = with(compose.density) { (wake.top - above.bottom).toDp() }
+        assertEquals("The run's 6 dp, not the 2 where bubbles meet", 6f, gap.value, 0.5f)
+        capture("7-in-a-run")
     }
 
     @Test fun aFailedWakeLeftAndOpenedAgainStillRetries() {

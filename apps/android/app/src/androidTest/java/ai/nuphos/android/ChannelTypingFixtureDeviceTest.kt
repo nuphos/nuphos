@@ -21,6 +21,8 @@ import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.chats.TypingSlot
+import ai.nuphos.android.ui.chats.WORK_LINE_SETTLE_MS
+import ai.nuphos.android.ui.chats.WORK_STEP_HOLD_MS
 import ai.nuphos.android.model.ChannelAgent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Box
@@ -61,6 +63,8 @@ class ChannelTypingFixtureDeviceTest {
     @Volatile private var answering = "chat-a"
     /** Extra fields of the agent's runtime state, as its running tools or a pending request. */
     @Volatile private var step = ""
+    /** The run's `startedAt`, when it says one. */
+    @Volatile private var startedAt: String? = null
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
     private lateinit var tokens: TokenStore
@@ -77,7 +81,8 @@ class ChannelTypingFixtureDeviceTest {
     }
     /** The agent is asked directly, so being past the first page of the agent list makes no difference. */
     private fun agent(): String {
-        val run = if (running) ""","activeRun":{"streamId":"run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]$step}""" else ""
+        val start = startedAt?.let { ""","startedAt":"$it"""" }.orEmpty()
+        val run = if (running) ""","activeRun":{"streamId":"run-1"$start},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]$step}""" else ""
         return """{"sessionId":"agent-ops","title":"Release ops","isOwner":true,"messages":[]$run}"""
     }
 
@@ -182,6 +187,33 @@ class ChannelTypingFixtureDeviceTest {
         compose.waitUntil(8_000) { !showing() }
     }
 
+    @Test fun theLineSaysHowLongTheRunHasGoneAndOpensItsWork() {
+        running = true
+        startedAt = java.time.Instant.now().minusSeconds(72).toString()
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        val opened = AtomicInteger()
+        val mayOpen = mutableStateOf(true)
+        val agent = ChannelAgent("agent-ops", "Release ops")
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    Surface(Modifier.fillMaxWidth()) { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        TypingSlot(listOf(agent), workOf = { id -> if (mayOpen.value && id == agent.sessionId) ({ opened.incrementAndGet(); Unit }) else null })
+                    } }
+                }
+            }
+        }
+        compose.waitUntil(5_000) { showing() }
+        compose.onNode(dots).assert(hasText("Drafting the release notes")).assert(hasText("1m 1", substring = true))
+        compose.onNode(dots).assertHasClickAction().performClick()
+        assertEquals(1, opened.get())
+        // Someone who may not open the work still sees how long it has gone on, on a line that opens nothing.
+        inst.runOnMainSync { mayOpen.value = false }
+        compose.waitForIdle()
+        compose.onNode(dots).assertHasNoClickAction().assert(hasText("1m 1", substring = true))
+    }
+
     /**
      * The chat polls on the composition's clock and sees a turn end and the next begin seconds apart, so
      * the line alone is set here: its agents change while the paused clock holds its exit where it is.
@@ -202,17 +234,73 @@ class ChannelTypingFixtureDeviceTest {
         }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onNode(dots).assertTextEquals("Drafting the release notes")
-        // The turn ends, and the line starts to leave: a few frames in, it is still there.
+        // The turn ends, and after the wait the line starts to leave: a few frames in, it is still there.
         inst.runOnMainSync { agents.value = emptyList() }
+        compose.mainClock.advanceTimeBy(WORK_LINE_SETTLE_MS)
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
         assertTrue(showing())
         // The next turn starts before the line has gone, and has said nothing yet.
         step = ""
         runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
         inst.runOnMainSync { agents.value = listOf(agent) }
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.advanceTimeBy(WORK_LINE_SETTLE_MS + 100)
         compose.onNode(dots).assertTextEquals("Thinking…")
         capture("channel-line-next-turn")
+    }
+
+    @Test fun theLineWaitsBeforeItComesOrGoesAndHoldsEachStep() {
+        running = true
+        startedAt = java.time.Instant.now().minusSeconds(72).toString()
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        val agent = ChannelAgent("agent-ops", "Release ops")
+        val agents = mutableStateOf(emptyList<ChannelAgent>())
+        val opened = AtomicInteger()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    Surface(Modifier.fillMaxWidth()) { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        TypingSlot(agents.value, workOf = { { opened.incrementAndGet(); Unit } })
+                    } }
+                }
+            }
+        }
+        // A turn shorter than the wait never shows.
+        inst.runOnMainSync { agents.value = listOf(agent) }
+        compose.mainClock.advanceTimeBy(200)
+        inst.runOnMainSync { agents.value = emptyList() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertFalse(showing())
+        // One that lasts shows once the wait is over.
+        inst.runOnMainSync { agents.value = listOf(agent) }
+        compose.mainClock.advanceTimeBy(WORK_LINE_SETTLE_MS - 100)
+        assertFalse(showing())
+        compose.mainClock.advanceTimeBy(200)
+        assertTrue(showing())
+        compose.onNode(dots).assert(hasText("Drafting the release notes"))
+        // Two steps inside the hold: the line skips the first and names the second when the hold ends.
+        step = ""","tools":[{"id":"t2","status":"running","description":"Checking the links"}]"""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        compose.mainClock.advanceTimeBy(100)
+        step = ""","tools":[{"id":"t3","status":"running","description":"Writing the summary"}]"""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNode(dots).assert(hasText("Drafting the release notes"))
+        compose.mainClock.advanceTimeBy(WORK_STEP_HOLD_MS)
+        compose.onNode(dots).assert(hasText("Writing the summary"))
+        // A gap shorter than the wait keeps the line as it is: its words through a silent step, its time and its Task.
+        step = ""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        inst.runOnMainSync { agents.value = emptyList() }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNode(dots).assert(hasText("Writing the summary")).assert(hasText("1m 1", substring = true)).assertHasClickAction()
+        inst.runOnMainSync { agents.value = listOf(agent) }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertTrue(showing())
+        compose.onNode(dots).assert(hasText("Writing the summary")).assert(hasText("1m 1", substring = true)).assertHasClickAction()
+            .performClick()
+        assertEquals(1, opened.get())
     }
 
     @Test fun theReplyArrivesAsTheDotsEndNeverAfter() {

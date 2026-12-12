@@ -34,6 +34,7 @@
     <string name="composer_paste">粘贴</string>
     <string name="composer_paste_failed">无法粘贴此项目。请改从“文件”中选择。</string>
     <string name="composer_runtime_usage">运行环境用量</string>
+    <string name="composer_switch_runtime_label">切换运行环境，%1$s</string>
     <string name="composer_queue_message">将消息加入队列</string>
     <string name="composer_send_to_current_reply">发送到当前的回复</string>
     <string name="composer_remove">移除</string>

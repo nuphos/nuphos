@@ -74,6 +74,11 @@
     <string name="chat_image_next">다음</string>
     <string name="chat_image_zoom_in">확대</string>
     <string name="chat_image_zoom_percent">확대/축소 %1$d%%</string>
+    <string name="chat_image_zoom_out">축소</string>
+    <string name="chat_image_zoom_level">확대/축소 수준</string>
+    <string name="chat_image_zoom_fit">화면에 맞추기</string>
+    <string name="chat_image_file_options">파일 옵션</string>
+    <string name="chat_image_copy_name">파일 이름 복사</string>
     <string name="chat_video_position">동영상 %1$d/%2$d</string>
     <string name="chat_video_ready">재생 준비 완료</string>
     <string name="chat_video_loading">동영상 불러오는 중</string>

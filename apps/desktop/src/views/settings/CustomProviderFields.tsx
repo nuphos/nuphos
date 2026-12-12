@@ -81,6 +81,7 @@ export function CustomProviderFields({
     ...(modal ? [{ value: 'none', label: SIGN_IN[provider] ?? t('OpenCode providers') }] : []),
     { value: 'openai', label: t('Custom endpoint') },
     ...(offersAzure ? [{ value: 'azure', label: t('Azure OpenAI') }] : []),
+    ...(gemini ? [{ value: 'google-cloud', label: t('Google Cloud') }] : []),
   ]
   const select = kinds.length > 1 && (
     <Row
@@ -107,6 +108,47 @@ export function CustomProviderFields({
   if (draft.kind === 'none') return <>{select}</>
   const inputClass = (invalid?: string) =>
     clsx(inputClasses, 'font-mono', invalid && '!border-error')
+
+  if (draft.kind === 'google-cloud')
+    return (
+      <>
+        {select}
+        <Row
+          modal={modal}
+          label={t('Project ID')}
+          hint={t('The Google Cloud project with the Vertex AI API enabled.')}
+        >
+          <input
+            required
+            spellCheck={false}
+            autoFocus={!modal}
+            value={draft.project}
+            placeholder="my-project"
+            onChange={(event) => update({ project: event.target.value })}
+            className={inputClass()}
+          />
+        </Row>
+        <Row
+          modal={modal}
+          label={t('Location')}
+          hint={t('global, or a region such as us-central1.')}
+        >
+          <input
+            spellCheck={false}
+            value={draft.location}
+            placeholder="global"
+            onChange={(event) => update({ location: event.target.value })}
+            className={inputClass()}
+          />
+        </Row>
+        {error && <Alert>{error}</Alert>}
+        <p className="text-xs leading-5 text-tertiary">
+          {t(
+            'Antigravity uses this computer’s Google Cloud sign-in, so run gcloud auth application-default login first. Usage and quota show as unknown.',
+          )}
+        </p>
+      </>
+    )
 
   return (
     <>

@@ -1,6 +1,7 @@
 package ai.nuphos.android.session
 
 import kotlinx.coroutines.CancellationException
+import java.time.Instant
 import ai.nuphos.android.R
 import kotlinx.coroutines.ensureActive
 
@@ -15,6 +16,7 @@ import ai.nuphos.android.data.ConversationReadApi
 import ai.nuphos.android.data.ConversationActions
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.model.BotFaces
@@ -100,6 +102,8 @@ class AgentStore(
             .sortedWith(compareBy<AgentConversation> { taskState(it, now).ordinal }.thenByDescending { it.lastActiveAt })
     }
     suspend fun markRead(teamId: String, sessionId: String, seq: Long) = ConversationReadApi.mark(token, teamId, sessionId, seq)
+    /** A file group a question's body cites, with fresh links. Team-scoped, so any member who sees the question can read it. */
+    suspend fun transferGroup(teamId: String, groupId: String) = TransferDownloads.group(token, teamId, groupId)
     fun applyRead(teamId: String, sessionId: String, seq: Long, state: ConversationReadApi.State) {
         if (!hasAiAccess() || selectedTeam?.id != teamId) return
         fun merged(rows: List<AgentConversation>) = rows.map { row ->
@@ -608,6 +612,14 @@ class AgentStore(
     fun agentRuntime(sessionId: String): JsonValue? =
         agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState
 
+    /** When each checked agent's current run started; null when its check found no run or no start. */
+    private var agentRunStarts by mutableStateOf<Map<String, Instant?>>(emptyMap())
+
+    /** When the agent's current run started: its own check, else its row in the list. */
+    fun runStartedAt(sessionId: String): Instant? =
+        if (sessionId in agentRunStarts) agentRunStarts[sessionId]
+        else RuntimeObservation.runStart(conversations.firstOrNull { it.sessionId == sessionId }?.activeRun?.get("startedAt")?.stringValue)
+
     /** The agent is in a turn that answers this chat; a turn about anything else shows no line there. */
     fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(agentRuntime(sessionId), channelId)
 
@@ -621,9 +633,10 @@ class AgentStore(
         for (id in sessionIds) {
             if (disposed || !hasAiAccess() || selectedTeam?.id != team.id || workspace != workspaceRevision) return
             try {
-                val state = NuphosApi.conversationDetail(token, team.id, id, tail = 1).runtimeState ?: JsonValue.obj()
+                val detail = NuphosApi.conversationDetail(token, team.id, id, tail = 1)
                 if (disposed || !hasAiAccess() || selectedTeam?.id != team.id || workspace != workspaceRevision) return
-                agentTurns = agentTurns + (id to state)
+                agentTurns = agentTurns + (id to (detail.runtimeState ?: JsonValue.obj()))
+                agentRunStarts = agentRunStarts + (id to RuntimeObservation.runStart(detail.activeRun?.startedAt))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -691,6 +704,7 @@ class AgentStore(
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
+        agentRunStarts = emptyMap()
         refreshRequests.invalidate()
         isReloading = false
         loadGeneration++
@@ -1310,6 +1324,7 @@ class AgentStore(
             conversations = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
             // The listing is the newer read of these agents' turns than a chat closed since.
             agentTurns = agentTurns - page.rows.map { it.sessionId }.toSet()
+            agentRunStarts = agentRunStarts - page.rows.map { it.sessionId }.toSet()
             BotFaces.learn(conversations)
             nextCursor = page.nextCursor
             hasMore = page.hasMore
