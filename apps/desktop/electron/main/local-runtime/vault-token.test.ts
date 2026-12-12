@@ -305,7 +305,7 @@ test('a Vault token reports usage from its own windows, other cases keep the def
 })
 
 /** Claude Code agents of `deps`, as the controller starts them, with what each was handed. */
-function agentsOf(root: string, user: () => string | null, session: () => unknown) {
+function agentsOf(root: string, user: () => string | null) {
   type Started = { env: Record<string, string>; exit: () => void; stop: () => Promise<void> }
   const agents: Started[] = []
   let fail = false
@@ -346,7 +346,6 @@ function agentsOf(root: string, user: () => string | null, session: () => unknow
       },
     } as unknown as LocalRuntimeControllerDeps,
     user,
-    session,
   )
 
   return {
@@ -372,39 +371,35 @@ function agentsOf(root: string, user: () => string | null, session: () => unknow
   }
 }
 
-test('a token key reads only for the account and session it was handed out in', async (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-vault-session-'))
+test('a token key reads only for the account it was handed out for', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-vault-account-'))
   let userId: string | null = 'u1'
-  let session = 1
 
   t.after(() => rmSync(root, { recursive: true, force: true }))
   writeVaultRef(path.join(root, 'users', 'u1'), { owner: 'alice', item: 'first' })
   writeVaultRef(path.join(root, 'users', 'u2'), { owner: 'bob', item: 'second' })
-  const agents = agentsOf(
-    root,
-    () => userId,
-    () => session,
-  )
-  const first = (await agents.start()).env
+  const agents = agentsOf(root, () => userId)
+  const first = await agents.start()
 
-  assert.equal(await nuphosVaultToken(first), 'sk-ant-oat01-first')
-  // Another account signs in: the first key reads nothing, not the second account's token.
+  assert.equal(await nuphosVaultToken(first.env), 'sk-ant-oat01-first')
+  // Another account signs in: the first key reads nothing, not the second account's token, and
+  // the switch stops the agent.
   userId = 'u2'
-  session += 1
-  assert.equal(await nuphosVaultToken(first), null)
-  const second = (await agents.start()).env
+  assert.equal(await nuphosVaultToken(first.env), null)
+  await first.stop()
+  const second = await agents.start()
 
-  assert.notEqual(second.NUPHOS_VAULT_KEY, first.NUPHOS_VAULT_KEY)
-  assert.equal(await nuphosVaultToken(second), 'sk-ant-oat01-second')
-  // Signed out and back in as the first account: keys of earlier sessions stay dead.
+  assert.notEqual(second.env.NUPHOS_VAULT_KEY, first.env.NUPHOS_VAULT_KEY)
+  assert.equal(await nuphosVaultToken(second.env), 'sk-ant-oat01-second')
+  // Signed back in as the first account: neither earlier key reads anything.
   userId = 'u1'
-  session += 2
-  assert.equal(await nuphosVaultToken(first), null)
-  assert.equal(await nuphosVaultToken(second), null)
-  const again = (await agents.start()).env
+  assert.equal(await nuphosVaultToken(second.env), null)
+  await second.stop()
+  assert.equal(await nuphosVaultToken(first.env), null)
+  const again = await agents.start()
 
-  assert.equal(await nuphosVaultToken(again), 'sk-ant-oat01-first')
-  // A read under way when the session ends sends nothing.
+  assert.equal(await nuphosVaultToken(again.env), 'sk-ant-oat01-first')
+  // A read under way when the account signs out sends nothing.
   let release = () => {}
 
   agents.holding(
@@ -412,10 +407,10 @@ test('a token key reads only for the account and session it was handed out in', 
       release = resolve
     }),
   )
-  const pending = nuphosVaultToken(again)
+  const pending = nuphosVaultToken(again.env)
 
   await new Promise((resolve) => setTimeout(resolve, 20))
-  session += 1
+  userId = null
   release()
   assert.equal(await pending, null)
 })
@@ -425,11 +420,7 @@ test("an agent's key closes when it stops, exits or fails to start, and only its
 
   t.after(() => rmSync(root, { recursive: true, force: true }))
   writeVaultRef(path.join(root, 'users', 'u1'), { owner: 'alice', item: 'claude' })
-  const agents = agentsOf(
-    root,
-    () => 'u1',
-    () => 1,
-  )
+  const agents = agentsOf(root, () => 'u1')
   const first = await agents.start()
   const second = await agents.start()
 

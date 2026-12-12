@@ -17,13 +17,9 @@ import type { LocalAgentProvider } from './agent-cli.ts'
  * Hands the Claude Code adapter the setup token chosen for it from what is shared with this
  * computer, read afresh for each session, so unsharing it stops new ones. The vault key stays with this
  * host; the adapter reaches this one item only, over a socket in a 0700 directory (on
- * Windows a pipe with a random name), and only with the key in its environment. A token goes out
- * only while `current`; `close` ends the socket and the connections it has open.
+ * Windows a pipe with a random name), and only with the key in its environment. `close` ends the socket and the connections it has open.
  */
-export function serveVaultToken(
-  read: () => Promise<string | null>,
-  current: () => boolean = () => true,
-) {
+export function serveVaultToken(read: () => Promise<string | null>) {
   const connections = new Set<net.Socket>()
   const key = randomBytes(32).toString('hex')
   const dir =
@@ -44,7 +40,7 @@ export function serveVaultToken(
       }
       void read()
         .catch(() => null)
-        .then((token) => (current() ? socket.end(token ?? '') : socket.destroy()))
+        .then((token) => socket.end(token ?? ''))
     })
   })
 
@@ -117,7 +113,6 @@ export function movedVaultRef(
 export function withVaultToken(
   deps: LocalRuntimeControllerDeps,
   user: () => string | null,
-  session: () => unknown = user,
 ): LocalRuntimeControllerDeps {
   const { vault } = deps
 
@@ -134,14 +129,16 @@ export function withVaultToken(
   }
   // Only Claude Code with a token is told of one: a socket in its environment means a token, and
   // the computer's other agents never see it. Each start gets a socket of its own, which answers
-  // only while the account and session it was opened in are current and closes when it ends.
+  // only while the account it was opened for is signed in, a read under way included, and
+  // closes when it ends.
   const serve = (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
     const userId = user()
-    const opened = session()
 
     if (provider !== 'claude-code' || !ref()) return { env }
-    const current = () => user() === userId && session() === opened
-    const socket = serveVaultToken(() => (current() ? read() : Promise.resolve(null)), current)
+    const current = () => user() === userId
+    const socket = serveVaultToken(() =>
+      current() ? read().then((token) => (current() ? token : null)) : Promise.resolve(null),
+    )
 
     return { env: { ...env, ...socket.env }, close: socket.close }
   }
