@@ -40,6 +40,8 @@ export type InputRequest = ExplicitUserDecision & {
   updatedAt?: Date
   /** Set aside by the owner: out of their Inbox until then, still answerable where it was asked. */
   snoozedUntil?: Date
+  /** When it stops mattering: then it is withdrawn unanswered. */
+  expiresAt?: Date
   /** Always 'open': clients still filter on it. */
   status: 'open'
 }
@@ -222,6 +224,14 @@ export async function withdrawInputRequest(
   )
 
   return result.matchedCount > 0
+}
+
+/** Withdraws every request past its `expiresAt`, as withdraw_user_decision would. */
+export async function withdrawExpiredInputRequests(now = new Date()): Promise<void> {
+  await agentConversations().updateMany(
+    { 'inputRequests.expiresAt': { $lte: now } },
+    { $pull: { inputRequests: { expiresAt: { $lte: now } } } },
+  )
 }
 
 /**

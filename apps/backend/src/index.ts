@@ -8,6 +8,7 @@ import '@/otel/bootstrap'
 import { config } from '@/config'
 import { app, websocket } from '@/index-app'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
+import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
@@ -124,6 +125,7 @@ logEvent('info', 'backend.stuck_turn_probe.ready')
 
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
+const stopDecisionExpirySweep = startDecisionExpirySweep()
 const stopLiveActivityIdleSweep = startLiveActivityIdleSweep()
 const stopFreeBoxSweep = startFreeBoxSweep()
 const stopBoxUpdateSweep = startBoxUpdateSweep()
@@ -211,6 +213,7 @@ async function shutdown(sig: string) {
   conversationAutoArchive.shutdown()
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
+  stopDecisionExpirySweep()
   stopLiveActivityIdleSweep()
   stopFreeBoxSweep()
   stopBoxUpdateSweep()

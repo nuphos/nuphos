@@ -198,6 +198,7 @@ function requestHandler(
         ...(about.length ? { about } : {}),
         ...(files.length ? { files } : {}),
         ...(desktop ? { desktop } : {}),
+        ...(typeof args.expiresAt === 'string' ? { expiresAt: new Date(args.expiresAt) } : {}),
         askedAt: new Date(),
       }).catch((err: unknown) => {
         // The card is already in the transcript; only the Inbox misses it.

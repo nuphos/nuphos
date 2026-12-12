@@ -753,6 +753,30 @@ describe('decision tool module', () => {
     expect(conversationUpdates).toHaveLength(before)
   })
 
+  test('a question with expiresAt keeps it to be withdrawn then; one already past is refused', async () => {
+    const handlers = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (expiresAt: string) =>
+      handlers.request_user_decision!({
+        label: 'Ask about the call',
+        category: 'approval',
+        question: 'Join the weekly sync?',
+        body: 'It starts at 10:00 and ends at 10:30.',
+        options: ['Join', 'Skip'],
+        expiresAt,
+      })
+    const later = new Date(Date.now() + 30 * 60_000)
+
+    await ask(later.toISOString())
+    const [, update] = conversationUpdates.at(-1)!
+
+    expect(update).toMatchObject({ $push: { inputRequests: { $each: [{ expiresAt: later }] } } })
+
+    const past = await ask(new Date(Date.now() - 60_000).toISOString())
+
+    expect(past.isError).toBe(true)
+    expect(JSON.stringify(past.content)).toContain('expiresAt must be in the future')
+  })
+
   test('request_user_decision refuses a parameter it does not take, naming it', async () => {
     const frames: Record<string, unknown>[] = []
     const result = await decisionToolModule({
