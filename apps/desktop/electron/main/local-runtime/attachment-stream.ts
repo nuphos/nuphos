@@ -53,12 +53,14 @@ export class LocalAttachmentStream implements SocketLike {
   send(input: string): void {
     if (this.readyState !== 1 || this.child) return
     if (input.length > 1_048_576) return this.close()
+    let secret: boolean
     let files: unknown
 
     try {
       const request: unknown = JSON.parse(input)
 
       if (!request || typeof request !== 'object' || !('files' in request)) return this.close()
+      secret = 'secret' in request && request.secret === true
       files = request.files
       if (
         !Array.isArray(files) ||
@@ -112,7 +114,12 @@ export class LocalAttachmentStream implements SocketLike {
       if (output) this.emit('message', { data: output })
       this.close()
     })
-    child.stdin.end(JSON.stringify({ files }))
+    child.stdin.end(
+      JSON.stringify({
+        files,
+        secret: secret || files.some((file) => new URL(file.url).protocol === 'data:'),
+      }),
+    )
   }
 
   close(): void {

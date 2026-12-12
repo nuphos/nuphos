@@ -81,7 +81,6 @@ export class RuntimeTunnelClient {
     this.connect()
   }
 
-  /** Re-announces the runtime's state, e.g. after the claude login changed. */
   sendStatus(): void {
     this.send({
       t: 'status',
@@ -100,6 +99,7 @@ export class RuntimeTunnelClient {
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
         secureFileRead: Boolean(this.deps.connectFile),
+        secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },
     })
   }
