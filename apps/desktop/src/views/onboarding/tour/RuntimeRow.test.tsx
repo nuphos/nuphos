@@ -25,6 +25,15 @@ let rescans = 0
 let deviceId: string | undefined = 'device-here'
 const dialogs: { teamId: string; instanceId: string; onClose: () => void }[] = []
 
+mock.module('../../settings/InstallAgentButton', () => ({
+  InstallButton: (props: { short?: boolean; onDone?: () => void }) =>
+    createElement(
+      'button',
+      { onClick: () => props.onDone?.() },
+      props.short ? 'Install' : 'Install with name',
+    ),
+}))
+
 mock.module('../../../api', () => ({
   api: {
     atlasListTeams: async () => [
@@ -71,18 +80,23 @@ mock.module('../setup/runtimeScan', () => ({
   },
 }))
 
-const { RuntimeRow } = await import('./RuntimeRow')
+const { MissingRuntimeRow, RuntimeRow } = await import('./RuntimeRow')
 const { createRoot } = await import('react-dom/client')
 
 type Props = Parameters<typeof RuntimeRow>[0]
 
-async function render(props: Props) {
+async function render(
+  props: Props,
+  Row: typeof RuntimeRow | typeof MissingRuntimeRow = RuntimeRow,
+) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
-  await act(() => root.render(createElement('ul', null, createElement(RuntimeRow, props))))
+  await act(() =>
+    root.render(createElement('ul', null, createElement(Row as typeof RuntimeRow, props))),
+  )
 
   return {
     text: () => container.textContent ?? '',
@@ -185,6 +199,34 @@ test('before this computer is registered, another runtime only says it needs sig
     assert.equal(row.button('Sign in'), undefined)
   } finally {
     deviceId = 'device-here'
+    await row.unmount()
+  }
+})
+
+test('a ready runtime keeps the pill, which a row’s own action would replace', async () => {
+  const row = await render({ provider: 'codex', status: 'ready' })
+
+  try {
+    assert.match(row.text(), /Ready/)
+    assert.equal(row.button('Install'), undefined)
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('a runtime not installed offers a short Install in place of the Not installed pill', async () => {
+  rescans = 0
+  const row = await render({ provider: 'codex', status: 'missing' }, MissingRuntimeRow)
+
+  try {
+    assert.match(row.text(), /Codex/)
+    assert.match(row.text(), /Install this runtime to get started/)
+    assert.doesNotMatch(row.text(), /Not installed/, 'the button stands in for the pill')
+    assert.ok(row.button('Install'), 'the label drops the name the row already shows')
+    assert.equal(row.button('Install with name'), undefined)
+    await act(() => row.button('Install')?.click())
+    assert.equal(rescans, 1, 'once the installer is done, the computer looks again')
+  } finally {
     await row.unmount()
   }
 })

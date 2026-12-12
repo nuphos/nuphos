@@ -31,15 +31,21 @@ export function TourLayout({
   actions: ReactNode
 }) {
   return (
-    <section className="tour-layout mx-auto flex w-full max-w-[560px] flex-col items-center gap-7 text-center">
+    <section className="tour-layout mx-auto flex w-full max-w-[560px] flex-col items-center gap-7 pb-20 text-center">
       <header className="tour-header space-y-2.5">
         <h1 className="text-[24px] font-semibold leading-tight text-main">{title}</h1>
         <p className="mx-auto max-w-[480px] text-[14px] leading-6 text-secondary">{subtitle}</p>
       </header>
       <div className="flex w-full justify-center">{art}</div>
       {dot !== undefined && <PageDots current={dot} />}
-      <Reveal shown={revealed}>
-        <div className="flex min-h-9 flex-col items-center gap-3">
+      {/* Fixed to the window's bottom edge, so Next stays put whatever the page's height. The
+          section's bottom padding (the buttons' height plus the 40px offset) keeps the page's own
+          content clear of it. */}
+      <Reveal
+        shown={revealed}
+        className="pointer-events-none fixed inset-x-0 bottom-10 z-10 [@media(max-height:760px)]:bottom-4"
+      >
+        <div className="pointer-events-auto mx-auto flex min-h-9 w-fit flex-col items-center gap-3">
           {note}
           <div className="flex items-center justify-center gap-2.5">{actions}</div>
         </div>
@@ -65,12 +71,20 @@ function PageDots({ current }: { current: number }) {
 }
 
 /** The button fades in and rises once the page's demo has played; at once with reduced motion. */
-export function Reveal({ shown, children }: { shown: boolean; children: ReactNode }) {
+export function Reveal({
+  shown,
+  className,
+  children,
+}: {
+  shown: boolean
+  className?: string
+  children: ReactNode
+}) {
   const reduce = useReducedMotion() ?? false
 
   return (
     <motion.div
-      className={clsx('w-full', !shown && 'pointer-events-none')}
+      className={clsx('w-full', !shown && 'pointer-events-none', className)}
       initial={false}
       animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
       transition={reduce ? { duration: 0 } : { duration: 0.35, ease: 'easeOut' }}

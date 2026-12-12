@@ -35,6 +35,7 @@ mock.module('../../../api', () => ({
 }))
 
 const { ClaimFailure, starterRuntime, waitForOpenCode } = await import('./claimComputer')
+const { LocalStarterUnavailable } = await import('./starterSelection')
 
 // A clock that each poll's sleep moves on, so minutes of waiting take no time.
 let now = 0
@@ -159,4 +160,44 @@ test('the first Bot imports a signed-in CLI this computer does not list yet (#65
   local = { deviceId: 'mac', agents: { 'claude-code': { adopted: true, cli } } }
   await starterRuntime(TEAM, never)
   assert.deepEqual(adopted, ['claude-code'])
+})
+
+test('a picked runtime on this computer is the one the Bot starts on', async () => {
+  const cli = { installed: true, path: '/usr/local/bin/x', loggedIn: true }
+  const instance = (provider: string) =>
+    ({
+      id: `${provider}@mac`,
+      provider,
+      status: 'active',
+      local: { deviceId: 'mac', online: true, signedIn: true },
+    }) as unknown as RuntimeInstance
+
+  local = {
+    deviceId: 'mac',
+    agents: { 'claude-code': { adopted: true, cli }, codex: { adopted: true, cli } },
+  }
+  runtimes = () => [instance('claude-code'), instance('codex')]
+  assert.deepEqual(await starterRuntime(TEAM, never, 'codex'), {
+    runtimeId: 'codex@mac',
+    agentRuntime: 'codex',
+  })
+  assert.equal((await starterRuntime(TEAM, never)).agentRuntime, 'claude-code')
+})
+
+test('a picked runtime that is no longer usable fails instead of moving to the Box', async () => {
+  const cli = { installed: true, path: '/usr/local/bin/x', loggedIn: true }
+
+  // The pick lost its sign-in since the page listed it.
+  local = {
+    deviceId: 'mac',
+    agents: {
+      'claude-code': { adopted: true, cli },
+      codex: { adopted: true, cli: { ...cli, loggedIn: false } },
+    },
+  }
+  boxes = () => [{ id: 'box' } as unknown as AgentDevice]
+  await assert.rejects(
+    starterRuntime(TEAM, never, 'codex'),
+    (error: unknown) => error instanceof LocalStarterUnavailable,
+  )
 })
