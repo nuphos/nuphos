@@ -1,4 +1,4 @@
-// Gmail, Google Drive, Google Calendar, Sheets, Docs and Slides through Composio-managed auth, for
+// Gmail, Google Drive and Google Calendar through Composio-managed auth, for
 // teams that have not added their own Google OAuth client. Composio holds the Google grant;
 // Nuphos keeps only the connected account id and runs tools through it with
 // its own server-side API key. https://docs.composio.dev/docs/authenticating-users
@@ -9,16 +9,10 @@ import { personalCredentialPendingOAuth } from '@/models'
 import type { GoogleProvider } from './google'
 import type { PersonalCredentialPendingOAuth } from '@/models'
 
-type ProfileSource = {
-  toolkit: string
-  /** The toolkit's own profile tool, or null when it has none and the Google userinfo API answers instead. */
-  tool: string | null
-  email: (data: unknown) => unknown
-}
-
-const USERINFO_EMAIL = (d: unknown) => (d as { email?: unknown }).email
-
-const PROFILE: Record<GoogleProvider, ProfileSource> = {
+const PROFILE: Record<
+  GoogleProvider,
+  { toolkit: string; tool: string; email: (data: unknown) => unknown }
+> = {
   gmail: {
     toolkit: 'gmail',
     tool: 'GMAIL_GET_PROFILE',
@@ -32,12 +26,8 @@ const PROFILE: Record<GoogleProvider, ProfileSource> = {
   'google-calendar': {
     toolkit: 'googlecalendar',
     tool: 'GOOGLECALENDAR_GET_CURRENT_USER',
-    email: USERINFO_EMAIL,
+    email: (d) => (d as { email?: unknown }).email,
   },
-  // These toolkits have no profile tool; their managed config requests userinfo.email.
-  'google-sheets': { toolkit: 'googlesheets', tool: null, email: USERINFO_EMAIL },
-  'google-docs': { toolkit: 'googledocs', tool: null, email: USERINFO_EMAIL },
-  'google-slides': { toolkit: 'googleslides', tool: null, email: USERINFO_EMAIL },
 }
 
 // The managed Gmail config uses Composio's default scopes, which include full
@@ -45,13 +35,6 @@ const PROFILE: Record<GoogleProvider, ProfileSource> = {
 // grant (gmail.modify) cannot, so these tools are refused here to keep the same
 // reach: trash instead. Drive is full `drive` on both paths, which can delete
 // files and empty the trash, so Drive keeps those tools.
-//
-// The managed Sheets, Docs and Slides configs request full `drive` next to their own
-// file-type scope (checked on Composio's auth configs for each toolkit), so they can
-// list, move and share files, which a team-client grant (`spreadsheets`, `documents`
-// or `presentations` only) cannot. That is accepted: it is the same `drive` reach the
-// Drive toolkit already has here, and the toolkits' own tools (find a spreadsheet,
-// copy a document) need it, so they are not narrowed to an allowlist.
 const BLOCKED = new Set([
   'GMAIL_DELETE_MESSAGE',
   'GMAIL_DELETE_THREAD',
@@ -85,11 +68,6 @@ export function composioToolProvider(tool: string): GoogleProvider | null {
   if (BLOCKED.has(tool)) return null
   if (/^GMAIL_[A-Z0-9_]+$/u.test(tool)) return 'gmail'
   if (/^GOOGLEDRIVE_[A-Z0-9_]+$/u.test(tool)) return 'google-drive'
-  // Trigger slugs are not tools: they fail at Composio, so keep them off this route.
-  if (tool.endsWith('_TRIGGER')) return null
-  if (/^GOOGLESHEETS_[A-Z0-9_]+$/u.test(tool)) return 'google-sheets'
-  if (/^GOOGLEDOCS_[A-Z0-9_]+$/u.test(tool)) return 'google-docs'
-  if (/^GOOGLESLIDES_[A-Z0-9_]+$/u.test(tool)) return 'google-slides'
   if (CALENDAR_TOOLS.has(tool)) return 'google-calendar'
 
   return null
@@ -133,21 +111,6 @@ export function executeComposioTool(args: {
   })
 }
 
-/** Google's userinfo call, made through the connection, for toolkits that have no profile tool. */
-async function proxyGoogleUserinfo(
-  connectedAccountId: string,
-  composioUserId: string,
-): Promise<ComposioResult> {
-  const res = await call<{ data?: unknown; status?: number }>('POST', '/tools/execute/proxy', {
-    connected_account_id: connectedAccountId,
-    user_id: composioUserId,
-    endpoint: 'https://www.googleapis.com/oauth2/v3/userinfo',
-    method: 'GET',
-  })
-
-  return { successful: res.status === 200, data: res.data, error: null }
-}
-
 /** Whether the member finished connecting, and the Google account they connected. */
 export async function composioConnection(
   provider: GoogleProvider,
@@ -160,18 +123,13 @@ export async function composioConnection(
   )
 
   if (account.status !== 'ACTIVE') return null
-  const source = PROFILE[provider]
-  const profile = await (
-    source.tool
-      ? executeComposioTool({
-          tool: source.tool,
-          connectedAccountId,
-          composioUserId,
-          arguments: {},
-        })
-      : proxyGoogleUserinfo(connectedAccountId, composioUserId)
-  ).catch(() => null)
-  const email = profile?.successful ? source.email(profile.data) : null
+  const profile = await executeComposioTool({
+    tool: PROFILE[provider].tool,
+    connectedAccountId,
+    composioUserId,
+    arguments: {},
+  }).catch(() => null)
+  const email = profile?.successful ? PROFILE[provider].email(profile.data) : null
 
   return { login: typeof email === 'string' && email ? email : 'Google account' }
 }

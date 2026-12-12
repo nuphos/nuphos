@@ -38,14 +38,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   upstash: ['upstash'],
   vanta: ['vanta'],
   zeabur: ['zeabur'],
-  'google-workspace': [
-    'gmail',
-    'google-drive',
-    'google-calendar',
-    'google-sheets',
-    'google-docs',
-    'google-slides',
-  ],
+  'google-workspace': ['gmail', 'google-drive', 'google-calendar'],
 }
 
 /** The provider skills a conversation with these selected credentials does not list. */

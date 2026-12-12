@@ -994,10 +994,7 @@
                             "linear",
                             "gmail",
                             "google-drive",
-                            "google-calendar",
-                            "google-sheets",
-                            "google-docs",
-                            "google-slides"
+                            "google-calendar"
                           ]
                         }
                       },
@@ -1268,10 +1265,7 @@
                               "linear",
                               "gmail",
                               "google-drive",
-                              "google-calendar",
-                              "google-sheets",
-                              "google-docs",
-                              "google-slides"
+                              "google-calendar"
                             ]
                           }
                         },

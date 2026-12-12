@@ -15,9 +15,6 @@ const NAMES: Record<PersonalCredentialProvider, string> = {
   gmail: 'Gmail',
   'google-drive': 'Google Drive',
   'google-calendar': 'Google Calendar',
-  'google-sheets': 'Google Sheets',
-  'google-docs': 'Google Docs',
-  'google-slides': 'Google Slides',
 }
 
 export function nameOf(provider: PersonalCredentialProvider): string {
@@ -84,21 +81,6 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
     provider: 'google-calendar',
     summary: t('Check your schedule and set up events.'),
     keywords: 'google calendar events meetings schedule',
-  },
-  {
-    provider: 'google-sheets',
-    summary: t('Read and edit your spreadsheets.'),
-    keywords: 'google sheets spreadsheets excel csv',
-  },
-  {
-    provider: 'google-docs',
-    summary: t('Read and edit your documents.'),
-    keywords: 'google docs documents word',
-  },
-  {
-    provider: 'google-slides',
-    summary: t('Read and edit your presentations.'),
-    keywords: 'google slides presentations powerpoint deck',
   },
 ]
 

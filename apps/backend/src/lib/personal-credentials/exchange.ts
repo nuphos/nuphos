@@ -21,9 +21,6 @@ export const NAMES: Record<PersonalCredentialProvider, string> = {
   gmail: 'Gmail',
   'google-drive': 'Google Drive',
   'google-calendar': 'Google Calendar',
-  'google-sheets': 'Google Sheets',
-  'google-docs': 'Google Docs',
-  'google-slides': 'Google Slides',
 }
 
 /** The callback is on the backend's public origin (NUPHOS_PUBLIC_BACKEND_URL). */

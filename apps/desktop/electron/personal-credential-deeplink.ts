@@ -23,9 +23,6 @@ const PROVIDERS: readonly PersonalCredentialProvider[] = [
   'gmail',
   'google-drive',
   'google-calendar',
-  'google-sheets',
-  'google-docs',
-  'google-slides',
 ]
 
 function parse(rawUrl: string): URL | null {
