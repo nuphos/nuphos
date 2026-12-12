@@ -24,7 +24,7 @@ export type SwitchWatch = {
   newestAfterMs: number | null
 }
 
-type Texts = { history: string; newest?: string; typedFrom?: string; typedTo?: string }
+type Texts = { history: string | string[]; newest?: string; typedFrom?: string; typedTo?: string }
 
 /** Clicks `row` and watches until `newest` (or the history) is on screen, or `timeoutMs`. */
 export async function watchSwitch(page: Page, row: Locator, texts: Texts, timeoutMs = 15_000) {
@@ -81,10 +81,11 @@ function watch({
   typedTo,
   timeoutMs,
 }: Texts & { timeoutMs: number }): Promise<SwitchWatch> {
-  // The text's effective opacity where it is on screen outside the sidebar, or 0.
-  const seen = (text: string) => {
+  // Effective opacity of the text (or any of them) on screen outside the sidebar, or 0.
+  const seen = (text: string | string[]) => {
+    const any = [text].flat().map((one) => `contains(., ${JSON.stringify(one)})`)
     const found = document.evaluate(
-      `//text()[contains(., ${JSON.stringify(text)})]`,
+      `//text()[${any.join(' or ')}]`,
       document.body,
       null,
       XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
