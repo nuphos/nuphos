@@ -65,6 +65,11 @@ enum TeamInvitationTests {
         }
         let nameless = try? JSONDecoder().decode(TeamInvitation.self, from: Data(#"{"id":"i9","teamId":"t9"}"#.utf8))
         check(nameless?.isPending == true && nameless?.teamName == "", "A row without a team or a role still decodes, pending")
+        let dated = try? JSONDecoder().decode(TeamInvitation.self, from: Data(#"{"id":"i9","teamId":"t9","invitedAt":"2026-12-01T09:00:00.000Z"}"#.utf8))
+        check(dated?.invitedDate == Date(timeIntervalSince1970: 1_796_115_600), "invitedAt reads as a date: \(String(describing: dated?.invitedDate))")
+        let plain = try? JSONDecoder().decode(TeamInvitation.self, from: Data(#"{"id":"i9","teamId":"t9","invitedAt":"2026-12-01T09:00:00Z"}"#.utf8))
+        check(plain?.invitedDate == dated?.invitedDate, "invitedAt without fractions reads too")
+        check(nameless?.invitedDate == nil, "No invitedAt leaves no date")
         print("Team invitations passed")
     }
 }
