@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Copy, Globe } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
 import { ContextMenu } from '../../components/ContextMenu'
@@ -53,16 +53,9 @@ export function S3BucketDetailView({
   const bucket: AwsS3Bucket = { name: bucketName, region, createdAt: null }
   const [menu, setMenu] = useState<{ row: BucketRow; x: number; y: number } | null>(null)
   const [selectedObject, setSelectedObject] = useState<AwsS3Object | null>(null)
-  // The loader is an inline closure recreated on every parent render; the key names the listing.
-  const loaderRef = useRef(loader)
-
-  useEffect(() => {
-    loaderRef.current = loader
-  })
-
   const listing = useInfiniteQuery({
     queryKey: queryKeys.s3Objects(scope, bucketName, prefix),
-    queryFn: ({ pageParam }) => loaderRef.current(prefix, pageParam),
+    queryFn: ({ pageParam }) => loader(prefix, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) =>
       page.isTruncated ? (page.nextContinuationToken ?? undefined) : undefined,
