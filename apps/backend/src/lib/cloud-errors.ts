@@ -1,3 +1,5 @@
+import { isThrottlingError } from '@smithy/service-error-classification'
+
 // Match Hono's registered route template, never a user-supplied URL segment.
 // A numeric status from another integration must not opt it into this policy.
 const cloudRoute =
@@ -27,8 +29,6 @@ function cloudResponse(provider: string, status: number) {
     case 409:
     case 412:
       return { status: 409, code: `${provider}_conflict` } as const
-    case 429:
-      return { status: 503, code: 'cloud_rate_limited' } as const
     default:
       return {
         status: 400,
@@ -41,6 +41,7 @@ type CloudError = {
   code?: number | string
   status?: number
   name?: string
+  $retryable?: { throttling?: boolean }
   $metadata?: { httpStatusCode?: number }
   $response?: { headers?: Record<string, string> }
   response?: {
@@ -77,6 +78,10 @@ type CloudResponse = {
   retryAfter?: string
 }
 
+function awsThrottle(e: CloudError) {
+  return isThrottlingError({ name: e.name ?? '', message: '', $retryable: e.$retryable })
+}
+
 function providerErrorCode(e: CloudError) {
   return e.response?.data?.error?.status ?? (typeof e.code === 'string' ? e.code : e.name)
 }
@@ -95,12 +100,17 @@ export function cloudErrorResponse(err: unknown, route: string): CloudResponse |
   if (!match) return { status: 503, code: 'cloud_api_error', upstreamStatus } as const
 
   const provider = match[1] ?? 'gcp'
+  // Smithy also marks throttles that AWS reports as 400, e.g. throttled STS calls.
+  const throttled = upstreamStatus === 429 || (provider === 'aws' && awsThrottle(e))
+  const response = throttled
+    ? ({ status: 503, code: 'cloud_rate_limited' } as const)
+    : cloudResponse(provider, upstreamStatus)
 
   return {
-    ...cloudResponse(provider, upstreamStatus),
+    ...response,
     upstreamStatus,
     provider,
     providerCode: providerErrorCode(e),
-    retryAfter: upstreamStatus === 429 ? retryAfter(e) : undefined,
+    retryAfter: throttled ? retryAfter(e) : undefined,
   }
 }

@@ -154,6 +154,26 @@ describe('cloud provider routes', () => {
     })
   })
 
+  test('AWS can throttle with 400 while keeping the original status and retry delay', async () => {
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.get(`${agent}/aws-accounts/:accountId/credentials`, () => {
+      throw Object.assign(new Error('too many requests'), {
+        name: 'ThrottlingException',
+        $metadata: { httpStatusCode: 400 },
+        $response: { headers: { 'retry-after': '12' } },
+      })
+    })
+    const res = await app.request('/agent-sessions/s/teams/t/aws-accounts/a/credentials')
+
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Retry-After')).toBe('12')
+    expect(await res.json()).toMatchObject({
+      error: { code: 'cloud_rate_limited', upstreamStatus: 400 },
+    })
+  })
+
   test('passes the rate limit retry delay through on the agent credential route', async () => {
     const app = new Hono()
 
