@@ -4,25 +4,12 @@ import Observation
 /// One emoji on a message and everyone who reacted with it, in the order the
 /// server keeps them (#5471). A reaction is only shown: it is not a message,
 /// wakes no agent and approves nothing, and it is not the 👍/👎 rating.
-struct MessageReaction: Codable, Equatable, Hashable, Sendable {
-    struct Reactor: Codable, Equatable, Hashable, Sendable {
+struct MessageReaction: Equatable, Hashable, Sendable {
+    struct Reactor: Equatable, Hashable, Sendable {
         /// `user` or `agent`.
         let type: String
         let id: String
         let name: String
-
-        init(type: String, id: String, name: String) {
-            self.type = type
-            self.id = id
-            self.name = name
-        }
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            type = try c.decode(String.self, forKey: .type)
-            id = try c.decode(String.self, forKey: .id)
-            name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        }
 
         func isSame(as other: Reactor) -> Bool { type == other.type && id == other.id }
     }

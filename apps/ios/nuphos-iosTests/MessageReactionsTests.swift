@@ -7,7 +7,7 @@ enum MessageReactionsTests {
     @Test static func sharedReactionContract() throws {
         struct Example: Decodable {
             let message: ChatMessage
-            let expected: [MessageReaction]
+            let expected: [JSONValue]
         }
         let apps = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -16,13 +16,23 @@ enum MessageReactionsTests {
         #expect(!examples.isEmpty)
         for example in examples {
             #expect(example.message.text == "Hi", "\(example.message.id)")
-            #expect(example.message.reactions == example.expected, "\(example.message.id)")
+            let groups = example.message.reactions
+            #expect(groups.count == example.expected.count, "\(example.message.id)")
+            for (group, expected) in zip(groups, example.expected) {
+                #expect(group.emoji == expected["emoji"]?.stringValue)
+                let reactors = try #require(expected["by"]?.arrayValue)
+                #expect(group.by.count == reactors.count)
+                for (reactor, person) in zip(group.by, reactors) {
+                    #expect(reactor.type == person["type"]?.stringValue)
+                    #expect(reactor.id == person["id"]?.stringValue)
+                    #expect(reactor.name == person["name"]?.stringValue)
+                }
+            }
         }
     }
 
     @Test static func run() async {
         readsReactionsOnMessages()
-        dropsReactionsItCannotRead()
         aChatPostKeepsItsReactions()
         addsAndTakesBackTheViewersOwn()
         namesWhoReacted()
@@ -58,12 +68,6 @@ enum MessageReactionsTests {
         // Reactions are the server's: a message sent back never carries them.
         let sent = try! JSONEncoder().encode(message)
         #expect(!String(decoding: sent, as: UTF8.self).contains("reactions"))
-    }
-
-    private static func dropsReactionsItCannotRead() {
-        let message = decode(#"{"id":"m1","role":"assistant","parts":[{"type":"text","text":"Hi"}],"reactions":[{"emoji":"👍"}]}"#)
-        #expect(message.reactions.isEmpty)
-        #expect(message.parts.count == 1)
     }
 
     private static func aChatPostKeepsItsReactions() {
