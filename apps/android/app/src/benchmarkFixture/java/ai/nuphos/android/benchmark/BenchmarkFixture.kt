@@ -11,7 +11,7 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Interceptor
@@ -64,7 +64,9 @@ internal object BenchmarkFixture {
         val store = AgentStore(TOKEN, app)
         store.selectedTeam = team
         store.acceptMemberships(listOf(team))
-        runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        // Never block the main thread on the share mailbox: binding completes by hopping back to the
+        // main dispatcher, so a runBlocking here deadlocks the activity before its first frame.
+        app.incomingShareScope.launch { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         return Installed(scenario, auth, store).also { installed = it }
     }
 }
