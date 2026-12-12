@@ -116,4 +116,9 @@
     <string name="composer_attachments_expired">첨부 파일이 만료되었거나 사용할 수 없습니다</string>
     <string name="composer_save_failed">파일을 저장할 수 없습니다. 다시 시도하세요.</string>
     <string name="composer_retry_attachments">첨부 파일 다시 시도</string>
+    <string name="composer_no_computers_connected">연결된 컴퓨터 없음</string>
+    <string name="composer_no_credentials_connected">연결된 자격 증명 없음</string>
+    <string name="composer_connect_computer">Nuphos에서 컴퓨터를 팀에 연결하면 여기에서 사용할 수 있습니다.</string>
+    <string name="composer_connect_credentials">Nuphos에서 클라우드 계정과 통합을 연결하면 여기에서 사용할 수 있습니다.</string>
+    <string name="composer_loading_credentials">자격 증명 불러오는 중…</string>
 </resources>

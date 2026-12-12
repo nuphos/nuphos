@@ -1,6 +1,9 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -151,8 +154,54 @@ fun CredentialPickerSheet(
                 Text(error, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { scope.launch { store.loadCredentialOptions(force = true) } }) { Text(stringResource(R.string.composer_retry)) }
             }
-            catalog == null -> Text(if (computersOnly) stringResource(R.string.composer_loading_computers) else stringResource(R.string.composer_loading_iam), modifier = Modifier.padding(24.dp))
-            catalog.isEmpty -> Text(if (computersOnly) stringResource(R.string.composer_no_computers) else stringResource(R.string.composer_no_computers_or_iam), modifier = Modifier.padding(24.dp))
+            catalog == null -> Column(
+                Modifier.fillMaxWidth().heightIn(min = 216.dp).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    strokeWidth = 2.dp,
+                )
+                Text(
+                    stringResource(when {
+                        computersOnly -> R.string.composer_loading_computers
+                        credentialsOnly -> R.string.composer_loading_credentials
+                        else -> R.string.composer_loading_iam
+                    }),
+                    style = IosText.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            catalog.isEmpty -> Column(
+                Modifier.fillMaxWidth().heightIn(min = 216.dp).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    if (computersOnly) Icons.Outlined.Computer else Icons.Outlined.Key,
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp).padding(bottom = 4.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(if (computersOnly) R.string.composer_no_computers_connected else R.string.composer_no_credentials_connected),
+                    style = IosText.title2Bold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(when {
+                        computersOnly -> R.string.composer_connect_computer
+                        credentialsOnly -> R.string.composer_connect_credentials
+                        else -> R.string.composer_no_computers_or_iam
+                    }),
+                    style = IosText.subheadline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             else -> LazyColumn {
                 if (allSwitches) item { AllSwitch(devices = computersOnly, selection, catalog, onSelectionChange, card = computersOnly) }
                 catalog.sections.forEach { section ->

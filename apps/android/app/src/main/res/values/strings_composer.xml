@@ -131,4 +131,9 @@
     <string name="composer_attachments_expired">Attachments expired or unavailable</string>
     <string name="composer_save_failed">Couldn\'t save the file. Try again.</string>
     <string name="composer_retry_attachments">Retry attachments</string>
+    <string name="composer_no_computers_connected">No computers connected</string>
+    <string name="composer_no_credentials_connected">No credentials connected</string>
+    <string name="composer_connect_computer">Connect a computer to your team in Nuphos to use it here.</string>
+    <string name="composer_connect_credentials">Connect cloud accounts and integrations in Nuphos to use them here.</string>
+    <string name="composer_loading_credentials">Loading credentials…</string>
 </resources>

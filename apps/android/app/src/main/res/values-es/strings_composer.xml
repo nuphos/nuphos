@@ -116,4 +116,9 @@
     <string name="composer_attachments_expired">Los adjuntos caducaron o no están disponibles</string>
     <string name="composer_save_failed">No se pudo guardar el archivo. Inténtalo de nuevo.</string>
     <string name="composer_retry_attachments">Reintentar adjuntos</string>
+    <string name="composer_no_computers_connected">No hay computadoras conectadas</string>
+    <string name="composer_no_credentials_connected">No hay credenciales conectadas</string>
+    <string name="composer_connect_computer">Conecta una computadora a tu equipo en Nuphos para usarla aquí.</string>
+    <string name="composer_connect_credentials">Conecta cuentas en la nube e integraciones en Nuphos para usarlas aquí.</string>
+    <string name="composer_loading_credentials">Cargando credenciales…</string>
 </resources>

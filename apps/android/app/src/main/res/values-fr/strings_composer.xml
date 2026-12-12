@@ -116,4 +116,9 @@
     <string name="composer_attachments_expired">Pièces jointes expirées ou indisponibles</string>
     <string name="composer_save_failed">Impossible d’enregistrer le fichier. Réessayez.</string>
     <string name="composer_retry_attachments">Réessayer les pièces jointes</string>
+    <string name="composer_no_computers_connected">Aucun ordinateur connecté</string>
+    <string name="composer_no_credentials_connected">Aucun identifiant connecté</string>
+    <string name="composer_connect_computer">Connectez un ordinateur à votre équipe dans Nuphos pour l’utiliser ici.</string>
+    <string name="composer_connect_credentials">Connectez des comptes cloud et des intégrations dans Nuphos pour les utiliser ici.</string>
+    <string name="composer_loading_credentials">Chargement des identifiants…</string>
 </resources>

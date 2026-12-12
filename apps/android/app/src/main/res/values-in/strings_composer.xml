@@ -116,4 +116,9 @@
     <string name="composer_attachments_expired">Lampiran kedaluwarsa atau tidak tersedia</string>
     <string name="composer_save_failed">Tidak dapat menyimpan file. Coba lagi.</string>
     <string name="composer_retry_attachments">Coba lagi lampiran</string>
+    <string name="composer_no_computers_connected">Tidak ada komputer terhubung</string>
+    <string name="composer_no_credentials_connected">Tidak ada kredensial terhubung</string>
+    <string name="composer_connect_computer">Hubungkan komputer ke tim Anda di Nuphos untuk menggunakannya di sini.</string>
+    <string name="composer_connect_credentials">Hubungkan akun cloud dan integrasi di Nuphos untuk menggunakannya di sini.</string>
+    <string name="composer_loading_credentials">Memuat kredensial…</string>
 </resources>

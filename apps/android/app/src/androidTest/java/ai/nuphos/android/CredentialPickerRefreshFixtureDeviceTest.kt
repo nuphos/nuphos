@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,6 +44,7 @@ class CredentialPickerRefreshFixtureDeviceTest {
     private var savedAccess: Any? = null
     private var savedOnRevoked: () -> Unit = {}
     @Volatile private var status = 200
+    @Volatile private var empty = false
     @Volatile private var installation = "install-a"
     @Volatile private var entered: CountDownLatch? = null
     @Volatile private var release: CountDownLatch? = null
@@ -61,7 +64,8 @@ class CredentialPickerRefreshFixtureDeviceTest {
             val request = chain.request(); requests += request
             val catalog = request.url.encodedPath == "/agent/credential-options"
             if (catalog) { entered?.countDown(); check(release?.await(10, TimeUnit.SECONDS) != false) }
-            val text = if (catalog) """{"options":{"githubInstallations":[{"installationId":"$installation","accountLogin":"Northstar"}],"devices":[{"deviceId":"online","label":"Studio Mac","available":true}]}}"""
+            val text = if (catalog && empty) """{"options":{}}"""
+                else if (catalog) """{"options":{"githubInstallations":[{"installationId":"$installation","accountLogin":"Northstar"}],"devices":[{"deviceId":"online","label":"Studio Mac","available":true}]}}"""
                 else """{"conversations":[],"hasMore":false}"""
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (catalog) status else 200).message("fixture")
                 .body(text.toResponseBody(Http.jsonMedia)).build()
@@ -86,6 +90,24 @@ class CredentialPickerRefreshFixtureDeviceTest {
         }
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
         context.getSharedPreferences("ignored", 0).edit().clear().commit()
+    }
+
+    @Test fun theCredentialPickerShowsProgressThenAnEmptyState() {
+        empty = true
+        entered = CountDownLatch(1)
+        release = CountDownLatch(1)
+        compose.setContent {
+            NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store) {
+                CredentialPickerSheet(store.credentialSelection, store::updateCredentialSelection, {}, credentialsOnly = true)
+            } }
+        }
+        compose.waitUntil(5_000) { entered!!.count == 0L }
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.onNodeWithText("Loading credentials…").assertIsDisplayed()
+        release!!.countDown()
+        compose.waitUntil(5_000) { store.credentialCatalog?.isEmpty == true }
+        compose.onNodeWithText("No credentials connected").assertIsDisplayed()
+        compose.onNodeWithText("Connect cloud accounts and integrations in Nuphos to use them here.").assertIsDisplayed()
     }
 
     @Test fun reopeningThePickerRefetchesKeepsTheCachedListAndRecoversFromFailure() {

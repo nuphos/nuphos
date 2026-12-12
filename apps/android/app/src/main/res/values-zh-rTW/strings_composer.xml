@@ -116,4 +116,9 @@
     <string name="composer_attachments_expired">附件已過期或無法使用</string>
     <string name="composer_save_failed">無法儲存檔案。請再試一次。</string>
     <string name="composer_retry_attachments">重試載入附件</string>
+    <string name="composer_no_computers_connected">尚未連接電腦</string>
+    <string name="composer_no_credentials_connected">尚未連接憑證</string>
+    <string name="composer_connect_computer">在 Nuphos 中將電腦連接到你的團隊，即可在這裡使用。</string>
+    <string name="composer_connect_credentials">在 Nuphos 中連接雲端帳號與整合服務，即可在這裡使用。</string>
+    <string name="composer_loading_credentials">正在載入憑證…</string>
 </resources>

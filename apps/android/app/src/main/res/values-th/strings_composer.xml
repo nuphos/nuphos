@@ -116,4 +116,9 @@
     <string name="composer_attachments_expired">ไฟล์แนบหมดอายุหรือใช้งานไม่ได้</string>
     <string name="composer_save_failed">บันทึกไฟล์ไม่ได้ โปรดลองอีกครั้ง</string>
     <string name="composer_retry_attachments">ลองโหลดไฟล์แนบอีกครั้ง</string>
+    <string name="composer_no_computers_connected">ไม่มีคอมพิวเตอร์ที่เชื่อมต่อ</string>
+    <string name="composer_no_credentials_connected">ไม่มีข้อมูลรับรองที่เชื่อมต่อ</string>
+    <string name="composer_connect_computer">เชื่อมต่อคอมพิวเตอร์กับทีมของคุณใน Nuphos เพื่อใช้งานที่นี่</string>
+    <string name="composer_connect_credentials">เชื่อมต่อบัญชีคลาวด์และการผสานรวมใน Nuphos เพื่อใช้งานที่นี่</string>
+    <string name="composer_loading_credentials">กำลังโหลดข้อมูลรับรอง…</string>
 </resources>
