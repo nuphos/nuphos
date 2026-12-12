@@ -44,6 +44,7 @@ const scenario: Scenario = {
             cause: error,
           })
         })
+      await page.waitForTimeout(500)
       const bars = await details.getByRole('progressbar', { name: 'Usage remaining' }).count()
 
       const gauge = await details
