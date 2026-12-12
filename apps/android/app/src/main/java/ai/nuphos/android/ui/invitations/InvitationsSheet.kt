@@ -57,6 +57,12 @@ private fun invitationSubtitle(invitation: TeamInvitation): String {
 /** The card on Home that says an invitation is waiting; it is shown only when one is. */
 @Composable
 fun InvitationsBanner(store: InvitationsStore, onOpen: () -> Unit) {
+    if (store.state.joining != null) {
+        store.state.error?.let { message ->
+            TextButton(onClick = onOpen) { Text("$message · " + stringResource(R.string.invitations_review)) }
+        }
+        return
+    }
     val invitations = store.state.invitations
     if (invitations.isEmpty()) return
     Surface(
@@ -93,17 +99,17 @@ fun InvitationRows(store: InvitationsStore, enabled: Boolean = true) {
         listError?.let { message ->
             Row(Modifier.fillMaxWidth().testTag("invitations-error"), verticalAlignment = Alignment.CenterVertically) {
                 Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                if (!state.loaded) TextButton(onClick = { store.retry(null) }) { Text(stringResource(R.string.invitations_retry)) }
+                TextButton(enabled = enabled && !state.refreshing, onClick = { store.retry(null) }) { Text(stringResource(R.string.invitations_retry)) }
             }
         }
         if (state.refreshing && !state.loaded) {
             InvitationSkeleton(); InvitationSkeleton()
         }
-        if (state.loaded && state.invitations.isEmpty()) InvitationsEmpty()
+        if (state.loaded && state.joining == null && state.invitations.isEmpty()) InvitationsEmpty()
         state.invitations.forEach { invitation ->
             InvitationCard(
                 invitation,
-                busy = state.busyId != null || !enabled,
+                busy = state.busyId != null || state.joining != null || !enabled,
                 working = state.busyId == invitation.id,
                 error = state.error.takeIf { state.errorId == invitation.id },
                 onAccept = { store.accept(invitation) },

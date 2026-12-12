@@ -90,12 +90,12 @@ class WorkspaceSetupFixtureDeviceTest {
                 val join = request.method == "POST" && path == "/teams/discoverable/${b.id}/join"
                 val teamRead = request.method == "GET" && path == "/teams"
                 val discovery = request.method == "GET" && path == "/teams/discoverable"
-                val favorites = request.method == "GET" && path in setOf("/teams/${a.id}/favorites", "/teams/${b.id}/favorites")
+                val favorites = request.method == "GET" && path in setOf("/teams/${a.id}/favorites", "/teams/${b.id}/favorites", "/teams/${c.id}/favorites")
                 val consent = request.method == "GET" && path == "/auth/ai-consent"
-                val connectors = request.method == "GET" && path in setOf("/teams/${a.id}/connectors", "/teams/${b.id}/connectors")
-                val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
-                val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
-                val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
+                val connectors = request.method == "GET" && path in setOf("/teams/${a.id}/connectors", "/teams/${b.id}/connectors", "/teams/${c.id}/connectors")
+                val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id, c.id)
+                val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id, c.id)
+                val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members", "/teams/${c.id}/members")
                 // Background reads the home composer makes. Writes stay unexpected.
                 val backgroundRead = request.method == "GET" && (path == "/agent/credential-options" || path == "/agent/devices" || path.endsWith("/agent-runtimes/quota"))
                 // What the pages read to know whether the workspace has a runtime yet.
@@ -190,17 +190,39 @@ class WorkspaceSetupFixtureDeviceTest {
         assertTrue(requests.last { it.url.encodedPath == "/teams" }.method == "GET")
     }
     /** Pictures of the setup sheet with an invitation card, written only when the run has an output directory. */
-    @Test fun setupSheetShowsTheInvitationCard() {
-        for ((name, dark) in listOf("light" to false, "dark" to true)) {
-            renderSheet(withInvitation = true, dark = dark); waitText("Fixture Gamma")
-            compose.waitForIdle()
-            val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: continue
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync(); Thread.sleep(400)
-            java.io.File(dir, "setup-sheet-invitation-$name.png").outputStream().use {
-                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-            }
+    @Test fun setupSheetShowsTheInvitationCardInLight() = captureSetupInvitation(false)
+    @Test fun setupSheetShowsTheInvitationCardInDark() = captureSetupInvitation(true)
+
+    private fun captureSetupInvitation(dark: Boolean) {
+        renderSheet(withInvitation = true, dark = dark)
+        waitText("Fixture Gamma")
+        compose.onNodeWithText("Accept").assertIsEnabled()
+        compose.onNodeWithText("Reject").assertIsEnabled()
+        val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        val name = if (dark) "dark" else "light"
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        java.io.File(dir, "setup-sheet-invitation-$name.png").outputStream().use {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
     }
+
+    @Test fun homeAcceptsFromTheBannerAfterCreatingATeam() {
+        pendingInvitation = true
+        renderHome(emptyList())
+        waitText("Set up a team")
+        compose.onNodeWithText("Set up a team").performClick()
+        waitText("Fixture Gamma")
+        create()
+        compose.waitUntil(5_000) { agent.selectedTeam == a && compose.onAllNodesWithText("Team name").fetchSemanticsNodes().isEmpty() }
+        waitText("Review")
+        compose.onNodeWithText("Review").performClick()
+        waitText("Accept")
+        compose.onNodeWithText("Accept").performScrollTo().performClick()
+        compose.waitUntil(5_000) { requests.any { it.method == "POST" && it.url.encodedPath == "/invitations/inv1/accept" } }
+        compose.waitUntil(5_000) { agent.selectedTeam == c }
+    }
+
     @Test fun invitationStillAnswersAfterTheSheetCreatesATeam() {
         renderSheet(withInvitation = true); waitText("Fixture Gamma")
         create(); waitText("Team selected: Fixture Alpha")

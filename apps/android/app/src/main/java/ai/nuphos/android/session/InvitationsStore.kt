@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 
 data class InvitationsState(
     val invitations: List<TeamInvitation> = emptyList(),
+    /** The POST succeeded. Only the membership read may be retried. */
+    val joining: TeamInvitation? = null,
     val loaded: Boolean = false,
     /** The invitation being answered, so its buttons wait and no second answer goes out. */
     val busyId: String? = null,
@@ -57,6 +59,10 @@ class InvitationsStore(
         state = state.copy(refreshing = true, error = null, errorId = null)
         job = scope.launch {
             try {
+                state.joining?.let {
+                    join(ticket, it.teamId)
+                    return@launch
+                }
                 val pending = api.pending()
                 if (current(ticket)) state = state.copy(invitations = pending, loaded = true)
             } catch (e: Exception) {
@@ -84,7 +90,7 @@ class InvitationsStore(
     }
 
     private fun answer(invitation: TeamInvitation, accept: Boolean) {
-        if (state.busyId != null || !sourceCurrent()) return
+        if (state.busyId != null || state.joining != null || !sourceCurrent()) return
         val ticket = ++generation
         failedAccept = accept
         state = state.copy(busyId = invitation.id, refreshing = false, error = null, errorId = null)
@@ -99,7 +105,10 @@ class InvitationsStore(
                     if (current(ticket)) state = state.copy(error = text(R.string.invitations_gone))
                 }
                 if (!current(ticket)) return@launch
-                state = state.copy(invitations = state.invitations.filterNot { it.id == invitation.id })
+                state = state.copy(
+                    invitations = state.invitations.filterNot { it.id == invitation.id },
+                    joining = invitation.takeIf { accept && state.error == null },
+                )
                 if (accept) join(ticket, invitation.teamId)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -114,11 +123,17 @@ class InvitationsStore(
     private suspend fun join(ticket: Long, teamId: String) {
         val saved = workspace.memberships()
         if (!current(ticket)) return
-        applyMemberships(saved, saved.firstOrNull { it.id == teamId })
+        val team = saved.firstOrNull { it.id == teamId }
+        if (team == null && state.joining != null) {
+            state = state.copy(error = text(R.string.couldnt_load_teams))
+            return
+        }
+        if (applyMemberships(saved, team)) state = state.copy(joining = null)
     }
 
     private fun fail(e: Exception, invitationId: String? = null) {
         if (e is NuphosApi.Failure.Unauthorized) expired()
+        else if (state.joining != null) state = state.copy(error = text(R.string.couldnt_load_teams))
         else state = state.copy(error = errorText(e), errorId = invitationId)
     }
 

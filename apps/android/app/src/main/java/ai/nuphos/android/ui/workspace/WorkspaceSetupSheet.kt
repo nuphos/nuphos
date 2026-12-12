@@ -19,7 +19,7 @@ fun WorkspaceSetupSheet(store: WorkspaceSetupStore, invitations: InvitationsStor
     var name by remember { mutableStateOf("") }
     val state = store.state
     // Answering an invitation reads memberships back, so it and a create or join take turns.
-    val answering = invitations?.state?.busyId != null
+    val answering = invitations?.state?.busyId != null || invitations?.state?.let { it.joining != null && it.refreshing } == true
     DisposableEffect(store) {
         store.open()
         onDispose { store.close() }

@@ -53,6 +53,23 @@ class InvitationsStoreTest {
         assertNull(store.state.busyId)
     }
 
+    @Test fun retryAfterAcceptOnlyReadsMemberships() = runTest {
+        val invites = Invites(listOf(invitation))
+        val teams = Teams(listOf(joined)).apply { readError = IOException("offline") }
+        var selected: Team? = null
+        val store = InvitationsStore(invites, teams, this, { true }, { _, team -> selected = team; true }, {})
+        store.refresh(); advanceUntilIdle()
+        store.accept(invitation); advanceUntilIdle()
+        assertEquals(0, store.pendingCount)
+        assertNotNull(store.state.error)
+        teams.readError = null
+        store.retry(null); advanceUntilIdle()
+        assertEquals(joined, selected)
+        assertNull(store.state.error)
+        assertEquals(2, teams.reads)
+        assertEquals(listOf("accept:inv1"), invites.answered)
+    }
+
     @Test fun rejectOnlyDropsTheInvitation() = runTest {
         val invites = Invites(listOf(invitation))
         val teams = Teams(emptyList())
