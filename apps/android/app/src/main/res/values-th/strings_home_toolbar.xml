@@ -8,4 +8,5 @@
     <string name="home_toolbar_new_task">งานใหม่</string>
     <string name="home_toolbar_account">บัญชี</string>
     <string name="home_toolbar_close_workspace">ปิด</string>
+    <string name="home_toolbar_add_computer">เพิ่มคอมพิวเตอร์</string>
 </resources>

@@ -891,6 +891,24 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    /** iOS's inline bar: Close leading, the title centred, Add computer trailing and opening the connect guide. */
+    @Test fun computersSheetHeaderMatchesIosAndAddsAComputer() {
+        render()
+        select("runtimes")
+        val close = compose.onNodeWithTag("home-runtimes-close").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val add = compose.onNodeWithTag("home-runtimes-add").assertIsDisplayed().assertContentDescriptionEquals("Add computer")
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Computers & runtimes").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(close.right <= title.left && title.right <= add.left)
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals(root.center.x, title.center.x, 2f)
+        shot("computers-header")
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        waitText(app.getString(ai.nuphos.android.R.string.box_setup))
+        shot("computers-add")
+        noWrites()
+    }
+
     @Test fun computersSheetSurvivesSavedState() {
         val restoration = StateRestorationTester(compose)
         render(restoration = restoration)
