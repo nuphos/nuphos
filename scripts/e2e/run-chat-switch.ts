@@ -170,7 +170,7 @@ async function scenario(page: Page, stack: Stack, proxy: Proxy) {
   await focused(page, 'task, first open')
   await leave(page, taskA.title, ACK_A)
   await open(page, 'task, first open, reply in progress', long, {
-    history: 'Long E2E_LONG',
+    history: ['Long E2E_LONG', 'LONG_END'], // Prompt until the reply loads, then its end (#6780)
     newest: 'LONG_END',
     typedFrom: 'LONG_START',
     typedTo: 'LONG_END',
