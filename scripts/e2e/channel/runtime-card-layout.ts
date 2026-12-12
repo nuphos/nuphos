@@ -30,12 +30,7 @@ const panel = (page: Page) =>
     .filter({ has: page.getByRole('progressbar') })
     .last()
 
-/**
- * Opens the panel unless it already is, and leaves the pointer in it. A pane too narrow for a
- * docked panel floats it open or shut, and a floating panel closes once the pointer is left
- * outside it and its toggle, as a resize can leave it. So the pointer goes to the toggle first,
- * then into the panel once it has slid in, and the panel must still be open after the wait.
- */
+/** Opens the panel unless it is, with the pointer in it: a floating one closes once it is left. */
 async function showPanel(page: Page) {
   const toggle = page.locator('[data-summary-toggle]:visible').first()
 
