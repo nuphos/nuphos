@@ -10,4 +10,5 @@ cargo test --locked -p codex-exec-server --lib in_process_shell
 cargo test --locked -p codex-code-mode-runtime --features jsc,futures/async-await
 cargo test --locked -p codex-code-mode-host --lib parse_listen_url
 cargo test --locked -p codex-code-mode-host --test grpc listen_secret
-cargo test --locked -p nuphos-ios-runtime --lib
+# The Codex app-server that `codex::start` runs needs more than the default stack in a debug build.
+RUST_MIN_STACK=67108864 cargo test --locked -p nuphos-ios-runtime --lib

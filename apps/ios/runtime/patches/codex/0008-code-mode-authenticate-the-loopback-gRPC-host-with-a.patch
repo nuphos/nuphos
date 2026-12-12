@@ -5,20 +5,46 @@ Subject: [PATCH] code-mode: authenticate the loopback gRPC host with a
  per-launch secret
 
 ---
- codex-rs/code-mode-host/src/grpc_transport.rs | 32 ++++++++--
+ codex-rs/Cargo.lock                           |  1 +
+ codex-rs/code-mode-host/Cargo.toml            |  1 +
+ codex-rs/code-mode-host/src/grpc_transport.rs | 23 +++++--
  codex-rs/code-mode-host/src/transport.rs      | 26 ++++++--
  .../code-mode-host/src/transport_tests.rs     | 26 ++++++++
  codex-rs/code-mode-host/tests/grpc.rs         |  4 ++
  .../tests/grpc/listen_secret_tests.rs         | 61 +++++++++++++++++++
  .../code-mode/src/grpc_session/transport.rs   | 36 +++++++++--
- 6 files changed, 171 insertions(+), 14 deletions(-)
+ 8 files changed, 164 insertions(+), 14 deletions(-)
  create mode 100644 codex-rs/code-mode-host/tests/grpc/listen_secret_tests.rs
 
+diff --git a/codex-rs/Cargo.lock b/codex-rs/Cargo.lock
+index dd98870015..616ddeeeb1 100644
+--- a/codex-rs/Cargo.lock
++++ b/codex-rs/Cargo.lock
+@@ -2852,6 +2852,7 @@ dependencies = [
+  "codex-protocol",
+  "codex-utils-cargo-bin",
+  "codex-utils-process",
++ "constant_time_eq 0.3.1",
+  "futures",
+  "pretty_assertions",
+  "prost",
+diff --git a/codex-rs/code-mode-host/Cargo.toml b/codex-rs/code-mode-host/Cargo.toml
+index 60eb2121cd..3f6fa35f00 100644
+--- a/codex-rs/code-mode-host/Cargo.toml
++++ b/codex-rs/code-mode-host/Cargo.toml
+@@ -25,6 +25,7 @@ codex-code-mode-runtime = { workspace = true }
+ codex-otel = { workspace = true }
+ codex-otel-trace-websocket = { workspace = true }
+ codex-protocol = { workspace = true }
++constant_time_eq = { workspace = true }
+ futures = { workspace = true }
+ prost = "0.14.3"
+ serde_json = { workspace = true }
 diff --git a/codex-rs/code-mode-host/src/grpc_transport.rs b/codex-rs/code-mode-host/src/grpc_transport.rs
-index da655f4cc0..269885fc9e 100644
+index da655f4cc0..b92c9b5663 100644
 --- a/codex-rs/code-mode-host/src/grpc_transport.rs
 +++ b/codex-rs/code-mode-host/src/grpc_transport.rs
-@@ -8,6 +8,7 @@ use axum::extract::Request;
+@@ -8,11 +8,13 @@ use axum::extract::Request;
  use axum::http::Method;
  use axum::http::StatusCode;
  use axum::http::Version;
@@ -26,7 +52,13 @@ index da655f4cc0..269885fc9e 100644
  use axum::middleware;
  use axum::middleware::Next;
  use axum::routing::get;
-@@ -23,6 +24,7 @@ use crate::GrpcCodeModeHost;
+ use codex_code_mode_protocol::grpc::code_mode_host_server::CodeModeHostServer;
+ use codex_code_mode_protocol::host::MAX_FRAME_BYTES;
++use constant_time_eq::constant_time_eq;
+ use tokio::net::TcpListener;
+ use tonic::service::Routes;
+ use tonic::transport::Server;
+@@ -23,6 +25,7 @@ use crate::GrpcCodeModeHost;
  
  pub(super) async fn run_tcp_listener(
      bind_address: SocketAddr,
@@ -34,7 +66,7 @@ index da655f4cc0..269885fc9e 100644
      host: GrpcCodeModeHost,
  ) -> Result<()> {
      let listener = bind_tcp_listener(bind_address).await?;
-@@ -43,17 +45,29 @@ pub(super) async fn run_tcp_listener(
+@@ -43,17 +46,29 @@ pub(super) async fn run_tcp_listener(
      )
      .into_axum_router()
      .route("/healthz", get(|| async { StatusCode::OK }))
@@ -53,7 +85,7 @@ index da655f4cc0..269885fc9e 100644
 +                && !request
 +                    .headers()
 +                    .get(AUTHORIZATION)
-+                    .is_some_and(|sent| same_bytes(sent.as_bytes(), expected.as_bytes()))
++                    .is_some_and(|sent| constant_time_eq(sent.as_bytes(), expected.as_bytes()))
 +            {
 +                return Ok(
 +                    tonic::Status::unauthenticated("code-mode host secret required").into_http(),
@@ -68,23 +100,6 @@ index da655f4cc0..269885fc9e 100644
  
      Server::builder()
          .accept_http1(/*accept_http1*/ true)
-@@ -63,6 +77,16 @@ pub(super) async fn run_tcp_listener(
-         .context("code-mode gRPC TCP listener failed")
- }
- 
-+/// Compares without stopping at the first differing byte, so timing does not reveal the secret.
-+fn same_bytes(left: &[u8], right: &[u8]) -> bool {
-+    left.len() == right.len()
-+        && left
-+            .iter()
-+            .zip(right)
-+            .fold(0, |differences, (left, right)| differences | (left ^ right))
-+            == 0
-+}
-+
- pub(super) async fn bind_tcp_listener(bind_address: SocketAddr) -> Result<TcpIncoming> {
-     let listener = TcpListener::bind(bind_address)
-         .await
 diff --git a/codex-rs/code-mode-host/src/transport.rs b/codex-rs/code-mode-host/src/transport.rs
 index f91d7fb49d..2a35dd0781 100644
 --- a/codex-rs/code-mode-host/src/transport.rs
