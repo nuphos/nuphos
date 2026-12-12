@@ -127,7 +127,7 @@ struct TeamMembersSheet: View {
                     .foregroundStyle(Theme.body).frame(minHeight: 44)
                 }
                 .disabled(busy)
-                .accessibilityLabel(Text(member.displayName) + Text(", ") + Text(TeamRole.named(member.role).title))
+                .accessibilityLabel(Text(member.displayName) + Text(verbatim: ", ") + Text(TeamRole.named(member.role).title))
                 .accessibilityIdentifier("member-menu-\(member.id)")
             } else {
                 Text(TeamRole.named(member.role).title).font(.callout).foregroundStyle(Theme.muted)
@@ -145,11 +145,11 @@ struct TeamMembersSheet: View {
             Spacer(minLength: 8)
             Button("Resend") { run { try await resend(invitation) } }
                 .font(.callout).foregroundStyle(Theme.link).frame(minHeight: 44)
-                .accessibilityLabel(Text("Resend") + Text(", ") + Text(invitation.inviteeEmail))
+                .accessibilityLabel(Text("Resend") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
                 .accessibilityIdentifier("resend-\(invitation.id)")
             Button("Cancel") { cancelling = invitation }
                 .font(.callout).foregroundStyle(Theme.body).frame(minHeight: 44)
-                .accessibilityLabel(Text("Cancel") + Text(", ") + Text(invitation.inviteeEmail))
+                .accessibilityLabel(Text("Cancel") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
                 .accessibilityIdentifier("cancel-\(invitation.id)")
         }
         .buttonStyle(.plain).disabled(busy)
