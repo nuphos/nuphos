@@ -129,8 +129,8 @@ async function botUnit(conversation: Archivable, archiving = false): Promise<Arc
  * never a Bot nested there (NOT_A_BOT), stamped with the same `archivedAt`;
  * restoring brings back exactly the descendants carrying that stamp, so a
  * thread archived earlier on its own stays archived, and the Tasks above come
- * back too (see `restoreArchivedConversation`). Returns what moved, so a client
- * can follow the server.
+ * back too (see `restoreArchivedConversation`). Returns the unit that moved; a
+ * client finds the threads and Tasks that moved with it on its next read.
  */
 export async function setConversationArchived(
   sessionId: string,
