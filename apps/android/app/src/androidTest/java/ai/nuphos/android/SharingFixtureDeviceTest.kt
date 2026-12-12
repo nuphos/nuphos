@@ -101,7 +101,7 @@ class SharingFixtureDeviceTest {
         val api = Fixture(SessionAccess(GeneralAccess.View, listOf(person)), member)
         val state = SharingState(api) { false }
         var dark by mutableStateOf(false)
-        compose.setContent { NuphosTheme(darkTheme = dark) { ShareSessionSheet(state, null) {} } }
+        compose.setContent { NuphosTheme(darkTheme = dark) { ShareSessionSheet(state, null, viewerId = null) {} } }
         compose.waitUntil { state.access != null }
         compose.onNodeWithText("Team can view").assertExists()
         compose.onNodeWithText("Can view").assertExists()
@@ -115,14 +115,30 @@ class SharingFixtureDeviceTest {
     @Test fun unreadableSharingOffersRetry() {
         val api = Fixture(SessionAccess(GeneralAccess.View, listOf(person)), member).apply { unreadable = true }
         val state = SharingState(api) { true }
-        compose.setContent { NuphosTheme { ShareSessionSheet(state, null) {} } }
+        compose.setContent { NuphosTheme { ShareSessionSheet(state, null, viewerId = null) {} } }
         compose.waitUntil(5000) { state.loadError != null && !state.loading }
         compose.onNodeWithText("Synthetic load failure").assertExists()
         compose.onNodeWithText("General access").assertDoesNotExist()
         compose.runOnIdle { api.unreadable = false }
-        compose.onAllNodesWithTag("share-retry").onFirst().performClick()
+        compose.onNodeWithTag("share-retry").performClick()
         compose.waitUntil(5000) { state.access != null && state.loadError == null }
         compose.onNodeWithText("General access").assertExists()
         compose.onNodeWithText("Synthetic load failure").assertDoesNotExist()
+    }
+    /** The sheet's state outlives it, so a later read can fail after an earlier one worked: show only the error, never stale sections. */
+    @Test fun failedReloadHidesStaleSharing() {
+        val api = Fixture(SessionAccess(GeneralAccess.View, listOf(person)), member)
+        val state = SharingState(api) { true }
+        compose.setContent { NuphosTheme { ShareSessionSheet(state, null, viewerId = null) {} } }
+        compose.waitUntil(5000) { state.access != null && !state.loading }
+        compose.onNodeWithText("General access").assertExists()
+        api.unreadable = true
+        runBlocking { state.load() }
+        compose.waitUntil(5000) { state.loadError != null && !state.loading }
+        assertNotNull(state.access)
+        compose.onNodeWithText("Synthetic load failure").assertExists()
+        compose.onNodeWithText("General access").assertDoesNotExist()
+        compose.onNodeWithText("Add people").assertDoesNotExist()
+        compose.onNodeWithTag("share-retry").assertExists()
     }
 }

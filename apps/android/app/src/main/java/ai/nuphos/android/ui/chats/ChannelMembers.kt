@@ -377,7 +377,7 @@ internal fun ActionLine(icon: Int, text: String, tag: String, color: Color = Ios
 
 /** A row's spinner, as iOS's ProgressView. */
 @Composable
-internal fun Spinner() = CircularProgressIndicator(Modifier.size(18.dp).testTag("members-pending"), strokeWidth = 2.dp, color = LocalMuted.current)
+internal fun Spinner() = CircularProgressIndicator(Modifier.size(18.dp).testTag("grouped-pending"), strokeWidth = 2.dp, color = LocalMuted.current)
 
 /** The add page's `circle-plus` in brand text. */
 @Composable

@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String? = null, onDismiss: () -> Unit) {
+fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -99,11 +99,11 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String? = nul
                         } else Group(null) {
                             Line { Text(state.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
                             RowDivider(0.dp)
-                            ActionLine(R.drawable.members_circle_plus, stringResource(R.string.chat_share_retry), "share-retry",
+                            ActionLine(R.drawable.failed_turn_retry, stringResource(R.string.chat_share_retry), "share-retry",
                                 enabled = !state.loading && state.pending == null) { scope.launch { state.load() } }
                         }
                     }
-                    if (access != null) {
+                    if (access != null && state.loadError == null) {
                         item(key = "general") {
                             Group(stringResource(R.string.chat_share_general_access), shape = SingleRow) {
                                 TeamAccessRow(state, access, accessTitles) { scope.launch { state.general(it) } }
@@ -238,7 +238,7 @@ private fun InviteCard(state: SharingState, search: String, onSearch: (String) -
         state.membersError != null -> {
             Line { Text(state.membersError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
             RowDivider(0.dp)
-            ActionLine(R.drawable.members_circle_plus, stringResource(R.string.chat_share_retry), "share-retry",
+            ActionLine(R.drawable.failed_turn_retry, stringResource(R.string.chat_share_retry), "share-retry",
                 enabled = !state.loading && state.pending == null, onClick = onRetry)
         }
         state.members == null -> Line {
