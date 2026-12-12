@@ -1,8 +1,10 @@
 import { ownBody, withQuestionsInBody } from '@/lib/agent/tools-skilled/decision-tools'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
+import { closeInputRequest } from './closed-input-requests'
 import { agentConversations } from './shared'
 
+import type { ClosedInputRequest } from './closed-input-requests'
 import type { SecretField } from '@/lib/agent/tools-skilled/decision-secrets'
 import type { PersonalCredentialRef } from '@/lib/agent/tools-skilled/decision-tools'
 import type { ExplicitUserDecision } from '@/lib/agent/tools-skilled/types'
@@ -12,7 +14,7 @@ import type { WaitingAnswer } from '@/lib/agent/waiting-answers'
  * A request_user_decision card the owner has to answer, kept on the conversation
  * so an Inbox can list it across sessions. `id` is the card's tool call id. The
  * conversation keeps only open requests: answering, dismissing or withdrawing
- * one removes it.
+ * one moves it to `closedInputRequests`.
  */
 export type InputRequest = ExplicitUserDecision & {
   id: string
@@ -52,6 +54,8 @@ export type ComputerDesktop = { deviceId: string; display: number; title: string
 export type ConversationInputRequests = {
   /** The open questions asked through request_user_decision. */
   inputRequests?: InputRequest[]
+  /** The latest questions closed, newest last. */
+  closedInputRequests?: ClosedInputRequest[]
   /** The site each file a secure card saved was asked for; `local_browser` `fill` enters it nowhere else. */
   secretSites?: { path: string; site: string }[]
   botOnboarding?: 'pending' | 'active' | 'completed' | 'started'
@@ -196,12 +200,7 @@ export async function resolveInputRequest(
   userId: string,
   id: string,
 ): Promise<boolean> {
-  const result = await agentConversations().updateOne(
-    { sessionId, userId, 'inputRequests.id': id },
-    { $pull: { inputRequests: { id } } },
-  )
-
-  return result.matchedCount > 0
+  return closeInputRequest({ sessionId, userId, 'inputRequests.id': id }, id, 'answered')
 }
 
 /**
@@ -214,16 +213,15 @@ export async function withdrawInputRequest(
   userId: string,
   id: string,
 ): Promise<boolean> {
-  const result = await agentConversations().updateOne(
+  return closeInputRequest(
     {
       userId,
       'inputRequests.id': id,
       $or: [{ sessionId }, { inputRequests: { $elemMatch: { id, about: sessionId } } }],
     },
-    { $pull: { inputRequests: { id } } },
+    id,
+    'withdrawn',
   )
-
-  return result.matchedCount > 0
 }
 
 /** Withdraws every request past its `expiresAt`, as withdraw_user_decision would. */
@@ -257,7 +255,10 @@ export async function snoozeInputRequest(
 export async function reopenInputRequest(sessionId: string, userId: string, request: InputRequest) {
   await agentConversations().updateOne(
     { sessionId, userId, 'inputRequests.id': { $ne: request.id } },
-    { $push: { inputRequests: { $each: [request] } } },
+    {
+      $push: { inputRequests: { $each: [request] } },
+      $pull: { closedInputRequests: { id: request.id } },
+    },
   )
 }
 
