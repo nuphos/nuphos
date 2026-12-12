@@ -1,87 +1,132 @@
 package ai.nuphos.android.ui.components
 
-import androidx.compose.foundation.horizontalScroll
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.text.style.LineHeightStyle
-import ai.nuphos.android.ui.theme.IosText
-import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
-import com.mikepenz.markdown.compose.components.MarkdownComponent
-import com.mikepenz.markdown.compose.elements.MarkdownListItems
-import com.mikepenz.markdown.compose.elements.listDepth
-import org.intellij.markdown.MarkdownTokenTypes
-import org.intellij.markdown.ast.ASTNode
-import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.text.TextStyle
-import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
-import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
-import com.mikepenz.markdown.compose.elements.MarkdownCodeBackground
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.times
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosColor
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Size as CoilSize
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.compose.LocalMarkdownDimens
+import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
+import com.mikepenz.markdown.compose.components.MarkdownComponent
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
+import com.mikepenz.markdown.compose.elements.MarkdownListItems
 import com.mikepenz.markdown.compose.elements.MarkdownTable
 import com.mikepenz.markdown.compose.elements.MarkdownTableHeader
 import com.mikepenz.markdown.compose.elements.MarkdownTableRow
-import com.mikepenz.markdown.m3.elements.MarkdownCheckBox
+import com.mikepenz.markdown.compose.elements.listDepth
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.MarkdownAnimations
@@ -96,14 +141,19 @@ import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.model.rememberStreamingMarkdownState
 import com.mikepenz.markdown.utils.getUnescapedTextInNode
-import java.net.URI
-import androidx.compose.ui.res.stringResource
-import ai.nuphos.android.R
+import kotlinx.coroutines.delay
 import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
+import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.flavours.gfm.GFMElementTypes.HEADER
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes.CELL
+import java.net.URI
+
+/** Tracks whether we are already inside a [SelectionContainer] so nested blocks never double-wrap. */
+private val LocalInSelectionContainer = compositionLocalOf { false }
 
 @Composable
 fun MarkdownText(
@@ -115,6 +165,8 @@ fun MarkdownText(
     compact: Boolean = false,
     /** The body text in place of the chat's; with no colour set, it takes the surrounding content colour, as a Text does. */
     bodyStyle: TextStyle? = null,
+    /** Enables text selection across prose and code blocks without blocking link/image taps or scroll. */
+    selectable: Boolean = false,
 ) {
     val fallbackHandler = LocalUriHandler.current
     val uriHandler = remember(onLink, fallbackHandler) {
@@ -129,14 +181,49 @@ fun MarkdownText(
         if (streaming) streamLatch.value = true
     }
 
-    val markdown = remember(text) { htmlImagesAsMarkdown(text) }
+    val segments = remember(text) { splitMarkdownSegments(text) }
+    val spacing = if (compact) MarkdownSpacing.Bubble else MarkdownSpacing.Chat
+    val documentModifier = modifier.fillMaxWidth()
 
     CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalMarkdownStreaming provides streaming) {
-        val documentModifier = modifier.fillMaxWidth()
-        if (streamLatch.value) {
-            StreamingMarkdownDocument(markdown, documentModifier, compact, bodyStyle)
+        val body: @Composable () -> Unit = {
+            if (segments.size == 1 && segments[0] is MarkdownSegment.Markdown) {
+                val single = (segments[0] as MarkdownSegment.Markdown).text
+                if (streamLatch.value) {
+                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle)
+                } else {
+                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle)
+                }
+            } else {
+                Column(documentModifier, verticalArrangement = Arrangement.spacedBy(spacing.paragraph.dp)) {
+                    segments.forEachIndexed { index, segment ->
+                        when (segment) {
+                            is MarkdownSegment.Markdown -> {
+                                val useStreaming = streamLatch.value && index == segments.lastIndex
+                                if (useStreaming) {
+                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle)
+                                } else {
+                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle)
+                                }
+                            }
+                            is MarkdownSegment.Image -> NuphosMarkdownImage(
+                                url = segment.url,
+                                alt = segment.alt,
+                                onLink = { uriHandler.openUri(it) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (selectable && !LocalInSelectionContainer.current) {
+            SelectionContainer(Modifier.testTag("assistant-selectable")) {
+                CompositionLocalProvider(LocalInSelectionContainer provides true) {
+                    body()
+                }
+            }
         } else {
-            StaticMarkdownDocument(markdown, documentModifier, compact, bodyStyle)
+            body()
         }
     }
 }
@@ -214,7 +301,7 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None),
     )
     val textColor = if (bodyStyle == null) MaterialTheme.colorScheme.onSurface else bodyStyle.color.takeOrElse { LocalContentColor.current }
-    // iOS shades code with 5% black in light appearance and 10% white in dark, over whatever it sits on.
+    // iOS CodeBlockDefaults: 5% black in light appearance and 10% white in dark, over whatever it sits on.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val codeShade = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
     val colors = markdownColor(text = textColor, codeBackground = codeShade, inlineCodeBackground = codeShade)
@@ -249,10 +336,10 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Co
     val capCenter = with(LocalDensity.current) { (body.fontSize.value * CAP_HEIGHT / 2).sp.toDp() }
     val components = markdownComponents(
         codeFence = gapped { model -> MarkdownCodeFence(model.content, model.node, model.typography.code) { code, language, style ->
-            NuphosCodeBlock(code, language, style)
+            NuphosCodeBlock(code, language, style, codeShade, textColor)
         } },
         codeBlock = gapped { model -> MarkdownCodeBlock(model.content, model.node, model.typography.code) { code, language, style ->
-            NuphosCodeBlock(code, language, style)
+            NuphosCodeBlock(code, language, style, codeShade, textColor)
         } },
         heading1 = gapped(CurrentComponentsBridge.heading1),
         heading2 = gapped(CurrentComponentsBridge.heading2),
@@ -414,25 +501,264 @@ private fun Modifier.trimBottom(amount: Dp) = layout { measurable, constraints -
 }
 
 @Composable
-private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle) {
+private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle, codeShade: Color, textColor: Color) {
     if (Visualize.runs(language, code) && !LocalMarkdownStreaming.current) {
-        VisualizeBlock(code) { CodeBlockBody(code, language, style) }
+        DisableSelection {
+            VisualizeBlock(code) { CodeBlockBody(code, language, style, codeShade, textColor) }
+        }
     } else {
-        CodeBlockBody(code, language, style)
+        CodeBlockBody(code, language, style, codeShade, textColor)
     }
 }
 
+/**
+ * Code block aligned with iOS MarkdownView `CodeView`: 8dp continuous corners (`NuphosShapes.extraSmall`),
+ * translucent shaded body (`5%` black light / `10%` white dark) with the same layer stacked on the header
+ * bar (no outer border or divider), monospace 13sp/18sp code with horizontal scroll, and Copy button with
+ * 1.5s checkmark confirmation.
+ */
 @Composable
-private fun CodeBlockBody(code: String, language: String?, style: TextStyle) {
-    MarkdownCodeBackground(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        shape = RoundedCornerShape(8.dp),
-        showHeader = true, language = language, code = code,
+private fun CodeBlockBody(code: String, language: String?, style: TextStyle, codeShade: Color, textColor: Color) {
+    val context = LocalContext.current
+    val copyLabel = stringResource(R.string.markdown_copy_code)
+    val copiedState = stringResource(R.string.markdown_code_copied)
+    var copyToken by remember(code) { mutableIntStateOf(0) }
+    var copied by remember(code) { mutableStateOf(false) }
+    LaunchedEffect(copyToken) {
+        if (copyToken == 0) return@LaunchedEffect
+        copied = true
+        delay(CODE_COPY_FEEDBACK_MS)
+        copied = false
+    }
+    val headerLabel = language?.trim()?.takeIf { it.isNotEmpty() }?.uppercase() ?: "</>"
+    Surface(
+        shape = MaterialTheme.shapes.extraSmall,
+        color = codeShade,
+        modifier = Modifier.fillMaxWidth().testTag("markdown-code-block"),
     ) {
-        SelectionContainer {
-            Text(code, style = style, modifier = Modifier
-                .horizontalScroll(rememberScrollState()).padding(12.dp))
+        Column(Modifier.fillMaxWidth()) {
+            DisableSelection {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(codeShade)
+                        .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = headerLabel,
+                        style = IosText.footnote.copy(fontFamily = FontFamily.Monospace),
+                        color = LocalMuted.current,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText(headerLabel, code))
+                            copyToken++
+                        },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .semantics {
+                                if (copied) stateDescription = copiedState
+                            }
+                            .testTag("code-block-copy"),
+                    ) {
+                        Icon(
+                            painter = painterResource(if (copied) R.drawable.failed_turn_check else R.drawable.failed_turn_copy),
+                            contentDescription = copyLabel,
+                            modifier = Modifier.size(15.dp),
+                            tint = if (copied) IosColor.success else LocalMuted.current,
+                        )
+                    }
+                }
+            }
+            val codeText: @Composable () -> Unit = {
+                Text(
+                    text = code.trimEnd('\n'),
+                    style = style,
+                    color = textColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(12.dp),
+                )
+            }
+            if (LocalInSelectionContainer.current) codeText() else SelectionContainer { codeText() }
+        }
+    }
+}
+
+/** Matches iOS `CodeView.copyFeedbackDuration = 1.5`. */
+private const val CODE_COPY_FEEDBACK_MS = 1_500L
+
+/**
+ * Inline or standalone HTTPS Markdown / `<img>` image matching iOS `MarkdownImage`
+ * (`AssistantMarkdown.swift:144-180`): 12dp rounded corners, 1dp bubble border, max height 260dp
+ * scaled to fit, 195x130dp bubble loading placeholder, tappable URL link on error, and full-screen
+ * zoomable preview on tap.
+ */
+@Composable
+private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Unit) {
+    var previewing by remember(url) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val request = remember(url, context) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(CoilSize.ORIGINAL)
+            .build()
+    }
+    val painter = rememberAsyncImagePainter(model = request)
+    val state by painter.state.collectAsState()
+    val shape = RoundedCornerShape(MARKDOWN_IMAGE_RADIUS)
+    val label = alt.ifBlank { stringResource(R.string.markdown_image_alt) }
+
+    DisableSelection {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            val availableWidth = maxWidth
+            when (state) {
+                is AsyncImagePainter.State.Success -> {
+                    val intrinsic = painter.intrinsicSize
+                    val ratio = if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) {
+                        intrinsic.width / intrinsic.height
+                    } else {
+                        16f / 9f
+                    }
+                    val targetWidth = minOf(availableWidth, MARKDOWN_IMAGE_MAX_HEIGHT * ratio)
+                    val targetHeight = (targetWidth / ratio).coerceAtMost(MARKDOWN_IMAGE_MAX_HEIGHT)
+                    Image(
+                        painter = painter,
+                        contentDescription = label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(width = targetWidth, height = targetHeight)
+                            .clip(shape)
+                            .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, shape)
+                            .clickable(role = Role.Image) { previewing = true }
+                            .testTag("markdown-image"),
+                    )
+                }
+                is AsyncImagePainter.State.Error -> {
+                    Text(
+                        text = url,
+                        style = IosText.body.copy(color = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .clickable(role = Role.Button) { onLink(url) }
+                            .testTag("markdown-image-error"),
+                    )
+                }
+                else -> {
+                    Box(
+                        modifier = Modifier
+                            .size(
+                                width = minOf(availableWidth, MARKDOWN_IMAGE_PLACEHOLDER_WIDTH),
+                                height = MARKDOWN_IMAGE_PLACEHOLDER_HEIGHT,
+                            )
+                            .clip(shape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .testTag("markdown-image-loading"),
+                    )
+                }
+            }
+        }
+    }
+
+    if (previewing) {
+        MarkdownImagePreviewDialog(url = url, alt = label, onDismiss = { previewing = false })
+    }
+}
+
+/** Matches iOS `MarkdownImage`: `side = 260`, `cornerRadius = 12`, placeholder `side * 0.75` x `side / 2`. */
+private val MARKDOWN_IMAGE_MAX_HEIGHT = 260.dp
+private val MARKDOWN_IMAGE_PLACEHOLDER_WIDTH = 195.dp
+private val MARKDOWN_IMAGE_PLACEHOLDER_HEIGHT = 130.dp
+private val MARKDOWN_IMAGE_RADIUS = 12.dp
+
+@Composable
+private fun MarkdownImagePreviewDialog(url: String, alt: String, onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+            }
+            onDispose {}
+        }
+        val context = LocalContext.current
+        val request = remember(url, context) {
+            ImageRequest.Builder(context).data(url).size(CoilSize.ORIGINAL).build()
+        }
+        val painter = rememberAsyncImagePainter(model = request)
+        val state by painter.state.collectAsState()
+        var scale by remember(url) { mutableFloatStateOf(1f) }
+        var offset by remember(url) { mutableStateOf(Offset.Zero) }
+        var containerSize by remember { mutableStateOf(IntSize.Zero) }
+        fun bounded(candidate: Offset, zoom: Float): Offset {
+            val maxX = (containerSize.width * (zoom - 1f) / 2f).coerceAtLeast(0f)
+            val maxY = (containerSize.height * (zoom - 1f) / 2f).coerceAtLeast(0f)
+            return Offset(candidate.x.coerceIn(-maxX, maxX), candidate.y.coerceIn(-maxY, maxY))
+        }
+        val transform = rememberTransformableState { zoom, pan, _ ->
+            scale = (scale * zoom).coerceIn(1f, 4f)
+            offset = if (scale <= 1.01f) Offset.Zero else bounded(offset + pan, scale)
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .safeDrawingPadding()
+                .testTag("markdown-image-preview"),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss, modifier = Modifier.testTag("markdown-image-preview-close")) {
+                    Text(stringResource(R.string.chat_image_close), color = Color.White)
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { scale = 1f; offset = Offset.Zero }) {
+                    Text(stringResource(R.string.chat_image_reset_zoom), color = Color.White)
+                }
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clipToBounds()
+                    .onSizeChanged { containerSize = it }
+                    .transformable(transform, canPan = { scale > 1.01f })
+                    .pointerInput(url) {
+                        detectTapGestures(onDoubleTap = {
+                            scale = if (scale > 1.01f) 1f else 2f
+                            offset = Offset.Zero
+                        })
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                when (state) {
+                    is AsyncImagePainter.State.Success -> Image(
+                        painter = painter,
+                        contentDescription = alt,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y
+                            },
+                    )
+                    is AsyncImagePainter.State.Error -> Text(stringResource(R.string.chat_image_unavailable), color = Color.White)
+                    else -> Text(stringResource(R.string.chat_image_loading), color = Color.White)
+                }
+            }
         }
     }
 }
@@ -445,12 +771,14 @@ private fun NuphosMarkdownTable(model: MarkdownComponentModel) {
         val availableWidth = maxWidth
         Column {
             if (columns * dimens.tableCellWidth > availableWidth) {
-                Text(
-                    stringResource(R.string.shell_table_swipe_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+                DisableSelection {
+                    Text(
+                        stringResource(R.string.shell_table_swipe_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
             }
             MarkdownTable(
                 content = model.content,
@@ -487,43 +815,136 @@ internal fun containsMarkdownTable(markdown: String): Boolean {
 internal fun bareUrlEnd(literal: String): Int =
     literal.indexOfFirst { it.code > 0x7F && it.category.code[0] in "PZ" }.takeIf { it >= 0 } ?: literal.length
 
-private val IMG_TAG = Regex("""<img\b[^>\n]*>""", RegexOption.IGNORE_CASE)
+private val MARKDOWN_IMAGE_PATTERN = """!\[([^\]\n]*)\]\((https://[^\s()]+)\)"""
+private val IMAGE_TOKEN = Regex("""\[$MARKDOWN_IMAGE_PATTERN\]\([^)\s]*\)|$MARKDOWN_IMAGE_PATTERN|<img\b[^>\n]*>""", RegexOption.IGNORE_CASE)
+private val MARKDOWN_IMAGE_PARTS = Regex(MARKDOWN_IMAGE_PATTERN, RegexOption.IGNORE_CASE)
 private val IMG_SOURCE = Regex("""\bsrc\s*=\s*["'](https://[^"'\s]+)["']""", RegexOption.IGNORE_CASE)
-private val IMG_ALT = Regex("""\balt\s*=\s*"([^"\n]*)"""", RegexOption.IGNORE_CASE)
+private val IMG_ALT = Regex("""\balt\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')""", RegexOption.IGNORE_CASE)
 private val CODE_SPAN = Regex("""(`+).+?\1""")
 private val FENCE_RUN = Regex("""^(`{3,}|~{3,})""")
 
+/** Mirrors iOS `MarkdownImages.Segment` (#6426). */
+internal sealed class MarkdownSegment {
+    data class Markdown(val text: String) : MarkdownSegment()
+    data class Image(val url: String, val alt: String) : MarkdownSegment()
+}
+
+private sealed class LinePiece {
+    data class Text(val value: String) : LinePiece()
+    data class Image(val url: String, val alt: String) : LinePiece()
+}
+
 /**
- * The renderer drops HTML, so an `<img src="https://…">` tag, on its own line or in a table cell, would show
- * nothing. Each one becomes `![alt](https://…)`, as iOS shows it (#6426). An http source, and a tag in a code
- * block or inline code, stay as written; width and height are not kept.
+ * Splits [text] around HTTPS Markdown images, linked images, and `<img src="https://…">` tags,
+ * matching iOS `MarkdownImages.segments` (#6426). Table images keep their alt text in the cell and
+ * render immediately after the table; fenced code, indented code, inline code, and non-https sources
+ * stay untouched.
  */
-internal fun htmlImagesAsMarkdown(text: String): String {
-    if (!text.contains("<img", ignoreCase = true)) return text
+internal fun splitMarkdownSegments(text: String): List<MarkdownSegment> {
+    if (!text.contains("![") && !text.contains("<img", ignoreCase = true)) {
+        return listOf(MarkdownSegment.Markdown(text))
+    }
+    val segments = mutableListOf<MarkdownSegment>()
+    val lines = mutableListOf<String>()
+    val tableImages = mutableListOf<MarkdownSegment.Image>()
     var fence: String? = null
-    return text.split("\n").joinToString("\n") { line ->
+
+    fun flush() {
+        val trimmedLines = lines.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+        val md = trimmedLines.joinToString("\n")
+        if (md.isNotBlank()) segments += MarkdownSegment.Markdown(md)
+        lines.clear()
+    }
+
+    fun endTable() {
+        if (tableImages.isEmpty()) return
+        flush()
+        segments += tableImages
+        tableImages.clear()
+    }
+
+    for (line in text.split("\n")) {
         val trimmed = line.trimStart(' ')
         val shallow = line.length - trimmed.length < 4
+        if (fence != null || !trimmed.startsWith("|")) endTable()
         val run = if (shallow) FENCE_RUN.find(trimmed)?.value else null
         val open = fence
         when {
             open != null -> {
-                if (run != null && run[0] == open[0] && run.length >= open.length && trimmed.trimEnd() == run) fence = null
-                line
+                if (run != null && run[0] == open[0] && run.length >= open.length && trimmed.trimEnd() == run) {
+                    fence = null
+                }
+                lines += line
             }
-            run != null -> { fence = run; line }
-            !shallow -> line
-            else -> {
-                val code = CODE_SPAN.findAll(line).map { it.range }.toList()
-                IMG_TAG.replace(line) { tag ->
-                    val source = IMG_SOURCE.find(tag.value)?.groupValues?.get(1)
-                    if (source == null || code.any { it.first <= tag.range.last && tag.range.first <= it.last }) return@replace tag.value
-                    val alt = IMG_ALT.find(tag.value)?.groupValues?.get(1).orEmpty().replace(Regex("""[\\\[\]]"""), """\\$0""")
-                    "![$alt](${source.replace("&amp;", "&").replace("(", "%28").replace(")", "%29")})"
+            run != null -> {
+                fence = run
+                lines += line
+            }
+            shallow -> {
+                val pieces = splitImageLine(line)
+                if (pieces == null) {
+                    lines += line
+                } else if (trimmed.startsWith("|")) {
+                    // Keep alt text inside the table cell and show the images right after the table, as on iOS.
+                    lines += pieces.joinToString(" ") { piece ->
+                        when (piece) {
+                            is LinePiece.Text -> piece.value
+                            is LinePiece.Image -> {
+                                tableImages += MarkdownSegment.Image(piece.url, piece.alt)
+                                piece.alt
+                            }
+                        }
+                    }
+                } else {
+                    for (piece in pieces) {
+                        when (piece) {
+                            is LinePiece.Text -> lines += piece.value
+                            is LinePiece.Image -> {
+                                flush()
+                                segments += MarkdownSegment.Image(piece.url, piece.alt)
+                            }
+                        }
+                    }
                 }
             }
+            else -> lines += line
         }
     }
+    endTable()
+    flush()
+    return segments.ifEmpty { listOf(MarkdownSegment.Markdown(text)) }
+}
+
+private fun splitImageLine(line: String): List<LinePiece>? {
+    val codeRanges = CODE_SPAN.findAll(line).map { it.range }.toList()
+    val pieces = mutableListOf<LinePiece>()
+    var cursor = 0
+    for (match in IMAGE_TOKEN.findAll(line)) {
+        if (codeRanges.any { it.first <= match.range.last && match.range.first <= it.last }) continue
+        val parsed = parseImageToken(match.value) ?: continue
+        val before = line.substring(cursor, match.range.first).trim()
+        if (before.isNotEmpty()) pieces += LinePiece.Text(before)
+        pieces += parsed
+        cursor = match.range.last + 1
+    }
+    if (pieces.isEmpty()) return null
+    val after = line.substring(cursor).trim()
+    if (after.isNotEmpty()) pieces += LinePiece.Text(after)
+    return pieces
+}
+
+private fun parseImageToken(token: String): LinePiece.Image? {
+    if (token.startsWith("<")) {
+        val src = IMG_SOURCE.find(token)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return null
+        val altMatch = IMG_ALT.find(token)
+        val alt = altMatch?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
+            ?: altMatch?.groupValues?.get(2).orEmpty()
+        return LinePiece.Image(src, alt)
+    }
+    val parts = MARKDOWN_IMAGE_PARTS.find(token) ?: return null
+    val alt = parts.groupValues[1]
+    val src = parts.groupValues[2].replace("&amp;", "&")
+    return LinePiece.Image(src, alt)
 }
 
 internal sealed class MarkdownStreamUpdate {

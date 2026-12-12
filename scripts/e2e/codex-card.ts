@@ -27,7 +27,6 @@ export async function openCodexCard(page: Page, tile: string | RegExp, button: s
           )
       )
         return card
-      await page.keyboard.press('Escape')
     }
   }
   throw new Error(`No Codex details offer ${button}${clicked}`)

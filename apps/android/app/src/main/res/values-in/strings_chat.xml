@@ -74,6 +74,11 @@
     <string name="chat_image_next">Berikutnya</string>
     <string name="chat_image_zoom_in">Perbesar</string>
     <string name="chat_image_zoom_percent">Zoom %1$d%%</string>
+    <string name="chat_image_zoom_out">Perkecil</string>
+    <string name="chat_image_zoom_level">Tingkat zoom</string>
+    <string name="chat_image_zoom_fit">Zoom agar pas</string>
+    <string name="chat_image_file_options">Opsi file</string>
+    <string name="chat_image_copy_name">Salin nama file</string>
     <string name="chat_video_position">Video %1$d dari %2$d</string>
     <string name="chat_video_ready">Siap diputar</string>
     <string name="chat_video_loading">Memuat video</string>
@@ -206,11 +211,18 @@
     <string name="chat_summary_idle_since">Menganggur · %1$s</string>
     <string name="chat_bot_details_no_triggers">Minta di sini untuk menjadwalkan pekerjaan rutin.</string>
     <string name="chat_summary_paused">Dijeda</string>
-    <string name="chat_bot_instructions">Instruksi Bot</string>
-    <string name="chat_bot_instructions_edit">Edit instruksi</string>
-    <string name="chat_bot_instructions_none">Belum ada</string>
     <string name="chat_dock_browser_tabs">Dock</string>
     <string name="chat_dock_open_address">Buka %1$s</string>
     <string name="chat_dock_untitled_tab">Tanpa judul</string>
     <string name="chat_dock_close_tab">Tutup tab</string>
+    <string name="chat_bot_edit">Edit Bot</string>
+    <string name="chat_bot_access">Akses</string>
+    <string name="chat_bot_access_all">Semua</string>
+    <string name="chat_bot_read_only">Hanya baca</string>
+    <string name="chat_bot_edit_name">Nama</string>
+    <string name="chat_bot_edit_character">Karakter</string>
+    <string name="chat_bot_edit_background">Latar</string>
+    <string name="chat_bot_edit_instructions">Instruksi</string>
+    <string name="chat_bot_edit_instructions_placeholder">Beri tahu Bot ini cara bekerja…</string>
+    <string name="chat_bot_edit_save_failed">Tidak dapat menyimpan Bot</string>
 </resources>

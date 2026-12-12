@@ -29,7 +29,7 @@ bun run bundle -- --executables-out ../.build/out --out dist/bundle.zip
 
 `--executables-out` is the output of `../scripts/build-all.sh` (or the `android-runtime-*` artifacts of the Android runtime workflow, which runs this script and keeps the zip as a short-lived artifact). Every entry in the zip is mode 0644: the JavaScript runs through the bundled `node` and the executables ship as native libraries, so nothing in it needs the executable bit. Each patch fails the build when the code it patches has moved, so a desktop change cannot silently drop one.
 
-To package it, build the app with `-PnuphosRuntimeExecutables=true` and `NUPHOS_PHONE_BUNDLE` set to the zip; it lands in the APK's assets as `phone/bundle.zip`. The app code that starts it is not here yet.
+To package it, build the app with `-PnuphosRuntimeExecutables=true` and `NUPHOS_PHONE_BUNDLE` set to the zip; it lands in the APK's assets as `phone/bundle.zip`. The app unpacks it and starts `phone.cjs` with the bundled `node` (`PhoneRuntimeBundle` in `apps/android/app/src/main/java/ai/nuphos/android/phone`), only in a debug build made with that flag.
 
 ## Where this code comes from
 

@@ -799,7 +799,6 @@ pub async fn serve(config: ServeConfig) -> anyhow::Result<()> {
                 app = app.route("/acp", get(adapters::acp_server::ws_upgrade));
                 if adapters::runtime_credentials::console_enabled() {
                     app = app
-                        .merge(adapters::runtime_pairing::routes())
                         .merge(adapters::runtime_console::routes())
                         .merge(adapters::runtime_console_ui::routes());
                 }

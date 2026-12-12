@@ -53,6 +53,8 @@ export function CustomProviderFields({
   }
   const [checkError, setCheckError] = useState<string | null>(null)
   const opencode = provider === 'opencode'
+  // Antigravity runs its own models, by the Gemini API's names, so it takes no model ids.
+  const gemini = provider === 'antigravity'
   const azure = draft.kind === 'azure'
   const problem = azure ? resourceProblem(draft.resource) : urlProblem(draft.baseUrl)
   const update = (patch: Partial<ProviderDraft>) => {
@@ -73,8 +75,8 @@ export function CustomProviderFields({
     }
   }
 
-  // Azure OpenAI serves OpenAI's API, which Claude Code doesn't speak.
-  const offersAzure = provider !== 'claude-code'
+  // Azure OpenAI serves OpenAI's API, which Claude Code and Antigravity don't speak.
+  const offersAzure = provider === 'codex' || provider === 'opencode'
   const kinds = [
     ...(modal ? [{ value: 'none', label: SIGN_IN[provider] ?? t('OpenCode providers') }] : []),
     { value: 'openai', label: t('Custom endpoint') },
@@ -130,7 +132,13 @@ export function CustomProviderFields({
         <Row
           modal={modal}
           label={t('Base URL')}
-          hint={t('Your gateway or a compatible API. https://, or http:// to this computer.')}
+          hint={
+            gemini
+              ? t(
+                  'The Gemini API, https://generativelanguage.googleapis.com, or a gateway serving it.',
+                )
+              : t('Your gateway or a compatible API. https://, or http:// to this computer.')
+          }
           problem={problem}
         >
           <input
@@ -139,7 +147,7 @@ export function CustomProviderFields({
             spellCheck={false}
             autoFocus={!modal}
             value={draft.baseUrl}
-            placeholder="https://"
+            placeholder={gemini ? 'https://generativelanguage.googleapis.com' : 'https://'}
             aria-invalid={problem ? true : undefined}
             onChange={(event) => update({ baseUrl: event.target.value })}
             className={inputClass(problem)}
@@ -176,25 +184,27 @@ export function CustomProviderFields({
           />
         )}
       </Row>
-      <Row
-        modal={modal}
-        label={azure ? t('Deployment names') : t('Model IDs')}
-        hint={
-          azure
-            ? t('Not the model name. One per line; the first one is the default.')
-            : opencode
-              ? t('One per line; the first one is the default.')
-              : t('Optional. The first one is the default in Model settings.')
-        }
-      >
-        <textarea
-          rows={2}
-          spellCheck={false}
-          value={draft.models}
-          onChange={(event) => update({ models: event.target.value })}
-          className={clsx(inputClass(), 'h-auto py-2')}
-        />
-      </Row>
+      {!gemini && (
+        <Row
+          modal={modal}
+          label={azure ? t('Deployment names') : t('Model IDs')}
+          hint={
+            azure
+              ? t('Not the model name. One per line; the first one is the default.')
+              : opencode
+                ? t('One per line; the first one is the default.')
+                : t('Optional. The first one is the default in Model settings.')
+          }
+        >
+          <textarea
+            rows={2}
+            spellCheck={false}
+            value={draft.models}
+            onChange={(event) => update({ models: event.target.value })}
+            className={clsx(inputClass(), 'h-auto py-2')}
+          />
+        </Row>
+      )}
       <div className="flex items-center gap-3">
         <Button
           size="sm"

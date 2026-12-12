@@ -126,6 +126,9 @@ try {
   child.stdin.end()
   child.kill()
   await exited
-  // Windows keeps the directory locked for a moment after Codex exits.
-  rmSync(base, { recursive: true, force: true, maxRetries: 10 })
+  try {
+    rmSync(base, { recursive: true, force: true })
+  } catch {
+    // Windows can keep the directory locked after Codex exits; a leftover temp directory is harmless.
+  }
 }

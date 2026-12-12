@@ -18,7 +18,6 @@ use subtle::ConstantTimeEq;
 use tokio::sync::broadcast;
 use tracing::{error, info, warn};
 
-use super::runtime_pairing::PairingCodes;
 use super::session_owners::SessionOwners;
 
 pub const TRANSPORT_PREFIX: &str = "nrt_";
@@ -126,7 +125,6 @@ struct Inner {
 pub struct CredentialStore {
     dir: Option<PathBuf>,
     instance_id: String,
-    pub pairing: PairingCodes,
     pub sessions: SessionOwners,
     env_transport: Option<String>,
     env_control: Option<String>,
@@ -263,7 +261,6 @@ impl CredentialStore {
         Self {
             dir,
             instance_id,
-            pairing: PairingCodes::from_env(),
             sessions,
             env_transport: env_transport.filter(|k| !k.is_empty()),
             env_control: env_control.filter(|k| !k.is_empty()),

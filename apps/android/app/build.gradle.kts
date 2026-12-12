@@ -85,9 +85,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlin {
-        jvmToolchain(17)
-    }
     // Lists the values-<locale> languages in system settings, as Desktop's languages.
     androidResources {
         generateLocaleConfig = true

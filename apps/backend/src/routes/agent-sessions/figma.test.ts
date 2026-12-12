@@ -160,13 +160,37 @@ describe('session-scoped Figma execution', () => {
     expect(calls).toHaveLength(1)
   })
   test.each([
-    'FIGMA_ADD_A_COMMENT_TO_A_FILE',
-    'FIGMA_DELETE_A_COMMENT',
     'FIGMA_CREATE_A_WEBHOOK',
     'FIGMA_CREATE_MODIFY_DELETE_VARIABLES',
     'FIGMA_DOWNLOAD_FIGMA_IMAGES',
-  ])('refuses %s, which is not on the read-only list', async (tool) => {
+  ])('refuses %s, which is not on the allow-list', async (tool) => {
     expect((await execute({ tool, arguments: { file_key: 'AbCdEf0123456789' } })).status).toBe(400)
+    expect(calls).toHaveLength(0)
+  })
+  test('posts a comment through the same gate as a read', async () => {
+    const response = await execute({
+      tool: 'FIGMA_ADD_A_COMMENT_TO_A_FILE',
+      arguments: { file_key: 'AbCdEf0123456789', message: 'Spacing looks off here' },
+    })
+
+    expect(response.status).toBe(200)
+    expect(calls[1]?.url).toEndWith('/tools/execute/FIGMA_ADD_A_COMMENT_TO_A_FILE')
+    expect(calls[1]?.body).toMatchObject({
+      version: '20261101_00',
+      connected_account_id: 'ca_fixture',
+      arguments: { file_key: 'AbCdEf0123456789', message: 'Spacing looks off here' },
+    })
+  })
+  test('denies a comment when the session has not selected the account', async () => {
+    selected = []
+    expect(
+      (
+        await execute({
+          tool: 'FIGMA_ADD_A_COMMENT_TO_A_FILE',
+          arguments: { file_key: 'AbCdEf0123456789', message: 'hi' },
+        })
+      ).status,
+    ).toBe(403)
     expect(calls).toHaveLength(0)
   })
   test('forwards typed arguments to the pinned toolkit version', async () => {

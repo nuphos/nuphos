@@ -40,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">Gunakan maksimal 120 karakter.</string>
     <string name="chats_new_bot_full_access">Bot baru dimulai dengan akses penuh, sehingga dapat bertindak tanpa bertanya terlebih dahulu.</string>
     <string name="chats_back">Kembali</string>
+    <string name="chats_bot_inbox_entry">Kotak Masuk, %1$d tertunda</string>
     <string name="chats_desktop">Desktop</string>
     <string name="chats_empty_chat_body">Semua orang di sini melihat setiap pesan dan memutuskan sendiri apakah akan membalas, seperti di obrolan grup pada umumnya.</string>
     <string name="chats_scroll_to_latest">Gulir ke pesan terbaru</string>
@@ -108,4 +109,5 @@
     <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
     <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
     <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
+    <string name="chats_working_open">Buka tugas</string>
 </resources>

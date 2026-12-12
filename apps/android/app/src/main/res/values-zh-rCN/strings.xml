@@ -18,7 +18,7 @@
     <string name="stop">停止</string>
     <string name="coming_soon">即将在 Nuphos App 推出。</string>
     <string name="no_chats">还没有任务</string>
-    <string name="no_chats_body">你和你的 Bot 开始的任务都会显示在这里。点按 + 开始一个任务。</string>
+    <string name="no_chats_body">你开始的任务会显示在这里。点按 + 开始一个任务。</string>
     <string name="couldnt_load_chats">无法加载任务</string>
     <string name="couldnt_load_plans">无法加载计划</string>
     <string name="couldnt_load_teams">无法加载团队</string>
@@ -31,6 +31,6 @@
     <string name="approve_once">批准一次</string>
     <string name="deny">拒绝</string>
     <string name="auto_mode">自动模式</string>
-    <string name="bypass_permissions">绕过权限检查</string>
+    <string name="bypass_permissions">完全访问</string>
     <string name="shell_desktop_trackpad">拖动以移动指针。轻点即可单击，双指滑动即可滚动。</string>
 </resources>

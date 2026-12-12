@@ -15,7 +15,14 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 import { patchDesktopBridge } from '../../../../desktop/local-runtime/adapter-patches.mjs'
-import { patchRuntime, stageNpmLicenses, stageRuntime, stageTools } from '../bundle.mjs'
+import {
+  NPM_WITHOUT_LICENSE_TEXT,
+  patchRuntime,
+  stageNpm,
+  stageNpmLicenses,
+  stageRuntime,
+  stageTools,
+} from '../bundle.mjs'
 import { patchBridgeEntry, patchBridgeEnv, patchCodexAppServer } from '../bundle-patches.mjs'
 import { runtimeAdapter } from '../phone-lib.ts'
 
@@ -111,12 +118,12 @@ test('tools/ collects every build part licences, the applet list and the pinned 
     mkdirSync(path.join(out, part, 'licenses', file), { recursive: true })
     writeFileSync(path.join(out, part, 'licenses', file, 'LICENSE'), file)
   }
-  writeFileSync(path.join(out, 'android-runtime-musl', 'busybox-applets.txt'), 'awk\nwget\n')
+  writeFileSync(path.join(out, 'android-runtime-musl', 'busybox-applets.txt'), 'awk\nvi\n')
   const tools = path.join(tempDir(t), 'tools')
   stageTools(tools, out)
   assert.equal(readFileSync(path.join(tools, 'licenses/busybox/LICENSE'), 'utf8'), 'busybox')
   assert.equal(readFileSync(path.join(tools, 'licenses/git/LICENSE'), 'utf8'), 'git')
-  assert.equal(readFileSync(path.join(tools, 'busybox-applets.txt'), 'utf8'), 'awk\nwget\n')
+  assert.equal(readFileSync(path.join(tools, 'busybox-applets.txt'), 'utf8'), 'awk\nvi\n')
   const sources = readFileSync(path.join(tools, 'SOURCES.txt'), 'utf8')
   assert.match(
     sources,
@@ -124,6 +131,15 @@ test('tools/ collects every build part licences, the applet list and the pinned 
   )
   assert.match(sources, /^libbusybox\.so\t.*built from pinned sources/m)
   assert.match(readFileSync(path.join(tools, 'NOTICE'), 'utf8'), /BusyBox/)
+})
+
+test('tools/ refuses a BusyBox build that still has wget or ssl_client', (t) => {
+  for (const applet of ['wget', 'ssl_client']) {
+    const out = tempDir(t)
+    mkdirSync(path.join(out, 'android-runtime-musl'), { recursive: true })
+    writeFileSync(path.join(out, 'android-runtime-musl', 'busybox-applets.txt'), `awk\n${applet}\nvi\n`)
+    assert.throws(() => stageTools(path.join(tempDir(t), 'tools'), out), new RegExp(`BusyBox still has ${applet}`))
+  }
 })
 
 /** A desktop runtime with Codex and the other adapters, sign-in wrappers and jobs. */
@@ -242,5 +258,57 @@ test('an npm package with neither a licence file nor Apache-2.0 fails the bundle
   assert.throws(
     () => stageNpmLicenses(adapter, path.join(tempDir(t), 'tools')),
     /x@1\.0\.0 ships no licence text/,
+  )
+})
+
+test('npm/ holds the npm build part, with the licences of the packages npm bundles', (t) => {
+  const out = tempDir(t)
+  const npm = path.join(out, 'android-runtime-musl', 'npm')
+  mkdirSync(path.join(npm, 'bin'), { recursive: true })
+  writeFileSync(path.join(npm, 'bin', 'npm-cli.js'), 'cli')
+  for (const [name, license, text] of [
+    ['semver', 'ISC', 'isc'],
+    ['@npmcli/agent', 'ISC', ''],
+  ]) {
+    mkdirSync(path.join(npm, 'node_modules', name), { recursive: true })
+    writeFileSync(
+      path.join(npm, 'node_modules', name, 'package.json'),
+      JSON.stringify({ name, version: '1.0.0', license }),
+    )
+    if (text) writeFileSync(path.join(npm, 'node_modules', name, 'LICENSE'), text)
+  }
+  const stage = tempDir(t)
+  const staged = stageTools(path.join(stage, 'tools'), out)
+  assert.equal(staged, npm)
+  stageNpm(staged, stage)
+  assert.equal(readFileSync(path.join(stage, 'npm/bin/npm-cli.js'), 'utf8'), 'cli')
+  assert.equal(
+    readFileSync(path.join(stage, 'tools/licenses/npm-cli-packages/PACKAGES.txt'), 'utf8'),
+    [
+      '@npmcli/agent@1.0.0\tISC\tnone: the package ships no licence text',
+      'semver@1.0.0\tISC\tLICENSE',
+      '',
+    ].join('\n'),
+  )
+})
+
+test('a package outside the known list, or with another licence, still needs a licence text', (t) => {
+  const pkg = (name: string, license: string) => {
+    const dir = tempDir(t)
+    mkdirSync(path.join(dir, 'node_modules', name), { recursive: true })
+    writeFileSync(
+      path.join(dir, 'node_modules', name, 'package.json'),
+      JSON.stringify({ name, version: '1.0.0', license }),
+    )
+    return dir
+  }
+  const tools = () => path.join(tempDir(t), 'tools')
+  assert.throws(
+    () => stageNpmLicenses(pkg('y', 'ISC'), tools(), 'n', NPM_WITHOUT_LICENSE_TEXT),
+    /y@1\.0\.0 ships no licence text/,
+  )
+  assert.throws(
+    () => stageNpmLicenses(pkg('@npmcli/agent', 'MIT'), tools(), 'n', NPM_WITHOUT_LICENSE_TEXT),
+    /@npmcli\/agent@1\.0\.0 ships no licence text/,
   )
 })

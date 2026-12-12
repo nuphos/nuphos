@@ -1,6 +1,7 @@
 package ai.nuphos.android.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * Semantic color tokens mirrored from `packages/design-tokens/src/tokens.mjs` and
@@ -63,6 +64,10 @@ private val AvatarBackgrounds = mapOf(
     "sand" to Color(0xFFF2E7D3), "peach" to Color(0xFFF8DCCB), "rose" to Color(0xFFF6D5DE), "lilac" to Color(0xFFE5DCF5),
     "sky" to Color(0xFFD6E6F7), "mint" to Color(0xFFD3EEDF), "sage" to Color(0xFFE1E9D1), "slate" to Color(0xFFE1E4EA),
 )
+
+/** Swatch order in Edit Bot, matching iOS `EditBotSheet.tints` (`"none"` then tints sorted by hex). */
+val AvatarBackgroundOrder: List<String> = listOf("none") +
+    AvatarBackgrounds.entries.sortedBy { it.value.toArgb() and 0xFFFFFF }.map { it.key }
 
 /** The disc behind a Bot's character; none, unset or a tint this build doesn't know is white. */
 fun avatarBackground(name: String?): Color = name?.let { AvatarBackgrounds[it] } ?: Color.White

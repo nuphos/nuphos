@@ -155,6 +155,41 @@ test('this computer’s own Codex sets up, shows and removes its custom provider
   }
 })
 
+test('Antigravity takes the Gemini API’s base URL and key, and no model IDs', async () => {
+  broadcast({ ...HERE, agents: { antigravity: AGENT } })
+  const instance = { ...codex({}), id: 'local_u1_d1_antigravity', provider: 'antigravity' }
+  const { dom, container, calls, unmount } = await render(instance as RuntimeInstance)
+
+  try {
+    await act(async () => button(container, 'Set up')?.click())
+    const baseUrl = container.querySelector('input[type="url"]') as unknown as HTMLInputElement
+
+    assert.equal(baseUrl.placeholder, 'https://generativelanguage.googleapis.com')
+    assert.equal(container.querySelector('textarea'), null)
+    await act(async () => {
+      type(dom, baseUrl, 'https://gateway.example.com/gemini')
+      type(
+        dom,
+        container.querySelector('input[type="password"]') as unknown as HTMLInputElement,
+        'gm-fictional',
+      )
+    })
+    await act(async () => {
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }) as never)
+    })
+    assert.deepEqual(calls, [
+      [
+        'antigravity',
+        { baseUrl: 'https://gateway.example.com/gemini', models: [], apiKey: 'gm-fictional' },
+      ],
+    ])
+  } finally {
+    await unmount()
+  }
+})
+
 test('a saved provider whose key cannot be read says so', async () => {
   broadcast({
     ...HERE,

@@ -47,20 +47,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # busybox and ripgrep are static aarch64 musl builds: native on an arm64 runner.
+          # busybox, ripgrep, jq and the npm launcher are static aarch64 musl builds: native on an arm64 runner.
+          # npm itself comes from the pinned Node.js source tarball.
           - name: musl
-            parts: busybox ripgrep
+            parts: busybox ripgrep jq npm
             runs-on: ubuntu-24.04-arm
             timeout: 60
-            pins: '^(ALPINE_IMAGE|RUST_ALPINE_IMAGE|SOURCE_DATE_EPOCH|BUSYBOX_|RIPGREP_)'
-            inputs: scripts/common.sh scripts/build-all.sh scripts/container/busybox.sh scripts/container/ripgrep.sh
+            pins: '^(ALPINE_IMAGE|RUST_ALPINE_IMAGE|SOURCE_DATE_EPOCH|BUSYBOX_|RIPGREP_|JQ_|NODE_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/busybox.sh scripts/container/ripgrep.sh scripts/container/jq.sh scripts/container/npm.sh scripts/container/npm-launcher.c
           # The NDK has only an x86_64 Linux host. curl, git and openab.
           - name: ndk
             parts: ndk
             runs-on: ubuntu-24.04
             timeout: 90
-            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|OPENAB_|ZLIB_|OPENSSL_|NGHTTP2_|LIBSSH2_|CURL_|EXPAT_|GIT_)'
-            inputs: scripts/common.sh scripts/build-all.sh scripts/container/ndk.sh
+            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|OPENAB_|ZLIB_|OPENSSL_|NGHTTP2_|LIBSSH2_|CURL_|MBEDTLS_|EXPAT_|GIT_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/ndk.sh scripts/check_no_openssl.sh
             openab: true
           # Node.js takes 2 to 2.7 hours on the four cores of a standard runner, so it has a job and a
           # cache key of its own: only its scripts and the NDK, zlib, OpenSSL and Node pins rebuild it.

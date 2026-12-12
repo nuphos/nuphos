@@ -62,9 +62,12 @@ export const GAP = 4
 /**
  * A pin without an error mark speaks instead of wearing a dot: the typing dots while
  * its chat types, as its row would, else its newest unread message unless it is the viewer's own.
+ * A question is the Inbox's: it neither speaks here nor hides an unread message, so this reads
+ * the chat's unread rather than its dot.
  */
 export const bubbled = (bot?: Item) =>
-  !bot?.trailing && Boolean(bot?.typing === true || (bot?.dot && bot.preview && !bot.previewMine))
+  !bot?.trailing &&
+  Boolean(bot?.typing === true || (bot?.unread && bot.preview && !bot.previewMine))
 
 /**
  * The span an unread pin's bubble may use: how far it reaches before its own

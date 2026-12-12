@@ -1638,7 +1638,6 @@ async fn main() -> anyhow::Result<()> {
                         );
                         if openab_gateway::adapters::runtime_credentials::console_enabled() {
                             app = app
-                                .merge(openab_gateway::adapters::runtime_pairing::routes())
                                 .merge(openab_gateway::adapters::runtime_console::routes())
                                 .merge(openab_gateway::adapters::runtime_console_ui::routes());
                         }

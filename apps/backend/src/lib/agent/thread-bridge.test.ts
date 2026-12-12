@@ -134,8 +134,7 @@ useConversationRuntimeMove({
   },
 })
 useRuntimeCatalog({
-  withRuntimeReadiness: async (_teamId, instances) => instances,
-  listRuntimeQuotas: async (_teamId, instances) => instances.map(() => ({}) as never),
+  listRuntimeQuotas: async (instances) => instances.map(() => ({}) as never),
   // Without a user only the team's agents are listed; a local one would need the owner.
   listRuntimeInstances: async (_teamId, userId) => [
     {
@@ -143,7 +142,7 @@ useRuntimeCatalog({
       provider: 'codex',
       label: 'Other',
       status: 'active',
-      kind: 'external',
+      kind: 'development',
       createdAt: '',
     },
     ...(userId

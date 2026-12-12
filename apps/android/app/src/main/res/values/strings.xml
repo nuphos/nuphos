@@ -19,7 +19,7 @@
     <string name="stop">Stop</string>
     <string name="coming_soon">Coming soon to the Nuphos app.</string>
     <string name="no_chats">No tasks yet</string>
-    <string name="no_chats_body">Tasks you start, and the ones your Bots start, show up here. Tap + to start one.</string>
+    <string name="no_chats_body">Tasks you start show up here. Tap + to start one.</string>
     <string name="couldnt_load_chats">Couldn\'t load tasks</string>
     <string name="couldnt_load_plans">Couldn\'t load plans</string>
     <string name="couldnt_load_teams">Couldn\'t load teams</string>
@@ -33,6 +33,6 @@
     <string name="deny">Deny</string>
     <string name="iam" translatable="false">IAM</string>
     <string name="auto_mode">Auto Mode</string>
-    <string name="bypass_permissions">Bypass Permissions</string>
+    <string name="bypass_permissions">Full Access</string>
     <string name="shell_desktop_trackpad">Drag to move the pointer. Tap to click, two fingers to scroll.</string>
 </resources>

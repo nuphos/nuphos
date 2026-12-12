@@ -103,7 +103,8 @@ data class BotWidgetSnapshot(
                         else row.displayTitle,
                     avatar = bot.avatar, avatarBackground = bot.avatarBackground, runtime = bot.agentRuntime,
                     lastActiveAt = row.lastActiveAt.toEpochMilli(),
-                    lastMessage = row.lastPost?.text?.let(::plain),
+                    // The bubble is the Bot speaking: the viewer's own message is not its post (#6570).
+                    lastMessage = row.lastPost?.takeIf { it.mine != true }?.text?.let(::plain),
                     state = when (pinStatus(row, agents)) {
                         PinStatus.Waiting -> State.Waiting
                         PinStatus.Running -> State.Running

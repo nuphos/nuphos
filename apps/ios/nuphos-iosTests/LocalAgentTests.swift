@@ -12,6 +12,7 @@ enum LocalAgentTests {
         saysWhereToSignInBeyondTheComputer()
         detectsALocalAgentWhileItsComputerIsOffline()
         asksWhoeverCanSignIn()
+        asksOnTheRefusedMessage()
         defaultsToAUsableCloudAgent()
         namesCloudOnlyProviders()
         modelSettingsRemainAvailable()
@@ -21,15 +22,120 @@ enum LocalAgentTests {
         print("Local agents passed")
     }
 
+    /// #6055: the answer to Ask owner lives on the session, so the rows that offer it,
+    /// the Not sent bubble and the error line, both redraw from it and stop offering it again.
+    @Test(.timeLimit(.minutes(1))) @MainActor static func keepsTheAskOnTheSession() async {
+        URLProtocol.registerClass(SignInRequests.self)
+        defer { URLProtocol.unregisterClass(SignInRequests.self) }
+        let session = ChatSession(token: "token", teamId: "team", sessionId: "asks")
+        let row = HintRow.Ask(label: "Ask owner", reply: { session.signInAsk }, action: {})
+        let redrawn = Flag()
+        withObservationTracking { _ = session.signInAsk } onChange: { redrawn.on = true }
+        await session.askSignIn(runtimeId: "rt-asked")
+        #expect(redrawn.on, "A row reading the answer redraws when it arrives")
+        #expect(session.signInAsk?.runtimeId == "rt-asked")
+        #expect(row.asked, "A row built before the answer shows it, so it cannot ask twice")
+        #expect(row.status?.hasPrefix("Asked Alex") == true)
+        await session.askSignIn(runtimeId: "rt-refused")
+        #expect(session.signInAsk?.asked == false, "A failed ask can be tried again")
+        #expect(row.status?.isEmpty == false, "and says why it failed")
+    }
+
+    final class Flag: @unchecked Sendable { nonisolated(unsafe) var on = false }
+
+    /// Answers sign-in asks: `rt-asked` names Alex, any other runtime is refused.
+    final class SignInRequests: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool {
+            request.url?.path.hasSuffix("/sign-in-requests") == true
+        }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let asked = request.url!.pathComponents.contains("rt-asked")
+            let response = HTTPURLResponse(url: request.url!, statusCode: asked ? 200 : 403, httpVersion: "HTTP/1.1", headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data((asked ? #"{"askedName":"Alex"}"# : #"{"error":"Not allowed."}"#).utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    /// #6055: a manager opening a signed-out agent's chat before any page read the devices,
+    /// as from a push or the Inbox, is not told to ask the owner.
+    @Test(.timeLimit(.minutes(1))) @MainActor static func readsTheDevicesForAManagerWhoOpensTheChat() async {
+        URLProtocol.registerClass(ManagedComputer.self)
+        defer { URLProtocol.unregisterClass(ManagedComputer.self) }
+        let store = AgentStore(token: "token", loadsHistory: false)
+        store.select(team: try! JSONDecoder().decode(Team.self, from: Data(#"{"id":"team-6055","name":"Demo Studio"}"#.utf8)))
+        for _ in 0..<200 where !store.runtimesLoaded { try? await Task.sleep(for: .milliseconds(25)) }
+        let runtime = store.runtimes.first?.id
+        #expect(runtime == "local_u2_dev1_claude-code")
+        #expect(!store.agentDevicesLoaded, "The chat opens before any page read the devices")
+        // What the chat's devices task does.
+        if RuntimeInstance.devicesToRead(runtime, runtimes: store.runtimes, error: nil) != nil {
+            await store.loadAgentDevices(metrics: false)
+        }
+        let ask = ChatRow.failed.signInAsk(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription, runtimeId: runtime,
+                                           runtimes: store.runtimes, devices: store.agentDevicesLoaded ? store.agentDevices : nil,
+                                           isAdministrator: false)
+        #expect(ask == nil, "Someone who manages the computer signs it in")
+    }
+
+    /// The team `team-6055`: an online computer whose agent is signed out, which the viewer manages.
+    final class ManagedComputer: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool {
+            request.url?.absoluteString.contains("team-6055") == true
+        }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let body = switch request.url!.lastPathComponent {
+            case "agent-runtimes": #"{"runtimes":[{"id":"local_u2_dev1_claude-code","provider":"claude-code","label":"Claude Code","status":"active","kind":"local","local":{"ownerUserId":"u2","deviceId":"dev1","deviceLabel":"Studio Mac","online":true,"signedIn":false}}]}"#
+            case "devices": #"{"devices":[{"deviceId":"dev1","label":"Studio Mac","access":"manage"}]}"#
+            default: ""
+            }
+            let response = HTTPURLResponse(url: request.url!, statusCode: body.isEmpty ? 404 : 200, httpVersion: "HTTP/1.1",
+                                           headerFields: ["Content-Type": "application/json"])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data((body.isEmpty ? "{}" : body).utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    private static func asksOnTheRefusedMessage() {
+        // #6055: a send the signed-out agent refused shows as the Not sent bubble, in place of the error line, so it asks there.
+        let runtime = "local_u2_dev1_claude-code"
+        let runtimes = [RuntimeInstance(id: runtime, provider: .claudeCode, label: "Claude Code", status: .active, kind: "local",
+                                        local: .init(ownerUserId: "u2", deviceId: "dev1", deviceLabel: "Studio Mac", signedIn: false))]
+        func ask(_ access: String, error: String? = AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription) -> String? {
+            ChatRow.failed.signInAsk(error: error, runtimeId: runtime, runtimes: runtimes,
+                                     devices: [AgentDevice(deviceId: "dev1", label: "Studio Mac", access: access, box: nil, metricsStatus: nil, metrics: nil)],
+                                     isAdministrator: false)
+        }
+        #expect(ask("manage") == nil, "Someone who manages the computer signs it in")
+        #expect(ask("use") == "Ask owner", "Someone who only uses it asks")
+        #expect(ask("use", error: "Busy.") == nil, "Refused for another reason")
+    }
+
     private static func asksWhoeverCanSignIn() {
-        let teammates = "local_u2_dev1_claude-code"
-        #expect(RuntimeInstance.signInAsk(teammates, viewerId: "u1", isAdministrator: true) == "Ask owner")
-        #expect(RuntimeInstance.signInAsk("local_u1_dev1_claude-code", viewerId: "u1", isAdministrator: false) == nil)
-        // An id that only starts like the viewer's is still someone else's computer.
-        #expect(RuntimeInstance.signInAsk("local_u10_dev1_codex", viewerId: "u1", isAdministrator: false) == "Ask owner")
-        #expect(RuntimeInstance.signInAsk("rt_team", viewerId: "u1", isAdministrator: false) == "Ask an admin")
-        #expect(RuntimeInstance.signInAsk("rt_team", viewerId: "u1", isAdministrator: true) == nil)
-        #expect(RuntimeInstance.signInAsk(nil, viewerId: "u1", isAdministrator: false) == nil)
+        // #6055: the computer's access decides, as on the Runtimes page, whoever the runtime id names.
+        let runtime = "local_u2_dev1_claude-code"
+        let runtimes = [RuntimeInstance(id: runtime, provider: .claudeCode, label: "Claude Code", status: .active, kind: "local",
+                                        local: .init(ownerUserId: "u2", deviceId: "dev1", deviceLabel: "Studio Mac", signedIn: false))]
+        func devices(_ access: String) -> [AgentDevice] {
+            [AgentDevice(deviceId: "dev1", label: "Studio Mac", access: access, box: nil, metricsStatus: nil, metrics: nil)]
+        }
+        func ask(_ devices: [AgentDevice]?, in catalog: [RuntimeInstance]? = nil, administrator: Bool = false) -> String? {
+            RuntimeInstance.signInAsk(runtime, runtimes: catalog ?? runtimes, devices: devices, isAdministrator: administrator)
+        }
+        #expect(ask(devices("owner")) == nil)
+        #expect(ask(devices("manage")) == nil, "Someone who manages the computer signs it in, though its id names the owner")
+        #expect(ask(devices("use"), administrator: true) == "Ask owner", "A team role grants nothing on a computer")
+        #expect(ask(nil) == "Ask owner", "Devices not loaded yet: not manageable")
+        #expect(ask([]) == "Ask owner", "A computer the device list does not have")
+        #expect(ask(devices("manage"), in: []) == "Ask owner", "A runtime the catalog does not list")
+        #expect(RuntimeInstance.signInAsk("rt_team", runtimes: runtimes, devices: nil, isAdministrator: false) == "Ask an admin")
+        #expect(RuntimeInstance.signInAsk("rt_team", runtimes: runtimes, devices: nil, isAdministrator: true) == nil)
+        #expect(RuntimeInstance.signInAsk(nil, runtimes: runtimes, devices: nil, isAdministrator: false) == nil)
     }
 
     private static func modelSettingsRemainAvailable() {

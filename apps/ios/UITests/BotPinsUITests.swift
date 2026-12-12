@@ -304,9 +304,10 @@ final class BotPinsUITests: XCTestCase {
         shot("bot-task-runtime-model-in-view")
     }
 
-    /// An unread or waiting pin says its newest post in a bubble over its face,
-    /// borrowing a free neighbour's tile. A Bot at work, or an unread pin with no
-    /// newest post, shows nothing over its face, so it lends its tile too.
+    /// An unread pin says its newest post in a bubble over its face, borrowing a
+    /// free neighbour's tile. A question waits in the Inbox, so a waiting pin says
+    /// nothing; neither does a Bot at work with nothing unread, or an unread pin with
+    /// no newest post, so each lends its tile too. A Bot at work still says an unread post.
     func testUnreadPinsSayTheirNewestPost() throws {
         let long = "I checked all three pricing pages and the annual discount is wrong on two of them."
         let cases: [(String, [String: (state: String, text: String)])] = [
@@ -316,6 +317,7 @@ final class BotPinsUITests: XCTestCase {
             ("pin-bubble-waiting-running", ["desk": ("waiting", "Approve the v2.4 release notes?"), "scout": ("running", "Still checking the pricing pages.")]),
             ("pin-bubble-beside-running", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("running", "Still checking the pricing pages."),
                                            "scout": ("quiet", "")]),
+            ("pin-bubble-running-unread", ["scout": ("running-unread", "Found 3 competitor launches this week.")]),
             ("pin-bubble-attachment", ["herald": ("unread", "")]),
             ("pin-bubble-full-row", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans."),
                                      "scout": ("unread", "Found 3 competitor launches this week."), "herald": ("unread", "")]),
@@ -324,12 +326,18 @@ final class BotPinsUITests: XCTestCase {
             let app = try launchPins(states)
             let shelf = app.scrollViews["PinnedBotsShelf"]
             XCTAssertTrue(shelf.waitForExistence(timeout: 15))
-            for (_, state) in states where state.state != "running" && !state.text.isEmpty {
+            for (_, state) in states where !["running", "waiting"].contains(state.state) && !state.text.isEmpty {
                 XCTAssertTrue(app.staticTexts[state.text].firstMatch.waitForExistence(timeout: 5), "\(name): no bubble says the newest post")
             }
-            for (id, state) in states where state.state == "running" {
+            for (id, state) in states where state.state == "waiting" {
+                XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Needs your input", "A waiting Bot still says so to VoiceOver")
+                XCTAssertFalse(app.staticTexts[state.text].exists, "A waiting Bot says its question over its face")
+            }
+            for (id, state) in states where state.state.hasPrefix("running") {
                 XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Running", "A Bot at work still says so to VoiceOver")
-                XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work says nothing over its face")
+            }
+            for (_, state) in states where state.state == "running" {
+                XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work with nothing unread says something over its face")
             }
             for (id, state) in states where state.state == "quiet" {
                 XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Unread posts", "A quiet pin still says so to VoiceOver")
@@ -356,14 +364,19 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts[unread].exists, "An unread pin says the viewer's own post")
     }
 
-    /// Someone else's newest post still bubbles.
-    func testAnotherPostStillBubbles() throws {
+    /// A question waits in the Inbox, so it says nothing over the face, yet it never
+    /// hides an unread reply: a Bot that asks and posts again still bubbles that post.
+    func testAQuestionLeavesTheBubbleToUnreadReplies() throws {
         let asked = "Approve the v2.4 release notes?"
         let unread = "Prices updated on all three plans."
-        let app = try launchPins(["desk": ("waiting", asked), "atlas": ("unread", unread)])
+        let app = try launchPins(["desk": ("waiting", asked), "atlas": ("waiting-unread", unread)])
         XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts[asked].firstMatch.waitForExistence(timeout: 5), "A waiting pin no longer says the Bot's post")
-        XCTAssertTrue(app.staticTexts[unread].firstMatch.exists, "An unread pin no longer says the Bot's post")
+        XCTAssertTrue(app.staticTexts[unread].firstMatch.waitForExistence(timeout: 5), "A question hides the unread reply")
+        XCTAssertFalse(app.staticTexts[asked].exists, "A read, waiting pin says its question over its face")
+        for id in ["desk", "atlas"] {
+            XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Needs your input", "\(id) no longer says it waits")
+        }
+        shot("pin-waiting-unread")
     }
 
     /// Opening an unread pin and going back leaves it read, as the list's rows are.
@@ -468,7 +481,7 @@ final class BotPinsUITests: XCTestCase {
             ("pin-adjacent-edges", ["scout": ("unread", scout), "herald": ("unread", herald)]),
             ("pin-adjacent-full-row", ["desk": ("unread", desk), "atlas": ("unread", atlas), "scout": ("unread", scout),
                                        "herald": ("unread", herald)]),
-            ("pin-adjacent-waiting", ["desk": ("unread", desk), "atlas": ("waiting", "Approve the v2.4 release notes?")]),
+            ("pin-adjacent-waiting", ["desk": ("unread", desk), "atlas": ("waiting-unread", "Approve the v2.4 release notes?")]),
         ]
         var height: CGFloat?
         for (name, states) in cases {
@@ -570,7 +583,14 @@ final class BotPinsUITests: XCTestCase {
             // The viewer answered in words while the Bot's question is still open.
             case "mine": row["inputRequests"] = [["id": "q-\(id)", "question": "Which region?", "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             case "waiting": row["inputRequests"] = [["id": "q-\(id)", "question": state.text, "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
-            default: row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
+            // The Bot asked, then posted again before the viewer read its chat.
+            case "waiting-unread":
+                row["readSeq"] = 1
+                row["inputRequests"] = [["id": "q-\(id)", "question": "Which region?", "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
+            default:
+                // A Bot at work that posted before the viewer read its chat.
+                if state.state == "running-unread" { row["readSeq"] = 1 }
+                row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
             }
             return row
         }
