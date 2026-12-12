@@ -43,6 +43,9 @@ export type LiveActivityStore = {
   get: (sessionId: string) => Promise<LiveActivitySession | null>
   /** The sessions on one activity's card, most recently updated first. */
   forToken: (token: string) => Promise<LiveActivitySession[]>
+  /** Tokens on sessions that stopped running before `before`: the cards that
+   *  may have sat idle long enough to end. */
+  idleTokens: (before: Date) => Promise<LiveActivityToken[]>
   /** Every card token the user's phones registered. */
   tokensForUser: (userId: string) => Promise<LiveActivityToken[]>
 }
@@ -110,6 +113,20 @@ export const liveActivityStore: LiveActivityStore = {
   },
   async forToken(token) {
     return sessions().find({ 'tokens.token': token }).sort({ updatedAt: -1 }).toArray()
+  },
+  async idleTokens(before) {
+    const listed = await sessions()
+      .find(
+        {
+          phase: { $in: ['done', 'stopped', 'unavailable'] },
+          updatedAt: { $lt: before },
+          'tokens.0': { $exists: true },
+        },
+        { projection: { tokens: 1 } },
+      )
+      .toArray()
+
+    return [...new Map(listed.flatMap((s) => s.tokens).map((t) => [t.token, t])).values()]
   },
   async tokensForUser(userId) {
     const listed = await sessions()

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,15 +31,15 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.ui.LocalAuthSession
 import androidx.compose.ui.res.painterResource
@@ -66,6 +67,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     var deletion by remember(user.id) { mutableStateOf(false) }
     var devices by remember(user.id) { mutableStateOf(false) }
     var twoFactor by remember(user.id) { mutableStateOf(TwoFactorResume.take(context)) }
+    var vault by remember(user.id) { mutableStateOf(false) }
     var withdraw by remember(user.id) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     PushedPage(stringResource(R.string.account), onDismiss, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
@@ -75,6 +77,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
             consentError = auth.consentError,
             onDevices = { devices = true },
             onTwoFactor = { twoFactor = true },
+            onVault = { vault = true },
             onPrivacy = { uri.openUri("https://nuphos.ai/privacy") },
             onWithdraw = { withdraw = true },
             onDeletion = { deletion = true },
@@ -142,6 +145,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     if (edit) EditProfileSheet(user = auth.user ?: user, onDismiss = { edit = false })
     if (devices) SignedInDevicesSheet(onDismiss = { devices = false })
     if (twoFactor) TwoFactorSheet(onDismiss = { twoFactor = false })
+    if (vault) ai.nuphos.android.ui.vault.VaultPage(onDismiss = { vault = false })
     if (deletion) AccountDeletionSheet(onDismiss = { deletion = false })
     if (appIcon) AppIconSheet(onDismiss = { appIcon = false })
     if (withdraw) {
@@ -156,8 +160,8 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
 }
 
 // Measured from the iOS Account page (List, insetGrouped); iOS points are used as dp.
-private val RowMinHeight = 50.dp
-private val CardShape = RoundedCornerShape(20.dp)
+private val RowMinHeight = 51.5.dp
+private val CardShape = RoundedCornerShape(26.dp)
 
 @Composable
 internal fun ProfileContent(
@@ -166,6 +170,7 @@ internal fun ProfileContent(
     consentError: String?,
     onDevices: () -> Unit,
     onTwoFactor: () -> Unit,
+    onVault: (() -> Unit)? = null,
     onPrivacy: () -> Unit,
     onWithdraw: () -> Unit,
     onDeletion: () -> Unit,
@@ -182,19 +187,23 @@ internal fun ProfileContent(
         Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Same order as iOS ProfileSheet: accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
             if (accounts != null) ProfileGroup(stringResource(R.string.account_signed_in_accounts)) { accounts() }
             if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }
             ProfileGroup(stringResource(R.string.account)) {
                 ProfileAction(stringResource(R.string.profile_devices_title), disclosure = true, onClick = onDevices)
                 ProfileDivider(Modifier.testTag("profile-account-line-devices"))
+                if (onVault != null) {
+                    ProfileAction(stringResource(R.string.vault_title), disclosure = true, onClick = onVault)
+                    ProfileDivider(Modifier.testTag("profile-account-line-vault"))
+                }
                 ProfileAction(stringResource(R.string.profile_two_factor), disclosure = true, onClick = onTwoFactor)
                 if (workspaceSettings != null) {
                     ProfileDivider(Modifier.testTag("profile-account-line-workspace"))
@@ -242,15 +251,15 @@ internal fun ProfileContent(
             }
             ProfileGroup(stringResource(R.string.account_danger_zone)) {
                 ProfileAction(stringResource(R.string.account_delete_account), destructive = true, disclosure = true,
-                    icon = Icons.Outlined.Delete, onClick = onDeletion)
+                    icon = R.drawable.box_delete_trash, onClick = onDeletion)
             }
             Column(
                 Modifier.fillMaxWidth().padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Image(painterResource(R.drawable.nuphos_icon), contentDescription = null, modifier = Modifier.size(36.dp))
-                Text("Nuphos", style = MaterialTheme.typography.titleMedium)
+                Text("Nuphos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("account-version"))
@@ -261,11 +270,13 @@ internal fun ProfileContent(
 
 @Composable
 private fun ProfileGroup(title: String, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         Text(
             title,
-            modifier = Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.titleSmall,
+            // SwiftUI inset-grouped section headers have a 40pt cell at the default text size.
+            modifier = Modifier.testTag("profile-header-$title").fillMaxWidth().heightIn(min = 40.dp).wrapContentHeight()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Surface(modifier = Modifier.testTag("profile-group-$title"), shape = CardShape, color = MaterialTheme.colorScheme.surface) {
@@ -273,7 +284,7 @@ private fun ProfileGroup(title: String, footer: String? = null, content: @Compos
         }
         if (footer != null) Text(
             footer,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -289,27 +300,6 @@ private fun ProfileAction(
     subtitle: String? = null,
     icon: Int? = null,
     onClick: () -> Unit,
-) = ProfileActionRow(label, enabled, destructive, disclosure, subtitle, icon?.let { { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(18.dp)) } }, onClick)
-
-@Composable
-private fun ProfileAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    destructive: Boolean = false,
-    disclosure: Boolean = false,
-    onClick: () -> Unit,
-) = ProfileActionRow(label, true, destructive, disclosure, null,
-    { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) }, onClick)
-
-@Composable
-private fun ProfileActionRow(
-    label: String,
-    enabled: Boolean,
-    destructive: Boolean,
-    disclosure: Boolean,
-    subtitle: String?,
-    leading: (@Composable () -> Unit)?,
-    onClick: () -> Unit,
 ) {
     TextButton(
         onClick = onClick,
@@ -321,7 +311,11 @@ private fun ProfileActionRow(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (leading != null) Box(Modifier.padding(end = 12.dp)) { leading() }
+            if (icon != null) Icon(
+                painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.padding(start = 4.dp, end = 20.dp).size(16.dp),
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(label, style = MaterialTheme.typography.bodyLarge)
                 subtitle?.takeIf { it.isNotEmpty() }?.let {
@@ -329,8 +323,14 @@ private fun ProfileActionRow(
                         maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
-            if (disclosure) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null,
-                modifier = Modifier.padding(start = 8.dp).size(18.dp).testTag("profile-disclosure-$label"), tint = MaterialTheme.colorScheme.outline)
+            if (disclosure) Icon(
+                painterResource(R.drawable.chats_lucide_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.padding(start = 8.dp).size(18.dp)
+                    .scale(scaleX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f)
+                    .testTag("profile-disclosure-$label"),
+                tint = MaterialTheme.colorScheme.outline,
+            )
         }
     }
 }

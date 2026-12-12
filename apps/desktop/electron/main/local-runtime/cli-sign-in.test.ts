@@ -29,23 +29,34 @@ function signIn(t: { after: (fn: () => void) => void }, loggedIn: boolean | null
     rmSync(root, { recursive: true, force: true })
   })
   const cli = { installed: true, loggedIn, path: claude } as AgentCliStatus
+  const requests: unknown[] = []
   const controller = {
     state: () => ({ agents: { 'claude-code': { cli } } }),
     refresh: () => Promise.resolve(),
+    instanceRequest: (request: unknown) => {
+      requests.push(request)
+
+      return Promise.resolve({})
+    },
   } as unknown as LocalRuntimeController
   const prepareHome = ((_provider: string, dir: string) => dir) as typeof prepareAgentHome
 
-  return signInClaude(controller, root, 'user', prepareHome).then(() =>
-    existsSync(ran) ? readFileSync(ran, 'utf8').trim() : null,
-  )
+  return signInClaude(controller, root, 'user', prepareHome).then(() => ({
+    ran: existsSync(ran) ? readFileSync(ran, 'utf8').trim() : null,
+    requests,
+  }))
 }
 
 const posix = { skip: process.platform === 'win32' }
 
 test('an unknown sign-in, such as a failed Vault read, starts no login', posix, async (t) => {
-  assert.equal(await signIn(t, null), null)
+  assert.equal((await signIn(t, null)).ran, null)
 })
 
 test('a signed-out Claude Code is still signed in from the terminal', posix, async (t) => {
-  assert.equal(await signIn(t, false), 'auth login --claudeai')
+  const { ran, requests } = await signIn(t, false)
+
+  assert.equal(ran, 'auth login --claudeai')
+  // Signed in from the terminal: listed again, also after someone removed it.
+  assert.deepEqual(requests, [{ method: 'adopt', provider: 'claude-code' }])
 })

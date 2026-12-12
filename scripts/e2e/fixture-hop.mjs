@@ -30,7 +30,9 @@ async function shown({ call, send, sessionId }, name, args) {
 export async function hop({ call, send, log, sessionId, child }) {
   const tools = { call, send, sessionId }
   const listed = await call(sessionId, 'list_agent_runtimes', { label: 'List the agents' })
-  const other = listed.result?.structuredContent?.runtimes?.find((runtime) => !runtime.current)
+  const other = listed.result?.structuredContent?.runtimes?.find(
+    (runtime) => !runtime.current && / in E2E (fixture|second) agent$/.test(runtime.label),
+  )
   const threadId = threadIdOf(
     await shown(tools, 'create_thread', {
       label: 'Start a thread here',

@@ -10,6 +10,8 @@ enum ConversationNestingTests {
         aThreadNestsUnderAParentFromALaterPage()
         aBotIsNeverAThread()
         tasksOrderFamiliesByTheirNewestActivity()
+        aSnoozedQuestionWaitsOnNobodyUntilItsTime()
+        aTaskWhoseOnlyQuestionIsSnoozedRanksByItsActivity()
         tasksGroupUnderTheirProjects()
         aBotOwnsWhatItDispatchedAtAnyDepth()
         chatsAndTasksFallBackToTheirOwnNames()
@@ -98,6 +100,38 @@ enum ConversationNestingTests {
         #expect(unread.filter(\.divider).map(\.id) == ["old"])
         // With nothing to ask, there is no line.
         #expect(ConversationNesting.nest(rows, attention: { _ in false }).allSatisfy { !$0.divider })
+    }
+
+    private static func asking(_ id: String, until: String?, parent: String? = nil, active: TimeInterval = 0) -> AgentConversation {
+        var task = row(id, parent: parent, active: active)
+        var question = AgentConversation.InputRequest(id: "q-\(id)", category: nil, question: "Ship?", options: nil, askedAt: nil)
+        question.snoozedUntil = until
+        task.inputRequests = [question]
+        return task
+    }
+
+    /// A question snoozed until a time still to come waits on nobody (#6646); at its time it waits again, as the Inbox.
+    private static func aSnoozedQuestionWaitsOnNobodyUntilItsTime() {
+        let now = ISO8601DateFormatter().date(from: "2026-11-17T08:00:00Z")!
+        #expect(asking("a", until: nil).waiting(at: now))
+        #expect(!asking("a", until: "2026-11-17T09:00:00.000Z").waiting(at: now))
+        #expect(asking("a", until: "2026-11-17T07:00:00Z").waiting(at: now))
+        #expect(asking("a", until: "2026-11-17T08:00:00Z").waiting(at: now))
+        var both = asking("a", until: "2026-11-17T09:00:00Z")
+        both.inputRequests! += asking("b", until: nil).inputRequests!
+        #expect(both.waiting(at: now))
+    }
+
+    /// A Task whose only question is snoozed sorts by its activity, as does a family whose only waiting child is snoozed.
+    private static func aTaskWhoseOnlyQuestionIsSnoozedRanksByItsActivity() {
+        let rows = [asking("snoozed", until: "2999-01-01T00:00:00Z", active: 30), asking("open", until: nil, active: 10),
+                    asking("expired", until: "2000-01-01T00:00:00Z", active: 5), row("newest", active: 40)]
+        #expect(ConversationNesting.nest(rows, attention: \.isWaiting).map(\.id) == ["open", "expired", "newest", "snoozed"])
+        let family = [row("parent", active: 1), asking("child", until: "2999-01-01T00:00:00Z", parent: "parent", active: 2),
+                      row("newer", active: 3)]
+        let folded = ConversationNesting.nest(family, folded: ["parent"], attention: \.isWaiting)
+        #expect(folded.map(\.id) == ["newer", "parent"])
+        #expect(!folded[1].hidden.contains { $0.isWaiting })
     }
 
     /// Desktop's projects: a row per folder in list order, then No project; threads stay under their parent.

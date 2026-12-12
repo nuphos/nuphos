@@ -20,6 +20,7 @@ import { open, seal } from './seal'
 
 import type { ProviderTokens } from './github'
 import type { GoogleProvider } from './google'
+import type { MicrosoftProvider } from './microsoft'
 import type { PersonalCredential } from '@/models'
 
 export type PersonalToken = { token: string; expiresAt: Date | null; login: string }
@@ -216,9 +217,9 @@ export async function personalLinearToken(
  * connected through this team. Several and none named is an error that lists them: nothing is
  * picked for the caller, and only the member's own accounts are ever considered.
  */
-export async function googleCredentialFor(
+export async function teamCredentialFor(
   userId: string,
-  provider: GoogleProvider,
+  provider: GoogleProvider | MicrosoftProvider,
   teamId: string,
   connectionId?: string,
   viaComposio = false,
@@ -246,7 +247,7 @@ export async function personalGoogleToken(
   teamId: string,
   connectionId?: string,
 ): Promise<PersonalToken | null> {
-  const doc = await googleCredentialFor(userId, provider, teamId, connectionId)
+  const doc = await teamCredentialFor(userId, provider, teamId, connectionId)
 
   return doc ? currentToken(doc) : null
 }

@@ -78,11 +78,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
 
     if (!email) return c.json({ error: 'invalid_request' }, 400)
     try {
-      await requestEmailOtp(
-        email,
-        clientIp(c.req.header('CF-Connecting-IP'), c.req.header('X-Forwarded-For')),
-        signInSource((name) => c.req.header(name)),
-      )
+      await requestEmailOtp(email, clientIp(c), signInSource(c))
     } catch {
       // Don't leak whether the address exists / is configured; the page shows a
       // generic result either way.

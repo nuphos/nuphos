@@ -1,6 +1,9 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -52,6 +55,7 @@ fun CredentialPickerSheet(
     onSelectionChange: (CredentialSelection) -> Unit,
     onDismiss: () -> Unit,
     computersOnly: Boolean = false,
+    credentialsOnly: Boolean = false,
     /** An integration question's providers: only the credentials that answer it are offered. */
     providers: List<String>? = null,
     onConfirm: (() -> Unit)? = null,
@@ -62,10 +66,14 @@ fun CredentialPickerSheet(
     // Every kind for a new conversation or a stored one; a selection of unknown origin keeps to the
     // older kinds, whose empty list never means "all".
     val catalog = store.credentialCatalog?.let { loaded ->
-        if (computersOnly) ai.nuphos.android.model.CredentialCatalog(loaded.sections.filter { it.provider.optionsKey == "devices" })
-        else if (selection.newConversation || selection.stored != null) loaded else ai.nuphos.android.model.CredentialCatalog(
+        val base = if (selection.newConversation || selection.stored != null) loaded else ai.nuphos.android.model.CredentialCatalog(
             loaded.sections.filter { it.provider in ai.nuphos.android.model.CredentialCatalog.PROVIDERS },
         )
+        when {
+            computersOnly -> ai.nuphos.android.model.CredentialCatalog(loaded.sections.filter { it.provider.optionsKey == "devices" })
+            credentialsOnly -> ai.nuphos.android.model.CredentialCatalog(base.sections.filter { it.provider.optionsKey != "devices" })
+            else -> base
+        }
     }?.answering(providers)
     val error = store.credentialCatalogError
     val scope = rememberCoroutineScope()
@@ -93,11 +101,11 @@ fun CredentialPickerSheet(
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("credential-picker-title")) },
                 navigationIcon = {
-                    if (!listHidden) {
+                    if (!listHidden && catalog != null && !catalog.isEmpty) {
                         if (compactActions) androidx.compose.material3.IconButton(onClick = bulkAction,
-                            enabled = catalog != null && !catalog.isEmpty, modifier = Modifier.testTag("computer-picker-bulk")) {
+                            modifier = Modifier.testTag("computer-picker-bulk")) {
                             Icon(if (allSelected) Icons.Outlined.ClearAll else Icons.Outlined.SelectAll, bulkLabel)
-                        } else TextButton(onClick = bulkAction, enabled = catalog != null && !catalog.isEmpty,
+                        } else TextButton(onClick = bulkAction,
                             modifier = Modifier.testTag("computer-picker-bulk")) { Text(bulkLabel, maxLines = 1) }
                     }
                 },
@@ -113,14 +121,28 @@ fun CredentialPickerSheet(
         } else {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             // Keep the readable title out of the action buttons' measurement.
-            Text(if (computersOnly) stringResource(R.string.composer_choose_computers) else stringResource(R.string.iam),
+            Text(when {
+                computersOnly -> stringResource(R.string.composer_choose_computers)
+                credentialsOnly -> stringResource(R.string.composer_credentials)
+                else -> stringResource(R.string.iam)
+            },
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.fillMaxWidth().testTag("credential-picker-title"))
             Row(Modifier.fillMaxWidth().testTag("credential-picker-actions"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    if (!selection.isEmpty) TextButton(onClick = { onSelectionChange(if (computersOnly) selection.clearComputers() else CredentialSelection()) }) { Text(stringResource(R.string.composer_clear)) }
+                    val hasAny = if (credentialsOnly) selection.allCredentials || selection.count(devices = false) > 0 else !selection.isEmpty
+                    if (hasAny && catalog != null && !catalog.isEmpty) TextButton(onClick = {
+                        onSelectionChange(when {
+                            computersOnly -> selection.clearComputers()
+                            credentialsOnly -> selection.copy(
+                                ids = selection.ids.filterKeys { it == "deviceIds" },
+                                allCredentials = false,
+                            )
+                            else -> CredentialSelection()
+                        })
+                    }) { Text(stringResource(R.string.composer_clear)) }
                 }
                 if (onConfirm != null) TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 TextButton(onClick = onConfirm ?: onDismiss) { Text(stringResource(R.string.done)) }
@@ -132,8 +154,56 @@ fun CredentialPickerSheet(
                 Text(error, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { scope.launch { store.loadCredentialOptions(force = true) } }) { Text(stringResource(R.string.composer_retry)) }
             }
-            catalog == null -> Text(if (computersOnly) stringResource(R.string.composer_loading_computers) else stringResource(R.string.composer_loading_iam), modifier = Modifier.padding(24.dp))
-            catalog.isEmpty -> Text(if (computersOnly) stringResource(R.string.composer_no_computers) else stringResource(R.string.composer_no_computers_or_iam), modifier = Modifier.padding(24.dp))
+            catalog == null -> Column(
+                Modifier.fillMaxWidth().heightIn(min = 216.dp).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    strokeWidth = 2.dp,
+                )
+                Text(
+                    stringResource(when {
+                        computersOnly -> R.string.composer_loading_computers
+                        credentialsOnly -> R.string.composer_loading_credentials
+                        else -> R.string.composer_loading_iam
+                    }),
+                    style = IosText.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            catalog.isEmpty -> Column(
+                Modifier.fillMaxWidth().heightIn(min = 216.dp).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    if (computersOnly) Icons.Outlined.Computer else Icons.Outlined.Key,
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp).padding(bottom = 4.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (computersOnly || credentialsOnly) {
+                    Text(
+                        stringResource(if (computersOnly) R.string.composer_no_computers_connected else R.string.composer_no_credentials_connected),
+                        style = IosText.title2Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Text(
+                    stringResource(when {
+                        computersOnly -> R.string.composer_connect_computer
+                        credentialsOnly -> R.string.composer_connect_credentials
+                        else -> R.string.composer_no_computers_or_iam
+                    }),
+                    style = IosText.subheadline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             else -> LazyColumn {
                 if (allSwitches) item { AllSwitch(devices = computersOnly, selection, catalog, onSelectionChange, card = computersOnly) }
                 catalog.sections.forEach { section ->

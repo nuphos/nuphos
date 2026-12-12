@@ -34,6 +34,7 @@
     <string name="composer_paste">붙여넣기</string>
     <string name="composer_paste_failed">이 항목을 붙여 넣을 수 없습니다. 파일에서 선택해 보세요.</string>
     <string name="composer_runtime_usage">런타임 사용량</string>
+    <string name="composer_switch_runtime_label">런타임 전환, %1$s</string>
     <string name="composer_queue_message">메시지 대기열에 추가</string>
     <string name="composer_send_to_current_reply">현재 답변에 보내기</string>
     <string name="composer_remove">제거</string>
@@ -49,7 +50,6 @@
     <string name="composer_clear">지우기</string>
     <string name="composer_retry">다시 시도</string>
     <string name="composer_loading_iam">IAM을 불러오는 중…</string>
-    <string name="composer_no_computers">사용 가능한 컴퓨터가 없습니다. 여기서 사용하려면 Nuphos에서 컴퓨터를 연결하세요.</string>
     <string name="composer_no_computers_or_iam">사용 가능한 컴퓨터나 IAM이 없습니다. 여기서 사용하려면 Nuphos에서 컴퓨터나 클라우드 계정을 연결하세요.</string>
     <string name="composer_allow_computers">선택한 컴퓨터를 이 에이전트가 조작하도록 허용합니다.</string>
     <string name="composer_permission_mode">권한 모드</string>
@@ -115,4 +115,9 @@
     <string name="composer_attachments_expired">첨부 파일이 만료되었거나 사용할 수 없습니다</string>
     <string name="composer_save_failed">파일을 저장할 수 없습니다. 다시 시도하세요.</string>
     <string name="composer_retry_attachments">첨부 파일 다시 시도</string>
+    <string name="composer_no_computers_connected">연결된 컴퓨터 없음</string>
+    <string name="composer_no_credentials_connected">연결된 자격 증명 없음</string>
+    <string name="composer_connect_computer">Nuphos에서 컴퓨터를 팀에 연결하면 여기에서 사용할 수 있습니다.</string>
+    <string name="composer_connect_credentials">Nuphos에서 클라우드 계정과 통합을 연결하면 여기에서 사용할 수 있습니다.</string>
+    <string name="composer_loading_credentials">자격 증명 불러오는 중…</string>
 </resources>

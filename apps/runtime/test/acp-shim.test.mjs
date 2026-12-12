@@ -733,6 +733,405 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   )
 })
 
+// Antigravity native ACP steering: an overlapping session/prompt supersedes the
+// in-flight prompt immediately and takes over finishing the turn.
+const STEERABLE_AGY_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let active = null
+let timer = null
+const seen = []
+const finish = () => {
+  if (!active) return
+  const current = active
+  active = null
+  timer = null
+  send({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: seen.join(' -> ') },
+      },
+    },
+  })
+  send({
+    jsonrpc: '2.0',
+    id: current.id,
+    result: {
+      stopReason: 'end_turn',
+      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    },
+  })
+}
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    const text = m.params.prompt.map((b) => b.text).join('')
+    if (text === 'REJECT_STEER')
+      return send({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'steer rejected' } })
+    seen.push(text)
+    if (active) {
+      const prev = active
+      clearTimeout(timer)
+      send({
+        jsonrpc: '2.0',
+        id: prev.id,
+        result: {
+          stopReason: 'end_turn',
+          usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 },
+        },
+      })
+    }
+    active = { id: m.id, text }
+    timer = setTimeout(finish, 80)
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+
+test('antigravity advertises steering support and injects _session/steering via overlapping prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      const init = await call('initialize', { protocolVersion: 1 })
+      assert.equal(init.result?._meta?.steering?.supported, true)
+
+      await call('session/new', session(''))
+      const promptId = 3
+      let promptSettled = false
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'first' }],
+      }).then((reply) => {
+        promptSettled = true
+        return reply
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'redirect' }],
+        _meta: { steering: { idleBehavior: 'promptRequired' } },
+      })
+      assert.deepEqual(steer.result, { outcome: 'injected' })
+      // The superseded prompt response must NOT settle OpenAB's original prompt yet.
+      assert.equal(promptSettled, false)
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 110,
+        outputTokens: 25,
+        totalTokens: 135,
+      })
+
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['first -> redirect'])
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === promptId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity supports back-to-back steers in the same turn', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer1 = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'steer-1' }],
+      })
+      assert.deepEqual(steer1.result, { outcome: 'injected' })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer2 = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'steer-2' }],
+      })
+      assert.deepEqual(steer2.result, { outcome: 'injected' })
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 210,
+        outputTokens: 45,
+        totalTokens: 255,
+      })
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial -> steer-1 -> steer-2'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity returns promptRequired when steering an idle session and validates params', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+
+      const idle = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'too late' }],
+      })
+      assert.deepEqual(idle.result, { outcome: 'promptRequired', reason: 'noRunningTurn' })
+
+      const invalid = await call('_session/steering', { sessionId: 's1', prompt: [] })
+      assert.equal(invalid.error?.code, -32602)
+
+      // Neither call should have started a turn on the agent.
+      const states = outputs
+        .map((m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state)
+        .filter(Boolean)
+      assert.deepEqual(states, [])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity restores the running turn when the agent rejects a steer prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'keep-going' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const rejected = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+      })
+      assert.equal(rejected.error?.code, -32000)
+      assert.equal(rejected.error?.message, 'steer rejected')
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['keep-going'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity serializes concurrent rejected steers without failing the running turn', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const [steer1, steer2] = await Promise.all([
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+      ])
+      assert.equal(steer1.error?.code, -32000)
+      assert.equal(steer2.error?.code, -32000)
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial'])
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === promptId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity handles mixed concurrent steers when one is accepted and one is rejected', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const [steer1, steer2] = await Promise.all([
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'steer-1' }],
+        }),
+        call('_session/steering', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: 'REJECT_STEER' }],
+        }),
+      ])
+      assert.deepEqual(steer1.result, { outcome: 'injected' })
+      assert.equal(steer2.error?.code, -32000)
+
+      const reply = await prompt
+      assert.equal(reply.result?.stopReason, 'end_turn')
+      assert.deepEqual(reply.result?.usage, {
+        inputTokens: 110,
+        outputTokens: 25,
+        totalTokens: 135,
+      })
+      const chunks = outputs
+        .filter((m) => m.params?.update?.sessionUpdate === 'agent_message_chunk')
+        .map((m) => m.params.update.content.text)
+      assert.deepEqual(chunks, ['initial -> steer-1'])
+    },
+    STEERABLE_AGY_AGENT,
+  )
+})
+
+test('antigravity fails the client prompt id if the agent dies after steering', async () => {
+  const KILLABLE_STEER_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let active = null
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    if (active) {
+      send({ jsonrpc: '2.0', id: active.id, result: { stopReason: 'end_turn' } })
+      setTimeout(() => process.kill(process.pid, 'SIGKILL'), 20)
+    }
+    active = { id: m.id }
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer = await call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'redirect' }],
+      })
+      assert.deepEqual(steer.result, { outcome: 'injected' })
+
+      const reply = await prompt
+      assert.equal(reply.id, promptId)
+      assert.match(
+        reply.error?.message ?? '',
+        /Antigravity stopped unexpectedly \(process terminated by signal SIGKILL\)/,
+      )
+    },
+    KILLABLE_STEER_AGENT,
+  )
+})
+
+test('antigravity handles session/cancel after steering without leaking superseded replies', async () => {
+  const LATE_HANDOFF_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const prompts = []
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/cancel') {
+    if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} })
+    const latest = prompts.pop()
+    const earlier = prompts.pop()
+    if (latest) send({ jsonrpc: '2.0', id: latest.id, result: { stopReason: 'cancelled' } })
+    if (earlier)
+      setTimeout(
+        () => send({ jsonrpc: '2.0', id: earlier.id, result: { stopReason: 'cancelled' } }),
+        20,
+      )
+    return
+  }
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    prompts.push(m)
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const promptId = 3
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'initial' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const steer = call('_session/steering', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'redirect' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      await call('session/cancel', { sessionId: 's1' })
+
+      const [steerReply, promptReply] = await Promise.all([steer, prompt])
+      assert.deepEqual(steerReply.result, { outcome: 'injected' })
+      assert.equal(promptReply.id, promptId)
+      assert.equal(promptReply.result?.stopReason, 'cancelled')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.equal(
+        outputs.filter((m) => m.id === promptId).length,
+        1,
+        'late superseded response must not emit a duplicate answer for the client prompt id',
+      )
+    },
+    LATE_HANDOFF_AGENT,
+  )
+})
+
 // Grok: a command sent to the background finishes its tool at once and reports
 // the command's end later with its own task updates.
 const GROK_BACKGROUND = `

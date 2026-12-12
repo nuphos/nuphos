@@ -4,31 +4,30 @@ import Observation
 /// One emoji on a message and everyone who reacted with it, in the order the
 /// server keeps them (#5471). A reaction is only shown: it is not a message,
 /// wakes no agent and approves nothing, and it is not the 👍/👎 rating.
-struct MessageReaction: Codable, Equatable, Hashable, Sendable {
-    struct Reactor: Codable, Equatable, Hashable, Sendable {
+struct MessageReaction: Equatable, Hashable, Sendable {
+    struct Reactor: Equatable, Hashable, Sendable {
         /// `user` or `agent`.
         let type: String
         let id: String
         let name: String
-
-        init(type: String, id: String, name: String) {
-            self.type = type
-            self.id = id
-            self.name = name
-        }
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            type = try c.decode(String.self, forKey: .type)
-            id = try c.decode(String.self, forKey: .id)
-            name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        }
 
         func isSame(as other: Reactor) -> Bool { type == other.type && id == other.id }
     }
 
     let emoji: String
     var by: [Reactor]
+
+    /// Keep valid reactors in server order. A broken group never hides its neighbors.
+    static func read(_ group: JSONValue) -> MessageReaction? {
+        guard let emoji = group["emoji"]?.stringValue, !emoji.isEmpty,
+              let people = group["by"]?.arrayValue else { return nil }
+        let reactors = people.compactMap { person -> Reactor? in
+            guard let type = person["type"]?.stringValue, type == "user" || type == "agent",
+                  let id = person["id"]?.stringValue, !id.isEmpty else { return nil }
+            return Reactor(type: type, id: id, name: person["name"]?.stringValue ?? "")
+        }
+        return reactors.isEmpty ? nil : MessageReaction(emoji: emoji, by: reactors)
+    }
 
     /// Whether `viewer` is among those who reacted with this emoji.
     func includes(_ viewer: Reactor?) -> Bool {

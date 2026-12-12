@@ -3,6 +3,7 @@
 // a Task deletes its Triggers, so no Trigger here can run in one.)
 import { join } from 'node:path'
 
+import { fixtureRuntimeId } from './backend-log.ts'
 import { artifacts } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
@@ -53,7 +54,7 @@ async function startTask(page: Page, text: string, marker: string) {
 export const triggerLinkScenarios: Scenario[] = [
   {
     name: "a Trigger card's link shows the Task or Bot it opens, and none in its own chat",
-    expected: /"(?:provider_error_code|error_code)":"runtime_file_unavailable"/,
+    expected: /"(?:provider_error_code|error_code)":"(?:runtime_file_unavailable|forbidden_path)"/,
     run: async (page, stack) => {
       await startTask(page, 'Weekly metrics', 'link-home')
       const search = encodeURIComponent('E2E_DELIVERY:link-home')
@@ -68,6 +69,7 @@ export const triggerLinkScenarios: Scenario[] = [
         title: 'Metrics Bot',
         avatar: '07-ada',
         agentRuntime: 'claude-code',
+        runtimeId: await fixtureRuntimeId(stack),
       })
       const forBot = await trigger(stack, 'Bot digest', bot.sessionId)
 

@@ -22,6 +22,8 @@ import { signNuphosToken } from './token'
 
 import { errorHandler } from '@/lib/errors'
 import { sha256Hex } from '@/lib/journal/hashing'
+import { clientIp } from '@/lib/request-origin'
+import { contextWithPeer } from '@/lib/test/client-peer'
 import { useDb } from '@/lib/test/doubles/db'
 import { useDownloadHandoffRateLimit } from '@/lib/test/doubles/download-handoff-rate-limit'
 import { useEmailOtp } from '@/lib/test/doubles/email-otp'
@@ -518,7 +520,6 @@ test('password sign-in is bounded per IP, not per email', async () => {
   // Mongo write, so a limited IP never leaves a per-email attempt behind.
   const ip = '1.2.3.4'
   const ipKey = `password-login:ip:${sha256Hex(ip)}`
-  const headers = new Headers({ 'CF-Connecting-IP': ip })
 
   setRateLimit({
     consumeQuota: (window: QuotaWindow) => {
@@ -529,7 +530,7 @@ test('password sign-in is bounded per IP, not per email', async () => {
   })
 
   await expect(
-    signInWithPassword({ email: 'victim@example.com', password: testPassword }, headers),
+    signInWithPassword({ email: 'victim@example.com', password: testPassword }, ip),
   ).rejects.toMatchObject({ code: 'login_busy' })
   expect(calls).toHaveLength(1)
   expect(calls[0]!.key).toBe(ipKey)
@@ -543,7 +544,7 @@ test('password sign-in is bounded per IP, not per email', async () => {
   // uses the same IP-keyed window.
   calls.length = 0
   await expect(
-    signInWithPassword({ email: 'attacker-2@example.com', password: testPassword }, headers),
+    signInWithPassword({ email: 'attacker-2@example.com', password: testPassword }, ip),
   ).rejects.toMatchObject({ code: 'login_busy' })
   expect(calls).toHaveLength(1)
   expect(calls[0]!.key).toBe(ipKey)
@@ -557,10 +558,7 @@ test('password sign-in is bounded per IP, not per email', async () => {
   calls.length = 0
   setRateLimit()
   await expect(
-    signInWithPassword(
-      { email: 'victim@example.com', password: wrongPassword },
-      new Headers({ 'CF-Connecting-IP': '5.6.7.8' }),
-    ),
+    signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, '5.6.7.8'),
   ).rejects.toMatchObject({ code: 'invalid_credentials' })
   expect(calls).toHaveLength(1)
   expect(calls[0]!.key).toBe(`password-login:ip:${sha256Hex('5.6.7.8')}`)
@@ -583,18 +581,12 @@ test('password sign-in keys the IP quota per client IP, so one client cannot spe
 
   try {
     await expect(
-      signInWithPassword(
-        { email: 'victim@example.com', password: wrongPassword },
-        new Headers({ 'CF-Connecting-IP': limitedIp }),
-      ),
+      signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, limitedIp),
     ).rejects.toMatchObject({ code: 'login_busy' })
 
     // The second client has its own bucket and reaches the real password check.
     await expect(
-      signInWithPassword(
-        { email: 'victim@example.com', password: wrongPassword },
-        new Headers({ 'CF-Connecting-IP': '5.6.7.8' }),
-      ),
+      signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, '5.6.7.8'),
     ).rejects.toMatchObject({ code: 'invalid_credentials' })
   } finally {
     setRateLimit()
@@ -607,16 +599,50 @@ test('password sign-in keys the IP quota per client IP, so one client cannot spe
 })
 
 test('password sign-in without a usable client IP skips the IP quota', async () => {
-  // Neither an absent header nor a value that is not an address yields an IP.
-  // There is no honest key, so nothing is charged to a shared "unknown" bucket
-  // that would throttle every IP-less caller together.
-  for (const headers of [new Headers(), new Headers({ 'X-Forwarded-For': 'not-an-ip' })]) {
+  // No usable address, which is what request-origin.ts yields for a request
+  // whose source has none (see its own tests). There is no honest key, so
+  // nothing is charged to a shared "unknown" bucket that would throttle every
+  // IP-less caller together.
+  for (const ip of [undefined, '']) {
     await expect(
-      signInWithPassword({ email: 'review@example.com', password: wrongPassword }, headers),
+      signInWithPassword({ email: 'review@example.com', password: wrongPassword }, ip),
     ).rejects.toMatchObject({ code: 'invalid_credentials' })
   }
 
   expect(calls).toHaveLength(0)
   // The per-email limit still counts both attempts.
   expect(docs('password_login_attempts')[0]!.count).toBe(2)
+})
+
+test('rotating CF-Connecting-IP does not buy a second bucket for password sign-in', async () => {
+  const peer = '203.0.113.7'
+  const key = `password-login:ip:${sha256Hex(peer)}`
+
+  setRateLimit({
+    consumeQuota: (window: QuotaWindow) => {
+      calls.push(window)
+
+      return Promise.resolve('allowed')
+    },
+  })
+
+  try {
+    // Each attempt forges a different Cloudflare address — the whole bypass,
+    // since a caller that reaches the backend directly writes that header. The
+    // route reads the connection's peer instead, so both attempts are one
+    // client: same key, same window.
+    for (const forged of ['192.0.2.10', '192.0.2.20']) {
+      const ip = clientIp(contextWithPeer({ 'CF-Connecting-IP': forged }, peer))
+
+      expect(ip).toBe(peer)
+      await expect(
+        signInWithPassword({ email: 'victim@example.com', password: wrongPassword }, ip),
+      ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    }
+  } finally {
+    setRateLimit()
+  }
+
+  expect(calls.map((window) => window.key)).toEqual([key, key])
+  expect(calls.map((window) => window.limit)).toEqual([30, 30])
 })

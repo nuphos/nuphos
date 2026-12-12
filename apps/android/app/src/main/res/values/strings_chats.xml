@@ -23,6 +23,7 @@
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">New Bot</string>
+    <string name="chats_loading">Loading chats…</string>
     <string name="chats_empty_title">No Bots yet</string>
     <string name="chats_empty_body">A Bot is a teammate you chat with and hand work to. Tap + to make your first one.</string>
     <string name="chats_more_actions">More actions</string>
@@ -41,6 +42,8 @@
     <string name="chats_new_bot_name_too_long">Use 120 characters or fewer.</string>
     <string name="chats_new_bot_full_access">A new Bot starts with full access, so it can act without asking first.</string>
     <string name="chats_back">Back</string>
+    <!-- A Bot chat's count, read aloud: what waits on you plus the Tasks still running. -->
+    <string name="chats_bot_inbox_entry">Inbox, %1$d pending</string>
     <string name="chats_desktop">Desktop</string>
     <string name="chats_empty_chat_body">Everyone here sees each message and decides for themselves whether to reply, as in any group chat.</string>
     <string name="chats_scroll_to_latest">Scroll to latest</string>
@@ -109,4 +112,5 @@
     <string name="chat_integration_owner_hint">The task owner can choose credentials for this task.</string>
     <string name="chat_integration_connect_hint_admin">Account not connected yet? Add it in Connectors, then return here and choose it.</string>
     <string name="chat_integration_connect_hint_member">Account not connected yet? Ask a team administrator to add it in Connectors, then return here and choose it.</string>
+    <string name="chats_working_open">Open Task</string>
 </resources>

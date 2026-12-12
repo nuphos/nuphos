@@ -1,6 +1,7 @@
 package ai.nuphos.android.session
 
 import kotlinx.coroutines.CancellationException
+import java.time.Instant
 import ai.nuphos.android.R
 import kotlinx.coroutines.ensureActive
 
@@ -15,6 +16,7 @@ import ai.nuphos.android.data.ConversationReadApi
 import ai.nuphos.android.data.ConversationActions
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.model.BotFaces
@@ -55,7 +57,7 @@ class AgentStore(
     private var disposed = false
     private var membershipRequest = 0L
     var selectedTeam: Team? by mutableStateOf(null)
-        private set
+        internal set // Fixture builds (benchmarks) pick a synthetic team; shipping code goes through [select].
 
     var conversations: List<AgentConversation> by mutableStateOf(emptyList())
         private set
@@ -100,6 +102,8 @@ class AgentStore(
             .sortedWith(compareBy<AgentConversation> { taskState(it, now).ordinal }.thenByDescending { it.lastActiveAt })
     }
     suspend fun markRead(teamId: String, sessionId: String, seq: Long) = ConversationReadApi.mark(token, teamId, sessionId, seq)
+    /** A file group a question's body cites, with fresh links. Team-scoped, so any member who sees the question can read it. */
+    suspend fun transferGroup(teamId: String, groupId: String) = TransferDownloads.group(token, teamId, groupId)
     fun applyRead(teamId: String, sessionId: String, seq: Long, state: ConversationReadApi.State) {
         if (!hasAiAccess() || selectedTeam?.id != teamId) return
         fun merged(rows: List<AgentConversation>) = rows.map { row ->
@@ -223,7 +227,10 @@ class AgentStore(
     private var devicesListing: kotlinx.coroutines.Job? = null
 
     fun refreshRuntimes() = listRuntimes(force = true)
-    /** A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS (ChannelView.swift:210-214). */
+    /**
+     * A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS
+     * (ChannelView.swift:210-214); a signed-out agent's chat, for whether the viewer manages its computer.
+     */
     fun refreshRuntimeDevices() {
         if (runtimesListing?.isActive == true) return
         listRuntimes(force = true, devices = true)
@@ -299,6 +306,21 @@ class AgentStore(
 
     /** The Bots page: every chat, and each Bot without one yet. */
     val botsList: List<AgentConversation> get() = botsList(channels, bots)
+
+    /**
+     * What the Tasks list shows, matching iOS `AgentStore.listedConversations` (#6551):
+     * excludes Bots and any thread dispatched by a Bot at any ancestor depth.
+     */
+    val listedConversations: List<AgentConversation>
+        get() = ConversationNesting.listedTasks(conversations, bots)
+
+    /**
+     * Unread Tasks for the bottom-bar Tasks badge, matching iOS `AgentStore.unreadTaskCount`:
+     * excludes Bots, Bot-dispatched threads, open Inbox questions, archived rows, and the
+     * conversation currently open on screen.
+     */
+    fun unreadTaskCount(readingSessionId: String? = null): Int =
+        ConversationNesting.unreadTaskCount(conversations, bots, selectedTeam?.id, readingSessionId)
 
     /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
@@ -590,6 +612,14 @@ class AgentStore(
     fun agentRuntime(sessionId: String): JsonValue? =
         agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState
 
+    /** When each checked agent's current run started; null when its check found no run or no start. */
+    private var agentRunStarts by mutableStateOf<Map<String, Instant?>>(emptyMap())
+
+    /** When the agent's current run started: its own check, else its row in the list. */
+    fun runStartedAt(sessionId: String): Instant? =
+        if (sessionId in agentRunStarts) agentRunStarts[sessionId]
+        else RuntimeObservation.runStart(conversations.firstOrNull { it.sessionId == sessionId }?.activeRun?.get("startedAt")?.stringValue)
+
     /** The agent is in a turn that answers this chat; a turn about anything else shows no line there. */
     fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(agentRuntime(sessionId), channelId)
 
@@ -603,9 +633,10 @@ class AgentStore(
         for (id in sessionIds) {
             if (disposed || !hasAiAccess() || selectedTeam?.id != team.id || workspace != workspaceRevision) return
             try {
-                val state = NuphosApi.conversationDetail(token, team.id, id, tail = 1).runtimeState ?: JsonValue.obj()
+                val detail = NuphosApi.conversationDetail(token, team.id, id, tail = 1)
                 if (disposed || !hasAiAccess() || selectedTeam?.id != team.id || workspace != workspaceRevision) return
-                agentTurns = agentTurns + (id to state)
+                agentTurns = agentTurns + (id to (detail.runtimeState ?: JsonValue.obj()))
+                agentRunStarts = agentRunStarts + (id to RuntimeObservation.runStart(detail.activeRun?.startedAt))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -631,6 +662,7 @@ class AgentStore(
                 .also { session ->
                     val row = channel(sessionId)
                     session.faces = row?.faces.orEmpty()
+                    session.groupPhoto = row?.groupPhoto
                     session.botId = row?.botId
                 }
         }
@@ -672,6 +704,7 @@ class AgentStore(
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
+        agentRunStarts = emptyMap()
         refreshRequests.invalidate()
         isReloading = false
         loadGeneration++
@@ -847,20 +880,54 @@ class AgentStore(
     /** A Bot by id: from the history, or from the Bots listing when its page isn't loaded yet. */
     fun botRow(botId: String) = conversations.firstOrNull { it.sessionId == botId } ?: bots.firstOrNull { it.sessionId == botId }
 
-    /** Only the Bot's owner sees and rewrites its instructions, as on iOS and Desktop. */
-    fun ownsBot(botId: String) = botRow(botId)?.let { it.isOwner == true && it.readOnly != true } == true && !disposed && hasAiAccess()
-
-    /** Saves a Bot's standing instructions and keeps what the server kept; the error says why it refused them. */
-    suspend fun setBotInstructions(botId: String, text: String) {
+    /** Saves what changed in Edit Bot; sends only modified fields and updates local state. */
+    suspend fun saveBot(
+        botId: String,
+        title: String?,
+        face: Pair<String, String>?,
+        instructions: String?,
+    ) {
+        if (title == null && face == null && instructions == null) return
         val team = selectedTeam?.id ?: return
         val workspace = workspaceRevision
-        val saved = ai.nuphos.android.data.BotActions.setInstructions(token, team, botId, text)
-        if (disposed || selectedTeam?.id != team || workspaceRevision != workspace) return
-        fun kept(rows: List<AgentConversation>) = rows.map {
-            if (it.sessionId == botId && (it.teamId ?: team) == team) it.copy(instructions = saved) else it
+        var savedTitle: String? = null
+        var savedFace: Pair<String, String>? = null
+        var savedInstructions: String? = null
+        try {
+            if (title != null) {
+                savedTitle = ai.nuphos.android.data.ConversationActions.rename(token, team, botId, title)
+            }
+            if (face != null) {
+                ai.nuphos.android.data.BotActions.setAvatar(token, team, botId, face.first, face.second)
+                savedFace = face
+            }
+            if (instructions != null) {
+                savedInstructions = ai.nuphos.android.data.BotActions.setInstructions(token, team, botId, instructions)
+            }
+        } finally {
+            if ((savedTitle != null || savedFace != null || savedInstructions != null) &&
+                !disposed && selectedTeam?.id == team && workspaceRevision == workspace
+            ) {
+                if (savedFace != null) {
+                    ai.nuphos.android.model.BotFaces.learn(botId, savedFace.first, savedFace.second.takeUnless { it == "none" })
+                }
+                fun updated(rows: List<AgentConversation>) = rows.map {
+                    if (it.sessionId == botId && (it.teamId ?: team) == team) {
+                        it.copy(
+                            title = savedTitle ?: it.title,
+                            avatar = savedFace?.first ?: it.avatar,
+                            avatarBackground = if (savedFace != null) savedFace.second.takeUnless { bg -> bg == "none" } else it.avatarBackground,
+                            instructions = savedInstructions ?: it.instructions,
+                        )
+                    } else it
+                }
+                bots = updated(bots)
+                conversations = updated(conversations)
+            }
         }
-        bots = kept(bots)
-        conversations = kept(conversations)
+        if (disposed || selectedTeam?.id != team || workspaceRevision != workspace) return
+        reload()
+        loadChannels()
     }
 
     /** The owner's own Bot, listed and not archived. Its chats go with it. */
@@ -1262,6 +1329,7 @@ class AgentStore(
             conversations = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
             // The listing is the newer read of these agents' turns than a chat closed since.
             agentTurns = agentTurns - page.rows.map { it.sessionId }.toSet()
+            agentRunStarts = agentRunStarts - page.rows.map { it.sessionId }.toSet()
             BotFaces.learn(conversations)
             nextCursor = page.nextCursor
             hasMore = page.hasMore

@@ -1,0 +1,83 @@
+Nuphos Android Runtime Executables
+Copyright 2026 Zeabur
+
+The scripts and manifests in this directory are Apache-2.0. See the LICENSE file at the repository
+root.
+
+When built with -PnuphosRuntimeExecutables=true, the Android app packages the third-party programs
+below. None of them is committed to this repository: scripts/build-all.sh builds them from the
+pinned upstream sources, and the app build checks each file against the sha256 in executables.json.
+They stay under their own licences, and distributing an app that contains them means meeting those
+terms too. build-all.sh collects each component's licence text under licenses/ in its output.
+
+Built from source (upstream.env pins every source tarball by sha256; the pinned tarball is the
+corresponding source for the GPL components, which are built without source changes except for
+the two build-time adjustments to Git described in scripts/container/ndk.sh; Node.js is built with
+the one change to V8 described in scripts/container/node-trap-handler.py):
+
+  BusyBox 1.37.0          GPL-2.0-only              https://busybox.net
+  Git 2.56.1              GPL-2.0-only, parts       https://git-scm.com
+                          LGPL-2.1-or-later
+  curl 8.23.0             curl                      https://curl.se
+  OpenSSL 3.6.5           Apache-2.0                https://www.openssl.org
+  Mbed TLS 4.1.2          Apache-2.0 OR             https://www.trustedfirmware.org/projects/mbed-tls
+                          GPL-2.0-or-later
+  nghttp2 1.71.0          MIT                       https://nghttp2.org
+  libssh2 1.11.1          BSD-3-Clause              https://libssh2.org
+  zlib 1.4                Zlib                      https://zlib.net
+  Expat 2.11.0            MIT                       https://libexpat.github.io
+  ripgrep 16.0.0          MIT OR Unlicense          https://github.com/BurntSushi/ripgrep
+  jq 1.8.2                MIT, with decNumber       https://jqlang.org
+                          (ICU), code from Heimdal
+                          and NetBSD (BSD-style),
+                          listed in its COPYING,
+                          and the bundled
+                          Oniguruma (BSD-2-Clause)
+  Node.js 24.23.0         MIT, with bundled         https://nodejs.org
+                          components under their
+                          own licences (V8, ICU,
+                          libuv, llhttp, c-ares,
+                          nghttp2, ngtcp2, SQLite
+                          and others), listed in
+                          its LICENSE file
+  openab 0.10.0           MIT                       apps/runtime/openab, from
+                                                    https://github.com/zeabur/openab
+
+  The `npm` command (libnpm.so) is built from scripts/container/npm-launcher.c in this directory
+  (Apache-2.0). It runs npm with the bundled Node.js.
+
+Taken unmodified from the Node.js 24.23.0 source tarball pinned in upstream.env (deps/npm, without
+its docs, tests and Windows launchers), and packaged as npm/ in the phone bundle:
+
+  npm 11.21.3             Artistic-2.0              https://github.com/npm/cli
+
+  npm bundles packages under their own licences (mostly ISC and MIT, also BlueOak-1.0.0,
+  Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0 and CC-BY-3.0). tools/licenses/npm-cli-packages/
+  holds each package's licence text with a list of them and their declared licences. Three publish
+  no licence text and are listed with their declared licence only: @npmcli/agent (ISC),
+  spdx-exceptions (CC-BY-3.0) and spdx-license-ids (CC0-1.0).
+
+  Static linking: the curl executable links curl's libcurl with OpenSSL, nghttp2, libssh2 and
+  zlib; Node.js links OpenSSL and zlib. Git (git and git-remote-http) does not link OpenSSL: Git is
+  built with NO_OPENSSL, and git-remote-http links a separate build of libcurl whose TLS backend is
+  Mbed TLS, with nghttp2, zlib and Expat. Mbed TLS is used under the GPL-2.0-or-later option of its
+  dual licence; its drivers/everest code (Apache-2.0 only) is disabled in the default
+  configuration it is built with. scripts/check_no_openssl.sh fails the build when the symbol
+  table of git or git-remote-http contains OpenSSL or everest symbols.
+  ripgrep and openab also statically link Rust crates from crates.io under their own licences
+  (each crate's licence is declared in the pinned Cargo.lock).
+
+The licence texts collected under licenses/ go into the phone bundle (phone/bundle.mjs) as
+tools/licenses/, which the app packages as assets/phone/bundle.zip, with tools/NOTICE (this file)
+and tools/SOURCES.txt. The bundle also carries the Codex adapter's npm packages (codex-acp, the
+@openai/codex launcher and their dependencies, under MIT, Apache-2.0 and BSD-3-Clause); their
+licences and versions are in tools/licenses/npm/.
+
+Taken unmodified from the Android NDK r30 (https://developer.android.com/ndk):
+
+  LLVM libc++             Apache-2.0 WITH           https://llvm.org
+  (libc++_shared.so)      LLVM-exception
+
+Downloaded from the upstream release (executables.json pins the release asset by sha256):
+
+  Codex 0.173.0           Apache-2.0                https://github.com/openai/codex

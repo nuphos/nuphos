@@ -64,8 +64,7 @@ function bundleRoot(): string {
 }
 
 const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
-// A dev build keeps keys out of the OS credential store (token-store.ts): in memory only, until
-// it quits.
+// A dev build keeps keys in memory until it quits, out of the OS credential store (token-store.ts).
 const devKeys = new Map<string, string>()
 const providerKeys: KeyStore = secureStorageEnabled()
   ? keychainFor(PROVIDER_KEYCHAIN_SERVICE)
@@ -178,9 +177,13 @@ watchUpdater(() => {
   tunnel?.sendStatus()
 })
 
+export const adoptLocalAgent = (provider: unknown) =>
+  controller.instanceRequest({ method: 'adopt', provider }).then(getLocalRuntimeState)
+
 const logins = localLogins({
   changed: broadcastState,
   refresh: (provider) => controller.refresh(true, [provider]),
+  adopt: adoptLocalAgent,
   userId: () => controller.state().userId,
   userEnv,
   userDir: (userId) => path.join(dataDir(), 'users', userId),
@@ -234,9 +237,7 @@ export function initLocalRuntime(): void {
     broadcastState()
     controller.reconnect()
   })
-  powerMonitor.on('unlock-screen', () => {
-    controller.reconnect()
-  })
+  powerMonitor.on('unlock-screen', () => controller.reconnect())
 }
 
 export function stopLocalRuntime(): Promise<void> {

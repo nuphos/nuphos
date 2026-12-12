@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,7 +51,7 @@ import kotlinx.coroutines.launch
 private enum class MembersPage { Members, AddBot, AddPeople }
 
 /** iOS's inset-grouped List in ChannelMembersSheet.swift, its points as dp. */
-private object Grouped {
+internal object Grouped {
     /** The cards from the sheet's edges. */
     val margin = 16.dp
     /** A row's content from its card's edges. */
@@ -276,12 +278,16 @@ private fun LeaveDialog(members: ChannelMembers, title: String, onDismiss: () ->
 }
 
 /** iOS's sheet behind the grouped cards, and the cards: white and the light grouped grey. */
-@Composable @ReadOnlyComposable private fun sheetColor() = MaterialTheme.colorScheme.surfaceContainerLowest
-@Composable @ReadOnlyComposable private fun cardColor() = MaterialTheme.colorScheme.surfaceContainer
+@Composable @ReadOnlyComposable private fun sheetColor() = LocalGroupedColors.current?.sheet ?: MaterialTheme.colorScheme.surfaceContainerLowest
+@Composable @ReadOnlyComposable private fun cardColor() = LocalGroupedColors.current?.card ?: MaterialTheme.colorScheme.surfaceContainer
+
+/** A sheet that sits on iOS's `Theme.canvas` with `Theme.surface` cards, as the Share sheet, instead of the system grouped greys. */
+internal class GroupedColors(val sheet: Color, val card: Color)
+internal val LocalGroupedColors = androidx.compose.runtime.compositionLocalOf<GroupedColors?> { null }
 
 /** The sheet's navigation bar: a centred title, Done on the members, a back button on the pages under them. */
 @Composable
-private fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onBack: () -> Unit = {}) {
+internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onBack: () -> Unit = {}) {
     Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
         if (back != null) GlassButton(Modifier.align(Alignment.CenterStart).size(Grouped.control).testTag("members-back"), CircleShape, onBack) {
             Icon(painterResource(R.drawable.members_chevron_left), back, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
@@ -296,24 +302,30 @@ private fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? 
 
 /** iOS 26's glass toolbar button, as a raised capsule. */
 @Composable
-private fun GlassButton(modifier: Modifier, shape: Shape, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun GlassButton(modifier: Modifier, shape: Shape, onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
     Box(modifier.shadow(2.dp, shape).clip(shape).background(sheetColor())
         .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
-        .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { content() }
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center) { content() }
 }
 
-/** `.searchable` in the navigation bar's drawer, always shown: a capsule field with a magnifier. */
+/**
+ * `.searchable` in the navigation bar's drawer, always shown: a capsule field with a magnifier. [filled] draws it as
+ * the grey fill iOS gives it over a grouped List, instead of the raised glass over a sheet.
+ */
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit) {
+internal fun SearchField(value: String, placeholder: String = stringResource(R.string.chat_share_search_teammates), tag: String = "members-search",
+    filled: Boolean = false, enabled: Boolean = true, onChange: (String) -> Unit) {
     val shape = CircleShape
     Row(Modifier.padding(horizontal = Grouped.margin, vertical = 8.dp).fillMaxWidth().height(Grouped.search)
-        .shadow(1.dp, shape).clip(shape).background(sheetColor())
-        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
+        .then(if (filled) Modifier.clip(shape).background(LocalMuted.current.copy(alpha = 0.12f))
+            else Modifier.shadow(1.dp, shape).clip(shape).background(sheetColor())
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape))
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(painterResource(R.drawable.members_search), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text(stringResource(R.string.chat_share_search_teammates), style = IosText.body, color = LocalMuted.current, maxLines = 1)
-            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("members-search"), singleLine = true,
+            if (value.isEmpty()) Text(placeholder, style = IosText.body, color = LocalMuted.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = placeholder }, enabled = enabled, singleLine = true,
                 textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
         }
@@ -325,14 +337,14 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
  * footer, as an empty iOS section shows.
  */
 @Composable
-private fun Group(header: String?, footer: String? = null, card: Boolean = true,
+internal fun Group(header: String?, footer: String? = null, card: Boolean = true, shape: Shape = Grouped.card,
     top: Dp = if (header == null) Grouped.sectionGap else Grouped.headerGap, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = top)) {
         header?.let {
             Text(it, Modifier.padding(start = Grouped.inset, end = Grouped.inset, bottom = 8.dp), style = Grouped.header,
                 color = LocalMuted.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (card) Column(Modifier.fillMaxWidth().clip(Grouped.card).background(cardColor()), content = content)
+        if (card) Column(Modifier.fillMaxWidth().clip(shape).background(cardColor()), content = content)
         footer?.let {
             Text(it, Modifier.padding(start = Grouped.inset, end = Grouped.inset, top = 8.dp), style = IosText.footnote, color = LocalMuted.current)
         }
@@ -341,11 +353,11 @@ private fun Group(header: String?, footer: String? = null, card: Boolean = true,
 
 /** A row of a card: [gap] between its leading face and the rest, the trailing detail at the end. */
 @Composable
-private fun Line(modifier: Modifier = Modifier, gap: Dp = Grouped.gap, enabled: Boolean = true, onClick: (() -> Unit)? = null,
+internal fun Line(modifier: Modifier = Modifier, gap: Dp = Grouped.gap, enabled: Boolean = true, minHeight: Dp = Grouped.rowHeight, onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit) {
     Row(modifier.fillMaxWidth().background(cardColor())
         .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
-        .heightIn(min = Grouped.rowHeight).padding(horizontal = Grouped.inset, vertical = 12.dp),
+        .heightIn(min = minHeight).padding(horizontal = Grouped.inset, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap), content = content)
 }
 
@@ -355,13 +367,13 @@ private fun RowScope.Name(text: String) =
 
 /** iOS's separator: hairline, from the text's start to the card's trailing inset. */
 @Composable
-private fun RowDivider(lead: Dp) =
+internal fun RowDivider(lead: Dp) =
     HorizontalDivider(Modifier.background(cardColor()).padding(start = Grouped.inset + lead, end = Grouped.inset), thickness = 0.5.dp,
         color = MaterialTheme.colorScheme.outlineVariant)
 
 /** A `Label` row: its template icon and title in [color], as iOS's actionRow. */
 @Composable
-private fun ActionLine(icon: Int, text: String, tag: String, color: Color = IosColor.link, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun ActionLine(icon: Int, text: String, tag: String, color: Color = IosColor.link, enabled: Boolean = true, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(cardColor()).clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag)
         .heightIn(min = Grouped.actionHeight).padding(horizontal = Grouped.inset, vertical = 12.dp)
         .alpha(if (enabled) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically) {
@@ -373,11 +385,11 @@ private fun ActionLine(icon: Int, text: String, tag: String, color: Color = IosC
 
 /** A row's spinner, as iOS's ProgressView. */
 @Composable
-private fun Spinner() = CircularProgressIndicator(Modifier.size(18.dp).testTag("members-pending"), strokeWidth = 2.dp, color = LocalMuted.current)
+internal fun Spinner() = CircularProgressIndicator(Modifier.size(18.dp).testTag("grouped-pending"), strokeWidth = 2.dp, color = LocalMuted.current)
 
 /** The add page's `circle-plus` in brand text. */
 @Composable
-private fun AddMark(description: String) =
+internal fun AddMark(description: String) =
     Icon(painterResource(R.drawable.members_circle_plus), description, Modifier.size(Grouped.icon), tint = IosColor.link)
 
 /** iOS's destructive swipe: a red Remove. */
@@ -405,30 +417,5 @@ private fun PresenceTag(presence: BotPresence) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(6.dp).background(color, CircleShape))
         Text(word, style = IosText.caption, color = LocalMuted.current, maxLines = 1)
-    }
-}
-
-@Composable
-internal fun SectionLabel(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun Note(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun MemberRow(avatar: @Composable () -> Unit, name: String, modifier: Modifier = Modifier, detail: String? = null,
-    trailing: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        avatar()
-        Column(Modifier.weight(1f)) {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-            detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
     }
 }

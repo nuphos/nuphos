@@ -139,7 +139,7 @@ class ArchivedListLiveDeviceTest {
                     CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                         val nav = rememberNavController()
                         NavHost(nav, startDestination = "home") {
-                            composable("home") { AgentPage(nav, showComposer = false) }
+                            composable("home") { AgentPage(nav) }
                             composable("conversation/{sessionId}") { back ->
                                 ConversationScreen(back.arguments!!.getString("sessionId")!!, false, { nav.popBackStack() }, nav)
                             }

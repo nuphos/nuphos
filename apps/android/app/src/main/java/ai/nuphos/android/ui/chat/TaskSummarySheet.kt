@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.size
@@ -75,11 +74,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,11 +97,14 @@ internal fun TaskSummarySheet(
     onDismiss: () -> Unit,
     /** A Bot's card: with one, this is the Bot's details, its dispatched Tasks listed right after its questions. */
     lead: (@Composable () -> Unit)? = null,
-    /** Whether a trigger row opens the triggers to edit. */
+    /** Under Needs your input: what the Bot may use, as iOS `AgentSummaryPanel.access`. */
+    access: (@Composable () -> Unit)? = null,
+    /** Whether a trigger row opens the triggers to edit, and whether Bot details shows Triggers at all. */
     canManage: Boolean = true,
     /** Archives the Task and leaves it. With it, a Task's summary has iOS's Task actions card. */
     onArchive: (suspend () -> Unit)? = null,
 ) {
+    val showsTriggers = lead == null || canManage
     val inbox = remember(session, token) { OpenQuestions(OpenQuestions.Api(token, session.teamId)) }
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(inbox, allowed)
@@ -121,7 +126,8 @@ internal fun TaskSummarySheet(
             triggersFailed = true
         }
     }
-    val questions = inbox.list.filter { it.sessionId == session.sessionId || it.sessionId in childIds }
+    // Needs your input, as the Inbox: a snoozed question waits on nobody till its time (#6542).
+    val questions = inbox.waiting.filter { it.sessionId == session.sessionId || it.sessionId in childIds }
     val selected = questions.firstOrNull { it.id == selectedId }
     val snapshot = session.runtimeObservation?.snapshot
     val background = remember(snapshot) { taskSummaryBackground(snapshot) }
@@ -134,14 +140,15 @@ internal fun TaskSummarySheet(
     var archiveError by remember(session) { mutableStateOf<String?>(null) }
     val actionFailed = stringResource(R.string.chat_action_failed_retry)
     // What the sheet reads, as iOS's refresh(): the poll and a pull to refresh run the same pass.
-    val reads = arrayOf<suspend () -> Unit>(
+    // Only an owner's Bot details asks for triggers, matching iOS `AgentSummaryPanel.refresh()`.
+    val reads = listOfNotNull<suspend () -> Unit>(
         { inbox.refresh(); attempted = true },
         { session.refreshResources() },
         { session.refreshDownloads() },
-        { refreshTriggers() },
-    )
+        if (showsTriggers) ({ refreshTriggers() }) else null,
+    ).toTypedArray()
 
-    LaunchedEffect(inbox, allowed()) { pollTaskSummary(allowed, *reads) }
+    LaunchedEffect(inbox, allowed(), showsTriggers) { pollTaskSummary(allowed, *reads) }
     LaunchedEffect(selectedId, selected) {
         if (selectedId != null && selected == null) selectedId = null
     }
@@ -216,8 +223,8 @@ internal fun TaskSummarySheet(
                 }
             } else {
                 lead?.invoke()
-                // Bot details shows its questions only when there are some.
-                if (lead == null || questions.isNotEmpty()) SummaryCard {
+                // Always shown for both Tasks and Bots, with "No questions waiting for you." when empty, matching iOS.
+                SummaryCard {
                     SectionTitle(R.string.chat_summary_needs_input)
                     when {
                         !inbox.loaded && !attempted -> CircularProgressIndicator()
@@ -231,6 +238,7 @@ internal fun TaskSummarySheet(
                         }
                     }
                 }
+                access?.invoke()
                 // iOS gives a Task its actions here; a Bot and a Bot's details have none.
                 if (lead == null && !session.isBot && onArchive != null) SummaryCard {
                     SectionTitle(R.string.chat_task_actions)
@@ -300,13 +308,16 @@ internal fun TaskSummarySheet(
                     children.forEach { child ->
                         if (lead != null) BotTaskRow(child) { if (allowed()) onOpen(child.sessionId) }
                         else {
+                            val asked = questions.firstOrNull { it.sessionId == child.sessionId }
                             val status = when {
-                                questions.any { it.sessionId == child.sessionId } -> R.string.chat_summary_needs_input
-                                child.activeRun != null && child.activeRun != JsonValue.Null -> R.string.chat_summary_running
-                                else -> R.string.chat_summary_idle
+                                asked != null -> questionLine(asked.request.question) ?: stringResource(R.string.chat_summary_needs_input)
+                                child.activeRun != null && child.activeRun != JsonValue.Null -> stringResource(R.string.chat_summary_running)
+                                else -> stringResource(R.string.chat_summary_idle)
                             }
-                            SummaryRow(child.displayTitle, stringResource(status), painterResource(R.drawable.ic_task_summary_layers),
-                                Modifier.clickable { if (allowed()) onOpen(child.sessionId) }.testTag("summary-task"))
+                            // A waiting sub-task names its question, so its dot says that it waits, as in Bot details.
+                            val waiting = asked?.let { @Composable { Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { WaitingDot() } } }
+                            SummaryRow(child.displayTitle, status, painterResource(R.drawable.ic_task_summary_layers),
+                                Modifier.clickable { if (allowed()) onOpen(child.sessionId) }.testTag("summary-task"), trailing = waiting)
                         }
                     }
                 }
@@ -327,7 +338,7 @@ internal fun TaskSummarySheet(
                     }
                 }
                 val listedTriggers = triggers
-                SummaryCard {
+                if (showsTriggers) SummaryCard {
                     SectionTitle(R.string.chat_summary_triggers)
                     when {
                         triggersFailed && listedTriggers.isNullOrEmpty() -> TextButton(
@@ -372,12 +383,12 @@ private fun SummaryRow(
 
 /** A card's title: iOS's 15sp semibold. */
 @Composable
-private fun SectionTitle(@StringRes title: Int) =
+internal fun SectionTitle(@StringRes title: Int) =
     Text(stringResource(title), style = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
 
 /** A card's plain line, in the panel's 13sp footnote and body colour. */
 @Composable
-private fun SummaryNote(text: String) = Text(text, style = IosText.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun SummaryNote(text: String) = Text(text, style = IosText.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * iOS's `ContentUnavailableView` under a Task's cards: a 32dp mark, the title and what will appear here.
@@ -404,18 +415,48 @@ private fun SummaryEmpty() = Column(
 internal fun SummaryCard(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     spacing: androidx.compose.ui.unit.Dp = 12.dp,
+    overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) = Column(
-    Modifier.fillMaxWidth().testTag("summary-card").background(MaterialTheme.colorScheme.surface, NuphosRadius.card)
-        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), NuphosRadius.card).padding(16.dp),
-    horizontalAlignment = horizontalAlignment, verticalArrangement = Arrangement.spacedBy(spacing), content = content,
-)
+) {
+    val cardModifier = Modifier.fillMaxWidth().testTag("summary-card")
+        .background(MaterialTheme.colorScheme.surface, NuphosRadius.card)
+        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), NuphosRadius.card)
+    if (overlay == null) {
+        Column(
+            cardModifier.padding(16.dp),
+            horizontalAlignment = horizontalAlignment,
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
+    } else {
+        Box(cardModifier) {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalAlignment = horizontalAlignment,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = content,
+            )
+            overlay()
+        }
+    }
+}
+
+/** A question's first line with words on it, as a Task's row says what it is waiting on; null when it has none. */
+internal fun questionLine(question: String): String? =
+    question.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+
+/** A Task waiting on the viewer: a dot that reads "Needs your input", whatever the row's words say. */
+@Composable
+private fun WaitingDot() {
+    val needsInput = stringResource(R.string.chat_summary_needs_input)
+    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape).semantics { contentDescription = needsInput })
+}
 
 /** A Task a Bot dispatched, as its details list it: what it is doing at a glance. */
 @Composable
-private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
+internal fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
     val state = LocalAgentStore.current.taskState(task)
-    val waiting = state == AgentStore.TaskState.Waiting
+    val needsInput = stringResource(R.string.chat_summary_needs_input)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp).testTag("bot-task-row"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -427,25 +468,26 @@ private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when (state) {
-                    AgentStore.TaskState.Waiting -> stringResource(R.string.chat_summary_needs_input)
+                    // The oldest open question's first line says what it waits on; the dot says that it waits.
+                    AgentStore.TaskState.Waiting -> task.waitingOn?.let { questionLine(it.question) } ?: needsInput
                     AgentStore.TaskState.Running -> stringResource(R.string.chat_summary_running)
                     AgentStore.TaskState.Idle -> stringResource(R.string.chat_summary_idle_since, HistoryTime.format(task.lastActiveAt))
                 },
-                style = IosText.caption, maxLines = 1,
-                color = if (waiting) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = IosText.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = LocalMuted.current, modifier = Modifier.testTag("bot-task-status"),
             )
         }
         // One slot for the dot and the spinner, so the states line up.
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
             when (state) {
-                AgentStore.TaskState.Waiting -> Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape))
+                AgentStore.TaskState.Waiting -> WaitingDot()
                 // On its track, so a frame early in the sweep still reads as a spinner.
                 AgentStore.TaskState.Running -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, trackColor = MaterialTheme.colorScheme.outlineVariant)
+                    color = LocalMuted.current, trackColor = MaterialTheme.colorScheme.outlineVariant)
                 AgentStore.TaskState.Idle -> {}
             }
         }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(painterResource(R.drawable.chat_lucide_chevron_right), contentDescription = null, Modifier.size(14.dp), tint = LocalMuted.current)
     }
 }
 

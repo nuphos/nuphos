@@ -1,0 +1,60 @@
+[
+  {
+    "message": { "id": "absent", "parts": [{ "type": "text", "text": "Hi" }] },
+    "expected": []
+  },
+  {
+    "message": { "id": "empty", "parts": [{ "type": "text", "text": "Hi" }], "reactions": [] },
+    "expected": []
+  },
+  {
+    "message": {
+      "id": "ordered",
+      "parts": [{ "type": "text", "text": "Hi" }],
+      "reactions": [
+        { "emoji": "🎉", "by": [{ "type": "agent", "id": "a" }, { "type": "user", "id": "u", "name": "Ann" }] },
+        { "emoji": "👍", "by": [{ "type": "user", "id": "u", "name": "Ann" }] }
+      ]
+    },
+    "expected": [
+      { "emoji": "🎉", "by": [{ "type": "agent", "id": "a", "name": "" }, { "type": "user", "id": "u", "name": "Ann" }] },
+      { "emoji": "👍", "by": [{ "type": "user", "id": "u", "name": "Ann" }] }
+    ]
+  },
+  {
+    "message": {
+      "id": "mixed",
+      "parts": [{ "type": "text", "text": "Hi" }],
+      "reactions": [
+        { "emoji": "👍", "by": [{ "type": "user", "id": "u", "name": "Ann" }] },
+        { "emoji": "👀" },
+        { "emoji": "🎉", "by": [{ "type": "agent", "id": "a" }] }
+      ]
+    },
+    "expected": [
+      { "emoji": "👍", "by": [{ "type": "user", "id": "u", "name": "Ann" }] },
+      { "emoji": "🎉", "by": [{ "type": "agent", "id": "a", "name": "" }] }
+    ]
+  },
+  {
+    "message": {
+      "id": "mixed-reactors",
+      "parts": [{ "type": "text", "text": "Hi" }],
+      "reactions": [
+        {
+          "emoji": "👍",
+          "by": [null, { "type": "user" }, { "type": "agent", "id": "a" }, { "type": "robot", "id": "r" }]
+        }
+      ]
+    },
+    "expected": [{ "emoji": "👍", "by": [{ "type": "agent", "id": "a", "name": "" }] }]
+  },
+  {
+    "message": {
+      "id": "malformed",
+      "parts": [{ "type": "text", "text": "Hi" }],
+      "reactions": [{ "emoji": "👀" }, null, { "emoji": "👍", "by": [] }, { "by": [] }]
+    },
+    "expected": []
+  }
+]

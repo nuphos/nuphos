@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
+import { useFileTransferService } from '@/lib/test/doubles/file-transfer-service'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
@@ -47,6 +48,16 @@ const {
 } = await import('../decision-waiter')
 
 useIdentity({ getTeamMembership: async () => ({ role: 'member' }) as never })
+
+// The groups a question may show: a finished push, and one still uploading.
+useFileTransferService({
+  getTransferGroup: async (_scope, groupId) =>
+    ({
+      groupId,
+      direction: 'download',
+      status: groupId === 'g-uploading' ? 'pending' : 'ready',
+    }) as never,
+})
 
 const { decisionToolModule: createDecisionToolModule } = await import('./decisions')
 const { TOOL_PRESENTATION } = await import('../preview-tool-presentation')
@@ -569,6 +580,7 @@ describe('decision tool module', () => {
   })
 
   test('withdraw_user_decision takes an open request this conversation asked, or one about it, off the list', async () => {
+    storedConversation = { inputRequests: [{ id: 'nuphos-1', question: 'Approve the plan?' }] }
     const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const result = await tools.withdraw_user_decision!({ label: 'Withdraw', requestId: 'nuphos-1' })
 
@@ -582,7 +594,16 @@ describe('decision tool module', () => {
           { inputRequests: { $elemMatch: { id: 'nuphos-1', about: 'conv-1' } } },
         ],
       },
-      { $pull: { inputRequests: { id: 'nuphos-1' } } },
+      {
+        $pull: { inputRequests: { id: 'nuphos-1' } },
+        // What became of it, so a post that points to it still reads (#6602).
+        $push: {
+          closedInputRequests: {
+            $each: [{ id: 'nuphos-1', question: 'Approve the plan?', outcome: 'withdrawn' }],
+            $slice: -50,
+          },
+        },
+      },
     ])
   })
 
@@ -740,6 +761,30 @@ describe('decision tool module', () => {
       )
     }
     expect(conversationUpdates).toHaveLength(before)
+  })
+
+  test('a question with expiresAt keeps it to be withdrawn then; one already past is refused', async () => {
+    const handlers = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (expiresAt: string) =>
+      handlers.request_user_decision!({
+        label: 'Ask about the call',
+        category: 'approval',
+        question: 'Join the weekly sync?',
+        body: 'It starts at 10:00 and ends at 10:30.',
+        options: ['Join', 'Skip'],
+        expiresAt,
+      })
+    const later = new Date(Date.now() + 30 * 60_000)
+
+    await ask(later.toISOString())
+    const [, update] = conversationUpdates.at(-1)!
+
+    expect(update).toMatchObject({ $push: { inputRequests: { $each: [{ expiresAt: later }] } } })
+
+    const past = await ask(new Date(Date.now() - 60_000).toISOString())
+
+    expect(past.isError).toBe(true)
+    expect(JSON.stringify(past.content)).toContain('expiresAt must be in the future')
   })
 
   test('request_user_decision refuses a parameter it does not take, naming it', async () => {
@@ -1176,6 +1221,36 @@ describe('decision tool module', () => {
 
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result.content)).toContain('Do not ask it again')
+  })
+
+  test('a question shows the finished files it names, kept for the Inbox, never one still uploading', async () => {
+    storedConversation = { sessionId: 'conv-1', userId: 'u1', teamId: '0123456789abcdef01234567' }
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (files: string[]) =>
+      tools.request_user_decision!({
+        label: 'Ask about the header',
+        category: 'approval',
+        question: 'Ship the new header?',
+        body: 'The new header, as built.',
+        options: ['Ship', 'Wait'],
+        files,
+      })
+
+    const result = await ask(['g-header', 'g-header'])
+
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ files: ['g-header', 'g-header'] })
+    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
+      $push: {
+        inputRequests: { $each: [{ question: 'Ship the new header?', files: ['g-header'] }] },
+      },
+    })
+    const before = conversationUpdates.length
+    const uploading = await ask(['g-uploading'])
+
+    expect(uploading.isError).toBe(true)
+    expect(JSON.stringify(uploading.content)).toContain('not finished uploading')
+    expect(conversationUpdates).toHaveLength(before)
   })
 
   test('a question names what it is about: a linked resource, never an unknown ref', async () => {

@@ -28,7 +28,8 @@ struct AgentSummaryPanel: View {
     private var title: LocalizedStringKey { isBotDetails ? "Bot details" : "Task summary" }
     private var pending: [BotQuestion] {
         let ids = Set([session.sessionId] + children.map(\.sessionId))
-        return questions?.list.filter { ids.contains($0.sessionId) } ?? []
+        // Needs your input, as the Inbox: a snoozed question waits on nobody till its time (#6646).
+        return questions?.waiting.filter { ids.contains($0.sessionId) } ?? []
     }
     private var changes: [SessionResource] {
         session.resources.filter { $0.provider == "github" || $0.provider == "linear" }

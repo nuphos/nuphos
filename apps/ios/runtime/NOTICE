@@ -1,0 +1,59 @@
+Nuphos iOS Runtime
+Copyright 2026 Zeabur
+
+This product includes software developed at Zeabur, licensed under the
+Apache License, Version 2.0. See the LICENSE file at the repository root.
+
+The source in this directory (the runtime crate, the build scripts and the
+patch series under patches/) is Apache-2.0. A patch keeps the licence of the
+upstream file it modifies. The build downloads the third-party sources below
+at the versions pinned in upstream.env and links or embeds them in the
+runtime. They remain under their own licences, and distributing an app that
+contains the runtime means meeting their terms too (keeping their copyright
+and licence notices in the app's acknowledgements).
+
+
+THIRD-PARTY SOFTWARE IN THE BUILT RUNTIME
+=========================================
+
+Linked into the runtime staticlib
+---------------------------------
+
+  openai/codex                 Apache-2.0    https://github.com/openai/codex
+    The agent. Patched by patches/codex/. Its own NOTICE and the licences of
+    its Rust crate dependencies (mostly MIT or Apache-2.0) apply; see
+    codex-rs/Cargo.lock at the pinned revision.
+  microsoft/mxc                MIT           https://github.com/microsoft/mxc
+    Patched by patches/mxc/.
+
+Embedded as dynamic frameworks (the in-process shell)
+-----------------------------------------------------
+
+  holzschu/ios_system          BSD-3-Clause  https://github.com/holzschu/ios_system
+    Built from source by dash_iOS's build script, patched by
+    patches/ios_system/. The release command frameworks (files, shell, text,
+    awk, tar) are BSD-licensed ports of FreeBSD and NetBSD utilities.
+  holzschu/dash_iOS            BSD-3-Clause  https://github.com/holzschu/dash_iOS
+    Patched by patches/dash_iOS/. dash's build runs mksignames.c (from bash,
+    GPL) as a host tool to generate a signal-name table; the tool itself is
+    not linked or shipped.
+  jq                           MIT           https://github.com/jqlang/jq
+    Includes decNumber (ICU licence) and portions under other permissive
+    terms; see jq's COPYING.
+  curl                         curl licence  https://curl.se
+    Patched by patches/curl/.
+  ripgrep                      MIT OR Unlicense
+                                             https://github.com/BurntSushi/ripgrep
+    Patched by patches/ripgrep/. Used under the MIT licence; its Rust
+    dependencies (from ripgrep's Cargo.lock) are under MIT, Apache-2.0 or
+    Unlicense terms, except encoding_rs, which is additionally under
+    BSD-3-Clause for its WHATWG encoding data.
+  libssh2                      BSD-3-Clause  https://libssh2.org
+  OpenSSL                      Apache-2.0    https://www.openssl.org
+  libgit2                      GPL-2.0 with the linking exception
+                                             https://github.com/libgit2/libgit2
+    The exception permits linking and distributing the unmodified library
+    in any program. Its bundled code (PCRE2, SHA-1 collision detection,
+    wildmatch and others) is under the permissive licences listed in its
+    COPYING; the LGPL winhttp files there are Windows-only and not built.
+    The lg2 command frontend comes from holzschu/libgit2 examples/ (CC0).

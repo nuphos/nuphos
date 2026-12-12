@@ -30,6 +30,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'figmaIntegrationIds',
   'supabaseIntegrationIds',
   'vercelIntegrationIds',
+  'canvaIntegrationIds',
   'tailscaleClientIds',
   'zeaburIds',
   'vantaIntegrationIds',

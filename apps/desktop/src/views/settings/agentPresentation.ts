@@ -2,44 +2,22 @@ import { t } from '../../i18n/index.ts'
 import { isThisComputer } from '../../lib/agentName.ts'
 import { agentProvider } from '../../types/runtime.ts'
 
-import type { AgentDevice, DeviceAgentInstance, LocalAgentProvider } from '../../api/device-types'
+import type {
+  AgentDevice,
+  CustomProviderAgent,
+  DeviceAgentInstance,
+  LocalAgentProvider,
+  LocalRuntimeState,
+} from '../../api/device-types'
 import type { ThisComputer } from '../../lib/agentName.ts'
 import type { LocalRuntimeSummary, RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
-/**
- * A person's own computer's default agent whose CLI is signed in. That computer's report
- * lists it whatever Nuphos forgets, so it cannot be removed while it stays signed in.
- */
-export function ownSignedInCli(instance: RuntimeInstance): boolean {
-  const local = instance.local
-
-  return local !== undefined && !local.instanceId && !local.box && local.signedIn === true
-}
-
-/**
- * How a computer's agent is removed: an added one by its id, a default one by its provider
- * (as for rename). A person's own computer's default is their CLI login, so Nuphos only
- * forgets it, and only while that CLI is signed out; it shows again once it signs in (see
- * visibleAgent).
- */
+/** How a computer's agent is removed: an added one by its id, its own one by its provider
+ *  (as for rename). */
 export function localRemovalId(instance: RuntimeInstance): string | undefined {
   const local = instance.local
 
-  if (!local || ownSignedInCli(instance)) return undefined
-
-  return local.instanceId ?? instance.provider
-}
-
-/**
- * A computer's agent shows once it has signed in, and stays when it signs out so it can sign
- * in again. A default agent no one used, or a sign-in that failed, never shows.
- */
-export function visibleAgent(instance: RuntimeInstance): boolean {
-  return (
-    instance.kind !== 'local' ||
-    instance.local?.signedIn === true ||
-    instance.local?.everSignedIn === true
-  )
+  return local && (local.instanceId ?? instance.provider)
 }
 
 const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
@@ -172,19 +150,20 @@ export function localSignIn(
 }
 
 /** The agents a custom provider can stand in for the sign-in of. */
-export const isCustomProviderAgent = (
-  provider: string,
-): provider is 'claude-code' | 'codex' | 'opencode' =>
-  provider === 'claude-code' || provider === 'codex' || provider === 'opencode'
+export const isCustomProviderAgent = (provider: string): provider is CustomProviderAgent =>
+  provider === 'claude-code' ||
+  provider === 'codex' ||
+  provider === 'opencode' ||
+  provider === 'antigravity'
 
 /**
- * This Desktop's own Claude Code, Codex or OpenCode, an added one too: settings saved on this
- * computer for that runtime, such as its custom provider.
+ * This Desktop's own Claude Code, Codex, OpenCode or Antigravity, an added one too: settings
+ * saved on this computer for that runtime, such as its custom provider.
  */
 export function ownCliProvider(
   instance: RuntimeInstance,
   thisComputer: ThisComputer,
-): 'claude-code' | 'codex' | 'opencode' | undefined {
+): CustomProviderAgent | undefined {
   const local = instance.local
 
   if (!local || !isThisComputer(thisComputer, computerOf(local))) return
@@ -204,6 +183,21 @@ export function newAgentAction(
   const idle = agents.find((agent) => agent.provider === provider && agent.local?.signedIn !== true)
 
   return idle ? { signIn: idle.id } : { create: true }
+}
+
+/** The CLIs whose own sign-in on a person's computer an agent links to, never copies (#6501). */
+export const LINKED_LOGIN: ReadonlySet<string> = new Set(['claude-code', 'codex'])
+
+/** Whether a new agent on this computer may take the sign-in its own CLI has: signed in, unused. */
+export function ownSignIn(state: LocalRuntimeState | null, provider: LocalAgentProvider): boolean {
+  const agent = state?.agents[provider]
+
+  return (
+    LINKED_LOGIN.has(provider) &&
+    agent?.adopted === false &&
+    agent.cli?.installed === true &&
+    agent.cli.loggedIn === true
+  )
 }
 
 /** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */

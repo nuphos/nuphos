@@ -22,6 +22,7 @@
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">新 Bot</string>
+    <string name="chats_loading">正在載入對話…</string>
     <string name="chats_empty_title">還沒有 Bot</string>
     <string name="chats_empty_body">Bot 是可以聊天、交辦工作的隊友。點按 + 建立你的第一個 Bot。</string>
     <string name="chats_more_actions">更多動作</string>
@@ -39,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">請使用 120 個字元以內。</string>
     <string name="chats_new_bot_full_access">新的 Bot 一開始就擁有完整存取權，因此可以不先詢問就直接行動。</string>
     <string name="chats_back">上一頁</string>
+    <string name="chats_bot_inbox_entry">收件匣，%1$d 項待處理</string>
     <string name="chats_desktop">桌面</string>
     <string name="chats_empty_chat_body">這裡的每個人都會看到每則訊息，並自己決定要不要回覆，就像一般的群組聊天。</string>
     <string name="chats_scroll_to_latest">捲動到最新訊息</string>
@@ -107,4 +109,5 @@
     <string name="chat_integration_owner_hint">任務擁有者可以為此任務選擇憑證。</string>
     <string name="chat_integration_connect_hint_admin">帳號還沒連接？請先在連接器中新增，再回到這裡選擇。</string>
     <string name="chat_integration_connect_hint_member">帳號還沒連接？請團隊管理員在連接器中新增，再回到這裡選擇。</string>
+    <string name="chats_working_open">開啟任務</string>
 </resources>

@@ -45,6 +45,7 @@ export function normalizeCredentialAccess(
     figmaIntegrationIds: credentialIds(access?.figmaIntegrationIds),
     supabaseIntegrationIds: credentialIds(access?.supabaseIntegrationIds),
     vercelIntegrationIds: credentialIds(access?.vercelIntegrationIds),
+    canvaIntegrationIds: credentialIds(access?.canvaIntegrationIds),
     plaudAccountIds: credentialIds(access?.plaudAccountIds),
     // Left undefined when unset rather than defaulted to []: for these
     // connectors an absent selection still means team-wide reach.

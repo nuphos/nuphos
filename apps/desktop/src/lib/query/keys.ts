@@ -4,6 +4,14 @@ export const queryKeys = {
   /** The public Bot template catalog: the same for every team. */
   botTemplates: () => ['bot-templates'] as const,
   team: (teamId: string) => ['team', teamId] as const,
+  /** The people and Bots a chat can bring in. Under the team, so a Bot made public refreshes it. */
+  teamDirectory: (teamId: string) => [...queryKeys.team(teamId), 'directory'] as const,
+  /** The chats teammates brought one of the viewer's Bots into without them. */
+  botGuestChats: (teamId: string, botId: string) =>
+    [...queryKeys.team(teamId), 'bot-guest-chats', botId] as const,
+  /** Under `botGuestChats`, so refreshing the list refreshes what was read from its chats. */
+  botGuestChat: (teamId: string, botId: string, chatId: string) =>
+    [...queryKeys.botGuestChats(teamId, botId), chatId] as const,
   teamMembers: (teamId: string) => [...queryKeys.team(teamId), 'members'] as const,
   /** Under `teamMembers`, so refreshing the members refreshes this too. */
   teamMembersWithRemoved: (teamId: string) =>
@@ -19,6 +27,10 @@ export const queryKeys = {
   credentialOptions: (teamId: string) => [...queryKeys.team(teamId), 'credential-options'] as const,
   channel: (teamId: string, channelId: string) =>
     [...queryKeys.team(teamId), 'channel', channelId] as const,
+  /** What the objects posts point to are now (#6602), each read once for every post naming it. */
+  entityRefs: (teamId: string) => [...queryKeys.team(teamId), 'entity-ref'] as const,
+  entityRef: (teamId: string, kind: string, id: string) =>
+    [...queryKeys.entityRefs(teamId), kind, id] as const,
   /** A Task's transcript as last read, so it opens without a read first. */
   task: (teamId: string, sessionId: string) =>
     [...queryKeys.team(teamId), 'task', sessionId] as const,
@@ -57,6 +69,8 @@ export const queryKeys = {
   /** A Cloudflare account's resources, e.g. `cloudflare(teamId, accountId, 'pages', name)`. */
   cloudflare: (teamId: string, accountId: string, ...resource: string[]) =>
     [...queryKeys.team(teamId), 'cloudflare', accountId, ...resource] as const,
+  betterStack: (teamId: string, integrationId: string, ...resource: string[]) =>
+    [...queryKeys.team(teamId), 'betterstack', integrationId, ...resource] as const,
   /** The signed-in user's vault: its devices, and its item names. */
   vault: (userId: string) => ['user', userId, 'vault'] as const,
   vaultItems: (userId: string) => [...queryKeys.vault(userId), 'items'] as const,

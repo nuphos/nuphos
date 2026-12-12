@@ -8,6 +8,7 @@ for (const [source, type, displayName] of [
   ['agent.thread', 'agent', 'Nuphos agent'],
   ['agent.resource', 'system', 'GitHub'],
   ['nuphos', 'user', 'Yuanlin'],
+  ['whatsapp', 'user', 'Yuanlin'],
 ]) {
   test(`${source} keeps its sender label in transcript and steering metadata`, () => {
     const metadata = {

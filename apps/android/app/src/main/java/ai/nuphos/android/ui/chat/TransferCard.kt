@@ -121,8 +121,8 @@ internal fun TransferCard(
             if (!compact) Text(stringResource(R.string.composer_attachments), style = MaterialTheme.typography.labelMedium)
             if (loading || unavailable) attachment.names.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             if (loading) Text(stringResource(R.string.composer_loading_attachments), style = MaterialTheme.typography.bodySmall)
-            val images = files.filter { it.isImage }.map { it.id }
-            if (images.isNotEmpty()) MessageImages(images, "transfer.${attachment.groupId}", imageLoader,
+            val pictures = files.filter { it.isImage }
+            if (pictures.isNotEmpty()) MessageImages(pictures.map { it.id }, "transfer.${attachment.groupId}", imageLoader, names = pictures.map { it.fileName },
                 originalWriter = { id, destination ->
                     val remote = fresh(id)
                     destination.outputStream().use { downloads.copy(remote, it) { latestAllowed() } }

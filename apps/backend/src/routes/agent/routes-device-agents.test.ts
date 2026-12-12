@@ -43,8 +43,8 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     useVaultToken: async (target, instanceId, token) => {
       calls.push({ target, instanceId, token })
     },
-    forgetAgent: async (userId, deviceId, agent, options) => {
-      calls.push({ forgot: [userId, deviceId, agent, ...(options ? [options] : [])] })
+    forgetAgent: async (userId, deviceId, agent) => {
+      calls.push({ forgot: [userId, deviceId, agent] })
     },
     renameAgent: async (userId, deviceId, key, label) => {
       calls.push({ renamed: [userId, deviceId, key, label] })
@@ -237,7 +237,7 @@ test('remove is managed, reaches the transport owner, and refuses an unknown age
   expect(calls).toHaveLength(2)
 })
 
-test("a Box removes its default agent; a person's computer only forgets its own", async () => {
+test("a computer's own agent is removed by its host, or kept hidden till it can be", async () => {
   const box = { ...device, box: {} as never }
   const onBox = app({ requireAccess: async () => box })
 
@@ -246,13 +246,28 @@ test("a Box removes its default agent; a person's computer only forgets its own"
     { removed: { provider: 'codex' } },
     { forgot: ['owner', 'box', { provider: 'codex' }] },
   ])
-  const computer = app()
+  // A person's computer that keeps a list of its agents removes one for good (#6501).
+  const computer = app({
+    getPresence: async () => ({
+      conn: 'c1',
+      seenAt: Date.now(),
+      status: { agents: {}, agentInstances: true, agentInventory: [] },
+    }),
+  })
 
-  // Its CLI login is the person's: the computer is never asked to remove it, and who signed
-  // it in is kept, while a Box's removal deletes its accounts and drops that record.
   expect((await computer.remove('claude-code')).status).toBe(204)
-  expect(computer.calls).toEqual([
-    { forgot: ['owner', 'box', { provider: 'claude-code' }, { forgetOnly: true }] },
+  expect(computer.calls).toMatchObject([
+    { removed: { provider: 'claude-code' } },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+  ])
+  // One from before would list it again: it stays hidden until it updates and removes it.
+  const older = app()
+
+  expect((await older.remove('claude-code')).status).toBe(204)
+  expect(older.calls).toEqual([
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { provider: 'claude-code' } })] },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+    { settle: ['owner', 'box'] },
   ])
 })
 
@@ -345,13 +360,15 @@ test('removing anyway while the computer is online removes the agent from it now
   ])
 })
 
-test("an offline person's computer's default agent is only forgotten, never queued", async () => {
+test("an offline person's computer's own agent is removed now and deleted by it later", async () => {
   const { remove, calls } = app({ getPresence: async () => null })
-  const response = await remove('claude-code', '&force=true')
+  const response = await remove('claude-code')
 
   expect(response.status).toBe(204)
   expect(calls).toEqual([
-    { forgot: ['owner', 'box', { provider: 'claude-code' }, { forgetOnly: true }] },
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { provider: 'claude-code' } })] },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+    { settle: ['owner', 'box'] },
   ])
 })
 

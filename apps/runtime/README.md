@@ -90,8 +90,8 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.337), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
-| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.175.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.346), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.177.3), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
 | `/opt/runtime-defaults.mjs`                 | Applies a model, reasoning effort and fast-mode default to a new session                                                                                                                                                                                                                                                                                       |
@@ -245,8 +245,7 @@ From then on the same page is the runtime's console. Sign in with the password t
 
 The console keeps its state in `/home/node/.nuphos-runtime`: `console.json` holds
 the password hash and when the runtime was set up, `bindings.json` holds a SHA-256
-digest of each team's keys (never the keys), and `instance-id` identifies the
-runtime. **`/home/node` must be persistent**, so mount a volume there as above.
+digest of each team's keys (never the keys). **`/home/node` must be persistent**, so mount a volume there as above.
 
 #### Forgotten console password
 
@@ -749,10 +748,40 @@ forwards the advertised ACP capabilities, and uses the same load/resume, cancel
 and process-exit handling as the other native ACP providers.
 
 Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
-authorization code (or callback URL) to paste back. The CLI writes and refreshes
-its own credentials (including its native OS keyring on desktop hosts); Nuphos neither copies OAuth tokens nor uses them in HTTP
-requests. Existing standalone ACP-server sign-ins are not migrated: sign in once
-with the official CLI after updating this image.
+authorization code (or callback URL) to paste back. When the sign-in fails, Nuphos
+shows the CLI's own last line, with addresses and token-like strings removed. The CLI writes and refreshes
+its own credentials; Nuphos neither copies OAuth tokens nor uses them in HTTP
+requests. On desktop hosts Nuphos starts every `agy` process with
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so the token is a file in the runtime's own
+home (`.gemini/antigravity-cli/antigravity-oauth-token`), not an OS keyring entry.
+A sign-in kept in the OS keyring by an older Nuphos is not migrated: sign in to
+that runtime once more. Existing standalone ACP-server sign-ins are not migrated
+either: sign in once with the official CLI after updating this image.
+
+To run on Gemini Enterprise Agent Platform (formerly Vertex AI) instead, set
+`AGY_ADC_AUTH=true`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` (for
+example `global`) on the container, plus `GOOGLE_APPLICATION_CREDENTIALS` naming
+a mounted credential file unless the container already has Application Default
+Credentials, such as GKE Workload Identity. `GOOGLE_CLOUD_QUOTA_PROJECT` is
+optional. The baked config inherits exactly these variables, so a replacement
+`config.toml` needs the same `inherit_env`. No sign-in is needed then.
+
+To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` /
+`GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
+in the runtime's own home directory with file-backed token storage enabled
+(`agy acp --login` and `agy login --no-browser` only support personal Google
+sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).
+
+- **Self-hosted container** (`USER node`, `HOME=/home/node`):
+  `docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
+  (or `kubectl exec -it <pod> -- env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`)
+- **Desktop host** (that runtime's `antigravity-home`):
+  `HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
+
+Select **Use a Google Cloud project**, then **Continue with Google Cloud** (or
+**Use advanced SSO config**), finish Google sign-in and project/license
+selection, and exit `agy`. Nuphos's `agy models` probe and `agy acp` reuse the
+saved credentials. On containers, persist `/home/node/.gemini` across restarts.
 
 `agy models` probes sign-in without starting a conversation or inference.
 `OPENAB_RUNTIME_AUTH_COMMAND` runs the status helper and accepts only a JSON
@@ -766,19 +795,19 @@ locations. Its native ACP adapter, login wrapper and model catalog reuse the
 existing host and device tunnel. Install and update the CLI with Google's own
 installer; Nuphos does not install or update it on a personal computer.
 
-Real account sign-in, inference, and OS keyring isolation across multiple local
+Real account sign-in, inference, and sign-in isolation across multiple local
 instances need manual verification on each supported desktop platform. The
 account-free test suite covers the CLI protocol and lifecycle, not those provider
 services.
 
 Use CLI 1.5.4 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes.
 
-Antigravity authentication boundary: official local sign-in is shared across Antigravity
-surfaces under the same OS account (Apple Keychain on macOS; Secret Service or Credential
-Manager elsewhere). `HOME` and `--gemini-dir` isolate configuration/session files, not a
-Google identity. Desktop supports the computer's default AGY runtime, not additional
-independently signed-in AGY instances. It refuses default-runtime removal rather than
-claiming directory deletion logs out the keyring. Use the official CLI for logout; it may
-also affect other Antigravity apps. Separate containers only isolate authentication when
+Antigravity authentication boundary: on desktop hosts each Antigravity runtime keeps its
+sign-in as a file in its own home, so one computer can run several independently
+signed-in Antigravity runtimes. Nuphos on that computer must be Desktop 0.157.1 or CLI
+0.37.3 or newer to add one; an older host is refused. Signing out, removing or resetting
+an Antigravity runtime deletes that file, under the same rules as the other agents, and
+does not touch the OS keyring sign-in that other Antigravity apps on the computer use.
+Separate containers only isolate authentication when
 operators also keep their OS keyrings, homes and mounts separate; Nuphos does not verify
 that deployment property. No real-account cross-app login/logout has been tested.

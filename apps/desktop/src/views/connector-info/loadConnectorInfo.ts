@@ -1,5 +1,6 @@
 import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
+import { fetchMcpServers } from '../../lib/query/mcp-servers.ts'
 import {
   githubInstallationSettingsUrl,
   githubRepoAccessLabel,
@@ -8,6 +9,7 @@ import {
 import { cloudLoaders } from './cloudLoaders'
 import { devToolLoaders } from './devToolLoaders'
 import { gcpConnectorInfo, infrastructureLoaders } from './infrastructureLoaders'
+import { loadMcpServerInfo } from './mcpServerLoader'
 
 import type { ConnectorInfo, ConnectorInfoLoaders } from './types'
 import type { ConnectorInfoProvider } from '../../lib/appRoutes'
@@ -158,6 +160,7 @@ const loaders: ConnectorInfoLoaders = {
   ...devToolLoaders,
   ...cloudLoaders,
   ...opsLoaders,
+  mcp: loadMcpServerInfo,
 }
 
 export async function loadConnectorInfo(
@@ -194,15 +197,13 @@ async function listConnectorIds(
     return (await api.atlasListSupabaseIntegrations(teamId)).map((item) => item.id)
   if (provider === 'vercel')
     return (await api.atlasListVercelIntegrations(teamId)).map((item) => item.id)
-  if (provider === 'plaud') {
-    return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
-  }
-  if (provider === 'instabox') {
-    return (await api.instaboxAccounts(teamId)).map((item) => item.id)
-  }
-  if (provider === 'posthog') {
+  if (provider === 'canva')
+    return (await api.atlasListCanvaIntegrations(teamId)).map((item) => item.id)
+  if (provider === 'plaud') return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
+  if (provider === 'mcp') return (await fetchMcpServers(teamId)).map((item) => item.id)
+  if (provider === 'instabox') return (await api.instaboxAccounts(teamId)).map((item) => item.id)
+  if (provider === 'posthog')
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)
-  }
   switch (provider) {
     case 'aws':
       return unique((await api.atlasListAwsAccounts(teamId)).map((item) => item.accountId))

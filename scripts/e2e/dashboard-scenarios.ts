@@ -187,6 +187,8 @@ export const dashboardScenarios: Scenario[] = [
   },
   {
     name: 'a personal dashboard stays its creator’s until shared, and an Administrator takes it over once they leave',
+    // No registered runtime remains, so a panel has nothing to run on.
+    expected: /"event":"dashboard\.panel\.exec_failed"/,
     run: async (_page, stack) => {
       const a = await joinTeam(stack, 'creator')
       const b = await joinTeam(stack, 'teammate')

@@ -155,6 +155,25 @@ export function buildVercelCredentialSections(
   ]
 }
 
+export function buildCanvaCredentialSections(
+  integrations: AgentCredentialOptions['canvaIntegrations'],
+): CredentialSection[] {
+  if (integrations.length === 0) return []
+
+  return [
+    {
+      id: 'canva',
+      provider: 'canva' as const,
+      title: 'Canva',
+      items: integrations.map((integration) => ({
+        id: integration.integrationId,
+        label: integration.label,
+        sublabel: integration.handle,
+      })),
+    },
+  ]
+}
+
 export function buildUpstashCredentialSections(
   accounts: AgentCredentialOptions['upstashAccounts'],
 ): CredentialSection[] {

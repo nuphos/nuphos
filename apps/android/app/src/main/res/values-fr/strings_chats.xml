@@ -24,6 +24,7 @@
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Nouveau Bot</string>
+    <string name="chats_loading">Chargement des chats…</string>
     <string name="chats_empty_title">Aucun Bot pour l’instant</string>
     <string name="chats_empty_body">Un Bot est un coéquipier avec qui vous discutez et à qui vous confiez du travail. Touchez + pour créer le premier.</string>
     <string name="chats_more_actions">Plus d’actions</string>
@@ -43,6 +44,7 @@
     <string name="chats_new_bot_name_too_long">120 caractères maximum.</string>
     <string name="chats_new_bot_full_access">Un nouveau Bot démarre avec un accès complet et peut donc agir sans demander au préalable.</string>
     <string name="chats_back">Retour</string>
+    <string name="chats_bot_inbox_entry">Boîte de réception, %1$d en attente</string>
     <string name="chats_desktop">Bureau</string>
     <string name="chats_empty_chat_body">Chacun ici voit tous les messages et décide lui-même d’y répondre ou non, comme dans n’importe quel chat de groupe.</string>
     <string name="chats_scroll_to_latest">Aller au plus récent</string>
@@ -111,4 +113,5 @@
     <string name="chat_integration_owner_hint">Le propriétaire de la tâche peut choisir ses identifiants.</string>
     <string name="chat_integration_connect_hint_admin">Compte pas encore connecté ? Ajoutez-le dans Connecteurs, puis revenez ici et choisissez-le.</string>
     <string name="chat_integration_connect_hint_member">Compte pas encore connecté ? Demandez à un administrateur de l\'équipe de l\'ajouter dans Connecteurs, puis revenez ici et choisissez-le.</string>
+    <string name="chats_working_open">Ouvrir la tâche</string>
 </resources>

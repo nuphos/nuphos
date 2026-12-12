@@ -1,10 +1,11 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
+import { isBot } from '@/lib/agent/db/access'
 import { logError, logEvent } from '@/lib/observability'
 
 import { apnsCredentials, isDeadToken, sendApns } from './apns'
 import { beginLiveActivityStart, pushDeviceStore, takeLiveActivityPending } from './devices'
 import { isActive, liveActivityCard } from './live-activity-card'
-import { idleWindow, scheduleIdleEnd } from './live-activity-idle'
+import { cardIcon, idleWindow, scheduleIdleEnd } from './live-activity-idle'
 import { liveActivityStore } from './live-activity-store'
 import { conversationTitle } from './turn-outcome'
 import { watcherCanRead } from './watchers'
@@ -58,10 +59,6 @@ export type LiveActivityDeps = {
   now: () => number
   schedule: (work: () => void, delayMs: number) => void
 }
-
-/** The app icon the phone showing this card picked, for the card's mark. */
-const cardIcon = async (deps: LiveActivityDeps, { userId, deviceId }: LiveActivityToken) =>
-  deviceId ? (await deps.devices(userId)).find((d) => d.deviceId === deviceId)?.appIcon : null
 
 /** Sends each token its whole card as an update: the card stays up between
  *  turns so the next one reuses it, and ends once it has sat idle (see
@@ -183,12 +180,14 @@ export async function registerLiveActivityToken(
 
 /** Puts a conversation that started running on each watcher's card: the one
  *  their phone shows, or, on a phone without one, a new card started over
- *  APNs. That card's token comes back through `registerLiveActivityToken`. */
+ *  APNs. That card's token comes back through `registerLiveActivityToken`.
+ *  A Bot never joins: it runs on every message, trigger and webhook and has
+ *  no Task to finish, so its turns reach the phone as chat pushes (#6539). */
 async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promise<void> {
   const credentials = deps.credentials()
   const conversation = credentials ? await deps.conversation(session.sessionId) : null
 
-  if (!credentials || !conversation) return
+  if (!credentials || !conversation || isBot(conversation)) return
   const row = { teamId: conversation.teamId ?? '', title: conversationTitle(conversation) }
   const listed = new Set(session.tokens.map((t) => t.token))
   const since = deps.now() - LIVE_ACTIVITY_LIFETIME_MS

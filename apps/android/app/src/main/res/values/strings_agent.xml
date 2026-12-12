@@ -45,6 +45,8 @@
         <item quantity="one">Hide %1$d sub-task</item>
         <item quantity="other">Hide %1$d sub-tasks</item>
     </plurals>
+    <string name="agent_needs_your_input">Needs your input</string>
+    <string name="agent_background_task_running">Background task running</string>
     <string name="agent_unread_reply">Unread reply</string>
     <string name="agent_archived">Archived</string>
     <string name="agent_no_project">No project</string>

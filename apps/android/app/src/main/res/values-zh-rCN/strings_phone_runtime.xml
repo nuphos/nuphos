@@ -3,4 +3,18 @@
     <string name="phone_runtime_channel">本机运行环境</string>
     <string name="phone_runtime_notification_title">Nuphos 正在这部手机上运行</string>
     <string name="phone_runtime_notification_text">Nuphos 在后台时，代理仍可继续工作。</string>
+    <string name="phone_runtime_this_phone">这台手机</string>
+    <string name="phone_runtime_off">已关闭</string>
+    <string name="phone_runtime_starting">正在启动</string>
+    <string name="phone_runtime_connecting">正在连接</string>
+    <string name="phone_runtime_online">在线</string>
+    <string name="phone_runtime_online_sign_in">在线 · 请在下方登录 Codex</string>
+    <string name="phone_runtime_paused">已暂停，打开 Nuphos 后继续</string>
+    <string name="phone_runtime_unavailable">不可用</string>
+    <string name="phone_runtime_unavailable_body">此版本的 Nuphos 不含手机运行环境。</string>
+    <string name="phone_runtime_failed">无法启动</string>
+    <string name="phone_runtime_failed_body">手机运行时一启动就退出了。请再试一次，如果一直发生请反馈。</string>
+    <string name="phone_runtime_use">使用这台手机</string>
+    <string name="phone_runtime_use_body">在这台手机上运行 Agent。在你停止之前，它会和你的电脑一起列出。</string>
+    <string name="phone_runtime_stop">停止</string>
 </resources>

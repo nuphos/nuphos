@@ -49,19 +49,57 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ArchivedRow(onClick: () -> Unit, modifier: Modifier = Modifier, centered: Boolean = false) {
     Row(
-        modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).testTag("tasks-archived")
-            .padding(top = 8.dp, bottom = 8.dp, end = if (centered) 16.dp else 0.dp),
+        modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("tasks-archived")
+            .padding(
+                start = if (centered) 16.dp else TreeGeometry.GUTTER.dp,
+                end = TreeGeometry.TRAILING_INSET.dp,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (centered) Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally) else Arrangement.Start,
     ) {
-        // The mark sits where a project's folder does, so the label lines up with the project names.
-        Box(Modifier.padding(start = if (centered) 0.dp else TreeGeometry.GUTTER.dp).size(width = TreeGeometry.MARK.dp, height = TreeGeometry.FOLDER.dp),
-            contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.task_archived), contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(TreeGeometry.FOLDER.dp))
+        if (centered) {
+            Icon(
+                painterResource(R.drawable.task_archived),
+                contentDescription = null,
+                tint = LocalMuted.current,
+                modifier = Modifier.size(TreeGeometry.FOLDER.dp),
+            )
+            Text(
+                stringResource(R.string.agent_archived),
+                style = IosText.footnote,
+                fontWeight = FontWeight.Medium,
+                color = LocalMuted.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            // The mark sits where a project's folder does, so the label lines up with the project names.
+            Box(
+                Modifier.size(width = TreeGeometry.MARK.dp, height = TreeGeometry.FOLDER.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.task_archived),
+                    contentDescription = null,
+                    tint = LocalMuted.current,
+                    modifier = Modifier.size(TreeGeometry.FOLDER.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.agent_archived),
+                style = IosText.footnote,
+                fontWeight = FontWeight.Medium,
+                color = LocalMuted.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = TreeGeometry.AVATAR_TEXT_SPACING.dp),
+            )
         }
-        Text(stringResource(R.string.agent_archived), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = if (centered) 0.dp else 12.dp))
     }
 }
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invitations_title">チームへの招待</string>
+    <string name="invitations_banner_one">%1$s に招待されました</string>
+    <plurals name="invitations_count">
+        <item quantity="other">チームへの招待 %1$d 件</item>
+    </plurals>
+    <string name="invitations_review">確認</string>
+    <string name="invitations_retry">再試行</string>
+    <string name="invitations_empty_hint">新しい招待はここに表示されます。</string>
+    <string name="invitations_accept">承諾</string>
+    <string name="invitations_reject">拒否</string>
+    <string name="invitations_none">保留中の招待はありません。</string>
+    <string name="invitations_gone">この招待はすでに回答済みか、取り消されています。</string>
+    <string name="invitations_team_gone">このチームは存在しなくなりました。</string>
+    <string name="invitations_forbidden">この招待には回答できません。</string>
+    <string name="invitations_failed">招待に回答できませんでした。もう一度お試しください。</string>
+</resources>

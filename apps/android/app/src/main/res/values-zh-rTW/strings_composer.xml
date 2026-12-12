@@ -34,6 +34,7 @@
     <string name="composer_paste">貼上</string>
     <string name="composer_paste_failed">無法貼上此項目。請改從「檔案」選擇。</string>
     <string name="composer_runtime_usage">執行環境用量</string>
+    <string name="composer_switch_runtime_label">切換執行環境，%1$s</string>
     <string name="composer_queue_message">將訊息排入佇列</string>
     <string name="composer_send_to_current_reply">傳送到目前的回覆</string>
     <string name="composer_remove">移除</string>
@@ -49,7 +50,6 @@
     <string name="composer_clear">清除</string>
     <string name="composer_retry">重試</string>
     <string name="composer_loading_iam">正在載入 IAM…</string>
-    <string name="composer_no_computers">沒有可用的電腦。請在 Nuphos 中連接電腦，即可在此使用。</string>
     <string name="composer_no_computers_or_iam">沒有可用的電腦或 IAM。請在 Nuphos 中連接電腦或雲端帳號，即可在此使用。</string>
     <string name="composer_allow_computers">允許此 Agent 操作你選擇的電腦。</string>
     <string name="composer_permission_mode">權限模式</string>
@@ -115,4 +115,9 @@
     <string name="composer_attachments_expired">附件已過期或無法使用</string>
     <string name="composer_save_failed">無法儲存檔案。請再試一次。</string>
     <string name="composer_retry_attachments">重試載入附件</string>
+    <string name="composer_no_computers_connected">尚未連接電腦</string>
+    <string name="composer_no_credentials_connected">尚未連接憑證</string>
+    <string name="composer_connect_computer">在 Nuphos 中將電腦連接到你的團隊，即可在這裡使用。</string>
+    <string name="composer_connect_credentials">在 Nuphos 中連接雲端帳號與整合服務，即可在這裡使用。</string>
+    <string name="composer_loading_credentials">正在載入憑證…</string>
 </resources>

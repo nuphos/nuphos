@@ -85,11 +85,11 @@ test('every staged runtime source exists in this repository', () => {
 })
 
 /**
- * What a staged module imports from beside itself, however deep. Matching the specifier
+ * What a staged module imports from its own or its parent directory. Matching the specifier
  * alone, rather than a whole `import` line, also reads the multi-line form prettier writes
  * once a list of names grows, and a re-export, which is a dependency just the same.
  */
-function siblingImports(files) {
+function localImports(files) {
   const queue = files.filter((file) => file.endsWith('.mjs'))
   const seen = new Set()
 
@@ -97,8 +97,8 @@ function siblingImports(files) {
     const from = queue.shift()
     const source = readFileSync(join(RUNTIME_DIR, from), 'utf8')
 
-    for (const [, name] of source.matchAll(/from '\.\/([\w-]+\.mjs)'/gu)) {
-      // The list names a module by its path under the image, as its importer's `./` reads.
+    for (const [, name] of source.matchAll(/from '(\.{1,2}\/[\w-]+\.mjs)'/gu)) {
+      // Both native adapter patchers import shared modules from the image root.
       const file = join(dirname(from), name).replaceAll('\\', '/')
 
       if (!seen.has(file)) {
@@ -118,7 +118,7 @@ test('a staged module is staged with everything it imports', () => {
     ['RUNTIME_SOURCES', RUNTIME_SOURCES],
     ['SHIM_SOURCES', SHIM_SOURCES],
   ])
-    for (const file of siblingImports(files))
+    for (const file of localImports(files))
       assert.ok(files.includes(file), `${file} is imported by ${name} but is not in it`)
 })
 

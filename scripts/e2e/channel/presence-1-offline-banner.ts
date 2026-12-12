@@ -72,7 +72,7 @@ export default {
     } finally {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
-      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
       disconnect()
     }
   },

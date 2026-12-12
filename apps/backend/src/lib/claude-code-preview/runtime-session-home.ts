@@ -8,7 +8,6 @@ import { logError, logEvent } from '@/lib/observability'
 import { controlRegistry } from './agent-chat-registry'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { RECLAIM_SESSION_HOME_PROGRAM, reclaimed } from './runtime-session-home-program'
 import { conversationExecutionState } from './session-execution-state'
 
@@ -179,9 +178,7 @@ async function controlEndpoint(
 
   return runtimeId === `development-${provider}`
     ? developmentRuntimeEndpoint(provider, 'control')
-    : (await resolveTeamRuntimeEndpoints(teamId, provider, 'control')).find(
-        (item) => item.runtimeId === runtimeId,
-      )
+    : undefined
 }
 
 async function runReclaimJob(

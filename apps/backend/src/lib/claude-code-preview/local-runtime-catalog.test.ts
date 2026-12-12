@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
+import { mergeAgentRegistry, reportedAgents } from '@/lib/agent/devices/agent-registry'
 import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { localRuntimeStatusSchema } from '@/lib/agent/devices/local-runtime/protocol'
 
@@ -9,6 +10,7 @@ import { localRuntimeModels } from './local-runtime-report'
 import type { LocalRuntimeCatalogDeps } from './local-runtime-catalog'
 import type { RegisteredAgent } from '@/lib/agent/devices/agent-registry'
 import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
+import type { LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
 const ref = { userId: 'owner', deviceId: 'mac-1', provider: 'claude-code' as const }
@@ -24,6 +26,7 @@ function device(userId: string, deviceId: string, label: string): AgentDevice {
     label,
     platform: 'darwin',
     allowLocalExec: false,
+    listsAgents: true,
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
   }
@@ -53,6 +56,23 @@ function online(loggedIn: boolean | null = true, codex = false): LocalRuntimePre
     status: {
       agents: { 'claude-code': agent, ...(codex ? { codex: agent } : {}) },
       backendUrl: 'http://127.0.0.1:4000',
+    },
+  }
+}
+
+/** The owner's computer, with these agents in its registry. */
+function registered(...providers: string[]): LocalRuntimeCatalogDeps {
+  const agents = providers.map((provider) => ({ provider, signedIn: true })) as RegisteredAgent[]
+
+  return {
+    ...deps,
+    access: {
+      ...deps.access,
+      getDevice: async (owner, id) => {
+        const found = await deps.access.getDevice(owner, id)
+
+        return found && { ...found, agents }
+      },
     },
   }
 }
@@ -89,7 +109,10 @@ describe('local runtime catalog', () => {
     presence = {
       conn: 'c1',
       seenAt: Date.now(),
-      status: { agents: { grok: signedOut, antigravity: signedOut, opencode: signedOut } },
+      status: {
+        agents: { grok: signedOut, antigravity: signedOut, opencode: signedOut },
+        agentInventory: ['grok', 'antigravity', 'opencode'],
+      },
     }
     const listed = await listOwnLocalRuntimes('t1', 'owner', deps)
 
@@ -158,22 +181,32 @@ describe('local runtime catalog', () => {
     expect(cleared[1]?.local.agentLabel).toBeUndefined()
   })
 
-  test('only an agent once seen signed in is marked as such', async () => {
+  test('a host from before its inventory shows an agent only once it was signed in', async () => {
     const signedOut = { cli: { installed: true, loggedIn: false } }
     const known = {
       ...device('owner', 'mac-1', 'Olivia’s MacBook'),
       agents: [{ provider: 'claude-code', signedIn: true }] as RegisteredAgent[],
     }
+    const status = { agents: { 'claude-code': signedOut, grok: signedOut, opencode: signedOut } }
+    const listed = async (agentInventory?: string[]) => {
+      presence = {
+        ...online(),
+        status: { ...status, ...(agentInventory ? { agentInventory } : {}) },
+      }
+      const instances = await listOwnLocalRuntimes('t1', 'owner', {
+        ...deps,
+        access: { ...deps.access, listDevices: async () => [known] },
+      })
 
-    presence = { ...online(), status: { agents: { 'claude-code': signedOut, grok: signedOut } } }
-    const listed = await listOwnLocalRuntimes('t1', 'owner', {
-      ...deps,
-      access: { ...deps.access, listDevices: async () => [known] },
-    })
+      return instances.map(({ provider }) => provider)
+    }
 
-    expect(listed.map(({ provider, local }) => [provider, local.everSignedIn])).toEqual([
-      ['claude-code', true],
-      ['grok', undefined],
+    expect(await listed()).toEqual(['claude-code'])
+    // An updated host reports only the agents it lists, each one shown.
+    expect(await listed(['claude-code', 'grok', 'opencode'])).toEqual([
+      'claude-code',
+      'grok',
+      'opencode',
     ])
   })
 
@@ -231,8 +264,81 @@ describe('local runtime catalog', () => {
     const codexId = localRuntimeId({ ...ref, provider: 'codex' })
 
     await expect(
-      resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', deps),
+      resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', registered('codex')),
     ).rejects.toMatchObject({ code: 'runtime_offline', details: { cause: 'agent_unreported' } })
+    // One its computer never registered, or removed, is gone rather than offline.
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', deps),
+    ).rejects.toMatchObject({ code: 'runtime_not_found' })
+  })
+
+  test('an agent of its own a host lists signed out waits for its computer while it is offline', async () => {
+    const codexId = localRuntimeId({ ...ref, provider: 'codex' })
+    const report = {
+      agents: {
+        'claude-code': { cli: { installed: true, loggedIn: true } },
+        codex: { cli: { installed: true, loggedIn: false } },
+      },
+      agentInventory: ['claude-code', 'codex'],
+    } as LocalRuntimeStatus
+    // What the computer's record keeps from its last report before it went offline.
+    const agents = mergeAgentRegistry([], reportedAgents(report), report) ?? []
+    const withRecord = (found: AgentDevice | null) => found && { ...found, agents }
+    const recorded: LocalRuntimeCatalogDeps = {
+      ...deps,
+      access: {
+        ...deps.access,
+        getDevice: async (owner, id) => withRecord(await deps.access.getDevice(owner, id)),
+        listDevices: async (owner) =>
+          (await deps.access.listDevices(owner)).map((found) => ({ ...found, agents })),
+      },
+    }
+
+    presence = null
+    expect(
+      (await listOwnLocalRuntimes('t1', 'owner', recorded)).map(({ id, local }) => [
+        id,
+        local.online,
+        local.signedIn,
+      ]),
+    ).toEqual([
+      [runtimeId, false, true],
+      [codexId, false, false],
+    ])
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', recorded),
+    ).rejects.toMatchObject({ code: 'runtime_offline', details: { cause: 'no_presence' } })
+  })
+
+  test('an agent of its own on a host from before its inventory waits for its computer', async () => {
+    const codexId = localRuntimeId({ ...ref, provider: 'codex' })
+    const older: LocalRuntimeCatalogDeps = {
+      ...deps,
+      access: {
+        ...deps.access,
+        getDevice: async (owner, id) => {
+          const found = await deps.access.getDevice(owner, id)
+
+          return found && { ...found, listsAgents: undefined }
+        },
+      },
+    }
+
+    // Its host never said which agents it has, so one never seen signed in may still be there.
+    presence = null
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', older),
+    ).rejects.toMatchObject({ code: 'runtime_offline', details: { cause: 'no_presence' } })
+    // An added agent still needs to be in its record.
+    const added = localRuntimeId({
+      ...ref,
+      provider: 'codex',
+      instanceId: '77777777-7777-4777-8777-777777777777',
+    })
+
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', added, 'owner', 'transport', older),
+    ).rejects.toMatchObject({ code: 'runtime_not_found' })
   })
 
   test('a team the owner is not in, or has left, is refused at the next request', async () => {
@@ -251,7 +357,7 @@ describe('local runtime catalog', () => {
 
     expect(await listOwnLocalRuntimes('t1', 'owner', deps)).toEqual([])
     await expect(
-      resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'transport', deps),
+      resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'transport', registered('claude-code')),
     ).rejects.toMatchObject({ code: 'runtime_offline', details: { cause: 'no_presence' } })
   })
 
@@ -304,7 +410,10 @@ describe('local runtime catalog', () => {
     for (const purpose of ['transport', 'steer'] as const)
       await expect(
         resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', purpose, deps),
-      ).rejects.toMatchObject({ code: 'runtime_login_required' })
+      ).rejects.toMatchObject({
+        code: 'runtime_login_required',
+        message: 'Sign in to Claude Code from the Runtimes page before it can run conversations.',
+      })
     // A status read still reaches it: a queued wake is not held as if its computer were away.
     expect(
       (await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'control', deps)).authKey,
@@ -433,6 +542,7 @@ describe('team Box runtime authorization before transport', () => {
   test('an offline Box answers runtime_offline at once; the session queue waits for it', async () => {
     const box = {
       ...device('host', 'box', 'Shared'),
+      agents: [{ provider: 'claude-code', signedIn: true }] as RegisteredAgent[],
       box: {
         provider: 'instabox' as const,
         teamId: 't1',

@@ -9,8 +9,9 @@ import { readInstances } from './agent-instances.ts'
 import { InstanceControllers } from './instance-controllers.ts'
 import { readVaultRef, VaultItemGone, withVaultToken } from './vault-token.ts'
 
-import type { AgentCliStatus } from './agent-cli.ts'
+import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { Agent, LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { OwnAgents } from './own-agents.ts'
 
 // An agent's controller as far as signing in goes: each refresh probes its login with its deps,
 // which it reads the Vault item it signs in with through, as LocalRuntimeController does.
@@ -69,10 +70,16 @@ function setup(t: { after: (fn: () => void) => void }, readsVault = true) {
     },
     () => {},
     {
-      agents,
-      refreshDefault: async (provider) => {
-        agents[provider]!.cli = await own.probeCli(provider, await own.userEnv(), undefined)
-      },
+      // The computer's own Claude Code, read again as a sign-in from the vault asks.
+      own: {
+        signedIn: async (provider: LocalAgentProvider) => {
+          const cli = await own.probeCli(provider, await own.userEnv(), undefined)
+
+          agents[provider]!.cli = cli
+
+          return cli.installed && cli.loggedIn === true
+        },
+      } as unknown as OwnAgents,
     },
   )
   const userDir = (...parts: string[]) => path.join(root, ...parts, 'users', 'alice')

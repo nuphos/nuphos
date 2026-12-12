@@ -84,6 +84,8 @@ export type LocalRuntimeTunnelStatus = {
     vault?: true
   } & Partial<NonNullable<LocalRuntimeTunnelStatus['agents']['codex']>>)[]
   backendUrl?: string
+  /** The computer's own agents it lists, running or not, each removable for good (#6501). */
+  agentInventory?: LocalAgentProvider[]
   cliVersion?: string
   /** This Nuphos Desktop and the update it found; its owner restarts into it with `method: 'update'`. */
   app?: AppUpdateStatus

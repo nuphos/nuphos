@@ -125,6 +125,7 @@ class HomeNavigationFixtureDeviceTest {
                 val updateSubscription = computerNotificationsFixture && path == "/push/computer-subscriptions/fixture-mac" &&
                     request.method == "PUT"
                 val teamRead = request.method == "GET" && path == "/teams"
+                val invitationsRead = request.method == "GET" && path == "/invitations"
                 val discovery = request.method == "GET" && path == "/teams/discoverable"
                 val favorites = request.method == "GET" && path in setOf("/teams/${a.id}/favorites", "/teams/${b.id}/favorites")
                 val archive = request.method == "PATCH" && path == "/agent/conversations/fixture-chat/archive" && request.url.queryParameter("teamId") == a.id
@@ -132,10 +133,12 @@ class HomeNavigationFixtureDeviceTest {
                 val credentials = request.method == "GET" && path == "/agent/credential-options"
                 val consent = request.method == "GET" && path == "/auth/ai-consent"
                 val connectors = request.method == "GET" && path in setOf("/teams/${a.id}/connectors", "/teams/${b.id}/connectors")
+                // My connections reads the member's own accounts and whether Google ones can connect.
+                val ownAccounts = request.method == "GET" && path == "/personal-credentials"
+                val googleClient = request.method == "GET" && path in setOf("/teams/${a.id}/google-oauth-client", "/teams/${b.id}/google-oauth-client")
                 val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
-                val browsing = request.method == "GET" && path in setOf("/teams/${a.id}/monitoring/overview", "/teams/${b.id}/monitoring/overview")
                 val policy = request.method == "GET" && path == "/agent/plan-approval-policy" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val mfa = request.method == "GET" && path == "/auth/mfa"
                 val mfaSetup = request.method == "POST" && path == "/auth/mfa/totp/setup"
@@ -143,7 +146,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -164,6 +167,7 @@ class HomeNavigationFixtureDeviceTest {
                         """{"devices":[{"deviceId":"fixture-mac","label":"Fixture Mac","online":true},{"deviceId":"fixture-other","label":"Other computer","online":false}]}"""
                     else """{"devices":[]}"""
                     teamRead -> { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
+                    invitationsRead -> """{"invitations":[]}"""
                     discovery -> "{\"teams\":[]}"
                     archive -> {
                         val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
@@ -174,6 +178,8 @@ class HomeNavigationFixtureDeviceTest {
                     credentials -> "{}"
                     consent -> """{"version":"2026-11-23","accepted":true}"""
                     connectors -> if (accountConnectorFixture) """{"github":[{"id":"fixture-github","accountLogin":"synthetic-org","accountType":"Organization"}]}""" else "{}"
+                    ownAccounts -> """{"credentials":[]}"""
+                    googleClient -> """{"clientId":"fixture-client"}"""
                     favorites -> """{"entries":[],"revision":0}"""
                     history -> {
                         if (request.url.queryParameter("pendingDecision") == "true")
@@ -191,7 +197,6 @@ class HomeNavigationFixtureDeviceTest {
                         } else if (archived || request.url.queryParameter("archived") != "exclude") "{\"conversations\":[],\"nextCursor\":null}" else
                             """{"conversations":[{"sessionId":"fixture-chat","teamId":"${request.url.queryParameter("teamId")}","title":"Synthetic active conversation","archivedAt":null,"canManage":true,"isOwner":true,"createdAt":"2026-01-01T00:00:00Z"}],"nextCursor":null}"""
                     }
-                    browsing -> "{}"
                     plans -> """{"plans":[],"hasMore":false}"""
                     members -> """{"members":[]}"""
                     mfa -> """{"enabled":false}"""
@@ -337,11 +342,18 @@ class HomeNavigationFixtureDeviceTest {
         try {
             shell("settings put secure show_ime_with_hard_keyboard 1")
             render(newTask = true)
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
             compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(hasSetTextAction()).performClick()
-            compose.waitUntil(8_000) { keyboardTop() != null }
+            // #6196: the keyboard sometimes never shows. A stopped keyboard app does exactly that, so say whether it ran.
+            if (runCatching { compose.waitUntil(8_000) { keyboardTop() != null } }.isFailure) {
+                val ime = shell("settings get secure default_input_method").substringBefore('/')
+                val keys = listOf("mCurMethodId", "mHasMainConnection", "mBoundToMethod", "mInputShown", "mCurFocusedWindow", "mImeWindowVis", "reason=")
+                fail("The keyboard did not show within 8 s (#6196). ime=$ime pid=[${shell("pidof $ime")}]\n" +
+                    shell("dumpsys input_method").lines().filter { line -> keys.any { it in line } }.takeLast(30).joinToString("\n"))
+            }
             automation.waitForIdle(300, 5_000)
             compose.waitForIdle()
 
@@ -398,8 +410,9 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         shot("new-task-entry")
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
         shot("new-task-open")
@@ -407,7 +420,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Synthetic new task draft")
         compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.onNodeWithTag("home-create").performClick()
         shot("new-task-draft")
         compose.onNodeWithText("Synthetic new task draft").assertIsDisplayed()
         noWrites()
@@ -443,8 +456,9 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnIdle { state(auth, "state").value = AuthSession.State.SignedIn(NuphosUser.preview.copy(name = "")) }
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
         // Which greeting is chosen, not where it lands: with the keyboard up, a short screen
         // squeezes the centred greeting out of view, so being on screen depends on the emulator.
@@ -458,7 +472,8 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNode(hasSetTextAction()).performTextClearance()
         compose.onNode(hasSetTextAction()).performTextInput("Synthetic submitted task")
         compose.onNodeWithContentDescription(app.getString(R.string.send)).performClick()
@@ -471,11 +486,13 @@ class HomeNavigationFixtureDeviceTest {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
         render(newTask = true)
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Team A private draft")
         compose.runOnIdle { agent.select(b) }
         compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         compose.onNodeWithText("Team A private draft").assertDoesNotExist()
         noWrites()
     }
@@ -536,8 +553,13 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithText(app.getString(R.string.account_connectors)).performScrollTo().performClick()
             compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
             compose.onNodeWithTag("connector-inventory-list").assertIsDisplayed()
-            waitText("synthetic-org")
+            compose.onNodeWithTag("personal-github").assertIsDisplayed()
             shot("account-connectors")
+            // The team's connectors follow My connections, further down the list.
+            compose.waitUntil(8_000) {
+                runCatching { compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("synthetic-org")) }.isSuccess
+            }
+            compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("connector-catalog"))
             compose.onNodeWithTag("connector-catalog").performClick()
             compose.onNodeWithTag("connector-catalog-panel").assertIsDisplayed()
             compose.onNodeWithTag("connector-search").performTextInput("Linear")
@@ -792,11 +814,13 @@ class HomeNavigationFixtureDeviceTest {
 
     @Test fun withoutATeamNoTabIsNamedAboveTheList() {
         render(teams = emptyList())
-        waitText(app.getString(ai.nuphos.android.R.string.shell_choose_workspace))
+        waitText(app.getString(ai.nuphos.android.R.string.shell_no_team_title))
         // As iOS's home (HomeView.swift `.navigationTitle("")`): the tab's name is only on its tab.
         for ((route, label) in listOf("chats" to "Bots", "agent" to "Tasks", "inbox" to "Inbox")) {
             select(route)
             compose.onNodeWithTag("home-tab-$route").assertIsSelected()
+            // As iOS's AgentPage and InboxPage: each no-team page is the shared `SetupEmptyState`.
+            compose.onNodeWithTag(if (route == "inbox") "inbox.no-team" else "home.no-team").assertIsDisplayed()
             compose.onAllNodesWithText(label).assertCountEquals(1)
             shot("no-team-$route")
         }
@@ -868,6 +892,30 @@ class HomeNavigationFixtureDeviceTest {
         val recent = compose.onNodeWithText("Recent standalone task").fetchSemanticsNode().boundsInRoot.top
         assertTrue(waiting < recent)
         shot("task-family-order")
+        noWrites()
+    }
+
+    /** iOS's inline bar: Close leading, the title centred, Add computer trailing and opening the connect guide. */
+    @Test fun computersSheetHeaderMatchesIosAndAddsAComputer() {
+        render()
+        select("runtimes")
+        val close = compose.onNodeWithTag("home-runtimes-close").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val add = compose.onNodeWithTag("home-runtimes-add").assertIsDisplayed().assertContentDescriptionEquals("Add computer")
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Computers & runtimes").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(close.right <= title.left && title.right <= add.left)
+        // The sheet is its own full-width window, so centre against the screen rather than one root.
+        assertEquals(app.resources.displayMetrics.widthPixels / 2f, title.center.x, 2f)
+        shot("computers-header")
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        val setup = app.getString(ai.nuphos.android.R.string.box_setup)
+        waitText(setup)
+        shot("computers-add")
+        // Closing the guide hands control back to the header, so + opens it again.
+        compose.onNode(hasContentDescription(app.getString(ai.nuphos.android.R.string.agent_close_runtime_picker))).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithText(setup).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        waitText(setup)
         noWrites()
     }
 

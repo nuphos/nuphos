@@ -37,7 +37,7 @@ try {
     runtimes: { id: string; label: string }[]
   }
   const ids = ['E2E fixture agent', 'E2E second agent'].map(
-    (label) => runtimes.find((runtime) => runtime.label === label)?.id ?? '',
+    (label) => runtimes.find((runtime) => runtime.label.endsWith(` in ${label}`))?.id ?? '',
   )
   const sessionId = `e2e-move-trigger-${randomUUID()}`
 

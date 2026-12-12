@@ -73,7 +73,7 @@ const scenario: Scenario = {
       if (shown.banner === null) throw new Error('No disk banner above the composer')
       if (shown.newest > shown.banner + 1)
         throw new Error(`The banner covers the newest post: ${JSON.stringify(shown)}`)
-      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+      await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     } finally {
       forget()
     }

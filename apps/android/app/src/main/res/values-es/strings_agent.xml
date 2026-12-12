@@ -42,6 +42,8 @@
         <item quantity="one">Ocultar %1$d subtarea</item>
         <item quantity="other">Ocultar %1$d subtareas</item>
     </plurals>
+    <string name="agent_needs_your_input">Necesita tu respuesta</string>
+    <string name="agent_background_task_running">Tarea en segundo plano en curso</string>
     <string name="agent_unread_reply">Respuesta no leída</string>
     <string name="agent_archived">Archivado</string>
     <string name="agent_no_project">Sin proyecto</string>

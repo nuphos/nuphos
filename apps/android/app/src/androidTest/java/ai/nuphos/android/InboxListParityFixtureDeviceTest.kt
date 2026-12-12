@@ -106,7 +106,7 @@ class InboxListParityFixtureDeviceTest {
     private fun all(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
     /** iOS `Theme.surface`, `Theme.canvas` as Android draws it, `Theme.heading`, `Theme.body` and `Theme.muted`. */
     private val surface get() = if (dark) Color(0xFF1A1917) else Color(0xFFFCFBF9)
-    private val canvas get() = if (dark) Color(0xFF141414) else Color(0xFFF7F7F7)
+    private val canvas get() = if (dark) Color(0xFF141312) else Color(0xFFF5F4F2)
     private val body get() = if (dark) Color(0xFFB8B4AD) else Color(0xFF5C5852)
     private val muted get() = if (dark) Color(0xFFA09C95) else Color(0xFF69645D)
 
