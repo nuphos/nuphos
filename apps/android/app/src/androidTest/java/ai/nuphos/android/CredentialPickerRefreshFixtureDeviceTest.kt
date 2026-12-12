@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,6 +44,7 @@ class CredentialPickerRefreshFixtureDeviceTest {
     private var savedAccess: Any? = null
     private var savedOnRevoked: () -> Unit = {}
     @Volatile private var status = 200
+    @Volatile private var empty = false
     @Volatile private var installation = "install-a"
     @Volatile private var entered: CountDownLatch? = null
     @Volatile private var release: CountDownLatch? = null
@@ -61,7 +64,8 @@ class CredentialPickerRefreshFixtureDeviceTest {
             val request = chain.request(); requests += request
             val catalog = request.url.encodedPath == "/agent/credential-options"
             if (catalog) { entered?.countDown(); check(release?.await(10, TimeUnit.SECONDS) != false) }
-            val text = if (catalog) """{"options":{"githubInstallations":[{"installationId":"$installation","accountLogin":"Northstar"}],"devices":[{"deviceId":"online","label":"Studio Mac","available":true}]}}"""
+            val text = if (catalog && empty) """{"options":{}}"""
+                else if (catalog) """{"options":{"githubInstallations":[{"installationId":"$installation","accountLogin":"Northstar"}],"devices":[{"deviceId":"online","label":"Studio Mac","available":true}]}}"""
                 else """{"conversations":[],"hasMore":false}"""
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (catalog) status else 200).message("fixture")
                 .body(text.toResponseBody(Http.jsonMedia)).build()
@@ -86,6 +90,78 @@ class CredentialPickerRefreshFixtureDeviceTest {
         }
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
         context.getSharedPreferences("ignored", 0).edit().clear().commit()
+    }
+
+    @Test fun theCredentialPickerShowsProgressEmptyStateAndOptions() = checkPickerStates(
+        computersOnly = false,
+        credentialsOnly = true,
+        loadingLabel = "Loading credentials…",
+        emptyTitle = "No credentials connected",
+        emptyDetail = "Connect cloud accounts and integrations in Nuphos to use them here.",
+        itemLabel = "Northstar",
+    )
+
+    @Test fun theComputerPickerShowsProgressEmptyStateAndOptions() = checkPickerStates(
+        computersOnly = true,
+        credentialsOnly = false,
+        loadingLabel = "Loading computers…",
+        emptyTitle = "No computers connected",
+        emptyDetail = "Connect a computer to your team in Nuphos to use it here.",
+        itemLabel = "Studio Mac",
+    )
+
+    @Test fun theMixedPickerShowsProgressEmptyStateAndOptions() = checkPickerStates(
+        computersOnly = false,
+        credentialsOnly = false,
+        loadingLabel = "Loading IAM…",
+        emptyTitle = null,
+        emptyDetail = "No computers or IAM available. Connect a computer or cloud account in Nuphos to use it here.",
+        itemLabel = "Northstar",
+    )
+
+    private fun checkPickerStates(
+        computersOnly: Boolean,
+        credentialsOnly: Boolean,
+        loadingLabel: String,
+        emptyTitle: String?,
+        emptyDetail: String,
+        itemLabel: String,
+    ) {
+        empty = true
+        entered = CountDownLatch(1)
+        release = CountDownLatch(1)
+        val open = mutableStateOf(true)
+        compose.setContent {
+            NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store) {
+                if (open.value) {
+                    CredentialPickerSheet(
+                        store.credentialSelection.copy(allCredentials = false, allDevices = false),
+                        store::updateCredentialSelection,
+                        onDismiss = { open.value = false },
+                        computersOnly = computersOnly,
+                        credentialsOnly = credentialsOnly,
+                    )
+                }
+            } }
+        }
+        compose.waitUntil(5_000) { entered!!.count == 0L }
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.onNodeWithText(loadingLabel).assertIsDisplayed()
+        release!!.countDown()
+        compose.waitUntil(5_000) { store.credentialCatalog?.isEmpty == true }
+        if (emptyTitle != null) compose.onNodeWithText(emptyTitle).assertIsDisplayed()
+        else compose.onNodeWithText("No credentials connected").assertDoesNotExist()
+        compose.onNodeWithText(emptyDetail).assertIsDisplayed()
+
+        compose.runOnIdle { open.value = false }
+        compose.waitForIdle()
+        empty = false
+        entered = null
+        release = null
+        compose.runOnIdle { open.value = true }
+        compose.waitUntil(5_000) { store.credentialCatalog?.isEmpty == false }
+        compose.onNodeWithText(itemLabel).assertIsDisplayed()
+        compose.onNodeWithText(emptyDetail).assertDoesNotExist()
     }
 
     @Test fun reopeningThePickerRefetchesKeepsTheCachedListAndRecoversFromFailure() {

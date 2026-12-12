@@ -10,6 +10,7 @@ import { pushDeviceStore } from './devices'
 import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
 import { apsSound, showingOnCard, splitByCard } from './live-activity-quiet'
+import { quietCompletion } from './notifiable-run'
 import { notificationIdentity } from './notification-identity'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
 import { watcherCanRead } from './watchers'
@@ -69,6 +70,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
   const send = (devices: PushDevice[], payload: Record<string, unknown>, collapseId: string) =>
     sendIos(deps, devices, payload, collapseId)
 
+  /** This user's devices that what is configured can reach. */
   async function reachable(userId: string): Promise<PushDevice[]> {
     const projectId = deps.fcmProject?.()
 
@@ -194,13 +196,8 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         body: async (conversation) => {
           const plan = outcome.kind === 'failed' ? null : await planNumber(run, conversation)
 
-          if (outcome.kind === 'finished' && plan === null) {
-            const key = run.trace?.requestId
-            const posted = key && conversation?.lastChannelPostTurnKey === key
-
-            if (!outcome.text.trim() || (run.quietWhenNoPost && !posted && !outcome.sentMessage))
-              return null
-          }
+          // Silence never hides approvals, errors, or plans discovered outside MCP.
+          if (plan === null && quietCompletion(outcome, run, conversation)) return null
 
           return { text: outcomeBody(outcome, plan), quiet: outcome.kind === 'finished' && !plan }
         },

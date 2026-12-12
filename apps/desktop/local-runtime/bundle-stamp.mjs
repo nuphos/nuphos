@@ -33,6 +33,7 @@ export const RUNTIME_DIR = join(here, '../../runtime/image')
 /** The openab source the runtime image and the Local runtime both build. */
 export const OPENAB_DIR = join(here, '../../runtime/openab')
 export const RUNTIME_SOURCES = [
+  'patch-session.mjs',
   'runtime-defaults.mjs',
   'cmd-shell.mjs',
   'claude-login.mjs',

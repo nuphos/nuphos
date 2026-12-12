@@ -1,57 +1,138 @@
-// The seam every chat bridge (Slack, Lark, Discord) runs turns
-// through, instead of importing `@/routes/agent` directly.
-//
-// Two constraints shape this file:
-//  - `@/routes/agent` is loaded lazily because it transitively imports the
-//    bridges that call back into here.
-//  - Every method resolves its implementation at call time, so a test that
-//    installs a fake in `beforeEach` is honoured no matter which file the
-//    runner loaded first. `mock.module` cannot do this: consumers bind the
-//    module's exports at import time, so the winner is decided by load order
-//    and four suites mocking `@/routes/agent` silently stole each other's
-//    recorders.
-type AgentRoutes = typeof import('@/routes/agent')
+import type { ConversationTriggerRun } from '@/lib/agent/conversation-trigger-run'
+import type { AgentClientMeta, AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
+import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
+import type { PendingUserMessage, QueuedChatTurn } from '@/lib/agent/pending-message-types'
+import type { LarkReplyToolContext, SlackReplyToolContext } from '@/lib/agent/tools-skilled/types'
+import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
+import type { UIMessage } from 'ai'
+
+export type AgentRunFrameSink = {
+  frame: (raw: string) => void
+  // Called once, after the run's terminal frame has been delivered.
+  done: () => void
+}
+
+export type TriggerRunParams = {
+  // Actor for this turn. Tools and credentials always resolve as this user.
+  userId: string
+  // Durable conversation owner when a shared external thread is continued by
+  // another teammate. Defaults to `userId`.
+  conversationOwnerUserId?: string
+  nuphosToken: string
+  teamId: string | undefined
+  sessionId: string
+  messages: UIMessage[]
+  firstMessage: string
+  /** Background shown to the model beside this turn's message, never stored in it. */
+  turnContext?: string
+  credentialAccess?: AgentCredentialAccess
+  source?: string
+  /** Trigger-created conversations list under their Trigger; channel bridges remain chats. */
+  trigger?: ConversationTriggerRun
+  // 'trigger' (Trigger-fired: no trigger tools, Full Access); interactive
+  // channels omit it and default to 'user'.
+  origin?: AgentSessionOrigin
+  client?: AgentClientMeta
+  /** The agent a new conversation runs on, already checked against the caller. */
+  runtimeId?: string
+  /** The model and effort a new conversation starts with, already checked against its agent. */
+  initialSessionConfig?: RuntimeDefaults
+  /** The Bot a new conversation starts under, already checked against the caller: its credentials and mode apply. */
+  parentSessionId?: string
+  webhookId?: string // nuphos_ask's webhook_id, already checked.
+  locale?: string
+  slackReply?: SlackReplyToolContext
+  larkReply?: LarkReplyToolContext
+  frameSink?: AgentRunFrameSink
+  /** A refused turn is not recorded as interrupted; the caller requeues its messages. */
+  clientResendsRefusal?: boolean
+  /** An agent out of usage is not recorded either; the caller requeues its messages. */
+  waitsOutUsage?: boolean
+  /** The channels whose posts this turn answers. */
+  channelIds?: string[]
+  /** Only channel posts started this turn: its end is not pushed to the owner. */
+  channelWoken?: boolean
+  quietWhenNoPost?: boolean
+}
+
+export type AgentRunOutcome = {
+  status: 'completed' | 'paused' | 'failed'
+  finishReason?: string
+  pauseReason?: string
+}
+
+export type ClaimOrEnqueueArgs = {
+  userId: string
+  sessionId: string
+  message: PendingUserMessage
+  actorUserId?: string
+}
+
+export type ChannelTurnArgs = ClaimOrEnqueueArgs & {
+  onQueued?: (activeActorUserId?: string) => Promise<void>
+}
+
+export type ClaimOrEnqueueResult =
+  | { mode: 'run'; release: () => void; carried: PendingUserMessage[] }
+  | { mode: 'queued'; activeActorUserId?: string }
+  // The caller must surface that this message could not be parked.
+  | { mode: 'dropped' }
+
+export type QueuedTurnTiming = { pollMs: number; timeoutMs: number }
+
+export type QueuedTurnResult =
+  | { mode: 'run'; release: () => void; carried: PendingUserMessage[] }
+  // Another turn drained the message and answers it.
+  | { mode: 'taken' }
+  // It never got a turn; it is off the queue so it cannot surface later.
+  | { mode: 'expired' }
+
+export type ChannelTurnResult = QueuedTurnResult | { mode: 'dropped' }
 
 export type TurnRunner = {
-  runAgentForTrigger: AgentRoutes['runAgentForTrigger']
-  claimAgentRunOrEnqueue: AgentRoutes['claimAgentRunOrEnqueue']
-  admitChannelTurn: AgentRoutes['admitChannelTurn']
-  claimAgentRunForSession: AgentRoutes['claimAgentRunForSession']
-  hasActiveAgentRunForSession: AgentRoutes['hasActiveAgentRunForSession']
-  launchQueuedChatTurn: AgentRoutes['launchQueuedChatTurn']
+  runAgentForTrigger: (params: TriggerRunParams) => Promise<AgentRunOutcome>
+  claimAgentRunOrEnqueue: (args: ClaimOrEnqueueArgs) => Promise<ClaimOrEnqueueResult>
+  admitChannelTurn: (args: ChannelTurnArgs, timing?: QueuedTurnTiming) => Promise<ChannelTurnResult>
+  claimAgentRunForSession: (userId: string, sessionId: string) => Promise<(() => void) | null>
+  hasActiveAgentRunForSession: (userId: string, sessionId: string) => Promise<boolean>
+  launchQueuedChatTurn: (
+    conversation: AgentConversation,
+    item: PendingUserMessage & { chat: QueuedChatTurn },
+    release: () => void,
+  ) => Promise<void>
 }
 
-let installed: Partial<TurnRunner> | null = null
+let defaults: TurnRunner | undefined
+let overrides: Partial<TurnRunner> | undefined
 
-async function resolve<K extends keyof TurnRunner>(name: K): Promise<TurnRunner[K]> {
-  const override = installed?.[name]
-
-  if (override) return override
-
-  return (await import('@/routes/agent'))[name]
+/** Called by the application entry point, before workers or bridges start. */
+export function configureTurnRunner(runner: TurnRunner): void {
+  defaults = runner
 }
 
+function resolve<K extends keyof TurnRunner>(name: K): TurnRunner[K] {
+  const method = overrides?.[name] ?? defaults?.[name]
+
+  if (!method) throw new Error(`Turn runner is not configured for ${name}`)
+
+  return method
+}
+
+// Some bridges capture individual methods at import time. Resolve each at call time.
 export const turnRunner: TurnRunner = {
-  runAgentForTrigger: async (params) => (await resolve('runAgentForTrigger'))(params),
-  claimAgentRunOrEnqueue: async (args) => (await resolve('claimAgentRunOrEnqueue'))(args),
-  admitChannelTurn: async (args, timing) => (await resolve('admitChannelTurn'))(args, timing),
-  claimAgentRunForSession: async (userId, sessionId) =>
-    (await resolve('claimAgentRunForSession'))(userId, sessionId),
-  hasActiveAgentRunForSession: async (userId, sessionId) =>
-    (await resolve('hasActiveAgentRunForSession'))(userId, sessionId),
-  launchQueuedChatTurn: async (conversation, item, release) =>
-    (await resolve('launchQueuedChatTurn'))(conversation, item, release),
+  runAgentForTrigger: (...args) => resolve('runAgentForTrigger')(...args),
+  claimAgentRunOrEnqueue: (...args) => resolve('claimAgentRunOrEnqueue')(...args),
+  admitChannelTurn: (...args) => resolve('admitChannelTurn')(...args),
+  claimAgentRunForSession: (...args) => resolve('claimAgentRunForSession')(...args),
+  hasActiveAgentRunForSession: (...args) => resolve('hasActiveAgentRunForSession')(...args),
+  launchQueuedChatTurn: (...args) => resolve('launchQueuedChatTurn')(...args),
 }
 
-/**
- * Test-only. Call from `beforeEach` — omitted methods fall through to the real
- * implementation, so a suite installs only what it asserts on.
- */
+/** Legacy suite overrides. Prefer passing a runner directly to the consumer. */
 export function installTurnRunner(fake: Partial<TurnRunner>): void {
-  installed = fake
+  overrides = fake
 }
 
-/** Test-only. Restores every method to the real implementation. */
 export function resetTurnRunner(): void {
-  installed = null
+  overrides = undefined
 }

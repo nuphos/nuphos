@@ -105,18 +105,32 @@ async function makeStore() {
 
 // #3012: a deep link that opens a new task with a prompt, arriving while the
 // sidebar is on the Bots page, left the prompt behind the New Bot screen.
-test('a chat deep link switches the sidebar to Tasks, where its prompt sends', async () => {
+test('a chat deep link switches the sidebar to Tasks, where its prompt waits', async () => {
   const { setSidebarMode, sidebarMode } = await import('../../components/sidebar/sidebarModeStore')
 
   await withDeepLink(async ({ deepLink, queue }) => {
     setSidebarMode(TEAM, 0)
-    await deepLink({ prompt: 'Look at this log.', autoSend: true } as AgentChatDeepLinkPayload)
+    await deepLink({ prompt: 'Look at this log.' } as AgentChatDeepLinkPayload)
 
     assert.equal(sidebarMode(TEAM, 0), 1)
     assert.deepEqual(
       queue.map((seed) => [seed.text, seed.newChat]),
       [['Look at this log.', true]],
     )
+  })
+})
+
+test('a chat deep link leaves its prompt and files in the composer for the user to send', async () => {
+  await withDeepLink(async ({ deepLink, queue }) => {
+    await deepLink({
+      prompt: 'Look at this log.',
+      files: ['/repo/error.log'],
+      autoSend: true,
+    } as AgentChatDeepLinkPayload)
+
+    assert.equal(queue.length, 1)
+    assert.ok(!queue[0].autoSend)
+    assert.deepEqual(queue[0].filePaths, ['/repo/error.log'])
   })
 })
 

@@ -50,6 +50,11 @@ Create body:
 }
 ```
 
+For any Trigger, set the optional boolean `quietWhenNoPost` to `true` on
+creation or update to skip the completion push after a successful run that
+sent no message. An internal summary alone does not count as a send.
+The default is `false`. Failures, approvals and questions still notify.
+
 For a webhook trigger, `triggerType` is `webhook`. Optional fields are
 `expiresAt`, `dedupeKey`, and `minIntervalSeconds`. The create response returns
 the only copy of `webhookSecret`, the external `webhookUrl`, and
@@ -64,7 +69,7 @@ the template as `payload`; several arrive as
 `payload = { coalesced: N, deliveries: [...] }`, oldest first. Without a queue
 to fire from, the endpoint answers `429` with `Retry-After`.
 
-PATCH accepts `name`, `messageTemplate`, `enabled`, `cronExpression`,
+PATCH accepts `name`, `messageTemplate`, `enabled`, `quietWhenNoPost`, `cronExpression`,
 `timeZone`, `minIntervalSeconds` and `expiresAt`. A new `expiresAt` must be a
 future ISO timestamp; `null` removes the expiry. A Trigger the hourly sweep
 already turned off stays off until you also send `{ "enabled": true }`.

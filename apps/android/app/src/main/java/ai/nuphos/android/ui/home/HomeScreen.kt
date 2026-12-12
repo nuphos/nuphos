@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -125,7 +126,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Badge
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.material.icons.outlined.Close
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalPlansStore
@@ -638,10 +638,11 @@ fun HomeScreen(
                     ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
                 }
             } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
-                Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.shell_choose_workspace))
-                    Button(onClick = { showSetup = true }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.shell_set_up_workspace)) }
+                // As iOS's AgentPage: the shared setup empty state, centred on the canvas.
+                Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)) {
+                    ai.nuphos.android.ui.components.SetupEmptyState(stringResource(R.string.shell_no_team_title),
+                        stringResource(R.string.shell_no_team_body), stringResource(R.string.shell_set_up_workspace),
+                        { showSetup = true }, tag = "home.no-team")
                 }
             } else if (unavailablePage) {
                 Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.Center) {
@@ -702,14 +703,29 @@ fun HomeScreen(
         }
     }
     if (showRuntimes) {
-        ModalBottomSheet(onDismissRequest = { showRuntimes = false; store.refreshRuntimes() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.home_toolbar_runtimes), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = { showRuntimes = false; store.refreshRuntimes() }, modifier = Modifier.testTag("home-runtimes-close")) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.home_toolbar_close_workspace))
+        var addingComputer by remember { mutableStateOf(false) }
+        // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
+        ModalBottomSheet(onDismissRequest = { showRuntimes = false; store.refreshRuntimes() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            modifier = Modifier.statusBarsPadding(), dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
+            // The inline bar (HomeView.swift, RuntimesPage.swift): the title centred, 17 semibold, Close (`x`) as the
+            // cancellation action and Add computer (`plus`) as the primary action, both 16dp Lucide glyphs.
+            Box(Modifier.fillMaxWidth().height(ai.nuphos.android.ui.agent.ArchivedListMetrics.BAR.dp)
+                .padding(top = ai.nuphos.android.ui.agent.ArchivedListMetrics.BAR_TOP.dp).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center) {
+                IconButton(onClick = { showRuntimes = false; store.refreshRuntimes() }, modifier = Modifier.align(Alignment.CenterStart).testTag("home-runtimes-close")) {
+                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.home_toolbar_close_workspace), Modifier.size(16.dp))
+                }
+                Text(stringResource(R.string.home_toolbar_runtimes), style = IosText.headline, color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = ai.nuphos.android.ui.agent.ArchivedListMetrics.TITLE_CLEARANCE.dp))
+                // As iOS: only with a team, and here only where the connect flow can open.
+                if (store.selectedTeam != null && auth.aiAllowed) {
+                    IconButton(onClick = { addingComputer = true }, modifier = Modifier.align(Alignment.CenterEnd).testTag("home-runtimes-add")) {
+                        Icon(painterResource(R.drawable.dock_lucide_plus), stringResource(R.string.home_toolbar_add_computer), Modifier.size(16.dp))
+                    }
                 }
             }
-            ai.nuphos.android.ui.agent.RuntimesPage()
+            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false })
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }

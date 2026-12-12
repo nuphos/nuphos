@@ -37,7 +37,6 @@ type ConversationTurn = {
   trigger?: ConversationTriggerRun
   // `answers`: the question this message answers, when it carries a person's answer to one.
 } & Pick<PendingUserMessage, 'answers' | 'speaksIn'>
-
 type TurnArgs = [
   data: ConversationTurn,
   target: AgentConversation,
@@ -51,7 +50,12 @@ export async function executeConversationTurn(...args: TurnArgs): Promise<void> 
   await startConversationTurn(...args).then(({ run }) => run)
 }
 
-/** Started runs resolve to the finish reason. Queued messages run together, except app sends. */
+/**
+ * Hands the message to the target: 'started' when it took the run (`run` settles
+ * with the turn's finish reason), 'queued' when it waits behind the turns ahead
+ * of it. Waiting messages run together in one turn, whoever sent them; an app
+ * send still runs alone.
+ */
 export async function startConversationTurn(
   ...[data, target, renderedText, source, metadata]: TurnArgs
 ): Promise<{ status: 'started' | 'queued'; run: Promise<string | undefined> }> {
@@ -160,8 +164,7 @@ export async function runTurn(
         // The channels this turn answers, where a question was answered too: they show it typing.
         channelIds: fresh.flatMap((m) => channelIdOf(m) ?? speaksInOf(m) ?? []),
         ...(fresh.every((message) => channelIdOf(message)) ? { channelWoken: true } : {}),
-        // Never silence a human or an ordinary Trigger that shares the same queued turn.
-        ...(fresh.every((message) => message.quietWhenNoPost) ? { quietWhenNoPost: true } : {}),
+        ...(fresh.every((m) => m.quietWhenNoPost) ? { quietWhenNoPost: true } : {}),
         clientResendsRefusal: true,
         // An answer keeps its own wait, with its question (#3055).
         ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
