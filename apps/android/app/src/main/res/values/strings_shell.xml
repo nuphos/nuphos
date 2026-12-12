@@ -85,7 +85,7 @@
 
     <!-- Workspace setup -->
     <string name="shell_set_up_workspace">Set up a team</string>
-    <string name="shell_workspace_setup_body">Create a team, join an available team, or refresh after accepting an invitation from its link.</string>
+    <string name="shell_workspace_setup_body">Create a team, join an available team, or accept an invitation you received.</string>
     <string name="shell_workspace_name">Team name</string>
     <string name="shell_create_workspace">Create team</string>
     <string name="shell_workspaces_to_join">Teams you can join</string>

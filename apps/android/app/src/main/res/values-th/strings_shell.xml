@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">การลงชื่อเข้าใช้ไม่สำเร็จ ตรวจสอบข้อมูลและการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="shell_auth_incomplete_connection">การลงชื่อเข้าใช้ไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="shell_set_up_workspace">ตั้งค่าทีม</string>
-    <string name="shell_workspace_setup_body">สร้างทีม เข้าร่วมทีมที่มีอยู่ หรือรีเฟรชหลังจากยอมรับคำเชิญจากลิงก์</string>
+    <string name="shell_workspace_setup_body">สร้างทีม เข้าร่วมทีมที่มีอยู่ หรือยอมรับคำเชิญที่คุณได้รับ</string>
     <string name="shell_workspace_name">ชื่อทีม</string>
     <string name="shell_create_workspace">สร้างทีม</string>
     <string name="shell_workspaces_to_join">ทีมที่คุณเข้าร่วมได้</string>

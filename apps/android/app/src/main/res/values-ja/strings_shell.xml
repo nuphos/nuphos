@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">サインインが完了しませんでした。入力内容と接続を確認してから、もう一度お試しください。</string>
     <string name="shell_auth_incomplete_connection">サインインが完了しませんでした。接続を確認してから、もう一度お試しください。</string>
     <string name="shell_set_up_workspace">チームを設定</string>
-    <string name="shell_workspace_setup_body">チームを作成するか、参加可能なチームに参加するか、招待リンクから招待を承諾した後に更新してください。</string>
+    <string name="shell_workspace_setup_body">チームを作成するか、参加可能なチームに参加するか、届いた招待を承諾してください。</string>
     <string name="shell_workspace_name">チーム名</string>
     <string name="shell_create_workspace">チームを作成</string>
     <string name="shell_workspaces_to_join">参加できるチーム</string>
