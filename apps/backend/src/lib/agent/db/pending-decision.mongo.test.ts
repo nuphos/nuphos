@@ -6,7 +6,12 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 
 import { closeDb, connectDb } from '@/lib/db'
 
-import { findInputRequest, updateInputRequest, withdrawInputRequest } from './pending-decision'
+import {
+  findInputRequest,
+  updateInputRequest,
+  withdrawExpiredInputRequests,
+  withdrawInputRequest,
+} from './pending-decision'
 import { markDesktopTakenOver } from './desktop-takeover'
 import { agentConversations } from './shared'
 
@@ -96,6 +101,38 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('withdrawing a question on a real
     expect(await taken('c')).toBeUndefined()
     // The same display number on another computer is another desktop.
     expect(await taken('d')).toBeUndefined()
+
+    await agentConversations().deleteMany({ sessionId: session })
+  })
+
+  test('a question past its expiresAt is withdrawn; one still open or without it stays', async () => {
+    const [owner, session] = [randomUUID(), randomUUID()]
+    const now = new Date('2026-12-12T10:00:00Z')
+    const request = (id: string, expiresAt?: Date) => ({
+      id,
+      category: 'approval',
+      question: 'Join the call?',
+      askedAt: new Date('2026-12-12T09:00:00Z'),
+      status: 'open',
+      ...(expiresAt ? { expiresAt } : {}),
+    })
+
+    await agentConversations().insertOne({
+      sessionId: session,
+      userId: owner,
+      inputRequests: [
+        request('past', new Date(now.getTime() - 1)),
+        request('later', new Date(now.getTime() + 60_000)),
+        request('never'),
+      ],
+    } as never)
+
+    await withdrawExpiredInputRequests(now)
+    const ids = (await agentConversations().findOne({ sessionId: session }))?.inputRequests?.map(
+      (r) => r.id,
+    )
+
+    expect(ids).toEqual(['later', 'never'])
 
     await agentConversations().deleteMany({ sessionId: session })
   })

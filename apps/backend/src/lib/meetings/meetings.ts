@@ -60,19 +60,34 @@ function meetingBrief(url: string, brief?: string): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Each call bot has one meeting Task, so a team's recent ones are its usage. */
-export async function assertMeetingBudget(teamId: string, limit: number, now = Date.now()) {
+/** The call a link is for: a query string such as ?authuser=0 is the same call. */
+const callOf = (url: URL) => url.host + url.pathname.replace(/\/$/, '')
+
+/**
+ * Each call bot has one meeting Task, so a team's recent ones are its usage, and
+ * one that has not ended is a bot already in its call.
+ */
+export async function assertCanJoin(teamId: string, url: URL, limit: number, now = Date.now()) {
   const since = new Date(now - DAY_MS)
   // A Task is never last active before it was created: this bound uses the
   // { teamId, lastActiveAt } index.
-  const used = await agentConversations().countDocuments({
-    teamId,
-    lastActiveAt: { $gte: since },
-    createdAt: { $gte: since },
-    'meeting.botId': { $exists: true },
-  })
+  const recent = await agentConversations()
+    .find(
+      {
+        teamId,
+        lastActiveAt: { $gte: since },
+        createdAt: { $gte: since },
+        'meeting.botId': { $exists: true },
+      },
+      { projection: { meeting: 1 } },
+    )
+    .toArray()
+  const there = recent.find(
+    ({ meeting }) => meeting && !meeting.endedAt && callOf(new URL(meeting.url)) === callOf(url),
+  )?.meeting
 
-  if (used >= limit)
+  if (there) throw new Error(`${there.botName} from this team is already in that call.`)
+  if (recent.length >= limit)
     throw new Error(
       `This team has sent ${String(limit)} bots to meetings in the last 24 hours, its limit. Try again later.`,
     )
@@ -96,7 +111,7 @@ export async function joinMeeting(actor: ThreadActor, meetingUrl: string, brief?
   // The call carries a Bot's name, so a Task joins as the Bot above it.
   const bot = await speakingBot(await authorizeThreadActor(actor))
 
-  await assertMeetingBudget(actor.teamId, recallConfig().botsPerTeamPerDay)
+  await assertCanJoin(actor.teamId, url, recallConfig().botsPerTeamPerDay)
   const botName = bot.title || 'Nuphos agent'
   const botId = await createMeetingBot({
     meetingUrl: url.href,
