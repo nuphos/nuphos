@@ -4,6 +4,7 @@
     <string name="signing_in">Sedang masuk…</string>
     <string name="sign_out">Keluarkan</string>
     <string name="account">Akun</string>
+    <string name="profile_close_account">Tutup halaman akun</string>
     <string name="done">Selesai</string>
     <string name="cancel">Batal</string>
     <string name="try_again">Coba lagi</string>

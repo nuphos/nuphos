@@ -5,6 +5,7 @@
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign out</string>
     <string name="account">Account</string>
+    <string name="profile_close_account">Close account</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
     <string name="try_again">Try again</string>

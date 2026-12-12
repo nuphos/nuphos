@@ -258,10 +258,10 @@ class AccountParityFixtureDeviceTest {
         awaitText("Signed-in devices")
     }
     /**
-     * Leaves Account with its own Done button. A system Back goes to whichever window the system has focused,
+     * Leaves Account with its own close button. A system Back goes to whichever window the system has focused,
      * which trails the app by a few frames after a sheet opens or closes, so it can miss the Account sheet.
      */
-    private fun closeAccount() = compose.onNodeWithContentDescription("Done").performClick()
+    private fun closeAccount() = compose.onNodeWithContentDescription(app.getString(R.string.profile_close_account)).performClick()
     /** As iOS, Edit profile lives in the active account's options menu. */
     private fun editProfile() {
         tapByDescription(app.getString(R.string.profile_accounts_options, "account-fixture@example.invalid"))

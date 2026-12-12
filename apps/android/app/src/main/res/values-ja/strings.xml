@@ -4,6 +4,7 @@
     <string name="signing_in">サインインしています…</string>
     <string name="sign_out">サインアウト</string>
     <string name="account">アカウント</string>
+    <string name="profile_close_account">アカウント画面を閉じる</string>
     <string name="done">完了</string>
     <string name="cancel">キャンセル</string>
     <string name="try_again">再試行</string>
