@@ -6,26 +6,14 @@ export function isDefaultModel(id: string, name = id): boolean {
   )
 }
 
-/** Claude's opus/sonnet/haiku/fable slot, when its name is a relay model id already listed. */
-function relaySlot(model: { id: string; name: string }, models: { id: string }[]) {
-  return (
-    /^(?:opus|sonnet|haiku|fable)$/iu.test(model.id) &&
-    models.some((other) => other.id === model.name)
-  )
-}
-
 export function concreteModelChoices<T extends { id: string; name: string; description?: string }>(
   models: T[],
   selected?: string,
 ) {
-  const choices = models.filter(
-    (model) => !isDefaultModel(model.id, model.name) && !relaySlot(model, models),
-  )
+  const choices = models.filter((model) => !isDefaultModel(model.id, model.name))
   const alias = models.find((model) => model.id === selected)
-  const relay = alias && relaySlot(alias, models) ? alias.name : undefined
-  const current = relay
-    ? relay
-    : selected && !isDefaultModel(selected, alias?.name)
+  const current =
+    selected && !isDefaultModel(selected, alias?.name)
       ? selected
       : choices.find(
           (model) =>

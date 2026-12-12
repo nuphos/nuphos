@@ -1,30 +1,8 @@
-type Choice = { value: string; name: string; description?: string }
+type Choice = { value: string; name: string }
 
-/** A slash id described "via magpie": the relay's own routes, not a provider/name pair. */
-export function isRelayCatalog(choices: Choice[]): boolean {
-  return choices.some(
-    (choice) => choice.value.includes('/') && /^via\s+\S+/iu.test(choice.description?.trim() ?? ''),
-  )
-}
-
-/**
- * Claude Code's own family list. A relay catalog mixes those aliases with its
- * routes, and the routes are the list itself.
- */
+/** Claude Code's model ids are family aliases ("opus") or "claude-…" ids. */
 export function isClaudeCatalog(choices: Choice[]): boolean {
-  if (isRelayCatalog(choices)) return false
-
-  return choices.some((choice) => /^(?:claude-|opus|sonnet|haiku|fable)/iu.test(choice.value))
-}
-
-/** A relay route's menu heading, from "via magpie"; other rows keep the default heading. */
-export function relayMenuGroup(choice: { description?: string }): string {
-  const via = /^via\s+(\S+)/iu.exec(choice.description?.trim() ?? '')
-
-  if (!via) return ''
-  const name = via[1]
-
-  return name.charAt(0).toUpperCase() + name.slice(1)
+  return choices.some((choice) => /^(?:claude-|opus|sonnet|haiku|fable)/i.test(choice.value))
 }
 
 /** A bare family name ("Opus") is Claude's alias for that family's newest

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { claudeModelGroups, isClaudeCatalog, isRelayCatalog, relayMenuGroup } from './modelGroups.ts'
+import { claudeModelGroups, isClaudeCatalog } from './modelGroups.ts'
 
 const names = [
   'Opus 5.5',
@@ -83,14 +83,4 @@ test('Claude catalogs are told apart from Codex ones by their model ids', () => 
   assert.equal(isClaudeCatalog([{ value: 'opus', name: 'Opus 5.5' }]), true)
   assert.equal(isClaudeCatalog([{ value: 'claude-opus-4-6', name: 'Opus 4.6' }]), true)
   assert.equal(isClaudeCatalog([{ value: 'gpt-6.1-sol', name: 'GPT-6.1-Sol' }]), false)
-  assert.equal(
-    isClaudeCatalog([
-      { value: 'opus', name: 'Opus' },
-      { value: 'group/group', name: 'routing group', description: 'via magpie' },
-    ]),
-    false,
-  )
-  assert.equal(isRelayCatalog([{ value: 'opencode/beam-free', name: 'OpenCode/Beam Free' }]), false)
-  assert.equal(relayMenuGroup({ description: 'via magpie' }), 'Magpie')
-  assert.equal(relayMenuGroup({ description: 'Fable 5.2' }), '')
 })

@@ -326,42 +326,6 @@ test("Claude Code's older models end the same list, in a More models group", asy
   await act(() => picker.root.unmount())
 })
 
-test('a Magpie relay lists its routes under Magpie, and the family slot checks that route', async () => {
-  const picker = mount()
-
-  await picker.render({
-    status: 'ready',
-    options: [
-      {
-        id: 'model',
-        name: 'Model',
-        kind: 'model',
-        currentValue: 'opus',
-        options: [
-          { value: 'opus', name: 'longcat/LongCat-2.5[1m]', description: 'Custom Opus model' },
-          { value: 'fable', name: 'Fable', description: 'Fable 5.2' },
-          {
-            value: 'longcat/LongCat-2.5[1m]',
-            name: 'LongCat 2.5 · LongCat',
-            description: 'via magpie',
-          },
-          { value: 'group/group', name: '薅羊毛 · routing group', description: 'via magpie' },
-        ],
-      },
-    ],
-  })
-  assert.equal(picker.chip().getAttribute('aria-label'), 'Model settings: LongCat 2.5 · LongCat')
-  await act(() => picker.chip().click())
-  assert.deepEqual(
-    [...dom.document.querySelectorAll('[data-group-label]')].map((label) => label.textContent),
-    ['Select model', 'Magpie'],
-  )
-  assert.equal(picker.row('LongCat 2.5 · LongCat')?.getAttribute('aria-checked'), 'true')
-  assert.equal(picker.row('薅羊毛 · routing group')?.textContent?.includes('routing group'), true)
-  assert.equal(picker.rows().some((element) => element.textContent?.includes('longcat/')), false)
-  await act(() => picker.root.unmount())
-})
-
 test('a locked model picker shows the setting and why, and a pick changes nothing', async () => {
   const picker = mount()
 

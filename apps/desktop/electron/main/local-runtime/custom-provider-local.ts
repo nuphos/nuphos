@@ -131,9 +131,7 @@ export function withProviderKey(process: RuntimeProcess, store: KeyStore): Runti
     start: async (options) => {
       const custom = await customProviderLaunch(store, options.provider, options.agentHome, options)
 
-      if (custom) return process.start({ ...options, secretEnv: custom.env })
-
-      return process.start(options)
+      return process.start(custom ? { ...options, secretEnv: custom.env } : options)
     },
     stop: () => process.stop(),
     onExit: (listener) => process.onExit(listener),

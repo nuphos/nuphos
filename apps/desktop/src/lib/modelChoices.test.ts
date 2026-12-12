@@ -20,25 +20,6 @@ test('runtime Default aliases resolve to an advertised real model without appear
   )
 })
 
-test('a family slot named for a listed relay model checks that model and leaves the slot out', () => {
-  const result = concreteModelChoices(
-    [
-      { id: 'opus', name: 'longcat/LongCat-2.5[1m]', description: 'Custom Opus model' },
-      { id: 'fable', name: 'Fable', description: 'Fable 5.2' },
-      { id: 'longcat/LongCat-2.5[1m]', name: 'LongCat 2.5 · LongCat', description: 'via magpie' },
-      { id: 'group/group', name: '薅羊毛 · routing group', description: 'via magpie' },
-    ],
-    'opus',
-  )
-
-  assert.equal(result.current, 'longcat/LongCat-2.5[1m]')
-  assert.equal(result.label, 'LongCat 2.5 · LongCat')
-  assert.deepEqual(
-    result.choices.map((model) => model.id),
-    ['fable', 'longcat/LongCat-2.5[1m]', 'group/group'],
-  )
-})
-
 test('unknown aliases never invent a selected model or leave Default as an option', () => {
   const result = concreteModelChoices(
     [

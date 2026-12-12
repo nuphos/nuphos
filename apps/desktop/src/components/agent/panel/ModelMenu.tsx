@@ -5,12 +5,7 @@ import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { modelChoiceLabel } from '../../../lib/configLabels'
 import { concreteModelChoices } from '../../../lib/modelChoices'
-import {
-  claudeModelGroups,
-  isClaudeCatalog,
-  isRelayCatalog,
-  relayMenuGroup,
-} from '../../../lib/modelGroups'
+import { claudeModelGroups, isClaudeCatalog } from '../../../lib/modelGroups'
 import { MenuGroup, MenuGroupLabel, MenuItem } from '../../ui/menu'
 
 import { customProviderHost } from './customProviderHost'
@@ -45,15 +40,14 @@ export function ModelMenu({
     model.options.map((choice) => ({ ...choice, id: choice.value })),
     model.currentValue,
   )
-  // "via magpie" routes are that relay's models. OpenCode's slash ids are not.
-  const relay = !host && isRelayCatalog(choices)
-  const claude = Boolean(host) || (!relay && isClaudeCatalog(model.options))
+  // A provider's own IDs are no Claude families to sort, but are numbered all the same.
+  const claude = Boolean(host) || isClaudeCatalog(model.options)
   const { latest, older } =
     claude && !host ? claudeModelGroups(choices, modelChoiceLabel) : { latest: choices, older: [] }
   const groups = new Map<string, typeof latest>()
 
   for (const choice of latest) {
-    const group = host ?? (relay ? relayMenuGroup(choice) : splitProvider(choice.name)[0])
+    const group = host ?? splitProvider(choice.name)[0]
 
     groups.set(group, [...(groups.get(group) ?? []), choice])
   }
