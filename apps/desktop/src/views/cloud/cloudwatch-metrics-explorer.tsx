@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { AppSelect } from '../../components/ui/select'
@@ -127,8 +127,6 @@ export function CloudWatchMetricsExplorerView({
         ),
       ),
     enabled: Boolean(namespace && metricName && combos.length > 0),
-    // A background refresh that yields the same combos keeps the chart on screen.
-    placeholderData: keepPreviousData,
   })
   const seriesData = namespace && metricName ? (seriesQuery.data ?? null) : null
   const seriesLoading = seriesQuery.isFetching
