@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.model.ChatRow
+import ai.nuphos.android.ui.theme.Fold
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 
@@ -50,7 +51,7 @@ internal fun MemoryRecallRow(row: ChatRow.MemoryRecall, access: MemoryRecallAcce
             TextButton(onClick = { expanded = !expanded }) {
                 Text(if (expanded) stringResource(R.string.chat_memory_hide_details) else stringResource(R.string.chat_memory_show_details))
             }
-            if (expanded) {
+            Fold(expanded) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
                     labels.forEach { label ->
                         Text(stringResource(R.string.chat_memory_team_label, label), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
