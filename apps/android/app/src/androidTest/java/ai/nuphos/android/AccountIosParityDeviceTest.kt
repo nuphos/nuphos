@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.nuphos.android.ui.profile.ProfileContent
+import ai.nuphos.android.ui.profile.AccountSheet
 import ai.nuphos.android.ui.profile.PushedPage
 import ai.nuphos.android.ui.theme.NuphosTheme
 import org.junit.Assert.assertEquals
@@ -72,8 +73,15 @@ class AccountIosParityDeviceTest {
 
     @Test fun rootPageClosesWithANamedCloseButton() {
         var open by mutableStateOf(true)
-        compose.setContent { NuphosTheme { if (open) PushedPage("Account", { open = false }, root = true) { Text("Body") } } }
+        compose.setContent {
+            NuphosTheme {
+                if (open) AccountSheet({ open = false }) { close ->
+                    PushedPage("Account", close, root = true) { Text("Body") }
+                }
+            }
+        }
         compose.onNodeWithContentDescription("Close account").performClick()
+        compose.waitUntil(5_000) { !open }
         compose.onNodeWithTag("account-page-title").assertDoesNotExist()
     }
 }

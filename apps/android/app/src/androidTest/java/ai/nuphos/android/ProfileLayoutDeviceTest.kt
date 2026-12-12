@@ -79,14 +79,6 @@ class ProfileLayoutDeviceTest {
         compose.onNodeWithTag("account-usage-data").performScrollTo().assertIsOn().performClick().assertIsOff()
         assertEquals(listOf("usage:false"), calls)
     }
-    @Test fun pushedPageShowsInlineTitleAndBackReturns() {
-        var open by mutableStateOf(true)
-        compose.setContent { NuphosTheme { if (open) ai.nuphos.android.ui.profile.PushedPage("Signed-in devices", { open = false }) { Text("Body") } } }
-        compose.onNodeWithTag("account-page-title").assertTextEquals("Signed-in devices")
-        compose.onNodeWithText("Body").assertIsDisplayed()
-        compose.onNodeWithTag("account-page-back").performClick()
-        compose.onNodeWithTag("account-page-title").assertDoesNotExist()
-    }
     @Test fun accountSheetStacksPagesInsideAndClosesFromItsRoot() {
         var open by mutableStateOf(true)
         var devices by mutableStateOf(false)
@@ -106,10 +98,16 @@ class ProfileLayoutDeviceTest {
         compose.onNodeWithText("Signed-in devices").performClick()
         // A page pushed from the sheet stays inside it, and system Back pops only that page.
         compose.onNodeWithTag("account-page-title").assertTextEquals("Signed-in devices")
+        compose.onNodeWithText("Body").assertIsDisplayed()
         compose.onNodeWithTag("account-sheet").assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()
         compose.onNodeWithTag("account-page-title").assertDoesNotExist()
         compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        assertTrue(open)
+        // The pushed page's back arrow pops it too, leaving the sheet open.
+        compose.onNodeWithText("Signed-in devices").performClick()
+        compose.onNodeWithTag("account-page-back").performClick()
+        compose.onNodeWithTag("account-page-title").assertDoesNotExist()
         assertTrue(open)
         compose.onNodeWithTag("account-sheet-close").performClick()
         compose.waitUntil(5_000) { !open }
