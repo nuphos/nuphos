@@ -73,6 +73,7 @@
     <string name="connectors_personal_summary_microsoft_teams">อ่านและโพสต์แชทและข้อความในแชนเนลของคุณ ต้องใช้บัญชีที่ทำงานหรือโรงเรียน</string>
     <string name="connectors_personal_reconnect_required">ต้องเชื่อมต่อใหม่</string>
     <string name="connectors_personal_reconnect">เชื่อมต่อใหม่</string>
+    <string name="connectors_reconnect_named">เชื่อมต่อ %1$s ใหม่</string>
     <string name="connectors_personal_disconnect">ยกเลิกการเชื่อมต่อ</string>
     <string name="connectors_personal_disconnect_title">ยกเลิกการเชื่อมต่อ %1$s</string>
     <string name="connectors_personal_connect_another">เชื่อมต่อบัญชีอื่น</string>

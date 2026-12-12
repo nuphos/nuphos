@@ -560,7 +560,7 @@ class HomeNavigationFixtureDeviceTest {
             shot("account-connectors")
             // The team's connectors share the one catalog, in their categories.
             compose.waitUntil(8_000) {
-                runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasText("synthetic-org")) }.isSuccess
+                runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasText("synthetic-org", substring = true)) }.isSuccess
             }
             compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("connector-search"))
             compose.onNodeWithTag("connector-search").performTextInput("Linear")

@@ -73,6 +73,7 @@
     <string name="connectors_personal_summary_microsoft_teams">Lee y publica tus chats y mensajes de canal. Requiere una cuenta de trabajo o escuela.</string>
     <string name="connectors_personal_reconnect_required">Es necesario volver a conectar</string>
     <string name="connectors_personal_reconnect">Volver a conectar</string>
+    <string name="connectors_reconnect_named">Volver a conectar %1$s</string>
     <string name="connectors_personal_disconnect">Desconectar</string>
     <string name="connectors_personal_disconnect_title">Desconectar %1$s</string>
     <string name="connectors_personal_connect_another">Conectar otra cuenta</string>

@@ -73,6 +73,7 @@
     <string name="connectors_personal_summary_microsoft_teams">读取并发送你的聊天与频道消息。需使用工作或学校账号。</string>
     <string name="connectors_personal_reconnect_required">需要重新连接</string>
     <string name="connectors_personal_reconnect">重新连接</string>
+    <string name="connectors_reconnect_named">重新连接 %1$s</string>
     <string name="connectors_personal_disconnect">断开连接</string>
     <string name="connectors_personal_disconnect_title">断开 %1$s</string>
     <string name="connectors_personal_connect_another">再连接一个账号</string>

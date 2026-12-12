@@ -9,6 +9,7 @@ import ai.nuphos.android.model.PersonalConnectors
 import ai.nuphos.android.model.PersonalCredential
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +30,10 @@ class ConnectorDirectoryTest {
 
     private fun rows(administrator: Boolean = true, personal: Boolean = true) =
         ConnectorDirectory.rows(credentials, "team1", inventory, administrator, personal)
+
+    /** The header's count, over the rows the catalog shows for the same inputs. */
+    private fun count(credentials: List<PersonalCredential>?, inventory: ConnectorInventory?, personal: Boolean) =
+        ConnectorDirectory.connectedCount(ConnectorDirectory.rows(credentials, "team1", inventory, true, personal), inventory, credentials, personal)
 
     @Test
     fun personalServicesSitInTheirSpecCategories() {
@@ -81,14 +86,32 @@ class ConnectorDirectoryTest {
     @Test
     fun withoutPersonalCredentialsOnlyTeamRowsShow() {
         assertTrue(rows(personal = false).none { it is ConnectorDirectory.Personal })
-        assertEquals(inventory.rows.size, ConnectorDirectory.connectedCount(credentials, "team1", inventory, personal = false))
+        assertEquals(inventory.rows.size, count(credentials, inventory, personal = false))
     }
 
     @Test
     fun connectedCountIsPerAccountAndConnection() {
         // gh1, gh2, gm1 (team1 only) and three team connections.
-        assertEquals(6, ConnectorDirectory.connectedCount(credentials, "team1", inventory, personal = true))
-        assertEquals(0, ConnectorDirectory.connectedCount(null, "team1", ConnectorInventory(), personal = true))
+        assertEquals(6, count(credentials, inventory, personal = true))
+        assertEquals(0, count(emptyList(), ConnectorInventory(), personal = true))
+    }
+
+    @Test
+    fun inventoryNotLoadedNeitherListsTeamRowsNorCounts() {
+        val unloaded = ConnectorDirectory.rows(credentials, "team1", null, administrator = true, personal = true)
+        assertTrue(unloaded.none { it is ConnectorDirectory.Shared })
+        assertEquals(PersonalConnectors.all.size, unloaded.size)
+        assertNull(count(credentials, null, personal = true))
+        // Own accounts not read yet are unknown too, unless this store lists none.
+        assertNull(count(null, inventory, personal = true))
+        assertEquals(inventory.rows.size, count(null, inventory, personal = false))
+    }
+
+    @Test
+    fun servicesListedTwiceAreTwins() {
+        assertEquals(setOf("github", "linear"), ConnectorDirectory.twins(rows()))
+        assertTrue(ConnectorDirectory.twins(rows(personal = false)).isEmpty())
+        assertTrue(ConnectorDirectory.twins(ConnectorDirectory.rows(credentials, "team1", null, administrator = true, personal = true)).isEmpty())
     }
 
     @Test
@@ -107,5 +130,15 @@ class ConnectorDirectoryTest {
         val categories = ConnectorDirectory.categories(rows(personal = false).filter { it.category != "Email" })
         assertFalse("Email" in categories)
         assertEquals(ConnectorCatalog.categoryOrder.filter { it in categories }, categories)
+    }
+
+    @Test
+    fun aChipWithoutRowsFallsBackToAll() {
+        // The last "Other" binding removed: its chip goes, and the selection returns to All.
+        val categories = ConnectorDirectory.categories(rows().filter { it.provider != "legacy" })
+        assertFalse("Other" in categories)
+        assertNull(ConnectorDirectory.kept("Other", categories))
+        assertEquals("Source control", ConnectorDirectory.kept("Source control", categories))
+        assertNull(ConnectorDirectory.kept(null, categories))
     }
 }

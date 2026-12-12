@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -64,12 +65,14 @@ class ConnectorsNavigation {
 @Composable
 fun rememberConnectorsNavigation() = remember { ConnectorsNavigation() }
 
-/** The header's "N connected" pill: the member's own accounts and the team's connections. */
+/** The header's "N connected" pill: the member's own accounts and the team's connections, once both are known. */
 @Composable
 fun ConnectedEntry(navigation: ConnectorsNavigation) {
     val store = LocalConnectorsStore.current ?: return
     val team = store.team ?: return
-    val count = ConnectorDirectory.connectedCount(store.personalCredentials, team.id, store.inventory, store.personalAvailable)
+    val inventory = store.loadedInventory
+    val rows = ConnectorDirectory.rows(store.personalCredentials, team.id, inventory, team.isAdministrator, store.personalAvailable)
+    val count = ConnectorDirectory.connectedCount(rows, inventory, store.personalCredentials, store.personalAvailable) ?: return
     Surface(onClick = { navigation.connected = true }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.padding(end = 4.dp).testTag("connectors-connected-entry")) {
         Text(pluralStringResource(R.plurals.connectors_connected_count, count, count), Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -123,17 +126,23 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
         }
     }
     val team = store.team
-    val rows = if (team == null) emptyList() else ConnectorDirectory.rows(store.personalCredentials, team.id, store.inventory,
+    val inventory = store.loadedInventory
+    val rows = if (team == null) emptyList() else ConnectorDirectory.rows(store.personalCredentials, team.id, inventory,
         team.isAdministrator, store.personalAvailable)
+    val twins = ConnectorDirectory.twins(rows)
+    val categories = ConnectorDirectory.categories(rows)
+    // A chip whose last row went away (its last binding removed) would leave an empty list.
+    LaunchedEffect(categories) { category = ConnectorDirectory.kept(category, categories) }
     val personalIdle = store.connectingPersonal == null && store.disconnectingPersonal == null
-    /** The pill's action; a row without accounts or bindings does the same when tapped. */
-    fun act(row: ConnectorDirectory.Row) = when {
-        row.status == Status.Connected -> navigation.detail = row.key
+    /** Tapping a row: one with accounts or bindings opens them, any other connects. */
+    fun open(row: ConnectorDirectory.Row) = when {
+        row.status == Status.Connected || row.status == Status.Reconnect -> navigation.detail = row.key
         row is ConnectorDirectory.Personal -> connectPersonal(row.provider)
         row is ConnectorDirectory.Shared && row.status == Status.Connect -> add(row.connector)
         else -> Unit
     }
-    @Composable fun DirectoryRows(scopeRows: List<ConnectorDirectory.Row>) {
+    /** [nameOwner]: the catalog, where a service listed twice says whose each row is; the connected page's sections already do. */
+    @Composable fun DirectoryRows(scopeRows: List<ConnectorDirectory.Row>, nameOwner: Boolean = false) {
         scopeRows.forEachIndexed { index, row ->
             val needsGoogleClient = row is ConnectorDirectory.Personal && row.accounts.isEmpty() && PersonalConnectors.isGoogle(row.provider) && store.googleClientMissing
             DirectoryRowView(row, logoLoader, connectorRowShape(index, scopeRows.size), last = index == scopeRows.lastIndex,
@@ -143,11 +152,12 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                     is ConnectorDirectory.Shared -> row.status == Status.Connected || store.canAdd
                 },
                 needsGoogleClient = needsGoogleClient,
-                onOpen = { if ((row is ConnectorDirectory.Personal && row.accounts.isNotEmpty()) || (row is ConnectorDirectory.Shared && row.bindings.isNotEmpty())) navigation.detail = row.key else act(row) },
-                onPill = { if (row.status == Status.Reconnect) connectPersonal(row.provider) else act(row) })
+                owner = if (nameOwner && row.provider in twins) stringResource(if (row is ConnectorDirectory.Personal) R.string.connectors_personal_title else R.string.connectors_shared_title) else null,
+                onOpen = { open(row) },
+                onPill = { connectPersonal(row.provider) })
         }
     }
-    PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isNotEmpty(),
+    PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && inventory != null,
         onRefresh = { if (store.team != null && !store.busy) scope.launch { launch { store.refreshPersonal() }; store.refresh() } },
         modifier = Modifier.fillMaxSize()) {
         val shown = ConnectorDirectory.filter(rows, category, query)
@@ -168,12 +178,12 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                 item(key = "chips") {
                     LazyRow(Modifier.fillMaxWidth().testTag("connector-category-chips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { CategoryChip(stringResource(R.string.connectors_category_all), category == null, "connector-chip-all") { category = null } }
-                        items(ConnectorDirectory.categories(rows), key = { it }) { option ->
+                        items(categories, key = { it }) { option ->
                             CategoryChip(stringResource(connectorCategoryLabel(option)), category == option, "connector-chip-$option") { category = option }
                         }
                     }
                 }
-                if (shown.isEmpty()) item(key = "none") {
+                if (shown.isEmpty() && inventory != null) item(key = "none") {
                     Text(stringResource(R.string.connectors_none_found), Modifier.fillMaxWidth().padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ConnectorCatalog.categoryOrder.forEach { option ->
@@ -181,16 +191,20 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                     if (entries.isNotEmpty()) {
                         // A chip already names its category.
                         item(key = "category:$option") { if (category == null) ConnectorCategoryTitle(option) else Spacer(Modifier.height(12.dp)) }
-                        item(key = "rows:$option") { Column { DirectoryRows(entries) } }
+                        item(key = "rows:$option") { Column { DirectoryRows(entries, nameOwner = true) } }
                     }
+                }
+                // Until the team's list is in, its rows would all read as unbound; Failed shows its retry above.
+                if (inventory == null && store.phase != ConnectorsStore.Phase.Failed) item(key = "team-loading") {
+                    Box(Modifier.fillMaxWidth().height(120.dp).testTag("connector-team-loading"), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
     if (navigation.connected && team != null) {
-        val count = ConnectorDirectory.connectedCount(store.personalCredentials, team.id, store.inventory, store.personalAvailable)
-        PushedPage(pluralStringResource(R.plurals.connectors_connected_count, count, count), { navigation.connected = false },
+        val count = ConnectorDirectory.connectedCount(rows, inventory, store.personalCredentials, store.personalAvailable)
+        PushedPage(if (count == null) stringResource(R.string.connectors_status_connected) else pluralStringResource(R.plurals.connectors_connected_count, count, count), { navigation.connected = false },
             titleTag = "connectors-connected-title") {
             LazyColumn(Modifier.fillMaxSize().testTag("connector-connected-list"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 item(key = "status") { StatusBlock(store, personalError, onCancel = { scope.launch { store.cancel() } }) }
@@ -216,7 +230,7 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                     PageSectionTitle(stringResource(R.string.connectors_shared_title))
                     if (store.phase == ConnectorsStore.Phase.Failed) LoadFailed(store) { scope.launch { store.refresh() } }
                 }
-                if (store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isEmpty()) item {
+                if (inventory == null && store.phase != ConnectorsStore.Phase.Failed) item {
                     Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
                 if (store.phase == ConnectorsStore.Phase.Loaded && store.inventory.rows.isEmpty()) item {
@@ -228,9 +242,9 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                sharedBindings(store.inventory.rows, logoLoader) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                sharedBindings(inventory?.rows.orEmpty(), logoLoader) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
                 // A member cannot add a team connector; say who can rather than leave the section without a way forward.
-                if (store.inventory.rows.isNotEmpty() && !team.isAdministrator) item {
+                if (inventory?.rows.orEmpty().isNotEmpty() && !team.isAdministrator) item {
                     Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp),
                         fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -301,13 +315,15 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                                         .semantics { customActions = listOf(CustomAccessibilityAction(copyId) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(binding.bindingId)); true }) })
                             }
                         }
-                        item(key = "add") {
+                        val administrator = team?.isAdministrator == true
+                        // An administrator has nothing to add to a provider the app cannot connect.
+                        if (!administrator || detail.connector.canAdd) item(key = "add") {
                             HorizontalDivider()
-                            if (team?.isAdministrator == true && detail.connector.canAdd) ListItem(
+                            if (administrator) ListItem(
                                 headlineContent = { Text(stringResource(R.string.connectors_add), color = MaterialTheme.colorScheme.primary) },
                                 leadingContent = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) },
                                 modifier = Modifier.clickableItem(store.canAdd) { add(detail.connector) }.testTag("connector-add-${detail.provider}"))
-                            else if (team?.isAdministrator != true) Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(16.dp),
+                            else Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(16.dp),
                                 fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -412,9 +428,9 @@ private fun CategoryChip(label: String, selected: Boolean, tag: String, onClick:
  */
 @Composable
 private fun DirectoryRowView(row: ConnectorDirectory.Row, logoLoader: coil3.ImageLoader, shape: Shape, last: Boolean, connecting: Boolean,
-                             enabled: Boolean, needsGoogleClient: Boolean, onOpen: () -> Unit, onPill: () -> Unit) {
+                             enabled: Boolean, needsGoogleClient: Boolean, owner: String?, onOpen: () -> Unit, onPill: () -> Unit) {
     val tag = if (row is ConnectorDirectory.Personal) "personal-${row.provider}" else "team-${row.provider}"
-    val subtitle = when (row) {
+    val detail = when (row) {
         is ConnectorDirectory.Personal -> when {
             row.accounts.size > 1 -> pluralStringResource(R.plurals.connectors_accounts_count, row.accounts.size, row.accounts.size)
             // Only when no account applies yet, as Desktop: one already connected keeps working.
@@ -428,6 +444,7 @@ private fun DirectoryRowView(row: ConnectorDirectory.Row, logoLoader: coil3.Imag
             else -> null
         }
     }
+    val subtitle = listOfNotNull(owner, detail).joinToString(" · ").ifEmpty { null }
     val tappable = row.status != Status.AdminOnly && (enabled || row.status == Status.Connected)
     Surface(onClick = onOpen, enabled = tappable, color = MaterialTheme.colorScheme.surface, shape = shape,
         modifier = Modifier.fillMaxWidth().testTag(tag)) {
@@ -441,7 +458,9 @@ private fun DirectoryRowView(row: ConnectorDirectory.Row, logoLoader: coil3.Imag
                 }
                 when {
                     connecting -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
-                    row.status != Status.AdminOnly -> StatusPill(row.status, enabled || row.status == Status.Connected, "$tag-status", onPill)
+                    // Connect and Connected do what tapping the row does, so only Reconnect is a button of its own.
+                    row.status != Status.AdminOnly -> StatusPill(row.status, enabled || row.status == Status.Connected, "$tag-status",
+                        if (row.status == Status.Reconnect) onPill else null, stringResource(R.string.connectors_reconnect_named, row.title))
                 }
             }
             if (!last) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
@@ -449,21 +468,29 @@ private fun DirectoryRowView(row: ConnectorDirectory.Row, logoLoader: coil3.Imag
     }
 }
 
-/** Connect is solid, Connected is faint, and Reconnect takes the accent, as #6415 describes. */
+/**
+ * Connect is solid, Connected is faint, and Reconnect takes the accent, as #6415 describes. Without
+ * [onClick] the pill is only a label the row reads out; with it, TalkBack names it [description].
+ */
 @Composable
-private fun StatusPill(status: Status, enabled: Boolean, tag: String, onClick: () -> Unit) {
+private fun StatusPill(status: Status, enabled: Boolean, tag: String, onClick: (() -> Unit)?, description: String) {
     val colors = MaterialTheme.colorScheme
     val (container, content, label) = when (status) {
         Status.Reconnect -> Triple(colors.primary, colors.onPrimary, R.string.connectors_personal_reconnect)
         Status.Connected -> Triple(colors.surfaceVariant.copy(alpha = 0.6f), colors.onSurfaceVariant, R.string.connectors_status_connected)
         else -> Triple(colors.inverseSurface, colors.inverseOnSurface, R.string.connectors_connect)
     }
-    Surface(onClick = onClick, enabled = enabled, shape = CircleShape, color = if (enabled) container else colors.onSurface.copy(alpha = 0.12f),
-        contentColor = if (enabled) content else colors.onSurface.copy(alpha = 0.38f), modifier = Modifier.heightIn(min = 32.dp).testTag(tag)) {
+    val color = if (enabled) container else colors.onSurface.copy(alpha = 0.12f)
+    val contentColor = if (enabled) content else colors.onSurface.copy(alpha = 0.38f)
+    // The tag sits on the text, which a label-only pill merges into its row.
+    val text: @Composable () -> Unit = {
         Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(label), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1)
+            Text(stringResource(label), Modifier.testTag(tag), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1)
         }
     }
+    if (onClick == null) Surface(shape = CircleShape, color = color, contentColor = contentColor, modifier = Modifier.heightIn(min = 32.dp), content = text)
+    else Surface(onClick = onClick, enabled = enabled, shape = CircleShape, color = color, contentColor = contentColor,
+        modifier = Modifier.heightIn(min = 32.dp).semantics { contentDescription = description }, content = text)
 }
 
 /** A large heading for My connections and Shared with the team on the connected page. */

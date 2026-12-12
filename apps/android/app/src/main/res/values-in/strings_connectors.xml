@@ -73,6 +73,7 @@
     <string name="connectors_personal_summary_microsoft_teams">Baca dan kirim obrolan dan pesan saluran Anda. Memerlukan akun kerja atau sekolah.</string>
     <string name="connectors_personal_reconnect_required">Perlu dihubungkan ulang</string>
     <string name="connectors_personal_reconnect">Hubungkan ulang</string>
+    <string name="connectors_reconnect_named">Hubungkan ulang %1$s</string>
     <string name="connectors_personal_disconnect">Putuskan</string>
     <string name="connectors_personal_disconnect_title">Putuskan %1$s</string>
     <string name="connectors_personal_connect_another">Hubungkan akun lain</string>

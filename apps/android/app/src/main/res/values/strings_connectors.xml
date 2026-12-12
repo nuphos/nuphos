@@ -73,6 +73,7 @@
     <string name="connectors_personal_summary_microsoft_teams">Read and post your chats and channel messages. Work or school account.</string>
     <string name="connectors_personal_reconnect_required">Reconnect required</string>
     <string name="connectors_personal_reconnect">Reconnect</string>
+    <string name="connectors_reconnect_named">Reconnect %1$s</string>
     <string name="connectors_personal_disconnect">Disconnect</string>
     <string name="connectors_personal_disconnect_title">Disconnect %1$s</string>
     <string name="connectors_personal_connect_another">Connect another account</string>

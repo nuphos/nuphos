@@ -38,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.launch
 
 /** Uses the Compose test Activity, synthetic stores, and a transport with no network implementation. */
 @RunWith(AndroidJUnit4::class)
@@ -50,8 +51,11 @@ class ConnectorFixtureDeviceTest {
     private var fail = false
     private var saved = false
     private var response = "{}"
+    /** Holds the inventory read until completed, to show the catalog before the team's list is in. */
+    private var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     private val transport = ConnectorTransport { method, _, path, _, _ ->
         requests.add("$method:$path")
+        if (path == "connectors") gate?.await()
         if (fail) error("fixture unavailable")
         if (path == "google-oauth-client") return@ConnectorTransport JsonValue.parse(googleClient)!!
         if (method == "POST") {
@@ -137,6 +141,28 @@ class ConnectorFixtureDeviceTest {
         capture("13-connector-retry-empty")
         assertTrue(requests.all { it == "GET:connectors" })
     }
+    /** Before the team's list is in, team rows are not read as unbound: a spinner stands in and nothing is counted. */
+    @Test fun teamRowsWaitForTheInventory() {
+        response = """{"aws":[{"id":"fixture-aws","label":"Fixture AWS"}]}"""
+        render(own = true)
+        awaitOwn()
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
+        gate = kotlinx.coroutines.CompletableDeferred()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { store.select(Team("fixture-team-2", role = "ADMINISTRATOR")) }
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loading }
+        // The spinner stands where the team rows go, below the member's own rows.
+        mainList().performScrollToNode(hasTestTag("connector-team-loading"))
+        compose.onNodeWithTag("connector-team-loading").assertIsDisplayed()
+        compose.onNodeWithTag("team-aws").assertDoesNotExist()
+        compose.onNodeWithTag("connectors-connected-entry").assertDoesNotExist()
+        capture("catalog-team-loading")
+        gate?.complete(Unit)
+        compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
+        compose.onNodeWithTag("connector-team-loading").assertDoesNotExist()
+        mainList().performScrollToNode(hasTestTag("team-aws"))
+        compose.onNodeWithTag("team-aws-status", useUnmergedTree = true).assertTextEquals("Connected")
+        compose.onNodeWithTag("connectors-connected-entry").assertIsDisplayed()
+    }
     @Test fun allInventoryObjectSlotsAndDistinctZeaburIdentitiesRender() {
         response = """{"zeabur":[{"providerId":"p","zeaburId":"a","kind":"user","name":"Fixture user"},{"providerId":"p","zeaburId":"b","kind":"team","name":"Fixture team"}],"slack":{"installation":null,"linkedChannels":{"count":2}},"lark":{"installation":{"id":"l","tenantName":"Fixture Lark"}},"discord":{"configured":true,"installation":{"guildId":"g","guildName":"Fixture Discord"},"channels":[{"channelId":"c"}]}}"""
         render()
@@ -162,7 +188,7 @@ class ConnectorFixtureDeviceTest {
         compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
         mainList().performScrollToNode(hasTestTag("team-aws"))
         compose.onNode(hasTestTag("team-aws") and hasText(hint)).assertIsDisplayed()
-        compose.onNodeWithTag("team-aws-status").assertDoesNotExist()
+        compose.onNodeWithTag("team-aws-status", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("team-aws").assertIsNotEnabled()
         compose.onNodeWithTag("connector-catalog-panel").assertDoesNotExist()
         assertTrue(requests.all { it == "GET:connectors" })
@@ -170,7 +196,7 @@ class ConnectorFixtureDeviceTest {
     @Test fun adminFormMasksSecretValidatesThenVerifiesSavedBinding() {
         render()
         mainList().performScrollToNode(hasTestTag("team-notion"))
-        compose.onNodeWithTag("team-notion-status").assertTextEquals("Connect").performClick()
+        compose.onNodeWithTag("team-notion-status", useUnmergedTree = true).assertTextEquals("Connect").performClick()
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-save"))
         compose.onNodeWithTag("connector-save").performClick()
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-field-label"))
@@ -188,7 +214,7 @@ class ConnectorFixtureDeviceTest {
         compose.onNodeWithTag("connector-save").performClick()
         compose.waitUntil(5000) { store.notice == "Connector saved and verified." }
         mainList().performScrollToNode(hasTestTag("team-notion"))
-        compose.onNodeWithTag("team-notion-status").assertTextEquals("Connected")
+        compose.onNodeWithTag("team-notion-status", useUnmergedTree = true).assertTextEquals("Connected")
         compose.onNode(hasTestTag("team-notion") and hasText("Fixture Notion")).assertIsDisplayed()
         assertEquals(1, requests.count { it == "POST:notion-integrations" })
         assertTrue(store.inventory.contains("notion", "fixture-binding"))
@@ -197,11 +223,11 @@ class ConnectorFixtureDeviceTest {
     @Test fun cancelFormClosesSheetAndKeepsInventoryWithoutPost() {
         render()
         mainList().performScrollToNode(hasTestTag("team-aws"))
-        compose.onNodeWithTag("team-aws-status").performClick()
+        compose.onNodeWithTag("team-aws-status", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("connector-field-roleArn").performTextInput("arn:aws:iam::123456789012:role/Fixture")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithTag("connector-form-panel").assertDoesNotExist()
-        compose.onNodeWithTag("team-aws-status").assertTextEquals("Connect")
+        compose.onNodeWithTag("team-aws-status", useUnmergedTree = true).assertTextEquals("Connect")
         assertFalse(requests.any { it.startsWith("POST:") })
     }
     @Test fun nativeBackCancelsPendingAuthorizationWithoutBinding() {
@@ -223,10 +249,10 @@ class ConnectorFixtureDeviceTest {
         compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
         mainList().performScrollToNode(hasTestTag("team-notion"))
         compose.onNodeWithText(label).assertIsDisplayed()
-        compose.onNodeWithTag("team-notion-status").assertIsDisplayed()
+        compose.onNodeWithTag("team-notion-status", useUnmergedTree = true).assertIsDisplayed()
         capture("21-compact-long-inventory-fixture")
         mainList().performScrollToNode(hasTestTag("team-azure"))
-        compose.onNodeWithTag("team-azure-status").performClick()
+        compose.onNodeWithTag("team-azure-status", useUnmergedTree = true).performClick()
         // Expand the partially opened sheet before checking a field on a compact screen.
         compose.onNodeWithTag("connector-form-list").performTouchInput { swipeUp() }
         compose.onNodeWithTag("connector-form-list").performScrollToNode(hasTestTag("connector-field-subscriptionId"))
@@ -262,6 +288,9 @@ class ConnectorFixtureDeviceTest {
         compose.onNodeWithTag("connector-chip-Source control").performClick().assertIsSelected()
         compose.onNodeWithTag("personal-github").assertIsDisplayed()
         compose.onNodeWithTag("team-github").assertIsDisplayed()
+        // Two GitHub rows: each says whose it is.
+        compose.onNode(hasTestTag("personal-github") and hasText("My connections", substring = true)).assertIsDisplayed()
+        compose.onNode(hasTestTag("team-github") and hasText("Shared with the team", substring = true)).assertIsDisplayed()
         compose.onNodeWithTag("team-aws").assertDoesNotExist()
         compose.onNodeWithTag("personal-gmail").assertDoesNotExist()
         capture("catalog-chip-source-control-light")
@@ -327,13 +356,13 @@ class ConnectorFixtureDeviceTest {
         compose.onNodeWithTag("connector-chip-all").assertIsDisplayed()
         capture("catalog-dark-2x")
         mainList().performScrollToNode(hasTestTag("personal-github"))
-        compose.onNodeWithTag("personal-github-status").assertIsDisplayed()
+        compose.onNodeWithTag("personal-github-status", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun visualDarkLargeFormKeepsCancelAndConnectReachable() {
         render(dark=true,fontScale=2f)
         mainList().performScrollToNode(hasTestTag("team-notion"))
-        compose.onNodeWithTag("team-notion-status").performClick()
+        compose.onNodeWithTag("team-notion-status", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Cancel").assertIsDisplayed()
         compose.onNodeWithTag("connector-save").performScrollTo().assertIsDisplayed()
         val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -349,7 +378,7 @@ class ConnectorFixtureDeviceTest {
         render(admin = false, own = true)
         awaitOwn()
         mainList().performScrollToNode(hasTestTag("personal-github"))
-        compose.onNodeWithTag("personal-github-status").assertTextEquals("Connected")
+        compose.onNodeWithTag("personal-github-status", useUnmergedTree = true).assertTextEquals("Connected")
         compose.onNodeWithTag("personal-github").performClick()
         compose.onNodeWithTag("connector-detail-title").assertTextEquals("GitHub")
         compose.onNode(hasText("ada-fixture") and detailPage()).assertIsDisplayed()
@@ -363,17 +392,19 @@ class ConnectorFixtureDeviceTest {
         // With no account left the page has nothing to manage and closes onto the catalog's Connect.
         compose.waitUntil(5000) { compose.onAllNodesWithTag("connector-detail-list").fetchSemanticsNodes().isEmpty() }
         mainList().performScrollToNode(hasTestTag("personal-github"))
-        compose.onNodeWithTag("personal-github-status").assertTextEquals("Connect").assertIsEnabled()
+        compose.onNodeWithTag("personal-github-status", useUnmergedTree = true).assertTextEquals("Connect")
+        compose.onNodeWithTag("personal-github").assertIsEnabled()
         // A team connection nobody has added offers a member no Connect.
         mainList().performScrollToNode(hasTestTag("team-linode"))
-        compose.onNodeWithTag("team-linode-status").assertDoesNotExist()
+        compose.onNodeWithTag("team-linode-status", useUnmergedTree = true).assertDoesNotExist()
     }
     @Test fun twoAccountsReadAsCountAndListOnDetailPage() {
         ownAccounts = """{"credentials":[{"id":"own-github","provider":"github","login":"ada-fixture","teamId":null},{"id":"own-github-2","provider":"github","login":"ada-work","teamId":null}]}"""
         render(own = true)
         awaitOwn()
         mainList().performScrollToNode(hasTestTag("personal-github"))
-        compose.onNode(hasTestTag("personal-github") and hasText("2 accounts")).assertIsDisplayed()
+        // GitHub is also a team row, so its own row says whose it is.
+        compose.onNode(hasTestTag("personal-github") and hasText("My connections · 2 accounts")).assertIsDisplayed()
         compose.onNodeWithTag("personal-github").performClick()
         compose.onNodeWithTag("personal-account-own-github").assertExists()
         compose.onNodeWithTag("personal-account-own-github-2").assertExists()
@@ -383,10 +414,13 @@ class ConnectorFixtureDeviceTest {
         render(own = true)
         compose.waitUntil(5000) { store.personalCredentials != null && store.googleClientMissing }
         mainList().performScrollToNode(hasTestTag("personal-google-drive"))
-        compose.onNodeWithTag("personal-google-drive-status").assertIsNotEnabled()
+        // Connect is the row's own action, so the row is what turns off.
+        compose.onNodeWithTag("personal-google-drive").assertIsNotEnabled()
         compose.onNode(hasTestTag("personal-google-drive") and hasText("Needs a Google OAuth client in Team settings.")).assertExists()
         mainList().performScrollToNode(hasTestTag("personal-gmail"))
-        compose.onNodeWithTag("personal-gmail-status").assertTextEquals("Reconnect").assertIsEnabled()
+        compose.onNodeWithTag("personal-gmail-status", useUnmergedTree = true).assertTextEquals("Reconnect")
+        // Reconnect differs from opening the row, so it stays a button TalkBack names with its service.
+        compose.onNode(hasContentDescription("Reconnect Gmail")).assertIsEnabled()
         compose.onNodeWithTag("personal-gmail").performClick()
         compose.onNode(hasText("Reconnect required") and detailPage()).assertExists()
         compose.onNodeWithTag("personal-reconnect-own-gmail").assertExists()
