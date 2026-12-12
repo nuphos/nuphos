@@ -6,12 +6,10 @@ import * as appOpenDeepLink from '../app-open-deeplink'
 import * as asanaInstall from '../asana-install'
 import * as atlas from '../atlas'
 import { parseBotTemplateUrl } from '../bot-template-deeplink'
+import * as canvaInstall from '../canva-install'
 import * as cloudflareInstall from '../cloudflare-install'
 import * as discordInstall from '../discord-install'
 import * as figmaInstall from '../figma-install'
-import * as supabaseInstall from '../supabase-install'
-import * as vercelInstall from '../vercel-install'
-import * as canvaInstall from '../canva-install'
 import * as githubInstall from '../github-install'
 import * as gitlabInstall from '../gitlab-install'
 import * as jiraInstall from '../jira-install'
@@ -21,7 +19,9 @@ import * as plaudInstall from '../plaud-install'
 import * as posthogInstall from '../posthog-install'
 import * as sentryInstall from '../sentry-install'
 import * as slackInstall from '../slack-install'
+import * as supabaseInstall from '../supabase-install'
 import * as trelloInstall from '../trello-install'
+import * as vercelInstall from '../vercel-install'
 
 import { openInTeamAccount } from './account-for-link'
 import { teamOfPath } from './account-for-link-core.ts'
@@ -146,7 +146,8 @@ export function handleDeepLink(url: string) {
     // The attempt was cancelled, timed out, or began before a restart: say so
     // instead of dropping the link. queueDeepLink raises the window.
     if (!state || !install.hasPending(state)) {
-      queueDeepLink('deep-link:connector-stale', { name })
+      // Derive the key from the matched callback, never from URL input. Never reuse its state.
+      queueDeepLink('deep-link:connector-stale', { name, provider: kind.replace(/_callback$/, '') })
 
       return
     }

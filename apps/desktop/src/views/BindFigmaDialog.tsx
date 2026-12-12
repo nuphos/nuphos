@@ -3,7 +3,7 @@ import {
   Frame as FrameIcon,
   LoaderCircle as LoaderCircleIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../api'
 import { Modal } from '../components/Modal'
@@ -16,6 +16,7 @@ import { shareFromAllowList } from '../lib/bindingShare'
 import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 type Props = {
@@ -30,18 +31,9 @@ type Phase = 'idle' | 'waiting'
 export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
   const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
-  const attemptRef = useRef(0)
+  const begin = useOAuthAttempt(open, teamId, api.atlasCancelFigmaOAuth)
 
-  // Closing during authorization cancels both the local attempt and the pending grant.
-  useEffect(() => {
-    if (open || phase !== 'waiting') return
-    attemptRef.current += 1
-    void api.atlasCancelFigmaOAuth(teamId).catch(() => {})
-  }, [open, phase, teamId])
-
-  // Reset on open, not on close: the teardown above still has to see the
-  // 'waiting' phase it keys off, and the closed dialog is already fading out.
-  useResetOnKey(String(open), () => {
+  useResetOnKey(open ? teamId : '', () => {
     if (open) setShareList(null)
     if (open) setPhase('idle')
   })
@@ -51,19 +43,17 @@ export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
   }
 
   async function startInstall() {
-    const attempt = ++attemptRef.current
+    const finish = begin()
 
     setPhase('waiting')
     try {
       await api.atlasStartFigmaOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
-      if (attempt !== attemptRef.current) return
-      // Reset before closing so the close effect doesn't see a 'waiting' phase
-      // and cancel the grant we just successfully completed.
+      if (!finish()) return
       setPhase('idle')
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       setPhase('idle')
       toast.apiError(t('Could not connect {name}', { name: 'Figma' }), e, {
         fallback: t(
