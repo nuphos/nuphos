@@ -106,12 +106,14 @@ export async function assertCanJoin(teamId: string, url: URL, limit: number, now
       { projection: { meeting: 1 } },
     )
     .toArray()
-  const there = recent.find(
-    ({ meeting }) => meeting && !meeting.endedAt && callOf(new URL(meeting.url)) === callOf(url),
-  )?.meeting
+  // Every bot sent to the call is asked about: one whose end webhook was lost says nothing of the others.
+  const sent = recent.flatMap(({ meeting }) =>
+    meeting && !meeting.endedAt && callOf(new URL(meeting.url)) === callOf(url) ? [meeting] : [],
+  )
+  const inCall = await Promise.all(sent.map(({ botId }) => stillInCall(botId)))
+  const there = sent.find((_, i) => inCall[i])
 
-  if (there && (await stillInCall(there.botId)))
-    throw new Error(`${there.botName} from this team is already in that call.`)
+  if (there) throw new Error(`${there.botName} from this team is already in that call.`)
   if (recent.length >= limit)
     throw new Error(
       `This team has sent ${String(limit)} bots to meetings in the last 24 hours, its limit. Try again later.`,

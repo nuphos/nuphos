@@ -95,6 +95,23 @@ describe('assertCanJoin', () => {
     expect(status).toHaveBeenCalledWith('b')
   })
 
+  test('a bot that has left does not let a third in beside one still in the call', async () => {
+    recent = [
+      { meeting: { botId: 'stale', botName: 'Ada', url: 'https://meet.google.com/abc-defg-hij' } },
+      { meeting: { botId: 'live', botName: 'Bob', url: 'https://meet.google.com/abc-defg-hij' } },
+    ]
+    status.mockImplementation((botId) =>
+      Promise.resolve({
+        joined: true,
+        last: { code: botId === 'stale' ? 'call_ended' : 'in_call_recording' },
+      }),
+    )
+
+    await expect(assertCanJoin('team-1', call, 20, now)).rejects.toThrow(
+      'Bob from this team is already in that call.',
+    )
+  })
+
   test('when Recall cannot say, the bot is taken to still be in the call', async () => {
     recent = [sent('https://meet.google.com/abc-defg-hij')]
     status.mockRejectedValue(new Error('Recall is down'))
