@@ -29,6 +29,8 @@ Use this skill when the user asks for something Nuphos does not expose (e.g. Clo
 
 ## Setup
 
+If the Nuphos credential endpoint returns 400, 404 or 409, report the provider error and stop. Retry only after the request, binding or permissions change. For `cloud_rate_limited`, respect `Retry-After`.
+
 ```bash
 # Authenticate. Pick ONE path:
 
