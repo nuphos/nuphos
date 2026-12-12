@@ -54,6 +54,14 @@ useByosAccount({
   findGithubInstallation: async () => (connected ? { installationId: 12 } : null),
 })
 useAgentDb({
+  resourceLinks: () => ({
+    deleteOne: async () => ({ deletedCount: 0 }),
+  }),
+  storeResource: async (actor, resource) => {
+    updates.push([actor, resource])
+
+    return resource
+  },
   getConversationBySessionId: async () => conversation,
   agentConversations: () => ({
     updateOne: async (...args: unknown[]) => {

@@ -3,10 +3,10 @@ import { logEvent } from '@/lib/observability'
 import { notifyNudge } from '@/lib/push/notify'
 
 import { executeConversationTurn } from './conversation-turn'
-import { agentConversations } from './db'
 import { relatedQuestionsNote } from './db/pending-decision'
 import { systemSender } from './message-metadata'
 import { authorizedResourceTurn } from './resource-webhook'
+import { removeBinding } from './session-resources'
 
 import type { ResourceTurn } from './resource-webhook'
 
@@ -78,12 +78,7 @@ async function unlinkGone(
   // Every later event would fail the same way, unseen: unlink it and tell the owner once.
   // The event itself stays in the conversation, marked undelivered.
   // Only the event that removed the link tells the owner: concurrent ones see nothing to remove.
-  const { modifiedCount } = await agentConversations().updateOne(
-    { sessionId: conversation.sessionId },
-    { $pull: { linkedResources: { id: resource.id } } },
-  )
-
-  if (!modifiedCount) return
+  if (!(await removeBinding(conversation, resource.id))) return
   notify([conversation.userId], {
     sessionId: conversation.sessionId,
     teamId: conversation.teamId!,

@@ -4,8 +4,8 @@ import { tokenTeamFilter } from '@/lib/identity/token-team-scope'
 import type { SessionResource } from '../session-resources'
 import type { GeneralAccess } from './access'
 import type { ArchiveChange } from './archive-log'
-import type { AgentCredentialAccess } from './credential-access'
 import type { ChannelFields } from './channels'
+import type { AgentCredentialAccess } from './credential-access'
 import type { ConversationTaskState } from '../task-state'
 import type { SettingsChange } from './settings-history'
 import type { ConversationTimelineEvent } from './timeline-events'
@@ -63,6 +63,7 @@ export type AgentConversation = ConversationTaskState & {
   sessionId: string // Frontend-generated UUID
   userId: string // Nuphos user id
   teamId?: string
+  resourceLinkRevision?: number
   linkedResources?: SessionResource[]
   titleManuallySet?: boolean
   title: string
