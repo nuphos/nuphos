@@ -62,19 +62,22 @@ class BenchmarkFixtureActivity : ComponentActivity() {
 @Composable
 private fun PhaseMarker(session: ChatSession, scenario: String, modifier: Modifier) {
     var sent by remember { mutableStateOf(false) }
-    LaunchedEffect(session.loaded) {
-        if (session.loaded && scenario == BenchmarkFixture.SCENARIO_STREAM && !sent) {
-            sent = true
-            session.send(BenchmarkFixture.PROMPT)
+    // Send once the session accepts input, not merely once it shows a transcript: from the second
+    // launch on, the session first restores the kept transcript from the device, and it refuses
+    // submissions until the fixture backend's load replaces it. A send refused then would never be retried.
+    LaunchedEffect(session.needsLoad, session.canSubmit) {
+        if (!session.needsLoad && session.canSubmit && scenario == BenchmarkFixture.SCENARIO_STREAM && !sent) {
+            sent = session.send(BenchmarkFixture.PROMPT)
         }
     }
-    // Derived from session state only. In the stream scenario the marker reads `ready` for the frames
-    // between the transcript loading and the turn starting, `streaming` from the moment the session
-    // starts the turn (the request is issued, before the first delta) until the stream finishes, then
-    // `ready` again. The streaming benchmark waits for `streaming` in its setup and for `ready` in its
-    // measured block, so it never observes that first `ready`.
+    // Derived from session state only. `loading` lasts until the fixture backend's transcript is in,
+    // including the frames that show the transcript kept on the device. In the stream scenario the
+    // marker reads `ready` for the frames between the transcript loading and the turn starting,
+    // `streaming` from the moment the session starts the turn (the request is issued, before the first
+    // delta) until the stream finishes, then `ready` again. The streaming benchmark waits for
+    // `streaming` in its setup and for `ready` in its measured block, so it never observes that first `ready`.
     val phase = when {
-        !session.loaded -> "benchmark:loading"
+        session.needsLoad -> "benchmark:loading"
         session.isStreaming -> "benchmark:streaming"
         else -> "benchmark:ready"
     }

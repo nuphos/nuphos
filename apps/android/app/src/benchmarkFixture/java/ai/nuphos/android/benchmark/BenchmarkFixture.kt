@@ -130,7 +130,9 @@ private class FixtureBackend(private val scenario: String) : Interceptor {
     }
 
     private companion object {
-        const val STREAM_INTERVAL_MS = 24L
+        /** About 300 pieces, so the reply streams for roughly twelve seconds: long enough for the benchmark
+         *  to catch the stream starting after the activity is up, and to measure most of it. */
+        const val STREAM_INTERVAL_MS = 40L
     }
 }
 
