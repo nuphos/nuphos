@@ -48,6 +48,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -241,29 +242,55 @@ class HomeChromeParityFixtureDeviceTest {
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.onNodeWithTag("home-create").assertIsEnabled()
 
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val bar = compose.onNodeWithTag("home-navigation-bar").fetchSemanticsNode().boundsInRoot
         val picker = compose.onNodeWithTag("home-workspace-picker").fetchSemanticsNode().boundsInRoot
         val capsule = compose.onNodeWithTag("home-team-capsule", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val avatar = compose.onNodeWithTag("home-team-avatar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val actions = compose.onNodeWithTag("home-actions-capsule", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val account = compose.onNodeWithTag("home-account").fetchSemanticsNode().boundsInRoot
-        val accountCircle = compose.onNodeWithTag("home-account-circle", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val accountAvatar = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val teamTextNode = compose.onNode(
             hasText(team.name) and hasAnyAncestor(hasTestTag("home-team-capsule")),
             useUnmergedTree = true,
         )
         val teamText = teamTextNode.fetchSemanticsNode().boundsInRoot
 
-        // Touch targets >= 48dp, drawn capsule and Account circle == 40dp.
+        // iOS glass capsules: both 44dp tall, team picker touch target still >= 48dp.
         assertTrue("Team picker touch target >= 48dp", dp(picker.height) >= 48f - 0.5f)
-        assertEquals("Team capsule height == 40dp", HomeChromeMetrics.TEAM_CAPSULE_HEIGHT.toFloat(), dp(capsule.height), 0.75f)
-        assertTrue("Account touch target >= 48dp", dp(account.height) >= 48f - 0.5f)
-        assertEquals("Account circle width == 40dp", HomeChromeMetrics.ACCOUNT_BUTTON_SIZE.toFloat(), dp(accountCircle.width), 0.75f)
-        assertEquals("Account circle height == 40dp", HomeChromeMetrics.ACCOUNT_BUTTON_SIZE.toFloat(), dp(accountCircle.height), 0.75f)
+        assertEquals("Team capsule height == 44dp", HomeChromeMetrics.TEAM_CAPSULE_HEIGHT.toFloat(), dp(capsule.height), 0.75f)
+        assertEquals("Actions capsule height == 44dp", HomeChromeMetrics.ACTION_ITEM_HEIGHT.toFloat(), dp(actions.height), 0.75f)
+        // +, monitor and Account: 3 x 36dp frames + 4dp padding each side.
+        val actionsWidth = 3 * HomeChromeMetrics.ACTION_ITEM_WIDTH + 2 * HomeChromeMetrics.ACTIONS_CAPSULE_PADDING
+        assertEquals("Actions capsule width == 116dp", actionsWidth.toFloat(), dp(actions.width), 1f)
+        for (tag in listOf("home-create", "home-runtimes", "home-account")) {
+            val item = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertEquals("$tag width == 36dp", HomeChromeMetrics.ACTION_ITEM_WIDTH.toFloat(), dp(item.width), 0.75f)
+            assertEquals("$tag height == 44dp", HomeChromeMetrics.ACTION_ITEM_HEIGHT.toFloat(), dp(item.height), 0.75f)
+        }
+        assertEquals("4dp padding after Account", HomeChromeMetrics.ACTIONS_CAPSULE_PADDING.toFloat(), dp(actions.right - account.right), 1f)
+        assertEquals("Account avatar == 24dp", HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.toFloat(), dp(accountAvatar.width), 0.75f)
 
         // Symmetric 16dp outer margins and vertical alignment.
-        assertEquals("16dp leading margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(capsule.left - bar.left), 1.5f)
-        assertEquals("16dp trailing margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(bar.right - accountCircle.right), 1.5f)
-        assertEquals("Team capsule and Account circle vertically aligned", capsule.center.y, accountCircle.center.y, compose.density.density)
+        assertEquals("16dp leading margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(capsule.left - root.left), 1.5f)
+        assertEquals("16dp trailing margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(root.right - actions.right), 1.5f)
+        assertEquals("Team and actions capsules vertically aligned", capsule.center.y, actions.center.y, compose.density.density)
+
+        // Floating tab capsule: 272 x 60dp, centred, three 88dp tabs.
+        assertEquals("Tab capsule width == 272dp", HomeChromeMetrics.TAB_BAR_WIDTH.toFloat(), dp(bar.width), 0.75f)
+        assertEquals("Tab capsule height == 60dp", HomeChromeMetrics.TAB_BAR_HEIGHT.toFloat(), dp(bar.height), 0.75f)
+        assertEquals("Tab capsule centred", root.center.x, bar.center.x, compose.density.density)
+        for (route in listOf("chats", "agent", "inbox")) {
+            val tab = compose.onNodeWithTag("home-tab-$route").fetchSemanticsNode().boundsInRoot
+            assertEquals("$route tab width == 88dp", HomeChromeMetrics.TAB_ITEM_WIDTH.toFloat(), dp(tab.width), 0.75f)
+            assertEquals("$route tab inset 4dp", HomeChromeMetrics.TAB_BAR_PADDING.toFloat(), dp(tab.top - bar.top), 0.75f)
+        }
+        val botsLabel = compose.onNode(
+            hasAnyAncestor(hasTestTag("home-tab-chats")) and hasText(app.getString(R.string.shell_page_bots)),
+            useUnmergedTree = true,
+        )
+        assertEquals(10.sp, botsLabel.textStyle().fontSize)
+        compose.onNodeWithTag("home-tab-chats").assertIsSelected()
 
         // TeamAvatar 24dp x 24dp, 8dp inside capsule leading edge, 6dp gap to 15sp semibold team name.
         assertEquals("TeamAvatar width == 24dp", HomeChromeMetrics.TEAM_AVATAR_SIZE.toFloat(), dp(avatar.width), 0.75f)
@@ -280,14 +307,14 @@ class HomeChromeParityFixtureDeviceTest {
         compose.onNodeWithTag("home-tab-agent").assertIsSelected()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Review accessibility").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home-team-avatar", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("home-account-circle", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).assertIsDisplayed()
         capture("tasks")
 
         compose.onNodeWithTag("home-tab-inbox").performClick()
         compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Ship the release after checks pass?").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home-team-avatar", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("home-account-circle", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).assertIsDisplayed()
         capture("inbox")
 
         // Opening an Inbox question hides the Home top bar so the detail's own bar takes over.
