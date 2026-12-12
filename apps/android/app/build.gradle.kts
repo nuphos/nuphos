@@ -129,6 +129,7 @@ androidComponents.finalizeDsl { extension ->
         }
         extension.sourceSets.getByName(name) {
             kotlin.srcDir("src/benchmarkFixture/java")
+            kotlin.srcDir("../benchmark-shared/java")
             manifest.srcFile("src/benchmarkFixture/AndroidManifest.xml")
         }
     }
