@@ -203,6 +203,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/app/src/test/resources/message-reactions.json'
             cli:
               - 'apps/cli/**'
               - '.github/workflows/ci.yml'
