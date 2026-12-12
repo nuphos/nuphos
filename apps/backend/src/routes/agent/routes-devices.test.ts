@@ -301,7 +301,7 @@ describe('agent device routes', () => {
     expect(devices[key('user-1', 'live')]).toBeUndefined()
   })
 
-  test('DELETE /agent/devices/:id forgets the computer share answers in every team', async () => {
+  test('DELETE /agent/devices/:id drops trusts but preserves historical approvals', async () => {
     const app = buildApp()
     const remove = (deviceId: string) =>
       app.request(`/agent/devices/${deviceId}?teamId=team-1`, { method: 'DELETE' })
@@ -323,15 +323,11 @@ describe('agent device routes', () => {
     // Another person's computer is not the caller's to delete, and keeps its rows.
     expect((await remove('theirs')).status).toBe(404)
     expect((await remove('gone')).status).toBe(200)
-    expect(shareTables.agent_device_share_approvals).toEqual([
-      { ownerId: 'user-1', deviceId: 'live', teamId: 'team-1', actorId: 'alice' },
-      { ownerId: 'someone-else', deviceId: 'theirs', teamId: 'team-1', actorId: 'alice' },
-    ])
     expect(shareTables.agent_device_share_trusts).toEqual([
       { ownerId: 'user-1', deviceId: 'live', teamId: 'team-1', actorId: 'alice' },
     ])
     // Nuphos there registers the machine again under the id it keeps, and its
-    // owner's answers are not waiting for it when it does.
+    // owner's trusts are not waiting for it when it does.
     const again = await app.request('/agent/devices', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
@@ -345,7 +341,7 @@ describe('agent device routes', () => {
 
     expect(again.status).toBe(200)
     expect(devices[key('user-1', 'gone')]).toBeDefined()
-    expect(shareTables.agent_device_share_approvals).toHaveLength(2)
+    expect(shareTables.agent_device_share_approvals).toHaveLength(4)
     expect(shareTables.agent_device_share_trusts).toHaveLength(1)
   })
 

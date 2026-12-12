@@ -109,15 +109,10 @@ function seat() {
   ]
 }
 
-test('a computer that is gone leaves no answers or trusts; a registered one keeps its own', async () => {
+test('a computer that is gone leaves no trusts; a registered one keeps its own', async () => {
   seat()
 
   expect(await dropOrphanedShareState()).toBe(1)
-  expect(tables.agent_device_share_approvals).toEqual([
-    { ownerId: 'alice', deviceId: 'here', teamId: 'team-1', actorId: 'bob' },
-    // Bob's computer under the same id is a different computer, and is still here.
-    { ownerId: 'bob', deviceId: 'gone', teamId: 'team-1', actorId: 'alice' },
-  ])
   expect(tables.agent_device_share_trusts).toEqual([
     { ownerId: 'alice', deviceId: 'here', teamId: 'team-1', actorId: 'bob' },
   ])
@@ -128,34 +123,33 @@ test('running it again with nothing orphaned leaves every row alone', async () =
   await dropOrphanedShareState()
 
   expect(await dropOrphanedShareState()).toBe(0)
-  expect(tables.agent_device_share_approvals).toHaveLength(2)
+  expect(tables.agent_device_share_approvals).toHaveLength(4)
   expect(tables.agent_device_share_trusts).toHaveLength(1)
 })
 
 /** A deployment whose `registered` computers are the first of `total`; the rest are orphans. */
 function manyComputers(total: number, registered: number) {
   seat()
-  tables.agent_device_share_approvals = Array.from({ length: total }, (_, index) => ({
+  tables.agent_device_share_trusts = Array.from({ length: total }, (_, index) => ({
     ownerId: 'alice',
     deviceId: `mac-${String(index)}`,
     teamId: 'team-1',
     actorId: 'bob',
   }))
-  tables.agent_device_share_trusts = []
   devices = Array.from({ length: registered }, (_, index) => ({
     userId: 'alice',
     deviceId: `mac-${String(index)}`,
   }))
 }
 
-const rowsLeft = () => tables.agent_device_share_approvals?.length ?? 0
+const rowsLeft = () => tables.agent_device_share_trusts?.length ?? 0
 
 test('an empty registry deletes nothing: it is a restore, not every computer leaving', async () => {
   seat()
   devices = []
 
   expect(await dropOrphanedShareState()).toBe(0)
-  expect(rowsLeft()).toBe(4)
+  expect(rowsLeft()).toBe(2)
 })
 
 test('a registry that cannot be read deletes nothing', async () => {
@@ -163,7 +157,7 @@ test('a registry that cannot be read deletes nothing', async () => {
   registryUnreadable = true
 
   expect(await dropOrphanedShareState()).toBe(0)
-  expect(rowsLeft()).toBe(4)
+  expect(rowsLeft()).toBe(2)
 })
 
 test('an orphan set that is most of what it looked at deletes nothing', async () => {

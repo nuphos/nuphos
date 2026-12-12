@@ -20,7 +20,6 @@ mock.module('./useComputerNotice', () => ({
 let boxDeleted = false
 
 mock.module('./deletedFreeBox', () => ({ useDeletedFreeBox: () => boxDeleted }))
-mock.module('./useShareApprovalWait', () => ({ useShareApprovalWait: () => null }))
 mock.module('./signInAsks', () => ({
   rememberSignInAsk: noop,
   useSignInRequest: noop,

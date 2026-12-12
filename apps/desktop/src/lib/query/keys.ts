@@ -22,7 +22,6 @@ export const queryKeys = {
   participants: (teamId: string, sessionId: string) =>
     [...queryKeys.team(teamId), 'participants', sessionId] as const,
   inbox: (teamId: string) => [...queryKeys.team(teamId), 'inbox'] as const,
-  shareApprovals: (teamId: string) => [...queryKeys.team(teamId), 'share-approvals'] as const,
   channelMentions: (teamId: string) => [...queryKeys.team(teamId), 'channel-mentions'] as const,
   credentialOptions: (teamId: string) => [...queryKeys.team(teamId), 'credential-options'] as const,
   channel: (teamId: string, channelId: string) =>

@@ -108,7 +108,6 @@
   "agent.session_home_reclaim.failed",
   "agent.session_home_reclaim.swept",
   "agent.session_home_reclaim.unreadable_process",
-  "agent.share_approval.settle_failed",
   "agent.sign_in_request.settle_failed",
   "agent.sign_in_request.settled",
   "agent.stuck_turn.detected",

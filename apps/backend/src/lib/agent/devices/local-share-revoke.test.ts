@@ -39,7 +39,6 @@ function setup() {
     },
     endSignIns: async (team, by) => record(`end-sign-ins ${team} by ${by.actorUserId}`),
     teamOwner: () => Promise.resolve('boss'),
-    dropApprovals: async (_team, userId) => record(`drop-approvals ${userId}`),
     dropTrusts: async (_team, userId) => record(`drop-trusts ${userId}`),
     // The person who left is no longer a member.
     memberIds: async () => ['other', 'mate'],
@@ -48,7 +47,7 @@ function setup() {
   return { log, deps }
 }
 
-test('a guest leaving loses their streams, their place in grants, and their approvals', async () => {
+test('a guest leaving loses their streams, their place in grants, and their trusts', async () => {
   const { log, deps } = setup()
 
   await revokeTeamMemberAccess('team', 'mate', { actorUserId: 'mate', via: 'team_leave' }, deps)
@@ -61,7 +60,6 @@ test('a guest leaving loses their streams, their place in grants, and their appr
     'drop-from-grants mate by mate team_leave',
     'drop-owner-grants mate by mate team_leave',
     'transfer mate -> boss by mate team_leave',
-    'drop-approvals mate',
     'drop-trusts mate',
   ])
 })
@@ -76,8 +74,6 @@ test('an owner leaving closes every teammate’s stream on their computer and un
   expect(log).toContain('drop-owner-grants owner by owner team_leave')
   // The team's cloud computers they owned pass to the team's owner.
   expect(log).toContain('transfer owner -> boss by owner team_leave')
-  // Rejoining starts over: no approval from before carries over.
-  expect(log).toContain('drop-approvals owner')
 })
 
 test('the team’s owner leaving keeps the cloud computers they own', async () => {

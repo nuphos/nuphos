@@ -29,9 +29,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     set?: { everyone: boolean; userIds: string[] }
     managers?: string[]
     revoked?: string[]
-    dropped?: string[]
-    settled?: string
-    trusted?: string
     untrusted?: string[]
   }[] = []
   const deps: DeviceShareRouteDependencies = {
@@ -45,7 +42,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     },
     isMember: async () => true,
     teamMembers: async () => [{ id: 'owner' }, { id: 'mate' }, { id: 'other' }],
-    getDevice: async () => device,
     setUse: async (_owner, _device, _team, use, _by, managers) => {
       // As the guarded update: managers that followed from a read need that read to still hold.
       if (managers?.read && managers.read.join() !== (stored ?? []).join())
@@ -56,55 +52,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     },
     revokeStreams: async (_devices, actorIds) => {
       calls.push({ revoked: actorIds })
-    },
-    dropApprovals: async (_owner, _device, _team, actorIds) => {
-      calls.push({ dropped: actorIds })
-    },
-    pendingApprovals: async () => [
-      {
-        _id: 'waiting',
-        ownerId: 'owner',
-        deviceId: 'mac',
-        teamId: TEAM,
-        sessionId: 's1',
-        actorId: 'mate',
-        status: 'pending',
-        requestedAt: new Date(0),
-      },
-    ],
-    decide: async (_owner, approvalId, approve) =>
-      approvalId === 'known' || approvalId === 'waiting'
-        ? {
-            _id: approvalId,
-            ownerId: 'owner',
-            deviceId: 'mac',
-            teamId: TEAM,
-            sessionId: approvalId === 'known' ? 's1' : 's2',
-            actorId: 'mate',
-            status: approve ? 'approved' : 'denied',
-            requestedAt: new Date(0),
-          }
-        : null,
-    pendingFrom: async ({ actorId, deviceId }) =>
-      actorId === 'mate' && deviceId === 'mac'
-        ? [
-            {
-              _id: 'waiting',
-              ownerId: 'owner',
-              deviceId: 'mac',
-              teamId: TEAM,
-              sessionId: 's2',
-              actorId: 'mate',
-              status: 'pending',
-              requestedAt: new Date(0),
-            },
-          ]
-        : [],
-    settleQueue: async (approval) => {
-      calls.push({ settled: `${approval.sessionId}:${approval.status}` })
-    },
-    trust: async ({ actorId, deviceId, duration }) => {
-      calls.push({ trusted: `${actorId}@${deviceId}:${duration}` })
     },
     listTrusts: async () => [
       {
@@ -128,20 +75,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     dropTrusts: async (_owner, _device, _team, actorIds) => {
       calls.push({ untrusted: actorIds })
     },
-    conversationTitles: async () => new Map([['s1', 'Today’s weather']]),
-    ownApproval: async (sessionId, actorId) =>
-      sessionId === 's1' && actorId === 'mate'
-        ? {
-            _id: 'waiting',
-            ownerId: 'owner',
-            deviceId: 'mac',
-            teamId: TEAM,
-            sessionId: 's1',
-            actorId: 'mate',
-            status: 'pending',
-            requestedAt: new Date(0),
-          }
-        : null,
   }
   const server = new Hono<{ Variables: AuthVariables }>()
 
@@ -174,7 +107,7 @@ test('an owner shares with chosen teammates; the rest lose their streams', async
   // The owner is never in their own list; only members are kept, and any level means use.
   expect(calls[0]?.set).toEqual({ everyone: false, userIds: ['mate'] })
   expect(calls[1]?.revoked).toEqual(['other'])
-  expect(calls[2]?.dropped).toEqual(['other'])
+  expect(calls[2]?.untrusted).toEqual(['other'])
 })
 
 test('turning sharing off empties the list and revokes everyone', async () => {
@@ -389,78 +322,6 @@ test('reads the current use list as a share', async () => {
   })
 })
 
-test('an approval is answered once, and starts what waited for it', async () => {
-  const { server, calls } = app()
-  const answer = (approvalId: string) =>
-    server.request(`/devices/share-approvals/${approvalId}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ approve: true }),
-    })
-
-  expect(await (await answer('known')).json()).toEqual({ id: 'known', status: 'approved' })
-  expect((await answer('gone')).status).toBe(404)
-  expect(calls).toEqual([{ settled: 's1:approved' }])
-})
-
-test('the owner sees which conversation asks', async () => {
-  const { server } = app()
-  const response = await server.request(`/devices/share-approvals?teamId=${TEAM}`)
-
-  expect(((await response.json()) as { approvals: unknown }).approvals).toEqual([
-    {
-      id: 'waiting',
-      deviceId: 'mac',
-      deviceLabel: 'Mac',
-      sessionId: 's1',
-      title: 'Today’s weather',
-      actorId: 'mate',
-      requestedAt: new Date(0).toISOString(),
-    },
-  ])
-})
-
-test('the requester sees whether their own conversation still waits', async () => {
-  const status = async (userId: string, sessionId: string) =>
-    (await (
-      await app({ userId }).server.request(`/devices/share-approvals/mine?sessionId=${sessionId}`)
-    ).json()) as { status: string | null }
-
-  expect(await status('mate', 's1')).toEqual({ status: 'pending' })
-  expect(await status('other', 's1')).toEqual({ status: null })
-  expect(await status('mate', 's2')).toEqual({ status: null })
-})
-
-test('approving with trust also lets the teammate’s other waiting conversations on it go', async () => {
-  const { server, calls } = app()
-  const response = await server.request('/devices/share-approvals/known', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ approve: true, trust: '8h' }),
-  })
-
-  expect(await response.json()).toEqual({ id: 'known', status: 'approved' })
-  expect(calls).toEqual([
-    { trusted: 'mate@mac:8h' },
-    { settled: 's1:approved' },
-    { settled: 's2:approved' },
-  ])
-})
-
-test('a refusal never trusts, and an unknown duration is rejected', async () => {
-  const { server, calls } = app()
-  const answer = (body: unknown) =>
-    server.request('/devices/share-approvals/known', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-
-  expect((await answer({ approve: false, trust: 'always' })).status).toBe(200)
-  expect(calls).toEqual([{ settled: 's1:denied' }])
-  expect((await answer({ approve: true, trust: 'forever' })).status).toBe(400)
-})
-
 test('the owner lists who they trust and takes it back', async () => {
   const { server, calls } = app()
   const listed = await server.request(`/devices/mac/share-trusts?teamId=${TEAM}`)
@@ -499,4 +360,16 @@ test('teammates who lose the share lose the trust too', async () => {
     body: JSON.stringify({ level: 'approve', everyone: false, userIds: ['mate'] }),
   })
   expect(calls).toContainEqual({ untrusted: ['other'] })
+})
+
+test('retired share approval routes no longer handle requests', async () => {
+  const { server, calls } = app()
+  for (const [method, path] of [
+    ['GET', '/devices/share-approvals?teamId=team'],
+    ['GET', '/devices/share-approvals/mine?sessionId=s1'],
+    ['POST', '/devices/share-approvals/known'],
+  ] as const) {
+    expect((await server.request(path, { method })).status).toBe(404)
+  }
+  expect(calls).toEqual([])
 })

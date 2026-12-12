@@ -1,12 +1,11 @@
 import { logError, logEvent } from '@/lib/observability'
 
-import { dropDeviceShareApprovals, shareApprovals } from './local-share-store'
 import { dropDeviceShareTrusts, shareTrusts } from './local-share-trust'
 import { agentDevices } from './store'
 
 import type { Collection } from 'mongodb'
 
-/** A computer as both share collections key it: whoever owns it, and its id. */
+/** A computer as the trust collection keys it: whoever owns it, and its id. */
 type DeviceScope = { ownerId: string; deviceId: string }
 
 /** How many computers one lookup asks about, so a large backfill stays a bounded query. */
@@ -24,11 +23,6 @@ export function overShare(dropping: number, total: number): boolean {
 }
 
 const scopeKey = (scope: DeviceScope) => `${scope.ownerId}/${scope.deviceId}`
-
-/** Each computer once: one both collections hold rows for is still one computer. */
-const uniqueScopes = (scopes: DeviceScope[]): DeviceScope[] => [
-  ...new Map(scopes.map((scope) => [scopeKey(scope), scope])).values(),
-]
 
 /** The computers a share collection still holds rows for. */
 async function deviceScopes<T extends DeviceScope>(
@@ -67,7 +61,7 @@ async function goneScopes(scopes: DeviceScope[]): Promise<DeviceScope[]> {
 }
 
 /**
- * Drops approvals and trusts about computers that are gone. A delete forgets them
+ * Drops trusts about computers that are gone. A delete forgets them
  * as it goes; this is for the ones deleted before it did, whose id a machine
  * registering again would otherwise inherit. Idempotent: a scope with nothing
  * left matches nothing, and a registered computer is never looked at.
@@ -78,10 +72,7 @@ async function goneScopes(scopes: DeviceScope[]): Promise<DeviceScope[]> {
  * what it sees. Each of those is logged with the numbers behind it.
  */
 export async function dropOrphanedShareState(): Promise<number> {
-  const scopes = uniqueScopes([
-    ...(await deviceScopes(shareApprovals())),
-    ...(await deviceScopes(shareTrusts())),
-  ])
+  const scopes = await deviceScopes(shareTrusts())
 
   if (scopes.length === 0) return 0
   let gone: DeviceScope[]
@@ -119,7 +110,6 @@ export async function dropOrphanedShareState(): Promise<number> {
   })
 
   for (const { ownerId, deviceId } of gone) {
-    await dropDeviceShareApprovals(ownerId, deviceId)
     await dropDeviceShareTrusts(ownerId, deviceId)
   }
 
