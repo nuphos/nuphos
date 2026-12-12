@@ -5,13 +5,7 @@
     ":semanticCommitTypeAll(chore)",
     "helpers:pinGitHubActionDigests"
   ],
-  "enabledManagers": [
-    "bun",
-    "npm",
-    "cargo",
-    "gradle",
-    "github-actions"
-  ],
+  "enabledManagers": ["bun", "npm", "cargo", "gradle", "github-actions"],
   "timezone": "Asia/Taipei",
   "schedule": ["* 3-6 * * *"],
   "updateNotScheduled": false,
@@ -61,18 +55,12 @@
     {
       "matchManagers": ["npm"],
       "matchFileNames": ["apps/desktop/**"],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
+      "matchUpdateTypes": ["minor", "patch"],
       "groupName": "desktop (non-major)"
     },
     {
       "description": "Runtime release workflows update these together with the image.",
-      "matchPackageNames": [
-        "@anthropic-ai/claude-agent-sdk",
-        "@openai/codex"
-      ],
+      "matchPackageNames": ["@anthropic-ai/claude-agent-sdk", "@openai/codex"],
       "enabled": false
     }
   ]
