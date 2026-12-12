@@ -16841,6 +16841,9 @@
                               "enabled": {
                                 "type": "boolean"
                               },
+                              "quietWhenNoPost": {
+                                "type": "boolean"
+                              },
                               "expiresAt": {
                                 "type": "string"
                               },
@@ -16892,6 +16895,9 @@
                                 "type": "string"
                               },
                               "enabled": {
+                                "type": "boolean"
+                              },
+                              "quietWhenNoPost": {
                                 "type": "boolean"
                               },
                               "expiresAt": {
