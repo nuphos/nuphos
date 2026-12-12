@@ -26,10 +26,10 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
   const loaded = useTeamGoogleClientQuery(team.id)
   const savedClientId = loaded.data?.clientId
   const composio = loaded.data?.composio ?? false
-  // What the admin typed; until then the field shows the saved client.
-  const [draftId, setDraftId] = useState<string>()
-  const clientId = draftId ?? savedClientId ?? ''
-  const [clientSecret, setClientSecret] = useState('')
+  // A focus refetch must never pair a newly loaded ID with a secret entered
+  // for the previous client. Editing either field starts one draft.
+  const [draft, setDraft] = useState<{ clientId: string; clientSecret: string }>()
+  const { clientId, clientSecret } = draft ?? { clientId: savedClientId ?? '', clientSecret: '' }
   // Not "not configured" on a failed read: an admin would otherwise overwrite a client they cannot see.
   const failed = loaded.isError
   const admin = useAdminName(team.id, !isAdmin)
@@ -37,8 +37,7 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
     queryClient.setQueryData<TeamGoogleClient>(queryKeys.teamGoogleClient(team.id), (previous) =>
       previous ? { ...previous, clientId: id } : previous,
     )
-    setDraftId(undefined)
-    setClientSecret('')
+    setDraft(undefined)
   }
   const save = useMutation({
     mutationFn: (id: string) => api.atlasSetTeamGoogleClient(team.id, id, clientSecret),
@@ -104,7 +103,8 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
             type="text"
             required
             value={clientId}
-            onChange={(e) => setDraftId(e.target.value)}
+            disabled={saving || loaded.isPending}
+            onChange={(e) => setDraft({ clientId: e.target.value, clientSecret })}
             placeholder={t('Client ID (…apps.googleusercontent.com)')}
             aria-label={t('Client ID')}
             className={inputClasses}
@@ -113,7 +113,8 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
             type="password"
             required
             value={clientSecret}
-            onChange={(e) => setClientSecret(e.target.value)}
+            disabled={saving || loaded.isPending}
+            onChange={(e) => setDraft({ clientId, clientSecret: e.target.value })}
             placeholder={
               savedClientId
                 ? t('Client secret (saved, enter a new one to replace)')
