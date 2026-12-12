@@ -108,9 +108,38 @@ export async function openModelChip(page: Page) {
   })
 }
 
-/** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */
+/** A Bot chat's runtime is the Runtime field of Edit Bot > General (its details only read it).
+ *  Opens the dialog unless it is already open and returns the field. Moving takes effect at
+ *  once, without Save, so `closeEditBot` closes it afterwards. */
+async function botRuntimeField(page: Page, name: RegExp) {
+  const dialog = page.getByRole('dialog')
+
+  if (!(await dialog.isVisible())) {
+    await setBotDetails(page, true)
+    await page
+      .getByRole('complementary', { name: 'Bot details' })
+      .getByRole('button', { name: 'Edit Bot' })
+      .click()
+    await dialog.waitFor()
+  }
+
+  return dialog.getByRole('button', { name })
+}
+
+/** Closes Edit Bot without saving, if it is open. */
+export async function closeEditBot(page: Page) {
+  const dialog = page.getByRole('dialog')
+
+  if (!(await dialog.isVisible())) return
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+}
+
+/** The runtime or model control: a Bot chat's runtime is a field of Edit Bot, its model a row of
+ *  its details, and a Task's both a composer chip. */
 export async function settingButton(page: Page, name: RegExp) {
   if (!(await botDetailsToggle(page).isVisible())) return page.getByRole('button', { name })
+  if (name.source.startsWith('^Runtime')) return botRuntimeField(page, name)
   await setBotDetails(page, true)
 
   return page.getByRole('complementary', { name: 'Bot details' }).getByRole('button', { name })

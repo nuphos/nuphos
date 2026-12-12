@@ -5,7 +5,7 @@ import { fixtureRuntimeId } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { laptopOnline, LAPTOP } from './laptop-fixture.ts'
 import { artifacts } from './processes.ts'
-import { pickInRow, pickInSubmenu, settingButton } from './ui.ts'
+import { closeEditBot, pickInRow, pickInSubmenu, settingButton } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Page } from 'playwright-core'
@@ -71,6 +71,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
     await cancel.waitFor({ state: 'hidden' })
     await (await settingButton(page, /^Runtime:/)).click()
     await pickInRow(page, LAPTOP, /Claude Code/)
+    await closeEditBot(page)
     switched = true
     await warning.waitFor({ timeout: 60_000 })
     for (const [name, width] of [
@@ -118,6 +119,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
       await (await settingButton(page, /^Runtime:/)).click()
       await page.getByRole('menu').getByText('E2E fixture agent').first().click()
       await pickInSubmenu(page, page.getByRole('menuitem', { name: /^Claude Code/ }).last())
+      await closeEditBot(page)
     }
     online()
     const deleted = await fetch(`${stack.apiUrl}/agent/devices/e2e-laptop`, {

@@ -3,16 +3,11 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
+import { pickRuntime } from '../channel-helpers.ts'
 import { joinTeam } from '../dashboard-scenarios.ts'
 import { LAPTOP, laptopOnline } from '../laptop-fixture.ts'
 import { artifacts } from '../processes.ts'
-import {
-  botDetailsToggle,
-  checkBotDetailsFloating,
-  pickInRow,
-  setBotDetails,
-  settingButton,
-} from '../ui.ts'
+import { botDetailsToggle, checkBotDetailsFloating, setBotDetails } from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
@@ -103,13 +98,9 @@ async function stopsAbove(page: Page, bar: Locator) {
 async function shootBanner(page: Page, stack: Stack, cdp: CDPSession) {
   const goOffline = await laptopOnline(stack, { diskPercent: 93 })
   const banner = page.getByRole('status').filter({ hasText: 'disk is almost full' })
-  const pick = async (runtime: string, agent: RegExp) => {
-    await (await settingButton(page, /^Runtime:/)).click()
-    await pickInRow(page, runtime, agent)
-  }
 
   try {
-    await pick(LAPTOP, /Claude Code/)
+    await pickRuntime(page, LAPTOP, /Claude Code/)
     await banner.waitFor()
     await shoot(page, 'owner-wide-banner')
     await cdp.send('Emulation.setDeviceMetricsOverride', NARROW)
@@ -119,7 +110,7 @@ async function shootBanner(page: Page, stack: Stack, cdp: CDPSession) {
     await shoot(page, 'owner-narrow-banner')
   } finally {
     await cdp.send('Emulation.clearDeviceMetricsOverride')
-    await pick('E2E fixture agent', /^Claude Code/)
+    await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)
     goOffline()
   }
   await banner.waitFor({ state: 'detached' })

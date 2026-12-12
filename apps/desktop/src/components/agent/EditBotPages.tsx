@@ -107,9 +107,7 @@ export function GeneralPage({
           label={t('Runtime')}
           hint={t('Where this Bot works. Moving it takes effect right away, without Save.')}
         >
-          <div className="-ml-2.5">
-            <RuntimeSelector {...runtime} hero side="bottom" />
-          </div>
+          <RuntimeSelector {...runtime} asField />
         </Group>
       )}
       {onPublicChange && isPublic !== undefined && (

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 
 import { forgetComputer } from './computer-scenarios.ts'
 import { artifacts } from './processes.ts'
-import { openComputers, pickInRow, settingButton } from './ui.ts'
+import { closeEditBot, openComputers, pickInRow, settingButton } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Locator, Page } from 'playwright-core'
@@ -92,12 +92,14 @@ export async function computerWithUsage(
   }
 }
 
-/** Puts the composer on a runtime: `row` opens its submenu and `item` names the runtime in it. */
+/** Puts the composer on a runtime: `row` opens its submenu and `item` names the runtime in it. A
+ *  Bot chat's runtime is picked in Edit Bot > General, which closes again once the Bot has moved. */
 export async function pickRuntime(page: Page, row: string, item: RegExp) {
   await (await settingButton(page, /^Runtime:/)).click()
   await pickInRow(page, row, item)
   // A Bot's move takes a moment; until it lands the control still names the old runtime.
   await (await settingButton(page, new RegExp(`^Runtime: .*${row}`))).waitFor()
+  await closeEditBot(page)
 }
 
 /** Shoots the composer in light; whether its runtime line shows the usage bar. */

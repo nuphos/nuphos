@@ -47,7 +47,14 @@ export function BotRuntimeSection({
       <SummaryRow
         icon={<AgentProviderIcon provider={provider} className="size-3.5" />}
         label={t('Runtime')}
-        note={threadRuntimeName(provider, runtime?.value?.label ?? listed?.runtimeLabel)}
+        note={
+          [
+            threadRuntimeName(provider, runtime?.value?.label ?? listed?.runtimeLabel),
+            runtime?.unavailable && t('Unavailable'),
+          ]
+            .filter(Boolean)
+            .join(' · ') || null
+        }
       />
       {usage(runtime)}
       <ModelSelector

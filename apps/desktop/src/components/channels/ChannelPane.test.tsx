@@ -220,8 +220,9 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
   assert.equal(settingsOpened, 1)
   // #3298: Bot details edit the Bot's own permission mode, the composer its model.
   assert.deepEqual(bypassQueries, ['bot'], "reads the Bot's permission mode, not its chat's")
+  // The owner changes the runtime in Edit Bot, so the details only read it.
   assert.deepEqual(sectionRows(panel, 'Runtime'), [
-    { text: 'RuntimeClaude Code on a laptop', opens: true },
+    { text: 'RuntimeClaude Code on a laptop', opens: false },
   ])
 
   // The Bot's runtime line is the Task's: a runtime with quota data shows its usage in both.
@@ -262,6 +263,12 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
   await act(() => root.unmount())
   queryClient.clear()
 })
+
+// Lets what a render starts settle: waits, a tick at a time, until `done` holds.
+const settle = async (done: () => boolean) => {
+  for (let tick = 0; tick < 100 && !done(); tick += 1)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+}
 
 // Computer 1's OpenCode, on a Box or on a computer of the user's own.
 const boxAgent = (id: string, box: boolean): RuntimeInstance => ({
@@ -336,6 +343,8 @@ test("#5562: a Bot on a Box's OpenCode hands its chat the model, for the free cr
       ),
     )
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    // The Bot's model is read from its own conversation, which lands a little after the first frame.
+    await settle(() => !box || frames.at(-1)?.runtimeControl?.model !== undefined)
     const control = frames.at(-1)?.runtimeControl
 
     assert.equal(control?.statusOnly, true)

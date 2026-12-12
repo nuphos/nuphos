@@ -5,8 +5,8 @@ import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
 mock.module('./panel/RuntimeSelector', () => ({
-  RuntimeSelector: ({ value, side }: { value: { label: string } | null; side?: string }) =>
-    createElement('button', { 'data-runtime-chip': side }, value?.label),
+  RuntimeSelector: ({ value, asField }: { value: { label: string } | null; asField?: boolean }) =>
+    createElement('button', { 'data-as-field': String(asField === true) }, value?.label),
 }))
 mock.module('./AgentAvatarGrid', () => ({ AgentAvatarGrid: () => null }))
 mock.module('./AvatarBackgroundPicker', () => ({ AvatarBackgroundPicker: () => null }))
@@ -56,12 +56,15 @@ const runtime = {
   onSelect: () => null,
 }
 
-test('the owner picks where the Bot runs in the General page, the list opening below', async () => {
-  const page = await render({ runtime })
-  const chip = page.container.querySelector('[data-runtime-chip]')
+const field = (container: Element) =>
+  [...container.querySelectorAll('button')].find((button) =>
+    button.textContent.includes('Studio Mac'),
+  )
 
-  assert.equal(chip?.textContent, 'Studio Mac')
-  assert.equal(chip?.getAttribute('data-runtime-chip'), 'bottom')
+test('the owner picks where the Bot runs in the General page', async () => {
+  const page = await render({ runtime })
+
+  assert.equal(field(page.container)?.getAttribute('data-as-field'), 'true')
   assert.match(page.container.textContent, /Moving it takes effect right away/)
   await page.unmount()
 })
@@ -69,10 +72,10 @@ test('the owner picks where the Bot runs in the General page, the list opening b
 test('without a runtime to pick, or without anything to pick it from, there is no Runtime field', async () => {
   const none = await render({})
 
-  assert.equal(none.container.querySelector('[data-runtime-chip]'), null)
+  assert.equal(field(none.container), undefined)
   await none.unmount()
   const readOnly = await render({ runtime: { value: runtime.value } })
 
-  assert.equal(readOnly.container.querySelector('[data-runtime-chip]'), null)
+  assert.equal(field(readOnly.container), undefined)
   await readOnly.unmount()
 })

@@ -9,6 +9,7 @@ import { heldMisfit } from './computer-card-fit.ts'
 import { artifacts, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import {
+  closeEditBot,
   newTask,
   openComputers,
   pickAgent,
@@ -262,6 +263,7 @@ export const computerCardScenarios: Scenario[] = [
         await transcriptPost(page, 'POSTED E2E_DELIVERY:missing').waitFor({ timeout: 60_000 })
         await (await settingButton(page, /^Runtime/u)).click()
         await pickInRow(page, LABEL, /^Claude Code/u)
+        await closeEditBot(page)
         await send(
           page,
           `Ask it E2E_CALL request_user_decision ${JSON.stringify(call)} E2E_DELIVERY:bot-computer-card`,
