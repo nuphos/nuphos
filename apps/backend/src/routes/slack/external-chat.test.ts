@@ -208,7 +208,9 @@ describe('a Slack channel that is an external chat', () => {
 
     expect(notice.metadata).not.toHaveProperty('resourceUrl')
     // The wake says its posts are already there (#6725); how to answer lives in the system prompt.
-    expect(attributionHeader(notice.id, notice.metadata)).toContain('the new posts are in this message')
+    expect(attributionHeader(notice.id, notice.metadata)).toContain(
+      'the new posts are in this message',
+    )
   })
 
   test('a linked Slack account speaks as its member', async () => {

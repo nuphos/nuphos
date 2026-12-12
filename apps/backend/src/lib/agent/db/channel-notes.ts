@@ -42,14 +42,6 @@ export const OWNER_DECISION_NOTE =
 export const OWNER_QUESTION_LINE =
   "Ask your owner, even a next-step offer, in a request_user_decision card or channel_post's `decision`, not in a post."
 
-/**
- * The rule a Bot most often skips while it works (#6725): the person's post is already in
- * the turn, so whether it needs a first line is clear before any call. Leads every turn, so it
- * names a channel's post: a turn from the owner's own chat or a Trigger answers where it came from.
- */
-export const FIRST_POST_LINE =
-  "When a person's post to you in a channel needs more than one or two quick tool calls, your first tool call is a one-line channel_post there saying what you will do, before you think it through."
-
 /** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
 export const OWNER_QUESTION_HINT =
   'This post ends on a question or an offer for your owner, and you opened no request_user_decision card this turn. ' +

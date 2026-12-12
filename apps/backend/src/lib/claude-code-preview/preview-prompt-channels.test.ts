@@ -6,7 +6,7 @@ import '@/routes/agent'
 import { beforeEach, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { FIRST_POST_LINE, OWNER_QUESTION_LINE } from '@/lib/agent/db/channel-notes'
+import { OWNER_QUESTION_LINE } from '@/lib/agent/db/channel-notes'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -55,7 +55,7 @@ test('an agent in a channel is told to post what its people should know there', 
   // Which channels leads each turn instead (#6232).
   expect(text).not.toMatch(/\broom\b/)
   expect(await lead('bot')).toBe(
-    `Channels you are in: room. Only channel_post reaches the people there. ${FIRST_POST_LINE} ${OWNER_QUESTION_LINE}`,
+    `Channels you are in: room. Only channel_post reaches the people there. ${OWNER_QUESTION_LINE}`,
   )
   expect(text).not.toContain('Ignore your owner')
   expect(text).toContain('Whatever woke this turn')
@@ -115,7 +115,7 @@ test('a channel joined after the system prompt was built is named on the next tu
 
   expect(before).not.toContain('new-room')
   expect(await lead('bot')).toBe(
-    `Channels you are in: new-room. Only channel_post reaches the people there. ${FIRST_POST_LINE} ${OWNER_QUESTION_LINE}`,
+    `Channels you are in: new-room. Only channel_post reaches the people there. ${OWNER_QUESTION_LINE}`,
   )
 })
 
@@ -137,9 +137,9 @@ test('every turn in a channel restates where a question for the owner goes', asy
   expect(OWNER_QUESTION_LINE.length).toBeLessThan(120)
 })
 
-// #6725: a Bot that thinks and calls tools for minutes before its first post looks stuck.
-// The person's post is already in the turn, so the first line is the first call, said every turn.
-test('every turn in a channel says a person waiting on long work hears from you first', async () => {
+// #6725: the turn lead also starts the owner's own chat and Trigger fires, where an ack
+// in a channel reaches no one waiting, so the first-post rule rides on the channel wake only.
+test('the turn lead never asks for a channel post first', async () => {
   memory.rows('agent_conversations').push(
     { sessionId: 'bot', userId: 'owner', teamId: TEAM },
     {
@@ -151,11 +151,5 @@ test('every turn in a channel says a person waiting on long work hears from you 
     },
   )
 
-  expect(await lead('bot')).toContain(FIRST_POST_LINE)
-  expect(FIRST_POST_LINE).toContain('first tool call is a one-line channel_post')
-  // Only a channel's post: a request in the owner's own chat never gets an ack in a channel.
-  expect(FIRST_POST_LINE).toContain('post to you in a channel')
-  expect(FIRST_POST_LINE).toContain('channel_post there')
-  expect(FIRST_POST_LINE).toContain('one or two quick tool calls')
-  expect(FIRST_POST_LINE.length).toBeLessThan(200)
+  expect(await lead('bot')).not.toContain('first tool call')
 })
