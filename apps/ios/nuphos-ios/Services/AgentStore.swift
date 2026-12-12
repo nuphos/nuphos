@@ -24,7 +24,28 @@ final class AgentStore {
     private(set) var selectedTeam: Team? { didSet { publishSharingContext() } }
 
     private(set) var conversations: [AgentConversation] = [] {
-        didSet { BotFaces.shared.learn(conversations) }
+        didSet {
+            BotFaces.shared.learn(conversations)
+            reindexConversations()
+        }
+    }
+    /// The loaded history, a Bot's own listing and a Bot's direct threads, by id. A row asks for
+    /// its Bot or title while the list scrolls, so each is a lookup, not a scan of every row.
+    private(set) var historyById: [String: AgentConversation] = [:]
+    private(set) var botsById: [String: AgentConversation] = [:]
+    private(set) var threadsByParent: [String: [AgentConversation]] = [:]
+
+    private func reindexBots() {
+        botsById = Dictionary(bots.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func reindexConversations() {
+        historyById = Dictionary(conversations.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first })
+        var threads: [String: [AgentConversation]] = [:]
+        for row in conversations where !row.isBot {
+            if let parent = row.parentSessionId { threads[parent, default: []].append(row) }
+        }
+        threadsByParent = threads
     }
     private(set) var phase: Phase = .idle
     /// A list action or refresh that failed. The rows it acted on stay on screen.
@@ -39,11 +60,18 @@ final class AgentStore {
 
     /// The chats the viewer owns or joined, newest activity first.
     private(set) var channels: [AgentConversation] = [] {
-        didSet { BotFaces.shared.learn(channels) }
+        didSet {
+            BotFaces.shared.learn(channels)
+            refreshBotsList()
+        }
     }
     /// The viewer's own Bots, listed by the server rather than found in the loaded history.
     private(set) var bots: [AgentConversation] = [] {
-        didSet { BotFaces.shared.learn(bots) }
+        didSet {
+            BotFaces.shared.learn(bots)
+            reindexBots()
+            refreshBotsList()
+        }
     }
     /// Set once the chats have loaded, so the home list can open on the right tab.
     private(set) var channelsLoaded = false
@@ -65,19 +93,21 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
-        channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
-        bots = botPage.conversations
+        // A poll that read what is already shown writes nothing, so the lists do not redraw (#6513).
+        let sortedChannels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
+        if channels != sortedChannels { channels = sortedChannels }
+        if bots != botPage.conversations { bots = botPage.conversations }
         // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
         if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
-        if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
-        channelsLoaded = true
+        if query.isEmpty, HomePage.hasChats == botsList.isEmpty { HomePage.hasChats = !botsList.isEmpty }
+        if !channelsLoaded { channelsLoaded = true }
         // A chat the device keeps, which is behind the posts its preview shows, is read now:
         // opened, it shows them at once, as its preview already does (#5791). It is compared
         // with what it holds, not with the last list, so a read that failed or never ran is
         // made by the next list read. A read still running is left to finish.
         for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil {
             let id = row.sessionId
-            guard let kept = openedChannels[id] ?? (LaunchCache.chat(id, token: token) != nil ? channel(for: row) : nil),
+            guard let kept = openedChannels[id] ?? (LaunchCache.hasChat(id, token: token) ? channel(for: row) : nil),
                   kept.revision?.messageCount.map({ $0 != row.messageCount }) == true else { continue }
             catchUps[id] = Task {
                 await kept.refresh(force: true)
@@ -190,17 +220,21 @@ final class AgentStore {
 
     /// What Bots lists, newest first: every chat, and each Bot that is in no
     /// listed chat, group chats included, by its face.
-    var botsList: [AgentConversation] {
+    private(set) var botsList: [AgentConversation] = []
+
+    /// Rebuilt when the chats or Bots change, not on every read of a row.
+    private func refreshBotsList() {
         let chatted = Set(channels.flatMap { $0.agentSessionIds ?? $0.botId.map { [$0] } ?? [] })
         let unchatted = bots.filter { $0.isBot && !chatted.contains($0.sessionId) }
-        return (channels + unchatted).sorted { $0.lastActiveAt > $1.lastActiveAt }
+        botsList = (channels + unchatted).sorted { $0.lastActiveAt > $1.lastActiveAt }
+        refreshBotRows()
     }
 
     /// The Bot a chat is the 1:1 of, or the Bot itself, when it is listed.
     func bot(of row: AgentConversation) -> AgentConversation? {
         guard let id = row.isBot ? row.sessionId : row.botId else { return nil }
         // The history first: a rename reloads it before the Bots listing.
-        return (conversations + bots).first { $0.sessionId == id }
+        return historyById[id] ?? botsById[id]
     }
 
     /// A Bots row's name: a Bot's 1:1 chat is named after the Bot (#2668).
@@ -245,7 +279,7 @@ final class AgentStore {
 
     /// What a Bot dispatched itself: its direct threads, not Bots.
     func threads(of bot: AgentConversation) -> [AgentConversation] {
-        conversations.filter { !$0.isBot && $0.parentSessionId == bot.sessionId }
+        threadsByParent[bot.sessionId] ?? []
     }
 
     /// Unread Tasks that ask for the viewer, as Desktop badges its Tasks page.
@@ -366,9 +400,7 @@ final class AgentStore {
 
     /// The Bots rows: each chat or Bot, flat. What a Bot dispatched opens from its page (#3592).
     /// A pinned row sits in the pin shelf instead, as on Desktop; a search hides the shelf, so it lists them all.
-    var nestedBots: [NestedConversation] {
-        ConversationNesting.nest(search.isEmpty ? botsList.filter { !isPinned($0) } : botsList)
-    }
+    private(set) var nestedBots: [NestedConversation] = []
 
     func isFolded(_ sessionId: String) -> Bool {
         foldedThreads[selectedTeam?.id ?? ""]?.contains(sessionId) == true
@@ -377,21 +409,31 @@ final class AgentStore {
     // MARK: - Pins
 
     /// The viewer's favorites in this team, which Desktop pins Bots and chats into.
-    private(set) var favorites: SidebarFavorites?
+    private(set) var favorites: SidebarFavorites? { didSet { refreshPins() } }
 
     /// The pins the last launch showed, until the favorites are read (#5763).
-    private var launchPins: [String]?
+    private var launchPins: [String]? { didSet { refreshPins() } }
 
     /// Pinned chats and Bots, in the order they were pinned or arranged.
     private var pinnedIds: [String] { favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins ?? [] }
+    private var pinnedSet: Set<String> = []
 
     /// The pin shelf above Bots: only Bots and chats pin; an older Task pin stays stored.
-    var pins: [AgentConversation] {
-        let rows = Dictionary(botsList.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first })
-        return pinnedIds.compactMap { rows[$0] }
+    private(set) var pins: [AgentConversation] = []
+
+    func isPinned(_ row: AgentConversation) -> Bool { pinnedSet.contains(row.sessionId) }
+
+    private func refreshPins() {
+        pinnedSet = Set(pinnedIds)
+        refreshBotRows()
     }
 
-    func isPinned(_ row: AgentConversation) -> Bool { pinnedIds.contains(row.sessionId) }
+    /// The shelf and the rows under it, rebuilt when the Bots, the pins or the search change.
+    private func refreshBotRows() {
+        let rows = Dictionary(botsList.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first })
+        pins = pinnedIds.compactMap { rows[$0] }
+        nestedBots = ConversationNesting.nest(search.isEmpty ? botsList.filter { !pinnedSet.contains($0.sessionId) } : botsList)
+    }
 
     func loadFavorites() async {
         guard let team = selectedTeam?.id, let saved = try? await NuphosAPI.sidebarFavorites(token: token, teamId: team),
@@ -732,7 +774,11 @@ final class AgentStore {
         selectedRuntimeId = selectedTeam.flatMap { UserDefaults.standard.string(forKey: runtimeKey(for: $0)) }
     }
     var search = "" {
-        didSet { if search != oldValue { scheduleSearch() } }
+        didSet {
+            guard search != oldValue else { return }
+            refreshBotRows()
+            scheduleSearch()
+        }
     }
 
     private let loadsHistory: Bool
@@ -754,7 +800,7 @@ final class AgentStore {
 
     /// The title of one of the viewer's Bots or tasks the store has loaded.
     func title(ofSession sessionId: String) -> String? {
-        (bots + conversations).first { $0.sessionId == sessionId }?.title
+        (botsById[sessionId] ?? historyById[sessionId])?.title
     }
 
     /// The viewer's own sessions whose title or first message contains
@@ -843,6 +889,11 @@ final class AgentStore {
                 channelsLoaded = true
             }
             launchPins = cached.pins
+            // A property observer does not run for what an initializer sets.
+            reindexConversations()
+            reindexBots()
+            refreshBotsList()
+            refreshPins()
             selectedRuntimeId = UserDefaults.standard.string(forKey: runtimeKey(for: cached.team))
             phase = .loaded
         }
@@ -951,7 +1002,7 @@ final class AgentStore {
             let rows = try await listConversations(teamId: team.id)
             _ = await (runtimesLoad, channelsLoad, pinsLoad, archivedLoad)
             guard generation == loadGeneration else { return }
-            conversations = rows
+            if conversations != rows { conversations = rows }
             phase = .loaded
             if search.isEmpty {
                 LaunchCache.write(LaunchCache.Agents(
@@ -1088,7 +1139,7 @@ final class AgentStore {
         async let chats: () = loadChannels()
         let generation = loadGeneration
         if let rows = try? await listConversations(teamId: team.id), generation == loadGeneration, !Task.isCancelled {
-            conversations = rows
+            if conversations != rows { conversations = rows }
             if isFailed { phase = .loaded }
         }
         await chats
