@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +30,8 @@ import androidx.navigation.compose.rememberNavController
  * The screen the macrobenchmarks drive: the real [ConversationScreen] over [BenchmarkFixture]'s synthetic
  * backend. The intent extra [EXTRA_SCENARIO] picks the transcript. A two-pixel marker carries the fixture's
  * phase as a content description, so UiAutomator can wait for it: `benchmark:loading`, `benchmark:streaming`,
- * then `benchmark:ready`.
+ * then `benchmark:ready`. It sits in the middle of the screen: UiAutomator only matches nodes that are
+ * visible to the user, and a node under the status bar is not.
  */
 class BenchmarkFixtureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,7 +43,11 @@ class BenchmarkFixtureActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalAuthSession provides fixture.auth, LocalAgentStore provides fixture.store) {
                     Box(Modifier.fillMaxSize()) {
                         ConversationScreen(BenchmarkFixture.SESSION_ID, false, { finish() }, rememberNavController())
-                        PhaseMarker(fixture.store.session(BenchmarkFixture.SESSION_ID, BenchmarkFixture.TITLE), scenario)
+                        PhaseMarker(
+                            fixture.store.session(BenchmarkFixture.SESSION_ID, BenchmarkFixture.TITLE),
+                            scenario,
+                            Modifier.align(Alignment.Center),
+                        )
                     }
                 }
             }
@@ -54,7 +60,7 @@ class BenchmarkFixtureActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PhaseMarker(session: ChatSession, scenario: String) {
+private fun PhaseMarker(session: ChatSession, scenario: String, modifier: Modifier) {
     var sent by remember { mutableStateOf(false) }
     LaunchedEffect(session.loaded) {
         if (session.loaded && scenario == BenchmarkFixture.SCENARIO_STREAM && !sent) {
@@ -72,5 +78,5 @@ private fun PhaseMarker(session: ChatSession, scenario: String) {
         session.isStreaming -> "benchmark:streaming"
         else -> "benchmark:ready"
     }
-    Box(Modifier.size(2.dp).semantics { contentDescription = phase })
+    Box(modifier.size(2.dp).semantics { contentDescription = phase })
 }
