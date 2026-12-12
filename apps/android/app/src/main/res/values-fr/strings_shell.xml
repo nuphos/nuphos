@@ -13,7 +13,8 @@
     <string name="shell_inbox_badge">%1$d dans la boîte de réception</string>
     <string name="shell_tasks_badge">%1$d à lire dans Tâches</string>
     <string name="shell_start_new_task">Démarrer une nouvelle tâche</string>
-    <string name="shell_choose_workspace">Choisissez ou configurez une équipe pour commencer.</string>
+    <string name="shell_no_team_title">Bienvenue sur Nuphos</string>
+    <string name="shell_no_team_body">Créez ou rejoignez une équipe pour commencer.</string>
     <string name="shell_link_error_title">Impossible d’ouvrir la tâche</string>
     <string name="shell_link_unavailable">Cette tâche est indisponible ou votre compte n’y a pas accès.</string>
     <string name="shell_link_expired">La connexion a expiré. Reconnectez-vous pour ouvrir cet agent.</string>

@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { logError } from '@/lib/observability'
 import { replicaId } from '@/lib/redis'
 
+import { setupLinkIndexes } from './resource-links'
 import { agentConversations, agentEvents, agentMessages } from './shared'
 
 import type { AgentEventDoc } from './shared'
@@ -43,6 +44,7 @@ export async function setupAgentIndexes(): Promise<void> {
       { teamId: 1, userId: 1, archivedAt: -1, _id: -1 },
       { background: true, partialFilterExpression: { archivedAt: { $exists: true } } },
     )
+    await setupLinkIndexes()
     await c.createIndex({ 'linkedResources.key': 1 }, { background: true })
     // The Inbox: a team's chats with an open question, or asking someone to sign in.
     // Without both, its $or reads the team's whole history to find a few.

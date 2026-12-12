@@ -69,6 +69,7 @@ export {
   countUnreadConversations,
   markConversationRead,
 } from './db/read-state'
+export { resourceLinks, storeResource } from './db/resource-links'
 export { agentConversations, agentEvents, agentMessages } from './db/shared'
 export {
   appendAutonomousConversationTurn,

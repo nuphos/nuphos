@@ -1,6 +1,6 @@
 import { nuphosStreamReplyImages } from './reply-image-stream.mjs'
 
-// Inlined into both native adapters, so local and cloud use the same contract.
+// Installed beside both native adapters, so local and cloud use the same contract.
 export function nuphosReplyImages(agent, params, response) {
   const env = params?._meta?.claudeCode?.options?.env ?? params?._meta?.['ai.nuphos/codex']?.env
   if (

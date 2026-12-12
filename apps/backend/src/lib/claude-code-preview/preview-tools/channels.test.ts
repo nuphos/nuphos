@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
-import * as slack from '@/lib/agent/channel-slack-post'
+import * as externalChat from '@/lib/agent/channel-external-post'
 import * as transfers from '@/lib/file-transfer/service'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -904,7 +904,7 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
 
   // Slack shows no Nuphos objects, and takes no part but the words.
   await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
-  const slackPost = spyOn(slack, 'slackPost').mockResolvedValue('slack-ts')
+  const slackPost = spyOn(externalChat, 'externalPost').mockResolvedValue({ id: 'slack-ts' })
 
   try {
     await tools('agent-a').channel_post?.({

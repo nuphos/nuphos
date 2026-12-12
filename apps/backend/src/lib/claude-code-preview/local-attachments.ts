@@ -58,12 +58,15 @@ export async function localAttachments(
   runtimeId: string | undefined,
   files: RuntimeAttachment[],
   deps: DeviceRuntimeSocketDeps = { bus: tunnelBus(), presence: runtimePresenceStore() },
+  secret = false,
 ): Promise<string | null> {
   const ref = runtimeId ? parseLocalRuntimeId(runtimeId) : undefined
 
   if (!ref) return null
   const presence = await deps.presence.get(ref.userId, ref.deviceId)
 
+  if (secret && !presence?.status?.secureFileWrite)
+    throw new AppError(409, 'runtime_outdated', 'Update Nuphos Desktop to save secure inputs')
   // An older Desktop keeps using its allowlisted OpenAB job.
   if (presence?.status?.localAttachments !== true) return null
   // A distinct error, not a bare failure: only updating that computer can fix it.

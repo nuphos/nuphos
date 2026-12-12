@@ -13,7 +13,8 @@
     <string name="shell_inbox_badge">收件箱中有 %1$d 项</string>
     <string name="shell_tasks_badge">任务中有 %1$d 项未读</string>
     <string name="shell_start_new_task">开始新任务</string>
-    <string name="shell_choose_workspace">选择或设置团队以开始使用。</string>
+    <string name="shell_no_team_title">欢迎使用 Nuphos</string>
+    <string name="shell_no_team_body">创建或加入团队即可开始。</string>
     <string name="shell_link_error_title">无法打开任务</string>
     <string name="shell_link_unavailable">此任务不可用，或你的账号没有访问权限。</string>
     <string name="shell_link_expired">登录已过期。请重新登录以打开此 Agent。</string>

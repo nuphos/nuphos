@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { config } from '@/config'
 
-import { previewSessionAccess } from './credentials-mcp'
+import { previewSessionAccess, resetNoPublicBackendUrlWarningForTest } from './credentials-mcp'
 import {
   isAllowedRemoteOpenAbUrl,
   isInternalRuntimeUrl,
@@ -132,5 +132,34 @@ describe('what a self-hosted session is handed', () => {
       'https://unit-test.invalid/agent-sessions/conv-1/teams/team-1/mcp-tools',
     ])
     expect(external.runtimeEnv?.NUPHOS_BACKEND_URL).toBe('https://unit-test.invalid')
+  })
+
+  test('warns once when an external runtime gets no MCP servers for want of a public base', async () => {
+    const publicBackendUrl = config.agent.publicBackendUrl
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+
+    resetNoPublicBackendUrlWarningForTest()
+    config.agent.publicBackendUrl = undefined
+    config.agent.backendUrl = 'http://backend:3000'
+    try {
+      const first = await previewSessionAccess('conv-1', 'team-1', 'user-1', 'user-1', {
+        external: true,
+      })
+
+      await previewSessionAccess('conv-2', 'team-1', 'user-1', 'user-1', { external: true })
+      await previewSessionAccess('conv-3', 'team-1', 'user-1')
+
+      expect(first.mcpServers).toEqual([])
+      const lines = warn.mock.calls.map((call) => String(call[0]))
+      const missing = lines.filter((line) => line.includes('public_backend_url_missing'))
+
+      expect(missing).toHaveLength(1)
+      expect(missing[0]).toContain('NUPHOS_PUBLIC_BACKEND_URL')
+      expect(missing[0]).not.toContain('conv-1')
+      expect(missing[0]).not.toContain('user-1')
+    } finally {
+      config.agent.publicBackendUrl = publicBackendUrl
+      warn.mockRestore()
+    }
   })
 })

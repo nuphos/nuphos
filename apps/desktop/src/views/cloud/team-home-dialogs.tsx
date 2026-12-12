@@ -163,9 +163,6 @@ export function TeamHomeBindDialogs({
           }}
         />
       )}
-      {/* Always mounted so the dialog's close effect can observe open=false and
-          tear down a pending OAuth grant (otherwise Cancel unmounts it before
-          atlasCancelJiraOAuth runs, leaving a grant that can still complete). */}
       <BindJiraDialog
         open={bindJiraOpen}
         teamId={teamId}
@@ -175,8 +172,6 @@ export function TeamHomeBindDialogs({
           onChanged()
         }}
       />
-      {/* Always mounted so the dialog's close effect can tear down a pending
-          OAuth grant on Cancel — same rationale as BindJiraDialog above. */}
       <BindAsanaDialog
         open={bindAsanaOpen}
         teamId={teamId}

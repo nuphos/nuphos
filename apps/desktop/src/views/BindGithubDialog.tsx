@@ -1,5 +1,5 @@
 import { ExternalLink, Loader2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../api'
 import { GithubMark } from '../components/GithubMark'
@@ -11,6 +11,7 @@ import { shareFromAllowList } from '../lib/bindingShare'
 import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 type Props = {
@@ -25,26 +26,19 @@ type Phase = { kind: 'idle' } | { kind: 'waiting' } | { kind: 'error'; message: 
 export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
   const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
-  // Per-attempt token. close() / startInstall() bump it; the resolve / reject
-  // path of an in-flight startInstall captures its own token at start and
-  // bails out if it no longer matches — handles cancel-then-restart races
-  // that a single shared "cancelled" boolean can't.
-  const attemptRef = useRef(0)
+  const begin = useOAuthAttempt(open, teamId)
 
-  useResetOnKey(String(open), () => {
+  useResetOnKey(open ? teamId : '', () => {
     if (open) setShareList(null)
     if (!open) setPhase({ kind: 'idle' })
   })
 
   function close() {
-    if (phase.kind === 'waiting') {
-      attemptRef.current += 1
-    }
     onClose()
   }
 
   async function startInstall() {
-    const attempt = ++attemptRef.current
+    const finish = begin()
 
     setPhase({ kind: 'waiting' })
     try {
@@ -52,11 +46,11 @@ export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
         teamId,
         shareList ? shareFromAllowList(shareList) : undefined,
       )
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       setPhase({
         kind: 'error',
         message: e instanceof Error ? e.message : String(e),
