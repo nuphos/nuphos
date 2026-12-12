@@ -169,8 +169,7 @@ async function scenario(page: Page, stack: Stack, proxy: Proxy) {
   await open(page, 'task, first open', taskA, { history: ACK_A })
   await focused(page, 'task, first open')
   await leave(page, taskA.title, ACK_A)
-  // The pane follows the end of the reply, so its prompt is on screen only while the reply
-  // loads, and not at all when the reply is already on hand at the click (#6780).
+  // The pane follows the reply's end; its prompt shows only while the reply loads (#6780).
   await open(page, 'task, first open, reply in progress', long, {
     history: 'LONG_END',
     typedFrom: 'LONG_START',
