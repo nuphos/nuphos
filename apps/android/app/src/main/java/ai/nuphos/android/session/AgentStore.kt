@@ -57,7 +57,7 @@ class AgentStore(
     private var disposed = false
     private var membershipRequest = 0L
     var selectedTeam: Team? by mutableStateOf(null)
-        private set
+        internal set // Fixture builds (benchmarks) pick a synthetic team; shipping code goes through [select].
 
     var conversations: List<AgentConversation> by mutableStateOf(emptyList())
         private set

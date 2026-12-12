@@ -680,3 +680,59 @@ change Android's link defaults. The website must separately trust the installed
 Play signing certificate (including the applicable signing lineage/platform), and
 Chrome may require an explicit user tap. An installed development APK's verified
 state does not establish Play verification. No link sends a message.
+
+## Performance benchmarks
+
+Two modules measure the app on a real device and never ship: `:benchmark` holds the
+Jetpack Macrobenchmarks, `:baselineprofile` records Baseline and Startup Profiles.
+Both run against the `benchmarkRelease` build of `:app`, the release build (R8,
+resource shrinking, not debuggable) signed with the debug key, installed beside a
+store build as `ai.nuphos.android.benchmark`; the test APKs install as
+`ai.nuphos.android.benchmark.test` and `ai.nuphos.android.baselineprofile`.
+Macrobenchmark needs a physical device with USB debugging; it refuses emulators
+for timing.
+
+```sh
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest
+```
+
+- `StartupBenchmark`: cold start of the launcher activity, signed out. Time to
+  initial display is the first frame; time to full display is reported by
+  `MainActivity` once the session has been restored. One run with nothing
+  compiled, one fully compiled.
+- `ChatScrollBenchmark`: frame times and peak memory while flinging through 160
+  messages on the real conversation screen.
+- `StreamingBenchmark`: frame times and peak memory while a 3,000-character
+  Markdown reply streams in over about six seconds.
+
+Results are under `benchmark/build/outputs/connected_android_test_additional_output`
+as JSON, one object per metric with min, median and max; Android Studio shows the
+same numbers in the run window.
+
+The conversation benchmarks launch `BenchmarkFixtureActivity`, a benchmark-only
+screen (`app/src/benchmarkFixture`) that renders `ConversationScreen` over an
+in-process OkHttp interceptor. The interceptor answers the conversation detail with
+a deterministic transcript and the chat request with paced `text-delta` events,
+so no account exists and nothing reaches a backend. A two-pixel marker reports the
+fixture's phase as a content description (`benchmark:loading`, `benchmark:streaming`,
+`benchmark:ready`), which the benchmarks wait for with UiAutomator.
+
+To record profiles, connect a rooted device or an AOSP emulator image and run
+
+```sh
+./gradlew :app:generateBaselineProfile
+```
+
+which drives `BaselineProfileGenerator` (cold start, then the scroll and streaming
+journeys) on the `nonMinifiedRelease` build and writes
+`app/src/release/generated/baselineProfiles/`. `StartupProfileBenchmark` in the
+same module compares a cold start with and without that profile.
+
+Release builds keep `SourceFile` and `LineNumberTable`, so traces and crash stacks
+point at source lines; the mapping file under `app/build/outputs/mapping/` resolves
+names. Debug builds install StrictMode (main-thread disk and network work, leaked
+closeables, logged under the `StrictMode` tag) and LeakCanary, which reports leaked
+activities and view models as a notification. Both are compiled out of release and
+benchmark builds. `-PnuphosComposeMetrics=true` writes the Compose compiler's
+stability and skippability reports under `app/build/compose-metrics` and
+`app/build/compose-reports`.

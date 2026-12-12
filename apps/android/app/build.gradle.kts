@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // Firebase is optional for contributor/fixture builds. Release builds must supply configuration.
@@ -104,6 +105,35 @@ android {
     }
 }
 
+// Compose compiler metrics and reports (-PnuphosComposeMetrics=true), under build/compose-metrics and
+// build/compose-reports: which composables are skippable or restartable, and which classes are stable.
+if (providers.gradleProperty("nuphosComposeMetrics").orNull == "true") {
+    composeCompiler {
+        metricsDestination = layout.buildDirectory.dir("compose-metrics")
+        reportsDestination = layout.buildDirectory.dir("compose-reports")
+    }
+}
+
+/**
+ * The measurable builds. The Baseline Profile plugin adds two release-derived build types to this module:
+ * `nonMinifiedRelease`, which :baselineprofile runs to record profiles, and `benchmarkRelease`, the
+ * release build (R8, shrinking, not debuggable) signed with the debug key that :benchmark measures.
+ * Both install beside a store build under their own application id, and both carry the synthetic
+ * conversation fixture from src/benchmarkFixture, which no shipping build type sees.
+ */
+androidComponents.finalizeDsl { extension ->
+    for (name in listOf("benchmarkRelease", "nonMinifiedRelease")) {
+        extension.buildTypes.getByName(name) {
+            applicationIdSuffix = ".benchmark"
+            buildConfigField("boolean", "PHONE_RUNTIME", "false")
+        }
+        extension.sourceSets.getByName(name) {
+            kotlin.srcDir("src/benchmarkFixture/java")
+            manifest.srcFile("src/benchmarkFixture/AndroidManifest.xml")
+        }
+    }
+}
+
 /**
  * Phone runtime executables (#6349), only with -PnuphosRuntimeExecutables=true. Writes the files pinned in
  * runtime/executables.json, each checked against its sha256, as `<abi>/lib*.so`. Nothing binary is committed.
@@ -165,6 +195,11 @@ if (runtimeExecutables) {
 }
 
 dependencies {
+    // Installs the baseline profile from the APK on first launch, and lets Macrobenchmark reset it.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
+    // Debug builds only: reports leaked activities, fragments and view models as a notification.
+    debugImplementation(libs.leakcanary.android)
     implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
     implementation("com.google.firebase:firebase-messaging")
     // Firebase Play Services transitively includes an old Fragment; ActivityResult requires >=1.3.
