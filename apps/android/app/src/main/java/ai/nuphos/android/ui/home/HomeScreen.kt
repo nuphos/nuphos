@@ -945,24 +945,6 @@ private fun HomePage.icon(selected: Boolean): ImageVector = when (this) {
     HomePage.Inbox -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
 }
 
-@Composable
-fun PlaceholderPage(page: HomePage) {
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(page.icon(true), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(page.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
-        Text(
-            stringResource(R.string.coming_soon),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
-}
-
 @OptIn(androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun AdaptiveHomePanes(
