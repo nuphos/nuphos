@@ -10,19 +10,17 @@ const sizeClasses: Record<CountBadgeSize, string> = {
 }
 
 /**
- * A count of unread replies or work that needs the person. Attention keeps the
- * needs-you pigment; unread replies use the neutral action pigment.
+ * How many things wait on the person. It uses the attention pigment, the one
+ * reserved for "needs you", so every such count reads the same across the app.
  */
 export function CountBadge({
   count,
   size = 'md',
-  tone = 'attention',
   label,
   id,
   className,
 }: {
   count: number
-  tone?: 'attention' | 'unread'
   size?: CountBadgeSize
   /** Names the count for assistive technology when the number alone is unclear. */
   label?: string
@@ -35,7 +33,7 @@ export function CountBadge({
       aria-label={label}
       className={clsx(
         'inline-flex shrink-0 items-center justify-center rounded-full leading-none tabular-nums text-inverse',
-        tone === 'attention' ? 'bg-status-attention' : 'bg-action-primary',
+        'bg-status-attention',
         sizeClasses[size],
         className,
       )}

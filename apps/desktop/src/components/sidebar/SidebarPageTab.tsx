@@ -118,14 +118,7 @@ export function SidebarPageTab({
             {shortcutHint}
           </kbd>
         )}
-        {count > 0 && (
-          <CountBadge
-            count={count}
-            size="sm"
-            tone={page === 0 ? 'unread' : 'attention'}
-            className="absolute -right-1 -top-1"
-          />
-        )}
+        {count > 0 && <CountBadge count={count} size="sm" className="absolute -right-1 -top-1" />}
       </Tooltip>
     </Reorder.Item>
   )
