@@ -8,6 +8,10 @@ import { applyLinearIssueWebhook } from './linear-issue-webhook'
 let updates: unknown[] = []
 
 useAgentDb({
+  resourceLinks: () => ({
+    updateMany: async () => ({ modifiedCount: 0 }),
+  }),
+
   agentConversations: () => ({
     updateMany: async (...args: unknown[]) => {
       updates.push(args)

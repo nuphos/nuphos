@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { agentConversations } from './db'
+import { resourceLinks, agentConversations } from './db'
 
 const linearIssueEvent = z.object({
   type: z.literal('Issue'),
@@ -31,5 +31,15 @@ export async function applyLinearIssueWebhook(payload: unknown) {
       },
     },
     { arrayFilters: [{ 'resource.key': key }] },
+  )
+  await resourceLinks().updateMany(
+    { 'resource.key': key },
+    {
+      $set: {
+        'resource.title': `${identifier} ${title}`.slice(0, 300),
+        'resource.state': state.name,
+        'resource.stateType': state.type,
+      },
+    },
   )
 }

@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { agentConversations } from '@/lib/agent/db'
+import { resourceLinks, agentConversations } from '@/lib/agent/db'
 import { readableConversationScope } from '@/lib/agent/db/access'
 import { escapeRegExp } from '@/lib/agent/db/shared'
 import { getTeamMembership } from '@/lib/identity'
@@ -36,18 +36,24 @@ export async function nuphosFindPrSessions(
 
   if (!(await getTeamMembership(ctx.userId, teamId)))
     return toolError(`You are not a member of team ${teamId}.`)
+  const criteria = {
+    provider: 'github',
+    repository: new RegExp(`^${escapeRegExp(repository)}$`, 'i'),
+    number,
+    kind: { $ne: 'issue' },
+  }
+  const ids = await resourceLinks().distinct('conversationId', {
+    teamId,
+    'resource.provider': 'github',
+    'resource.repository': criteria.repository,
+    'resource.number': number,
+    'resource.kind': criteria.kind,
+  })
   const conversations = await agentConversations()
     .find(
       readableConversationScope(
         {
-          linkedResources: {
-            $elemMatch: {
-              provider: 'github',
-              repository: new RegExp(`^${escapeRegExp(repository)}$`, 'i'),
-              number,
-              kind: { $ne: 'issue' },
-            },
-          },
+          $and: [{ $or: [{ linkedResources: { $elemMatch: criteria } }, { _id: { $in: ids } }] }],
           ...(cursor ? { _id: { $lt: new ObjectId(cursor) } } : {}),
         },
         ctx.userId,

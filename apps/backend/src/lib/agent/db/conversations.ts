@@ -1,6 +1,4 @@
-// From the registry-free stamp module, NOT runtime.ts — runtime pulls the
-// provider registry, whose native adapter reaches identity.ts and back into
-// this file (import cycle).
+// Import the registry-free stamp to avoid a runtime → identity → conversations cycle.
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
 
@@ -9,6 +7,7 @@ import { fallbackTitle } from '../title-fallback'
 
 import { initialReadGrants, readableConversationScope } from './access'
 import { recordAgentEvent } from './events'
+import { withLinks } from './resource-links'
 import { agentConversations, agentMessages, withTeamScope } from './shared'
 import { initialWatcherIds } from './watch'
 
@@ -22,7 +21,6 @@ import type {
 } from './shared'
 import type { ConversationTimelineEvent } from './timeline-events'
 
-// Model-fallback helpers live in a sibling file; re-exported so import paths hold.
 export {
   buildModelFallbackMark,
   getConversationModelFallbackModelId,
@@ -144,13 +142,15 @@ export async function getConversation(
   userId: string,
   teamId?: string,
 ): Promise<AgentConversation | null> {
-  return await agentConversations().findOne(withTeamScope({ sessionId, userId }, teamId))
+  const scope = withTeamScope({ sessionId, userId }, teamId)
+
+  return withLinks(await agentConversations().findOne(scope))
 }
 
 export async function getConversationBySessionId(
   sessionId: string,
 ): Promise<AgentConversation | null> {
-  return await agentConversations().findOne({ sessionId })
+  return withLinks(await agentConversations().findOne({ sessionId }))
 }
 
 export async function setConversationPreviewContext(
@@ -264,10 +264,10 @@ export async function getReadableConversation(
   const scope = readableConversationScope({ sessionId }, viewerUserId, teamId)
   const shared = await agentConversations().findOne(scope)
 
-  if (shared || !scope.teamId) return shared
+  if (shared || !scope.teamId) return withLinks(shared)
   const other = await agentConversations().findOne({ sessionId, teamId: scope.teamId })
 
-  return other && (await canReplyIn(other, viewerUserId)) ? other : null
+  return other && (await canReplyIn(other, viewerUserId)) ? withLinks(other) : null
 }
 
 /** The session's newest assistant message, read alone: a long transcript runs to hundreds of MB. */

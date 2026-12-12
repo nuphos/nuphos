@@ -2,8 +2,8 @@ import { z } from 'zod'
 
 import { logEvent } from '@/lib/observability'
 
-import { agentConversations } from './db'
 import { readPull } from './github-pull-health'
+import { updateLinkedPull } from './resource-updates'
 import { allowedResourceRecipients } from './session-resource-lookup'
 
 import type { SettledCi } from './github-pull-health'
@@ -97,11 +97,7 @@ async function refreshPullHealth(target: HealthTarget) {
   const number = Number(target.key.split('/').pop())
   const read = await readPull(target.installationId, target.repository, number)
 
-  await agentConversations().updateMany(
-    { _id: { $in: recipients } },
-    { $set: { 'linkedResources.$[resource].health': read?.health ?? null } },
-    { arrayFilters: [{ 'resource.key': target.key }] },
-  )
+  await updateLinkedPull(recipients, target.key, { health: read?.health ?? null })
 
   return read?.ci ?? null
 }

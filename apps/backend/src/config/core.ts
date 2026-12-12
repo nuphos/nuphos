@@ -53,6 +53,7 @@ export function coreConfig() {
     // derive a stable replica identity for the redis pub/sub channel.
     hostname: optional('HOSTNAME'),
     mongoUri: required('MONGODB_URI'),
+    migrateResourceLinks: bool('NUPHOS_MIGRATE_RESOURCE_LINKS', false),
     mongoDb: process.env.MONGODB_DB ?? 'atlas',
     admin: {
       // Admin access = membership in this team. No default: unset denies admin
