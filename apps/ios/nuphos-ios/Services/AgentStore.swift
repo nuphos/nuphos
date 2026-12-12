@@ -1123,8 +1123,6 @@ final class AgentStore {
     func startPolling() {
         guard loadsHistory else { return }
         guard poller == nil else { return }
-        #if DEBUG
-        #endif
         poller = Task { [weak self] in
             while !Task.isCancelled {
                 guard let store = self else { return }

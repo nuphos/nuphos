@@ -179,17 +179,8 @@ extension BotQuestion {
     var snoozedDate: Date? { Self.date(request.snoozedUntil) }
 
     private static func date(_ raw: String?) -> Date? {
-        guard let raw else { return nil }
-        return fractionalISO.date(from: raw) ?? plainISO.date(from: raw)
+        raw.flatMap(NuphosAPI.parseDate)
     }
-
-    // Made once: a formatter is costly to build, and the Inbox reads these on every poll and sort (#6513).
-    private static let fractionalISO: ISO8601DateFormatter = {
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso
-    }()
-    private static let plainISO = ISO8601DateFormatter()
 
     /// The conversation that asked, opened in the app like any Nuphos link.
     func link(team: String) -> URL {

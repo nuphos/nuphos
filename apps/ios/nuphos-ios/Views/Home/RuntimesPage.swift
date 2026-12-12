@@ -65,12 +65,14 @@ struct RuntimesPage: View {
         .environment(\.desktopBeside, nil)
         .task(id: store.selectedTeam?.id) {
             if store.teams.isEmpty { await store.loadTeams() }
-            async let agents: Void = store.loadRuntimes()
-            async let quotas: Void = store.loadQuotas()
-            _ = await (agents, quotas)
+            await store.loadRuntimes()
         }
+        // Quotas are re-read each time the page appears, the team changes or the
+        // app returns to the foreground (pull-to-refresh used to be the only way),
+        // then the devices are polled until the page goes away.
         .task(id: "\(store.selectedTeam?.id ?? ""): \(scenePhase == .active)") {
             guard scenePhase == .active else { return }
+            await store.loadQuotas()
             await store.pollAgentDevices()
         }
         // Desktop's Add computer, beside the list as well as in its empty state.

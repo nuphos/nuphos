@@ -30,9 +30,10 @@ struct ConnectorsPage: View {
             } message: {
                 Text(connectors.connectError ?? "")
             }
-            // Each time the page appears, and when the team changes: nothing else refreshes it.
+            // As the page appears and when the team changes, re-read only if the
+            // last reading is older than `ConnectorsStore.freshFor`.
             .task(id: team?.id) {
-                if let id = team?.id { await connectors.load(teamId: id, force: true) }
+                if let id = team?.id { await connectors.load(teamId: id) }
             }
     }
 
