@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">로그인이 완료되지 않았습니다. 입력 정보와 연결을 확인한 후 다시 시도하세요.</string>
     <string name="shell_auth_incomplete_connection">로그인이 완료되지 않았습니다. 연결을 확인한 후 다시 시도하세요.</string>
     <string name="shell_set_up_workspace">팀 설정</string>
-    <string name="shell_workspace_setup_body">팀을 만들거나, 참여 가능한 팀에 참여하거나, 초대 링크로 초대를 수락한 뒤 새로고침하세요.</string>
+    <string name="shell_workspace_setup_body">팀을 만들거나, 참여 가능한 팀에 참여하거나, 받은 초대를 수락하세요.</string>
     <string name="shell_workspace_name">팀 이름</string>
     <string name="shell_create_workspace">팀 만들기</string>
     <string name="shell_workspaces_to_join">참여할 수 있는 팀</string>

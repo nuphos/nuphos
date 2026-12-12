@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">Proses masuk tidak selesai. Periksa detail dan koneksi Anda, lalu coba lagi.</string>
     <string name="shell_auth_incomplete_connection">Proses masuk tidak selesai. Periksa koneksi Anda, lalu coba lagi.</string>
     <string name="shell_set_up_workspace">Siapkan tim</string>
-    <string name="shell_workspace_setup_body">Buat tim, bergabung dengan tim yang tersedia, atau muat ulang setelah menerima undangan dari tautannya.</string>
+    <string name="shell_workspace_setup_body">Buat tim, bergabung dengan tim yang tersedia, atau terima undangan yang Anda terima.</string>
     <string name="shell_workspace_name">Nama tim</string>
     <string name="shell_create_workspace">Buat tim</string>
     <string name="shell_workspaces_to_join">Tim yang dapat Anda ikuti</string>

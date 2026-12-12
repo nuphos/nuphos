@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">La connexion n’a pas abouti. Vérifiez vos informations et votre connexion, puis réessayez.</string>
     <string name="shell_auth_incomplete_connection">La connexion n’a pas abouti. Vérifiez votre connexion réseau, puis réessayez.</string>
     <string name="shell_set_up_workspace">Configurer une équipe</string>
-    <string name="shell_workspace_setup_body">Créez une équipe, rejoignez une équipe disponible ou actualisez après avoir accepté une invitation via son lien.</string>
+    <string name="shell_workspace_setup_body">Créez une équipe, rejoignez une équipe disponible ou acceptez une invitation reçue.</string>
     <string name="shell_workspace_name">Nom de l’équipe</string>
     <string name="shell_create_workspace">Créer l’équipe</string>
     <string name="shell_workspaces_to_join">Équipes que vous pouvez rejoindre</string>

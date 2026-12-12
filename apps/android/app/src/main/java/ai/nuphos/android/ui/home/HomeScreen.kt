@@ -104,9 +104,13 @@ import ai.nuphos.android.ui.agent.NewChatComposer
 import androidx.navigation.navArgument
 import ai.nuphos.android.model.HomePage
 import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.data.InvitationsApi
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.data.WorkspaceApi
+import ai.nuphos.android.session.InvitationsStore
 import ai.nuphos.android.session.WorkspaceSetupStore
+import ai.nuphos.android.ui.invitations.InvitationsBanner
+import ai.nuphos.android.ui.invitations.InvitationsSheet
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.ui.workspace.WorkspaceSetupSheet
 import ai.nuphos.android.data.NuphosApi
@@ -423,6 +427,7 @@ fun HomeScreen(
     val context = LocalContext.current
     var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
+    var showInvitations by remember { mutableStateOf(false) }
     val auth = LocalAuthSession.current
     var showWorkspacePicker by remember(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -460,6 +465,23 @@ fun HomeScreen(
             }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, auth.workspaceWriteReview, setupStrings)
     }
     DisposableEffect(setup) { onDispose { setup.close() } }
+    // Invitations to a team, answered here; an accepted one selects its team, as joining from the setup sheet does.
+    val invitations = remember(store, auth.generation, auth.token, AiAccess.revision, setupEpoch) {
+        val accountGeneration = auth.generation
+        val token = auth.token.orEmpty()
+        val access = AiAccess.bind(token)
+        // Invitations belong to the account, so a team created or joined from the setup sheet must not end them.
+        val current = { auth.generation == accountGeneration && auth.token == token && auth.user?.id == user.id && access() }
+        InvitationsStore(InvitationsApi(token), WorkspaceApi(token), setupScope, current,
+            { saved, selected ->
+                if (!current()) false else {
+                    val accepted = store.acceptMemberships(saved, selected?.id)
+                    if (accepted && selected != null) { showInvitations = false; showSetup = false }
+                    accepted
+                }
+            }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, setupStrings)
+    }
+    DisposableEffect(invitations) { onDispose { invitations.close() } }
     LaunchedEffect(store.workspaceRevision, auth.generation, auth.token, AiAccess.revision) {
         if (!setup.isSourceCurrent()) {
             setup.close()
@@ -472,6 +494,10 @@ fun HomeScreen(
     // The workspace's open questions, polled while in the foreground as Desktop's badge is.
     val inbox = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.openQuestions() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    // An invitation can arrive while the app is open, so Home looks again each time it is shown.
+    LaunchedEffect(invitations, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { invitations.refresh() }
+    }
     LaunchedEffect(inbox, lifecycle) {
         if (inbox == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -605,6 +631,7 @@ fun HomeScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
+            InvitationsBanner(invitations) { showInvitations = true }
             if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Inbox) {
                 // As iOS's Inbox: its own setup page, not the shared prompt.
                 Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -685,7 +712,8 @@ fun HomeScreen(
             ai.nuphos.android.ui.agent.RuntimesPage()
         }
     }
-    if (showSetup) WorkspaceSetupSheet(setup) { showSetup = false }
+    if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
+    if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
     if (showProfile) {
         ProfileSheet(
             user = user,

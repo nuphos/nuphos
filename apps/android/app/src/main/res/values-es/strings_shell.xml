@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">El inicio de sesión no se completó. Revisa tus datos y tu conexión, y vuelve a intentarlo.</string>
     <string name="shell_auth_incomplete_connection">El inicio de sesión no se completó. Comprueba tu conexión y vuelve a intentarlo.</string>
     <string name="shell_set_up_workspace">Configurar un equipo</string>
-    <string name="shell_workspace_setup_body">Crea un equipo, únete a uno disponible o actualiza después de aceptar una invitación desde su enlace.</string>
+    <string name="shell_workspace_setup_body">Crea un equipo, únete a uno disponible o acepta una invitación que recibiste.</string>
     <string name="shell_workspace_name">Nombre del equipo</string>
     <string name="shell_create_workspace">Crear equipo</string>
     <string name="shell_workspaces_to_join">Equipos a los que puedes unirte</string>

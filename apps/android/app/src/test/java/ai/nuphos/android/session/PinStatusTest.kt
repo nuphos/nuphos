@@ -29,6 +29,14 @@ class PinStatusTest {
         assertNull(pinStatus(bot.copy(unread = JsonValue.Bool(false)), listOf(other)))
     }
 
+    @Test fun aDispatchedTaskWhoseOnlyQuestionIsSnoozedDoesNotAskForInputTillItsTime() {
+        val read = bot.copy(unread = JsonValue.Bool(false))
+        fun task(until: String) = AgentConversation("task", parentSessionId = "bot",
+            inputRequests = listOf(InputRequest("question", snoozedUntil = until)))
+        assertNull(pinStatus(read, listOf(read, task("2999-01-01T00:00:00Z"))))
+        assertEquals(PinStatus.Waiting, pinStatus(read, listOf(read, task("2000-01-01T00:00:00Z"))))
+    }
+
     @Test fun disconnectedNativeRuntimeDoesNotShowAnOldActiveRunAsRunning() {
         val disconnected = bot.copy(runtimeState = JsonValue.parse("""{"state":"active","phase":"resume_disconnected"}"""),
             activeRun = JsonValue.obj("streamId" to JsonValue.Str("old")))

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { t } from '../../i18n'
+import { showBotTrigger } from '../../lib/botDetailsPanel'
 import { copyTransferImage } from '../agent/panel/copyTransferImage'
 import { useAgentLinks } from '../agent/panel/useAgentLinks'
 import { renderAtlasMentionLink, renderMemberMentionLink } from '../agent/panel/messageInlineLinks'
@@ -15,6 +16,9 @@ import { endsInboxAnswer, replyTo, textOf } from './channelReply'
 import { ChannelMessage } from './ChannelPost'
 import { sentSinceOpening, startsTimeGap, timeGapLabel } from './chatTime'
 import { Typing } from './ChannelTyping'
+import { entityRefOfHref } from './entityRefParts'
+import { EntityChip } from './EntityRefs'
+import { EntitySheet } from './EntitySheet'
 import { useOpenAtPost, usePostJump } from './postJump'
 import { postMenuItems } from './postMenu'
 
@@ -24,6 +28,7 @@ import type {
   AgentTimelineEvent,
   ChannelAgent,
 } from '../../api'
+import type { Entity } from './EntityRefs'
 import type { PostMenu } from './postMenu'
 import type { ReactNode } from 'react'
 
@@ -132,18 +137,49 @@ export function ChannelMessages({
   const renderAgentLink = useAgentLinks(teamId, onOpenNuphosLink)
 
   useOpenAtPost(channelId)
+  // A to-do or Inbox card a post names opens over the chat.
+  const [sheet, setSheet] = useState<Entity | null>(null)
+  const openTask = useCallback(
+    (sessionId: string) => onOpenNuphosLink?.(`/teams/${teamId}/agent/${sessionId}`),
+    [teamId, onOpenNuphosLink],
+  )
+  // Schedules and conversations are places: they open where they live.
+  const openEntity = useCallback(
+    (entity: Entity) => {
+      const { sessionId } = entity.target
+
+      if (entity.kind === 'thread') openTask(entity.id)
+      else if (entity.kind !== 'trigger') setSheet(entity)
+      else if (sessionId) {
+        openTask(sessionId)
+        showBotTrigger(sessionId, entity.id)
+      }
+    },
+    [openTask],
+  )
   // One function across renders: a new one makes every post rebuild its text,
   // which drops a selection the reader is dragging.
   const renderLink = useCallback(
-    (href: string, children: ReactNode) =>
-      renderMemberMentionLink(href, children, teamId) ??
-      renderAtlasMentionLink(href, children, onOpenNuphosLink) ??
-      renderAgentLink(href, children),
-    [teamId, renderAgentLink, onOpenNuphosLink],
+    (href: string, children: ReactNode) => {
+      const entity = entityRefOfHref(href)
+
+      return (
+        (entity && (
+          <EntityChip teamId={teamId} entity={entity} onOpen={openEntity}>
+            {children}
+          </EntityChip>
+        )) ??
+        renderMemberMentionLink(href, children, teamId) ??
+        renderAtlasMentionLink(href, children, onOpenNuphosLink) ??
+        renderAgentLink(href, children)
+      )
+    },
+    [teamId, renderAgentLink, onOpenNuphosLink, openEntity],
   )
   const links = {
     channelId,
     renderLink,
+    onOpenEntity: openEntity,
     onLinkClick: onOpenNuphosLink,
     agentMentions: agents.flatMap((agent) =>
       agent.title ? [{ id: AGENT_MENTION + agent.sessionId, displayName: agent.title }] : [],
@@ -235,6 +271,14 @@ export function ChannelMessages({
         <Fragment key={row.key}>{row.node}</Fragment>
       ))}
       <Typing agents={agents} channelId={channelId} />
+      {sheet && (
+        <EntitySheet
+          teamId={teamId}
+          entity={sheet}
+          onClose={() => setSheet(null)}
+          onOpenTask={openTask}
+        />
+      )}
       {menuItems.length > 0 && menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={menuItems} />
       )}

@@ -75,7 +75,7 @@
     <string name="shell_auth_incomplete">登入未完成。請檢查你的資料與網路連線，然後再試一次。</string>
     <string name="shell_auth_incomplete_connection">登入未完成。請檢查網路連線，然後再試一次。</string>
     <string name="shell_set_up_workspace">設定團隊</string>
-    <string name="shell_workspace_setup_body">建立團隊、加入可用的團隊，或在透過邀請連結接受邀請後重新整理。</string>
+    <string name="shell_workspace_setup_body">建立團隊、加入可用的團隊，或接受你收到的邀請。</string>
     <string name="shell_workspace_name">團隊名稱</string>
     <string name="shell_create_workspace">建立團隊</string>
     <string name="shell_workspaces_to_join">你可以加入的團隊</string>

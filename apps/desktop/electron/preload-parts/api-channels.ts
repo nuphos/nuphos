@@ -6,6 +6,7 @@ import type {
   BotImportTarget,
   StarterBotOptions,
 } from '../../src/api/bot-import-types'
+import type { EntityRef } from '../../src/api/entity-ref-types'
 
 export const channelsApi = {
   agentGetBotImportStatus: (target: BotImportTarget, id: string) =>
@@ -39,6 +40,8 @@ export const channelsApi = {
     },
   ) => ipcRenderer.invoke('agent:createBot', teamId, bot),
   agentGetTeamDirectory: (teamId: string) => ipcRenderer.invoke('agent:getTeamDirectory', teamId),
+  agentResolveEntityRefs: (teamId: string, refs: EntityRef[]) =>
+    ipcRenderer.invoke('agent:resolveEntityRefs', teamId, refs),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     ipcRenderer.invoke('agent:setBotPublic', sessionId, teamId, isPublic),
   agentListBotGuestChats: (botId: string, teamId: string) =>
