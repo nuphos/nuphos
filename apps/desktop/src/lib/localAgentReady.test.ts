@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { localAgentReady, pendingLocalAgents } from './localAgentReady.ts'
+import { localAgentReady } from './localAgentReady.ts'
 
 import type { AgentCliStatus, LocalRuntimeState } from '../api/device-types.ts'
 
@@ -29,33 +29,4 @@ test('unknown while the CLIs are still being checked or nobody is signed in', ()
   assert.equal(localAgentReady(state(null, missing)), null)
   assert.equal(localAgentReady(null), null)
   assert.equal(localAgentReady({ ...state(missing, missing), userId: null }), null)
-})
-
-test('signed-out local Claude remains selectable for sign-in without duplicating catalog entries', () => {
-  const local = { ...state(signedOut, signedOut), deviceId: 'device' }
-  const pending = pendingLocalAgents(local, [])
-
-  assert.equal(pending.length, 1)
-  assert.equal(pending[0].provider, 'claude-code')
-  assert.equal(pending[0].local?.signedIn, false)
-  assert.deepEqual(pendingLocalAgents(local, pending), [])
-})
-
-test('a signed-in Grok Build or OpenCode is listed under the id the backend gives it', () => {
-  const agent = (cli: AgentCliStatus) => ({ available: true, online: false, cli })
-  const local = {
-    ...state(missing, missing),
-    agents: {
-      'claude-code': agent(missing),
-      codex: agent(missing),
-      grok: agent({ installed: true, path: '/bin/grok', loggedIn: true }),
-      opencode: agent({ installed: true, path: '/bin/opencode', loggedIn: false }),
-    },
-    deviceId: 'device',
-  }
-
-  assert.deepEqual(
-    pendingLocalAgents(local, []).map(({ id, label }) => [id, label]),
-    [['local_u1_device_grok', 'This computer · Grok Build']],
-  )
 })

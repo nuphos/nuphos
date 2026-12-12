@@ -30,6 +30,7 @@ export const ACCESS_EDITABLE_PROVIDERS: Partial<
   figma: 'figma',
   supabase: 'supabase',
   vercel: 'vercel',
+  canva: 'canva',
   resend: 'resend',
   sonarqube: 'sonarqube',
   vanta: 'vanta',

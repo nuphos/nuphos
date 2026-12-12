@@ -27,6 +27,7 @@ export const CONNECT_SELECTION_KEY = {
   figma: 'figmaIntegrationIds',
   supabase: 'supabaseIntegrationIds',
   vercel: 'vercelIntegrationIds',
+  canva: 'canvaIntegrationIds',
   upstash: 'upstashAccountIds',
   resend: 'resendIntegrationIds',
   trello: 'trelloIntegrationIds',
@@ -65,7 +66,8 @@ const isPersonalProvider = (id: unknown): id is PersonalCredentialProvider =>
 // selection. `available`: exactly one bound credential, so one click selects it.
 // `choose`: several, so the user picks the one they mean in the credential picker.
 export type ConnectPhase = 'idle' | 'connecting' | 'cancelled' | 'error'
-export type ConnectRowStatus = 'connected' | 'available' | 'choose' | ConnectPhase
+// `reconnect`: the member's own credential, refused by its provider, so they sign in again.
+export type ConnectRowStatus = 'connected' | 'available' | 'choose' | 'reconnect' | ConnectPhase
 
 /**
  * An integration `request_user_decision` and its Connect card: `providers` asks
@@ -179,6 +181,7 @@ export function parseChoiceRequest(value: unknown): {
   options: string[]
   multiSelect?: boolean
   questions?: DecisionQuestion[]
+  files?: string[]
 } | null {
   if (
     !value ||
@@ -187,14 +190,10 @@ export function parseChoiceRequest(value: unknown): {
     parseSecretRequest(value)
   )
     return null
-  const { category, question, body, options, multiSelect, questions } = value as {
-    category?: unknown
-    question?: unknown
-    body?: unknown
-    options?: unknown
-    multiSelect?: unknown
-    questions?: unknown
-  }
+  const { category, question, body, options, multiSelect, questions, files } = value as Record<
+    string,
+    unknown
+  >
   const parsedQuestions = parseDecisionQuestions(questions)
 
   if (typeof question !== 'string' || !question.trim()) return null
@@ -208,6 +207,8 @@ export function parseChoiceRequest(value: unknown): {
       : [],
     ...(multiSelect === true ? { multiSelect: true } : {}),
     ...(parsedQuestions ? { questions: parsedQuestions } : {}),
+    // Checked by the server as finished transfer groups.
+    ...(Array.isArray(files) && files.length ? { files: files as string[] } : {}),
   }
 }
 
@@ -249,16 +250,22 @@ export function connectBlock(
 
 /**
  * A row for the member's own credential: selected only by personalCredentialIds,
- * never by a team binding or identity; `available` once they have connected it.
+ * never by a team binding or identity; `available` once they have connected it,
+ * `reconnect` while the provider refuses every account they connected for it.
  */
 export function personalConnectStatus(
   provider: PersonalCredentialProvider,
   selected: AgentCredentialSelection,
-  own: readonly { provider: string }[],
+  own: readonly { provider: string; status?: string }[],
 ): ConnectRowStatus {
+  const accounts = own.filter((credential) => credential.provider === provider)
+
+  if (accounts.length > 0 && accounts.every((c) => c.status === 'reconnect_required')) {
+    return 'reconnect'
+  }
   if ((selected.personalCredentialIds ?? []).includes(provider)) return 'connected'
 
-  return own.some((credential) => credential.provider === provider) ? 'available' : 'idle'
+  return accounts.length > 0 ? 'available' : 'idle'
 }
 
 /** Ids of `provider` present in `after` but not in `before`: what a bind just added. */

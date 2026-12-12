@@ -62,7 +62,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
   {
     id: 'design',
     label: t('Design'),
-    catalog: ['figma'],
+    catalog: ['figma', 'canva'],
   },
   {
     id: 'source-control',

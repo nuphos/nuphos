@@ -61,3 +61,13 @@ test('Vercel appears in the Cloud catalog only', () => {
   )
   assert.equal(groups[0].title, 'Cloud')
 })
+
+test('Canva appears in the Design catalog only', () => {
+  const groups = CATALOG.filter((category) => category.items.some((item) => item.key === 'canva'))
+
+  assert.deepEqual(
+    groups.map((category) => category.id),
+    ['design'],
+  )
+  assert.equal(groups[0].title, 'Design')
+})

@@ -23,6 +23,12 @@ enum PushTargetTests {
         check(PushTarget(userInfo: ["sessionId": "s1"]) == nil, "a notification without a team opens nothing")
         check(PushTarget(userInfo: ["teamId": "t1", "sessionId": ""]) == nil, "a notification with an empty session opens nothing")
 
+        // A Bot's notification names the Bot's chat; a plain Task's names none.
+        let bot = PushTarget(userInfo: ["teamId": "t1", "sessionId": "task1", "botId": "bot1"])
+        check(bot?.botId == "bot1" && bot?.sessionId == "task1", "a notification keeps the Bot it opens")
+        check(bare?.botId == nil, "a Task notification opens the Task")
+        check(PushTarget(userInfo: ["teamId": "t1", "sessionId": "s1", "botId": ""])?.botId == nil, "an empty Bot id opens the Task")
+
         print("PushTargetTests: ok")
     }
 }

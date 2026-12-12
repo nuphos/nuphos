@@ -61,6 +61,8 @@ test('concurrent requests introduce the Bot once, in its own chat', async () => 
   expect(calls[0]).toContain('channelId chat')
   expect(calls[0]).toContain('channel_post')
   expect(calls[0]).toContain('one focused question')
+  // #6575: the first question is a card, never the end of the introduction post.
+  expect(calls[0]).toContain('then call request_user_decision with category preference')
 })
 test('ordinary existing Bots are never reintroduced', async () => {
   delete bot.botOnboarding

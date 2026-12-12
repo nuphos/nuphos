@@ -323,9 +323,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             let content = if plain {
                 MarkdownContent(blocks: [.paragraph(content: [.text(text)])], rendered: [:], highlightMaps: [:])
             } else if keepsLineBreaks {
-                MarkdownContent(markdown: text, theme: theme).endingBareURLs.keepingLineBreaks
+                MarkdownContent(markdown: text, theme: theme).linkingURLs.keepingLineBreaks
             } else {
-                MarkdownContent(markdown: text, theme: theme).endingBareURLs
+                MarkdownContent(markdown: text, theme: theme).linkingURLs
             }
             fills = content.blocks.contains(where: \.isWide)
             view.setContentImmediately(content, theme: theme)
@@ -410,9 +410,14 @@ private extension MarkdownContent {
 
 /// Each bare URL ends where `BareURL` says, not at the next ASCII space. GFM
 /// gives a bare URL a link whose text is that URL (a bare `www.` gets `http://`).
+/// Inline code that is nothing but a web address links to it too, keeping its
+/// code look: people quote a URL in backticks and still expect to open it.
 private extension MarkdownContent {
-    var endingBareURLs: MarkdownContent {
-        let ended = blocks.rewrite { (node: MarkdownInlineNode) -> [MarkdownInlineNode] in
+    var linkingURLs: MarkdownContent {
+        let linked = blocks.rewrite { (node: MarkdownInlineNode) -> [MarkdownInlineNode] in
+            if case let .code(code) = node, BareURL.isWhole(code) {
+                return [.link(destination: code, children: [node])]
+            }
             guard case let .link(destination, children) = node, children.count == 1,
                   case let .text(literal) = children[0], destination.hasSuffix(literal),
                   let split = BareURL.split(literal)
@@ -420,7 +425,7 @@ private extension MarkdownContent {
             let url = String(destination.dropLast(split.rest.count))
             return [.link(destination: url, children: [.text(split.url)]), .text(split.rest)]
         }
-        return MarkdownContent(blocks: ended, rendered: rendered, highlightMaps: highlightMaps, locale: locale)
+        return MarkdownContent(blocks: linked, rendered: rendered, highlightMaps: highlightMaps, locale: locale)
     }
 }
 

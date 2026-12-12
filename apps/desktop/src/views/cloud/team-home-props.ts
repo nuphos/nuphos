@@ -22,6 +22,7 @@ import type {
   FigmaIntegration,
   SupabaseIntegration,
   VercelIntegration,
+  CanvaIntegration,
   OnpremCluster,
   PlaudAccount,
   PosthogIntegration,
@@ -56,6 +57,7 @@ export type TeamHomeViewProps = {
   figmaIntegrations: FigmaIntegration[]
   supabaseIntegrations: SupabaseIntegration[]
   vercelIntegrations: VercelIntegration[]
+  canvaIntegrations: CanvaIntegration[]
   onpremClusters: OnpremCluster[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]

@@ -1,1 +1,1 @@
-Feature: show and add emoji reactions on messages, paste from and copy to your phone in the remote desktop view, and open integration questions as cards in the chat.
+Feature: Team invitations on Home are redesigned as cards you can accept or reject, and files an agent attaches to a question now show in your Inbox and in Bot question cards, with previews for images and videos.

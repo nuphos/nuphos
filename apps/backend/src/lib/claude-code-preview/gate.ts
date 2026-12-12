@@ -1,12 +1,11 @@
 // Wire-level validators for OpenAB runtime endpoints. Routing itself has no
-// gate: the team's selected agent runtime plus registry resolution decide
+// gate: the team's selected agent runtime plus the computer it resolves to decide
 // where a turn runs.
 export type ClaudeCodePreviewConfig = {
   developmentControlKey?: string
   codexDevelopmentControlKey?: string
-  tokenEncryptionKey?: string
   codexDevelopmentRuntimeEndpoint?: { url: string; authKey: string }
-  /** Development-only endpoint that bypasses the shared runtime registry. */
+  /** Development-only endpoint that bypasses computers. */
   developmentRuntimeEndpoint?: {
     url: string
     authKey: string
@@ -30,7 +29,7 @@ export function resolveDevelopmentRuntimeEndpoint(
     // A lone var is a stray leftover, not an opt-in; it must not abort a
     // CI/staging boot. Both vars present is deliberate, so an invalid value
     // below still fails the boot rather than silently routing to the real
-    // team runtime registry.
+    // computers.
     console.warn(
       '[claude-code-preview] Ignoring the development runtime override: ' +
         `${prefix}_DEV_URL and ${prefix}_DEV_AUTH_KEY must be set together.`,

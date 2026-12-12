@@ -1,6 +1,7 @@
 // #3299: a download in an agent's browser tab is saved with no save dialog, and the agent hears where.
 // The person sees it too: a notice in the tab's window says it started and where it went.
 import { execFileSync } from 'node:child_process'
+import { appDeviceId } from './backend-log.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -83,7 +84,7 @@ export const browserDownloadScenarios: Scenario[] = [
 
         await send(
           page,
-          `Browse E2E_CALL local_browser ${JSON.stringify({ label: 'Download the file', ...args })} E2E_DELIVERY:${marker}`,
+          `Browse E2E_CALL local_browser ${JSON.stringify({ label: 'Download the file', device: appDeviceId(stack), ...args })} E2E_DELIVERY:${marker}`,
         )
         await page.getByText(`ACK E2E_DELIVERY:${marker}`).waitFor()
         const answer = JSON.stringify(

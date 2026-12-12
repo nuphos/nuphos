@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
+import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
@@ -73,13 +74,23 @@ export const runtimeSettingsScenarios: Scenario[] = [
       closed.close()
       const bin = join(home, '.local', 'bin')
       const codex = join(bin, 'codex')
+      // The computer's own Codex login, which its agent links to.
+      const login = join(home, '.codex', 'auth.json')
       let saved: string | undefined
+      let deviceId: string | undefined
 
       mkdirSync(bin, { recursive: true })
       writeFileSync(codex, CODEX, { mode: 0o755, flag: 'wx' })
+      mkdirSync(join(home, '.codex'), { recursive: true })
+      writeFileSync(login, '{"OPENAI_API_KEY":"sk-e2e-own"}', { flag: 'wx' })
       try {
-        const { userId, deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh())
+        const { userId, ...state } = await page.evaluate(() => window.api.localRuntimeRefresh())
 
+        deviceId = state.deviceId
+        // Linked with the computer's own sign-in (#6501), which then lapses.
+        await page.evaluate(() => window.api.localRuntimeAdopt('codex'))
+        rmSync(login)
+        await page.evaluate(() => window.api.localRuntimeRefresh())
         await until('this computer’s Codex runtime to be listed', () =>
           page.evaluate(
             async ({ teamId, deviceId }) =>
@@ -92,11 +103,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         )
         await openComputers(page)
         // Signed out, its tile reads "Open Codex · Sign in details".
-        await page
-          .getByRole('button', { name: /^Open Codex\b/u })
-          .first()
-          .click()
-        const card = page.getByRole('complementary', { name: /Codex/ })
+        const card = await openCodexCard(page, /^Open Codex\b/u, 'Sign in with Codex')
 
         // Account or key: the key one, a turned-down key first.
         await card.getByRole('button', { name: 'Sign in with Codex' }).click()
@@ -165,6 +172,13 @@ export const runtimeSettingsScenarios: Scenario[] = [
         provider.close()
         if (saved) rmSync(saved, { force: true })
         await page.evaluate(() => window.api.localRuntimeApplyApiKey('codex', null)).catch(() => {})
+        await page
+          .evaluate(
+            ({ teamId, deviceId }) => window.api.boxRemoveAgent(deviceId, teamId, 'codex'),
+            { teamId: stack.teamId, deviceId: deviceId ?? '' },
+          )
+          .catch(() => {})
+        rmSync(login, { force: true })
         rmSync(codex, { force: true })
         await page.evaluate(() => window.api.localRuntimeRefresh())
       }

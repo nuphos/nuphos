@@ -1,6 +1,20 @@
 package ai.nuphos.android.ui.login
 
 import androidx.activity.compose.BackHandler
+import ai.nuphos.android.ui.theme.BodyDark
+import ai.nuphos.android.ui.theme.BodyLight
+import ai.nuphos.android.ui.theme.BrandDark
+import ai.nuphos.android.ui.theme.BrandLight
+import ai.nuphos.android.ui.theme.BubbleDark
+import ai.nuphos.android.ui.theme.BubbleLight
+import ai.nuphos.android.ui.theme.CanvasDark
+import ai.nuphos.android.ui.theme.CanvasLight
+import ai.nuphos.android.ui.theme.DangerDark
+import ai.nuphos.android.ui.theme.DangerLight
+import ai.nuphos.android.ui.theme.MutedDark
+import ai.nuphos.android.ui.theme.MutedLight
+import ai.nuphos.android.ui.theme.SurfaceDark
+import ai.nuphos.android.ui.theme.SurfaceLight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -383,7 +397,7 @@ internal class LoginPalette(
     val label: Color = if (dark) Color.White else Color.Black
     val placeholder: Color = if (dark) Color(0x4DEBEBF5) else Color(0x4D3C3C43)
     val separator: Color = if (dark) Color(0x29EBEBF5) else Color(0x2E3C3C43)
-    val red: Color = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
+    val red: Color = if (dark) DangerDark else DangerLight
     /** `DesignPrimaryButtonStyle`: heading ink with a surface label, `sunken` with a muted one when off. */
     @Composable fun filledButton(container: Color = heading, content: Color = surface) = ButtonDefaults.buttonColors(
         containerColor = container, contentColor = content, disabledContainerColor = sunken, disabledContentColor = body)
@@ -391,8 +405,8 @@ internal class LoginPalette(
 
 @Composable
 internal fun loginPalette(): LoginPalette = if (MaterialTheme.colorScheme.background.luminance() < 0.5f)
-    LoginPalette(true, Color(0xFF141312), Color(0xFF1A1917), Color(0xFF272624), Color(0xFFF2F0EC), Color(0xFFB8B4AD), Color(0xFFA09C95))
-else LoginPalette(false, Color(0xFFF5F4F2), Color(0xFFFCFBF9), Color(0xFFEEECE8), Color(0xFF1C1A17), Color(0xFF5C5852), Color(0xFF69645D))
+    LoginPalette(true, CanvasDark, SurfaceDark, BubbleDark, BrandDark, BodyDark, MutedDark)
+else LoginPalette(false, CanvasLight, SurfaceLight, BubbleLight, BrandLight, BodyLight, MutedLight)
 
 /** A toolbar button as iOS draws it: a 44 point glass circle holding a 16 point Lucide icon. */
 @Composable

@@ -14,10 +14,8 @@ final class SaveMediaFeedbackUITests: XCTestCase {
     func testSavingAVideoAndAPhotoShowsTheOutcome() throws {
         let app = try launch()
         for name in ["clip.mp4", "wide.png"] {
-            try save(name, in: app, allowing: true)
-            let status = app.descendants(matching: .any)["media-save-status"]
-            XCTAssertTrue(status.waitForExistence(timeout: 20), "Saving \(name) showed nothing")
-            wait(for: [expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: status)], timeout: 20)
+            try save(name, in: app)
+            expect("Saved", allowing: true, in: app)
             shot("\(name)-saved")
             app.buttons["Done"].tap()
         }
@@ -25,16 +23,16 @@ final class SaveMediaFeedbackUITests: XCTestCase {
 
     func testDeniedPhotosAccessPointsToSettings() throws {
         let app = try launch()
-        try save("wide.png", in: app, allowing: false)
-        expect("Allow Photos access in Settings.", in: app)
+        try save("wide.png", in: app)
+        expect("Allow Photos access in Settings.", allowing: false, in: app)
         shot("denied")
     }
 
     /// A video whose file is gone cannot be saved: the viewer says so and Save stays usable.
     func testAFailedSaveSaysSoAndCanBeTriedAgain() throws {
         let app = try launch()
-        try save("gone.mp4", in: app, allowing: true)
-        expect("Couldn't save. Try again.", in: app)
+        try save("gone.mp4", in: app)
+        expect("Couldn't save. Try again.", allowing: true, in: app)
         XCTAssertTrue(app.buttons["media-save"].isEnabled, "Save cannot be tried again")
         shot("failed")
     }
@@ -46,14 +44,13 @@ final class SaveMediaFeedbackUITests: XCTestCase {
         // A name no earlier run used: the app keeps each opened file by its id.
         let clip = "remote-\(UUID().uuidString.prefix(8)).mp4"
         let app = try launch(video: link, named: clip)
-        try save(clip, in: app, allowing: true)
+        try save(clip, in: app)
         let status = app.descendants(matching: .any)["media-save-status"]
         var seen: [String] = []
         let end = Date(timeIntervalSinceNow: 90)
         // The Photos prompt comes once the download is done, long after Save was tapped.
-        let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         while Date() < end, seen.last != "Saved" {
-            for label in ["Allow Full Access", "Allow"] where prompt.buttons[label].firstMatch.exists { prompt.buttons[label].firstMatch.tap() }
+            answerPhotosPrompt(allowing: true)
             if status.exists, !status.label.isEmpty, seen.last != status.label {
                 seen.append(status.label)
                 if status.label.contains(" / "), !seen.dropLast().contains(where: { $0.contains(" / ") }) { shot("megabytes") }
@@ -64,24 +61,51 @@ final class SaveMediaFeedbackUITests: XCTestCase {
         XCTAssertEqual(seen.last, "Saved", "Saw \(seen)")
     }
 
-    /// Opens `name` and taps Save, answering the Photos prompt if it comes.
-    private func save(_ name: String, in app: XCUIApplication, allowing: Bool) throws {
+    /// Opens `name` and taps Save. The Photos prompt comes later and is answered by `expect`.
+    private func save(_ name: String, in app: XCUIApplication) throws {
         let item = app.buttons["Open \(name)"]
         XCTAssertTrue(item.waitForExistence(timeout: 30), "\(name) never showed")
         item.tap()
         let save = app.buttons["media-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 15), "The viewer has no Save button for \(name)")
         save.tap()
-        let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let answer = prompt.buttons[allowing ? "Allow Full Access" : "Don\u{2019}t Allow"].firstMatch
-        let fallback = prompt.buttons[allowing ? "Allow" : "Don't Allow"].firstMatch
-        if answer.waitForExistence(timeout: 3) { answer.tap() } else if fallback.exists { fallback.tap() }
     }
 
-    private func expect(_ text: String, in app: XCUIApplication) {
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// Taps the Photos prompt's answer if the prompt is up, and says whether it was.
+    @discardableResult
+    private func answerPhotosPrompt(allowing: Bool) -> Bool {
+        for name in allowing ? ["Allow Full Access", "Allow"] : ["Don\u{2019}t Allow", "Don't Allow"] {
+            let button = springboard.buttons[name].firstMatch
+            if button.exists {
+                button.tap()
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Waits for the save status to read `text`. The Photos prompt can come long after Save
+    /// was tapped, on a fresh simulator, so it is answered whenever it shows. A miss says what
+    /// the status read and what the prompt did, and keeps a screenshot.
+    private func expect(_ text: String, allowing: Bool, in app: XCUIApplication, timeout: TimeInterval = 60) {
         let status = app.descendants(matching: .any)["media-save-status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 20), "Nothing said \(text)")
-        wait(for: [expectation(for: NSPredicate(format: "label == %@", text), evaluatedWith: status)], timeout: 30)
+        let end = Date(timeIntervalSinceNow: timeout)
+        var seen: [String] = []
+        var answered = 0
+        while Date() < end {
+            if answerPhotosPrompt(allowing: allowing) { answered += 1 }
+            if status.exists {
+                let label = status.label
+                if label == text { return }
+                if seen.last != label { seen.append(label) }
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        shot("timeout")
+        let alerts = springboard.alerts.allElementsBoundByIndex.map(\.label)
+        XCTFail("Waited \(Int(timeout)) s for \"\(text)\". Status read \(seen), Photos prompt answered \(answered) time(s), springboard alerts now \(alerts)")
     }
 
     /// Opens the dock-a Task, whose reply cites both groups.

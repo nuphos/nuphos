@@ -16,6 +16,10 @@ on:
         description: Submit the version for App Store review; off ships to TestFlight only and leaves a pending review alone
         type: boolean
         default: true
+      runtime:
+        description: Include the on-device runtime ("This iPhone") and ship to internal TestFlight testers only; needs review off, no build number, and a tag whose version is not yet approved for the App Store
+        type: boolean
+        default: false
 
 concurrency:
   group: release-ios
@@ -69,9 +73,65 @@ jobs:
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo '::error::Expected a stable SemVer version'; exit 1; }
           [[ "$RELEASE_TAG" == "ios-v$VERSION" ]] || { echo '::error::Tag must match the component package version'; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Keep runtime builds internal
+        if: inputs.runtime
+        env:
+          BUILD: ${{ inputs.build }}
+          REVIEW: ${{ inputs.review }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEW" == "false" ]] || { echo '::error::A runtime build is for internal testers only; turn review off'; exit 1; }
+          [[ -z "$BUILD" ]] || { echo '::error::A runtime build is always archived fresh; leave build empty'; exit 1; }
+
+  # The on-device runtime for iphoneos, built the same way as in ios-runtime.yml.
+  # It runs without the signing secrets and hands its output to the testflight job.
+  # Like every release workflow it restores no cache: everything is built from source.
+  runtime:
+    needs: [provenance, validate]
+    if: inputs.runtime
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      IOS_RUNTIME_OUT_DIR: apps/ios/runtime/.build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.provenance.outputs.sha }}
+          persist-credentials: false
+      - name: Rust paths
+        run: printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$HOME/.cargo" "$HOME/.rustup" >> "$GITHUB_ENV"
+      - name: Staticlib
+        run: |
+          bash apps/ios/runtime/scripts/setup-toolchain.sh
+          bash apps/ios/runtime/scripts/checkout.sh
+          bash apps/ios/runtime/scripts/build-rust.sh iphoneos
+      - name: Host tools
+        run: brew install ncurses
+      - name: Build the dependencies
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          s=apps/ios/runtime/scripts
+          for b in build-openssl build-libssh2 build-dash build-jq build-curl build-git build-ripgrep fetch-ios-system; do bash "$s/$b.sh"; done
+      - name: Package
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash apps/ios/runtime/scripts/package.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ios-runtime-release
+          path: |
+            ${{ env.IOS_RUNTIME_OUT_DIR }}/out/nuphos-runtime.xcconfig
+            ${{ env.IOS_RUNTIME_OUT_DIR }}/out/NuphosRuntime.xcframework
+            ${{ env.IOS_RUNTIME_OUT_DIR }}/out/bundle-iphoneos
+          retention-days: 1
 
   testflight:
-    needs: [provenance, validate, ci]
+    needs: [provenance, validate, ci, runtime]
+    # runtime is skipped unless inputs.runtime is set.
+    if: >-
+      !cancelled() && needs.provenance.result == 'success' && needs.validate.result == 'success'
+      && needs.ci.result == 'success' && (needs.runtime.result == 'success' || needs.runtime.result == 'skipped')
     environment: ios-release
     # iPhone Duo shows apps built with an SDK older than iOS 27.1 in a
     # centered window on its inner display.
@@ -154,60 +214,43 @@ jobs:
       # increasing across every upload of the app, including those made before
       # releases moved to this repository, so a per-repository run counter
       # would restart below them.
+      # A runtime build ends in ".1", which the check below refuses, so a later
+      # run cannot pick it up through `build` and submit it for review.
       - name: Choose the build number
         id: build
         env:
           BUILD: ${{ inputs.build }}
+          RUNTIME: ${{ inputs.runtime }}
         run: |
           set -euo pipefail
-          [[ -z "$BUILD" || "$BUILD" =~ ^[0-9]+$ ]] || { echo '::error::build must be a number'; exit 1; }
-          echo "number=${BUILD:-$(date -u +%Y%m%d%H%M)}" >> "$GITHUB_OUTPUT"
+          [[ -z "$BUILD" || "$BUILD" =~ ^[0-9]+$ ]] || { echo '::error::build must be a number; runtime builds cannot be submitted'; exit 1; }
+          NUMBER="${BUILD:-$(date -u +%Y%m%d%H%M)}"
+          if [[ "$RUNTIME" == "true" ]]; then NUMBER="$NUMBER.1"; fi
+          echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
 
-      # Signing settings live in the app target's Release configuration, not
-      # here: a setting passed on the command line reaches every target in the
-      # build, and the SPM package targets reject a provisioning profile.
-      - name: Archive
-        if: inputs.build == ''
-        working-directory: apps/ios
-        env:
-          VERSION: ${{ needs.validate.outputs.version }}
-          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        if: inputs.runtime
+        with:
+          name: ios-runtime-release
+          path: ${{ runner.temp }}/runtime
+
+      # package.sh writes the absolute path of the runner that built the runtime.
+      - name: Point the runtime settings at this runner
+        id: runtime
+        if: inputs.runtime
         run: |
           set -euo pipefail
-          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/nuphos.xcarchive" \
-            MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            archive | tail -40
+          RT="$RUNNER_TEMP/runtime"
+          sed -i '' "s|^NUPHOS_RT = .*|NUPHOS_RT = $RT|" "$RT/nuphos-runtime.xcconfig"
+          grep -qx 'STRIP_STYLE = non-global' "$RT/nuphos-runtime.xcconfig" \
+            || { echo '::error::nuphos-runtime.xcconfig does not keep the runtime symbols exported'; exit 1; }
+          echo "xcconfig=$RT/nuphos-runtime.xcconfig" >> "$GITHUB_OUTPUT"
 
-      - name: Upload to TestFlight
-        if: inputs.build == ''
-        working-directory: apps/ios
-        env:
-          KEY_PATH: ${{ steps.restore_key.outputs.key_path }}
-          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: |
-          set -euo pipefail
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/nuphos.xcarchive" \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" | tail -40
-
-      # External testers only see builds attached to their group, and a build
-      # attached to an external group stays invisible until it is submitted for
-      # Beta App Review, which is what `--submit` does.
-      - name: Add the build to the External Beta group
-        id: beta
+      - name: Install asc
         env:
           KEY_PATH: ${{ steps.restore_key.outputs.key_path }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APP_ID: '6812533633'
-          GROUP: External Beta
-          BUILD_NUMBER: ${{ steps.build.outputs.number }}
           ASC_VERSION: 5.14.3
           ASC_SHA256: 8445a2110c4472e926bac69cf90ebcec91a28e4eb142b6d2c81fc4addb16aaae
         run: |
@@ -224,6 +267,116 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           asc auth login --bypass-keychain --skip-validation --name ci \
             --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
+
+      # Before the archive, so a runtime run that cannot ship fails in minutes:
+      # the internal group must exist, and App Store Connect takes no new builds
+      # for a version once it is approved for the App Store (its train closes).
+      - name: Check a runtime build can ship
+        if: inputs.runtime
+        env:
+          APP_ID: '6812533633'
+          INTERNAL_GROUP: Runtime Internal
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          INTERNAL="$(asc testflight groups list --app "$APP_ID" --name "$INTERNAL_GROUP" --output json \
+            | jq -r '[(.data // .)[] | .attributes.isInternalGroup] | if length == 1 then .[0] else "missing" end')"
+          if [[ "$INTERNAL" != "true" ]]; then
+            echo "::error::$INTERNAL_GROUP must be one internal TestFlight group (found: $INTERNAL); create it in App Store Connect"
+            exit 1
+          fi
+          STATE="$(asc versions list --app "$APP_ID" --platform IOS --version "$VERSION" --output json \
+            | jq -r '(.data // .)[0].attributes | (.appVersionState // .appStoreState) // ""')"
+          case "$STATE" in
+            ACCEPTED|PENDING_APPLE_RELEASE|PENDING_DEVELOPER_RELEASE|PROCESSING_FOR_APP_STORE|PROCESSING_FOR_DISTRIBUTION|READY_FOR_DISTRIBUTION|READY_FOR_SALE|REPLACED_WITH_NEW_VERSION|REMOVED_FROM_SALE|DEVELOPER_REMOVED_FROM_SALE)
+              echo "::error::Version $VERSION is already approved ($STATE), so App Store Connect takes no new builds for it; run this on the tag of the next version"
+              exit 1 ;;
+          esac
+          echo "Version $VERSION is open for new builds (${STATE:-no App Store version yet}); $INTERNAL_GROUP is internal." >> "$GITHUB_STEP_SUMMARY"
+
+      # Signing settings live in the app target's Release configuration, not
+      # here: a setting passed on the command line reaches every target in the
+      # build, and the SPM package targets reject a provisioning profile.
+      - name: Archive
+        if: inputs.build == ''
+        working-directory: apps/ios
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+          RUNTIME_XCCONFIG: ${{ steps.runtime.outputs.xcconfig }}
+        run: |
+          set -euo pipefail
+          EXTRA=()
+          if [[ -n "$RUNTIME_XCCONFIG" ]]; then EXTRA=(-xcconfig "$RUNTIME_XCCONFIG"); fi
+          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/nuphos.xcarchive" \
+            ${EXTRA[@]+"${EXTRA[@]}"} \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive | tail -40
+
+      # The shell's frameworks and command table go into the archived app before
+      # export, which signs them with the app (as build-app.sh does for Debug).
+      # The app finds the runtime with dlsym, so the build fails here if the
+      # executable does not export it.
+      - name: Embed the runtime
+        if: inputs.runtime
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/nuphos.xcarchive/Products/Applications/nuphos-ios.app"
+          BUNDLE="$RUNNER_TEMP/runtime/bundle-iphoneos"
+          mkdir -p "$APP/Frameworks"
+          cp -R "$BUNDLE"/Frameworks/*.framework "$APP/Frameworks/"
+          cp "$BUNDLE/commandDictionary.plist" "$APP/"
+          # Read whole first: grep -q stops at the first match, and the writer's SIGPIPE
+          # would fail the pipeline under pipefail.
+          EXPORTS="$(dyld_info -exports "$APP/nuphos-ios")"
+          grep -q '_nr_init$' <<<"$EXPORTS" \
+            || { echo '::error::The app does not export the runtime; This iPhone would not appear'; exit 1; }
+          echo "Runtime embedded: $(find "$BUNDLE/Frameworks" -maxdepth 1 -name '*.framework' | wc -l | tr -d ' ') frameworks, app $(du -sh "$APP" | cut -f1)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to TestFlight
+        if: inputs.build == ''
+        working-directory: apps/ios
+        env:
+          KEY_PATH: ${{ steps.restore_key.outputs.key_path }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          RUNTIME: ${{ inputs.runtime }}
+        run: |
+          set -euo pipefail
+          OPTIONS=ExportOptions.plist
+          # Apple then refuses the build for external testing and App Store review.
+          if [[ "$RUNTIME" == "true" ]]; then
+            OPTIONS="$RUNNER_TEMP/ExportOptions.plist"
+            cp ExportOptions.plist "$OPTIONS"
+            /usr/libexec/PlistBuddy -c 'Add :testFlightInternalTestingOnly bool true' "$OPTIONS"
+          fi
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/nuphos.xcarchive" \
+            -exportOptionsPlist "$OPTIONS" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" | tail -40
+
+      # External testers only see builds attached to their group, and a build
+      # attached to an external group stays invisible until it is submitted for
+      # Beta App Review, which is what `--submit` does.
+      # A runtime build goes to the internal group instead, without --submit,
+      # and only after checking that the group really is internal.
+      - name: Add the build to its TestFlight group
+        id: beta
+        env:
+          RUNTIME: ${{ inputs.runtime }}
+          INTERNAL_GROUP: Runtime Internal
+          KEY_PATH: ${{ steps.restore_key.outputs.key_path }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APP_ID: '6812533633'
+          GROUP: External Beta
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+        run: |
+          set -euo pipefail
           STATE=''
           for _ in $(seq 1 60); do
             BUILD="$(asc builds list --app "$APP_ID" --platform IOS --build-number "$BUILD_NUMBER" --output json \
@@ -236,7 +389,20 @@ jobs:
             esac
           done
           if [[ "$STATE" != "VALID" ]]; then
-            echo "::warning::Build $BUILD_NUMBER is still processing after 30 minutes; attach it to $GROUP by hand."
+            TARGET="$GROUP"
+            if [[ "$RUNTIME" == "true" ]]; then TARGET="$INTERNAL_GROUP (internal only, never an external group)"; fi
+            echo "::warning::Build $BUILD_NUMBER is still processing after 30 minutes; attach it to $TARGET by hand."
+            exit 0
+          fi
+          if [[ "$RUNTIME" == "true" ]]; then
+            INTERNAL="$(asc testflight groups list --app "$APP_ID" --name "$INTERNAL_GROUP" --output json \
+              | jq -r '[(.data // .)[] | .attributes.isInternalGroup] | if length == 1 then .[0] else "missing" end')"
+            if [[ "$INTERNAL" != "true" ]]; then
+              echo "::error::$INTERNAL_GROUP must be one internal TestFlight group (found: $INTERNAL); create it in App Store Connect"
+              exit 1
+            fi
+            asc builds add-groups --app "$APP_ID" --platform IOS --build-number "$BUILD_NUMBER" --group "$INTERNAL_GROUP"
+            echo "Runtime build $BUILD_NUMBER added to $INTERNAL_GROUP (internal only)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "build_id=$(jq -r .id <<<"$BUILD")" >> "$GITHUB_OUTPUT"
@@ -254,7 +420,7 @@ jobs:
       # version record. A new record starts from the live version's metadata.
       # What's New and the screenshots always come from the repository.
       - name: Submit the version for App Store review
-        if: steps.beta.outputs.build_id != '' && inputs.review
+        if: steps.beta.outputs.build_id != '' && inputs.review && !inputs.runtime
         working-directory: apps/ios
         env:
           APP_ID: '6812533633'
@@ -363,6 +529,7 @@ jobs:
           echo "Version $VERSION submitted for App Store review." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release
+        if: ${{ !inputs.runtime }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}

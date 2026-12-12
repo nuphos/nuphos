@@ -105,6 +105,7 @@ export function useWorkspaceTeamResources(a: Args) {
             figma: bundle.figma ?? [],
             supabase: bundle.supabase ?? [],
             vercel: bundle.vercel ?? [],
+            canva: bundle.canva ?? [],
             discordConnection: bundle.discord ?? null,
             slackInstallation: bundle.slack?.installation ?? null,
             slackLinkedChannels: bundle.slack?.linkedChannels ?? null,

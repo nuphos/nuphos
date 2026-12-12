@@ -185,10 +185,9 @@ internal object WidgetText {
         BotWidgetSnapshot.State.Read -> R.string.widget_no_new_posts
     })
 
-    /** A running Bot shows that it works rather than a post it may be replacing. */
+    /** A running Bot shows that it works rather than a post it may be replacing; without a post, how it is. */
     fun post(context: Context, bot: BotWidgetSnapshot.Bot): String =
-        if (bot.state == BotWidgetSnapshot.State.Running) status(context, bot)
-        else bot.lastMessage ?: context.getString(R.string.widget_no_posts_yet)
+        bot.lastMessage?.takeIf { bot.state != BotWidgetSnapshot.State.Running } ?: status(context, bot)
 
     /** What TalkBack reads. */
     fun label(context: Context, bot: BotWidgetSnapshot.Bot): String =

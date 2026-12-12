@@ -67,10 +67,6 @@ import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
 import {
-  registerClaudeCodeRuntimeRoutes,
-  registerExternalRuntimeRoute,
-} from '@/routes/teams/claude-code-runtimes'
-import {
   dispatchConversationTeamApi,
   requireUserOrConversationAuth,
 } from '@/routes/teams/conversation-auth'
@@ -145,11 +141,8 @@ registerBindingShareRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
 registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
-registerExternalRuntimeRoute(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
-registerClaudeCodeRuntimeRoutes(teamScoped, 'codex')
-registerClaudeCodeRuntimeRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(

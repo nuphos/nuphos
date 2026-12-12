@@ -115,7 +115,9 @@ class ConversationLinksFixtureDeviceTest {
                 // The sign-in screen asks which providers to offer.
                 path == "/auth/social/login" -> "{}"
                 path.endsWith("/agent-runtimes/quota") -> """{"quotas":{}}"""
-                path.endsWith("/agent-runtimes") -> """{"runtimes":[]}"""
+                path.endsWith("/agent-runtimes") -> if (adaptiveHistory)
+                    """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                    else """{"runtimes":[]}"""
                 path == "/agent/conversations" -> if (adaptiveHistory)
                     """{"conversations":[{"sessionId":"fixture-chat","teamId":"$a","title":"Fixture first"},{"sessionId":"second-fixture-chat","teamId":"$a","title":"Fixture second"}],"nextCursor":null}"""
                     else """{"conversations":[],"nextCursor":null}"""
@@ -283,8 +285,15 @@ class ConversationLinksFixtureDeviceTest {
         else compose.onNodeWithContentDescription("Back").performClick()
         awaitText("Fixture first")
         if (wide) awaitText("Start a new task")
-        // A new task is written in its own sheet.
-        compose.onNodeWithTag("new-task-open").performClick()
+        // A new task is written in its own sheet (top bar '+' on compact, detail launcher on wide).
+        if (wide) {
+            compose.onNodeWithTag("new-task-open").performClick()
+        } else {
+            compose.waitUntil(8_000) {
+                compose.onAllNodes(androidx.compose.ui.test.hasTestTag("home-create") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("home-create").performClick()
+        }
         compose.onNode(hasSetTextAction()).performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("Synthetic new draft")
         snapshot("new-chat")

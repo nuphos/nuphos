@@ -1,6 +1,11 @@
 import { api } from '../../../api'
 
-import { localStarterDevice, usableRuntime, waitForLocalStarter } from './starterSelection'
+import {
+  localStarterDevice,
+  plannedLocalProvider,
+  usableRuntime,
+  waitForLocalStarter,
+} from './starterSelection'
 
 import type { StarterRuntime } from './starterSelection'
 import type { AgentDevice } from '../../../api/device-types'
@@ -26,9 +31,17 @@ export async function starterRuntime(
   teamId: string,
   cancelled: () => boolean,
 ): Promise<StarterRuntime> {
-  const deviceId = localStarterDevice(await api.localRuntimeGetState().catch(() => null))
+  const state = await api.localRuntimeGetState().catch(() => null)
+  const deviceId = localStarterDevice(state)
 
   if (deviceId) {
+    const provider = plannedLocalProvider((agent) => state?.agents[agent].cli)
+
+    // A CLI signed in after this computer first listed its agents is imported now (#6501); one
+    // that cannot be leaves the wait to fail, so Retry shows.
+    if (provider && state?.agents[provider].adopted === false)
+      await api.localRuntimeAdopt(provider).catch(() => {})
+
     return waitForLocalStarter(() => api.atlasListRuntimeInstances(teamId), deviceId, {
       cancelled,
     })

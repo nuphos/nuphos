@@ -67,7 +67,7 @@ export const usageQueueScenarios: Scenario[] = [
         'GET',
         `/teams/${stack.teamId}/agent-runtimes`,
       )
-      const second = runtimes.find((runtime) => runtime.label === 'E2E second agent')?.id
+      const second = runtimes.find((runtime) => runtime.label.endsWith(' in E2E second agent'))?.id
 
       if (!second) throw new Error('E2E second agent is not listed')
       await api('POST', `/agent/conversations/${sessionId}/runtime`, {
@@ -120,15 +120,22 @@ export const usageQueueScenarios: Scenario[] = [
         await page.screenshot({ path: `${artifacts}/usage-held-queue.png` })
         if (await page.getByText('Runs after the turn ahead').isVisible())
           throw new Error('A queue held by the usage limit says it runs after the turn ahead')
-        // #4816: the refused try is not a sent message with a failed answer; it only waits.
+        // #4816: the refused try is not a sent message with a failed answer; it only waits. The
+        // server tries it a few times first, and a read during a try sees it (#6685).
         const sessionId = await taskWith(stack, 'E2E_DELIVERY:usage-ahead')
-        const { messages } = await client(stack)<{ messages: unknown[] }>(
-          'GET',
-          `/agent/conversations/${sessionId}?teamId=${stack.teamId}`,
-        )
 
-        if (JSON.stringify(messages).includes('E2E_DELIVERY:usage-held'))
-          throw new Error('The transcript keeps a message the usage limit holds in the queue')
+        await until(
+          'the transcript to leave out a message the usage limit holds',
+          async () => {
+            const { messages } = await client(stack)<{ messages: unknown[] }>(
+              'GET',
+              `/agent/conversations/${sessionId}?teamId=${stack.teamId}`,
+            )
+
+            return !JSON.stringify(messages).includes('E2E_DELIVERY:usage-held')
+          },
+          15_000,
+        )
         if (await page.getByText('Request failed').isVisible())
           throw new Error('A message the usage limit holds shows as a failed request')
         // #4830: nothing runs ahead of a held message, so there is nothing to stop. The

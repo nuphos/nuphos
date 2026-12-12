@@ -40,6 +40,7 @@ data class ConnectorProvider(
         "figma" -> "Design"
         "supabase" -> "Databases"
         "vercel" -> "Infrastructure"
+        "canva" -> "Design"
         "upstash" -> "Databases"
         "resend" -> "Email"
         else -> "Messaging"
@@ -77,6 +78,7 @@ data class ConnectorProvider(
         "figma" -> listOf("handle")
         "supabase" -> listOf("handle")
         "vercel" -> listOf("handle")
+        "canva" -> listOf("handle")
         "upstash" -> listOf("email")
         "resend" -> listOf("permission")
         else -> emptyList()
@@ -123,7 +125,7 @@ fun validHttpUrl(value: String): Boolean = runCatching {
 
 object ConnectorCatalog {
     val categoryOrder = listOf("Infrastructure", "Observability", "Databases", "Networking", "Compliance", "Source control", "Project management", "Document", "Design", "Email", "Messaging", "Other")
-    val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "zeabur", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma", "supabase", "vercel")
+    val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "zeabur", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma", "supabase", "vercel", "canva")
     private fun label() = ConnectorField("label", R.string.connectors_field_label, max = 100)
     private fun secret(key: String, @StringRes title: Int, max: Int = Int.MAX_VALUE, required: Boolean = true, trim: Boolean = true) = ConnectorField(key, title, ConnectorFieldKind.Secret, required, max, trim)
     private fun form(key: String, title: String, path: String, vararg fields: ConnectorField, @StringRes note: Int? = null) = ConnectorProvider(key, title, path, fields.toList(), note = note)
@@ -151,6 +153,7 @@ object ConnectorCatalog {
         ConnectorProvider("figma", "Figma", "figma-integrations", oauth = true),
         ConnectorProvider("supabase", "Supabase", "supabase-integrations", oauth = true),
         ConnectorProvider("vercel", "Vercel", "vercel-integrations", oauth = true),
+        ConnectorProvider("canva", "Canva", "canva-integrations", oauth = true),
         ConnectorProvider("plaud", "Plaud", "plaud-accounts", oauth = true),
         form("notion", "Notion", "notion-integrations", label(), secret("token", R.string.connectors_field_integration_token, 300)),
         form("upstash", "Upstash", "upstash-accounts", label(), ConnectorField("email", R.string.connectors_field_account_email, ConnectorFieldKind.Email, max = 200), secret("apiKey", R.string.connectors_field_management_api_key, 400)),

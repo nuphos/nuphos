@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 import { getSessionBypass, initializeSessionBypass } from './auto-mode/store'
+import { normalizeConversationTriggerRun } from './conversation-trigger-run'
 import {
   agentConversations,
   getConversationBySessionId,
@@ -41,6 +42,8 @@ export async function prepareThread(
   const { getActiveAgentRunForSession, readRunChannels } = await import('./run-store')
   const active = await getActiveAgentRunForSession(actor.userId, actor.sessionId)
   const originChannelIds = active ? await readRunChannels(actor.userId, active.streamId) : []
+  // A Trigger run's threads are part of that run: Chats lists none of them.
+  const trigger = normalizeConversationTriggerRun(source.metadata)
 
   const { isNew } = await upsertConversationShell({
     sessionId: threadId,
@@ -58,6 +61,7 @@ export async function prepareThread(
     originChannelIds,
     parentGrants: source,
     workspace: source.workspace,
+    ...(trigger ? { trigger } : {}),
   })
 
   if (delegation && !isNew) {

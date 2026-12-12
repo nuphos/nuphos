@@ -54,6 +54,7 @@ const SRC = {
   figma: '/figma.svg',
   supabase: '/supabase.svg',
   vercel: '/vercel-dark.svg',
+  canva: '/canva-dark.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',
@@ -84,6 +85,7 @@ const THEMED_SRC = {
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
   vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
+  canva: { alt: 'Canva', dark: SRC.canva, light: '/canva-light.svg' },
 } as const
 
 export function CloudLogo({ provider, size = 14, className = '' }: Props) {

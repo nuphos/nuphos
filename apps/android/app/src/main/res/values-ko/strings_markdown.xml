@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy_code">코드 복사</string>
+    <string name="markdown_code_copied">복사됨</string>
+    <string name="markdown_image_alt">이미지</string>
+</resources>

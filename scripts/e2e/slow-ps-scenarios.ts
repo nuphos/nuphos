@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url'
 
 import { backendLines, backendLog } from './backend-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
-import { startSecondComputer } from './second-computer.ts'
-import { fixtureBundle, newTaskOn } from './tunnel-scenarios.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
+import { newTaskOn } from './tunnel-scenarios.ts'
 import { send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'

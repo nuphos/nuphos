@@ -31,6 +31,36 @@ class MessageAttributionTest {
         }
     }
 
+    @Test fun anAgentMessageKeepsItsSessionRuntimeAndTime() {
+        fun parse(source: String, type: String) = MessageAttribution.parse(JsonValue.parse(
+            """{"version":1,"source":"$source","sentAt":"2026-10-22T00:00:00Z","sourceSessionId":"session-1",""" +
+                """"sender":{"id":"actor","type":"$type","displayName":"Atlas","agentRuntime":"claude-code"}}"""))!!
+        val thread = parse("agent.thread", "agent")
+        assertEquals("session-1", thread.sourceSessionId)
+        assertEquals("claude-code", thread.agentRuntime)
+        assertEquals("2026-10-22T00:00:00Z", thread.sentAt)
+        // Only another conversation has a session to show, and only an agent has a runtime.
+        val resource = parse("agent.resource", "system")
+        assertNull(resource.sourceSessionId)
+        assertNull(resource.agentRuntime)
+    }
+
+    @Test fun aLeadingMetadataBlockIsSplitFromTheTextPeopleRead() {
+        val text = "<nuphos_message_metadata>\n{\"version\":1}\n</nuphos_message_metadata>\n\nThanks. Fix both.\nThen tell me."
+        assertEquals("{\"version\":1}" to "Thanks. Fix both.\nThen tell me.", MessageEnvelope.split(text))
+        assertEquals("Thanks. Fix both.", MessageEnvelope.preview(MessageEnvelope.split(text).second))
+        // Only the blank lines after the block go: an indented code block keeps its indentation.
+        val code = "<nuphos_message_metadata>{}</nuphos_message_metadata>\n\n    print(1)\n    print(2)"
+        assertEquals("{}" to "    print(1)\n    print(2)", MessageEnvelope.split(code))
+        val tabbed = "<nuphos_message_metadata>{}</nuphos_message_metadata>  \r\n \n\tprint(1)"
+        assertEquals("{}" to "\tprint(1)", MessageEnvelope.split(tabbed))
+        // A block quoted later in the text is part of what was said.
+        val quoted = "See this:\n<nuphos_message_metadata>{}</nuphos_message_metadata>"
+        assertEquals(null to quoted, MessageEnvelope.split(quoted))
+        assertEquals("First", MessageEnvelope.preview("\n  \n  First  \nSecond"))
+        assertEquals("", MessageEnvelope.preview(""))
+    }
+
     @Test fun sourceAndSenderTypeMustAgreeAndInvalidMetadataStaysOrdinaryText() {
         val invalid = listOf(metadata(type = "agent"), metadata("agent.thread", "user"),
             metadata("agent.resource", "agent"), metadata("unknown", "user"), metadata(version = 2),
@@ -70,6 +100,13 @@ class MessageAttributionTest {
         // Without a count, or from no channel, there is no post: today's line.
         assertNull(wake("""{"id":"p7","text":"x","sender":{"type":"user","id":"u1","displayName":"Mei"}}""")?.channelPost)
         assertNull(MessageAttribution.parse(metadata(source = "agent.resource", type = "system"))?.channelPost)
+    }
+
+    @Test fun everyChannelBridgeNamesItsSender() {
+        for (source in listOf("slack", "discord", "lark", "whatsapp")) {
+            val row = ChatRow.rows(listOf(message(metadata(source)))).filterIsInstance<ChatRow.User>().single()
+            assertEquals(source, "Test Bot", row.sender?.label)
+        }
     }
 
     @Test fun viaMustHaveAnIdentityAndOnlyAppliesToNuphos() {

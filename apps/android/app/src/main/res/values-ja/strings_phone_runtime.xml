@@ -3,4 +3,18 @@
     <string name="phone_runtime_channel">このスマートフォンのランタイム</string>
     <string name="phone_runtime_notification_title">Nuphos がこのスマートフォンで実行中です</string>
     <string name="phone_runtime_notification_text">Nuphos がバックグラウンドにあってもエージェントは作業を続けられます。</string>
+    <string name="phone_runtime_this_phone">このスマートフォン</string>
+    <string name="phone_runtime_off">オフ</string>
+    <string name="phone_runtime_starting">起動中</string>
+    <string name="phone_runtime_connecting">接続中</string>
+    <string name="phone_runtime_online">オンライン</string>
+    <string name="phone_runtime_online_sign_in">オンライン · 下で Codex にサインイン</string>
+    <string name="phone_runtime_paused">Nuphos を開くまで一時停止中</string>
+    <string name="phone_runtime_unavailable">利用できません</string>
+    <string name="phone_runtime_unavailable_body">このビルドの Nuphos にはスマートフォンのランタイムが含まれていません。</string>
+    <string name="phone_runtime_failed">起動できません</string>
+    <string name="phone_runtime_failed_body">スマートフォンのランタイムが起動直後に終了しました。もう一度お試しください。繰り返し起きる場合は報告してください。</string>
+    <string name="phone_runtime_use">このスマートフォンを使う</string>
+    <string name="phone_runtime_use_body">このスマートフォンでエージェントを実行します。停止するまでコンピュータの一覧に加わります。</string>
+    <string name="phone_runtime_stop">停止</string>
 </resources>

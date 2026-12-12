@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { api } from '../../../api'
 import { t } from '../../../i18n'
+import { isSnoozed } from '../../../lib/agentInputRequests'
 import { refreshInputRequests } from '../../../lib/inputRequestRefresh'
 import { toast } from '../../ui/toast'
 import { AgentPanel } from '../AgentPanel'
@@ -13,6 +14,11 @@ import { inputRequestKey } from './sessionInputRequests'
 
 import type { JournalChatTarget } from '../../../lib/journalEvent'
 import type { SessionInputRequest } from './sessionInputRequests'
+
+// A snoozed question stays open and answerable in its chat, but waits on nobody until its time.
+function waitingRequests(requests: SessionInputRequest[], now = Date.now()) {
+  return requests.filter((request) => !isSnoozed(request.inputRequest, now))
+}
 
 export function SessionInputQueue({
   requests,
@@ -25,16 +31,17 @@ export function SessionInputQueue({
   loaded: boolean
   onSelect: (request: SessionInputRequest) => void
 }) {
-  const title = requests.length
-    ? t('Needs your input · {count}', { count: requests.length })
+  const waiting = waitingRequests(requests)
+  const title = waiting.length
+    ? t('Needs your input · {count}', { count: waiting.length })
     : t('Needs your input')
 
   return (
     <SummarySection title={title}>
-      {!loaded && !failed && requests.length === 0 && (
+      {!loaded && !failed && waiting.length === 0 && (
         <p className="py-1 text-[12px] text-tertiary">{t('Checking for questions...')}</p>
       )}
-      {loaded && requests.length === 0 && (
+      {loaded && waiting.length === 0 && (
         <p className="py-1 text-[12px] text-tertiary">{t('No questions waiting for you.')}</p>
       )}
       {failed && (
@@ -42,7 +49,7 @@ export function SessionInputQueue({
           {t('Could not refresh questions. Retrying automatically.')}
         </p>
       )}
-      {requests.map((request) => (
+      {waiting.map((request) => (
         <button
           key={inputRequestKey(request)}
           type="button"

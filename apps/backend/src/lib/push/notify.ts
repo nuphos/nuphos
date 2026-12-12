@@ -5,6 +5,7 @@ import { logError } from '@/lib/observability'
 import { createPushAdmitter } from './admit'
 import { apnsCredentials, sendApns } from './apns'
 import { sendAndroidAlert, sendAndroidBadge } from './badge'
+import { botDestination } from './bot-destination'
 import { pushDeviceStore } from './devices'
 import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
@@ -17,22 +18,11 @@ import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
 import type { PushDevice, PushDeviceStore } from './devices'
 import type { FcmRequest, FcmResponse } from './fcm'
 import type { SessionAps } from './live-activity-quiet'
+import type { NotifiableRun } from './notifiable-run'
 import type { PushConversation } from './notification-identity'
 import type { TurnOutcome } from './turn-outcome'
 
-export type NotifiableRun = {
-  userId: string
-  sessionId: string
-  createdAt: number
-  frames: readonly string[]
-  abortController: { signal: { aborted: boolean } }
-  awaitingAuthorization?: boolean
-  awaitingDecision?: string
-  approvalPushed?: boolean
-  activityRecorded?: Promise<unknown>
-  trace?: { userId: string; teamId?: string }
-  channelWoken?: boolean // see AgentRun.channelWoken
-}
+export type { NotifiableRun } from './notifiable-run'
 
 export type TurnNotifierDeps = {
   fcmProject?: () => string | null
@@ -100,6 +90,10 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
     const { sessionId, teamId, aps, speaker, ...alert } = push
     const projectId = deps.fcmProject?.()
     const badge = await deps.unreadCount(userId)
+    const botId =
+      sessionId && conversation
+        ? await botDestination(sessionId, conversation, deps.conversation)
+        : null
     const agentIdentity = conversation ? (speaker ?? notificationIdentity(conversation)) : undefined
 
     if (sessionId && teamId && deps.sendFcm && projectId)
@@ -123,6 +117,8 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         accountId: userId,
         ...(agentIdentity ? { agentIdentity } : {}),
         ...(sessionId ? { sessionId } : {}),
+        // A Bot's notification opens the Bot's chat, not the Task it started.
+        ...(botId ? { botId } : {}),
         ...(teamId ? { teamId } : {}),
       },
       sessionId ?? `nudge:${userId}`,

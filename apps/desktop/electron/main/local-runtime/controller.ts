@@ -10,9 +10,11 @@ import {
   scheduleAgentRestart,
   saveCli,
   userDir,
+  withAgentHome,
 } from './controller-types.ts'
 import { InstanceControllers } from './instance-controllers.ts'
 import { startOpenab } from './openab-start.ts'
+import { OwnAgents } from './own-agents.ts'
 import { AGENT_HOME_UNAVAILABLE, INSTALL_HINT } from './providers.ts'
 import { createUsageSampler } from './usage-sampler.ts'
 import { withVaultToken } from './vault-token.ts'
@@ -28,6 +30,7 @@ import type {
 
 export class LocalRuntimeController {
   private readonly instances?: InstanceControllers
+  private readonly own: OwnAgents
   private userId: string | null = null
   private readonly agents = Object.fromEntries(
     LOCAL_AGENT_PROVIDERS.map((provider) => [provider, freshAgent()]),
@@ -55,27 +58,18 @@ export class LocalRuntimeController {
     isolated = false,
   ) {
     this.providers = providers
+    this.deps = withVaultToken(deps, () => this.userId)
+    this.own = new OwnAgents(this.deps, this, isolated ? providers : undefined)
     if (!isolated)
       this.instances = new InstanceControllers(
         deps,
         (childDeps, provider) => new LocalRuntimeController(childDeps, [provider], true),
         this.reportChange,
-        {
-          refreshDefault: (provider, restart, read) => this.refresh(restart, [provider], read),
-          pauseDefault: this.whileStopped,
-          agents: this.agents,
-        },
+        { own: this.own },
       )
-    this.deps = withVaultToken(deps, () => this.userId)
-    this.usage = createUsageSampler(
-      this.agents,
-      {
-        ...this.deps,
-        agentHome: (provider, env) =>
-          this.userId ? prepareHomeFor(this.deps, provider, this.userId, env) : undefined,
-      },
-      () => this.tunnel?.sendStatus(),
-    )
+    const sampled = { ...withAgentHome(this.deps, () => this.userId), listed: this.own.has }
+
+    this.usage = createUsageSampler(this.agents, sampled, () => this.tunnel?.sendStatus())
   }
   state(): LocalRuntimeState {
     return runtimeStateOf(
@@ -86,6 +80,7 @@ export class LocalRuntimeController {
       this.userId,
       this.instances?.states(this.online),
       this.revoked,
+      this.own.has,
     )
   }
   async setUser(userId: string | null): Promise<void> {
@@ -114,6 +109,7 @@ export class LocalRuntimeController {
       this.agents[provider].cli = cached[provider] ?? null
     this.changed()
     await this.instances?.load(userId)
+    await this.own.load(userId)
     if (!userId || revision !== this.revision) return []
     const launches = Promise.all(this.providers.map((provider) => this.launch(provider)))
 
@@ -146,6 +142,7 @@ export class LocalRuntimeController {
     this.changed()
     await Promise.all(
       providers.map(async (provider) => {
+        if (!this.own.has(provider)) return
         if (restart || !this.agents[provider].process || moved.has(provider))
           await this.launch(provider)
         else if (signedIn) void rereadModels(this.agents[provider])
@@ -210,7 +207,7 @@ export class LocalRuntimeController {
     return null
   }
   status() {
-    return tunnelStatusOf(this.agents, this.deps.backendUrl)
+    return tunnelStatusOf(this.agents, this.deps.backendUrl, this.own.has)
   }
   instanceRequest(request: unknown): Promise<unknown> {
     if (!this.instances) return Promise.reject(new Error('Instance management unavailable'))
@@ -244,6 +241,7 @@ export class LocalRuntimeController {
     this.deps.log?.('local agent: CLI checked', { provider, ms: Date.now() - probedAt })
     saveCli(this.deps, this.userId, this.agents)
     this.changed()
+    if (!this.own.has(provider)) return
     if (!agent.cli.installed) {
       agent.error = agent.cli.error ?? INSTALL_HINT[provider]
       this.tunnel?.sendStatus()

@@ -119,7 +119,7 @@ async function shootBanner(page: Page, stack: Stack, cdp: CDPSession) {
     await shoot(page, 'owner-narrow-banner')
   } finally {
     await cdp.send('Emulation.clearDeviceMetricsOverride')
-    await pick('E2E fixture agent', /^E2E fixture agent.*Claude Code/)
+    await pick('E2E fixture agent', /^Claude Code/)
     goOffline()
   }
   await banner.waitFor({ state: 'detached' })

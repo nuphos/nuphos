@@ -31,12 +31,14 @@ writeFileSync(
   `#!/bin/sh\necho "$*" >> '${ran}'\necho '2.1.1 (Claude Code)'\n`,
 )
 chmodSync(join(hostBin, 'claude'), 0o755)
-process.env.HOME = hostHome
-process.env.PATH = `${hostBin}${delimiter}${process.env.PATH ?? ''}`
 
 try {
   console.log(`Artifacts: ${artifacts}`)
+  // The fixture computers start first: they must not find this computer's claude either.
   const stack = await startStack()
+
+  process.env.HOME = hostHome
+  process.env.PATH = `${hostBin}${delimiter}${process.env.PATH ?? ''}`
   const { page } = await startDesktop(stack.apiUrl)
 
   page.setDefaultTimeout(30_000)

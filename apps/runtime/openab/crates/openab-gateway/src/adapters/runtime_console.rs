@@ -1,16 +1,16 @@
 //! The runtime console backend (`OPENAB_RUNTIME_CONSOLE`): first-run setup, a password
-//! login, and the actions an owner takes on their runtime — minting pairing codes,
-//! listing and revoking bindings, changing the password and the public URL.
+//! login, and the actions an owner takes on their runtime — listing and revoking
+//! bindings, changing the password and the public URL.
 //!
 //! State machine: with no `console.json`, no legacy password file and no
 //! `OPENAB_ACP_AUTH_KEY`, the runtime is uninitialized. Setup is open for
 //! `OPENAB_RUNTIME_SETUP_WINDOW_SECS` after process start, then locked until a restart.
 
+use super::request_limit::{client_ip, RateLimiter};
 use super::runtime_credentials::{
     random_hex, read_legacy_key, sha256_hex, write_private_atomic, write_private_temp, Binding,
     CredentialStore,
 };
-use super::runtime_pairing::{client_ip, MintError, RateLimiter};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
 use axum::body::Bytes;
@@ -622,10 +622,6 @@ async fn state_handler(State(state): State<Arc<crate::AppState>>, headers: Heade
         "transport": ctx.store.has_env_transport(),
         "control": ctx.store.has_env_control(),
     });
-    body["pairing"] = json!({
-        "activeCodes": ctx.store.pairing.active(),
-        "deepLinks": std::env::var("OPENAB_RUNTIME_CONNECT_URL_TEMPLATE").is_ok_and(|t| !t.is_empty()),
-    });
     body["provider"] = json!({
         "authenticated": super::acp_server::runtime_authenticated(&state).await,
         "signInSupported": state.acp.as_ref().is_some_and(|c| c.login_command.is_some()),
@@ -842,41 +838,6 @@ async fn public_url_handler(
     Ok(Json(json!({"publicUrl": public_url, "publicUrlSource": source})).into_response())
 }
 
-fn deep_link(template: &str, url: &str, code: &str, expires: DateTime<Utc>) -> String {
-    template
-        .replace("{url}", &urlencoding::encode(url))
-        .replace("{code}", &urlencoding::encode(code))
-        .replace("{exp}", &expires.timestamp().to_string())
-}
-
-async fn pairing_code_handler(
-    State(state): State<Arc<crate::AppState>>,
-    headers: HeaderMap,
-) -> ApiResult {
-    let ctx = ctx(&state)?;
-    authorize_write(&ctx, &headers)?;
-    let (code, expires) = match ctx.store.pairing.mint() {
-        Ok(minted) => minted,
-        Err(MintError::TooManyActive) => {
-            return Err(ApiError(StatusCode::TOO_MANY_REQUESTS, "too_many_codes"))
-        }
-    };
-    let (url, _) = ctx.console.public_url(&headers);
-    let link = std::env::var("OPENAB_RUNTIME_CONNECT_URL_TEMPLATE")
-        .ok()
-        .filter(|t| !t.is_empty())
-        .zip(url.as_deref())
-        .map(|(template, url)| deep_link(&template, url, &code, expires));
-    info!("runtime console: pairing code minted");
-    Ok(Json(json!({
-        "code": code,
-        "expiresAt": expires,
-        "url": url,
-        "deepLink": link,
-    }))
-    .into_response())
-}
-
 async fn revoke_handler(
     State(state): State<Arc<crate::AppState>>,
     headers: HeaderMap,
@@ -901,7 +862,6 @@ pub fn routes() -> Router<Arc<crate::AppState>> {
         .route("/_openab/console/logout", post(logout_handler))
         .route("/_openab/console/password", post(password_handler))
         .route("/_openab/console/public-url", post(public_url_handler))
-        .route("/_openab/console/pairing-codes", post(pairing_code_handler))
         .route("/_openab/console/bindings/{id}", delete(revoke_handler))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(axum::middleware::map_response(|r: Response| async {
@@ -1044,22 +1004,8 @@ mod tests {
         assert_eq!(normalize_public_url("h.example"), None);
     }
 
-    #[test]
-    fn deep_links_carry_the_url_code_and_expiry() {
-        let expires = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
-        assert_eq!(
-            deep_link(
-                "nuphos://connect-runtime?url={url}&code={code}&exp={exp}",
-                "wss://h.example/acp",
-                "ABC",
-                expires
-            ),
-            "nuphos://connect-runtime?url=wss%3A%2F%2Fh.example%2Facp&code=ABC&exp=1800000000"
-        );
-    }
-
     #[tokio::test]
-    async fn setup_then_login_mint_revoke_and_change_password() {
+    async fn setup_then_login_revoke_and_change_password() {
         let dir = temp_dir("console");
         let store = Arc::new(CredentialStore::in_memory(None, None));
         let console = new_console(dir.clone(), Duration::from_secs(60));
@@ -1104,13 +1050,6 @@ mod tests {
         assert_eq!(state["phase"], "console");
         assert_eq!(state["initializedBy"], "console");
         assert_eq!(state["publicUrl"], format!("ws://{HOST}/acp"));
-
-        let minted = client
-            .call("POST", "/_openab/console/pairing-codes", Value::Null)
-            .await;
-        assert_eq!(minted.status, StatusCode::OK);
-        let code = minted.body["code"].as_str().unwrap();
-        assert!(store.pairing.consume(code));
 
         let issued = store
             .create_pending("Acme".into(), Default::default())
@@ -1172,23 +1111,23 @@ mod tests {
             .await;
 
         let no_csrf = client
-            .call("POST", "/_openab/console/pairing-codes", Value::Null)
+            .call("POST", "/_openab/console/public-url", json!({}))
             .await;
         assert_eq!(no_csrf.status, StatusCode::FORBIDDEN);
         client.refresh_csrf().await;
         client.origin = Some("https://evil.example".into());
         let cross = client
-            .call("POST", "/_openab/console/pairing-codes", Value::Null)
+            .call("POST", "/_openab/console/public-url", json!({}))
             .await;
         assert_eq!(cross.status, StatusCode::FORBIDDEN);
         client.origin = None;
         let missing = client
-            .call("POST", "/_openab/console/pairing-codes", Value::Null)
+            .call("POST", "/_openab/console/public-url", json!({}))
             .await;
         assert_eq!(missing.status, StatusCode::FORBIDDEN);
         client.origin = Some(format!("http://{HOST}"));
         let ok = client
-            .call("POST", "/_openab/console/pairing-codes", Value::Null)
+            .call("POST", "/_openab/console/public-url", json!({}))
             .await;
         assert_eq!(ok.status, StatusCode::OK);
         assert_eq!(ok.headers[header::X_FRAME_OPTIONS], "DENY");
