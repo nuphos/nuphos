@@ -365,14 +365,19 @@ fun HomeRoute(
                         }
                         composable("dock-connectors") {
                             if (membershipsLoading) SplashScreen()
-                            else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            // The connected list and a service's accounts push over the whole page, header included.
+                            else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                                 val connectors = rememberConnectorsNavigation()
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
-                                    Text(stringResource(R.string.shell_page_connectors), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                                    ConnectedEntry(connectors)
+                                ConnectorsPage(connectors) { catalog ->
+                                    Column(Modifier.fillMaxSize()) {
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
+                                            Text(stringResource(R.string.shell_page_connectors), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                            ConnectedEntry(connectors)
+                                        }
+                                        Box(Modifier.weight(1f)) { catalog() }
+                                    }
                                 }
-                                Box(Modifier.weight(1f)) { ConnectorsPage(connectors) }
                             }
                         }
                         composable("plan/{id}") { entry ->
@@ -735,6 +740,7 @@ fun HomeScreen(
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
     if (showProfile) {
+        val membersTeam = store.selectedTeam?.takeIf { auth.aiAllowed }
         ProfileSheet(
             user = user,
             onDismiss = { showProfile = false },
@@ -742,6 +748,9 @@ fun HomeScreen(
             workspaceName = store.selectedTeam?.name,
             teamId = store.selectedTeam?.id,
             workspacePicker = workspacePicker,
+            membersPage = membersTeam?.let { team ->
+                @Composable { onLeft: () -> Unit -> ai.nuphos.android.ui.members.TeamMembersHost(store, team, user, onLeft) }
+            },
         )
     }
 }

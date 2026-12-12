@@ -554,6 +554,13 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
             compose.onNodeWithTag("connector-catalog-list").assertIsDisplayed()
             compose.onNodeWithTag("connectors-connected-entry").assertIsDisplayed()
+            // The connected list pushes over the whole Connectors page inside the sheet, and system Back pops it.
+            compose.onNodeWithTag("connectors-connected-entry").performClick()
+            compose.onNode(hasTestTag("connectors-connected-title") and hasAnyAncestor(hasTestTag("account-sheet"))).assertIsDisplayed()
+            pressSystemBack()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("connectors-connected-title").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
+            compose.onNodeWithTag("connector-catalog-list").assertIsDisplayed()
             // Source control follows the cloud categories, below the first screen.
             compose.waitUntil(8_000) {
                 runCatching { compose.onNodeWithTag("connector-catalog-list").performScrollToNode(hasTestTag("personal-github")) }.isSuccess

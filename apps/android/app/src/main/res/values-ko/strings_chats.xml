@@ -74,7 +74,6 @@
     <string name="chats_members_add_bot">봇 추가</string>
     <string name="chats_members_your_bots">내 봇</string>
     <string name="chats_members_add_bot_note">봇을 추가하면 이곳의 모든 사람이 봇과 대화할 수 있습니다. 승인이 필요한 일은 계속 봇의 채팅에서 기다립니다.</string>
-    <string name="chats_members_owner_only">소유자만 사람을 추가할 수 있습니다.</string>
     <string name="chats_members_you">%1$s(나)</string>
     <string name="chats_members_add">%1$s 추가</string>
     <string name="chats_members_leave">채팅 나가기</string>

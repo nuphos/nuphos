@@ -80,9 +80,17 @@ fun ConnectedEntry(navigation: ConnectorsNavigation) {
     }
 }
 
+/**
+ * The catalog, with the connected list and a service's accounts pushed over it. [frame] wraps the
+ * catalog alone (a host's header, say), so those pushed pages land beside it in the caller's layout
+ * and cover the framed catalog whole, as the Account sheet stacks its pages.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigation()) {
+fun ConnectorsPage(
+    navigation: ConnectorsNavigation = rememberConnectorsNavigation(),
+    frame: @Composable (catalog: @Composable () -> Unit) -> Unit = { it() },
+) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val store = checkNotNull(LocalConnectorsStore.current) { "ConnectorsStore not provided" }
     val context = LocalContext.current
@@ -157,7 +165,7 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
                 onPill = { connectPersonal(row.provider) })
         }
     }
-    PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && inventory != null,
+    frame { PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && inventory != null,
         onRefresh = { if (store.team != null && !store.busy) scope.launch { launch { store.refreshPersonal() }; store.refresh() } },
         modifier = Modifier.fillMaxSize()) {
         val shown = ConnectorDirectory.filter(rows, category, query)
@@ -201,7 +209,7 @@ fun ConnectorsPage(navigation: ConnectorsNavigation = rememberConnectorsNavigati
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
-    }
+    } }
     if (navigation.connected && team != null) {
         val count = ConnectorDirectory.connectedCount(rows, inventory, store.personalCredentials, store.personalAvailable)
         PushedPage(if (count == null) stringResource(R.string.connectors_status_connected) else pluralStringResource(R.plurals.connectors_connected_count, count, count), { navigation.connected = false },

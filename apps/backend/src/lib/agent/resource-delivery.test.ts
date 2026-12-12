@@ -57,6 +57,12 @@ const payload = {
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
 useAgentDb({
+  resourceLinks: () => ({
+    find: () => [],
+    findOne: async () => null,
+    updateMany: async () => ({ modifiedCount: 0 }),
+  }),
+
   agentConversations: () => ({
     updateMany: (...args: unknown[]) => {
       stateUpdates.push(args)
@@ -180,7 +186,7 @@ test('a merge records when it happened on every linked tag', async () => {
     'delivery',
   )
   expect(stateUpdates[0]).toEqual([
-    { _id: { $in: [conversationId] } },
+    { _id: { $in: [conversationId] }, 'linkedResources.key': 'github/12/34/56' },
     {
       $set: {
         'linkedResources.$[resource].state': 'merged',
@@ -205,7 +211,7 @@ test('a PR turned into a draft and back marks every linked tag, keeping its heal
       'delivery',
     )
     expect(stateUpdates[0]).toEqual([
-      { _id: { $in: [conversationId] } },
+      { _id: { $in: [conversationId] }, 'linkedResources.key': 'github/12/34/56' },
       {
         $set: {
           'linkedResources.$[resource].state': 'open',

@@ -1,6 +1,8 @@
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import { ACCESS_PROJECTION } from '@/lib/agent/db/access'
 
+import { loadLinks } from './db/resource-links'
+
 import type { AgentConversation } from '@/lib/agent/db'
 
 type TurnMessage = { sessionId: string; role: string; createdAt: Date }
@@ -54,6 +56,8 @@ export type TurnSession = Pick<
   | 'participantIds'
   | 'kind'
   | 'avatar'
+  | '_id'
+  | 'resourceLinkRevision'
   | 'linkedResources'
 >
 
@@ -85,6 +89,7 @@ export async function readTeamTurns(
           agentRuntime: 1,
           parentSessionId: 1,
           createdAt: 1,
+          resourceLinkRevision: 1,
           'linkedResources.key': 1,
           'linkedResources.provider': 1,
           'linkedResources.linkedAt': 1,
@@ -96,6 +101,8 @@ export async function readTeamTurns(
     )
     .map((c): TurnSession => c)
     .toArray()
+
+  await loadLinks(sessions)
   // Answered from the { sessionId, createdAt, index, role } index alone: no message is
   // fetched, and none older than the range is read. Messages saved in one write share
   // a createdAt, so index keeps them in transcript order.

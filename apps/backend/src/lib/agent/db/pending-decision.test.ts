@@ -46,6 +46,7 @@ const matches = (doc: Doc, filter: Doc) =>
   )
 
 const collection = {
+  distinct: () => Promise.resolve([]),
   async updateOne(filter: Doc, update: Doc) {
     updates.push({ filter, update })
     if (!stored) return { matchedCount: 1 }

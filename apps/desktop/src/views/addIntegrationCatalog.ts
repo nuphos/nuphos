@@ -166,8 +166,8 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   mcp: 'model context protocol remote',
 }
 
-function isAddIntegrationKey(key: string): key is AddIntegrationKey {
-  return key in ITEM_META
+export function isAddIntegrationKey(key: unknown): key is AddIntegrationKey {
+  return typeof key === 'string' && Object.hasOwn(ITEM_META, key)
 }
 
 export const CATALOG: CatalogCategory[] = CONNECTOR_CATEGORIES.map((category) => ({

@@ -38,16 +38,21 @@ export const visualizeScenarios: Scenario[] = [
         const chart = page.frameLocator('[data-testid="visualize-frame"] >> nth=0')
 
         await chart.getByText('VIS_OK').waitFor()
-        await chart.getByRole('button', { name: 'Insert' }).click()
+        const insert = chart.getByRole('button', { name: 'Insert' })
         const composer = page.getByRole('textbox', { name: 'Message' })
-
-        await until('Insert fills the composer', async () =>
+        const filled = async () =>
           /Show weekly signups/.test(
             await composer.evaluate((box) =>
               box instanceof HTMLTextAreaElement ? box.value : (box.textContent ?? ''),
             ),
-          ),
-        )
+          )
+
+        // The reply ends scrolled to its foot, so the click first scrolls the chart back into
+        // view, and a click before its frame is painted there reaches the window instead (#6556).
+        await until('Insert fills the composer', async () => {
+          if (await filled()) return true
+          await insert.click()
+        })
         // Long enough for the refresh, the renamed frame's timer and the click to have run.
         await page.waitForTimeout(3000)
         await page.screenshot({ path: `${artifacts}/visualize.png` })
