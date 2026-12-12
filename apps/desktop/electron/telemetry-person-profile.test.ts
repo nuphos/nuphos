@@ -53,12 +53,13 @@ test('agent_stream_lifecycle skips person processing even when a caller sets the
   })
 })
 
-test('backend_request_failed skips person processing', () => {
+test('a failed backend request is logged, not sent to PostHog', () => {
+  const before = sent.length
+
+  mock.method(console, 'warn', () => 0)
   backendFailure(new Error('boom'), '/agent/sessions', 'r1')
 
-  assert.equal(last('backend_request_failed')?.$process_person_profile, false)
-  assert.equal(last('backend_request_failed')?.request_id, 'r1')
-  assert.equal(last('backend_request_failed')?.route, '/agent/sessions')
+  assert.equal(sent.length, before)
 })
 
 test('backend_socket_dial_failed skips person processing', async () => {
