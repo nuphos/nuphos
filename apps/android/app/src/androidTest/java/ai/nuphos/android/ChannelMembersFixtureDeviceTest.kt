@@ -151,10 +151,9 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun aMemberLeaves() {
         val fake = Fake(listOf(jordan, riley, sam))
         show(fake, "sam")
-        // Not the owner: no swipe on people, a note instead of Add people, and only their own Bot swipes away.
+        // Not the owner: no swipe on people, Add people still offered, and only their own Bot swipes away.
         compose.onNodeWithText("Sam Park (you)").assertIsDisplayed()
-        compose.onNodeWithText("Only the owner can add people.").assertIsDisplayed()
-        compose.onNodeWithText("Add people").assertDoesNotExist()
+        compose.onNodeWithText("Add people").assertIsDisplayed()
         compose.onNodeWithTag("bot-swipe:agent:bot-planner").assertExists()
         assertEquals(1, swipeable())
         capture("A3")

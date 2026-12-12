@@ -77,7 +77,6 @@
     <string name="chats_members_add_bot">Add Bot</string>
     <string name="chats_members_your_bots">Your Bots</string>
     <string name="chats_members_add_bot_note">Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.</string>
-    <string name="chats_members_owner_only">Only the owner can add people.</string>
     <string name="chats_members_you">%1$s (you)</string>
     <string name="chats_members_add">Add %1$s</string>
     <string name="chats_members_leave">Leave chat</string>

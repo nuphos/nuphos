@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** Owner-only UI gate; server authorization remains authoritative. */
+/** [owner] gates this UI; server authorization remains authoritative. */
 class SharingState(val transport: SharingTransport, private val owner: () -> Boolean) {
     val canManage get() = owner()
     var access by mutableStateOf<SessionAccess?>(null); private set
@@ -35,7 +35,7 @@ class SharingState(val transport: SharingTransport, private val owner: () -> Boo
             if (canManage) launch { loadMembers() }
         } } finally { loading = false }
     }
-    /** The teammates who could be invited; also on its own, for a chat whose owner is known only once its access is read. */
+    /** The teammates who could be invited; also on its own, to retry. */
     suspend fun loadMembers() {
         membersError = null
         try { members = transport.members() } catch (e: Exception) { e.rethrowCancellation(); membersError = e.message ?: "Couldn't load teammates." }

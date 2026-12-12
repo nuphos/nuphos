@@ -33,7 +33,8 @@ class ChannelMembers(private val transport: Transport, private val viewerId: Str
     /** What failed, and what Retry does again. */
     data class Failure(@StringRes val message: Int, val retry: suspend () -> Unit)
 
-    val sharing = SharingState(transport) { isOwner }
+    // Anyone in a chat invites people; removing them stays the owner's (the list only offers it to them).
+    val sharing = SharingState(transport) { true }
     val people: List<SessionAccess.Participant> get() = sharing.access?.participants.orEmpty()
     val isOwner get() = people.any { it.id == viewerId && it.isOwner }
     /** Who the chat passes to when its owner leaves: the next person after them, as the server picks. */
@@ -46,10 +47,8 @@ class ChannelMembers(private val transport: Transport, private val viewerId: Str
 
     fun dismissFailure() { failure = null }
 
-    /** The owner's teammates are read once their ownership is known. */
     suspend fun load() {
         sharing.load()
-        if (isOwner && sharing.members == null) sharing.loadMembers()
         failure = if (sharing.access == null) Failure(R.string.chats_members_load_failed) { load() } else null
     }
 

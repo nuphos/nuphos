@@ -17,9 +17,10 @@ const TEAM = new ObjectId().toHexString()
 const OWNER = 'owner-user'
 const TEAMMATE = 'teammate-user'
 const INVITEE = 'invitee-user'
+const NEWCOMER = 'newcomer-user'
 const OUTSIDER = 'outsider-user'
 
-const MEMBERS = [OWNER, TEAMMATE, INVITEE]
+const MEMBERS = [OWNER, TEAMMATE, INVITEE, NEWCOMER]
 
 let viewer = OWNER
 let conversation: AgentConversation | null
@@ -179,7 +180,7 @@ describe('conversation participants API', () => {
       expect((await invite(crowd)).status).toBe(200)
       expect(participantIds()).toEqual([TEAMMATE, ...crowd])
     } finally {
-      MEMBERS.length = 3
+      MEMBERS.length = 4
     }
     const runaway = Array.from({ length: 201 }, (_, index) => `many-${String(index)}`)
 
@@ -208,7 +209,7 @@ describe('conversation participants API', () => {
     expect(conversation?.mentions?.[INVITEE]).toBeUndefined()
   })
 
-  test('only the owner invites, and only current team members can be invited', async () => {
+  test('only the owner invites to a Task, and only current team members can be invited', async () => {
     viewer = TEAMMATE
     expect((await invite([INVITEE])).status).toBe(403)
     viewer = OWNER
@@ -220,6 +221,72 @@ describe('conversation participants API', () => {
     expect(await rejected.json()).toMatchObject({ error: { code: 'not_team_member' } })
     // The whole request is refused: no partial invite lands.
     expect(participantIds()).toEqual([TEAMMATE, INVITEE])
+  })
+
+  test('a group chat member invites teammates; everyone else is still refused', async () => {
+    Object.assign(conversation!, { kind: 'channel', group: true })
+    viewer = TEAMMATE
+    const invited = await invite([INVITEE])
+
+    expect(invited.status).toBe(200)
+    expect(participantIds()).toEqual([TEAMMATE, INVITEE])
+    expect(conversation?.timelineEvents?.at(-1)).toMatchObject({
+      kind: 'participant_invited',
+      actorId: TEAMMATE,
+      targetId: INVITEE,
+    })
+    // On the team but not in the chat: team membership alone is not the right to invite.
+    viewer = NEWCOMER
+    expect((await invite([NEWCOMER])).status).toBe(403)
+    expect(participantIds()).toEqual([TEAMMATE, INVITEE])
+    // Joined by someone else's invite, they may bring in the next person too.
+    viewer = INVITEE
+    expect((await invite([NEWCOMER])).status).toBe(200)
+    expect(participantIds()).toEqual([TEAMMATE, INVITEE, NEWCOMER])
+    // Not even on the team.
+    viewer = OUTSIDER
+    expect((await invite([INVITEE])).status).toBe(403)
+  })
+
+  test('a group chat member still invites only current members of the chat’s team', async () => {
+    Object.assign(conversation!, { kind: 'channel', group: true })
+    viewer = TEAMMATE
+    const rejected = await invite([INVITEE, OUTSIDER])
+
+    expect(rejected.status).toBe(403)
+    expect(await rejected.json()).toMatchObject({ error: { code: 'not_team_member' } })
+    expect(participantIds()).toEqual([TEAMMATE])
+    // Another team's scope is not the viewer's to use.
+    expect((await invite([INVITEE], new ObjectId().toHexString())).status).toBe(403)
+    expect(participantIds()).toEqual([TEAMMATE])
+  })
+
+  test('a group chat member does not gain the owner’s other powers', async () => {
+    Object.assign(conversation!, {
+      kind: 'channel',
+      group: true,
+      participantIds: [TEAMMATE, INVITEE],
+    })
+    viewer = TEAMMATE
+    expect((await remove(INVITEE)).status).toBe(403)
+    expect((await patch('access', { generalAccess: 'view' })).status).toBe(403)
+    expect(participantIds()).toEqual([TEAMMATE, INVITEE])
+  })
+
+  test('a member of a Task or a Bot invites no one; a Bot’s chat has no one else to', async () => {
+    viewer = TEAMMATE
+    for (const shape of [{ metadata: { source: 'app' } }, { avatar: '07-ada' }]) {
+      Object.assign(conversation!, shape)
+      expect((await invite([INVITEE])).status).toBe(403)
+    }
+    Object.assign(conversation!, {
+      kind: 'channel',
+      avatar: undefined,
+      agentSessionIds: ['bot'],
+      participantIds: [],
+    })
+    expect((await invite([INVITEE])).status).toBe(403)
+    expect(participantIds()).toEqual([])
   })
 
   test('an empty or malformed invitee list is a request error', async () => {

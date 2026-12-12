@@ -202,12 +202,13 @@ export function SessionParticipants({
   // A channel's agents count as people here, and so do the viewer's own that could join.
   const agents = channel?.agents ?? []
   const everyone = [...participants, ...agentPeople(agents, currentUserId, channel?.ownerId ?? '')]
-  // Anyone may add their own agent; only the owner invites people.
+  // Anyone in a group chat invites people; a Task's owner alone does.
+  const canInvite = canManage || channel !== undefined
   const invitable: Pickable[] = [
-    ...(canManage ? (members ?? []).filter((m) => !participants.some((p) => p.id === m.id)) : []),
+    ...(canInvite ? (members ?? []).filter((m) => !participants.some((p) => p.id === m.id)) : []),
     ...addable,
   ]
-  const canPick = canManage || addable.length > 0
+  const canPick = canInvite || addable.length > 0
 
   return (
     <Popover.Root onOpenChange={onOpenChange}>
