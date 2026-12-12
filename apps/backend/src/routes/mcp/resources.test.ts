@@ -10,33 +10,43 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 let member = true
 let queried = false
 
-useIdentity({ getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null) })
+useIdentity({ getTeamMembership: async () => (member ? { role: 'MEMBER' } : null) })
 useAgentDb({
-  agentConversations: () =>
-    ({
-      find: () => {
-        queried = true
+  resourceLinks: () => ({
+    distinct: async () => [],
+  }),
 
-        return {
-          sort: () => ({
-            limit: () => ({
-              toArray: async () => [
-                {
-                  _id: new ObjectId(),
-                  sessionId: 'task',
-                  title: 'Bound task',
-                  runtimeLabel: 'Agent',
-                },
-              ],
-            }),
+  agentConversations: () => ({
+    find: (filter: Record<string, unknown>) => {
+      expect(filter.$and).toContainEqual({
+        $or: [
+          { linkedResources: { $elemMatch: expect.objectContaining({ provider: 'github' }) } },
+          { _id: { $in: [] } },
+        ],
+      })
+      expect(filter.$or).toBeArray()
+      queried = true
+
+      return {
+        sort: () => ({
+          limit: () => ({
+            toArray: async () => [
+              {
+                _id: new ObjectId(),
+                sessionId: 'task',
+                title: 'Bound task',
+                runtimeLabel: 'Agent',
+              },
+            ],
           }),
-        }
-      },
-    }) as never,
+        }),
+      }
+    },
+  }),
 })
 const lookup = async (args: Record<string, unknown>) => {
   const { toolsForContext } = await import('./tools')
-  const handler = toolsForContext({ userId: 'u1' } as never).nuphos_find_pr_sessions
+  const handler = toolsForContext({ userId: 'u1' }).nuphos_find_pr_sessions
 
   if (!handler) throw new Error('MCP tool is not registered')
 

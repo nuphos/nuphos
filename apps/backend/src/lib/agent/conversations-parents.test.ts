@@ -18,6 +18,7 @@ let stored: Row[] = []
 let parentQueries: Record<string, unknown>[] = []
 
 const collection = {
+  distinct: () => Promise.resolve([]),
   find(query: Record<string, unknown>) {
     const ids = (query.sessionId as { $in?: string[] } | undefined)?.$in
 

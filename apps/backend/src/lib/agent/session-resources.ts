@@ -1,3 +1,4 @@
+import { linkFields } from './resource-updates'
 import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
@@ -5,7 +6,7 @@ import { z } from 'zod'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 
-import { agentConversations, getConversationBySessionId } from './db'
+import { agentConversations, getConversationBySessionId, resourceLinks, storeResource } from './db'
 import { resolveConversationAccess } from './devices/conversation-computer'
 import { resolveResource } from './session-resource-lookup'
 import { unlinkSessionThread } from './session-thread-resources'
@@ -109,25 +110,8 @@ export async function bindSessionResource(
     id: randomUUID(),
     linkedAt: new Date().toISOString(),
   }
-  const result = await agentConversations().updateOne(
-    {
-      sessionId: actor.sessionId,
-      teamId: actor.teamId,
-      archivedAt: { $exists: false },
-      'linkedResources.key': { $ne: key },
-    },
-    { $push: { linkedResources: resource } },
-  )
 
-  if (!result.modifiedCount) {
-    const current = await resourceConversation(actor, true)
-    const duplicate = current.linkedResources?.find((entry) => entry.key === key)
-
-    if (duplicate) return duplicate
-    throw new AppError(404, 'not_found', 'Conversation not found')
-  }
-
-  return resource
+  return storeResource(actor, resource)
 }
 
 export async function unlinkSessionResource(actor: ResourceActor, id: string) {
@@ -136,14 +120,32 @@ export async function unlinkSessionResource(actor: ResourceActor, id: string) {
   const bindingId = conversation.linkedResources?.find((entry) => entry.key === id)?.id ?? id
 
   await Promise.all([
-    agentConversations().updateOne(
-      { sessionId: actor.sessionId, teamId: actor.teamId },
-      { $pull: { linkedResources: { id: bindingId } } },
-    ),
+    removeBinding(conversation, bindingId),
     unlinkSessionThread(actor.sessionId, id),
   ])
 
   return { ok: true }
+}
+
+export async function removeBinding(conversation: AgentConversation, id: string) {
+  const { sessionId, teamId } = conversation
+  const removed = await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $pull: { linkedResources: { id } } },
+  )
+
+  if (removed.modifiedCount) return true
+
+  return (
+    (
+      await resourceLinks().deleteOne({
+        conversationId: conversation._id,
+        sessionId,
+        teamId,
+        'resource.id': id,
+      })
+    ).deletedCount > 0
+  )
 }
 
 /** The bind input that looks a stored resource up again. */
@@ -187,20 +189,26 @@ async function writeFreshResource(
 ): Promise<SessionResource> {
   if (fresh.resourceId !== resource.resourceId)
     throw new AppError(409, 'resource_changed', 'Resource identity changed')
-  await agentConversations().updateOne(
+  const changes = {
+    title: fresh.title,
+    state: fresh.state,
+    url: fresh.url,
+    ...(fresh.stateType ? { stateType: fresh.stateType } : {}),
+    ...('health' in fresh ? { health: fresh.health } : {}),
+    ...('draft' in fresh ? { draft: fresh.draft } : {}),
+    ...(fresh.mergedAt ? { mergedAt: fresh.mergedAt } : {}),
+  }
+
+  const updated = await agentConversations().updateOne(
     { sessionId, 'linkedResources.id': resource.id },
-    {
-      $set: {
-        'linkedResources.$.title': fresh.title,
-        'linkedResources.$.state': fresh.state,
-        'linkedResources.$.url': fresh.url,
-        ...(fresh.stateType ? { 'linkedResources.$.stateType': fresh.stateType } : {}),
-        ...('health' in fresh ? { 'linkedResources.$.health': fresh.health } : {}),
-        ...('draft' in fresh ? { 'linkedResources.$.draft': fresh.draft } : {}),
-        ...(fresh.mergedAt ? { 'linkedResources.$.mergedAt': fresh.mergedAt } : {}),
-      },
-    },
+    { $set: linkFields('linkedResources.$.', changes) },
   )
+
+  if (updated.matchedCount === 0)
+    await resourceLinks().updateOne(
+      { sessionId, 'resource.id': resource.id },
+      { $set: linkFields('resource.', changes) },
+    )
 
   return { ...resource, ...fresh }
 }

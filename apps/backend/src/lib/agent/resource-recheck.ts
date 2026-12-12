@@ -1,6 +1,6 @@
 import { logEvent } from '@/lib/observability'
 
-import { agentConversations } from './db'
+import { agentConversations, resourceLinks } from './db'
 import { resourceCredentialAllowed } from './session-resource-lookup'
 import { refreshSessionResource } from './session-resources'
 
@@ -47,7 +47,22 @@ async function recheck(conversation: AgentConversation, resource: SessionResourc
     { $set: { 'linkedResources.$.checkedAt': new Date(now).toISOString() } },
   )
 
-  if (!claim.modifiedCount) return
+  if (!claim.modifiedCount) {
+    if (!conversation.resourceLinkRevision) return
+    const locked = await resourceLinks().updateOne(
+      {
+        conversationId: conversation._id,
+        'resource.id': resource.id,
+        $or: [
+          { 'resource.checkedAt': { $exists: false } },
+          { 'resource.checkedAt': { $lte: new Date(now - RECHECK_INTERVAL_MS).toISOString() } },
+        ],
+      },
+      { $set: { 'resource.checkedAt': new Date(now).toISOString() } },
+    )
+
+    if (!locked.modifiedCount) return
+  }
   // The integration was deselected or disconnected; the next link or webhook catches up.
   if (!(await resourceCredentialAllowed(conversation, resource))) return
   await refreshSessionResource(conversation, resource)

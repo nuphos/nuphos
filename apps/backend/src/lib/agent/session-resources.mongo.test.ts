@@ -5,9 +5,6 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { agentConversations } from './db/shared'
-import { bindSessionResource } from './session-resources'
-
 import { invalidateInstallationToken } from '@/lib/byos/github'
 import { closeDb, connectDb } from '@/lib/db'
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
@@ -15,6 +12,13 @@ import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useGithubAppAuth } from '@/lib/test/doubles/github-app-auth'
 import { useGithubHttp } from '@/lib/test/doubles/github-http'
 import { useIdentity } from '@/lib/test/doubles/identity'
+
+import { storeResource, setupLinkIndexes, resourceLinks, withLinks } from './db/resource-links'
+import { agentConversations } from './db/shared'
+import { getConversations } from './db/conversations-list'
+import { updateLinkedPull } from './resource-updates'
+import { linkedConversations } from './session-resource-lookup'
+import { bindSessionResource, unlinkSessionResource } from './session-resources'
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
@@ -26,7 +30,7 @@ const offered = new Proxy(
   },
 )
 
-useCredentialOptions({ getAgentCredentialOptions: async () => offered as never })
+useCredentialOptions({ getAgentCredentialOptions: async () => offered })
 useGithubAppAuth({ generateAppJwt: () => 'test-jwt' })
 useGithubHttp({
   githubFetch: async (url) => {
@@ -52,6 +56,7 @@ useGithubHttp({
 describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real database', () => {
   beforeAll(async () => {
     await connectDb()
+    await setupLinkIndexes()
     invalidateInstallationToken(12)
   })
   afterAll(async () => {
@@ -64,6 +69,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real datab
 
     await agentConversations().insertOne({
       sessionId,
+      lastActiveAt: new Date(),
       userId: 'owner',
       teamId,
       generalAccess: 'none',
@@ -90,7 +96,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real datab
     number: 56,
   }
   const linksOf = async (sessionId: string) =>
-    (await agentConversations().findOne({ sessionId }))?.linkedResources ?? []
+    (await withLinks(await agentConversations().findOne({ sessionId })))?.linkedResources ?? []
 
   test('a conversation with 50 finished links still links a 51st', async () => {
     const actor = await arrange(50)
@@ -98,6 +104,65 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real datab
 
     expect(linked.key).toBe('github/12/34/56')
     expect(await linksOf(actor.sessionId)).toHaveLength(51)
+    expect(
+      (await agentConversations().findOne({ sessionId: actor.sessionId }))?.linkedResources,
+    ).toBeUndefined()
+    expect(await resourceLinks().countDocuments({ sessionId: actor.sessionId })).toBe(51)
+  })
+
+  test('separated resources remain searchable, refreshable and removable by key', async () => {
+    const actor = await arrange(1)
+    const linked = await bindSessionResource(actor, input)
+    const parent = await agentConversations().findOne({ sessionId: actor.sessionId })
+
+    if (!parent) throw new Error('Missing test conversation')
+    const routed = []
+
+    for await (const match of linkedConversations(linked.key)) routed.push(match.sessionId)
+    expect(routed).toContain(actor.sessionId)
+    await updateLinkedPull([parent._id], linked.key, { state: 'merged' })
+    expect((await linksOf(actor.sessionId)).find((row) => row.id === linked.id)?.state).toBe(
+      'merged',
+    )
+    const result = await getConversations(actor.userId, { teamId: actor.teamId, search: '#56' })
+
+    expect(result.conversations[0]?.linkedResources).toHaveLength(2)
+    expect(
+      (await getConversations('other', { teamId: actor.teamId, search: '#56' })).conversations,
+    ).toHaveLength(0)
+    const refreshed = await bindSessionResource(actor, input)
+
+    expect(refreshed.id).toBe(linked.id)
+    expect((await linksOf(actor.sessionId)).find((row) => row.id === linked.id)?.state).toBe('open')
+    await unlinkSessionResource(actor, linked.key)
+    expect((await linksOf(actor.sessionId)).map((row) => row.id)).toEqual(['old-0'])
+  })
+
+  test('concurrent additions after migration return one id and preserve existing links', async () => {
+    const actor = await arrange(2)
+    const first = await bindSessionResource(actor, input)
+
+    await unlinkSessionResource(actor, first.id)
+    const links = await Promise.all(
+      Array.from({ length: 4 }, () => bindSessionResource(actor, input)),
+    )
+
+    expect(new Set(links.map((link) => link.id)).size).toBe(1)
+    expect(await linksOf(actor.sessionId)).toHaveLength(3)
+  })
+
+  test('an archived parent rejects a late write without migrating its history', async () => {
+    const actor = await arrange(1)
+    const [old] = await linksOf(actor.sessionId)
+
+    if (!old) throw new Error('Missing test link')
+    await agentConversations().updateOne(
+      { sessionId: actor.sessionId },
+      { $set: { archivedAt: new Date() } },
+    )
+    await expect(storeResource(actor, old)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await resourceLinks().countDocuments({ sessionId: actor.sessionId })).toBe(0)
+    expect(await linksOf(actor.sessionId)).toEqual([old])
   })
 
   test('two concurrent binds of the same resource leave exactly one link', async () => {

@@ -10,6 +10,7 @@ type Doc = Record<string, unknown>
 
 let lastQuery: Doc | undefined
 const collection = {
+  distinct: async () => [],
   find(query: Doc) {
     lastQuery = query
 
@@ -17,7 +18,7 @@ const collection = {
   },
 }
 
-useDb({ db: (() => ({ collection: () => collection })) as unknown as typeof dbActual.db })
+useDb({ db: () => ({ collection: () => collection }) })
 
 beforeEach(() => {
   lastQuery = undefined

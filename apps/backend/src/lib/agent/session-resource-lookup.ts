@@ -12,7 +12,7 @@ import { getTeamMembership } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
 import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
 
-import { agentConversations } from './db'
+import { resourceLinks, agentConversations } from './db'
 import { resolveGithubIssue } from './github-issue-lookup'
 import { readPull } from './github-pull-health'
 import { mergedAtOf } from './merged-at'
@@ -47,6 +47,25 @@ export async function resourceCredentialAllowed(
   )
 }
 
+export async function* linkedConversations(key: string) {
+  const seen = new Set<string>()
+
+  for await (const parent of agentConversations().find({ 'linkedResources.key': key })) {
+    seen.add(parent.sessionId)
+    yield parent
+  }
+  for await (const row of resourceLinks().find({ 'resource.key': key })) {
+    if (seen.has(row.sessionId)) continue
+    const parent = await agentConversations().findOne({
+      _id: row.conversationId,
+      teamId: row.teamId,
+      sessionId: row.sessionId,
+    })
+
+    if (parent) yield { ...parent, linkedResources: [row.resource] }
+  }
+}
+
 /**
  * The conversations linking `key` that may still read it. A webhook writes
  * fresh state only to these, so a member taken off the integration's list
@@ -55,7 +74,7 @@ export async function resourceCredentialAllowed(
 export async function allowedResourceRecipients(key: string): Promise<ObjectId[]> {
   const ids: ObjectId[] = []
 
-  for await (const conversation of agentConversations().find({ 'linkedResources.key': key })) {
+  for await (const conversation of linkedConversations(key)) {
     const resource = conversation.linkedResources?.find((entry) => entry.key === key)
 
     if (conversation._id && resource && (await resourceCredentialAllowed(conversation, resource)))
