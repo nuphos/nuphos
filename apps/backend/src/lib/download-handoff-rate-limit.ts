@@ -1,3 +1,4 @@
+import { config } from '@/config'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
 export type DownloadHandoffRateLimitResult = 'allowed' | 'limited' | 'unavailable'
@@ -50,6 +51,9 @@ export type QuotaWindow = { key: string; limit: number; windowSeconds: number }
 const localWindows = new Map<string, { count: number; resetAt: number }>()
 
 function consumeLocal(windows: QuotaWindow[]): DownloadHandoffRateLimitResult {
+  // The local dev stack signs every account in from one loopback address and
+  // writes codes to its log instead of mailing them.
+  if (config.localStack) return 'allowed'
   const now = Date.now()
 
   if (localWindows.size > 10_000) {

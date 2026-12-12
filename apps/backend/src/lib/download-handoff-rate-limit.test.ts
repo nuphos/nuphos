@@ -55,4 +55,17 @@ describe('quotas without Redis', () => {
     expect(results.filter((result) => result === 'allowed')).toHaveLength(30)
     expect(results.slice(30)).toEqual(Array<string>(6).fill('limited'))
   })
+
+  test('the local dev stack is not limited', async () => {
+    const window = { key: 'test:local-stack', limit: 1, windowSeconds: 3600 }
+
+    config.localStack = true
+    try {
+      for (let i = 0; i < 3; i++) expect(await consumeQuota(window)).toBe('allowed')
+    } finally {
+      config.localStack = false
+    }
+    expect(await consumeQuota(window)).toBe('allowed')
+    expect(await consumeQuota(window)).toBe('limited')
+  })
 })
