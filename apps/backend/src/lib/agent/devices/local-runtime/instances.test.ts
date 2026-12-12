@@ -1,16 +1,21 @@
 import { expect, test } from 'bun:test'
 
+import { setLocalMemoryProtection } from '@/lib/claude-code-preview/computer-app-update'
+
 import { createLocalTunnelBus } from './bus'
 import { attachRuntimeTunnel } from './holder'
 import {
   commitLocalAgentInstance,
   createLocalAgentInstance,
+  listLocalVaultItems,
   openLocalDesktop,
+  readLocalVaultItem,
   removeLocalAgentInstance,
+  resetLocalAgentInstance,
   setLocalAutoInstall,
 } from './instances'
 import { createMemoryPresenceStore } from './presence'
-import { holderChannel, streamChannel } from './protocol'
+import { holderChannel, localRuntimeStatusSchema, streamChannel } from './protocol'
 import { DeviceRuntimeSocket } from './socket'
 
 import type { HolderMessage } from './protocol'
@@ -218,6 +223,42 @@ test('a reply about a different agent is rejected', async () => {
   ).rejects.toMatchObject({ code: 'agent_instance_invalid_response' })
 })
 
+test('reset names an added agent by its instance id and a default one by its provider', async () => {
+  const { deps, requests } = await answering((request) =>
+    request.instanceId ? { ok: true, instance } : { ok: true },
+  )
+
+  await resetLocalAgentInstance(target, { instanceId: instance.instanceId }, { deps })
+  await resetLocalAgentInstance(target, { provider: 'codex' }, { deps })
+  expect(requests).toEqual([
+    { method: 'reset', instanceId: instance.instanceId },
+    { method: 'reset', provider: 'codex' },
+  ])
+})
+
+test('reset surfaces the host refusal and an unanswered reset times out', async () => {
+  const { deps } = await answering(() => ({
+    ok: false,
+    error: 'Only a computer from Nuphos resets its default runtimes',
+  }))
+
+  await expect(
+    resetLocalAgentInstance(target, { provider: 'claude-code' }, { deps }),
+  ).rejects.toMatchObject({
+    code: 'agent_instance_failed',
+    message: 'Only a computer from Nuphos resets its default runtimes',
+  })
+  await expect(
+    resetLocalAgentInstance(target, { provider: 'codex' }, { deps: setup().deps, timeoutMs: 5 }),
+  ).rejects.toMatchObject({ code: 'agent_instance_timeout' })
+})
+
+test('a host that can reset agents says so in its status', () => {
+  expect(localRuntimeStatusSchema.parse({ agents: {}, agentReset: true }).agentReset).toBe(true)
+  expect(localRuntimeStatusSchema.parse({ agents: {} }).agentReset).toBeUndefined()
+  expect(() => localRuntimeStatusSchema.parse({ agents: {}, agentReset: 'yes' })).toThrow()
+})
+
 // #2947: a Mac that cannot be controlled refuses its screen, and the viewer is told why.
 test('opening a desktop surfaces the host refusal word for word', async () => {
   const reason =
@@ -232,11 +273,30 @@ test('opening a desktop surfaces the host refusal word for word', async () => {
   expect(requests).toEqual([{ method: 'desktop', sessionId: 'runtime:mac' }])
 })
 
+// A Linux desktop pool runs its one shared desktop on :1000.
+test('a computer’s desktop on :1000 is listed in its status and opens', async () => {
+  const desktops = [{ display: 1000, sessionId: 'chat' }]
+  const { deps } = await answering(() => ({ ok: true, display: 1000 }))
+
+  expect(localRuntimeStatusSchema.parse({ agents: {}, desktops }).desktops).toEqual(desktops)
+  expect(await openLocalDesktop(target, 'chat', { deps })).toBe(1000)
+})
+
 test('the card’s switch reaches the computer, and its answer comes back through the tunnel', async () => {
-  const { deps, requests } = await answering((request) => ({ ok: true, enabled: request.enabled }))
+  const { deps, requests } = await answering((request) => ({
+    ok: true,
+    enabled: request.enabled,
+    ...(typeof request.stopDocker === 'boolean' ? { stopDocker: request.stopDocker } : {}),
+  }))
 
   expect(await setLocalAutoInstall(target, false, { deps })).toEqual({ enabled: false })
-  expect(requests).toEqual([{ method: 'autoInstall', enabled: false }])
+  expect(
+    await setLocalMemoryProtection(target, { enabled: true, stopDocker: false }, { deps }),
+  ).toEqual({ enabled: true, stopDocker: false })
+  expect(requests).toEqual([
+    { method: 'autoInstall', enabled: false },
+    { method: 'memoryProtection', enabled: true, stopDocker: false },
+  ])
 })
 
 test('a computer that answers without the switch is an invalid answer', async () => {
@@ -245,4 +305,38 @@ test('a computer that answers without the switch is an invalid answer', async ()
   await expect(setLocalAutoInstall(target, true, { deps })).rejects.toMatchObject({
     code: 'agent_instance_invalid_response',
   })
+  await expect(
+    setLocalMemoryProtection(target, { enabled: true, stopDocker: false }, { deps }),
+  ).rejects.toMatchObject({
+    code: 'agent_instance_invalid_response',
+  })
+})
+
+test('the computer lists what is shared with it and opens an item into a file, answering its path only', async () => {
+  const shared = { vaults: ['alice'], items: [{ userId: 'alice', name: 'Alice', item: 'note' }] }
+  const { deps, requests } = await answering((request) =>
+    request.method === 'vaultList' ? { ok: true, shared } : { ok: true, path: '/vault/alice.note' },
+  )
+
+  expect(await listLocalVaultItems(target, { deps })).toEqual(shared)
+  expect(await readLocalVaultItem(target, { owner: 'alice', item: 'note' }, { deps })).toBe(
+    '/vault/alice.note',
+  )
+  expect(requests).toEqual([
+    { method: 'vaultList' },
+    { method: 'vaultGet', vault: { owner: 'alice', item: 'note' } },
+  ])
+})
+
+test('an older computer refuses the Vault methods, and the agent reads its words', async () => {
+  const { deps } = await answering(() => ({ ok: false, error: 'Unsupported instance method' }))
+
+  await expect(listLocalVaultItems(target, { deps })).rejects.toMatchObject({
+    message: 'Unsupported instance method',
+  })
+  const empty = await answering(() => ({ ok: true }))
+
+  await expect(
+    readLocalVaultItem(target, { owner: 'alice', item: 'note' }, { deps: empty.deps }),
+  ).rejects.toMatchObject({ code: 'agent_instance_invalid_response' })
 })

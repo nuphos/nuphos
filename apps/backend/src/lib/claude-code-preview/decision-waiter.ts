@@ -22,7 +22,24 @@ export type PreviewWait = {
   ref?: string
   /** A client tool's full call, so the desktop can run it from the runtime snapshot alone. */
   clientTool?: PreviewClientToolCall
+  /** The call an agent asks to run, so a list of waits can show what is being approved. */
+  toolCall?: PreviewToolCall
   createdAt: number
+}
+
+export type PreviewToolCall = { title: string; input?: unknown }
+
+const SHOWN_INPUT_CHARS = 8000
+
+/** A call as a list of waits carries it: what it was given is cut long, so a snapshot stays small. */
+export function previewToolCall(title: string, input: unknown): PreviewToolCall {
+  if (input === undefined) return { title }
+  const text = JSON.stringify(input) ?? ''
+
+  return {
+    title,
+    input: text.length > SHOWN_INPUT_CHARS ? `${text.slice(0, SHOWN_INPUT_CHARS)}…` : input,
+  }
 }
 
 export type PreviewClientToolCall = {
@@ -52,6 +69,7 @@ export async function registerPreviewWait(args: {
   ref?: string
   waitId?: string
   clientTool?: PreviewClientToolCall
+  toolCall?: PreviewToolCall
 }): Promise<PreviewWait> {
   let wait: PreviewWait = { ...args, waitId: args.waitId ?? randomUUID(), createdAt: Date.now() }
   const registered = await runtimeRequestStore(args.sessionId, {

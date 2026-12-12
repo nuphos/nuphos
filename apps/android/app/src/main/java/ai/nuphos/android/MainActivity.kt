@@ -7,8 +7,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.activity.ComponentActivity
+import ai.nuphos.android.session.AuthSession
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.edit
 import ai.nuphos.android.ui.NuphosRoot
 import ai.nuphos.android.ui.theme.NuphosTheme
 import coil3.ImageLoader
@@ -20,13 +23,29 @@ import okhttp3.OkHttpClient
 class MainActivity : ComponentActivity() {
     private var handledConversationUrl: String? = null
     private var handledShare = false
-    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    private var notificationPermissionResult: ((Boolean) -> Unit)? = null
+    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        notificationPermissionResult?.invoke(granted)
+        notificationPermissionResult = null
+    }
 
-    fun requestNotificationPermission() {
-        val prefs = getPreferences(MODE_PRIVATE)
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-            prefs.getBoolean("notification_permission_asked", false)) return
-        prefs.edit().putBoolean("notification_permission_asked", true).apply()
+    /** Whether the system prompt for notifications was already shown once; it is never shown again. */
+    val notificationPermissionAsked: Boolean get() = getPreferences(MODE_PRIVATE).getBoolean("notification_permission_asked", false)
+
+    /** The system prompt counts as shown: also after Later on the tour, so Home does not show it right after. */
+    fun markNotificationPromptAsked() {
+        getPreferences(MODE_PRIVATE).edit { putBoolean("notification_permission_asked", true) }
+    }
+
+    /**
+     * Shows the system prompt once. [onResult] hears whether notifications are allowed: at once when
+     * the prompt is not shown, else when it is answered (not after the Activity is recreated meanwhile).
+     */
+    fun requestNotificationPermission(onResult: (Boolean) -> Unit = {}) {
+        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted || notificationPermissionAsked) return onResult(granted)
+        markNotificationPromptAsked()
+        notificationPermissionResult = onResult
         notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -48,10 +67,13 @@ class MainActivity : ComponentActivity() {
                 .crossfade(true)
                 .build()
         }
+        captureOnboardingSwitch(intent, fresh = savedInstanceState == null)
         if (!handleShareIntent(intent)) handleAuthIntent(intent)
         setContent {
             NuphosTheme {
                 NuphosRoot(auth)
+                // Time to full display for startup measurement: the first real screen is up once the session has been restored.
+                ReportDrawnWhen { auth.state !is AuthSession.State.Restoring }
             }
         }
     }
@@ -75,6 +97,20 @@ class MainActivity : ComponentActivity() {
         auth.onHostResumed()
     }
 
+    /** Debug launches only (see [ai.nuphos.android.session.MobileOnboardingSwitch]); a page is opened once, not on recreation. */
+    private fun captureOnboardingSwitch(intent: Intent?, fresh: Boolean) {
+        val switch = ai.nuphos.android.session.MobileOnboardingSwitch
+        val anyServer = intent?.getStringExtra(switch.ANY_SERVER_EXTRA)
+            ?: if (intent?.getBooleanExtra(switch.ANY_SERVER_EXTRA, false) == true) "true" else null
+        val page = intent?.takeIf { fresh && it.hasExtra(switch.TOUR_PAGE_EXTRA) }?.getIntExtra(switch.TOUR_PAGE_EXTRA, 0)
+        val walk = ai.nuphos.android.session.ClaimWalk(
+            naming = intent?.getBooleanExtra(switch.NAMING_EXTRA, false) == true,
+            type = intent?.getBooleanExtra(switch.TYPE_EXTRA, false) == true,
+            create = intent?.getBooleanExtra(switch.CREATE_EXTRA, false) == true,
+        )
+        switch.capture(anyServer, page, walk)
+    }
+
     private fun handleShareIntent(intent: Intent?): Boolean {
         if (!ai.nuphos.android.data.IncomingShareIntents.accepts(intent)) return false
         handledShare = true
@@ -93,6 +129,9 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(this@MainActivity, getString(R.string.shell_share_busy), android.widget.Toast.LENGTH_LONG).show()
                 return@launch
             }
+            // Shared through a Bot's Direct Share shortcut: its chat opens once the share has loaded (#5751).
+            app.incomingShares.suggestBot(id, ai.nuphos.android.session.BotShareShortcuts.botId(
+                captured.getStringExtra(androidx.core.content.pm.ShortcutManagerCompat.EXTRA_SHORTCUT_ID)))
             val remaining = try { app.incomingShares.remainingBytes() }
             catch (failure: Exception) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
@@ -143,7 +182,9 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
-        if (ai.nuphos.android.session.ConnectorIntents.dispatch(data.toString()) || auth.handleCallback(data)) {
+        if (ai.nuphos.android.session.ConnectorIntents.dispatch(data.toString()) ||
+            ai.nuphos.android.session.PersonalCredentialIntents.dispatch(data.toString()) || auth.handleCallback(data)
+        ) {
             setIntent(Intent(intent).also { it.data = null })
         }
     }

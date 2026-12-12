@@ -1,4 +1,5 @@
 import { NAMES } from '@/lib/personal-credentials/exchange'
+import { isMicrosoftProvider } from '@/lib/personal-credentials/microsoft'
 
 import type { PersonalCredentialProvider } from '@/models/personal-credentials'
 
@@ -48,10 +49,23 @@ export function vendedAccountHint(provider: string, id: string): string | undefi
   return setupHint(provider, [id, script.extraArgs].filter(Boolean).join(' '), script)
 }
 
+/** Listing details for a binding whose skill fetches `<collection>/:id/credentials`. */
+export function vended<T>(provider: string, collection: string, labelOf: (item: T) => string) {
+  return (item: T, id: string) => ({
+    label: labelOf(item),
+    credentialPath: `${collection}/${id}/credentials`,
+    hint: vendedAccountHint(provider, id),
+  })
+}
+
 function personalSetupHint(provider: PersonalCredentialProvider): string {
   if (provider === 'github') return setupHint('github', 'personal')
   if (provider === 'linear') {
     return setupHint('linear', 'personal', { after: 'source ~/.linear/nuphos.env' })
+  }
+
+  if (isMicrosoftProvider(provider)) {
+    return "Use the microsoft-365 skill: there is no token, so run tools with `bash skills/microsoft-365/scripts/composio.sh $TEAM <TOOL> '<arguments JSON>'`; see skills/microsoft-365/SKILL.md."
   }
 
   return setupHint('google-workspace', provider, { after: `source ~/.google/${provider}.env` })
@@ -63,15 +77,9 @@ export function personalCredentialDetails(c: {
   provider: PersonalCredentialProvider
   login: string
 }) {
-  const google = c.provider !== 'github' && c.provider !== 'linear'
-
   return {
     label: `${c.login} (your own ${NAMES[c.provider]})`,
     credentialPath: `personal-credentials/${c.provider}/token`,
-    hint:
-      personalSetupHint(c.provider) +
-      (google
-        ? ` This account's connectionId is ${c.id}: pass it when several accounts are connected, and ask which one when the request does not say.`
-        : ''),
+    hint: `${personalSetupHint(c.provider)} This account's connectionId is ${c.id}: pass it when several accounts are connected, and ask which one when the request does not say.`,
   }
 }

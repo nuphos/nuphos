@@ -10,6 +10,8 @@ import type { IpcMainInvokeEvent } from 'electron'
 export const agentChannels = {
   'agent:resolveDecision': (_e: unknown, ...args: Parameters<typeof agent.resolveDecision>) =>
     agent.resolveDecision(...args),
+  'agent:decideToolApproval': (_e: unknown, ...args: Parameters<typeof agent.decideToolApproval>) =>
+    agent.decideToolApproval(...args),
   'agent:snoozeDecision': (_e: unknown, ...args: Parameters<typeof agent.snoozeDecision>) =>
     agent.snoozeDecision(...args),
   'agent:getSessionConfig': (_e: unknown, sessionId: string, teamId: string) =>
@@ -58,6 +60,12 @@ export const agentChannels = {
   ) => agent.notifyAgentStopped({ ...args, parentWindow: BrowserWindow.fromWebContents(e.sender) }),
   'agent:abort': (_e: unknown, streamId: string) => agent.abortChat(streamId),
   'agent:followChanges': (_e: unknown, teamId: string) => agent.followAgentChanges(teamId),
+  'agent:waitForRunEnd': (
+    _e: unknown,
+    args: { sessionId: string; teamId: string; streamId: string },
+  ) => agent.waitForRunEnd(args),
+  'agent:stopWaitingForRunEnd': (_e: unknown, streamId: string) =>
+    agent.stopWaitingForRunEnd(streamId),
   'agent:reportFailure': (_e: unknown, streamId: string, payload: Record<string, unknown>) =>
     agent.reportFailure(streamId, payload),
   'agent:abortClientTools': (_e: unknown, sessionId: string) => agent.abortClientTools(sessionId),
@@ -114,6 +122,8 @@ export const agentChannels = {
     agent.listConversationQueue(...args),
   'agent:unqueueMessage': (_e: unknown, ...args: Parameters<typeof agent.unqueueMessage>) =>
     agent.unqueueMessage(...args),
+  'agent:reorderQueue': (_e: unknown, ...args: Parameters<typeof agent.reorderQueue>) =>
+    agent.reorderQueue(...args),
   'agent:slackPickup': (_e: unknown, sessionId: string, teamId?: string) =>
     agent.pickUpConversationInSlack(sessionId, teamId),
   'agent:getConversation': (
@@ -173,18 +183,7 @@ export const agentChannels = {
   ) => agent.updateConversationCredentials(args),
   'agent:syncConversationTranscript': (
     _e: unknown,
-    args: {
-      sessionId: string
-      teamId?: string
-      title: string
-      messages: {
-        id: string
-        role: 'user' | 'assistant'
-        parts: unknown[]
-      }[]
-      baseIndex?: number
-      import?: boolean
-    },
+    args: Parameters<typeof agent.syncConversationTranscript>[0],
   ) => agent.syncConversationTranscript(args),
   'agent:deleteConversation': (_e: unknown, sessionId: string, teamId?: string) =>
     agent.deleteConversation(sessionId, teamId),
@@ -198,6 +197,10 @@ export const agentChannels = {
       teamId?: string
     },
   ) => agent.sendMessageFeedback(args),
+  'agent:setMessageReaction': (
+    _e: unknown,
+    args: { sessionId: string; messageId: string; emoji: string; add: boolean; teamId?: string },
+  ) => agent.setMessageReaction(args),
   'agent:listMemories': (
     _e: unknown,
     cursor?: string,

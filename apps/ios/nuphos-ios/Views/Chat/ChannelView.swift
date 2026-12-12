@@ -10,10 +10,17 @@ struct ChannelView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Opens a Task over this chat by its id and title: the Bot's own, or one it dispatched.
+    var onboardingTarget: PushTarget? = nil
     var openTask: (String, String) -> Void = { _, _ in }
+    /// After the viewer leaves the chat from its members.
+    var onLeft: () -> Void = {}
     @State private var canOpenTask = false
-    /// The Bot's details, opened from its name (#2983).
-    @State private var detailsOpen = false
+    /// The Bot whose details show, opened from its name (#2983): this chat's own,
+    /// or one of yours tapped in a group chat, on its post or among the members.
+    @State private var shownBot: ChatSession?
+    @State private var editingBot: ChatSession?
+    /// A Bot tapped among the members: its details open once they have closed.
+    @State private var memberBot: String?
     @State private var botSession: ChatSession?
     @State private var draft = ""
     /// The agents typing: those in a turn, as of the last read of this chat. See `inTurn`.
@@ -25,9 +32,23 @@ struct ChannelView: View {
     @State private var flashed: String?
     /// The Bot's desktop, opened from the header as its Task page opens it.
     @State private var desktop: DesktopSession?
-    /// The Bot whose agent is being switched, after it could not reply.
+    /// The Bot whose agent is being switched, from the offline strip.
     @State private var switchingBot: ChatSession?
+    @State private var openCard: ToolCard?
     @State private var switchError: String?
+    private var botPresenceState: String? {
+        channel.agents.first { $0.sessionId == channel.botId }?.presence?.state
+    }
+
+    private var pausedBox: AgentDevice? {
+        guard botPresenceState != "online", botPresenceState != "busy" else { return nil }
+        guard owns(channel.botId), store.selectedTeam?.id == channel.teamId,
+              let runtimeId = botSession?.runtimeId,
+              let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
+        return store.agentDevices.first {
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
+        }
+    }
 
     /// Only an agent's owner can move it to another agent.
     private func owns(_ agentId: String?) -> Bool {
@@ -36,53 +57,117 @@ struct ChannelView: View {
     }
 
     /// The Bot this is the 1:1 chat of, when its owner can open its desktop now.
-    private var desktopBot: String? {
-        guard let bot = channel.botId,
-              store.conversations.first(where: { $0.sessionId == bot })?.ownsChat == true,
-              store.observations.value(team: channel.teamId, session: bot)?.canOpenDesktop == true else { return nil }
-        return bot
+    private var desktopBot: String? { channel.botId.flatMap { canOpenDesktop(of: $0) ? $0 : nil } }
+
+    private func canOpenDesktop(of bot: String) -> Bool {
+        store.conversations.first(where: { $0.sessionId == bot })?.ownsChat == true
+            && store.observations.value(team: channel.teamId, session: bot)?.canOpenDesktop == true
     }
 
-    /// What the Bot's Tasks are doing, under its name: those the viewer can see.
-    private var state: (text: String, waiting: Bool)? {
-        channel.botId.flatMap { store.stateLine(under: $0, team: channel.teamId) }
+    /// Under the Bot's name only when it cannot answer yet: its computer is
+    /// starting, paused or offline. Otherwise the name stands alone.
+    private var state: String? {
+        guard let bot = channel.botId else { return nil }
+        if channel.wakingPostId != nil { return String(localized: "Starting computer…") }
+        if pausedBox != nil { return String(localized: "Paused") }
+        if let presence = channel.agents.first(where: { $0.sessionId == bot })?.presence, presence.state == "offline" {
+            return presence.tag.word
+        }
+        return nil
     }
 
-    private func openDetails() { detailsOpen = botSession != nil }
+    @State private var membersOpen = false
+
+    /// A Bot's chat opens its details; a group chat lists its Bots.
+    private func openDetails() {
+        if channel.botId != nil { shownBot = botSession } else { membersOpen = channel.loaded }
+    }
+
+    /// A Bot in this chat opens its details from its name; its Task and settings
+    /// stay with its owner.
+    private func openBot(_ id: String) -> () -> Void {
+        { shownBot = id == channel.botId ? botSession : session(of: id, title: channel.agents.first { $0.sessionId == id }?.title ?? "") }
+    }
+
+    /// From the Bot's row when the list has it, so its details show what it runs
+    /// before the Bot's own read lands, and if that read fails.
+    private func session(of id: String, title: String) -> ChatSession {
+        store.bots.first { $0.sessionId == id }.map(store.session(for:))
+            ?? store.session(sessionId: id, title: title, teamId: channel.teamId)
+    }
 
     /// The Bot's details: its card, then what its own Task's summary lists.
     private func details(of bot: ChatSession) -> some View {
-        let card = BotDetailsCard(channel: channel, openTask: canOpenTask ? { open(bot.sessionId, title: channel.title) } : nil)
-        return AgentSummaryPanel(session: bot, close: { detailsOpen = false }, archive: {}, lead: AnyView(card)) { task in
+        let agent = channel.agents.first { $0.sessionId == bot.sessionId }
+        let title = agent?.title ?? channel.title
+        let faces = agent.map { [ChatFace(id: $0.sessionId, name: $0.title, avatarURL: nil,
+                                          agent: .init(avatar: $0.avatar, avatarBackground: $0.avatarBackground, provider: $0.provider))] } ?? channel.faces
+        let openable = bot.sessionId == channel.botId ? canOpenTask : owns(bot.sessionId)
+        let lead = VStack(spacing: 16) {
+            BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil,
+                           openDesktop: canOpenDesktop(of: bot.sessionId) ? {
+                               shownBot = nil
+                               desktop = DesktopSession(teamId: channel.teamId, sessionId: bot.sessionId, token: store.token)
+                           } : nil,
+                           edit: bot.ownsChat ? { editingBot = bot } : nil)
+            BotRuntimeCard(bot: bot) { runtime in
+                Task {
+                    do { try await bot.move(to: runtime); await store.reload() }
+                    catch { switchError = error.localizedDescription }
+                }
+            }
+        }
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)
+        .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
+            let row = store.bots.first { $0.sessionId == bot.sessionId }
+            EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
+                         instructions: row?.instructions) { name, face, text in
+                try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
+            }
+        }
     }
 
     /// Opens a Task over this chat, so Back returns here.
     private func open(_ task: String, title: String) {
-        detailsOpen = false
+        shownBot = nil
         openTask(task, title)
     }
 
     private var rows: [ChatRow] {
         ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list)
+                          questions: channel.questions.list, cards: cards)
             .map { ChatRow.channel(id: $0.id, item: $0.item) }
+    }
+
+    /// What the Bot made in its own conversation, which its posts here never carry (#5272).
+    /// Only for a viewer who may open that conversation, as the Task entry is.
+    private var cards: [(at: Date, card: ToolCard)] {
+        guard canOpenTask, let botSession else { return [] }
+        return botSession.messages.flatMap { message in
+            message.parts.compactMap { part -> (at: Date, card: ToolCard)? in
+                guard case .tool(let tool) = part, let card = ToolCard(tool) else { return nil }
+                let at = tool.completedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? message.createdAt ?? .distantPast
+                return (at, card)
+            }
+        }
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
     /// has seen their runtimes. A turn about anything else, such as a direct
-    /// message in the agent's own conversation, shows no dots here.
+    /// message in the agent's own conversation, shows no line here.
     /// Seen from the conversation list's poll, not this chat's, so it only
     /// takes effect (`typing`) after a read of the chat that started later. An
     /// agent posts before its turn ends, so its reply and the end of its dots
     /// arrive in the same update, never the dots' end first. A post during the
-    /// turn shows above the dots: the agent is still working.
+    /// turn shows above the line: the agent is still working. A turn held on a
+    /// question or a tool approval shows none: its card answers it.
     private var inTurn: [ChannelAgent] {
         channel.agents.filter { agent in
-            store.observations.value(team: channel.teamId, session: agent.sessionId)?
-                .typing(in: channel.channelId) == true
+            guard let observation = store.observations.value(team: channel.teamId, session: agent.sessionId) else { return false }
+            return observation.typing(in: channel.channelId) && !observation.holdsRequest
         }
     }
 
@@ -93,14 +178,14 @@ struct ChannelView: View {
             transcript
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.chatCanvas)
-            if sizeClass == .regular, detailsOpen, let botSession {
+            if sizeClass == .regular, let shownBot {
                 Divider()
-                details(of: botSession).frame(width: 340)
+                details(of: shownBot).frame(width: 340)
             }
         }
-            .sheet(isPresented: Binding(get: { sizeClass != .regular && detailsOpen }, set: { detailsOpen = $0 })) {
-                if let botSession {
-                    details(of: botSession).presentationDetents([.large]).presentationDragIndicator(.visible)
+            .sheet(isPresented: Binding(get: { sizeClass != .regular && shownBot != nil }, set: { if !$0 { shownBot = nil } })) {
+                if let shownBot {
+                    details(of: shownBot).presentationDetents([.large]).presentationDragIndicator(.visible)
                 }
             }
             .navigationTitle(channel.title)
@@ -109,56 +194,17 @@ struct ChannelView: View {
             .keepsNavigationBar()
             #endif
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Button(action: openDetails) {
-                        HStack(spacing: 8) {
-                            ChatIcon(faces: channel.faces, title: channel.title, size: 24)
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(channel.title)
-                                    .font(Theme.Text.label.weight(.semibold))
-                                    .foregroundStyle(Theme.heading)
-                                    .lineLimit(1)
-                                if let state {
-                                    Text(state.text)
-                                        .font(.caption2)
-                                        .foregroundStyle(state.waiting ? Theme.attention : Theme.muted)
-                                        .lineLimit(1)
-                                }
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(channel.botId == nil)
-                    .accessibilityIdentifier("bot-details-entry")
-                }
-                // One tap to the Bot's own Task, where its runtime and model are switched.
-                if let bot = channel.botId, canOpenTask {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            open(bot, title: channel.title)
-                        } label: {
-                            Label { Text("Task") } icon: { LucideIcon("clipboard-list") }
-                        }
-                        .accessibilityIdentifier("chat.botTask")
-                    }
-                }
-                if let bot = desktopBot {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            desktop = DesktopSession(teamId: channel.teamId, sessionId: bot, token: store.token)
-                        } label: {
-                            LucideIcon("monitor")
-                        }
-                        .accessibilityLabel("Desktop")
-                        .accessibilityIdentifier("chat.desktop")
-                    }
+                ToolbarItem(placement: .principal) { header }
+                    .sharedBackgroundHidden()
+                if (channel.botId != nil && canOpenTask) || desktopBot != nil {
+                    ToolbarItem(placement: .topBarTrailing) { more }
                 }
             }
             .task(id: channel.botId) {
                 canOpenTask = false
                 // Made before the details open: a sheet shown in the same update that
                 // sets what its content reads comes up empty.
-                botSession = channel.botId.map { store.session(sessionId: $0, title: channel.title, teamId: channel.teamId) }
+                botSession = channel.botId.map { session(of: $0, title: channel.title) }
                 guard let bot = channel.botId else { return }
                 await botSession?.load()
                 guard !Task.isCancelled, channel.botId == bot else { return }
@@ -171,7 +217,20 @@ struct ChannelView: View {
                     canOpenTask = detail != nil
                 }
             }
+            .task(id: botPresenceState) {
+                guard channel.botId != nil, botPresenceState != nil else { return }
+                await store.loadRuntimes()
+                await store.loadAgentDevices(metrics: false)
+            }
             .desktop($desktop)
+            .sheet(isPresented: $membersOpen, onDismiss: {
+                // One sheet at a time: a Bot tapped among the members opens once they have gone.
+                if let id = memberBot { memberBot = nil; openBot(id)() }
+            }) {
+                // Tall enough for every row, with the chat still showing above it.
+                ChannelMembersSheet(channel: channel, onLeft: onLeft, onOpenBot: { memberBot = $0 })
+                    .presentationDetents([.fraction(0.85), .large])
+            }
             .sheet(isPresented: Binding(get: { switchingBot != nil }, set: { if !$0 { switchingBot = nil } })) {
                 RuntimePickerSheet(session: switchingBot) { runtime in
                     guard let bot = switchingBot else { return }
@@ -181,6 +240,7 @@ struct ChannelView: View {
                     }
                 }
             }
+            .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
             .alert("Couldn't switch runtime", isPresented: Binding(
                 get: { switchError != nil }, set: { if !$0 { switchError = nil } })) {
                 Button("OK") { switchError = nil }
@@ -201,12 +261,32 @@ struct ChannelView: View {
                 }
             }
             .onChange(of: channel.loaded ? channel.posts.count : -1, initial: true) { showPendingPost() }
+            // The Bot posts after its turn's work, so a new post is when a new card may exist.
+            .onChange(of: channel.posts.count) { if canOpenTask { Task { await botSession?.load() } } }
             .onChange(of: draft) { _, text in ComposerDrafts.set(text, team: channel.teamId, session: channel.channelId, identity: store.token) }
             .alert("Couldn't send the message", isPresented: Binding(
                 get: { channel.sendError != nil }, set: { if !$0 { channel.sendError = nil } })) {
                 Button("OK") { channel.sendError = nil }
             } message: {
                 Text(channel.sendError ?? "")
+            }
+            .onChange(of: channel.reactions.failure) { _, failure in
+                guard let failure else { return }
+                channel.notice = failure
+                channel.reactions.failure = nil
+            }
+            .overlay(alignment: .top) {
+                if let notice = channel.notice {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heading)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(in: Capsule())
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        .accessibilityIdentifier("channel.notice")
+                        .task { try? await Task.sleep(for: .seconds(5)); channel.notice = nil }
+                }
             }
             #if DEBUG
             // `-channel-send "<text>"`: a post a few seconds after opening, to see it arrive.
@@ -219,19 +299,93 @@ struct ChannelView: View {
             #endif
     }
 
+    private var headerFaces: [ChatFace] {
+        store.channels.first(where: { $0.sessionId == channel.channelId })?.faces ?? channel.faces
+    }
+
+    /// The chat's face and name on a floating capsule: a Bot's opens its
+    /// details, a group chat's lists its Bots.
+    private var header: some View {
+        Button(action: openDetails) {
+            HStack(spacing: 8) {
+                ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(channel.title)
+                        .font(Theme.Text.label.weight(.semibold))
+                        .foregroundStyle(Theme.heading)
+                        .lineLimit(1)
+                    if let state {
+                        Text(state)
+                            .font(.caption2)
+                            .foregroundStyle(Theme.attention)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 16)
+            .frame(height: 44)
+            .background { Color.clear.glass(interactive: true, in: Capsule()) }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(channel.botId == nil && !channel.loaded)
+        .accessibilityIdentifier("bot-details-entry")
+    }
+
+    /// The Bot's Task, where its runtime and model are switched, and its desktop.
+    private var more: some View {
+        Menu {
+            if let bot = channel.botId, canOpenTask {
+                Button { open(bot, title: channel.title) } label: { Label("Task", image: "lucide-clipboard-list") }
+            }
+            if let bot = desktopBot {
+                Button {
+                    desktop = DesktopSession(teamId: channel.teamId, sessionId: bot, token: store.token)
+                } label: { Label("Desktop", image: "lucide-monitor") }
+            }
+        } label: {
+            Label("More", image: "lucide-ellipsis")
+        }
+        .accessibilityIdentifier("chat.more")
+    }
+
     @ViewBuilder
     private var placeholder: some View {
         if !channel.loaded {
             ProgressView().tint(Theme.muted)
         } else if let error = channel.loadError {
             ContentUnavailableView("Couldn't load this chat", image: "lucide-message-circle-warning", description: Text(error))
-        } else if channel.posts.isEmpty {
+        } else if rows.isEmpty {
+            // Only a truly empty chat: a Bot already typing, an event or a question has started it.
             VStack(alignment: .leading, spacing: 12) {
                 ChatIcon(faces: channel.faces, title: channel.title, size: 44)
                 Text(channel.title).font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
-                Text("Everyone here sees each message and decides for themselves whether to reply, as in any group chat.")
-                    .font(Theme.Text.secondary)
-                    .foregroundStyle(Theme.body)
+                // A Bot's own chat introduces the Bot, in Desktop's words.
+                Group {
+                    if channel.botId != nil {
+                        Text("This is where you and \(channel.title) get things done. Talk about what you want help with, and shape how you work together.")
+                        Text("You can start by telling \(channel.title) what you would like to do.")
+                        // The Bot's earlier work is in its Task, not in this chat.
+                        if let bot = channel.botId, canOpenTask,
+                           store.bots.first(where: { $0.sessionId == bot })?.messageCount ?? 0 > 0 {
+                            Button { open(bot, title: channel.title) } label: {
+                                HStack(spacing: 8) {
+                                    Label("See earlier messages with \(channel.title)", image: "lucide-clipboard-list")
+                                    Spacer(minLength: 8)
+                                    LucideIcon(systemName: "chevron.right")
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("chat.empty.history")
+                        }
+                    } else {
+                        Text("Everyone here sees each message and decides for themselves whether to reply, as in any group chat.")
+                    }
+                }
+                .font(Theme.Text.secondary)
+                .foregroundStyle(Theme.body)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("chat.empty")
@@ -243,38 +397,35 @@ struct ChannelView: View {
 
     private var composer: some View {
         VStack(spacing: 6) {
+            if pausedBox == nil, channel.wakingPostId == nil, !channel.wakeFailed,
+               channel.botId == nil || !owns(channel.botId) || store.agentDevicesLoaded || store.agentDevicesError,
+               let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
+                HintRow(text: away,
+                        onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
+                    .padding(.horizontal, 16)
+            }
             if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
             ChatComposerBar(
                 text: $draft,
-                canSend: channel.loaded && !channel.readOnly,
+                canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
                 editRequest: $channel.unsent,
-                // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
+                // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
                 mentions: MentionSource(
                     teamId: channel.teamId,
-                    sessions: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
+                    sessions: SessionMention.offered(channel.agents,
+                                                     then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
+                                                     excluding: channel.botId),
+                    chatAgentIds: Set(channel.agents.map(\.sessionId)),
                     refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
                 ),
                 voiceTeamId: channel.teamId,
                 recipient: channel.title,
                 focusRequest: replyFocus,
-                alwaysShowControls: channel.botId != nil,
-                controlsAvailable: channel.botId != nil,
-                onSend: { channel.send($0) },
-                controls: {
-                    if let botSession, botSession.loaded {
-                        ComposerControls(
-                            selection: Binding(
-                                get: { (botSession.credentialAccess ?? CredentialSelection()).reaching(store.credentialCatalog) },
-                                set: { botSession.setCredentials($0) }
-                            ),
-                            mode: Binding(get: { botSession.permissionMode }, set: { botSession.setPermissionMode($0) }),
-                            session: botSession,
-                            switchRuntime: { switchingBot = botSession },
-                            botChat: true,
-                            locked: !botSession.isOwner
-                        )
-                    }
-                }
+                onSend: { submission in
+                    let box = pausedBox != nil ? botSession?.runtimeId.map { ChannelSession.BoxWake(runtimeId: $0) } : nil
+                    channel.send(submission, waking: box)
+                },
+                controls: { EmptyView() }
             )
         }
     }
@@ -311,11 +462,11 @@ struct ChannelView: View {
         #if os(iOS)
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
-                       composer: AnyView(composer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: true, jump: jump, swipeAction: replyAction) { row in
+                       composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+                .padding(.bottom, channel.botId == nil ? 12 : 16)
                 .readableWidth())
         }
         .ignoresSafeArea(.all, edges: .bottom)
@@ -328,6 +479,17 @@ struct ChannelView: View {
         .safeAreaInset(edge: .bottom) { composer }
         #endif
     }
+
+    #if os(iOS)
+    private var onboardingComposer: some View {
+        VStack(spacing: 0) {
+            if let target = onboardingTarget, !target.onboardingConnectorKeys.isEmpty, channel.loaded, channel.loadError == nil {
+                OnboardingConnectorActions(target: target, channel: channel)
+            }
+            composer
+        }
+    }
+    #endif
 
     /// Swiping a post right replies to it, where the viewer can post.
     private func replyAction(_ row: ChatRow) -> (() -> Void)? {
@@ -342,12 +504,30 @@ struct ChannelView: View {
             case .time(let date):
                 TimestampLabel(date: date)
             case .post(let post, let first):
-                ChannelPostRow(post: post, first: first, mine: post.isMine(viewerId: channel.viewerId),
-                               attachments: channel.sendingAttachments[post.id] ?? [], channel: channel,
-                               onLink: open(link:),
-                               flashed: flashed == post.id,
-                               onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
-                               onQuote: show)
+                VStack(spacing: 6) {
+                    if channel.wakingPostId == post.id || (channel.wakeFailed && channel.lastSubmittedRowID == "post.\(post.id)") {
+                        HStack(spacing: 8) {
+                            if channel.wakeFailed {
+                                Text("Couldn’t wake the computer.")
+                                Button("Retry") { channel.retryBoxWake() }
+                            } else {
+                                ProgressView().controlSize(.small)
+                                Text("Starting computer…")
+                            }
+                        }
+                        .font(Theme.Text.caption)
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    // A Bot's 1:1 chat names nobody: the header already says who answers.
+                    ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
+                                   upload: channel.sendingUploads[post.id], channel: channel,
+                                   onLink: open(link:),
+                                   onOpenBot: post.isAgent ? openBot(post.senderId) : nil,
+                                   flashed: flashed == post.id,
+                                   onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
+                                   onQuote: show)
+                }
             case .paused(let text):
                 PausedLine(text: text)
             case .answeredInInbox(let post):
@@ -371,21 +551,15 @@ struct ChannelView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("channel.decisionRecord")
-            case .replyFailed(let event, let actionable):
-                ReplyFailedLine(
-                    event: event,
-                    onVerify: actionable && owns(event.agentId) ? event.verifyUrl.map { url in { openURL(url) } } : nil,
-                    onSwitch: actionable && owns(event.agentId) && ["usage_limit", "auth", "offline"].contains(event.cause ?? "")
-                        ? { if let id = event.agentId { switchingBot = store.session(sessionId: id, title: channel.title, teamId: channel.teamId) } }
-                        : nil,
-                    onRetry: actionable ? event.agentId.map { id in { channel.wake(agent: id) } } : nil)
             case .typing(let agents):
-                TypingRow(agents: agents)
+                TypingRow(agents: agents, teamId: channel.teamId)
+            case .card(let card):
+                ToolCardView(card: card) { openCard = card }
             case .question(let question):
                 BotQuestionCard(
                     question: question,
                     // The Bot's own questions are this chat's; only an agent under it is named.
-                    showsFrom: question.sessionId != channel.botId,
+                    showsFrom: question.sessionId != channel.questionsBotId,
                     onOpen: { open(link: question.link(team: channel.teamId)) },
                     teamId: channel.teamId,
                     questions: channel.questions,
@@ -425,10 +599,29 @@ struct ChatIcon: View {
     let faces: [ChatFace]
     let title: String
     var size: CGFloat = 22
+    /// A group's own photo, shown in place of its faces.
+    var groupPhoto: String? = nil
+
+    /// Each photo decoded once: a list row's body runs again as it scrolls.
+    private static let photos = NSCache<NSString, UIImage>()
+
+    static func photo(_ groupPhoto: String?) -> UIImage? {
+        guard let groupPhoto else { return nil }
+        if let image = photos.object(forKey: groupPhoto as NSString) { return image }
+        guard let data = GroupPhoto.data(groupPhoto), let image = UIImage(data: data) else { return nil }
+        photos.setObject(image, forKey: groupPhoto as NSString)
+        return image
+    }
 
     var body: some View {
         Group {
-            if faces.count >= 2 {
+            if let photo = Self.photo(groupPhoto) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else if faces.count >= 2 {
                 let scale = size / 36
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(faces.prefix(Self.cluster.count).enumerated()), id: \.element.id) { index, member in
@@ -459,8 +652,14 @@ struct ChatIcon: View {
 
     @ViewBuilder
     private func face(_ face: ChatFace, size: CGFloat, showBadge: Bool = true) -> some View {
-        if face.agent != nil {
-            AgentAvatar(agentId: face.id, runtime: face.agent?.provider, size: size, showBadge: showBadge)
+        if let agent = face.agent {
+            AgentAvatar(
+                agentId: face.id,
+                runtime: agent.provider,
+                size: size,
+                showBadge: showBadge,
+                avatarBackground: agent.avatarBackground
+            )
         } else {
             person(id: face.id, name: face.name, avatarURL: face.avatarURL, size: size)
         }
@@ -479,11 +678,14 @@ private struct ChannelPostRow: View {
     let post: ChannelPost
     let first: Bool
     let mine: Bool
-    let attachments: [ComposerAttachment]
+    /// A post still on its way: its files from the device, and how far they have uploaded.
+    let upload: ChannelSession.SendingUpload?
     /// The chat: its file groups read so far, and fresh links for them. Read
     /// here, not passed in, so a group read after the row was drawn shows.
     let channel: ChannelSession
     let onLink: (URL) -> Void
+    /// The sender's face and name open its details: one of your Bots.
+    let onOpenBot: (() -> Void)?
     /// Briefly highlighted: a quote of it was tapped.
     var flashed = false
     /// The long-press menu and VoiceOver reply with it; nil where the viewer cannot post.
@@ -491,8 +693,12 @@ private struct ChannelPostRow: View {
     var onQuote: (ChannelReply) -> Void = { _ in }
 
     @State private var selectionRequest = 0
+    @State private var pickingReaction = false
 
     private static let avatar: CGFloat = 20
+
+    /// Anyone who may post here reacts to any post the chat has stored.
+    private var canReact: Bool { channel.reactions.viewer != nil && !post.sending }
 
     /// The groups' files when the chat has read them all; else the card reads them.
     private func read(_ groupIds: [String]) -> [TransferDownloadGroup.File]? {
@@ -509,36 +715,48 @@ private struct ChannelPostRow: View {
         HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-                if first, !mine { header }
-                if !post.uploads.isEmpty {
-                    TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
-                                 names: post.uploads.flatMap { $0.files.map(\.fileName) },
-                                 files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+                    if first, !mine { header }
+                    if !post.uploads.isEmpty {
+                        TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
+                                     names: post.uploads.flatMap { $0.files.map(\.fileName) },
+                                     files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                    }
+                    if let upload { localAttachments(upload.attachments) }
+                    if !post.text.isEmpty || post.replyTo != nil { bubble }
+                    if let upload { UploadProgressBar(progress: upload.progress) }
+                    if !downloads.isEmpty {
+                        TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                    }
                 }
-                if !attachments.isEmpty { localAttachments }
-                if !post.text.isEmpty || post.replyTo != nil { bubble }
-                if !downloads.isEmpty {
-                    TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contextMenu {
+                    if let onReply {
+                        DesignButton("Reply", image: "lucide-undo-2", action: onReply)
+                    }
+                    if canReact {
+                        DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
+                    }
+                    #if canImport(UIKit)
+                    if !post.text.isEmpty {
+                        DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
+                        DesignButton("Copy", image: "lucide-copy") { UIPasteboard.general.string = post.text }
+                    }
+                    #endif
                 }
-            }
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contextMenu {
-                if let onReply {
-                    DesignButton("Reply", image: "lucide-undo-2", action: onReply)
-                }
-                #if canImport(UIKit)
-                if !post.text.isEmpty {
-                    DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
-                    DesignButton("Copy", image: "lucide-copy") { UIPasteboard.general.string = post.text }
-                }
-                #endif
+                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                                     onAdd: canReact ? { pickingReaction = true } : nil)
             }
             if !mine { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        .sheet(isPresented: $pickingReaction) {
+            ReactionPicker { emoji in Task { await channel.reactions.pick(emoji, on: post.id, server: post.reactions) } }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
+            if canReact { Button("Add reaction") { pickingReaction = true } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
     }
@@ -564,7 +782,16 @@ private struct ChannelPostRow: View {
         .accessibilityIdentifier("channel.quote")
     }
 
+    @ViewBuilder
     private var header: some View {
+        if let onOpenBot {
+            Button(action: onOpenBot) { sender }.buttonStyle(.plain).accessibilityIdentifier("channel.sender.\(post.senderId)")
+        } else {
+            sender
+        }
+    }
+
+    private var sender: some View {
         HStack(spacing: 6) {
             if post.isAgent {
                 AgentAvatar(agentId: post.senderId, runtime: post.runtime, size: Self.avatar)
@@ -603,7 +830,7 @@ private struct ChannelPostRow: View {
     }
 
     /// The photos and files of a post still on its way, from the device.
-    private var localAttachments: some View {
+    private func localAttachments(_ attachments: [ComposerAttachment]) -> some View {
         HStack(spacing: 6) {
             ForEach(attachments.prefix(4)) { attachment in
                 AttachmentPreview(attachment: attachment)
@@ -630,79 +857,62 @@ private struct PausedLine: View {
     }
 }
 
-/// An agent could not reply: what happened and why, when its usage returns, and the fixes: Verify, Switch runtime, Retry.
-private struct ReplyFailedLine: View {
-    let event: AgentConversationDetail.TimelineEvent
-    var onVerify: (() -> Void)?
-    var onSwitch: (() -> Void)?
-    var onRetry: (() -> Void)?
-
-    private var resets: String? {
-        guard event.cause == "usage_limit", let resets = RuntimeQuota.resetsIn(event.resetsAt) else { return nil }
-        return String(localized: "Usage \(resets).")
-    }
-
-    @ViewBuilder private var fixes: some View {
-        if let onVerify {
-            Button("Verify with Anthropic", action: onVerify).buttonStyle(.bordered).accessibilityIdentifier("chat.verifyAccount")
-        }
-        if let onSwitch {
-            Button("Switch runtime", action: onSwitch).buttonStyle(.bordered).accessibilityIdentifier("chat.switchAgent")
-        }
-        if let onRetry {
-            Button("Retry", action: onRetry).buttonStyle(.borderless).accessibilityIdentifier("chat.retryReply")
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                LucideIcon("circle-alert").font(.system(size: 11)).foregroundStyle(Theme.warning)
-                Text([event.text, resets].compactMap(\.self).joined(separator: " "))
-                    .font(Theme.Text.caption).foregroundStyle(Theme.body)
-            }
-            if onVerify != nil || onSwitch != nil || onRetry != nil {
-                // In one line when they fit, else one under another.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { fixes }
-                    VStack(alignment: .leading, spacing: 8) { fixes }
-                }
-                .font(Theme.Text.caption)
-                .padding(.leading, 17)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// iMessage-style dots for each agent in a turn.
+/// One line under the chat while its agents work, as on Desktop (#5500): their
+/// faces, and — when one works alone — what it is doing in its own words, on
+/// the shimmering line a conversation's turn uses. Several at once are named
+/// instead: one step cannot speak for all of them.
 private struct TypingRow: View {
     let agents: [ChannelAgent]
+    let teamId: String
+    @Environment(AgentStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The bubble grows from its tail as it comes in; the row itself fades in.
     @State private var shown = false
+    /// The last words and whose they were, so a step that describes nothing
+    /// leaves them standing. A crew that changed is another speaker.
+    @State private var heldCrew = ""
+    @State private var heldWords = ""
+
+    /// What the line says while several agents work at once: who they are.
+    static func crowd(_ names: [String]) -> String {
+        guard names.count > 1 else { return "" }
+        let first = names[0], second = names[1], rest = names.count - 2
+        if rest == 0 { return String(localized: "\(first) and \(second) are working…") }
+        return rest == 1
+            ? String(localized: "\(first), \(second) and 1 other are working…")
+            : String(localized: "\(first), \(second) and \(rest) others are working…")
+    }
+
+    private var crew: String { agents.map(\.sessionId).joined(separator: " ") }
+    private var words: String {
+        if agents.count > 1 { return Self.crowd(agents.map(\.title)) }
+        let observation = agents.first.flatMap { store.observations.value(team: teamId, session: $0.sessionId) }
+        return RuntimeObservation.heldWords(previous: crew == heldCrew ? heldWords : "", observation, open: agents.count == 1)
+    }
+    private func face(_ agent: ChannelAgent) -> ChatFace {
+        let runtime = agent.provider ?? store.conversations.first { $0.sessionId == agent.sessionId }?.agentRuntime
+        return ChatFace(id: agent.sessionId, name: agent.title, avatarURL: nil,
+                        agent: .init(avatar: agent.avatar, avatarBackground: agent.avatarBackground, provider: runtime))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(agents) { agent in
-                HStack(alignment: .bottom, spacing: 8) {
-                    AgentAvatar(agentId: agent.sessionId, runtime: agent.provider, size: 28)
-                    TypingDots()
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .background(Theme.sunken, in: UnevenRoundedRectangle(cornerRadii: .init(
-                            topLeading: 18, bottomLeading: 6, bottomTrailing: 18, topTrailing: 18), style: .continuous))
-                        .scaleEffect(shown || reduceMotion ? 1 : 0.5, anchor: .bottomLeading)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(agent.title) is thinking")
-            }
+        let words = words
+        let line = words.isEmpty ? String(localized: "Thinking…") : words
+        HStack(spacing: 10) {
+            ChatIcon(faces: agents.map(face), title: agents.first?.title ?? "", size: 28)
+            // Until the agent says what it is at, the line says it is thinking.
+            ActivityRow(text: line)
+                .lineLimit(1)
         }
+        .scaleEffect(shown || reduceMotion ? 1 : 0.8, anchor: .bottomLeading)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Named for who is at work rather than for the step, which changes every few seconds.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(agents.count == 1 ? String(localized: "\(agents[0].title) is thinking") : words)
+        // The step itself stays readable on request, never announced as it changes.
+        .accessibilityValue(agents.count == 1 ? line : "")
+        .accessibilityIdentifier("channel.workLine")
         .onAppear { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { shown = true } }
+        .onChange(of: [crew, words], initial: true) { heldCrew = crew; heldWords = words }
     }
 }
 

@@ -3,8 +3,11 @@ import { receiveAgentAvatars } from '../lib/agentAvatarChoices.ts'
 export const channelsApi = {
   agentGetBotImportStatus: (...args: Parameters<typeof window.api.agentGetBotImportStatus>) =>
     window.api.agentGetBotImportStatus(...args),
+  agentPreviewStarterBot: (...args: Parameters<typeof window.api.agentPreviewStarterBot>) =>
+    window.api.agentPreviewStarterBot(...args),
   agentChooseBotImport: (...args: Parameters<typeof window.api.agentChooseBotImport>) =>
     window.api.agentChooseBotImport(...args),
+  agentListBotTemplates: () => window.api.agentListBotTemplates(),
   agentApplyBotImport: (...args: Parameters<typeof window.api.agentApplyBotImport>) =>
     window.api.agentApplyBotImport(...args),
   agentSaveGrokExportSkill: () => window.api.agentSaveGrokExportSkill(),
@@ -12,6 +15,13 @@ export const channelsApi = {
     window.api.agentCreateChannel(teamId, group, title),
   agentCreateBot: (teamId: string, bot?: Parameters<typeof window.api.agentCreateBot>[1]) =>
     window.api.agentCreateBot(teamId, bot),
+  agentGetTeamDirectory: (teamId: string) => window.api.agentGetTeamDirectory(teamId),
+  agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
+    window.api.agentSetBotPublic(sessionId, teamId, isPublic),
+  agentListBotGuestChats: (botId: string, teamId: string) =>
+    window.api.agentListBotGuestChats(botId, teamId),
+  agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>
+    window.api.agentReadBotGuestChat(botId, chatId, teamId),
   agentStartBotOnboarding: (sessionId: string, teamId: string, channelId: string) =>
     window.api.agentStartBotOnboarding(sessionId, teamId, channelId),
   agentMakeBot: (sessionId: string, teamId: string) => window.api.agentMakeBot(sessionId, teamId),
@@ -31,8 +41,6 @@ export const channelsApi = {
     window.api.agentAddChannelAgent(channelId, teamId, agentSessionId),
   agentRemoveChannelAgent: (channelId: string, teamId: string, agentSessionId: string) =>
     window.api.agentRemoveChannelAgent(channelId, teamId, agentSessionId),
-  agentWakeChannelAgent: (channelId: string, teamId: string, agentSessionId: string) =>
-    window.api.agentWakeChannelAgent(channelId, teamId, agentSessionId),
   agentPostChannelMessage: (
     channelId: string,
     teamId: string,

@@ -1,6 +1,6 @@
 # Session resources
 
-A conversation can link up to 50 GitHub pull requests, GitLab merge requests or
+A conversation can link GitHub pull requests, GitLab merge requests or
 Linear issues through `bind_session_resource`. The native tool derives the session and team from the
 conversation principal. It resolves the resource through a selected integration;
 callers cannot supply a display URL or substitute another session. Re-linking the
@@ -52,12 +52,27 @@ routing events. Enable the corresponding events on the installed GitHub App:
 - Issue comment: created, on PRs only, from humans with write access
 - Check suite: completed, with associated PR numbers. A fork PR's suite names no PRs,
   so like a status its open PRs are found from the head commit. Per-job check runs and workflow
-  completion events are ignored so one CI suite does not produce N+2 wakeups. Each
-  App that reports checks has its own suite, so a push can wake a session once per
-  App; the agent reads the PR's current state on every wake.
+  completion events are ignored so one CI suite does not produce N+2 wakeups. A
+  suite or status wakes the session only once CI on the PR's head has settled, with
+  no check run queued or in progress and no status pending. Each App that reports
+  checks has its own suite, but suites that settle the same result share one wake,
+  so a push wakes the session once, when its last check finishes. A re-run wakes it
+  again. The wake names the head commit and any failed checks, and the agent reads
+  the PR's current state on every wake. If GitHub cannot be read, the CI event does
+  not wake the session.
 - Status: success, failure or error. A commit status names a commit, not a PR, so
   when the repository has a linked PR the router asks GitHub which open PRs have
   that commit as their head; pending statuses are ignored.
+
+A PR whose head commit carries a `Nuphos-Link` trailer is linked to that session when
+it is opened, so its CI wakes the session without a manual bind. The GitHub skill's setup
+script prints the trailer with `--for-commit --repo OWNER/REPO --branch NAME`. The backend
+seals it for that session, repository and branch, so it does not show the session id, and
+one copied from another session or branch links nothing. The sender must be the
+Nuphos App or someone with write access, the PR must come from the same repository (a
+fork's branch name is the fork owner's choice), and the session's owner must be allowed to
+use the installation. Verification needs `GITHUB_APP_WEBHOOK_SECRET`, as the webhook does.
+A PR without a valid trailer stays unlinked until bound.
 
 The router matches the installation ID, stable repository ID and PR number.
 Events without an associated PR do not wake sessions. Write access is read from

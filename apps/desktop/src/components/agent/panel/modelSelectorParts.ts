@@ -54,8 +54,7 @@ export function modelHint(
     return t('This runtime is offline. Model settings return when it reconnects.')
   if (busy) return t('Changes apply after this reply.')
   if (hasModel || hasSettings) return
-  if (reason === 'unreported')
-    return t('This computer hasn’t reported its models yet. Try again in a moment.')
+  if (reason === 'unreported') return t('Waiting for this computer to report its models…')
   if (reason === 'signed-out')
     return t('This runtime is signed out on its computer. Sign in there to choose a model.')
   if (reason === 'undiscovered')

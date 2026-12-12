@@ -28,6 +28,8 @@ export type TunnelHolderDeps = {
   ) => Promise<void>
   /** Told when the tunnel opens and when it ends, however it ends; it may not throw. */
   connectionChanged?: (userId: string, deviceId: string, online: boolean) => void
+  /** Told once a tunnel has stayed up and answering for a few heartbeats; it may not throw. */
+  connectionSteady?: (userId: string, deviceId: string) => void
   recordMetrics?: (userId: string, deviceId: string, metrics: BoxMetrics) => void
 }
 

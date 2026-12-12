@@ -66,10 +66,15 @@ export const EMPTY_CREDENTIAL_ACCESS: AgentCredentialSelection = {
   grafanaInstanceIds: [],
   sonarqubeIntegrationIds: [],
   notionIntegrationIds: [],
+  figmaIntegrationIds: [],
+  supabaseIntegrationIds: [],
+  vercelIntegrationIds: [],
+  canvaIntegrationIds: [],
   upstashAccountIds: [],
   cloudflareAccountIds: [],
   instaboxAccountIds: [],
   deviceIds: [],
+  mcpServerIds: [],
 }
 
 export const EMPTY_CREDENTIAL_OPTIONS: AgentCredentialOptions = {
@@ -102,11 +107,16 @@ export const EMPTY_CREDENTIAL_OPTIONS: AgentCredentialOptions = {
   grafanaInstances: [],
   sonarqubeIntegrations: [],
   notionIntegrations: [],
+  figmaIntegrations: [],
+  supabaseIntegrations: [],
+  vercelIntegrations: [],
+  canvaIntegrations: [],
   upstashAccounts: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
   personalCredentials: [],
   devices: [],
+  mcpServers: [],
 }
 
 export const CONVERSATION_SWITCHER_LIMIT = 15

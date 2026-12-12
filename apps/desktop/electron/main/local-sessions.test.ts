@@ -94,6 +94,33 @@ test('Codex sessions list only what a person typed into', async () => {
   }
 })
 
+test('every resumable session is listed, however many newer ones there are', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'local-sessions-'))
+  const previousHome = process.env.HOME
+  const titles = ['Plan the demo site', ...Array.from({ length: 29 }, (_, i) => `Side task ${i}`)]
+
+  process.env.HOME = home
+  try {
+    titles.forEach((title, i) => {
+      writeClaudeSession(home, `session-${i}`, [[false, title]])
+      const file = path.join(home, '.claude', 'projects', '-work-app', `session-${i}.jsonl`)
+      const time = new Date(Date.UTC(2026, 0, 1, 0, i))
+
+      fs.utimesSync(file, time, time)
+    })
+
+    const sessions = await listLocalAgentSessions('claude-code')
+
+    assert.deepEqual(
+      sessions.map((session) => session.title),
+      titles.toReversed(),
+    )
+  } finally {
+    process.env.HOME = previousHome
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('Claude Code sub-agent transcripts are not listed', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'local-sessions-'))
   const previousHome = process.env.HOME
@@ -113,6 +140,41 @@ test('Claude Code sub-agent transcripts are not listed', async () => {
       sessions.map((session) => session.title),
       ['Rename the billing module'],
     )
+  } finally {
+    process.env.HOME = previousHome
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('Claude Desktop side sessions are titled by their task, not the shared background', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'local-sessions-'))
+  const previousHome = process.env.HOME
+
+  process.env.HOME = home
+  try {
+    writeClaudeSession(home, 'footer', [
+      [
+        false,
+        'Background (from the session that started this one):\nWe are building a demo site.\n\nTask:\nWrite the footer',
+      ],
+    ])
+    writeClaudeSession(home, 'header', [
+      [false, 'Task (from the session that started this one):\nWrite the header'],
+    ])
+    writeClaudeSession(home, 'nav', [
+      [
+        false,
+        'Task (from the session that started this one):\nBackground (from the session that started this one):\nWe are building a demo site.\n\nTask:\nWrite the nav',
+      ],
+    ])
+
+    const sessions = await listLocalAgentSessions('claude-code')
+
+    assert.deepEqual(sessions.map((session) => session.title).sort(), [
+      'Write the footer',
+      'Write the header',
+      'Write the nav',
+    ])
   } finally {
     process.env.HOME = previousHome
     fs.rmSync(home, { recursive: true, force: true })

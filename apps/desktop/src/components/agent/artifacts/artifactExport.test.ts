@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { Window } from 'happy-dom'
+
 import { EXPORT_POLICY, exportArtifact } from './artifactExport.ts'
 
 import type { ArtifactVersion } from './artifactPayload.ts'
@@ -160,4 +162,12 @@ test('an SVG keeps its markup and inlines the images it references', async () =>
     /<image href="data:image\/png;base64,TE9HTw==" width="10" height="10"\/>/,
   )
   assert.deepEqual(file.missing, [])
+})
+
+test('a page whose own tags carry a ">" in a quoted value keeps our head first in the file', async () => {
+  const file = await exportArtifact(version('html', "<html a='>'><body>x"), cdn({}).fetcher)
+  const document = new Window().document
+
+  document.write(file.content)
+  assert.ok(document.head.querySelector('meta[http-equiv="Content-Security-Policy"]'))
 })

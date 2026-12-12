@@ -83,16 +83,19 @@ test('a signed-out team agent: the administrator signs it in, a member asks them
   assert.equal(agentAskText({ kind: 'ask', name: 'Bryan' }), 'Ask Bryan')
 })
 
-test("this computer's signed-out CLI signs in with its own login and cannot be picked", () => {
-  const problem = agentProblem(
-    local('u-shant', { signedIn: false }),
-    undefined,
-    viewer('u-shant', false, true),
-  )
+test("this computer's signed-out agent signs in as on any other computer and cannot be picked", () => {
+  const claude = local('u-shant', { signedIn: false })
+  const problem = agentProblem(claude, undefined, viewer('u-shant', false, true))
 
-  assert.deepEqual(problem?.fix, { kind: 'cli', provider: 'claude-code' })
+  assert.deepEqual(problem?.fix, { kind: 'signIn', instance: claude })
   assert.equal(problem?.pickable, false)
   assert.equal(agentFixLabel(problem!.fix), 'Sign in')
+  // Only its own Codex signs in with the CLI, which logs Codex in for the terminal too.
+  const codex = { ...claude, id: `${claude.id}_codex`, provider: 'codex' as const }
+
+  assert.deepEqual(agentProblem(codex, undefined, viewer('u-shant', false, true))?.fix, {
+    kind: 'cli',
+  })
 })
 
 test("a teammate's signed-out computer is signed in by its owner", () => {

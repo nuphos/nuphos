@@ -13,6 +13,7 @@ import {
   updateConversationCredentialAccess,
 } from '@/lib/agent/db'
 import { channelFacesField } from '@/lib/agent/channel-faces'
+import { questionsBotField } from '@/lib/agent/decision-channel-reply'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { liveAttachment } from '@/lib/agent/db/shared'
@@ -260,6 +261,7 @@ agent.get('/conversations/:sessionId', async (c) => {
     ...conversationForViewer,
     ...(inherited ? { credentialSource: { sessionId: source.sessionId } } : {}),
     ...(await channelFacesField(result.conversation, viewer.id, ownerById)),
+    ...(await questionsBotField(result.conversation, viewer.id)),
     // A resolved Slack binding no longer forces read-only: the turn is mirrored
     // into the thread (the Slack-bound branch in routes-chat-post.ts). A FAILED
     // lookup still fails closed: the send path could not build the mirror

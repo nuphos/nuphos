@@ -40,7 +40,7 @@ const TIPS: [&str; 4] = [
     "Use /agents to run this task on another runtime, or to add one.",
     "Use /model to change the model and reasoning effort.",
 ];
-/// The agents Nuphos can run for a team, as the desktop's Add agent offers them.
+/// The names of the agents Nuphos can run for a team.
 const PROVIDERS: &[(&str, &str)] = &[
     ("claude-code", "Claude Code"),
     ("codex", "Codex"),
@@ -50,6 +50,10 @@ const PROVIDERS: &[(&str, &str)] = &[
     ("hermes", "Hermes Agent"),
     ("dsh", "DeepSeek Harness"),
     ("pi", "Pi"),
+    ("cursor", "Cursor"),
+    ("codebuddy", "CodeBuddy"),
+    ("minimax", "MiniMax Code"),
+    ("custom", "Custom ACP"),
 ];
 /// How long a sign-in may take, from starting the agent to the browser.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -62,7 +66,7 @@ const COMMANDS: [(&str, &str); 9] = [
     ("/new", "start a new task"),
     ("/resume", "continue a previous task"),
     ("/archive", "archive this task and start a new one"),
-    ("/logout", "sign out of Nuphos here and in the desktop app"),
+    ("/logout", "sign the CLI out of Nuphos; the desktop app stays signed in"),
     ("/quit", "exit"),
 ];
 
@@ -98,8 +102,6 @@ enum PickAction {
 
 /// A question the composer answers instead of sending a message.
 enum Ask {
-    PairUrl,
-    PairCode { url: String },
     TeamName,
     LoginCode { runtime: Value, attempt: String, deadline: Instant, url: String },
 }
@@ -267,7 +269,12 @@ impl App {
     // MARK: - Run loop
 
     /// Returns the team and conversation to continue, if one was started.
-    pub async fn run(mut self, start: Start, team: Option<String>) -> Result<Option<(String, String)>> {
+    pub async fn run(
+        mut self,
+        start: Start,
+        team: Option<String>,
+        session: config::Session,
+    ) -> Result<Option<(String, String)>> {
         enable_raw_mode()?;
         execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste, crossterm::style::Print(ALTERNATE_SCROLL_ON))?;
         let hook = std::panic::take_hook();
@@ -278,7 +285,7 @@ impl App {
         let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
 
         self.new_conversation();
-        self.boot(start, team);
+        self.boot(start, team, session);
         if crate::update::check_enabled() {
             self.update_check = Some(tokio::spawn(crate::update::latest()));
         }
@@ -295,7 +302,8 @@ impl App {
     }
 
     /// Checks the session and picks the team while the screen is already up.
-    fn boot(&mut self, start: Start, wanted: Option<String>) {
+    /// `session` is the sign-in the client's token came from.
+    fn boot(&mut self, start: Start, wanted: Option<String>, session: config::Session) {
         let api = self.api.clone();
         self.background(true, async move {
             let result = tokio::try_join!(api.me(), api.teams());
@@ -305,8 +313,9 @@ impl App {
                     Err(e) => {
                         app.failure = Some(if e.is_rejected_token() {
                             // Expired or signed out elsewhere.
-                            match config::forget_rejected(&config::read_session()) {
-                                Ok(()) => "your sign-in has expired; run `nuphos` again to sign in".into(),
+                            match config::forget_rejected(&session) {
+                                Ok(true) => "your sign-in has expired; run `nuphos` again to sign in".into(),
+                                Ok(false) => "your sign-in changed while starting; run `nuphos` again".into(),
                                 Err(e) => e.to_string(),
                             }
                         } else {
@@ -1034,12 +1043,18 @@ impl App {
                 Some("/archive") => self.archive(),
                 Some("/resume") => self.open_conversation_picker(),
                 Some("/logout") => {
-                    // The TUI is closing anyway; wait for the sign-out to finish.
-                    let _ = tokio::task::block_in_place(|| {
+                    // The TUI closes once signed out; wait for the sign-out to finish.
+                    let signed_out = tokio::task::block_in_place(|| {
                         tokio::runtime::Handle::current().block_on(crate::login::logout())
                     });
-                    self.is_new = true;
-                    self.quit = true;
+                    match signed_out {
+                        Ok(()) => {
+                            self.is_new = true;
+                            self.quit = true;
+                        }
+                        // Still signed in: say so rather than close as if signed out.
+                        Err(e) => self.notice = Some(format!("Could not sign out: {e:#}")),
+                    }
                 }
                 Some("/quit") => self.quit = true,
                 _ => self.notice = Some(format!("Unknown command {name}")),
@@ -1362,37 +1377,19 @@ impl App {
         });
     }
 
-    /// `/agents`: existing agents, plus connecting a self-hosted one by pairing code.
+    /// `/agents`: the runtimes this team runs on.
     fn open_agents(&mut self) {
         let current = self.runtime.as_ref().map(|r| r["id"].clone());
-        let mut items: Vec<_> =
+        let items: Vec<_> =
             self.runtimes.iter().map(|r| (shared::label(r), shared::runtime_detail(r), r.clone())).collect();
         let selected = items.iter().position(|(_, _, r)| Some(&r["id"]) == current.as_ref()).unwrap_or(0);
-        items.push(("+ Connect a self-hosted runtime".into(), "pairing code".into(), json!({ "add": "self-hosted" })));
         self.picker = Some(Picker { title: "Runtimes".into(), items, selected, action: PickAction::Runtime });
     }
 
-    /// A new agent becomes the one new conversations start on.
-    fn adopt_agent(&mut self, runtime: &Value) {
-        if let Some(id) = runtime["id"].as_str() {
-            self.prefs.runtime_ids.insert(self.team_id(), id.to_string());
-            config::write_prefs(&self.prefs);
-        }
-        if self.is_new {
-            self.runtime = Some(runtime.clone());
-            self.model_label = None;
-        }
-        self.reload_runtimes();
-    }
-
-    /// What the composer was asked for: the pairing URL and code, or the code
-    /// a sign-in page shows.
+    /// What the composer was asked for: a team name, or the code a sign-in page shows.
     fn answer(&mut self, ask: Ask, text: String) {
         let (api, team) = (self.api.clone(), self.team_id());
         match ask {
-            Ask::PairUrl => {
-                self.ask = Some(("The pairing code from the runtime's console".into(), Ask::PairCode { url: text }))
-            }
             Ask::TeamName => self.background(true, async move {
                 let result = api.create_team(&text).await;
                 Box::new(move |app: &mut App| match result {
@@ -1406,16 +1403,6 @@ impl App {
                         app.notice = Some(e.message);
                         app.ask = Some(("Name a team to create it".into(), Ask::TeamName));
                     }
-                }) as Apply
-            }),
-            Ask::PairCode { url } => self.background(true, async move {
-                let result = api.pair_runtime(&team, &url, &text).await;
-                Box::new(move |app: &mut App| match result {
-                    Ok(runtime) => {
-                        app.notice = Some(format!("Connected {}.", shared::label(&runtime)));
-                        app.adopt_agent(&runtime);
-                    }
-                    Err(e) => app.notice = Some(e.message),
                 }) as Apply
             }),
             Ask::LoginCode { runtime, attempt, deadline, .. } => {
@@ -1521,9 +1508,6 @@ impl App {
     }
 
     fn choose_runtime(&mut self, runtime: Value) {
-        if self.stream.is_some() {
-            return self.notice = Some("Wait for the reply to finish before switching runtimes.".into());
-        }
         let team = self.team_id();
         if self.is_new {
             if let Some(id) = runtime["id"].as_str() {
@@ -1922,10 +1906,8 @@ impl App {
             KeyCode::Char('p') if matches!(picker.action, PickAction::Conversation) => self.toggle_pin(),
             KeyCode::Char('l') if matches!(picker.action, PickAction::Runtime) => {
                 let Some((_, _, agent)) = picker.items.get(picker.selected).cloned() else { return };
-                if agent["add"].is_null() {
-                    self.picker = None;
-                    self.sign_in_agent(agent);
-                }
+                self.picker = None;
+                self.sign_in_agent(agent);
             }
             KeyCode::Enter => {
                 let Some(picker) = self.picker.take() else { return };
@@ -1935,15 +1917,7 @@ impl App {
                         shared::remember_team(&mut self.prefs, &value);
                         self.choose_team(value);
                     }
-                    PickAction::Runtime => match value["add"].as_str() {
-                        Some(_) => {
-                            self.ask = Some((
-                                "The runtime's URL, from its console (https://… or wss://…)".into(),
-                                Ask::PairUrl,
-                            ));
-                        }
-                        None => self.choose_runtime(value),
-                    },
+                    PickAction::Runtime => self.choose_runtime(value),
                     PickAction::Conversation => self.resume(value),
                     PickAction::SessionOption { config_id } => self.choose_session_option(config_id, value),
                 }
@@ -2091,5 +2065,34 @@ fn phase_label(phase: &str) -> String {
     match chars.next() {
         Some(first) => format!("{}{}…", first.to_uppercase(), chars.as_str()).replace("……", "…"),
         None => "Working…".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::App;
+    use crate::{api::Api, config::tests::CONFIG_ENV, config::Prefs};
+
+    #[test]
+    fn logout_stays_open_when_the_sign_out_cannot_be_saved() {
+        let _env = CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        // A file where the sign-in's folder should be, so nothing can be saved there.
+        let blocker = dir.path().join("not-a-folder");
+        std::fs::write(&blocker, b"").unwrap();
+        std::env::set_var("NUPHOS_CLI_CONFIG", blocker.join("cli.yaml"));
+        let mut app = App::new(Api::new("http://127.0.0.1:9".into(), String::new()), Prefs::default());
+        app.team = json!({ "id": "t1" });
+        app.input = "/logout".into();
+
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        runtime.block_on(app.submit());
+        std::env::remove_var("NUPHOS_CLI_CONFIG");
+
+        assert!(!app.quit, "/logout closed the TUI although the sign-out was not saved");
+        let notice = app.notice.unwrap_or_default();
+        assert!(notice.starts_with("Could not sign out: could not save the local sign-out"), "{notice}");
     }
 }

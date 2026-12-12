@@ -51,6 +51,7 @@ mock.module('../../../api.ts', {
 mock.module('../../../lib/agentRuntimeStates.ts', {
   namedExports: {
     getRuntimeStates: () => runtimeStates,
+    useAgentRuntimeStates: () => runtimeStates,
     subscribeRuntimeStates: (listener: () => void) => {
       runtimeListeners.add(listener)
 

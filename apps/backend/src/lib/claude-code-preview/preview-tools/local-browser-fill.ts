@@ -4,7 +4,7 @@
 import { getReadableConversation } from '@/lib/agent/db'
 import { siteOrigins } from '@/lib/agent/tools-skilled/decision-secrets'
 
-import { readSavedSecret, SAVED_SECRET_PATH } from '../runtime-file'
+import { isSavedSecretPath, readSavedSecret } from '../runtime-file'
 
 import type { PreviewToolContext } from '../preview-tool-context'
 
@@ -28,7 +28,7 @@ export function fillProblem(fields: unknown): string | undefined {
   if (!Array.isArray(fields) || fields.length < 1 || fields.length > 12)
     return 'fields is required: one to twelve {selector, path} entries.'
   if (!fields.every(isFillField)) return 'Each field needs a selector and a path.'
-  if (!fields.every((field) => SAVED_SECRET_PATH.test(field.path)))
+  if (!fields.every((field) => isSavedSecretPath(field.path)))
     return 'path must be a file the secure input card saved: pass it exactly as the answer gave it.'
 
   return undefined

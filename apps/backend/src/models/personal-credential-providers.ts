@@ -5,6 +5,10 @@ export const PERSONAL_CREDENTIAL_PROVIDERS = [
   'gmail',
   'google-drive',
   'google-calendar',
+  'outlook',
+  'outlook-calendar',
+  'onedrive',
+  'microsoft-teams',
 ] as const
 
 export type PersonalCredentialProvider = (typeof PERSONAL_CREDENTIAL_PROVIDERS)[number]

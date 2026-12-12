@@ -1,10 +1,30 @@
 import SwiftUI
+import UIKit
+
+private enum HomeVerticalBarKey: UITraitBridgedEnvironmentKey {
+    static let defaultValue = false
+
+    static func read(from traitCollection: UITraitCollection) -> Bool {
+        if #available(iOS 27.1, *) {
+            return traitCollection.verticalBarEdge != .unspecified
+        }
+        return false
+    }
+
+    static func write(to mutableTraits: inout UIMutableTraits, value: Bool) {}
+}
+
+private extension EnvironmentValues {
+    var homeHasVerticalBar: Bool { self[HomeVerticalBarKey.self] }
+}
+
 
 /// The signed-in shell shares its stores across three native home tabs.
 /// The split view keeps conversation navigation and its keyboard behavior intact.
 struct HomeView: View {
     @Environment(AuthSession.self) private var session
     let user: NuphosUser
+    var firstBotChat: PushTarget? = nil
 
     @State private var page: HomePage = Self.initialPage
     /// The viewer picked a page, so the default tab no longer applies. A
@@ -13,11 +33,13 @@ struct HomeView: View {
     /// The next page change is the default tab, not the viewer's pick.
     @State private var autoPage = false
     @State private var showTeamPicker = false
+    @State private var sideTabBar = false
     @State private var showProfile = false
     @State private var resumeTwoFactor = false
     @State private var showNewBot = false
     @State private var showNewTask = false
-    @State private var submittedTask: AgentPage.OpenChat?
+    @State private var showNewGroupChat = false
+    @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
     @State private var titleCollapsed = false
     @State private var store: AgentStore?
@@ -26,17 +48,54 @@ struct HomeView: View {
     /// The selected team's open questions: the Inbox page and its badge.
     @State private var inbox: OpenQuestions?
     @State private var openChat: AgentPage.OpenChat?
+
+    init(user: NuphosUser, firstBotChat: PushTarget? = nil) {
+        self.user = user
+        self.firstBotChat = firstBotChat
+        if firstBotChat != nil {
+            _page = State(initialValue: .chats)
+            _pageChosen = State(initialValue: true)
+        }
+    }
     @State private var botTask: ChatSession?
     @State private var showBotTask = false
     /// A desktop shows beside the open conversation, with the list put away meanwhile.
     @State private var desktopOpen = false
-    private var columns: Binding<NavigationSplitViewVisibility> { NavigationSplitViewVisibility.home(desktopOpen: desktopOpen) }
+    @State private var portraitWindow = false
+    @State private var visibleColumns: NavigationSplitViewVisibility = .all
+    private var sidebarLayout: HomeSidebarLayout {
+        HomeSidebarLayout(isPhone: UIDevice.current.userInterfaceIdiom == .phone,
+                          isRegularWidth: sizeClass == .regular,
+                          isPortrait: portraitWindow,
+                          hasVerticalBar: hasVerticalBar)
+    }
+    private var usesCompactWorkspaceSwitcher: Bool { sidebarLayout == .duoLandscape && !desktopOpen }
+    private var usesConversationDrawer: Bool {
+        sidebarLayout.usesDrawer(hasConversation: openChat != nil, desktopOpen: desktopOpen)
+    }
+    private var canToggleSidebar: Bool {
+        usesConversationDrawer || (usesCompactWorkspaceSwitcher && openChat != nil)
+    }
+    private var columns: Binding<NavigationSplitViewVisibility> {
+        NavigationSplitViewVisibility.homeSidebar($visibleColumns, allowsToggle: canToggleSidebar)
+    }
+    /// Collapsed, an open chat or question is on top even before a list is on screen to select it.
+    private var compactColumn: Binding<NavigationSplitViewColumn> {
+        Binding(get: { openChat != nil || inbox?.selected != nil ? .detail : .sidebar }) { column in
+            // Back from a Bot's Task also reports the sidebar; it returns to the Bot chat.
+            guard column == .sidebar, !showBotTask else { return }
+            openChat = nil
+            inbox?.selected = nil
+        }
+    }
     private var desktopBeside: ((Bool) -> Void)? {
         guard sizeClass == .regular else { return nil }
         return { open in desktopOpen = open }
     }
     /// The window's, not a column's: a split view's columns report compact.
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.homeHasVerticalBar) private var hasVerticalBar
     @Environment(\.scenePhase) private var scenePhase
     /// Read the open chat and agent conversation. Here, not on their views:
     /// collapsed, SwiftUI ends a view's appearance while it stays on screen (#1440).
@@ -46,7 +105,7 @@ struct HomeView: View {
     var body: some View {
         // Collapses to a single stack when compact; side by side when wide,
         // such as iPhone Duo's inner display and iPad.
-        NavigationSplitView(columnVisibility: columns) {
+        NavigationSplitView(columnVisibility: columns, preferredCompactColumn: compactColumn) {
             Group {
                 if let store, let plans, let connectors {
                     pageContent
@@ -71,46 +130,33 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .navigationTitle("")
-            // Wide, the list always stays: there is nothing to put it away with.
-            .toolbar(removing: .sidebarToggle)
+            .toolbar(removing: canToggleSidebar ? nil : .sidebarToggle)
             .toolbar {
-                if let store, !store.teams.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { showTeamPicker = true } label: {
-                            HStack(spacing: 6) {
-                                if let team = store.selectedTeam { TeamAvatar(team: team) }
-                                Text(store.selectedTeam?.name ?? String(localized: "Choose team"))
-                                    .font(.subheadline.weight(.semibold))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .frame(maxWidth: sizeClass == .regular ? (openChat == nil ? nil : 90) : Self.compactTeamNameWidth, alignment: .leading)
-                                LucideIcon("chevron-down", size: 14)
-                            }
-                        }
-                        .sheet(isPresented: $showTeamPicker) {
-                            TeamSwitcherPopover(store: store)
-                                .presentationDetents([.medium, .large])
-                                .presentationDragIndicator(.visible)
-                                .presentationBackground(.ultraThinMaterial)
-                        }
-                        .accessibilityLabel("Switch team")
-                    }
+                if !coverHeader, let store, store.selectedTeam != nil {
+                    workspaceToolbarItem(store)
                 }
-                // One item, not a group: on an iPhone, iOS 27 folds a group into "More",
-                // and Account and Computers went with it.
-                if sizeClass != .regular || openChat != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        HStack(spacing: 0) { homeActions }.buttonStyle(.plain)
+                if !coverHeader, sizeClass != .regular || openChat != nil || usesCompactWorkspaceSwitcher {
+                    if usesCompactWorkspaceSwitcher || usesConversationDrawer {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            HStack(spacing: 0) { homeActions }.buttonStyle(.plain)
+                                .glass(interactive: true, in: Capsule())
+                        }
+                        .sharedBackgroundHidden()
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            HStack(spacing: 0) { homeActions }.buttonStyle(.plain)
+                        }
                     }
                 }
             }
+            .toolbar(coverHeader ? .hidden : .automatic, for: .navigationBar)
             #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-app-icons") { showProfile = true } }
             #endif
             .sheet(isPresented: $showNewTask, onDismiss: {
-                if let submittedTask {
-                    openChat = submittedTask
-                    self.submittedTask = nil
+                if let openAfterSheet {
+                    openChat = openAfterSheet
+                    self.openAfterSheet = nil
                 }
             }) {
                 NavigationStack {
@@ -122,7 +168,7 @@ struct HomeView: View {
                         .frame(maxHeight: .infinity)
                         NewChatComposer(autoFocus: true, openChat: Binding(get: { nil }, set: { chat in
                             guard let chat else { return }
-                            submittedTask = chat
+                            openAfterSheet = chat
                             showNewTask = false
                         }))
                         .readableWidth()
@@ -139,6 +185,17 @@ struct HomeView: View {
                 .environment(store)
                 .presentationDetents([.large])
             }
+            // The new chat opens on Bots, where it is listed, once the sheet is gone.
+            .sheet(isPresented: $showNewGroupChat, onDismiss: {
+                if let openAfterSheet {
+                    show(.chats)
+                    openChat = openAfterSheet
+                    self.openAfterSheet = nil
+                }
+            }) {
+                NewGroupChatSheet { openAfterSheet = .init(channel: $0) }
+                    .environment(store)
+            }
             .onAppear { if TwoFactorView.takeResume() { resumeTwoFactor = true; showProfile = true } }
             .sheet(isPresented: $showProfile, onDismiss: { resumeTwoFactor = false }) {
                 ProfileSheet(user: user, openTwoFactor: resumeTwoFactor)
@@ -151,7 +208,7 @@ struct HomeView: View {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button { workspacePage = nil } label: { LucideIcon("x") }
-                                    .accessibilityLabel("Close workspace")
+                                    .accessibilityLabel("Close")
                             }
                         }
                 }
@@ -170,22 +227,26 @@ struct HomeView: View {
             NavigationStack {
             ZStack {
                 if let channel = openChat?.channel {
-                    ChannelView(channel: channel) { task, title in
-                        guard let store else { return }
-                        botTask = store.session(sessionId: task, title: title, teamId: channel.teamId)
-                        showBotTask = true
-                    }
+                    ChannelView(
+                        channel: channel,
+                        onboardingTarget: firstBotChat.flatMap {
+                            $0.sessionId == channel.channelId && $0.teamId == channel.teamId ? $0 : nil
+                        },
+                        openTask: { task, title in
+                            guard let store else { return }
+                            botTask = store.session(sessionId: task, title: title, teamId: channel.teamId)
+                            showBotTask = true
+                        },
+                        onLeft: {
+                            openChat = nil
+                            Task { await store?.reload(afterChange: true) }
+                        }
+                    )
                         .id(channel.channelId)
                         .toolbar { newAgentItem }
                 } else if let openChat, let chatSession = openChat.session {
                     ConversationView(session: chatSession, initialPrompt: openChat.prompt, onArchived: { self.openChat = nil })
                         .id(openChat.id)
-                        // A link to a chat opens as a session until its kind is known.
-                        .onChange(of: chatSession.isChannel) { _, isChannel in
-                            guard isChannel, let store else { return }
-                            self.openChat = AgentPage.OpenChat(channel: store.channel(
-                                sessionId: chatSession.sessionId, title: chatSession.title, teamId: chatSession.teamId))
-                        }
                         // Wide layouts expose the same task-creation sheet.
                         .toolbar { newAgentItem }
                 } else if page == .inbox, let inbox, let question = inbox.list.first(where: { $0.id == inbox.selected }) {
@@ -196,7 +257,7 @@ struct HomeView: View {
                 }
             }
             .toolbar {
-                if sizeClass == .regular, openChat == nil {
+                if sizeClass == .regular, openChat == nil, !usesCompactWorkspaceSwitcher {
                     ToolbarItemGroup(placement: .topBarTrailing) { homeActions }
                 }
             }
@@ -211,7 +272,14 @@ struct HomeView: View {
         }
         // Wide, the list stays beside the detail. The automatic style overlays
         // it on a portrait-shaped window, where picking a chat put it away.
-        .navigationSplitViewStyle(.balanced)
+        .navigationSplitViewStyle(.automatic)
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.height > proxy.size.width
+        } action: { isPortrait in
+            portraitWindow = isPortrait
+        }
+        .onChange(of: sidebarLayout, initial: true) { _, _ in resetSidebarVisibility() }
+        .onChange(of: desktopOpen) { _, _ in resetSidebarVisibility() }
         // On the split view itself, so the detail column and pushed
         // destinations see the store too — not only pageContent.
         .environment(store)
@@ -236,6 +304,11 @@ struct HomeView: View {
                 store?.userId = user.id
                 plans = PlansStore(token: token)
                 connectors = ConnectorsStore(token: token)
+                if let firstBotChat, let store {
+                    openChat = .init(channel: store.channel(
+                        sessionId: firstBotChat.sessionId, title: firstBotChat.title, teamId: firstBotChat.teamId
+                    ))
+                }
             }
             if let loginID = session.sharingLoginID, let token = session.token {
                 store?.bindSharingLogin(loginID, token: token)
@@ -259,18 +332,17 @@ struct HomeView: View {
             store?.follow(id == nil ? nil : openChat?.session)
         }
         .focusedSceneValue(\.newChat) {
-            page = .agent
+            show(.agent)
             showNewTask = true
         }
         // Tasks lists no chat (#2708), and compact opens one by selecting its row, so a chat
         // opened from Tasks, as "Make this a Bot" opens one, opens on Bots instead.
         .onChange(of: openChat?.channel?.channelId) { _, id in
-            guard id != nil, page == .agent, let chat = openChat else { return }
+            guard id != nil, page == .agent else { return }
             page = .chats
-            // After the page change below has cleared it.
-            Task { openChat = chat }
         }
         .onChange(of: openChat?.id) { _, _ in
+            if usesConversationDrawer || openChat == nil { resetSidebarVisibility() }
             showBotTask = false
             botTask = nil
         }
@@ -278,7 +350,6 @@ struct HomeView: View {
             showBotTask = false
             botTask = nil
             if autoPage { autoPage = false } else { pageChosen = true }
-            openChat = nil
             inbox?.selected = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)
@@ -294,19 +365,19 @@ struct HomeView: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
-        #if DEBUG
-        // DEBUG: `-page inbox` opens a page that does not load the workspace. Only the
-        // Agent page calls `loadTeams()`, and the Inbox lists nothing until a team is
-        // selected, so the shortcut would show an Inbox that stays empty. It used to be
-        // filled by a launch cache another UI test suite had left behind.
-        .task {
-            guard Self.initialPage == .inbox, let store, store.selectedTeam == nil else { return }
+        // The workspace loads with the shell, not with one tab: a page opened first needs it too (#4040).
+        .task(id: store != nil) {
+            guard let store else { return }
             await store.loadTeams()
+            guard !Task.isCancelled, let firstBotChat,
+                  let team = store.teams.first(where: { $0.id == firstBotChat.teamId }) else { return }
+            store.select(team: team)
         }
-        #endif
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
             Analytics.shared.screen(page.rawValue, teamID: teamID)
         }
+        // The widgets show what the Bots page shows, written whenever it changes (#5803).
+        .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
         // Off the lists, a notification or link opens over the list it is on: Tasks lists no Bot,
         // chat or Bot's Task (#2708), so anything but a listed Task returns to Bots.
         .onChange(of: PushNotifications.shared.pendingTarget, initial: true) { _, target in
@@ -328,13 +399,86 @@ struct HomeView: View {
         }
     }
 
+    private func resetSidebarVisibility() {
+        visibleColumns = sidebarLayout.initialVisibility(hasConversation: openChat != nil, desktopOpen: desktopOpen)
+    }
+
     /// Create another task without replacing the current conversation first.
     @ToolbarContentBuilder
     private var newAgentItem: some ToolbarContent {
         if sizeClass == .regular {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: usesConversationDrawer ? .topBarTrailing : .topBarLeading) {
                 DesignButton("New task", image: "lucide-square-pen") { showNewTask = true }
             }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func workspaceToolbarItem(_ store: AgentStore) -> some ToolbarContent {
+        if #available(iOS 27, *) {
+            ToolbarItem(placement: .topBarLeading) { teamButton(store) }
+                .visibilityPriority(.high)
+        } else {
+            ToolbarItem(placement: .topBarLeading) { teamButton(store) }
+        }
+    }
+
+    private func teamButton(_ store: AgentStore) -> some View {
+        Button { showTeamPicker = true } label: {
+            HStack(spacing: 6) {
+                if let team = store.selectedTeam { TeamAvatar(team: team) }
+                if usesCompactWorkspaceSwitcher || usesConversationDrawer {
+                    if store.selectedTeam == nil {
+                        LucideIcon("users", size: 20)
+                    }
+                } else {
+                    Text(store.selectedTeam?.name ?? String(localized: "Choose team"))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: sizeClass == .regular ? (openChat == nil ? nil : 90) : Self.compactTeamNameWidth, alignment: .leading)
+                    LucideIcon("chevron-down", size: 14)
+                }
+            }
+        }
+        .sheet(isPresented: $showTeamPicker) {
+            TeamSwitcherPopover(store: store)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.ultraThinMaterial)
+        }
+        .accessibilityLabel("Switch team")
+        .accessibilityValue(store.selectedTeam?.name ?? "")
+    }
+
+    /// iOS 27 puts the tab bar beside the content on iPhone Duo's folded cover screen (each
+    /// tab measured an 84 pt trailing safe-area inset there, none on an iPhone in portrait) and
+    /// moves the navigation bar's trailing items into a column next to it, where Account hung
+    /// past the screen's edge (#3433). There the header sits on top of the content instead. An
+    /// iPhone in landscape insets the sides too, but its height is compact.
+    private var coverHeader: Bool { sizeClass != .regular && verticalSizeClass == .regular && sideTabBar }
+
+    /// The header the navigation bar holds everywhere else.
+    @ViewBuilder
+    private func withCoverHeader(_ content: some View) -> some View {
+        let measured = content.onGeometryChange(for: Bool.self) {
+            $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing > 0
+        } action: { sideTabBar = $0 }
+        if coverHeader {
+            measured.safeAreaInset(edge: .top) {
+                HStack {
+                    if let store, store.selectedTeam != nil {
+                        teamButton(store).buttonStyle(.plain).padding(.horizontal, 12).frame(height: 44)
+                            .glass(interactive: true, in: Capsule())
+                    }
+                    Spacer()
+                    HStack(spacing: 0) { homeActions }.buttonStyle(.plain).padding(.horizontal, 4)
+                        .glass(interactive: true, in: Capsule())
+                }
+                .padding([.horizontal, .top], 16)
+            }
+        } else {
+            measured
         }
     }
 
@@ -360,19 +504,37 @@ struct HomeView: View {
 
     @ViewBuilder
     private var homeActions: some View {
-            Menu {
-                // The sheet lives on the Bots page, where the new Bot is listed (#3947).
-                Button { page = .chats; showNewBot = true } label: {
-                    Label("New Bot", image: "home-tab-bots")
-                }
+            // "+" makes what its tab lists: on Tasks a Task at once, on Bots a Bot or a group
+            // chat, and on Inbox, which lists neither, any of them.
+            if page == .agent {
                 Button { showNewTask = true } label: {
-                    Label("New Task", image: "home-tab-tasks")
+                    LucideIcon("plus", size: 16).frame(width: 36, height: 44)
                 }
-            } label: {
-                LucideIcon("plus", size: 16).frame(width: 36, height: 44)
+                .accessibilityLabel("New Task")
+                .disabled(store?.canStartTask != true)
+            } else {
+                Menu {
+                    // The sheet lives on the Bots page, where the new Bot is listed (#3947).
+                    Button { show(.chats); showNewBot = true } label: {
+                        Label("New Bot", image: "home-tab-bots")
+                    }
+                    // As on Desktop, a team with no Bot yet starts with one.
+                    if store?.botsList.isEmpty == false {
+                        Button { showNewGroupChat = true } label: {
+                            Label("New Group Chat", image: "lucide-users")
+                        }
+                    }
+                    if page == .inbox {
+                        Button { showNewTask = true } label: {
+                            Label("New Task", image: "home-tab-tasks")
+                        }
+                    }
+                } label: {
+                    LucideIcon("plus", size: 16).frame(width: 36, height: 44)
+                }
+                .accessibilityLabel("Create")
+                .disabled(store?.canStartTask != true)
             }
-            .accessibilityLabel("Create")
-            .disabled(store?.canStartTask != true)
             Button { workspacePage = .runtimes } label: {
                 LucideIcon("monitor", size: 16).frame(width: 36, height: 44)
             }
@@ -384,18 +546,24 @@ struct HomeView: View {
             .accessibilityLabel("Account")
     }
 
+    /// The viewer moving to another page closes the open chat, but a Bot's stays on Bots. A link
+    /// that moves the page sets it directly: it keeps the chat it opened, whichever lands first (#5389).
+    private func show(_ newPage: HomePage) {
+        if newPage != page, newPage != .chats || openChat?.channel == nil { openChat = nil }
+        page = newPage
+    }
+
     private var pageContent: some View {
-        TabView(selection: $page) {
+        TabView(selection: Binding(get: { page }, set: show)) {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
-                homeList(.chats)
+                withCoverHeader(homeList(.chats))
             }
-            .badge(store?.pageCounts[.chats] ?? 0)
             Tab("Tasks", image: "home-tab-tasks", value: HomePage.agent) {
-                homeList(.agent)
+                withCoverHeader(homeList(.agent))
             }
-            .badge(store?.pageCounts[.agent] ?? 0)
+            .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
-                InboxPage(inbox: inbox, wide: sizeClass == .regular)
+                withCoverHeader(InboxPage(inbox: inbox, wide: sizeClass == .regular))
             }
             .badge(inbox?.waiting.count ?? 0)
         }
@@ -403,7 +571,8 @@ struct HomeView: View {
 
     private func homeList(_ tab: HomePage) -> some View {
         AgentPage(page: .constant(tab),
-                  titleCollapsed: $titleCollapsed, openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false))
+                  titleCollapsed: $titleCollapsed, openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
+                  insetSelection: usesCompactWorkspaceSwitcher)
 
     }
 
@@ -444,7 +613,7 @@ private struct GlassGroupSpacer: ToolbarContent {
     }
 }
 
-private extension ToolbarContent {
+extension ToolbarContent {
     /// Drops the shared glass behind an item that draws its own (iOS 26).
     @ToolbarContentBuilder
     func sharedBackgroundHidden() -> some ToolbarContent {

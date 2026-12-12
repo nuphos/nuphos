@@ -10,7 +10,7 @@ import { openSessionDesktop } from './openSessionDesktop'
 
 import type { Item } from '../../components/sidebar/types'
 
-/** "Desktop" in the dock's New Tab: the conversation's own desktop, where its Box runs a pool. */
+/** "Desktop" in the dock's New Tab: its Box's one desktop, shared by every conversation there. */
 export function useSessionDesktopItems(teamId: string, sessionId?: string | null): Item[] {
   const canOpen = useSyncExternalStore(subscribeSessionDesktops, () =>
     canOpenSessionDesktop(sessionId),

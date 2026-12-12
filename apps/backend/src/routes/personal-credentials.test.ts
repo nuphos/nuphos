@@ -12,7 +12,8 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
-import { personalCredentialRoutes, personalCredentialTokenRoutes } from './personal-credentials'
+import { personalCredentialTokenRoutes } from './personal-credential-handouts'
+import { personalCredentialRoutes } from './personal-credentials'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
 import type { AuthVariables } from '@/middleware/auth'
@@ -283,6 +284,18 @@ describe.each(['github', 'linear', 'gmail', 'google-drive', 'google-calendar'])(
       expect(saved).toHaveLength(0)
     })
 
+    test('a refusal from the provider carries the state of its request', async () => {
+      const state = await start(provider, 'alice')
+      const res = await app.request(
+        `/personal-credentials/${provider}/callback?state=${state}&error=access_denied`,
+      )
+      const href = /location\.href = "([^"]+)"/u.exec(await res.text())?.[1] ?? ''
+      const link = new URL(JSON.parse(`"${href}"`) as string)
+
+      expect(link.searchParams.get('error')).toBe('access_denied')
+      expect(link.searchParams.get('state')).toBe(state)
+    })
+
     test('a claim and a callback are single-use', async () => {
       const state = await start(provider, 'alice')
       const link = await callback(provider, state)
@@ -406,6 +419,8 @@ describe('Google Personal Credentials', () => {
     const link = await callback('gmail', state)
 
     expect(link.searchParams.get('error')).toBe('forbidden')
+    // The return names its sign-in, so the app can tell it from an unrelated one.
+    expect(link.searchParams.get('state')).toBe(state)
     // Refused before the exchange, so the code was never traded for a grant.
     expect(googleTokenRequest).toBeNull()
     expect(saved).toHaveLength(0)
@@ -597,64 +612,21 @@ describe('Google token handout', () => {
         headers: { Authorization: `Bearer ${await turn('owner', true)}` },
       })
 
-    // The owner selects which accounts this conversation may use.
-    const authorize = (...docs: Doc[]) => {
-      conversation = {
-        userId: 'owner',
-        credentialAccess: {
-          personalCredentialIds: ['gmail'],
-          personalConnectionIds: docs.map(ref),
-        },
-      }
-    }
-
-    test('several authorized and none named is a 409, never a silent pick', async () => {
+    test('a selection that ticks only the provider reaches every account, and still asks which', async () => {
       const { a, b } = accounts()
 
-      authorize(a, b)
-      const res = await fetchToken('gmail', await turn('owner', true))
-
-      expect(res.status).toBe(409)
-      expect(await res.json()).toEqual({ code: 'personal_credential_account_required' })
-    })
-
-    test('each named account hands out its own token', async () => {
-      const { a, b } = accounts()
-
-      authorize(a, b)
+      // The provider is ticked, so every account of it counts.
       expect(await (await named(ref(a))).json()).toMatchObject({ token: 'owner-mail' })
-      expect(await (await named(ref(b))).json()).toMatchObject({
-        token: 'mail-b',
-        login: 'b@example.com',
-      })
-    })
+      expect(await (await named(ref(b))).json()).toMatchObject({ token: 'mail-b' })
 
-    test('an account the conversation was not given is refused, named or not', async () => {
-      const { a, b } = accounts()
+      const none = await fetchToken('gmail', await turn('owner', true))
 
-      authorize(a)
-      expect((await named(ref(b))).status).toBe(403)
-      // One authorized account is unambiguous, so it is used without being named.
-      expect(await (await fetchToken('gmail', await turn('owner', true))).json()).toMatchObject({
-        token: 'owner-mail',
-      })
-    })
-
-    test('a selection made before a second account existed never reaches it', async () => {
-      const { a, b } = accounts()
-
-      // The stored selection names no accounts: legacy, from when only one was connected.
-      const res = await named(ref(b))
-
-      expect(res.status).toBe(403)
-      expect((await named(ref(a))).status).toBe(403)
-      expect((await fetchToken('gmail', await turn('owner', true))).status).toBe(403)
+      expect(none.status).toBe(409)
+      expect(await none.json()).toEqual({ code: 'personal_credential_account_required' })
     })
 
     test('another member’s account id is refused, never used', async () => {
-      const { a, b } = accounts()
-
-      authorize(a, b)
+      accounts()
       const res = await named(ref(saved.find((doc) => doc.userId === 'teammate')!))
 
       expect(res.status).toBe(404)

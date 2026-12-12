@@ -5,9 +5,9 @@ import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
 import { AppError } from '@/lib/errors'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
-import { forgetAuthRefusal } from './runtime-auth-refusal'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { controlLoginTransport } from './runtime-login-control'
+import { noteSignIn, resetBeforeSignIn } from './runtime-login-signer'
 import { acceptsAnswer } from './runtime-login-step'
 import {
   AUTHORIZATION_FIELDS,
@@ -19,12 +19,13 @@ import {
   submitLoginCode,
 } from './runtime-login-store'
 
+import type { SignerDeps } from './runtime-login-signer'
 import type { RuntimeLoginFrame } from './runtime-login-step'
 import type { RuntimeLoginDoc, RuntimeLoginStatus } from './runtime-login-store'
 
 const running = new Map<string, AbortController>()
 
-export type RuntimeLoginDeps<Target> = {
+export type RuntimeLoginDeps<Target> = SignerDeps & {
   prepare: (teamId: string, runtimeId: string, userId?: string) => Promise<Target>
   exec: (
     target: Target,
@@ -68,14 +69,12 @@ export async function requireLoginInstance(
   }
   const instance = await requireRuntimeInstance(teamId, runtimeId, userId)
 
-  if (instance.kind !== 'external' && instance.kind !== 'local')
+  if (instance.kind !== 'local')
     throw new AppError(
       400,
       'runtime_login_unavailable',
       'Sign in on the host that manages this agent',
     )
-  if (instance.status !== 'active')
-    throw new AppError(409, 'runtime_disabled', 'Enable this agent before signing in')
 }
 
 /** Tells a computer's host its agent signed in; an older host refuses this for its own agent. */
@@ -133,12 +132,14 @@ export async function performRuntimeLogin<Target>(
     if (controller.signal.aborted) throw new Error('Sign-in cancelled')
     // `signedOut`: the runtime removed its API key, as asked.
     let finished: 'authenticated' | 'signedOut' | undefined
+    let signedInAt = new Date()
     let updates = Promise.resolve()
     let updateFailed = false
 
     await deps.exec(
       target,
       (frame) => {
+        if (frame.type === 'authenticated') signedInAt = new Date()
         if (frame.type === 'authenticated' || frame.type === 'signedOut') finished = frame.type
         else if (frame.type === 'error')
           throw new AppError(422, 'runtime_login_failed', frame.message)
@@ -182,6 +183,9 @@ export async function performRuntimeLogin<Target>(
       throw new Error('Sign-in did not complete')
     const signedOut = finished === 'signedOut'
 
+    // The runtime has installed the account by now, so who signed it in is kept even if this
+    // attempt is cancelled or fails to keep the agent below.
+    if (!signedOut) await noteSignIn(doc, signedInAt, deps)
     // Connected keeps the agent, listed at once; a removed API key keeps and runs nothing.
     if (!signedOut) await (deps.commit ?? commitSignedInAgent)(doc)
     // The runtime installed the credential itself, so it is already in use.
@@ -195,10 +199,7 @@ export async function performRuntimeLogin<Target>(
     )
 
     // Whoever asked for this sign-in gets their held message run.
-    if (connected.matchedCount && !signedOut) {
-      await forgetAuthRefusal(doc.teamId, doc.runtimeId)
-      await settleSignInRequests(doc.teamId, doc.runtimeId)
-    }
+    if (connected.matchedCount && !signedOut) await settleSignInRequests(doc.teamId, doc.runtimeId)
   } catch (error) {
     await runtimeLogins().updateOne(
       { ...filter, state: { $in: ['starting', 'awaiting_authorization'] } },
@@ -227,6 +228,7 @@ export async function startRuntimeLogin(
   userId: string,
 ): Promise<RuntimeLoginStatus> {
   await requireLoginInstance(teamId, runtimeId, userId)
+  await resetBeforeSignIn(teamId, runtimeId, userId)
   const doc = await claimRuntimeLogin(teamId, runtimeId, userId)
 
   void performRuntimeLogin(doc, controlLoginTransport).catch(() => {

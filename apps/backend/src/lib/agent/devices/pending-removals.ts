@@ -10,7 +10,7 @@ import type { PendingRemoval } from './agent-registry'
 import type { LocalRuntimeStatus } from './local-runtime/protocol'
 
 /** A computer's pending removals and its current owner, who is not always its transport user. */
-type PendingOnDevice = { removals: PendingRemoval[]; owner: string }
+type PendingOnDevice = { removals: PendingRemoval[]; owner: string; box?: boolean }
 
 export type PendingRemovalDeps = {
   pending: (userId: string, deviceId: string) => Promise<PendingOnDevice | undefined>
@@ -29,7 +29,13 @@ const defaultDeps: PendingRemovalDeps = {
       { projection: { userId: 1, box: 1, removedAgents: 1 } },
     )
 
-    return device ? { removals: device.removedAgents ?? [], owner: deviceOwner(device) } : undefined
+    return device
+      ? {
+          removals: device.removedAgents ?? [],
+          owner: deviceOwner(device),
+          box: Boolean(device.box),
+        }
+      : undefined
   },
   remove: removeLocalAgentInstance,
   forgetAgent: removeDeviceAgent,
@@ -48,16 +54,16 @@ const settling = new Set<string>()
 const again = new Set<string>()
 
 /**
- * Who the computer deletes the agent for: the remover while they are still in the team,
- * else the computer's owner. Undefined when no one in that team can any longer.
+ * Who the computer runs a pending removal or reset for: whoever asked while they are still
+ * in the team, else the computer's owner. Undefined when no one in that team can any longer.
  */
-async function removalActor(
-  removal: PendingRemoval,
+export async function pendingActor(
+  pending: Pick<PendingRemoval, 'actorId' | 'teamId'>,
   owner: string,
-  deps: PendingRemovalDeps,
+  deps: Pick<PendingRemovalDeps, 'isMember'>,
 ): Promise<string | undefined> {
-  if (await deps.isMember(removal.actorId, removal.teamId)) return removal.actorId
-  if (await deps.isMember(owner, removal.teamId)) return owner
+  if (await deps.isMember(pending.actorId, pending.teamId)) return pending.actorId
+  if (await deps.isMember(owner, pending.teamId)) return owner
 
   return undefined
 }
@@ -86,15 +92,17 @@ export async function settlePendingRemovals(
   let failed = false
 
   try {
-    const { removals, owner } = (await deps.pending(userId, deviceId)) ?? {
+    const { removals, owner, box } = (await deps.pending(userId, deviceId)) ?? {
       removals: [],
       owner: userId,
     }
 
     for (const removal of removals) {
+      // A person's computer from before it could remove its own agent keeps it hidden till then.
+      if ('provider' in removal.agent && !box && !status.agentInventory) continue
       try {
         // A Box passed to a new owner keeps its transport user, so the owner is read from it.
-        const actorId = await removalActor(removal, owner, deps)
+        const actorId = await pendingActor(removal, owner, deps)
 
         if (!actorId) {
           // No one left may delete it, so it stops hiding the agent instead of hiding it forever.

@@ -26,6 +26,7 @@ export type ConversationShellInput = {
   runtimeId?: string
   runtimeLabel?: string
   parentSessionId?: string
+  webhookId?: string
   delegation?: { requestId: string; promptHash: string }
   originChannelIds?: string[]
   /** A thread's parent, whose readers it copies in place of what its source starts with. */
@@ -34,6 +35,11 @@ export type ConversationShellInput = {
   /** Created as a Bot: its face, and a name the title generator leaves alone. */
   instructions?: string
   botOnboarding?: 'pending'
-  bot?: { avatar: string; background?: string; change: ConversationTimelineEvent }
+  bot?: {
+    avatar: string
+    background?: string
+    public?: boolean
+    change: ConversationTimelineEvent
+  }
   workspace?: NonNullable<AgentConversation['workspace']>
 }

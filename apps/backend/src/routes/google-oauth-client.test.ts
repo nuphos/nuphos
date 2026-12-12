@@ -2,7 +2,9 @@ import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import * as composioService from '@/lib/agent/trigger-service/composio'
 import { AppError } from '@/lib/errors'
+import * as composioAccounts from '@/lib/personal-credentials/composio'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
@@ -15,7 +17,8 @@ type Grant = {
   teamId: string
   provider: string
   userId: string
-  encryptedAccessToken: EncryptedSecret
+  encryptedAccessToken?: EncryptedSecret
+  composioAccountId?: string
 }
 
 const TEAM = new ObjectId().toHexString()
@@ -74,7 +77,30 @@ const revokeSpy = spyOn(globalThis, 'fetch')
 const revoked: string[] = []
 let failRevoke = false
 
-afterAll(() => revokeSpy.mockRestore())
+// A Composio connection is deleted at Composio, never revoked at Google.
+const composioDeleted: string[] = []
+const composioDeleteSpy = spyOn(composioAccounts, 'deleteComposioAccount').mockImplementation(
+  (accountId) => {
+    composioDeleted.push(accountId)
+
+    return Promise.resolve()
+  },
+)
+const composioPaused: string[] = []
+const composioPauseSpy = spyOn(
+  composioService,
+  'pauseComposioTriggersForAccount',
+).mockImplementation((accountId, reason) => {
+  composioPaused.push(`${accountId}: ${reason}`)
+
+  return Promise.resolve()
+})
+
+afterAll(() => {
+  revokeSpy.mockRestore()
+  composioDeleteSpy.mockRestore()
+  composioPauseSpy.mockRestore()
+})
 revokeSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input)
 
@@ -136,6 +162,8 @@ beforeEach(() => {
   failDelete = false
   failRevoke = false
   revoked.length = 0
+  composioDeleted.length = 0
+  composioPaused.length = 0
   grants = [
     grant('alice', 'gmail'),
     grant('alice', 'google-drive'),
@@ -194,6 +222,27 @@ describe('team Google OAuth client', () => {
     expect([...revoked].sort((a, b) => a.localeCompare(b))).toEqual(['alice-gmail', 'bob-gmail'])
     // Only this team's Google grants went: neither GitHub nor another team.
     expect(remaining()).toEqual(['alice:github', 'carol:gmail'])
+  })
+
+  test('each of a member’s Composio connections is deleted, not just the first', async () => {
+    grants = [
+      { teamId: TEAM, provider: 'gmail', userId: 'dana', composioAccountId: 'ca_gmail' },
+      { teamId: TEAM, provider: 'google-calendar', userId: 'dana', composioAccountId: 'ca_cal' },
+      grant('dana', 'google-drive'),
+    ]
+    await put('ADMINISTRATOR', CLIENT)
+    await put('ADMINISTRATOR', { ...CLIENT, clientId: 'other.apps.googleusercontent.com' })
+
+    expect([...composioDeleted].sort((a, b) => a.localeCompare(b))).toEqual(['ca_cal', 'ca_gmail'])
+    // Their Triggers are paused, saying why, before each connection goes.
+    expect([...composioPaused].sort((a, b) => a.localeCompare(b))).toEqual(
+      ['ca_cal', 'ca_gmail'].map(
+        (id) => `${id}: The account this Trigger watched was disconnected. The Trigger was paused.`,
+      ),
+    )
+    // The Google grant is still revoked once, though the Composio rows came first.
+    expect(revoked).toEqual(['dana-google-drive'])
+    expect(remaining()).toEqual([])
   })
 
   test('a new secret for the same client keeps the grants and their authorization', async () => {

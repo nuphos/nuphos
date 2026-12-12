@@ -256,6 +256,14 @@ test('a transcript tail that does not meet the loaded history is ignored', () =>
   assert.equal(applyTranscriptTail(current, 'run-2', [approval], 12).messages.length, 3)
 })
 
+test('a transcript tail of a turn the tab joined after missing one is ignored', () => {
+  // The tab joined a queued turn without the one stored before it, so the tail starts past
+  // the messages it holds while its user message is already among them (#5411).
+  const current = tab([planRequest, planAnswer, approval, planAnswer])
+
+  assert.equal(applyTranscriptTail(current, 'run-2', [approval, planAnswer], 4), current)
+})
+
 test('only an open reply that carries its failure notice explains a failed turn', () => {
   const notice = { type: 'turn-interrupted', reason: 'error', message: 'Usage limit' } as Part
   const user = { id: 'u', role: 'user', parts: [{ type: 'text', text: 'hi' }] } as Message

@@ -24,18 +24,21 @@ export {
   upsertConversationShell,
 } from './db/conversations'
 export {
+  archivedConversations,
   clearConversationPreviewLocalTools,
   clearConversationPreviewTurn,
   consumeConversationRetracted,
   consumeConversationWorkLost,
   forgetConversationPreviewSession,
   getConversationPreviewAttachment,
+  isConversationArchived,
   markConversationWorkLost,
   openConversationPromptSuggestion,
   setConversationPreviewAttachment,
   setConversationPromptSuggestion,
   stampConversationAgentRuntime,
   stampConversationRuntimeInstance,
+  setConversationInstructionsDigest,
 } from './db/conversations-runtime'
 export {
   buildEmptyContentFilteredReplyEvent,
@@ -73,20 +76,16 @@ export {
 } from './db/transcript-autonomous'
 export { getConversationTranscriptForAgent, liveTurnTranscriptLine } from './db/transcript-read'
 export { recordMessageEditedInFork } from './db/message-edit'
-export { retractTrailingUserMessage } from './db/transcript-retract'
+export { retractTrailingUserMessage, unstoreRequeuedMessages } from './db/transcript-retract'
 export {
   appendTranscriptMessages,
   getConversationMessagesHead,
   syncConversationTranscript,
 } from './db/transcript'
 export { getConversations } from './db/conversations-list'
-export {
-  archiveConversationAs,
-  restoreArchivedConversation,
-  setConversationArchived,
-  setMemberArchived,
-} from './db/archive'
-export { backfillConversationWatchers, setConversationWatched } from './db/watch'
+export { restoreArchivedConversation, setConversationArchived } from './db/archive'
+export { archiveConversationAs, setMemberArchived } from './db/member-archive'
+export { setConversationWatched } from './db/watch'
 
 export type { AdminFilterOp, StatWindows } from './db/admin'
 export type { AdminFeedbackEntry } from './db/admin-feedback'
@@ -98,6 +97,7 @@ export type {
   AgentEventDoc,
   AgentMessage,
   AgentMessageFeedback,
+  AgentMessageReaction,
   BackgroundWorkLoss,
 } from './db/shared'
 export type {

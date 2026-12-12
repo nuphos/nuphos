@@ -140,4 +140,22 @@ describe('toolModuleFromAiSdkTools', () => {
     expect(frames.at(-1)?.type).toBe('tool-output-error')
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
   })
+
+  test('the to-do list is never deferred behind Claude Code tool search', () => {
+    const execute = () => Promise.resolve({})
+    const module = toolModuleFromAiSdkTools({
+      todos: tool({ inputSchema: z.object({}), execute }),
+      render_chart: tool({ inputSchema: z.object({}), execute }),
+    })
+    const metas = Object.fromEntries(
+      module.definitions.map((definition) => {
+        const { name, _meta } = definition as { name: string; _meta?: Record<string, unknown> }
+
+        return [name, _meta?.['anthropic/alwaysLoad']]
+      }),
+    )
+
+    expect(metas.todos).toBe(true)
+    expect(metas.render_chart).toBeUndefined()
+  })
 })

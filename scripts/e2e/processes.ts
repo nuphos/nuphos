@@ -2,7 +2,7 @@
 // artifact directory and is stopped, newest first, when the run ends.
 import { spawn as spawnChild } from 'node:child_process'
 import { randomInt } from 'node:crypto'
-import { createWriteStream, mkdtempSync } from 'node:fs'
+import { createWriteStream, mkdtempSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,13 @@ import type { ChildProcess } from 'node:child_process'
 import type { Server } from 'node:net'
 
 export const artifacts = process.env.E2E_ARTIFACTS ?? mkdtempSync(join(tmpdir(), 'nuphos-e2e-'))
+// Kept out of artifacts, which CI uploads: these hold a copy of node and the signed-in profile.
+const scratch = mkdtempSync(join(tmpdir(), 'nuphos-e2e-host-'))
+
+// The Desktop's home. The agent CLIs it finds there are the fixtures scenarios put there, never
+// this computer's own, and nothing a scenario adds or deletes there is a developer's (#5599).
+export const home = join(scratch, 'home')
+export const bin = join(scratch, 'bin')
 const children: ChildProcess[] = []
 
 export function logPath(name: string): string {
@@ -18,13 +25,18 @@ export function logPath(name: string): string {
 }
 
 // Distinct free ports below the ephemeral range (Linux 32768+, macOS 49152+), where an outbound
-// connection could take one as its source port first. Held open together, none is handed out twice.
+// connection could take one as its source port first. None is handed out twice in a run: a
+// port from an earlier call may not be bound yet when the next call asks (#4394).
+const given = new Set<number>()
+
 export async function freePorts(count: number): Promise<number[]> {
   const servers: Server[] = []
 
   while (servers.length < count) {
-    const server = createServer()
     const port = randomInt(20_000, 32_000)
+
+    if (given.has(port)) continue
+    const server = createServer()
     const listening = await new Promise<boolean>((done) => {
       server.once('error', () => done(false))
       server.listen(port, '127.0.0.1', () => done(true))
@@ -33,6 +45,8 @@ export async function freePorts(count: number): Promise<number[]> {
     if (listening) servers.push(server)
   }
   const ports = servers.map((server) => (server.address() as { port: number }).port)
+
+  for (const port of ports) given.add(port)
 
   await Promise.all(servers.map((server) => new Promise((done) => server.close(done))))
 
@@ -67,15 +81,9 @@ type SpawnOptions = { cwd?: string; env?: Record<string, string> }
 export function spawn(name: string, command: string[], options: SpawnOptions = {}): ChildProcess {
   const log = createWriteStream(logPath(name), { flags: 'a' })
   const inherited = Object.fromEntries(
-    [
-      'PATH',
-      'HOME',
-      'LD_LIBRARY_PATH',
-      'DISPLAY',
-      'XAUTHORITY',
-      'DOCKER_HOST',
-      'OPENAB_ACP_STREAMING',
-    ].flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
+    ['PATH', 'HOME', 'LD_LIBRARY_PATH', 'DISPLAY', 'XAUTHORITY', 'DOCKER_HOST'].flatMap((key) =>
+      process.env[key] ? [[key, process.env[key]]] : [],
+    ),
   )
   const child = spawnChild(command[0], command.slice(1), {
     cwd: options.cwd ?? artifacts,
@@ -129,4 +137,13 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     void stopAll().finally(() => process.exit(1))
   })
+}
+
+/** The newest six-digit sign-in code the backend logged for this address. */
+export function signInCode(address: string): string | undefined {
+  return readFileSync(logPath('backend'), 'utf8')
+    .split('\n')
+    .filter((line) => line.includes(address) && line.includes('auth.email_otp.dev_code'))
+    .map((line) => /"sign_in_code"\s*:\s*"(\d{6})"/.exec(line)?.[1])
+    .findLast(Boolean)
 }

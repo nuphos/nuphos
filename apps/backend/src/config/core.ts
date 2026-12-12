@@ -1,5 +1,40 @@
 import { bool, boundedInt, optional, optionalList, required } from './env'
 
+/** Where a request's client IP is read from — see CLIENT_IP_SOURCE in .env.example. */
+export type ClientIpSource =
+  { kind: 'socket' } | { kind: 'cloudflare' } | { kind: 'forwarded'; hops: number }
+
+/**
+ * Parse CLIENT_IP_SOURCE. Anything unrecognised throws rather than falling back:
+ * a silent default would put a misconfigured deployment on a source it did not
+ * ask for, and the whole point of the setting is that the wrong source is what
+ * lets a caller reach the backend and forge its own address.
+ */
+export function parseClientIpSource(raw: string | undefined): ClientIpSource {
+  const value = (raw ?? '').trim()
+
+  if (value === '' || value === 'socket') return { kind: 'socket' }
+  if (value === 'cloudflare') return { kind: 'cloudflare' }
+
+  const forwarded = /^forwarded:(\d+)$/.exec(value)
+
+  if (forwarded) {
+    const hops = Number(forwarded[1])
+
+    if (hops < 1) {
+      throw new Error(
+        `CLIENT_IP_SOURCE=forwarded:<N> needs N to be at least 1 (got: ${JSON.stringify(raw)})`,
+      )
+    }
+
+    return { kind: 'forwarded', hops }
+  }
+
+  throw new Error(
+    `CLIENT_IP_SOURCE must be "socket", "cloudflare" or "forwarded:<N>" (got: ${JSON.stringify(raw)})`,
+  )
+}
+
 // Process identity, datastore, admin access, sign-in and the dev TLS pair —
 // the settings the process cannot boot without.
 export function coreConfig() {
@@ -101,5 +136,9 @@ export function coreConfig() {
           ? 0
           : boundedInt('NUPHOS_DEV_HTTP_PORT', 0, { min: 0, max: 65_535 }),
     },
+    // Which hop a request's client IP comes from. Defaults to the TCP peer,
+    // because every forwarding header is caller-written unless this deployment
+    // says something trustworthy in front of it sets it. Hosted sets cloudflare.
+    clientIpSource: parseClientIpSource(optional('CLIENT_IP_SOURCE')),
   }
 }

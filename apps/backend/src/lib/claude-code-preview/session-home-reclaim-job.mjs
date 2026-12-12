@@ -2,7 +2,9 @@
 // creates: <runtime HOME>/.nuphos/session-homes/<sha256(sessionId)> for the
 // owner and <sha256(sessionId)>.<sha256(actor)> for each teammate, unless a
 // process still runs with that HOME or inside it (a turn that just started, or
-// a shell left running). The next session start recreates a home.
+// a shell left running). The next session start recreates a home. An archived
+// generation (an epoch is given) is one the Task has moved off for good, so the
+// processes it left (a dev server, an agent's children) are ended instead.
 // A fixed program: only the session id travels, as JSON, never into code or a
 // shell. Desktop and the CLI bundle this file as every computer's own job.
 const fs = await import('node:fs/promises')
@@ -19,9 +21,15 @@ const { sessionId, epoch } = JSON.parse(
 )
 if (typeof sessionId !== 'string' || !sessionId.trim()) process.exit(2)
 if (epoch !== undefined && (!Number.isSafeInteger(epoch) || epoch < 0)) process.exit(2)
-const generation = epoch === undefined || epoch === 0 ? '' : `.g-${epoch}`
-const id = createHash('sha256').update(sessionId).digest('hex') + generation
-const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Every generation up to this one (<hash>, <hash>.g-1 …), the owner's and each
+// teammate's: the Task has moved off all of them, and a computer from before
+// generations ran a restored Task's turns in the first one (#4473). A later
+// generation is a restored Task's and stays.
+const ours = new RegExp(
+  '^(' +
+    createHash('sha256').update(sessionId).digest('hex') +
+    '(?:\\.g-([1-9][0-9]*))?(?:\\.[0-9a-f]{64})?)(\\.reclaim-([0-9]+)-.*)?$',
+)
 const homes = path.join(os.homedir(), '.nuphos', 'session-homes')
 let unreadable
 const done = (result) => {
@@ -75,7 +83,7 @@ const userProcesses = async () => {
 // from lsof, as the runtime's idle sweep (apps/runtime/image/session-home.mjs) reads
 // them. A job runs with an empty environment, so both are named by path. Nothing
 // listed keeps the home.
-const darwinInUse = async (dir, byHome) => {
+const darwinUsers = async (dir, byHome) => {
   const { execFile } = await import('node:child_process')
   const run = (command, args) =>
     new Promise((resolve) =>
@@ -84,29 +92,39 @@ const darwinInUse = async (dir, byHome) => {
       ),
     )
   const uid = String(process.getuid())
-  const env = await run('/bin/ps', ['-E', '-ww', '-o', 'command=', '-U', uid])
-  const cwd = await run('/usr/sbin/lsof', ['-a', '-u', uid, '-d', 'cwd', '-Fn'])
+  const env = await run('/bin/ps', ['-E', '-ww', '-o', 'pid=,command=', '-U', uid])
+  const cwd = await run('/usr/sbin/lsof', ['-a', '-u', uid, '-d', 'cwd', '-Fpn'])
   if (env === null || cwd === null) {
     unreadable = 'ps or lsof'
-    return true
+    return null
   }
   const dirs = [dir, await fs.realpath(dir).catch(() => dir)]
-  const cwds = cwd
-    .split('\n')
-    .filter((line) => line.startsWith('n'))
-    .map((line) => line.slice(1))
-  return (
-    env.includes('HOME=' + byHome) ||
-    cwds.some((at) => dirs.some((d) => at === d || at.startsWith(d + '/')))
-  )
+  const pids = new Set()
+  for (const line of env.split('\n')) {
+    const [, pid, rest] = /^\s*(\d+) (.*)$/.exec(line) ?? []
+    if (pid && (' ' + rest + ' ').includes(' HOME=' + byHome + ' ')) pids.add(pid)
+  }
+  let pid
+  for (const line of cwd.split('\n')) {
+    if (line.startsWith('p')) pid = line.slice(1)
+    const at = line.startsWith('n') && line.slice(1)
+    if (at && dirs.some((d) => at === d || at.startsWith(d + '/'))) pids.add(pid)
+  }
+  pids.delete(String(process.pid))
+  return [...pids]
 }
-const inUse = async (dir, byHome) => {
-  if (process.platform === 'darwin') return darwinInUse(dir, byHome)
+// The processes that use a home, or null when one that might cannot be read.
+const users = async (dir, byHome) => {
+  if (process.platform === 'darwin') return darwinUsers(dir, byHome)
+  const pids = []
   for (const [pid, inTree] of await userProcesses()) {
     // No working directory: the process has exited, possibly an unreaped
     // zombie whose environ is unreadable. An unreadable process in the
     // runtime's tree counts as a user, since keeping a home is always safe;
-    // one outside it (a host's systemd --user) is not a session.
+    // one outside it (a host's systemd --user) is not a session, and neither
+    // is one that exits during the scan: its environ stops being readable
+    // before its working directory does, and by then it is gone or flagged
+    // PF_EXITING (0x4, the ninth field of /proc/<pid>/stat).
     const cwd = await fs
       .readlink('/proc/' + pid + '/cwd')
       .catch((err) => (err.code === 'ENOENT' || err.code === 'ESRCH' ? null : ''))
@@ -114,30 +132,46 @@ const inUse = async (dir, byHome) => {
     const env = await fs.readFile('/proc/' + pid + '/environ', 'utf8').catch(() => null)
     if (env === null || cwd === '') {
       if (!inTree) continue
+      const stat = await fs.readFile('/proc/' + pid + '/stat', 'utf8').catch(() => '')
+      if (!stat || stat.slice(stat.lastIndexOf(')') + 2).split(' ')[6] & 4) continue
       const comm = await fs.readFile('/proc/' + pid + '/comm', 'utf8').catch(() => '?')
       unreadable = pid + ' ' + comm.trim()
-      return true
+      return null
     }
     if (env.split('\0').includes('HOME=' + byHome) || cwd === dir || cwd.startsWith(dir + '/'))
-      return true
+      pids.push(pid)
   }
-  return false
+  return pids
 }
-const names = await fs.readdir(homes).catch(() => [])
+const inUse = async (dir, byHome) => (await users(dir, byHome))?.length !== 0
+// An archived generation's processes are ended; one that cannot be read keeps it. That is any
+// process in it, in the runtime's tree or not (a shell left there too): the directory is going.
+// Pids are signalled right after the scan, and only this user's can be.
+const endUsers = async (dir, byHome) => {
+  const pids = await users(dir, byHome)
+  for (const pid of pids ?? []) {
+    try {
+      process.kill(Number(pid), 'SIGKILL')
+    } catch {}
+  }
+  if (pids?.length) await new Promise((resolve) => setTimeout(resolve, 200))
+  return inUse(dir, byHome)
+}
+const matches = (await fs.readdir(homes).catch(() => []))
+  .map((name) => ours.exec(name))
+  .filter((match) => match && Number(match[2] ?? 0) <= (epoch ?? 0))
 // A job killed during the rm, or a failed rename back, leaves a home's
 // <home>.reclaim-<ms>-* behind; its next reclaim removes it once nothing uses it.
 // One younger than any job may still belong to a running job, so it waits.
-const leftover = new RegExp('^(' + escapedId + '(?:\\.[0-9a-f]{64})?)\\.reclaim-([0-9]+)-')
-for (const name of names) {
-  const match = leftover.exec(name)
-  if (!match || !(Date.now() - Number(match[2]) > 10 * 60_000)) continue
+for (const [name, home, , leftover, ms] of matches) {
+  if (!leftover || !(Date.now() - Number(ms) > 10 * 60_000)) continue
   const left = path.join(homes, name)
-  if (!(await inUse(left, path.join(homes, match[1]))))
+  if (!(await inUse(left, path.join(homes, home))))
     await fs.rm(left, { recursive: true, force: true }).catch(() => {})
 }
 const reclaim = async (home) => {
   if (!(await fs.lstat(home).catch(() => null))) return 'absent'
-  if (await inUse(home, home)) return 'in_use'
+  if (await (epoch === undefined ? inUse : endUsers)(home, home)) return 'in_use'
   // Set aside first: a session that starts now gets a fresh home, and one that
   // started during the scan is caught by the second scan and keeps this one.
   const aside = home + '.reclaim-' + Date.now() + '-' + randomUUID()
@@ -154,9 +188,7 @@ const reclaim = async (home) => {
   await fs.rm(aside, { recursive: true, force: true })
   return 'removed'
 }
-const teammates = names.filter((name) =>
-  new RegExp('^' + escapedId + '\\.[0-9a-f]{64}$').test(name),
-)
 const results = []
-for (const name of [id, ...teammates]) results.push(await reclaim(path.join(homes, name)))
+for (const [name, , , leftover] of matches)
+  if (!leftover) results.push(await reclaim(path.join(homes, name)))
 done(results.includes('in_use') ? 'in_use' : results.includes('removed') ? 'removed' : 'absent')

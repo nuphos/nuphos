@@ -1,0 +1,104 @@
+package ai.nuphos.android.desktop
+
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.concurrent.*
+import kotlinx.coroutines.*
+import okhttp3.OkHttpClient
+import org.junit.Assert.*
+import org.junit.Test
+
+class DesktopInputRelayTest {
+    @Test fun watchingTakeoverAndHandbackUseTheRealWebSocketTransport() = runBlocking {
+        InputRelay().use { relay ->
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val session = DesktopSession("synthetic", "team", "chat", scope, { true }, OkHttpClient(), relay.url)
+            val seen = mutableListOf<String>()
+            suspend fun received(predicate: (String) -> Boolean): String = withTimeout(3000) {
+                while (true) {
+                    val item = withContext(Dispatchers.IO) { relay.messages.poll(100, TimeUnit.MILLISECONDS) }
+                    if (item != null) { seen += item; if (predicate(item)) return@withTimeout item }
+                }
+                @Suppress("UNREACHABLE_CODE") ""
+            }
+            fun pointer(text: String) = runCatching { Base64.getDecoder().decode(text) }
+                .getOrNull()?.takeIf { it.size == 6 && it[0].toInt() == 5 }
+            try {
+                session.start()
+                withTimeout(3000) { while (session.phase != DesktopSession.Phase.Live) delay(10) }
+                assertArrayEquals(intArrayOf(0xffff0000.toInt(), 0xff00ff00.toInt()), session.picture)
+                session.pointer(1f, 0f, 1) // Watch-only input must never reach the socket.
+                session.control(true)
+                received { it.contains("human") }.also { assertEquals("{\"t\":\"control\",\"owner\":\"human\"}", it) }
+                assertFalse(seen.any { pointer(it) != null })
+                session.pointer(1f, 0f, 1)
+                val down = pointer(received { pointer(it) != null })!!
+                assertArrayEquals(byteArrayOf(5, 1, 0, 1, 0, 0), down)
+                session.control(false)
+                assertEquals(0, pointer(received { pointer(it) != null })!![1].toInt())
+                received { it.contains("agent") }
+                assertFalse(session.controlling)
+                seen.clear()
+                session.pointer(0f, 0f, 1)
+                session.keyframe() // Barrier: the next framebuffer request follows the rejected click.
+                received { runCatching { Base64.getDecoder().decode(it).first().toInt() == 3 }.getOrDefault(false) }
+                assertFalse(seen.any { pointer(it) != null })
+            } finally { session.stop(); scope.cancel() }
+        }
+    }
+}
+
+/** Loopback HTTP/WebSocket fixture, including an RFB handshake and a raw frame. */
+private class InputRelay : AutoCloseable {
+    private val server = ServerSocket(0, 4, InetAddress.getLoopbackAddress())
+    private val sockets = ConcurrentHashMap.newKeySet<Socket>()
+    private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "desktop-input-fixture").apply { isDaemon = true } }
+    val messages = LinkedBlockingQueue<String>()
+    val url = "http://127.0.0.1:${server.localPort}"
+    init { pool.execute { while (!server.isClosed) {
+        val socket = try { server.accept() } catch (_: Exception) { break }
+        sockets += socket
+        pool.execute { handle(socket) }
+    } } }
+    private fun handle(socket: Socket) {
+        try { socket.use {
+            val input = socket.getInputStream(); val output = socket.getOutputStream()
+            fun line(): String {
+                val bytes = java.io.ByteArrayOutputStream()
+                while (true) { val b = input.read(); if (b < 0) throw java.io.EOFException(); if (b == 10) break; bytes.write(b) }
+                return bytes.toString("US-ASCII").trimEnd('\r')
+            }
+            val request = line(); val headers = mutableMapOf<String, String>()
+            while (true) { val l = line(); if (l.isEmpty()) break; headers[l.substringBefore(':').lowercase()] = l.substringAfter(':').trim() }
+            if (request.startsWith("POST")) {
+                repeat(headers["content-length"]?.toInt() ?: 0) { input.read() }
+                val body = "{\"display\":1}"
+                output.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray()); output.flush()
+            } else {
+                val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((headers.getValue("sec-websocket-key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
+                output.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray())
+                val data = "RFB 003.008\n".toByteArray() + byteArrayOf(1, 1) + RfbProtocol.be32(0) +
+                    RfbProtocol.be16(2) + RfbProtocol.be16(1) + ByteArray(16) + RfbProtocol.be32(0) +
+                    byteArrayOf(0, 0, 0, 1) + RfbProtocol.be16(0) + RfbProtocol.be16(0) +
+                    RfbProtocol.be16(2) + RfbProtocol.be16(1) + RfbProtocol.be32(0) +
+                    byteArrayOf(0, 0, (-1).toByte(), 0, 0, (-1).toByte(), 0, 0)
+                val text = Base64.getEncoder().encode(data)
+                output.write(byteArrayOf(0x81.toByte(), text.size.toByte()) + text); output.flush()
+                fun byte(): Int = input.read().also { if (it < 0) throw java.io.EOFException() }
+                while (true) {
+                    val opcode = byte() and 15; val header = byte(); var length = header and 127
+                    if (length == 126) length = (byte() shl 8) or byte()
+                    require(length <= 65535)
+                    val mask = if (header and 128 != 0) ByteArray(4) { byte().toByte() } else ByteArray(0)
+                    val body = ByteArray(length) { index -> (byte() xor if (mask.isEmpty()) 0 else mask[index % 4].toInt()).toByte() }
+                    if (opcode == 8) break
+                    if (opcode == 1) messages.put(body.toString(Charsets.UTF_8))
+                }
+            }
+        } } catch (_: Exception) { } finally { sockets -= socket }
+    }
+    override fun close() { server.close(); sockets.forEach { runCatching { it.close() } }; pool.shutdownNow() }
+}

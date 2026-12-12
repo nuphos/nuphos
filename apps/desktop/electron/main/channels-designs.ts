@@ -9,6 +9,8 @@ export const designChannels = {
     atlas.designsGet(teamId, designId),
   'designs:create': (_e: unknown, teamId: string, input: unknown) =>
     atlas.designsCreate(teamId, input),
+  'boards:create': (_e: unknown, teamId: string, input: unknown) =>
+    atlas.boardsCreate(teamId, input),
   'designs:replace': (_e: unknown, teamId: string, designId: string, patch: unknown) =>
     atlas.designsReplace(teamId, designId, patch),
   'designs:applyOps': (_e: unknown, teamId: string, designId: string, ops: unknown) =>

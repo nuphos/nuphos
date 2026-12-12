@@ -2,15 +2,27 @@ import { BrowserWindow } from 'electron'
 
 import * as agent from '../agent'
 
-import type { BotImportSelection, BotImportTarget } from '../../src/api/bot-import-types'
+import type {
+  BotImportSelection,
+  BotImportStart,
+  BotImportTarget,
+  StarterBotOptions,
+} from '../../src/api/bot-import-types'
 import type { IpcMainInvokeEvent } from 'electron'
 
 // Channels: places where people and agents talk.
 export const agentChannelChannels = {
   'agent:getBotImportStatus': (_e: unknown, target: BotImportTarget, id: string) =>
     agent.getBotImportStatus(target, id),
-  'agent:chooseBotImport': (_e: unknown, target: BotImportTarget, newCopy?: boolean) =>
-    agent.chooseBotImport(target, newCopy),
+  'agent:previewStarterBot': (_e: unknown, target: BotImportTarget, options: StarterBotOptions) =>
+    agent.previewStarterBot(target, options),
+  'agent:chooseBotImport': (
+    _e: unknown,
+    target: BotImportStart,
+    newCopy?: boolean | string,
+    template?: { id: string; version: string },
+  ) => agent.chooseBotImport(target, newCopy, template),
+  'agent:listBotTemplates': () => agent.listBotTemplates(),
   'agent:applyBotImport': (
     _e: unknown,
     target: BotImportTarget,
@@ -22,6 +34,13 @@ export const agentChannelChannels = {
     agent.createChannel(teamId, group, title),
   'agent:createBot': (_e: unknown, teamId: string, bot?: agent.NewBot) =>
     agent.createBot(teamId, bot),
+  'agent:getTeamDirectory': (_e: unknown, teamId: string) => agent.getTeamDirectory(teamId),
+  'agent:setBotPublic': (_e: unknown, sessionId: string, teamId: string, isPublic: boolean) =>
+    agent.setBotPublic(sessionId, teamId, isPublic),
+  'agent:listBotGuestChats': (_e: unknown, botId: string, teamId: string) =>
+    agent.listBotGuestChats(botId, teamId),
+  'agent:readBotGuestChat': (_e: unknown, botId: string, chatId: string, teamId: string) =>
+    agent.readBotGuestChat(botId, chatId, teamId),
   'agent:startBotOnboarding': (_e: unknown, sessionId: string, teamId: string, channelId: string) =>
     agent.startBotOnboarding(sessionId, teamId, channelId),
   'agent:makeBot': (_e: unknown, sessionId: string, teamId: string) =>
@@ -37,8 +56,6 @@ export const agentChannelChannels = {
     agent.addChannelAgent(channelId, teamId, agentId),
   'agent:removeChannelAgent': (_e: unknown, channelId: string, teamId: string, agentId: string) =>
     agent.removeChannelAgent(channelId, teamId, agentId),
-  'agent:wakeChannelAgent': (_e: unknown, channelId: string, teamId: string, agentId: string) =>
-    agent.wakeChannelAgent(channelId, teamId, agentId),
   'agent:postChannelMessage': (
     _e: unknown,
     channelId: string,

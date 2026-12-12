@@ -1,7 +1,14 @@
-import { INSTALLABLE, installAgentCli } from './agent-cli-install.ts'
+import path from 'node:path'
+
+import { homeOf } from './agent-cli-apps.ts'
+import { INSTALLABLE, installAgentCli, installsFromNpm } from './agent-cli-install.ts'
+import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareIsolatedAgentHome } from './agent-home.ts'
 import { userDir } from './controller-types.ts'
+import { isAgent, providerAccount } from './custom-provider.ts'
+import { agentHomeName, LOCAL_AGENT_NAMES } from './providers.ts'
 
+import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 /** An added agent's own install of its missing CLI: tried once, reported while it runs. */
@@ -54,7 +61,19 @@ export function instanceControllerDeps(
         changed()
       }
 
-      return deps.probeCli(provider, env, home)
+      const after = await deps.probeCli(provider, env, home)
+
+      if (!after.installed && !after.error) {
+        const where =
+          process.platform === 'win32' || !installsFromNpm(provider)
+            ? ''
+            : ` in ${path.join(homeOf(env), '.local', 'bin')}`
+
+        install.error = `${LOCAL_AGENT_NAMES[provider]} installed, but Nuphos could not find it${where}.`
+        changed()
+      }
+
+      return after
     },
     userEnv: async (fresh) => ({
       ...(await deps.userEnv(fresh)),
@@ -82,4 +101,40 @@ export function instanceControllerDeps(
     }),
     onChange: changed,
   }
+}
+
+/** Deletes what an added agent keeps outside its directory: Claude's Keychain entry, its provider's key. */
+export async function deleteInstanceSecrets(
+  deps: LocalRuntimeControllerDeps,
+  dir: string,
+  userId: string,
+  provider: LocalAgentProvider,
+  removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>,
+): Promise<void> {
+  if (provider === 'claude-code') await removeCredential(secureStorageEnv(dir, userId))
+  if (isAgent(provider))
+    await deps.providerKeys?.delete(providerAccount(userDir(dir, userId), provider))
+}
+
+/**
+ * Deletes an added agent's logins and Claude's Keychain entry, then checks with its own deps,
+ * which find that entry, whether it is still signed in: the error to fail a reset with.
+ */
+export async function signOutInstance(
+  deps: LocalRuntimeControllerDeps,
+  dir: string,
+  userId: string,
+  provider: LocalAgentProvider,
+  removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>,
+): Promise<Error | undefined> {
+  const home = userDir(dir, userId, agentHomeName(provider))
+
+  deleteAgentCredentials(provider, home)
+  if (provider === 'claude-code') await removeCredential(secureStorageEnv(dir, userId))
+
+  return credentialsLeft(
+    provider,
+    home,
+    instanceControllerDeps(deps, dir, userId, () => undefined),
+  )
 }

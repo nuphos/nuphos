@@ -12,7 +12,7 @@ import type { SignInRoute } from './agentSignInModel'
 /**
  * How this viewer signs an agent's runtime in: its CLI on this computer, the
  * runtime's sign-in dialog, asking whoever can, or no way from here. A Task's
- * sign-in card and a Bot chat's "couldn't reply" line work it out alike.
+ * sign-in card works it out.
  */
 export function useAgentSignInRoute({
   teamId,

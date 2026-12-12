@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { config } from '@/config'
 
 import { isEmailConfigured, sendEmail } from './email'
+import { buildInvitationEmail } from './team-invitations'
 
 const realFetch = globalThis.fetch
 const realEmail = { ...config.email }
@@ -76,6 +77,34 @@ describe('sendEmail', () => {
     await expect(sendEmail(message)).rejects.toThrow(
       'Resend send failed: HTTP 422 — {"message":"domain not verified"}',
     )
+  })
+
+  test('sends an invitation for a team name with a line break', async () => {
+    configure({ resendApiKey: 're_key' })
+    const calls: string[] = []
+
+    // Like Resend, refuse a subject with a line break.
+    globalThis.fetch = ((_url: string, init: RequestInit) => {
+      const { subject } = JSON.parse(init.body as string) as { subject: string }
+
+      calls.push(subject)
+
+      return Promise.resolve(
+        /[\r\n]/.test(subject)
+          ? new Response('The \\n is not allowed in the subject field', { status: 422 })
+          : new Response('', { status: 200 }),
+      )
+    }) as unknown as typeof fetch
+
+    const invitation = buildInvitationEmail({
+      to: 'a@example.com',
+      teamName: 'Acme\r\nLabs',
+      inviterName: 'Ada',
+    })
+
+    await expect(sendEmail({ to: 'a@example.com', ...invitation })).resolves.toBeUndefined()
+
+    expect(calls).toEqual(["You're invited to Acme Labs on Nuphos"])
   })
 
   test('names the missing key', async () => {

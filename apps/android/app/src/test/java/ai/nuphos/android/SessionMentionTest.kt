@@ -1,6 +1,7 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.ui.chat.SessionMention
 import ai.nuphos.android.ui.chat.SessionMentionSource
 import androidx.compose.ui.text.TextRange
@@ -49,6 +50,25 @@ class SessionMentionTest {
             AgentConversation("c", title = "Review"))
         assertEquals(listOf("a", "b"), SessionMention.results(rows, source, "DEPLOY").map { it.sessionId })
         assertEquals(listOf("c"), SessionMention.results(rows, source, "rev").map { it.sessionId })
+    }
+
+    @Test fun aGroupChatOffersItsOwnAgentsFirstThenTheViewersOtherChats() {
+        // Pan's Bot is in the group but not in the viewer's chats; Deploy bot is in both.
+        val agents = listOf(ChannelAgent("pan-bot", title = "Pan's Bot", ownerId = "pan", provider = "codex"),
+            ChannelAgent("deploy-bot", title = "Deploy bot", ownerId = "viewer"))
+        val mine = listOf(AgentConversation("deploy-bot", title = "Deploy bot", isOwner = true),
+            AgentConversation("review", title = "Review", isOwner = true))
+        val source = SessionMentionSource("team", chatAgentIds = setOf("pan-bot", "deploy-bot")) { emptyList() }
+        val offered = SessionMention.chatFirst(agents, mine)
+        assertEquals(listOf("pan-bot", "deploy-bot", "review"), SessionMention.results(offered, source, "").map { it.sessionId })
+        assertEquals(listOf("pan-bot"), SessionMention.results(offered, source, "Pan's").map { it.sessionId })
+        assertEquals("codex", offered.first().agentRuntime)
+    }
+
+    @Test fun aChatsOwnAgentIsPickedByNameAndAnyOtherAsItsLink() {
+        val source = SessionMentionSource("team", chatAgentIds = setOf("pan-bot")) { emptyList() }
+        assertNull(SessionMention.pickedLink(source, "pan-bot"))
+        assertEquals("https://nuphos.ai/teams/team/agent/review", SessionMention.pickedLink(source, "review"))
     }
 
     @Test fun picksAreSentAsTheirLinks() {

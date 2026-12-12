@@ -1,6 +1,5 @@
 import { ObjectId as MongoObjectId } from 'mongodb'
 
-import { upsertCachedTeam } from '@/lib/agent/directory'
 import { mapTeam, teams } from '@/lib/identity/shared'
 
 import type { BindingShareDefault, NuphosTeam } from '@/lib/identity/types'
@@ -17,9 +16,6 @@ export async function setTeamBindingShareDefault(
   )
 
   if (!result) return null
-  const mapped = mapTeam(result)
 
-  upsertCachedTeam(mapped)
-
-  return mapped
+  return mapTeam(result)
 }

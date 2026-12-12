@@ -8,7 +8,6 @@ import { OpenAbRpcError } from './openab-acp-errors'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { loginFrameReader } from './runtime-login-frames'
 import { runtimeLabel, runtimeProvider } from './runtime-provider'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 import type { RuntimeLoginFrame } from './runtime-login-step'
 import type { RuntimeLoginDoc } from './runtime-login-store'
@@ -29,7 +28,12 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   opencode: 'Sign-in did not complete. Start again and check the details you entered.',
   hermes: 'Sign-in did not complete. Start again and check the details you entered.',
   dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
-  pi: 'Sign-in did not complete. Start again and check the API key you entered.',
+  pi: 'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
+  cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
+  codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
+  minimax: 'Sign-in did not complete. Start again and approve the sign-in on the MiniMax page.',
+  custom:
+    'This runtime has no sign-in in Nuphos. It starts with an empty home folder, so pass any key it needs as an environment variable in the computer settings.',
 }
 
 async function controlEndpoint(teamId: string, runtimeId: string, userId?: string) {
@@ -37,19 +41,13 @@ async function controlEndpoint(teamId: string, runtimeId: string, userId?: strin
   // being signed in, so being signed out (or not listed yet) is no reason to refuse.
   if (parseLocalRuntimeId(runtimeId) && userId)
     return resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'login')
-  const { provider } = await requireRuntimeInstance(teamId, runtimeId, userId)
-  const endpoint = (await resolveTeamRuntimeEndpoints(teamId, provider, 'control')).find(
-    (candidate) => candidate.runtimeId === runtimeId,
+  await requireRuntimeInstance(teamId, runtimeId, userId)
+
+  throw new AppError(
+    503,
+    'runtime_login_unavailable',
+    'Sign in on the computer that runs this agent.',
   )
-
-  if (!endpoint)
-    throw new AppError(
-      503,
-      'runtime_login_unavailable',
-      'This agent has no operator credential. Add one in its settings, then sign in.',
-    )
-
-  return endpoint
 }
 
 /**
@@ -145,8 +143,8 @@ export async function driveControlRuntimeLogin(
 
 export type ControlLoginTarget = Awaited<ReturnType<typeof controlEndpoint>>
 
-/** An agent added a moment ago is still starting: its sign-in waits for it, briefly, and for
- *  as long as its computer is installing its CLI. */
+/** An agent added a moment ago is still starting: its sign-in waits for it, briefly, and any
+ *  agent on a computer waits for as long as that computer is installing its CLI. */
 export async function acquireStarting(
   teamId: string,
   endpoint: ControlLoginTarget,
@@ -159,14 +157,14 @@ export async function acquireStarting(
   installing: () => Promise<boolean> = () => localAgentInstalling(endpoint.runtimeId),
   onInstalling?: () => void,
 ) {
-  const added = parseLocalRuntimeId(endpoint.runtimeId ?? '')?.instanceId !== undefined
-  let deadline = Date.now() + (added ? waitMs : 0)
+  const local = parseLocalRuntimeId(endpoint.runtimeId ?? '')
+  let deadline = Date.now() + (local?.instanceId !== undefined ? waitMs : 0)
 
   for (;;) {
     try {
       return await acquire(teamId, endpoint)
     } catch (error) {
-      if (signal.aborted || !added) throw error
+      if (signal.aborted || !local) throw error
       if (await installing().catch(() => false)) {
         onInstalling?.()
         deadline = Date.now() + waitMs
@@ -176,7 +174,7 @@ export async function acquireStarting(
   }
 }
 
-/** The computer is installing the added agent's CLI right now. */
+/** The computer is installing the agent's CLI right now. */
 async function localAgentInstalling(
   runtimeId: string | undefined,
   presence: Pick<LocalRuntimePresenceStore, 'get'> = runtimePresenceStore(),
@@ -213,13 +211,10 @@ export async function localAgentNotInstalled(
 
   const name = runtimeLabel(ref.provider)
 
-  // Nuphos installs every agent it adds but Antigravity, which comes only as a desktop app.
   return new AppError(
     409,
     'runtime_not_installed',
-    ref.provider === 'antigravity'
-      ? `${name} isn't installed on this runtime's computer. Install the ${name} app there from https://antigravity.google, then try again.`
-      : `${name} isn't installed on this runtime's computer. Update Nuphos there so it can install ${name}, then try again.`,
+    `${name} isn't installed on this runtime's computer. Update Nuphos there so it can install ${name}, then try again.`,
   )
 }
 
@@ -253,7 +248,7 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    provider === 'opencode' || provider === 'hermes' || provider === 'dsh' || provider === 'pi',
+    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
   )
 }
 

@@ -58,4 +58,16 @@ class RfbProtocolTest {
         assertEquals(2,frames.size);assertEquals(0xffff0000.toInt(),frames.first()[0]);assertEquals(0xff00ff00.toInt(),frames.last()[0])
     }
 
+    @Test fun cursorMaskAndServerPositionAreDeliveredWithoutPaintingTheFrame()=runBlocking {
+        val shape=rect(2,1,-239,byteArrayOf(0,0,(-1).toByte(),0,0,(-1).toByte(),0,0,0x80.toByte()))
+        val position=byteArrayOf(0,0,0,1)+RfbProtocol.be16(1)+RfbProtocol.be16(0)+RfbProtocol.be16(0)+RfbProtocol.be16(0)+RfbProtocol.be32(-232)
+        val data=init()+shape+position; var at=0
+        var pixels:IntArray?=null; var pointer:Pair<Int,Int>?=null
+        RfbProtocol({n->if(at+n>data.size)throw EOFException();data.copyOfRange(at,at+n).also{at+=n}}, {}, {_,_->}, {_,_,_->fail("Cursor must not become framebuffer pixels")}, {_,_,_,_->fail()},
+            cursor={w,h,x,y,colors->assertEquals(2,w);assertEquals(1,h);assertEquals(0,x);assertEquals(0,y);pixels=colors},
+            pointerPosition={x,y->pointer=x to y}).use { try { it.run() } catch(_:EOFException) {} }
+        assertArrayEquals(intArrayOf(0xffff0000.toInt(),0),pixels)
+        assertEquals(1 to 0,pointer)
+    }
+
 }

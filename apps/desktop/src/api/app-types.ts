@@ -73,6 +73,8 @@ export type LocalAgentSessionInfo = {
   title: string
   subtitle: string
   updatedAt: string
+  /** Ids of listed sessions Claude Desktop started from this one as side sessions. */
+  children?: string[]
 }
 
 /** Outcome of importing a local Claude Code / Codex session as a Nuphos
@@ -83,6 +85,10 @@ export type LocalSessionImportResult = {
   messageCount: number
   /** Turns the import caps left out of the front of the transcript. */
   dropped: number
+  /** Side sessions imported under it, at any depth. */
+  children: number
+  /** Side sessions that could not be imported; what they started nests one level up. */
+  failed: number
 }
 
 /** A skill directory this computer already has, in `~/.claude/skills` (claude)
@@ -100,6 +106,8 @@ export type LocalSkillInfo = {
   files: { relPath: string; realPath: string; size: number; outside: boolean }[]
   fileCount: number
   totalBytes: number
+  /** A walk cap stopped short, so an import would be refused as incomplete. */
+  truncated: boolean
   updatedAt: string
 }
 
@@ -108,7 +116,7 @@ export type LocalSkillImportOutcome = {
   id: string
   name: string
   status: 'imported' | 'skipped' | 'failed'
-  reason?: 'name_taken' | 'builtin' | 'changed' | 'missing' | 'error'
+  reason?: 'name_taken' | 'builtin' | 'changed' | 'missing' | 'error' | 'incomplete' | 'too_large'
   message?: string
   keys: string[]
   /** Files the store would have rejected for size. */
@@ -163,3 +171,13 @@ export type PastedAttachmentPayload = {
 
 // Workload kinds whose pod template can be restarted / edited in place.
 export type ScalableWorkloadKind = 'Deployment' | 'StatefulSet' | 'DaemonSet'
+
+/** The macOS grants this Mac's own screen needs: Screen Recording to show it, Accessibility for input. */
+export type MacPermission = 'screen' | 'accessibility'
+
+export type WindowMacPermissionsApi = {
+  /** Whether Nuphos holds each grant; null off macOS. */
+  appMacPermissions(): Promise<Record<MacPermission, boolean> | null>
+  /** Asks macOS for that grant, which adds Nuphos to its list, and opens the list in System Settings. */
+  appAskMacPermission(permission: MacPermission): Promise<void>
+}

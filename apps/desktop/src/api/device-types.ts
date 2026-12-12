@@ -1,7 +1,8 @@
 import type { BoxStatus } from './box-types.ts'
-import type { LocalAgentProvider } from './local-agent-providers.ts'
-
-export type { LocalAgentProvider }
+import type { CustomProviderAgent, CustomProviderSaved } from './custom-provider-types.ts'
+import type { CustomAgentInput, LocalAgentProvider } from './local-agent-providers.ts'
+export type { CustomAgentInput, LocalAgentProvider }
+export type * from './custom-provider-types.ts'
 
 export type DeviceIdentity = {
   deviceId: string
@@ -42,7 +43,16 @@ export type DeviceExecAuditPage = {
 /** The agents this app signs in itself, through their own CLI login; the rest sign in from Nuphos. */
 export type CliLoginProvider = 'claude-code' | 'codex'
 
-/** One more agent of a provider on a device. `runtimeId` is the catalog's RuntimeInstance.id. */
+/** A Vault item shared with a computer, by its owner's id and its name. */
+export type VaultRef = { owner: string; item: string }
+
+/** Claude Code tokens shared with a computer via Vault (never values); `current` is the agent's. */
+export type VaultTokens = {
+  vaults: string[]
+  tokens: (VaultRef & { ownerName: string })[]
+  current?: VaultRef | null
+}
+
 export type DeviceAgentInstance = {
   instanceId: string
   provider: LocalAgentProvider
@@ -60,7 +70,6 @@ export type AgentCliStatus =
       version?: string
       loggedIn: boolean | null
       account?: string
-      plan?: string
       /** Signed in with an API key, or the host of a custom provider, rather than an account. */
       apiKey?: true
       customProvider?: string
@@ -70,6 +79,8 @@ export type AgentCliStatus =
 
 export type LocalAgentState = {
   available: boolean
+  /** This computer lists it; one it does not is only read, so its own sign-in can be offered. */
+  adopted: boolean
   online: boolean
   error?: string
   cli: AgentCliStatus | null
@@ -82,10 +93,6 @@ export type LocalAgentInstance = {
   label: string
   workspace: string | null
 } & LocalAgentState
-
-/** Only for an unpackaged app with no local agent bundle: what `bun run dev` is doing about it. */
-export type DevBundleHint =
-  { state: 'preparing' } | { state: 'failed'; reason: string } | { state: 'missing' }
 
 export type LocalAgentLoginState = {
   state: 'idle' | 'waiting' | 'checking' | 'connected' | 'failed' | 'cancelled'
@@ -113,26 +120,12 @@ export type LocalRuntimeState = {
   userId: string | null
   /** This computer's own connection to Nuphos, while someone is signed in. */
   connection?: 'online' | 'reconnecting' | 'superseded' | 'revoked'
-  customProviders?: Partial<Record<CliLoginProvider, { baseUrl: string; models: string[] }>>
+  customProviders?: Partial<Record<CustomProviderAgent, CustomProviderSaved>>
+  customAgent?: CustomAgentInput
+  /** Each added OpenCode's own provider, by instance id. */
+  instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
-  devBundle?: DevBundleHint
-}
-
-export type LocalRuntimeActivityEntry = {
-  id: string
-  teamId: string
-  sessionId: string
-  conversationTitle: string | null
-  actorUserId: string
-  actorName: string | null
-  firstServedAt: string
-  lastServedAt: string
-  turns: number
-}
-
-export type LocalRuntimeActivityPage = {
-  entries: LocalRuntimeActivityEntry[]
-  nextCursor: string | null
+  machineDeviceIds?: string[]
 }
 
 /** `connecting`: the machine runs but its host has not joined yet. */
@@ -141,10 +134,8 @@ export type BoxState = 'creating' | 'connecting' | 'running' | 'paused' | 'error
 /** How far an owner lets teammates use their own computer's Local Agent. */
 export type LocalShareLevel = 'off' | 'approve' | 'full'
 
-/**
- * Who a computer is shared with in one team, and how far. `managerIds` also manage it; only its
- * owner sends them, and leaving them out keeps them.
- */
+/** Who a computer is shared with in one team, and how far. `managerIds` also manage it; only its
+ *  owner sends them, and leaving them out keeps them. */
 export type LocalShareInput = {
   level: LocalShareLevel
   everyone: boolean
@@ -159,7 +150,6 @@ export type LocalAgentShareState = {
   managerIds?: string[]
 }
 
-/** A teammate's conversation waiting for the owner's answer before it runs on their computer. */
 /** Where a person's own conversation stands with the owner of a shared computer; null when never asked. */
 export type ShareApprovalStatus = 'pending' | 'approved' | 'denied' | null
 
@@ -223,7 +213,9 @@ export type AgentDevice = {
   desktopRuntimeId?: string // The viewer's own computer: the runtime id that opens its screen.
   app?: { version: string; update?: { version: string; ready: boolean } } // The viewer's other computer's Nuphos Desktop.
   outdated?: 'desktop' | 'cli' // Which Nuphos on it is older than the backend supports.
-  autoInstall?: boolean // Whether it updates itself when idle; absent while it is offline or older.
+  /** Whether it updates itself when idle or reclaims memory under pressure; absent on older hosts. */
+  autoInstall?: boolean
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
 }
 
 export type AgentDeviceList = {

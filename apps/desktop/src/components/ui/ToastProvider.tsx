@@ -1,32 +1,39 @@
 import { Toast } from '@base-ui/react/toast'
-import {
-  faCircleCheck,
-  faCircleExclamation,
-  faCircleInfo,
-  faXmark,
-} from '@fortawesome/free-solid-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import clsx from 'clsx'
+import {
+  CircleCheck as CircleCheckIcon,
+  CircleAlert as CircleAlertIcon,
+  Info as InfoIcon,
+  X as XIcon,
+} from 'lucide-react'
+import { useState } from 'react'
 
 import { t } from '../../i18n'
 
 import { Button } from './button'
 import { toastManager } from './toast'
+import { ToastPortalTarget } from './toastPortalTarget'
+import { UiIcon } from './ui-icon'
 
 import type { ToastType, ToastData } from './toast'
 import type { ReactNode } from 'react'
 
 const TONES = {
-  error: { icon: faCircleExclamation, className: 'text-error' },
-  success: { icon: faCircleCheck, className: 'text-success' },
-  info: { icon: faCircleInfo, className: 'text-secondary' },
+  error: { icon: CircleAlertIcon, className: 'text-error' },
+  success: { icon: CircleCheckIcon, className: 'text-success' },
+  info: { icon: InfoIcon, className: 'text-secondary' },
 } as const
 
-function ToastList() {
+function ToastList({ inDialog }: { inDialog: boolean }) {
   const { toasts } = Toast.useToastManager()
 
   return (
-    <Toast.Viewport className="fixed bottom-4 right-4 z-[2000] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none">
+    <Toast.Viewport
+      className={clsx(
+        'fixed right-4 z-toast flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none',
+        inDialog ? 'bottom-14' : 'bottom-4',
+      )}
+    >
       {toasts.map((item) => {
         const type: ToastType =
           (item.type as ToastType) in TONES ? (item.type as ToastType) : 'info'
@@ -45,7 +52,8 @@ function ToastList() {
               't-toast is-open',
             )}
           >
-            <FontAwesomeIcon
+            <UiIcon
+              size={14}
               icon={tone.icon}
               className={clsx(
                 'flex-shrink-0 text-[15px]',
@@ -77,7 +85,7 @@ function ToastList() {
               aria-label={t('Dismiss')}
               className="flex-shrink-0 rounded p-0.5 text-[13px] text-tertiary transition-colors hover:text-main"
             >
-              <FontAwesomeIcon icon={faXmark} />
+              <UiIcon size={14} icon={XIcon} />
             </Toast.Close>
           </Toast.Root>
         )
@@ -87,11 +95,13 @@ function ToastList() {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null)
+
   return (
     <Toast.Provider toastManager={toastManager} timeout={0} limit={3}>
-      {children}
-      <Toast.Portal>
-        <ToastList />
+      <ToastPortalTarget.Provider value={setTarget}>{children}</ToastPortalTarget.Provider>
+      <Toast.Portal container={target ?? undefined}>
+        <ToastList inDialog={target !== null} />
       </Toast.Portal>
     </Toast.Provider>
   )

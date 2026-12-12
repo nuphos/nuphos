@@ -5,7 +5,12 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { RUNTIME_FILE_PROGRAM } from './runtime-file-program'
+import { parseRuntimeFile } from './runtime-file-codec'
+import {
+  RUNTIME_FILE_LIMIT,
+  RUNTIME_FILE_OUTPUT_MAX,
+  RUNTIME_FILE_PROGRAM,
+} from './runtime-file-program'
 
 test('Bot import writes verified bytes, retries safely and refuses another session or symlink destination', async () => {
   const root = await mkdtemp(join(tmpdir(), 'runtime-import-'))
@@ -91,6 +96,33 @@ test('the cloud panel runner reads JSON params and returns exact binary bytes', 
       size: 4,
       data: bytes.toString('base64'),
     })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a file at the preview limit is read whole within the job output limit, one byte more is refused', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'runtime-limit-'))
+  const run = (name: string) =>
+    execFileSync(
+      // eslint-disable-next-line sonarjs/no-os-command-from-path -- Runs the installed Node interpreter against synthetic temporary files, without a shell.
+      'node',
+      ['--input-type=module', '-e', RUNTIME_FILE_PROGRAM],
+      {
+        input: JSON.stringify({ path: name, workspace: root }),
+        encoding: 'utf8',
+        timeout: 10_000,
+      },
+    )
+
+  try {
+    await writeFile(join(root, 'at-limit.html'), Buffer.alloc(RUNTIME_FILE_LIMIT, 97))
+    await writeFile(join(root, 'over.html'), Buffer.alloc(RUNTIME_FILE_LIMIT + 1, 97))
+    const output = run('at-limit.html')
+
+    expect(output.length).toBeLessThan(RUNTIME_FILE_OUTPUT_MAX)
+    expect(parseRuntimeFile(output).size).toBe(RUNTIME_FILE_LIMIT)
+    expect(JSON.parse(run('over.html'))).toEqual({ error: 'file_too_large' })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -196,7 +228,7 @@ test("the conversation owner's session home is readable, except its dot-entries"
 
 test('a file too large to preview is sized, then uploaded whole to the given URL', async () => {
   const root = await mkdtemp(join(tmpdir(), 'runtime-upload-'))
-  const bytes = Buffer.alloc(600 * 1024, 7)
+  const bytes = Buffer.alloc(800 * 1024, 7)
   let received: Buffer | undefined
   const server = Bun.serve({
     port: 0,

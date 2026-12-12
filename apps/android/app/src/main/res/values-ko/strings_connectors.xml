@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">소스 제어</string>
     <string name="connectors_category_project_management">프로젝트 관리</string>
     <string name="connectors_category_document">문서</string>
+    <string name="connectors_category_design">디자인</string>
     <string name="connectors_category_email">이메일</string>
     <string name="connectors_category_messaging">메시징</string>
     <string name="connectors_category_other">기타</string>
@@ -61,4 +62,27 @@
     <string name="connectors_error_invalid">유효한 %1$s을(를) 입력하세요.</string>
     <string name="connectors_error_need_api_token">API 토큰을 하나 이상 입력하세요.</string>
     <string name="connectors_error_need_token_or_login">토큰 또는 사용자 이름과 비밀번호를 모두 입력하세요.</string>
+    <string name="connectors_personal_title">내 연결</string>
+    <string name="connectors_shared_title">팀과 공유</string>
+    <string name="connectors_personal_intro">봇과 작업이 본인으로 활동하도록 개인 계정을 연결하세요.</string>
+    <string name="connectors_personal_summary_github">커밋, PR, 댓글이 본인 이름으로 작성됩니다.</string>
+    <string name="connectors_personal_summary_linear">이슈와 댓글이 본인 이름으로 작성됩니다.</string>
+    <string name="connectors_personal_summary_gmail">내 메일을 읽고, 작성하고, 보냅니다.</string>
+    <string name="connectors_personal_summary_google_drive">내 파일을 찾고, 읽고, 저장합니다.</string>
+    <string name="connectors_personal_summary_google_calendar">일정을 확인하고 이벤트를 만듭니다.</string>
+    <string name="connectors_personal_summary_outlook">Outlook 메일을 읽고, 초안을 작성하고, 보냅니다.</string>
+    <string name="connectors_personal_summary_outlook_calendar">Outlook 일정을 확인하고 이벤트를 만듭니다.</string>
+    <string name="connectors_personal_summary_onedrive">내 OneDrive 파일을 찾고, 읽고, 저장합니다.</string>
+    <string name="connectors_personal_summary_microsoft_teams">채팅과 채널 메시지를 읽고 게시합니다. 회사 또는 학교 계정이 필요합니다.</string>
+    <string name="connectors_personal_connected_as">%1$s 계정으로 연결됨</string>
+    <string name="connectors_personal_reconnect_required">다시 연결 필요</string>
+    <string name="connectors_personal_reconnect">다시 연결</string>
+    <string name="connectors_personal_disconnect">연결 해제</string>
+    <string name="connectors_personal_disconnect_title">%1$s 연결 해제</string>
+    <string name="connectors_personal_connect_another">다른 계정 연결</string>
+    <string name="connectors_personal_disconnect_failed">%1$s 연결을 해제할 수 없습니다</string>
+    <string name="connectors_personal_google_client">팀 설정에서 Google OAuth 클라이언트를 추가해야 합니다.</string>
+    <string name="connectors_personal_disconnect_account">%1$s 연결을 해제하고 제공업체에서 권한을 취소합니다. 다른 계정은 계속 연결됩니다. %1$s을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다.</string>
+    <string name="connectors_personal_disconnect_google">봇과 작업이 더 이상 액세스할 수 없습니다. Gmail과 Google 드라이브가 모두 연결 해제되면 Google에서 권한을 취소합니다.</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s 연결이 해제됩니다. 이를 사용하던 봇과 작업은 더 이상 액세스할 수 없습니다.</string>
 </resources>

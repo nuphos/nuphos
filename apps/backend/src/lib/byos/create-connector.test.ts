@@ -39,6 +39,11 @@ useByosGcp({
 })
 useByosGcpWif({ gcpWifConfigured: () => federationAvailable })
 const { createCloudConnector } = await import('./create-connector')
+
+// createCloudConnector imports the route lazily. Load it here, so the first test does not spend its
+// time limit on loading the route's module graph (#6187).
+await import('@/routes/gcp-projects')
+
 const email = 'connector@project.iam.gserviceaccount.com'
 const input = { serviceAccountEmail: email, projectId: 'project' }
 const actor = { userId: new ObjectId().toHexString(), teamId }

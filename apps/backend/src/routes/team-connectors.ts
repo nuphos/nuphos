@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { syncZeaburProviderBindings } from '@/lib/byos/account'
+import { connectorSharing } from '@/lib/byos/connector-sharing'
 import { getDiscordConnection } from '@/lib/discord/connection'
 import { getLarkBindingForTeam, publicLarkInstallationView } from '@/lib/lark/installations'
 import { parseObjectId } from '@/lib/objectid'
@@ -17,6 +18,10 @@ import { awsAccountsView } from '@/routes/aws-accounts'
 import { azureAccountsView } from '@/routes/azure-accounts'
 import { publicView as betterStackIntegrationView } from '@/routes/betterstack-integrations'
 import { publicView as cloudflareAccountView } from '@/routes/cloudflare-accounts'
+import { publicView as figmaIntegrationView } from '@/routes/figma-integrations'
+import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
+import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
+import { publicView as canvaIntegrationView } from '@/routes/canva-integrations'
 import { gcpProjectsView } from '@/routes/gcp-projects'
 import { publicView as githubInstallationView } from '@/routes/github-installations'
 import { publicView as gitlabBindingView } from '@/routes/gitlab-bindings'
@@ -100,6 +105,7 @@ teamConnectorsRoutes.get('/', async (c) => {
   const slackLinkedChannels = await summarizeSlackLinkedChannels(slackMappings, slackBinding)
 
   return c.json({
+    sharing: connectorSharing(doc, userId, teamRole),
     aws,
     gcp,
     cloudflare: connectorViews('cloudflare', doc?.cloudflareAccounts, cloudflareAccountView),
@@ -120,6 +126,10 @@ teamConnectorsRoutes.get('/', async (c) => {
     notion: connectorViews('notion', doc?.notionIntegrations, notionIntegrationView),
     onprem: connectorViews('onprem', doc?.onpremClusters, onpremClusterView),
     upstash: connectorViews('upstash', doc?.upstashAccounts, upstashAccountView),
+    figma: connectorViews('figma', doc?.figmaIntegrations, figmaIntegrationView),
+    supabase: connectorViews('supabase', doc?.supabaseIntegrations, supabaseIntegrationView),
+    vercel: connectorViews('vercel', doc?.vercelIntegrations, vercelIntegrationView),
+    canva: connectorViews('canva', doc?.canvaIntegrations, canvaIntegrationView),
     resend: connectorViews('resend', doc?.resendIntegrations, resendIntegrationView),
     trello: connectorViews('trello', doc?.trelloIntegrations, trelloIntegrationView),
     posthog: connectorViews('posthog', doc?.posthogIntegrations, posthogPublicView),

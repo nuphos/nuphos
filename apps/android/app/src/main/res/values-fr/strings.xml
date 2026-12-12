@@ -1,0 +1,35 @@
+<resources>
+    <string name="welcome_body">Connectez-vous ou créez un compte.</string>
+    <string name="sign_in">Se connecter</string>
+    <string name="signing_in">Connexion…</string>
+    <string name="sign_out">Se déconnecter</string>
+    <string name="account">Compte</string>
+    <string name="profile_close_account">Fermer la page du compte</string>
+    <string name="done">Terminé</string>
+    <string name="cancel">Annuler</string>
+    <string name="try_again">Réessayer</string>
+    <string name="search_plans">Rechercher des plans</string>
+    <string name="filter_chats">Filtrer les tâches</string>
+    <string name="filter_plans">Filtrer les plans</string>
+    <string name="team_chats">Tâches de l’équipe</string>
+    <string name="show_dismissed">Afficher les éléments ignorés</string>
+    <string name="ask_nuphos">Demandez n’importe quoi à Nuphos…</string>
+    <string name="queue_message">Mettre un message en file d’attente…</string>
+    <string name="send">Envoyer</string>
+    <string name="stop">Arrêter</string>
+    <string name="no_chats">Aucune tâche pour l’instant</string>
+    <string name="no_chats_body">Les tâches que vous lancez s’affichent ici. Touchez + pour en lancer une.</string>
+    <string name="couldnt_load_chats">Impossible de charger les tâches</string>
+    <string name="couldnt_load_plans">Impossible de charger les plans</string>
+    <string name="couldnt_load_teams">Impossible de charger les équipes</string>
+    <string name="loading_chats">Chargement des tâches…</string>
+    <string name="page_agent">Tâches</string>
+    <string name="page_triggers">Déclencheurs</string>
+    <string name="switch_page">Changer de page</string>
+    <string name="approve">Approuver</string>
+    <string name="approve_once">Approuver une fois</string>
+    <string name="deny">Refuser</string>
+    <string name="auto_mode">Mode automatique</string>
+    <string name="bypass_permissions">Accès complet</string>
+    <string name="shell_desktop_trackpad">Faites glisser pour déplacer le pointeur. Touchez pour cliquer, faites glisser à deux doigts pour défiler.</string>
+</resources>

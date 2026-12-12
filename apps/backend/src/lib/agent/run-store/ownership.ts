@@ -1,4 +1,4 @@
-import { sessionReleased } from '@/lib/agent/session-released'
+import { retryQueuedTurn, sessionReleased } from '@/lib/agent/session-released'
 import { RUNTIME_HANDOFFS_KEY } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { logError, logEvent } from '@/lib/observability'
 import { redisEnabled, replicaId, withRedis } from '@/lib/redis'
@@ -115,51 +115,54 @@ export function startAgentRunOwnership(
     if (state.released) return
     state.released = true
     clearInterval(timer)
-    const release = withRedis(async (c) => {
-      const current = await c.get(oKey)
-
-      if (current === replicaId) await c.del(oKey)
-      await c.del(cKey)
-      await c.eval(
+    // One script, so a release cut short never leaves the guard listed with its owner gone.
+    const release = withRedis((c) =>
+      c.eval(
         `
-          local current = redis.call('HGET', KEYS[1], ARGV[1])
-          if current == ARGV[2] then
-            redis.call('SREM', KEYS[2], ARGV[3])
-            return redis.call('DEL', KEYS[1])
+          if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) end
+          redis.call('DEL', KEYS[2])
+          if redis.call('HGET', KEYS[3], 'streamId') == ARGV[2] then
+            redis.call('SREM', KEYS[4], ARGV[3])
+            return redis.call('DEL', KEYS[3])
           end
           return 0
         `,
-        2,
+        4,
+        oKey,
+        cKey,
         aKey,
         ACTIVE_RUNS_KEY,
-        'streamId',
+        replicaId,
         streamId,
         member,
-      )
-    })
+      ),
+    )
 
     // finishAgentRun() calls this synchronously right after flipping run.done, so
     // the drainer always observes a terminating run's release as already in
     // flight — tracking it is what lets shutdown wait for the DEL to land.
     trackGuardWrite(release)
     // Only once the active-run hash is gone can the next turn claim the session.
-    void release
-      .catch(() => undefined)
-      .then(() => {
+    // If the release failed, the hash is still there, so do not signal the queue
+    // (that turn would see the busy guard and give up); retry it instead.
+    void release.then(
+      () => {
         sessionReleased(userId, sessionId)
-      })
-    void release.catch((err: unknown) => {
-      traceRunStoreError(
-        'agent.run.redis_owner_release_failed',
-        err,
-        { userId, sessionId, streamId },
-        {
-          redis_stream_key: key,
-          redis_owner_key: oKey,
-          redis_active_key: aKey,
-        },
-      )
-    })
+      },
+      (err: unknown) => {
+        traceRunStoreError(
+          'agent.run.redis_owner_release_failed',
+          err,
+          { userId, sessionId, streamId },
+          {
+            redis_stream_key: key,
+            redis_owner_key: oKey,
+            redis_active_key: aKey,
+          },
+        )
+        retryQueuedTurn(userId, sessionId)
+      },
+    )
   }
 }
 

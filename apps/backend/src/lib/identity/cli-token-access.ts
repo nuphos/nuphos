@@ -1,0 +1,79 @@
+import type { CliTokenKind } from '@/lib/identity/cli-tokens'
+
+/*
+ * What each kind of CLI token, and an agent run, may not call. `requireAuth`
+ * asks `cliTokenDenied` on every request one of them makes.
+ */
+
+/**
+ * Both kinds, and agent runs too: minting credentials takes a real sign-in, so
+ * a leaked CLI token or a run's short-lived JWT cannot outlive its own
+ * revocation or expiry. That covers tokens, device-code approval
+ * and device join tokens (redeemed into an independent device credential).
+ */
+const SESSION_ONLY: [RegExp, RegExp][] = [
+  [/^POST$/, /^\/auth\/cli-tokens\/?$/],
+  [/./, /^\/auth\/sessions(\/|$)/],
+  [/./, /^\/auth\/mfa(\/|$)/],
+  [/./, /^\/auth\/device\/approve\/?$/],
+  [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
+  // Agents post with channel_post, which wakes the others once at turn end; a token
+  // posting here would count as a person and wake every agent at once, itself too.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
+]
+
+/**
+ * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
+ * the user's account, their tokens, their computers, the team's agents, team
+ * membership or billing. Other teams are refused by `token-team-scope`, not here.
+ */
+const AGENT_DENIED: [RegExp, RegExp][] = [
+  [/./, /^\/auth\/cli-tokens(\/|$)/],
+  [/./, /^\/auth\/account-deletion/],
+  [/^(PUT|PATCH|DELETE)$/, /^\/auth\/(me|ai-consent)(\/|$)/],
+  [/./, /^\/push\//],
+  [/./, /^\/agent\/devices(\/|$)/],
+  // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.
+  [/./, /^\/teams\/[^/]+\/computers(\/|$)/],
+  [/./, /^\/invitations(\/|$)/],
+  [/./, /^\/personal-credentials(\/|$)/],
+  [/^POST$/, /^\/teams\/?$/],
+  [/^POST$/, /^\/teams\/discoverable\//],
+  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
+  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
+  // Every write to the team's agents and the user's agent fallback, except a
+  // runtime's files, login and sign-in requests. A new write route is denied
+  // until it is listed in the exception.
+  [
+    /^(POST|PUT|PATCH|DELETE)$/,
+    /^\/teams\/[^/]+\/(runtime-fallback|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
+  ],
+  [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
+  [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
+]
+
+/** All a Bot's token may do: read and post in a channel (its Bot's: `routes-channels-bot`). */
+const BOT_ONLY = /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/
+
+/** Why this CLI token or agent run may not make this request, or null when it may. */
+export function cliTokenDenied(
+  cliToken: { kind: CliTokenKind | 'run'; botSessionId?: string },
+  method: string,
+  path: string,
+): string | null {
+  const hit = (rules: [RegExp, RegExp][]) => rules.some(([m, p]) => m.test(method) && p.test(path))
+
+  // Its posts wake the channel as its Bot's do, not as a person's (see SESSION_ONLY).
+  if (cliToken.botSessionId) {
+    return /^(GET|POST)$/.test(method) && BOT_ONLY.test(path)
+      ? null
+      : 'A Bot token can only read and post in its Bot’s channels.'
+  }
+
+  if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
+  if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
+    return 'A bot or task cannot manage the account, its tokens, computers, agents, team membership or billing.'
+  }
+
+  return null
+}

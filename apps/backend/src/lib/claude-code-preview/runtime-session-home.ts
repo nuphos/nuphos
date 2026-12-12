@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto'
 
 import { agentConversations } from '@/lib/agent/db/shared'
-import { parseLocalRuntimeId, sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { AppError } from '@/lib/errors'
 import { logError, logEvent } from '@/lib/observability'
 
 import { controlRegistry } from './agent-chat-registry'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
-import { RECLAIM_SESSION_HOME_PROGRAM } from './runtime-session-home-program'
+import { RECLAIM_SESSION_HOME_PROGRAM, reclaimed } from './runtime-session-home-program'
 import { conversationExecutionState } from './session-execution-state'
 
 import type { AgentConversation } from '@/lib/agent/db/shared'
@@ -21,9 +20,9 @@ const RETRY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
 // OpenAB ends an inner session idle this long (also its own default).
 const SESSION_TTL_HOURS = 4
 
-// Conversations whose home is no longer needed: archived ones, trigger runs nobody
-// archives once the runtime has ended their inner session for idleness, and moved
-// ones, whose home on the agent they left is never used again.
+// Conversations whose home is no longer needed: archived ones, and trigger runs
+// nobody archives once the runtime has ended their inner session for idleness. A
+// move queues the home it leaves, like an archive (see moveConversationRuntime).
 function reclaimableFilter(now: Date, since = new Date(0)): Filter<AgentConversation> {
   return {
     $or: [
@@ -35,18 +34,13 @@ function reclaimableFilter(now: Date, since = new Date(0)): Filter<AgentConversa
           $gt: since,
         },
       },
-      { 'runtimeMigration.movedAt': { $gt: since } },
     ],
   }
 }
 
-/** What made a conversation's home reclaimable, and when; `leftOn` only for a move. */
+/** What made a conversation's home reclaimable, and when. */
 function reclaimReason(conversation: ReclaimCandidate) {
-  const move = conversation.runtimeMigration
-
   if (conversation.archivedAt) return { field: 'archivedAt', at: conversation.archivedAt }
-  if (move?.fromRuntimeId)
-    return { field: 'runtimeMigration.movedAt', at: move.movedAt, leftOn: move.fromRuntimeId }
 
   // An idle trigger run, the only other match.
   return conversation.lastActiveAt ? { field: 'lastActiveAt', at: conversation.lastActiveAt } : null
@@ -94,10 +88,8 @@ export async function reclaimSessionHome(sessionId: string, now = new Date()): P
 
   if (!conversation) return false
   const { teamId, runtimeId, agentRuntime: provider = 'claude-code' } = conversation
-  const left = reclaimReason(conversation)?.leftOn
 
   if (!teamId || !runtimeId) return true
-  if (left) return reclaimLeftHome(teamId, sessionId, left, runtimeId, provider)
   const endpoint = await controlEndpoint(teamId, runtimeId, provider)
 
   if (!endpoint) return false
@@ -107,7 +99,7 @@ export async function reclaimSessionHome(sessionId: string, now = new Date()): P
   return runReclaimJob(teamId, endpoint, sessionId)
 }
 
-/** Reclaim every archived generation; the latest one's home marks the Task reclaimed. */
+/** Reclaim each archived generation on its own; the latest one's home marks the Task reclaimed. */
 export async function reclaimPendingArchiveHome(
   sessionId: string,
   now = new Date(),
@@ -116,11 +108,13 @@ export async function reclaimPendingArchiveHome(
   const conversation = await conversations.findOne({ sessionId })
 
   if (!conversation?.archiveHomePendingEpochs?.length) return true
+  let waiting = false
 
   for (const home of conversation.archiveHomePendingEpochs) {
     const done = await reclaimArchivedGeneration(conversation.teamId, home, sessionId)
 
-    if (!done) return false
+    waiting ||= !done
+    if (!done) continue
     await conversations.updateOne({ sessionId }, { $pull: { archiveHomePendingEpochs: home } })
     if (done === true)
       await conversations.updateOne(
@@ -129,7 +123,7 @@ export async function reclaimPendingArchiveHome(
       )
   }
 
-  return true
+  return !waiting
 }
 
 /** One archived generation: true once gone or unreachable for good, 'single' for the sweep. */
@@ -141,13 +135,26 @@ async function reclaimArchivedGeneration(
   if (!teamId || !home.runtimeId) return true
   const endpoint = await controlEndpoint(teamId, home.runtimeId, home.provider)
 
+  // The home stays queued for the next sweep, and says why.
+  const waits = (reason: string) => {
+    logEvent('info', 'agent.session_home_reclaim.waiting', {
+      session_id: sessionId,
+      runtime_id: home.runtimeId,
+      epoch: home.epoch,
+      reason,
+    })
+
+    return false
+  }
+
   // Offline waits; a removed runtime takes its homes with it.
-  if (!endpoint) return runtimeRemoved(teamId, home.runtimeId)
+  if (!endpoint)
+    return (await runtimeRemoved(teamId, home.runtimeId)) || waits('runtime_unreachable')
 
   await controlRegistry.acquire(teamId, endpoint)
   if (!controlRegistry.runtimeJobs(teamId, endpoint).includes('session-homes-v2')) return 'single'
 
-  return runReclaimJob(teamId, endpoint, sessionId, home.epoch)
+  return (await runReclaimJob(teamId, endpoint, sessionId, home.epoch)) || waits('in_use')
 }
 
 const runtimeRemoved = (teamId: string, runtimeId: string) =>
@@ -155,40 +162,6 @@ const runtimeRemoved = (teamId: string, runtimeId: string) =>
     () => false,
     (error: unknown) => error instanceof AppError && error.code === 'runtime_not_found',
   )
-
-/**
- * A moved conversation's home on the agent it left. Every agent on one computer,
- * and every agent in one runtime, shares its session homes, so a move between them
- * leaves nothing behind. One that cannot be resolved is left to that agent's own
- * idle sweep.
- */
-async function reclaimLeftHome(
-  teamId: string,
-  sessionId: string,
-  left: string,
-  current: string,
-  provider: NonNullable<AgentConversation['agentRuntime']>,
-): Promise<boolean> {
-  const [from, to] = [parseLocalRuntimeId(left), parseLocalRuntimeId(current)]
-
-  if (from) {
-    if (to?.userId === from.userId && to.deviceId === from.deviceId) return true
-    const endpoint = await controlEndpoint(teamId, left, provider)
-
-    return endpoint ? runReclaimJob(teamId, endpoint, sessionId) : false
-  }
-  const leftProvider = (await requireRuntimeInstance(teamId, left).catch(() => null))?.provider
-  const endpoint = leftProvider && (await controlEndpoint(teamId, left, leftProvider))
-
-  if (!endpoint) return true
-  if (!to) {
-    const now = await controlEndpoint(teamId, current, provider)
-
-    if (!now || sameRuntimeUrl(endpoint.url, now.url)) return true
-  }
-
-  return runReclaimJob(teamId, endpoint, sessionId)
-}
 
 async function controlEndpoint(
   teamId: string,
@@ -205,9 +178,7 @@ async function controlEndpoint(
 
   return runtimeId === `development-${provider}`
     ? developmentRuntimeEndpoint(provider, 'control')
-    : (await resolveTeamRuntimeEndpoints(teamId, provider, 'control')).find(
-        (item) => item.runtimeId === runtimeId,
-      )
+    : undefined
 }
 
 async function runReclaimJob(
@@ -240,21 +211,6 @@ async function runReclaimJob(
   return reclaimed(result.stdout, sessionId)
 }
 
-/** Reads the program's report: false keeps the home for a later sweep. */
-function reclaimed(stdout: string, sessionId: string): boolean {
-  const outcome = JSON.parse(stdout) as { result?: string; unreadable?: string }
-
-  // Kept because a process could not be inspected; a host where this repeats
-  // never reclaims anything.
-  if (outcome.unreadable)
-    logEvent('warn', 'agent.session_home_reclaim.unreadable_process', {
-      session_id: sessionId,
-      process: outcome.unreadable,
-    })
-
-  return outcome.result !== 'in_use'
-}
-
 /**
  * Hourly: reclaimable conversations whose home is not reclaimed since they
  * became reclaimable. One that is still running is retried on the next sweep.
@@ -267,7 +223,6 @@ export async function reclaimSessionHomes(now = new Date()): Promise<number> {
         archivedAt: 1,
         archiveHomePendingEpochs: 1,
         lastActiveAt: 1,
-        runtimeMigration: 1,
         sessionHomeReclaimedAt: 1,
       },
     })
@@ -276,8 +231,7 @@ export async function reclaimSessionHomes(now = new Date()): Promise<number> {
 
   for (const conversation of candidates) {
     if (conversation.archiveHomePendingEpochs?.length) continue
-    // An unarchived trigger run counts from its last turn, a moved conversation from
-    // its move; a later turn or move reclaims again.
+    // An unarchived trigger run counts from its last turn; a later turn reclaims again.
     const reason = reclaimReason(conversation)
 
     if (!reason) continue

@@ -23,7 +23,8 @@ final class InboxUITests: XCTestCase {
         responses["POST /agent/chat"] = ["status": 200, "body": [:], "headers": ["Content-Type": "text/event-stream"]]
         // An answer goes to the answer API; no message is sent.
         for (session, request) in [("agent-ops", "q-deploy"), ("agent-staging", "q-staging"),
-                                   ("agent-ops", "q-rollout"), ("bot-release", "q-deploy"), ("bot-release", "q-notes"), ("bot-release", "q-blog")] {
+                                   ("agent-ops", "q-rollout"), ("bot-release", "q-deploy"), ("bot-release", "q-notes"), ("bot-release", "q-blog"),
+                                   ("agent-avery", "q-sign-in")] {
             responses["POST /agent/conversations/\(session)/decisions/\(request)/answer"] = ["status": 200, "body": ["ok": true]]
         }
         // The asking conversations, opened by "From …" and "Other…".
@@ -63,6 +64,16 @@ final class InboxUITests: XCTestCase {
         let body = try answerBody(session: "bot-release", request: "q-deploy")
         XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
         XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
+    }
+
+    /// #5969: a named chat the backend asks a Bot's questions in shows them, as its push says.
+    func testANamedBotChatShowsTheBotsQuestion() throws {
+        let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)], named: true)
+        shot("named-bot-chat")
+        app.buttons["Ship it"].firstMatch.tap()
+        let body = try answerBody(session: "bot-release", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
     }
 
     /// The body of the answer the app sent for a question, once it has gone.
@@ -136,6 +147,63 @@ final class InboxUITests: XCTestCase {
                       "The asking conversation did not open")
     }
 
+    /// A file the body cites (`![…](https://nuphos.ai/_reply-images/<groupId>)`) shows as the
+    /// group's files, read with the viewer's access, not as an image link nothing can load.
+    func testAQuestionBodyShowsTheFilesItCites() throws {
+        let group = "0123456789abcdef01234567"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        var cited = deploy
+        var request = (cited["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["body"] = "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/\(group))"
+        cited["inputRequests"] = [request]
+        try listQuestions([cited])
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+
+        XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The cited image never showed")
+        XCTAssertFalse(app.buttons["https://nuphos.ai/_reply-images/\(group)"].exists, "The citation showed as a link")
+        shot("inbox-cited-file")
+    }
+
+    /// Files the agent attaches to a question (`files`) show under its body, in light and dark,
+    /// and a video among them plays in the viewer, as in a chat.
+    func testAQuestionShowsTheFilesAttachedToIt() throws {
+        let group = "0123456789abcdef89abcdef"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"],
+                      ["id": "f-clip", "fileName": "clip.mp4", "contentType": "video/mp4", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/clip.mp4"]],
+        ]]
+        var attached = deploy
+        var request = (attached["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["files"] = [group]
+        attached["inputRequests"] = [request]
+        try listQuestions([attached])
+        defer { XCUIDevice.shared.appearance = .light }
+        for style in ["Light", "Dark"] {
+            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+            app = launch(page: "inbox")
+            openQuestion("Roll out 1.4 to production?")
+            XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The attached image never showed")
+            XCTAssertTrue(app.buttons["Open clip.mp4"].exists, "The attached video never showed")
+            shot("inbox-question-files-\(style.lowercased())")
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+        app.buttons["Open clip.mp4"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 10), "The video did not open in the viewer")
+        XCTAssertTrue(app.descendants(matching: .any)["clip.mp4"].exists, "The viewer did not show the video")
+        shot("inbox-question-video")
+    }
+
     /// Snooze sets a question aside until one of its times: it leaves the list for the Snoozed section,
     /// which says when it comes back, and Unsnooze brings it back now. Dismiss asks for an optional
     /// reason for the agent, and is sent at once.
@@ -202,9 +270,21 @@ final class InboxUITests: XCTestCase {
         XCTAssertFalse(listed("Roll out 1.4 to production?").exists, "The snoozed question is still in the list")
         shot("snooze-4-snoozed-section")
 
-        try listQuestions([deploy, blog, staging])
+        // Tapped while the server still lists it snoozed: a poll that read the unsnoozed list
+        // first would take the button away (#5297). The next poll, every 15 s, brings it back.
         app.buttons["Unsnooze"].firstMatch.tap()
-        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 10), "Unsnooze did not bring it back")
+        let unsnoozed = NSPredicate { _, _ in
+            let lines = (try? String(contentsOf: self.sent, encoding: .utf8))?.split(separator: "\n") ?? []
+            return lines.contains { line in
+                let sent = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
+                return sent?["request"] as? String == "POST /agent/conversations/agent-ops/decisions/q-deploy/snooze"
+                    && (sent?["body"] as? [String: Any])?["until"] is NSNull
+            }
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: unsnoozed, object: nil)], timeout: 15),
+                       .completed, "Unsnooze sent nothing")
+        try listQuestions([deploy, blog, staging])
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 20), "Unsnooze did not bring it back")
         XCTAssertFalse(row.exists, "The question is still snoozed")
     }
 
@@ -259,6 +339,19 @@ final class InboxUITests: XCTestCase {
         openQuestion("Approve the plan \"Move staging to the new cluster\"?")
         XCTAssertTrue(app.buttons["Approve"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Other…"].exists, "A plan is answered in words")
+    }
+
+    /// The keyboard's return key sends an answer in words, as the arrow beside it does.
+    func testTheReturnKeySendsAnAnswerInWords() throws {
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 10), "No Other…")
+        app.buttons["Other…"].tap()
+        let words = app.textFields["Your answer"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("Ship after the freeze\n")
+        XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Ship after the freeze")
     }
 
     /// In a Bot's chat too, "Other…" asks for the answer in the card, not in the chat's composer.
@@ -372,7 +465,8 @@ final class InboxUITests: XCTestCase {
 
         field.tap()
         field.typeText("fixture-value")
-        XCTAssertEqual(field.value as? String, String(repeating: "•", count: 13), "The value is not masked")
+        // Masked, not counted: on slower Macs typeText drops some of a secure field's characters.
+        XCTAssertEqual(Set(field.value as? String ?? ""), ["•"], "The value is not masked")
         shot("16-bot-chat-secret-typed")
         app.buttons["Send securely"].tap()
         XCTAssertTrue(app.staticTexts["DEPLOY_TOKEN saved on the task's runtime."].waitForExistence(timeout: 10),
@@ -480,14 +574,18 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Opens the release chat as a Bot's 1:1, where the Bot's questions and those under it show.
-    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?") throws {
+    /// `named`: its owner named it, so it is a group to every client, yet the backend still asks the Bot's questions there.
+    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = [],
+                             named: Bool = false) throws {
         var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
         var body = try XCTUnwrap(detail["body"] as? [String: Any])
         body["faces"] = [["id": "bot-release", "name": "Release Lead", "agent": ["avatar": "05"]]]
+        body["questionsBotId"] = "bot-release"
+        if named { body["group"] = true }
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         try listQuestions(listing)
-        app = launch()
+        app = launch(extra: extra)
         app.staticTexts["release-planning"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts[question].waitForExistence(timeout: 15), "The question is not in the Bot's chat")
     }
@@ -528,6 +626,29 @@ final class InboxUITests: XCTestCase {
         openQuestion("Connect your own GitHub so I can push as you.")
         XCTAssertTrue(app.buttons["Use your own GitHub"].waitForExistence(timeout: 5),
                       "The own-GitHub question does not offer the member's credential")
+    }
+
+    /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
+    /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
+    func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
+        var gmail = deploy
+        gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
+                                   "question": "Connect your Gmail so I can summarize your mail.",
+                                   "credentials": [["provider": "personal", "id": "gmail"]],
+                                   "askedAt": "2026-11-03T09:41:00Z", "status": "open"]]
+        try listQuestions([gmail])
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Connect your Gmail so I can summarize your mail.")
+        let own = app.buttons["Use your own Gmail"]
+        XCTAssertTrue(own.waitForExistence(timeout: 10), "The own-Gmail question does not offer the member's credential")
+        own.tap()
+
+        XCTAssertNotNil(try sentBody("POST /personal-credentials/gmail/start")["teamId"], "The card does not start the Gmail sign-in")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nuphos Desktop")).firstMatch
+            .waitForExistence(timeout: 3), "The card still sends the member to the desktop")
     }
 
     /// An integration question's picker lists only the providers it asks for. Done says why when the
@@ -635,7 +756,7 @@ final class InboxUITests: XCTestCase {
     }
 
     /// #3468: a single- and a multi-select question are the same pills, "Other…", "Snooze" and "Dismiss"; a
-    /// multi-select only picks any number of them, with a check, and sends them with Send.
+    /// multi-select only picks any number of them, with a check, and sends them with the footer's Send.
     func testASingleAndAMultiSelectQuestionAreOneCard() throws {
         let single = InboxUITests.row(
             "agent-ops", "Release ops",
@@ -656,36 +777,39 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.buttons["eu-west"].waitForExistence(timeout: 10), "No options")
         XCTAssertTrue(app.buttons["Other…"].exists && app.buttons["Snooze"].exists && app.buttons["Dismiss"].exists)
         XCTAssertFalse(app.buttons["Skip"].exists, "Skip is still offered")
-        XCTAssertFalse(app.buttons["Send"].exists, "A single-select is answered by its option")
+        XCTAssertFalse(app.buttons["question.send"].exists, "A single-select is answered by its option")
         shot("13-inbox-single-select")
 
         openQuestion("Which regions ship today?")
         XCTAssertTrue(app.buttons["us-east"].waitForExistence(timeout: 10), "No options")
         shot("14-inbox-multi-select")
-        let send = app.buttons["Send"]
+        let send = app.buttons["question.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 10), "No Send for the picks")
+        XCTAssertEqual(send.label, "Answer 1 more", "Send does not say what is left")
         XCTAssertTrue(app.buttons["us-east"].exists && app.buttons["Other…"].exists && app.buttons["Dismiss"].exists,
                       "The multi-select is not the single-select's capsules")
         XCTAssertFalse(app.textFields["Your answer"].exists, "The text box shows before Other…")
         XCTAssertFalse(app.buttons["Send answer"].exists, "The multi-select is still a form")
         XCTAssertFalse(send.isEnabled, "Send before anything is picked")
-        // Where a single-select's options are: pinned under the question on iPhone.
+        // The footer, Snooze, Dismiss and Send, is pinned to the bottom on iPhone.
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertGreaterThan(app.buttons["Dismiss"].firstMatch.frame.minY, app.frame.height * 0.7,
-                                 "The multi-select options are not where a single-select's are")
+                                 "The footer is not pinned to the bottom")
         }
         app.buttons["us-east"].tap()
         app.buttons["ap-south"].tap()
         XCTAssertTrue(app.buttons["us-east"].isSelected && app.buttons["ap-south"].isSelected && !app.buttons["eu-west"].isSelected,
                       "A tap does not pick, or picks one only")
-        XCTAssertTrue(send.isEnabled)
+        XCTAssertTrue(send.isEnabled && send.label == "Send")
         // Once the picks have settled, so both checks draw alike.
         sleep(1)
         shot("15-inbox-multi-select-picked")
-        // With "Other…" open, the keyboard up, Send stays above it.
+        // "Other" is an answer of its own: it clears the picks, and with the keyboard up Send stays above it.
         app.buttons["Other…"].tap()
         let words = app.textFields["Your answer"].firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        XCTAssertFalse(app.buttons["us-east"].isSelected, "Other is picked beside an option")
+        XCTAssertFalse(send.isEnabled, "Send with Other picked and nothing typed")
         XCTAssertTrue(send.isHittable && words.isHittable, "Send or the text box is hidden")
         // The pinned card on iPhone rides above the keyboard.
         if UIDevice.current.userInterfaceIdiom == .phone {
@@ -693,14 +817,19 @@ final class InboxUITests: XCTestCase {
             XCTAssertLessThan(send.frame.maxY, app.keyboards.firstMatch.frame.minY, "Send is under the keyboard")
         }
         shot("16-inbox-multi-select-other")
-        app.buttons["Other…"].tap()
+        words.typeText("Every region but ap-south")
+        XCTAssertTrue(send.isEnabled)
         send.tap()
+        let body = try answerBody(session: "agent-rollout", request: "q-today")
+        XCTAssertEqual(body["text"] as? String, "Every region but ap-south")
+        XCTAssertNil(body["choices"], "Picks are sent beside the words")
         try listQuestions([single])
         XCTAssertTrue(listed("Which regions ship today?").waitForNonExistence(timeout: 5), "The answered question stayed")
     }
 
     /// A card asking several questions, one of them multi-select, picks the same capsules per
-    /// question and sends them at once: options picked, or the answer typed with "Other…"/"Reply…".
+    /// question and sends them at once: options picked, or the answer typed, for a question with no
+    /// options in its field from the start.
     func testAnswersSeveralQuestionsInOneCard() throws {
         let rollout = InboxUITests.row(
             "agent-ops", "Release ops",
@@ -725,22 +854,71 @@ final class InboxUITests: XCTestCase {
                        "The list written out for older clients shows beside the form")
 
         // By label: the card's own identifier covers those inside it.
-        let send = app.buttons["Send"]
+        let send = app.buttons["question.send"]
         XCTAssertTrue(send.exists && !send.isEnabled, "Send before every question is answered")
+        XCTAssertEqual(send.label, "Answer 3 more")
         app.buttons["us-east"].tap()
         app.buttons["eu-west"].tap()
         app.buttons["Keep it for a week"].tap()
-        app.buttons["Reply…"].tap()
-        let note = app.textFields["Your answer"]
-        XCTAssertTrue(note.waitForExistence(timeout: 5), "Reply… does not open a text box")
+        XCTAssertEqual(send.label, "Answer 1 more")
+        XCTAssertFalse(app.buttons["Reply…"].exists, "A form question with no options still asks for Reply…")
+        let note = app.textFields["Your answer"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "No text box for the question with no options")
+        note.tap()
         note.typeText("Mention the new region picker.")
-        XCTAssertTrue(send.isEnabled)
+        XCTAssertTrue(send.isEnabled && send.label == "Send")
         shot("12-inbox-several-questions-filled")
 
         send.tap()
         try listQuestions([])
         XCTAssertTrue(listed("How should the staging rollout go?").waitForNonExistence(timeout: 5),
                       "The answered question stayed")
+    }
+
+    /// #5257: in a card of several questions, typing under one question's "Other…" and then picking
+    /// another's "Other…" keeps both answers, and Send stays reachable above the keyboard.
+    func testOtherOnTwoQuestionsKeepsBothAnswers() throws {
+        let rollout = InboxUITests.row(
+            "agent-ops", "Release ops",
+            ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
+             "questions": [
+                ["question": "Which region goes first?", "options": ["us-east", "eu-west"]],
+                ["question": "When should it start?", "options": ["Today", "Tomorrow"]],
+             ],
+             "askedAt": "2026-11-03T09:40:00Z", "status": "open"])
+        try listQuestions([rollout])
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("How should the rollout go?")
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Other"))
+        XCTAssertTrue(other.firstMatch.waitForExistence(timeout: 10))
+        shot("17-inbox-two-questions")
+
+        other.element(boundBy: 0).tap()
+        let first = app.textFields["Your answer"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "Other… does not open a text box")
+        first.typeText("ap-south")
+        shot("18-inbox-two-questions-first-other")
+
+        // The bug itself first, so the parent fails here rather than on this change's own controls.
+        other.element(boundBy: 1).tap()
+        let fields = app.textFields.matching(identifier: "Your answer")
+        XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… does not open its own box")
+        XCTAssertEqual(fields.element(boundBy: 0).value as? String, "ap-south", "The first answer was lost")
+        fields.element(boundBy: 1).typeText("Next Monday")
+        let send = app.buttons["question.send"]
+        XCTAssertTrue(send.isEnabled && send.label == "Send")
+        XCTAssertTrue(send.isHittable, "Send is hidden")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "No keyboard")
+            XCTAssertLessThan(send.frame.maxY, app.keyboards.firstMatch.frame.minY, "Send is under the keyboard")
+        }
+        shot("19-inbox-two-questions-both-other")
+
+        send.tap()
+        let body = try answerBody(session: "agent-ops", request: "q-two")
+        let answers = try XCTUnwrap(body["questions"] as? [[String: Any]])
+        XCTAssertEqual(answers.map { $0["text"] as? String }, ["ap-south", "Next Monday"])
     }
 
     /// Its row in the list; wide, it may already be open beside it.
@@ -750,35 +928,125 @@ final class InboxUITests: XCTestCase {
         listed(question).tap()
     }
 
-    /// Its row by its words, whatever it is to accessibility: wide, a row is a button.
-    /// A question asked before the one-line limit is its card's one line, cut with an ellipsis,
-    /// until a tap shows it in full.
-    func testALongQuestionIsOneLineUntilTapped() throws {
-        let question = "Delete the staging cluster now? It has been idle for thirty days, costs about forty dollars a day, and nobody has deployed to it since the migration."
+    /// A computer question shows that computer live, Take over, and where the sign-in stays (#4977).
+    /// Offline, no desktop answers, so Take over waits for the picture. With `NUPHOS_DESKTOP_URL` set
+    /// to a desktop server, the run shows it live instead.
+    func testAComputerQuestionShowsItsDesktop() throws {
+        try listQuestions([InboxUITests.row("agent-avery", "Avery", signIn)])
+        let server = ProcessInfo.processInfo.environment["NUPHOS_DESKTOP_URL"]
+        app = launch(page: "agent", extra: ["-AppleInterfaceStyle", "Light"] + (server.map { ["-apiBaseURL", $0] } ?? []))
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Sign in to analytics.northwind.example")
+
+        let title = app.descendants(matching: .any)["computer.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "The question did not open")
+        XCTAssertEqual(title.label, "Computer · Northwind Box")
+        XCTAssertTrue(app.descendants(matching: .any)["computer.signInNote"].label.hasPrefix("You sign in on Northwind Box, and it stays signed in there."))
+        for option in ["I'm done", "Skip"] { XCTAssertTrue(app.buttons[option].exists, "No \(option)") }
+        let takeOver = app.buttons["computer.takeOver"]
+        guard server != nil else {
+            XCTAssertFalse(takeOver.isEnabled, "Take over is on with no desktop to show")
+            shot("computer-offline")
+            // I'm done answers the question, with or without a desktop on screen.
+            app.buttons["I'm done"].tap()
+            XCTAssertEqual(try answerBody(session: "agent-avery", request: "q-sign-in")["choices"] as? [String], ["I'm done"])
+            return
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["computer.liveMark"].waitForExistence(timeout: 20), "The desktop did not go live")
+        shot("computer-waiting")
+        takeOver.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
+        XCTAssertTrue(app.buttons["desktop.done"].exists, "No I'm done while in control")
+        sleep(3) // its first frame, for the picture
+        shot("computer-in-control")
+        // Closing it hands it back unanswered: the card shows the desktop live again, and for how long it was held.
+        app.buttons["Close desktop"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["computer.liveMark"].waitForExistence(timeout: 20), "The card's view did not come back")
+        XCTAssertTrue(app.descendants(matching: .any)["computer.handedBack"].exists, "No handed-back line")
+        shot("computer-handed-back")
+        // I'm done while in control answers the question and closes the desktop; the question leaves.
+        takeOver.tap()
+        XCTAssertTrue(app.buttons["desktop.done"].waitForExistence(timeout: 10), "No I'm done while in control")
+        app.buttons["desktop.done"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "I'm done did not answer the question")
+    }
+
+    /// Take over in a Bot's chat opens the desktop full screen on an iPad too: beside the card,
+    /// it was laid out inside it, off the top of the screen (#5557). Needs `NUPHOS_DESKTOP_URL`, as above.
+    func testTakeOverInABotChatTakesTheScreen() throws {
+        guard let server = ProcessInfo.processInfo.environment["NUPHOS_DESKTOP_URL"],
+              UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("Needs a desktop server and an iPad")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", signIn)],
+                        asking: "Sign in to analytics.northwind.example",
+                        extra: ["-page", "chats", "-AppleInterfaceStyle", "Light", "-apiBaseURL", server])
+        XCTAssertTrue(app.descendants(matching: .any)["computer.liveMark"].waitForExistence(timeout: 20), "The desktop did not go live")
+        app.buttons["computer.takeOver"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
+        XCTAssertTrue(app.buttons["Close desktop"].isHittable, "The desktop is not on screen")
+        shot("computer-in-control-wide")
+    }
+
+    private let signIn: [String: Any] = [
+        "id": "q-sign-in", "category": "computer", "question": "Sign in to analytics.northwind.example",
+        "body": "The dashboard asks for your own account. Sign in on the desktop, then choose I’m done.",
+        "options": ["I'm done", "Skip"], "askedAt": "2026-11-03T09:40:00Z", "status": "open",
+        "desktop": ["deviceId": "box-demo", "display": 2, "title": "Northwind Box"]]
+
+    /// The question is its card's title in full: a long one wraps onto as many lines as it needs,
+    /// with nothing cut, and a short one keeps its single line.
+    static let longQuestion = "要不要現在刪掉 Acme Inc. 的 staging 叢集？它已經閒置三十天，每天大約花費四十美元，遷移完成後就沒有人再部署過，資料庫備份上週也確認可以還原，刪除後如果需要，可以在半小時內用現有設定重建一套相同的環境，要現在刪除嗎？"
+
+    func testALongTitleWrapsInFull() throws {
+        let short = "Roll out 1.4 to production?"
         try listQuestions([InboxUITests.row(
             "agent-ops", "Release ops",
-            ["id": "q-deploy", "category": "approval", "question": question, "body": "Idle since the migration.",
-             "options": ["Delete", "Keep"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
-        app = launch(page: "agent")
+            ["id": "q-long", "category": "approval", "question": Self.longQuestion, "body": "Idle since the migration.",
+             "options": ["Delete", "Keep"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"]),
+            InboxUITests.row(
+            "agent-release", "Release notes",
+            ["id": "q-short", "category": "approval", "question": short, "body": "CI passed on `main`.",
+             "options": ["Ship it", "Wait for QA"], "askedAt": "2026-11-03T09:30:00Z", "status": "open"])])
+        app = launch(page: "agent", extra: ["-AppleInterfaceStyle", "Light"])
         let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
         XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
         inboxTab.tap()
-        let row = listed(question)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "The question is not listed")
-        shot("long-question-list")
-        row.tap()
 
+        let row = listed(Self.longQuestion)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The long question is not listed")
+        row.tap()
         let title = app.staticTexts["inbox.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "The question did not open")
-        let line = title.frame.height
-        XCTAssertLessThan(line, 40, "The question wraps over several lines")
-        XCTAssertTrue(app.descendants(matching: .any)["inbox.body"].exists, "No body under the question")
-        shot("long-question-cut")
+        shot("long-title")
+        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        XCTAssertGreaterThan(title.frame.height, 100, "The long question is cut instead of wrapping")
+        XCTAssertGreaterThan(app.descendants(matching: .any)["inbox.body"].frame.minY, title.frame.maxY - 1, "The body is not under the title")
 
-        title.tap()
-        let opened = expectation(for: NSPredicate { _, _ in title.frame.height > line * 2 }, evaluatedWith: nil)
-        wait(for: [opened], timeout: 3)
-        shot("long-question-open")
+        app.navigationBars.buttons.firstMatch.tap()
+        let shortRow = listed(short)
+        XCTAssertTrue(shortRow.waitForExistence(timeout: 5), "The short question is not listed")
+        shortRow.tap()
+        let shortTitle = app.staticTexts["inbox.title"]
+        XCTAssertTrue(shortTitle.waitForExistence(timeout: 5), "The short question did not open")
+        shot("short-title")
+        XCTAssertLessThan(shortTitle.frame.height, 40, "The short question does not keep its one line")
+    }
+
+    /// In a Bot's chat the card's title wraps in full too.
+    func testABotChatCardTitleWrapsInFull() throws {
+        var task = deploy
+        task["parentSessionId"] = "bot-release"
+        var request = (task["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["question"] = Self.longQuestion
+        task["inputRequests"] = [request]
+        try openBotChat(listing: [task], asking: Self.longQuestion, extra: ["-AppleInterfaceStyle", "Light"])
+        shot("bot-chat-long-title")
+        let title = app.staticTexts["botQuestion.title"]
+        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        XCTAssertGreaterThan(title.frame.height, 80, "The long question is cut instead of wrapping")
     }
 
     /// An option says what it says: one too long for a line wraps onto as many as it needs,
@@ -817,14 +1085,71 @@ final class InboxUITests: XCTestCase {
         }
     }
 
+    /// A line that labels its images, `A1 ![](…) ![](…)`, shows the label and the images, not
+    /// the images' URLs as text.
+    func testALabelledLineOfImagesShowsTheImages() throws {
+        // Preview mode blocks every other host, so the fixture serves the image.
+        let image = "https://api.preview.invalid/media/wide.png"
+        let png = try Data(contentsOf: live.deletingLastPathComponent().appending(path: "media/wide.png"))
+        responses["GET /media/wide.png"] = ["status": 200, "bodyBase64": png.base64EncodedString(), "headers": ["Content-Type": "image/png"]]
+        try listQuestions([InboxUITests.row(
+            "agent-design", "Review the members sheet",
+            ["id": "q-shots", "category": "approval", "question": "Does the members sheet match the design?",
+             "body": "Each row is the design on the left and the build on the right.\n\nA1 ![](\(image)) ![](\(image))",
+             "options": ["Looks good", "Needs changes"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
+        app = launch(page: "agent")
+        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
+        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
+        inboxTab.tap()
+        openQuestion("Does the members sheet match the design?")
+        XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
+
+        // Only a loaded image is a button that opens the viewer.
+        let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
+        XCTAssertTrue(images.element(boundBy: 1).waitForExistence(timeout: 15), "The images did not load")
+        XCTAssertGreaterThan(images.element(boundBy: 1).frame.height, 0)
+        shot("labelled-images")
+        let url = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "wide.png")).firstMatch
+        XCTAssertFalse(url.exists, "The body shows the images' URLs as text")
+    }
+
+    /// Agents write `<img>` tags and put images in a table; each shows as an image, not as its
+    /// source or URL.
+    func testHtmlAndTableImagesShowTheImages() throws {
+        // Preview mode blocks every other host, so the fixture serves the image.
+        let image = "https://api.preview.invalid/media/wide.png"
+        let png = try Data(contentsOf: live.deletingLastPathComponent().appending(path: "media/wide.png"))
+        responses["GET /media/wide.png"] = ["status": 200, "bodyBase64": png.base64EncodedString(), "headers": ["Content-Type": "image/png"]]
+        let body = "Tag:\n\n<img src=\"\(image)\" width=\"260\">\n\n| Design | Build |\n|---|---|\n| ![](\(image)) | <img src=\"\(image)\" width=\"120\"> |\n\nEnd."
+        try listQuestions([InboxUITests.row(
+            "agent-design", "Review the members sheet",
+            ["id": "q-shots", "category": "approval", "question": "Does the members sheet match the design?",
+             "body": body, "options": ["Looks good", "Needs changes"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
+        app = launch(page: "agent")
+        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
+        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
+        inboxTab.tap()
+        openQuestion("Does the members sheet match the design?")
+        XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
+
+        // Only a loaded image is a button that opens the viewer.
+        let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
+        XCTAssertTrue(images.element(boundBy: 2).waitForExistence(timeout: 15), "The three images did not load")
+        shot("html-and-table-images")
+        for source in ["wide.png", "<img"] {
+            let text = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", source)).firstMatch
+            XCTAssertFalse(text.exists, "The body shows “\(source)” as text")
+        }
+    }
+
     private func listed(_ question: String) -> XCUIElement {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ AND label == %@", "inbox.row", question)).firstMatch
     }
 
-    private func launch(page: String? = nil) -> XCUIApplication {
+    private func launch(page: String? = nil, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push"] + (page.map { ["-page", $0] } ?? [])
+        app.launchArguments = ["-preview-home", "-preview-no-push"] + (page.map { ["-page", $0] } ?? []) + extra
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path, "NUPHOS_PREVIEW_REQUESTS": sent.path]
         app.launch()
         return app

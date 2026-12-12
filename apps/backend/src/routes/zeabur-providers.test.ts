@@ -6,6 +6,7 @@ import { errorHandler } from '@/lib/errors'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
+import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -65,6 +66,7 @@ useByosSecrets({
   },
 })
 useAgentDeviceStore({ isActiveTeamMember: () => false })
+useIdentity({ getTeamMembership: async () => null })
 
 const { zeaburProvidersRoutes, publicView } = await import('@/routes/zeabur-providers')
 const { getAgentCredentialOptions } = await import('@/routes/agent/credential-options')

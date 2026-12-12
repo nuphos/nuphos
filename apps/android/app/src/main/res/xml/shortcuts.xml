@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direct Share: a Bot's sharing shortcut (BotShareShortcuts) receives the same shares as the app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="ai.nuphos.android.MainActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="ai.nuphos.android.category.BOT_SHARE" />
+    </share-target>
+</shortcuts>

@@ -1,6 +1,26 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosColor
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalChatCanvas
+import ai.nuphos.android.ui.theme.LocalDarkTheme
+import ai.nuphos.android.ui.theme.LocalMuted
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -46,7 +66,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -59,26 +78,18 @@ import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import kotlinx.coroutines.Job
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.Photo
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.PlaylistAdd
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -93,26 +104,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -126,6 +139,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
@@ -136,6 +150,7 @@ import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.agent.AgentChip
 import java.io.ByteArrayOutputStream
+import ai.nuphos.android.ui.chats.VideoFrames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -151,6 +166,12 @@ import java.io.FilterInputStream
 import kotlin.math.abs
 
 /**
+ * A send [ChatComposer] runs once per request, to [send] instead of its own `onSend` (#5751).
+ * Every outcome other than [send] accepting it ends in [refused], so the requester can try again.
+ */
+class SendRequest(val refused: () -> Unit = {}, val send: (ComposerSubmission) -> Boolean)
+
+/**
  * Collapsed this is a single-line capsule; once focused (or holding
  * text/attachments) it opens into runtime controls, the input on its own line,
  * attachment tiles, then Photos/Files/Paste and send/stop.
@@ -162,22 +183,31 @@ fun ChatComposer(
     onSend: (ComposerSubmission) -> Boolean,
     canSubmit: Boolean = true,
     sendQueues: Boolean = false,
+    /** A native runtime's turn is running. iOS folds this into `isStreaming`; here that stays the transport's stream. */
+    runtimeTurnActive: Boolean = false,
+    /** The running turn takes a message as it is, as iOS `sendsDuringTurn`: a native runtime that isn't queueing. */
+    sendsDuringTurn: Boolean = false,
+    /** The running turn takes messages mid-flight, as iOS `canSteer`. */
+    canSteer: Boolean = false,
     recalledFiles: List<ComposerAttachment> = emptyList(),
     onRecalledFilesRestored: () -> Unit = {},
     draft: ai.nuphos.android.session.ComposerDrafts.Lease? = null,
     mentions: SessionMentionSource? = null,
     devices: DeviceMentionSource? = null,
+    /** The agent's own commands, offered when `/` starts a word, as Desktop's `/` menu. */
+    slashCommands: List<AgentCommand> = emptyList(),
     draftingEnabled: Boolean = true,
     rejectedSubmission: ComposerSubmission? = null,
     promptSuggestion: () -> String? = { null },
     onRejectedRestored: () -> Unit = {},
+    /** A share sent here: taken in once, above any draft, as iOS does. */
+    sharedSubmission: ComposerSubmission? = null,
+    onSharedTaken: () -> Unit = {},
     onStop: (() -> Unit)? = null,
     /** A native runtime's turn isn't a stream here, but [onStop] still ends it. */
     stopsRuntimeTurn: Boolean = false,
     showControls: Boolean = false,
-    /** Bot chats show the Bot's own runtime and model even before the composer is focused. */
-    botControls: Boolean = false,
-    lockedHint: String? = null,
+    taskComposer: Boolean = false,
     selection: CredentialSelection? = null,
     onSelectionChange: ((CredentialSelection) -> Unit)? = null,
     mode: PermissionMode? = null,
@@ -187,15 +217,23 @@ fun ChatComposer(
     agent: RuntimeSelections.Selection? = null,
     agentEnabled: Boolean = true,
     modelSettings: ai.nuphos.android.session.ModelSettingsStore? = null,
+    agentProvider: String? = null,
     agentLabel: String? = null,
+    agentDescription: String? = null,
     agentQuota: ai.nuphos.android.data.RuntimeQuota? = null,
     onChooseAgent: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     /** Who the message goes to, e.g. "Message #release-planning" in a chat. */
     placeholder: String? = null,
+    bottomPadding: Dp = 8.dp,
     /** Each change raises the keyboard, as choosing to reply does. */
     focusRequest: Int = 0,
     autoFocus: Boolean = false,
+    /**
+     * Each new request hands what is in the composer to its own handler, through the same
+     * checks as the send button, without needing [canSubmit]: a share moving to a Bot's chat (#5751).
+     */
+    sendRequest: SendRequest? = null,
 ) {
     val store = LocalAgentStore.current
     val context = LocalContext.current
@@ -208,14 +246,16 @@ fun ChatComposer(
     // Reading the projection revision makes restored/committed text observable without any disk access.
     @Suppress("UNUSED_VARIABLE") val observedShareRevision = shareRevision
     val effectiveDraftingEnabled = draftingEnabled && shareReady && (draft == null || incomingShares.isBound(draft.key.accountId))
-    val offersQueue = effectiveDraftingEnabled && (isStreaming || sendQueues)
+    // A turn is ahead of what is typed: one is running, or the send would wait in the queue.
+    val turnAhead = effectiveDraftingEnabled && (isStreaming || runtimeTurnActive || sendQueues)
+    val prompt = ComposerPrompt.current(turnAhead, sendsDuringTurn)
     var savingSend by remember { mutableStateOf(false) }
     val latestSendAllowed by rememberUpdatedState(effectiveDraftingEnabled && canSubmit)
+    val latestDraftingEnabled by rememberUpdatedState(effectiveDraftingEnabled)
     val latestSendKey by rememberUpdatedState(draft?.key)
     val latestOnSend by rememberUpdatedState(onSend)
     var showComputers by remember(draft, store?.workspaceRevision) { mutableStateOf(false) }
     var showModel by remember(modelSettings) { mutableStateOf(false) }
-    var showLockedHint by remember { mutableStateOf(false) }
     var picking by remember(draft) { mutableStateOf(false) }
     var pickerError by remember(draft) { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -225,6 +265,8 @@ fun ChatComposer(
         TextFieldState(initial, TextRange(initial.length))
     }
     val text = fieldState.text.toString()
+    // Where the `/` menu was closed with Back; it stays closed until that `/` goes or the text is replaced.
+    var slashDismissedAt by remember(draft) { mutableIntStateOf(-1) }
     fun updateText(value: String) {
         if (!effectiveDraftingEnabled || savingSend) return
         try { draft?.key?.let { incomingShares.writeText(it, value) } }
@@ -233,6 +275,7 @@ fun ChatComposer(
             replace(0, length, value)
             this.selection = TextRange(value.length)
         }
+        slashDismissedAt = -1
         if (draft != null) draft.write(value) else localText = value
     }
     val externalText = if (effectiveDraftingEnabled) draft?.let { incomingShares.text(it.key) ?: it.text } ?: localText else ""
@@ -243,6 +286,7 @@ fun ChatComposer(
                 replace(0, length, externalText)
                 this.selection = TextRange(externalText.length)
             }
+            slashDismissedAt = -1
         }
     }
     val fieldValue = TextFieldValue(text, fieldState.selection)
@@ -254,38 +298,35 @@ fun ChatComposer(
     // What `@` offers is listed whenever the composer is focused, so every
     // `@` opens on it at once and typing only filters it (#3739).
     var listedSessions by remember(mentions) { mutableStateOf<List<ai.nuphos.android.model.AgentConversation>?>(null) }
-    var mentionFailed by remember(mentions) { mutableStateOf(false) }
     LaunchedEffect(mentions, focused) {
         val source = mentions?.takeIf { focused } ?: return@LaunchedEffect
         try {
             listedSessions = source.list()
-            mentionFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // A failed refresh keeps what was listed.
-            mentionFailed = listedSessions == null
         }
     }
-    val mentionLoading = listedSessions == null && !mentionFailed
     val mentionRows = if (activeMention == null || mentions == null) emptyList()
     else SessionMention.results(listedSessions.orEmpty(), mentions, activeMention)
     var listedDevices by remember(devices, mentions?.teamId) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>?>(null) }
-    var devicesFailed by remember(devices, mentions?.teamId) { mutableStateOf(false) }
     var devicePickFailed by remember(activeMention, draft, devices) { mutableStateOf(false) }
     LaunchedEffect(devices, mentions?.teamId, focused) {
         if (!focused || devices == null || devices.teamId != mentions?.teamId) return@LaunchedEffect
         try {
             listedDevices = devices.load()
-            devicesFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            devicesFailed = listedDevices == null
+            // A failed refresh keeps what was listed.
         }
     }
-    val devicesLoading = listedDevices == null && !devicesFailed
     val deviceRows = listedDevices.orEmpty()
+    // The `/` menu: the agent's commands matching what follows a `/` at the caret.
+    val slashQuery = if (effectiveDraftingEnabled && focused && slashCommands.isNotEmpty()) SlashCommands.query(fieldValue) else null
+    val activeSlash = slashQuery?.takeUnless { text.lastIndexOf('/') == slashDismissedAt || activeMention != null }
+    val slashRows = activeSlash?.let { SlashCommands.matches(slashCommands, it) }.orEmpty()
     val attachments = remember(draft, effectiveDraftingEnabled) {
         mutableStateListOf<ComposerAttachment>().apply { if (effectiveDraftingEnabled) draft?.key?.let { addAll(incomingShares.attachments(it)) } }
     }
@@ -303,8 +344,6 @@ fun ChatComposer(
     var showAgentUsage by remember { mutableStateOf(false) }
     var showIam by remember { mutableStateOf(false) }
     var showMode by remember { mutableStateOf(false) }
-    var collapsedByUser by remember { mutableStateOf(false) }
-    var handleDrag by remember { mutableFloatStateOf(0f) }
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
@@ -320,6 +359,7 @@ fun ChatComposer(
     // Not attached while dictating; then there is nothing to focus.
     LaunchedEffect(focusRequest) { if (focusRequest != firstFocusRequest) runCatching { fieldFocus.requestFocus() } }
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = LocalHapticFeedback.current
     val injectedVoice = LocalVoiceServices.current
     val voiceServices = remember(context, injectedVoice) { injectedVoice ?: deviceVoiceServices(context) }
     val latestText by rememberUpdatedState(text)
@@ -398,14 +438,28 @@ fun ChatComposer(
     }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
-    val expanded = (focused || hasPayload) && !collapsedByUser
-    LaunchedEffect(rejectedSubmission, text.isEmpty(), attachments.isEmpty(), savingSend) {
-        if (savingSend) return@LaunchedEffect
-        if (rejectedSubmission != null && text.isEmpty() && attachments.isEmpty()) {
-            updateText(rejectedSubmission.text)
-            attachments.addAll(rejectedSubmission.attachments)
-            onRejectedRestored()
-        }
+    val expanded = (focused || hasPayload)
+    LaunchedEffect(rejectedSubmission, effectiveDraftingEnabled, savingSend) {
+        val rejected = rejectedSubmission ?: return@LaunchedEffect
+        if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
+        // The unsent message goes above anything already typed, as on iOS.
+        val merged = listOf(rejected.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        updateText(merged)
+        // A draft that could not be saved keeps the message where it is.
+        if (fieldState.text.toString() != merged) return@LaunchedEffect
+        attachments.addAll(0, rejected.attachments)
+        onRejectedRestored()
+    }
+
+    LaunchedEffect(sharedSubmission, effectiveDraftingEnabled, savingSend) {
+        val shared = sharedSubmission ?: return@LaunchedEffect
+        if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
+        val merged = listOf(shared.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        updateText(merged)
+        // A draft that could not be saved keeps the share where it is.
+        if (fieldState.text.toString() != merged) return@LaunchedEffect
+        attachments.addAll(0, shared.attachments)
+        onSharedTaken()
     }
 
     LaunchedEffect(recalledFiles, effectiveDraftingEnabled, savingSend, attachments.size) {
@@ -470,7 +524,7 @@ fun ChatComposer(
         }
         loadSelection(uris, images)
     }
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { pickerResult(it, true) }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoLimit)) { pickerResult(it, true) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { pickerResult(it, false) }
 
     val receiveContent = ReceiveContentListener { content ->
@@ -513,6 +567,7 @@ fun ChatComposer(
                         if (receivingJob.isActive && effectiveDraftingEnabled && store.selectedTeam?.id == lease.key.teamId &&
                             attachments.map { it.id } == before.map { it.id } && lease.write(merged)) {
                             fieldState.edit { replace(0, length, merged); this.selection = TextRange(merged.length) }
+                            slashDismissedAt = -1
                             attachments.clear()
                             attachments.addAll(staged)
                             incomingShares.releaseLater(before.filter { old -> staged.none { it === old } })
@@ -533,8 +588,11 @@ fun ChatComposer(
     val resolvedSelection = selection ?: store.credentialSelection
     val resolvedMode = mode ?: store.permissionMode
 
-    fun send() {
-        if (!hasPayload || !canSubmit || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) return
+    fun send(request: SendRequest? = null) {
+        if (!hasPayload || (request == null && !canSubmit) || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) {
+            request?.refused()
+            return
+        }
         val key = draft?.key
         val submittedText = text
         val submittedFiles = attachments.toList()
@@ -543,10 +601,11 @@ fun ChatComposer(
             var accepted = false
             try {
                 key?.let { incomingShares.checkWritable(it) }
-                if (!latestSendAllowed || latestSendKey != key || incomingShares.state.value != null ||
+                if (!(if (request == null) latestSendAllowed else latestDraftingEnabled) || latestSendKey != key || incomingShares.state.value != null ||
                     (key != null && (!incomingShares.isBound(key.accountId) || store.selectedTeam?.id != key.teamId)) ||
                     fieldState.text.toString() != submittedText || attachments.map { it.id } != submittedFiles.map { it.id }) return@launch
-                accepted = latestOnSend(ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles))
+                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles)
+                accepted = request?.send?.invoke(submission) ?: latestOnSend(submission)
                 if (accepted) {
                     if (key != null) incomingShares.sent(key, submittedFiles) else incomingShares.handoff(submittedFiles)
                 }
@@ -556,11 +615,14 @@ fun ChatComposer(
                     else resources.getString(R.string.composer_drafts_update_failed)
             } finally {
                 if (accepted) {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     if (draft != null) draft.submitted(true, submittedText) else localText = ""
                     mentionLinks.clear()
+                    // The sent message took the `/`, even when the draft sync already emptied the field.
+                    slashDismissedAt = -1
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
                     attachments.removeAll { file -> submittedFiles.any { it.id == file.id } }
-                }
+                } else request?.refused()
                 savingSend = false
             }
         }
@@ -573,20 +635,26 @@ fun ChatComposer(
         }
     }
 
-    fun collapse() {
-        collapsedByUser = true
-        focused = false
-        focusManager.clearFocus()
-        keyboard?.hide()
-        menu = false
+    // Once a share has landed and nothing else is in progress; a request is handled once.
+    var handledRequest by remember { mutableStateOf<SendRequest?>(null) }
+    LaunchedEffect(sendRequest, incomingShare, savingSend, picking, voice.active, effectiveDraftingEnabled) {
+        val request = sendRequest ?: return@LaunchedEffect
+        if (request === handledRequest || incomingShare != null || savingSend || picking || voice.active || !effectiveDraftingEnabled) return@LaunchedEffect
+        handledRequest = request
+        // Nothing to hand over: the destination opens with an empty composer.
+        if (hasPayload) send(request) else if (!request.send(ComposerSubmission("", emptyList()))) request.refused()
     }
 
     BackHandler(enabled = activeMention != null) {
         dismissedAt = text.lastIndexOf('@')
     }
+    BackHandler(enabled = slashRows.isNotEmpty()) {
+        slashDismissedAt = text.lastIndexOf('/')
+    }
 
     val colors = MaterialTheme.colorScheme
-    val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
+    // iOS sets the field in `.body` (17) and its placeholder on one line (ChatComposerBar.swift:268-305).
+    val fieldStyle = IosText.body.copy(color = colors.onSurface)
 
     var promptScopeActive by remember(selectionScope) { mutableStateOf(false) }
     DisposableEffect(selectionScope) {
@@ -610,184 +678,226 @@ fun ChatComposer(
         it.isNotBlank() && it.length <= ai.nuphos.android.data.IncomingShareIntents.MAX_TEXT && canFillPrompt()
     }
     val suggestedNextLabel = stringResource(R.string.composer_suggested_next)
-    val fieldLabel = if (offersQueue) stringResource(R.string.composer_queue_a_message) else placeholder ?: stringResource(R.string.composer_ask_nuphos)
-    Column(modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // What the corner does with a draft; Stop keeps its own button beside it, as on iOS.
+    val sendAction = ComposerAction.current(isStreaming = turnAhead, hasPayload = hasPayload,
+        canSteer = canSteer && canSubmit, sendsDuringTurn = sendsDuringTurn, canStop = false)
+    val fieldLabel = if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.label) else stringResource(prompt.label)
+    val muted = LocalMuted.current
+    val dark = LocalDarkTheme.current
+    val showExpandedChrome = expanded && (!taskComposer || !voice.active)
+    Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 8.dp)) {
     if (suggestion != null) {
-        Surface(onClick = {
-            // Check the live session and ownership again; tapping a stale chip never submits anything.
-            if (canFillPrompt() && promptSuggestion() == suggestion) {
-                try { updateText(suggestion) }
-                catch (_: Exception) { pickerError = resources.getString(R.string.composer_draft_save_failed) }
-            }
-        }, shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = suggestedNextLabel }) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("✦", color = colors.onSurfaceVariant)
-                Text(suggestion, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // iOS `SuggestionChip` (ConversationView.swift:1245-1269): start-aligned pill, sunken fill, 12x7 padding.
+        Surface(
+            onClick = {
+                // Check the live session and ownership again; tapping a stale chip never submits anything.
+                if (canFillPrompt() && promptSuggestion() == suggestion) {
+                    try { updateText(suggestion) }
+                    catch (_: Exception) { pickerError = resources.getString(R.string.composer_draft_save_failed) }
+                }
+            },
+            shape = CircleShape,
+            color = colors.surfaceContainerHigh,
+            modifier = Modifier
+                .testTag("composer-suggestion-chip")
+                .semantics { contentDescription = suggestedNextLabel },
+        ) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    painterResource(R.drawable.composer_lucide_sparkles),
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = colors.secondary,
+                )
+                Text(
+                    suggestion,
+                    style = IosText.footnote,
+                    color = colors.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
+    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-162, Theme.swift:16, 42): 24pt continuous card on raised surface with hairline ring.
     Surface(
-        modifier = Modifier.fillMaxWidth()
-            .graphicsLayer { translationY = handleDrag },
+        modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
+            // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
+            .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
         shape = RoundedCornerShape(24.dp),
-        color = colors.surfaceContainerHigh,
-        tonalElevation = 3.dp,
+        color = when {
+            !taskComposer -> colors.surfaceContainerHigh
+            dark -> colors.surfaceContainer
+            else -> colors.surfaceContainerLowest
+        },
+        border = if (taskComposer) BorderStroke(Dp.Hairline, IosColor.separator) else null,
+        tonalElevation = if (taskComposer) 0.dp else 3.dp,
         shadowElevation = 2.dp,
     ) {
         Column(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(top = if (taskComposer && showExpandedChrome) 12.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (showExpandedChrome || !taskComposer) 8.dp else 0.dp),
         ) {
-            if (activeMention != null && mentions != null) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (devices == null) stringResource(R.string.my_chats) else stringResource(R.string.composer_mention), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { dismissedAt = text.lastIndexOf('@') }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = if (devices == null) stringResource(R.string.composer_dismiss_task_mentions) else stringResource(R.string.composer_dismiss_mentions), modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Column(Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState())) {
-                    if (devices != null && devices.teamId == mentions.teamId) {
-                        Text(stringResource(R.string.composer_computers), style = MaterialTheme.typography.labelSmall)
-                        Text(stringResource(R.string.composer_computers_hint), style = MaterialTheme.typography.labelSmall)
-                        val computers = DeviceMention.results(deviceRows, activeMention, resolvedSelection)
-                        when {
-                            devicesLoading -> Text(stringResource(R.string.composer_loading_computers), style = MaterialTheme.typography.bodySmall)
-                            devicesFailed -> Text(stringResource(R.string.composer_computers_failed), style = MaterialTheme.typography.bodySmall)
-                            computers.isEmpty() -> Text(stringResource(R.string.composer_no_matching_computers), style = MaterialTheme.typography.bodySmall)
-                            else -> computers.forEach { device ->
-                                Column(Modifier.fillMaxWidth().clickable(enabled = !device.unavailable, role = Role.Button) {
-                                    if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
-                                        // Do not insert text on rejected selection; never interpret typed @text as IAM.
-                                        if (devices.pick(device)) {
-                                            val inserted = SessionMention.insert(text, "@" + device.label)
-                                            updateText(inserted)
-                                        } else devicePickFailed = true
-                                    }
-                                }.padding(vertical = 8.dp)) {
-                                    Text(
-                                        when {
-                                            device.unavailable -> stringResource(R.string.composer_device_unavailable, device.label)
-                                            resolvedSelection.contains(device) -> stringResource(R.string.composer_device_selected, device.label)
-                                            else -> device.label
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = if (device.unavailable) colors.onSurfaceVariant else colors.onSurface,
-                                    )
-                                    DeviceMention.identity(device, deviceRows)?.let { identity ->
-                                        Text(identity, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
-                        if (devicePickFailed) Text(stringResource(R.string.composer_computer_pick_failed), style = MaterialTheme.typography.bodySmall)
-                        Text(stringResource(R.string.my_chats), style = MaterialTheme.typography.labelSmall)
-                    }
-                    when {
-                        mentionLoading -> Text(stringResource(R.string.composer_searching_tasks), style = MaterialTheme.typography.bodySmall)
-                        mentionFailed -> Text(stringResource(R.string.composer_search_tasks_failed), style = MaterialTheme.typography.bodySmall)
-                        mentionRows.isEmpty() -> Text(stringResource(R.string.composer_no_matching_tasks), style = MaterialTheme.typography.bodySmall)
-                        else -> mentionRows.forEach { row ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                                    // Recheck the current draft; never insert a result from a replaced query.
-                                    if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
-                                        val name = "@" + row.displayTitle
-                                        mentionLinks[name] = SessionMention.link(mentions.teamId, row.sessionId)
-                                        val inserted = SessionMention.insert(text, name)
-                                        updateText(inserted)
-                                    }
-                                }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                AgentAvatar(row.sessionId, row.agentRuntime, 20.dp)
-                                Text(row.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                    }
-                }
-            }
-            if (rejectedSubmission != null) Text(stringResource(R.string.composer_rejected_retained), modifier = Modifier.padding(horizontal = 12.dp))
-            if (picking) Text(stringResource(R.string.composer_reading_files), modifier = Modifier.padding(horizontal = 12.dp))
-            (pickerError ?: storageError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp)) }
-
             if (showControls) {
                 AnimatedVisibility(
-                    visible = botControls || expanded,
+                    visible = showExpandedChrome,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    // IAM and permission mode remain in the expandable control row.
+                    // iOS `ComposerControls` (CredentialPickerSheet.swift:135-246): Runtime and Model first,
+                    // followed by Credentials, Computers and Permission Mode when not under a Bot.
                     Row(
                         Modifier
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 12.dp)
+                            .testTag("composer-controls-row"),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onChooseAgent != null || agentLabel != null) {
-                            AgentChip(agent, enabled = agentEnabled,
-                                onClick = { if (lockedHint != null) showLockedHint = true else onChooseAgent?.invoke() ?: run { showAgentUsage = true } },
+                            AgentChip(
+                                selection = agent,
+                                enabled = agentEnabled,
+                                onClick = onChooseAgent ?: { showAgentUsage = true },
                                 labelOverride = agentLabel,
-                                constrained = botControls,
-                                modifier = if (botControls) Modifier.widthIn(max = 175.dp).alpha(if (lockedHint != null) 0.38f else 1f)
-                                    .testTag("bot-composer.runtime") else Modifier)
+                                provider = agentProvider,
+                                contentDescriptionOverride = agentDescription,
+                            )
                         }
-                        if (modelSettings != null) {
-                            FilterChip(selected = modelSettings.pending.isNotEmpty(),
-                                onClick = { if (lockedHint != null) showLockedHint = true else showModel = true },
-                                modifier = if (botControls) Modifier.alpha(if (lockedHint != null) 0.38f else 1f)
-                                    .testTag("bot-composer.model") else Modifier,
-                                label = { Text(modelSettings.config?.modelTitle ?: stringResource(R.string.composer_model)) })
+                        if (modelSettings != null && modelSettings.config?.status != "unsupported") {
+                            val fast = modelSettings.config?.isFast == true
+                            ComposerChip(
+                                title = modelSettings.config?.modelTitle ?: stringResource(R.string.composer_model),
+                                onClick = { showModel = true },
+                                modifier = Modifier.testTag("composer-chip-model"),
+                                leadingIcon = if (!modelSettings.isPreview) ({
+                                    Icon(
+                                        painterResource(if (fast) R.drawable.composer_lucide_zap else R.drawable.bot_runtime_cpu),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(11.dp),
+                                    )
+                                }) else null,
+                            )
                         }
                         if (!followsBot) {
-                            FilterChip(
-                                selected = !resolvedSelection.isEmpty,
+                            val credentialCount = resolvedSelection.count(devices = false)
+                            val computerCount = resolvedSelection.count(devices = true)
+                            ComposerChip(
+                                title = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
+                                    else if (credentialCount == 0) stringResource(R.string.composer_credentials)
+                                    else stringResource(R.string.composer_credentials_count, credentialCount),
                                 onClick = { showIam = true },
-                                label = { Text(if (resolvedSelection.isEmpty) stringResource(R.string.composer_credentials) else stringResource(R.string.composer_credentials_count, resolvedSelection.count)) },
-                                leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                isActive = credentialCount > 0,
+                                modifier = Modifier.testTag("composer-chip-credentials"),
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(R.drawable.composer_lucide_key_round),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(11.dp),
+                                    )
+                                },
                             )
-                            FilterChip(
-                                selected = resolvedSelection.ids["deviceIds"].orEmpty().isNotEmpty(),
+                            ComposerChip(
+                                title = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
+                                    else if (computerCount == 0) stringResource(R.string.composer_computers)
+                                    else stringResource(R.string.composer_computers_count, computerCount),
                                 onClick = { showComputers = true },
-                                label = { Text(resolvedSelection.ids["deviceIds"].orEmpty().size.takeIf { it > 0 }?.let { stringResource(R.string.composer_computers_count, it) } ?: stringResource(R.string.composer_computers)) },
-                                leadingIcon = { Icon(Icons.Outlined.Computer, null, Modifier.size(16.dp)) },
+                                isActive = computerCount > 0,
+                                modifier = Modifier.testTag("composer-chip-computers"),
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(R.drawable.bot_access_laptop),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(11.dp),
+                                    )
+                                },
                             )
-                            FilterChip(
-                                selected = resolvedMode == PermissionMode.Bypass,
+                            ComposerChip(
+                                title = resolvedMode.title,
                                 onClick = { showMode = true },
-                                label = { Text(resolvedMode.title) },
-                                leadingIcon = { Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                isActive = resolvedMode == PermissionMode.Bypass,
+                                modifier = Modifier.testTag("composer-chip-mode"),
                             )
                         }
                     }
                 }
             }
+
+            // As on iOS (ChatComposerBar.swift:107-110, 341-375): below controls, matching computers then Bots and Tasks.
+            val showMentions = !taskComposer || !voice.active
+            val mentionComputers = if (showMentions && activeMention != null && devices != null && mentions != null && devices.teamId == mentions.teamId)
+                DeviceMention.results(deviceRows, activeMention, resolvedSelection).take(3) else emptyList()
+            if (showMentions && activeMention != null && mentions != null && (mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-mentions")) {
+                    mentionComputers.forEach { device ->
+                        // Two computers with one name keep the short id that tells them apart; an offline one stays
+                        // listed but cannot be picked, as before.
+                        MentionRow(device.label, enabled = !device.unavailable, detail = DeviceMention.identity(device, deviceRows), onClick = {
+                            if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
+                                // Do not insert text on rejected selection; never interpret typed @text as IAM.
+                                if (devices!!.pick(device)) updateText(SessionMention.insert(text, "@" + device.label))
+                                else devicePickFailed = true
+                            }
+                        }) {
+                            val icon = if (taskComposer) painterResource(R.drawable.bot_access_laptop) else rememberVectorPainter(Icons.Outlined.Computer)
+                            Icon(icon, null, Modifier.size(13.dp), tint = if (taskComposer) muted else colors.onSurfaceVariant)
+                        }
+                    }
+                    mentionRows.forEach { row ->
+                        MentionRow(row.displayTitle, onClick = {
+                            // Recheck the current draft; never insert a result from a replaced query.
+                            if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
+                                val name = "@" + row.displayTitle
+                                val link = SessionMention.pickedLink(mentions, row.sessionId)
+                                if (link == null) mentionLinks.remove(name) else mentionLinks[name] = link
+                                updateText(SessionMention.insert(text, name))
+                            }
+                        }) { AgentAvatar(row.sessionId, row.agentRuntime, 20.dp) }
+                    }
+                }
+            }
+            if (slashRows.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-slash")) {
+                    slashRows.forEach { command ->
+                        SlashRow(command) {
+                            // Recheck the current draft; never write a command over a replaced query.
+                            if (SlashCommands.query(fieldValue) == activeSlash && effectiveDraftingEnabled) updateText(SlashCommands.insert(text, command))
+                        }
+                    }
+                }
+            }
+            if (devicePickFailed) Text(stringResource(R.string.composer_computer_pick_failed), style = IosText.footnote,
+                color = colors.error, modifier = Modifier.padding(horizontal = 16.dp))
+            if (picking) Text(stringResource(R.string.composer_reading_files), modifier = Modifier.padding(horizontal = 12.dp))
+            (pickerError ?: storageError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp)) }
 
             // One text field, always in the same place: moving it between
             // expanded/collapsed branches recreates it and drops focus.
             Row(
                 Modifier.padding(
-                    start = if (expanded) 16.dp else 18.dp,
-                    end = if (expanded) 16.dp else 6.dp,
-                    top = if (expanded) 0.dp else 4.dp,
-                    bottom = if (expanded) 0.dp else 4.dp,
+                    start = if (taskComposer && voice.active) 6.dp else if (expanded) 16.dp else 18.dp,
+                    end = if (taskComposer && voice.active) 6.dp else if (expanded) 16.dp else 6.dp,
+                    top = if (showExpandedChrome) 0.dp else 4.dp,
+                    bottom = if (showExpandedChrome) 0.dp else 4.dp,
                 ),
+                horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 8.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (voice.active) VoiceRecordingBar(voice, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(
+                if (voice.active) VoiceRecordingBar(voice, taskComposer = taskComposer, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(
                     state = fieldState,
                     inputTransformation = InputTransformation {
                         if (!effectiveDraftingEnabled || savingSend) revertAllChanges()
                         else {
                             val value = asCharSequence().toString()
                             if (SessionMention.query(value) == null) dismissedAt = -1
+                            if (SlashCommands.query(value) == null) slashDismissedAt = -1
                             try {
                                 draft?.key?.let { incomingShares.writeText(it, value) }
                                 if (draft != null) draft.write(value) else localText = value
@@ -804,14 +914,31 @@ fun ChatComposer(
                         .then(if (expanded) Modifier.heightIn(max = 192.dp) else Modifier)
                         .padding(vertical = if (expanded) 4.dp else 8.dp)
                         .focusRequester(fieldFocus)
+                        // A hardware Return sends and Shift-Return breaks the line, as on iOS (ComposerReturn.swift:13-15);
+                        // the on-screen keyboard keeps its own Return.
+                        .onPreviewKeyEvent { event ->
+                            val hardware = event.nativeKeyEvent.device?.isVirtual == false
+                            if (!composerReturnSends(event.key, event.isShiftPressed, hardware, fieldState.composition != null)) false
+                            else {
+                                // A held Return sends once, not once per key repeat.
+                                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) send()
+                                true
+                            }
+                        }
                         .onFocusChanged { state ->
                             focused = state.isFocused
-                            if (state.isFocused) collapsedByUser = false
                         }
                         .semantics {
                             contentDescription = fieldLabel
                         },
                     textStyle = fieldStyle,
+                    // A command the agent knows, opening the message, reads as one token, as the menu wrote it.
+                    outputTransformation = OutputTransformation {
+                        SlashCommands.leading(asCharSequence().toString(), slashCommands)?.let { range ->
+                            addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = colors.primary, background = colors.primary.copy(alpha = 0.12f)),
+                                range.first, range.last + 1)
+                        }
+                    },
                     cursorBrush = SolidColor(colors.primary),
                     // Keep the scroll orientation stable when focus or payload changes.
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (expanded) 8 else 1),
@@ -824,26 +951,26 @@ fun ChatComposer(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (text.isEmpty()) {
                                 Text(
-                                    if (offersQueue) stringResource(R.string.queue_message) else placeholder ?: stringResource(R.string.ask_nuphos),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = if (expanded) 8 else 1,
+                                    if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.hint) else stringResource(prompt.hint),
+                                    style = IosText.body,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = colors.onSurfaceVariant,
+                                    color = muted,
                                 )
                             }
                             inner()
                         }
                     },
                 )
-                if (!expanded) {
-                    VoiceMic(enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
-                    TrailingButton(isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                        onStop = onStop, onSend = ::send, sendQueues = sendQueues && effectiveDraftingEnabled, offersQueue = offersQueue)
+                if (!expanded && !voice.active) {
+                    VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
+                    TrailingButton(taskComposer = taskComposer, isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
+                        onStop = onStop, onSend = ::send, action = sendAction)
                 }
             }
 
             AnimatedVisibility(
-                visible = expanded && attachments.isNotEmpty(),
+                visible = showExpandedChrome && attachments.isNotEmpty(),
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
@@ -852,7 +979,7 @@ fun ChatComposer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(attachments, key = { it.id }) { attachment ->
-                        AttachmentTile(attachment) {
+                        AttachmentTile(attachment, taskComposer) {
                             if (!savingSend) scope.launch {
                                 try {
                                     draft?.key?.let { incomingShares.forgetAttachment(it, attachment.id) }
@@ -868,17 +995,22 @@ fun ChatComposer(
                 }
             }
 
-            if (expanded) Row(
-                    Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { pickerTarget = selectionScope; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-                        enabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.Photo, stringResource(R.string.composer_photos))
+            if (showExpandedChrome) Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+                    .testTag("composer-bottom-bar"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val attachEnabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AttachButton(if (taskComposer) painterResource(R.drawable.composer_lucide_image) else rememberVectorPainter(Icons.Outlined.Photo), stringResource(R.string.composer_photos), attachEnabled) {
+                        pickerTarget = selectionScope; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     }
-                    IconButton(onClick = { pickerTarget = selectionScope; files.launch("*/*") }, enabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active,
-                        modifier = Modifier.size(40.dp)) { Icon(Icons.Outlined.AttachFile, stringResource(R.string.composer_files)) }
-                    IconButton(onClick = {
+                    AttachButton(if (taskComposer) painterResource(R.drawable.bot_paperclip) else rememberVectorPainter(Icons.Outlined.AttachFile), stringResource(R.string.composer_files), attachEnabled) {
+                        pickerTarget = selectionScope; files.launch("*/*")
+                    }
+                    AttachButton(if (taskComposer) painterResource(R.drawable.composer_lucide_clipboard_list) else rememberVectorPainter(Icons.Outlined.ContentPaste), stringResource(R.string.composer_paste), attachEnabled) {
                         try {
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             val clip = clipboard.primaryClip
@@ -895,22 +1027,25 @@ fun ChatComposer(
                             if (pasted.isNotEmpty()) updateText(text + pasted)
                             if (uris.isNotEmpty()) loadSelection(uris, false, clip)
                         } catch (_: Exception) { pickerError = resources.getString(R.string.composer_paste_failed) }
-                    }, enabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.ContentPaste, stringResource(R.string.composer_paste))
                     }
-                    Spacer(Modifier.weight(1f))
-                    VoiceMic(enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
+                }
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     val stoppable = onStop != null && (isStreaming || stopsRuntimeTurn)
-                    // With a draft, Stop steps left so the corner keeps sending, as on iOS.
-                    if (stoppable && hasPayload) TrailingButton(isStreaming = true, hasPayload = false, onStop = onStop, onSend = {})
-                    TrailingButton(
-                        isStreaming = isStreaming || (stoppable && !hasPayload),
-                        hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                        onStop = if (hasPayload) null else onStop,
-                        onSend = ::send,
-                        sendQueues = sendQueues && effectiveDraftingEnabled,
-                        offersQueue = offersQueue,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // With a draft, Stop steps left so the corner keeps sending, as on iOS (6pt apart).
+                        if (stoppable && hasPayload) TrailingButton(taskComposer = taskComposer, isStreaming = true, hasPayload = false, onStop = onStop, onSend = {}, secondary = true)
+                        TrailingButton(
+                            taskComposer = taskComposer,
+                            isStreaming = isStreaming || (stoppable && !hasPayload),
+                            hasPayload = hasPayload && canSubmit && !picking && !voice.active,
+                            onStop = if (hasPayload) null else onStop,
+                            onSend = ::send,
+                            action = sendAction,
+                        )
+                    }
+                }
             }
         }
     }
@@ -921,11 +1056,6 @@ fun ChatComposer(
             confirmButton = { TextButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
     }
     if (showModel && modelSettings != null) ModelSettingsSheet(modelSettings, onDismiss = { showModel = false })
-    if (showLockedHint && lockedHint != null) AlertDialog(
-        onDismissRequest = { showLockedHint = false },
-        text = { Text(lockedHint) },
-        confirmButton = { TextButton(onClick = { showLockedHint = false }) { Text(stringResource(R.string.composer_ok)) } },
-    )
     if (showComputers && store != null) {
         var pending by remember(draft, store.workspaceRevision, resolvedSelection) { mutableStateOf(resolvedSelection) }
         CredentialPickerSheet(
@@ -963,103 +1093,180 @@ fun ChatComposer(
     }
 }
 
+/**
+ * Whether a key sends the draft: Return or keypad Enter from a hardware keyboard, without Shift and
+ * outside an IME composition (iOS ComposerReturn.swift:13-15). Shift-Return and the on-screen
+ * keyboard's Return still break the line.
+ */
+internal fun composerReturnSends(key: Key, shift: Boolean, hardware: Boolean, composing: Boolean): Boolean =
+    (key == Key.Enter || key == Key.NumPadEnter) && hardware && !shift && !composing
+
+/** iOS `mentionRow` (ChatComposerBar.swift:363-378): the icon, then the title in `.subheadline`, 16 by 8 in. */
 @Composable
-private fun ComposerDragHandle(modifier: Modifier = Modifier) {
-    val collapseLabel = stringResource(R.string.composer_collapse)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .semantics {
-                contentDescription = collapseLabel
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center,
+private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null, icon: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .width(36.dp)
-                .height(5.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)),
-        )
+        icon()
+        Text(title, Modifier.weight(1f, fill = false), style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        detail?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1) }
     }
 }
 
-private fun Modifier.composerCollapseGesture(
-    onDrag: (Float) -> Unit,
-    onCollapse: () -> Unit,
-): Modifier = pointerInput(Unit) {
-    val threshold = 40.dp.toPx()
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val tracker = VelocityTracker()
-        tracker.addPosition(down.uptimeMillis, down.position)
-        var total = 0f
-        var dragging = false
-        while (true) {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull() ?: break
-            if (!change.pressed) {
-                if (dragging) {
-                    val velocity = tracker.calculateVelocity().y
-                    if (total > threshold || velocity > 1200f) {
-                        onCollapse()
-                    } else {
-                        onDrag(0f)
-                    }
-                } else {
-                    onCollapse()
-                }
-                break
-            }
-            val dy = change.positionChange().y
-            tracker.addPosition(change.uptimeMillis, change.position)
-            if (!dragging && abs(total + dy) > viewConfiguration.touchSlop) {
-                dragging = true
-            }
-            if (dragging) {
-                change.consume()
-                total = (total + dy).coerceAtLeast(0f)
-                onDrag(total)
-            } else {
-                total += dy
+/** A `/` menu row, 48dp at least: the command in monospace with its hint, and what it does on one line under it. */
+@Composable
+private fun SlashRow(command: AgentCommand, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp).testTag("composer-slash-row"),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("/" + command.name, Modifier.weight(1f, fill = false), style = IosText.subheadline, fontFamily = FontFamily.Monospace,
+                color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            command.hint?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (command.description.isNotBlank()) Text(command.description, style = IosText.footnote, color = colors.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A small pill control for the composer's top row, matching iOS `ComposerChip`
+ * (`ChatComposerBar.swift:702-727`): `CircleShape`, `10dp x 6dp` padding, `5dp` gap,
+ * `12sp` medium label, and trailing `chevron-down` in `LocalMuted`.
+ */
+@Composable
+internal fun ComposerChip(
+    title: String,
+    onClick: () -> Unit,
+    isActive: Boolean = false,
+    enabled: Boolean = true,
+    showsChevron: Boolean = true,
+    modifier: Modifier = Modifier,
+    labelModifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val fill = colors.surfaceContainerHigh.copy(alpha = if (isActive) 1f else 0.7f)
+    val contentAlpha = if (enabled) 1f else 0.38f
+    val fg = (if (isActive) colors.onSurface else colors.secondary).copy(alpha = contentAlpha)
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides fg,
+    ) {
+        Row(
+            modifier = modifier
+                .clip(CircleShape)
+                .background(fill, CircleShape)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leadingIcon?.invoke()
+            Text(
+                text = title,
+                style = IosText.caption.copy(fontWeight = FontWeight.Medium),
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = labelModifier,
+            )
+            if (showsChevron) {
+                Icon(
+                    painterResource(R.drawable.home_toolbar_chevron_down),
+                    contentDescription = null,
+                    modifier = Modifier.size(9.dp),
+                    tint = LocalMuted.current.copy(alpha = contentAlpha),
+                )
             }
         }
     }
 }
 
+/** iOS `attachButton` (ChatComposerBar.swift:552-557): a 34 circle with a 17 Lucide glyph in `Theme.body`. */
+@Composable
+private fun AttachButton(icon: androidx.compose.ui.graphics.painter.Painter, label: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
+        Icon(icon, label, Modifier.size(17.dp))
+    }
+}
+
+/**
+ * A downward drag that starts on the composer puts the keyboard away, as iOS does with a 12pt
+ * vertical drag (ChatComposerBar.swift:240-249). While there is text, drags that start on the field
+ * stay with it so it can still scroll and select; this watches without consuming them.
+ */
+private fun Modifier.pullDownToDismiss(enabled: Boolean, keepsDragsOnField: Boolean, onDismiss: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(keepsDragsOnField) {
+        val threshold = 12.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var dx = 0f
+            var dy = 0f
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                // A drag the field took for its own scrolling or selection is not a dismissal.
+                if (keepsDragsOnField && change.isConsumed) break
+                // Read past a consumption the field made while the draft is empty and its drags are not kept.
+                val delta = change.positionChangeIgnoreConsumed()
+                dx += delta.x
+                dy += delta.y
+                if (dy > threshold && dy > abs(dx)) {
+                    onDismiss()
+                    break
+                }
+            }
+        }
+    }
+
+/**
+ * iOS `trailingButton` and `primaryButton` (ChatComposerBar.swift:580-622): a 34 circle filled in the
+ * heading colour with a surface glyph while there is something to send or a turn to stop, and a 60%
+ * muted one otherwise. A Stop stepped aside for a draft is the muted 18% disc with a heading glyph.
+ */
 @Composable
 private fun TrailingButton(
+    taskComposer: Boolean,
     isStreaming: Boolean,
     hasPayload: Boolean,
     onStop: (() -> Unit)?,
     onSend: () -> Unit,
-    sendQueues: Boolean = false,
-    offersQueue: Boolean = false,
+    action: ComposerAction = ComposerAction.Send,
+    secondary: Boolean = false,
 ) {
-    if (isStreaming && onStop != null) {
-        FilledIconButton(
-            onClick = onStop,
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-        ) {
-            Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), modifier = Modifier.size(16.dp))
-        }
-    } else {
-        FilledIconButton(
-            onClick = onSend,
-            enabled = hasPayload,
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-            ),
-        ) {
-            Icon(if (sendQueues) Icons.Outlined.PlaylistAdd else Icons.Rounded.ArrowUpward, contentDescription = if (offersQueue) stringResource(R.string.composer_queue_message) else stringResource(R.string.send), modifier = Modifier.size(18.dp))
-        }
+    val colors = MaterialTheme.colorScheme
+    val muted = if (taskComposer) LocalMuted.current else colors.onSurfaceVariant
+    val chatCanvas = if (taskComposer) LocalChatCanvas.current else colors.surface
+    val stop = isStreaming && onStop != null
+    val filled = stop || hasPayload
+    val container = when {
+        secondary -> muted.copy(alpha = 0.18f)
+        filled -> colors.onSurface
+        else -> muted.copy(alpha = 0.6f)
+    }
+    val content = if (secondary) colors.onSurface else chatCanvas
+    FilledIconButton(
+        onClick = if (stop) onStop else onSend,
+        enabled = stop || hasPayload,
+        modifier = Modifier.size(34.dp).testTag(if (stop) "composer-stop" else "composer-send"),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = container, contentColor = content,
+            disabledContainerColor = container, disabledContentColor = content,
+        ),
+    ) {
+        // iOS draws every action with a 16pt Lucide glyph (`LucideIcon`, ChatComposerBar.swift:584, 602).
+        val shown = if (stop) ComposerAction.Stop else action
+        Icon(painterResource(shown.icon), contentDescription = stringResource(shown.label), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -1071,10 +1278,13 @@ private fun TrailingButton(
  * pads by the hit box's full overhang, because touches outside a parent's
  * bounds are not delivered and would otherwise shave 8dp off two sides.
  */
+/** The most photos and videos picked at once, as iOS (ChatComposerBar.swift:208). */
+internal const val PhotoLimit = 6
+
 @Composable
-private fun AttachmentTile(attachment: ComposerAttachment, onRemove: () -> Unit) {
+private fun AttachmentTile(attachment: ComposerAttachment, taskComposer: Boolean, onRemove: () -> Unit) {
     Box(Modifier.padding(top = RemoveBadgeHitOverhang, end = RemoveBadgeHitOverhang)) {
-        AttachmentThumbnail(attachment)
+        AttachmentThumbnail(attachment, taskComposer = taskComposer)
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -1092,7 +1302,7 @@ private fun AttachmentTile(attachment: ComposerAttachment, onRemove: () -> Unit)
                 Modifier.size(RemoveBadgeSize).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.composer_remove), tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(10.dp))
+                Icon(painterResource(R.drawable.dock_lucide_x), contentDescription = stringResource(R.string.composer_remove), tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(9.dp))
             }
         }
     }
@@ -1105,31 +1315,68 @@ private val RemoveBadgeOverhang = 5.dp
 /** Offset of the hit box so its centered badge lands at [RemoveBadgeOverhang]. */
 private val RemoveBadgeHitOverhang = (RemoveBadgeHitSize - RemoveBadgeSize) / 2 + RemoveBadgeOverhang
 
+/**
+ * iOS `AttachmentPreview`: a photo's or video's [size] square, or a file's extension on a plain card, 12 corners.
+ * [ring] adds the composer's hairline (ComposerAttachment.swift:135); a sending message's thumbnails have none.
+ */
 @Composable
-private fun AttachmentThumbnail(attachment: ComposerAttachment) {
-    Box(Modifier.size(64.dp)) {
+internal fun AttachmentThumbnail(attachment: ComposerAttachment, size: Dp = 64.dp, ring: Boolean = true, taskComposer: Boolean = false) {
+    Box(Modifier.size(size).then(if (ring) Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp)) else Modifier)) {
         val retainedImage = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.image }
-        if (retainedImage != null) {
+        // A video shows as its posted tile will, as on iOS: its first frame under a play glyph.
+        // The frame is read off the main thread; until then, or if it can't be read, the tile stays black.
+        val video = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.mime.startsWith("video/") }
+        val frame by produceState<ImageBitmap?>(null, video) {
+            value = video?.let { withContext(Dispatchers.IO) { VideoFrames.first(it.source.file, { error("Local video only") }, 256) } }
+        }
+        if (video != null) {
+            Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(Color.Black).testTag("composer-video"), contentAlignment = Alignment.Center) {
+                frame?.let { Image(it, contentDescription = attachment.name, modifier = Modifier.size(size).testTag("composer-video-frame"), contentScale = ContentScale.Crop) }
+                Box(Modifier.size(28.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
+                }
+            }
+        } else if (retainedImage != null) {
             coil3.compose.AsyncImage(model = retainedImage.source.file, contentDescription = attachment.name,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
         } else when (val kind = attachment.kind) {
             is ComposerAttachment.Kind.Image -> {
                 val bmp = remember(kind) { BitmapFactory.decodeByteArray(kind.jpeg, 0, kind.jpeg.size)?.asImageBitmap() }
                 if (bmp != null) {
-                    Image(bmp, contentDescription = attachment.name, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                    Image(bmp, contentDescription = attachment.name, modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                 }
             }
             is ComposerAttachment.Kind.File, is ComposerAttachment.Kind.RetainedFile -> {
-                Column(
+                if (!taskComposer) {
+                    Column(
+                        Modifier.size(size).clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(Icons.Outlined.InsertDriveFile, contentDescription = null)
+                        Text(attachment.fileExtension, style = MaterialTheme.typography.labelSmall)
+                    }
+                } else Column(
                     Modifier
-                        .size(64.dp)
+                        .size(size)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    verticalArrangement = Arrangement.Center,
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(Icons.Outlined.InsertDriveFile, contentDescription = null)
-                    Text(attachment.fileExtension, style = MaterialTheme.typography.labelSmall)
+                    Icon(
+                        painterResource(R.drawable.composer_lucide_file),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                    Text(
+                        attachment.fileExtension.ifBlank { "FILE" },
+                        style = TextStyle(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold),
+                        color = LocalMuted.current,
+                        maxLines = 1,
+                    )
                 }
             }
         }

@@ -20,17 +20,10 @@ struct ChatComposerBar<Controls: View>: View {
     var mentions: MentionSource? = nil
     /// The team voice input transcribes for; nil hides the microphone.
     var voiceTeamId: String? = nil
-    /// Content received by another entry point, imported once without submitting.
-    var initialAttachments: [ComposerAttachment] = []
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     /// Who a message goes to, such as a chat's `#name`; nil asks Nuphos.
     var recipient: String? = nil
     /// Each change raises the keyboard, as choosing to reply does.
     var focusRequest = 0
-    /// A Bot chat keeps its runtime and model visible while the composer is collapsed.
-    var alwaysShowControls = false
-    /// Conditional controls can be absent even when their view type is not EmptyView.
-    var controlsAvailable = true
     var onSend: (ComposerSubmission) -> Void
     var onStop: (() -> Void)? = nil
     /// Shown above the input while expanded (Credentials picker, permission mode).
@@ -42,17 +35,20 @@ struct ChatComposerBar<Controls: View>: View {
     /// page lowers this composer along with its own keyboard.
     @State private var ownsKeyboard = false
     @State private var attachments: [ComposerAttachment] = []
-    @State private var importedInitialAttachments = false
     @State private var showPhotos = false
     @State private var showFiles = false
     @State private var attachmentError: String?
     @State private var preparingSubmission = false
+    /// Counts sends; each one taps the phone once.
+    @State private var sends = 0
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var dictation: VoiceDictation?
     @State private var transcription: Task<Void, Never>?
     @State private var dictationError: String?
     /// The `@Title`s picked into the draft, and the links they are sent as.
     @State private var mentionLinks: [String: URL] = [:]
+    /// The field's height, animated toward the hidden text's.
+    @State private var fieldHeight: CGFloat?
     #if canImport(UIKit)
     @State private var pasteHandler = ComposerPaste()
     #endif
@@ -74,10 +70,10 @@ struct ChatComposerBar<Controls: View>: View {
         #endif
     }
     private var expanded: Bool { focused || hasPayload }
-    private var hasControls: Bool { controlsAvailable && Controls.self != EmptyView.self }
+    private var hasControls: Bool { Controls.self != EmptyView.self }
     private var mentionQuery: String? { mentions == nil ? nil : SessionMention.query(in: text) }
     /// Nothing until the sessions are listed, so the list never opens part-filled.
-    private var mentionResults: [AgentConversation] {
+    private var mentionResults: [any MentionTarget] {
         guard let query = mentionQuery, let sessions = mentions?.sessions else { return [] }
         return SessionMention.sessions(sessions, matching: query)
     }
@@ -92,7 +88,7 @@ struct ChatComposerBar<Controls: View>: View {
         // focus in a loop.
         // Collapsed, the controls row is zero high; spacing around it would
         // stay, so a collapsed composer has none.
-        VStack(alignment: .leading, spacing: expanded || alwaysShowControls ? 8 : 0) {
+        VStack(alignment: .leading, spacing: expanded ? 8 : 0) {
             // The controls own the sheets they present (agent setup, pickers).
             // A text field in one of those sheets takes focus from the
             // composer, so the row stays mounted while collapsed; removing it
@@ -102,10 +98,10 @@ struct ChatComposerBar<Controls: View>: View {
                     HStack(spacing: 8) { controls() }
                         .padding(.horizontal, 12)
                 }
-                .frame(height: expanded || alwaysShowControls ? nil : 0)
-                .opacity(expanded || alwaysShowControls ? 1 : 0)
-                .allowsHitTesting(expanded || alwaysShowControls)
-                .accessibilityHidden(!expanded && !alwaysShowControls)
+                .frame(height: expanded ? nil : 0)
+                .opacity(expanded ? 1 : 0)
+                .allowsHitTesting(expanded)
+                .accessibilityHidden(!expanded)
             }
 
             if expanded, !mentionResults.isEmpty || !mentionDevices.isEmpty {
@@ -166,21 +162,16 @@ struct ChatComposerBar<Controls: View>: View {
         .glass(interactive: true, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .animation(.snappy(duration: 0.28), value: expanded)
         .animation(.snappy(duration: 0.25), value: attachments)
-        .animation(.easeOut(duration: 0.15), value: hasText)
         .animation(.easeOut(duration: 0.15), value: isStreaming)
         .animation(.snappy(duration: 0.25), value: dictation == nil)
-        .animation(.snappy(duration: 0.25), value: mentionResults)
+        .animation(.snappy(duration: 0.25), value: mentionResults.map(\.sessionId))
         // Listed as the composer appears and again on each focus, so a failed listing is retried
         // and new Bots and Tasks show up before the next `@`.
         .task(id: "\(mentions?.teamId ?? "")|\(focused)") {
             if focused || mentions?.sessions == nil { await mentions?.refresh() }
         }
-        .onAppear {
-            guard !importedInitialAttachments else { return }
-            importedInitialAttachments = true
-            attachments.append(contentsOf: initialAttachments)
-        }
         .onDisappear(perform: cancelDictation)
+        .sensoryFeedback(.impact(weight: .light), trigger: sends)
         .onChange(of: focused) { _, focused in if focused { ownsKeyboard = true } }
         #if canImport(UIKit)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in ownsKeyboard = focused }
@@ -199,14 +190,14 @@ struct ChatComposerBar<Controls: View>: View {
             photoItems = []
             Task {
                 for item in items {
-                    if let attachment = await ComposerAttachment.load(item, temporaryDirectory: temporaryDirectory) { attachments.append(attachment) }
+                    if let attachment = await ComposerAttachment.load(item) { attachments.append(attachment) }
                     else { attachmentError = String(localized: "Couldn’t prepare this photo or video. Try a different one or choose it from Files.") }
                 }
             }
         }
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result {
-                attachments.append(contentsOf: urls.compactMap { ComposerAttachment.load(fileURL: $0, temporaryDirectory: temporaryDirectory) })
+                attachments.append(contentsOf: urls.compactMap { ComposerAttachment.load(fileURL: $0) })
             }
         }
         .alert("Couldn't send attachment", isPresented: Binding(get: { attachmentError != nil }, set: { if !$0 { attachmentError = nil } })) {
@@ -220,6 +211,10 @@ struct ChatComposerBar<Controls: View>: View {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-focus-composer") { focused = true }
             if args.contains("-preview-attachments"), attachments.isEmpty { attachments = Self.previewAttachments() }
+            // A video as Photos hands one over: a movie file named Video.<ext>.
+            if let video = ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_VIDEO"], attachments.isEmpty {
+                attachments = [ComposerAttachment(name: "Video.mp4", kind: .file(URL(fileURLWithPath: video)))]
+            }
             if args.contains("-open-photos") { showPhotos = true }
             if args.contains("-open-files") { showFiles = true }
         }
@@ -263,36 +258,47 @@ struct ChatComposerBar<Controls: View>: View {
     /// input method. Only the hidden text sizes it, a full line wide and one to
     /// eight lines tall, since the text view would grow with its draft; the
     /// trailing space keeps an empty draft one line tall and counts a final
-    /// line break as a line.
+    /// line break as a line. The text view resizes in one frame whatever the
+    /// transaction says, so the field takes the hidden text's height as state
+    /// and animates it, and a paste or a cleared draft grows or shrinks the
+    /// composer instead of jumping.
     private var field: some View {
-        Text(text + " ")
-            .lineLimit(1...8)
-            .padding(Self.textInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .hidden()
-            .overlay {
-                ZStack(alignment: .topLeading) {
-                    if text.isEmpty {
-                        Text(prompt)
-                            .lineLimit(1)
-                            .foregroundStyle(.tertiary)
-                            .padding(Self.textInset)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                    TextEditor(text: $text)
-                        .scrollContentBackground(.hidden)
-                        .focused($focused)
-                        .accessibilityLabel(Text(prompt))
-                        // The numeric keypad's Enter may arrive as its own key.
-                        .onKeyPress(keys: [.return, KeyEquivalent("\u{3}")], phases: .down) { press in
-                            guard ComposerReturn.on(press.modifiers, composing: composing) == .send
-                            else { return .ignored }
-                            send(keepingFocus: true)
-                            return .handled
-                        }
-                }
+        ZStack(alignment: .topLeading) {
+            if text.isEmpty {
+                Text(prompt)
+                    .lineLimit(1)
+                    .foregroundStyle(.tertiary)
+                    .padding(Self.textInset)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
+            TextEditor(text: $text)
+                .scrollContentBackground(.hidden)
+                .focused($focused)
+                .accessibilityLabel(Text(prompt))
+                // The numeric keypad's Enter may arrive as its own key.
+                .onKeyPress(keys: [.return, KeyEquivalent("\u{3}")], phases: .down) { press in
+                    guard ComposerReturn.on(press.modifiers, composing: composing) == .send
+                    else { return .ignored }
+                    send(keepingFocus: true)
+                    return .handled
+                }
+        }
+        .frame(maxWidth: .infinity)
+        // One line until the hidden text has been measured.
+        .frame(height: fieldHeight ?? Self.textInset.top + Self.textInset.bottom + 22)
+        .background(alignment: .top) {
+            Text(text + " ")
+                .lineLimit(1...8)
+                .padding(Self.textInset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if fieldHeight == nil { fieldHeight = height }
+                    else { withAnimation(.snappy(duration: 0.25)) { fieldHeight = height } }
+                }
+        }
         // The text view's own inset, taken back so the text sits where the field's did.
         .padding(.horizontal, -Self.textInset.leading)
         .padding(.vertical, -Self.textInset.top)
@@ -344,7 +350,7 @@ struct ChatComposerBar<Controls: View>: View {
                         .foregroundStyle(Theme.muted)
                 }
             }
-            ForEach(mentionResults) { conversation in
+            ForEach(mentionResults, id: \.sessionId) { conversation in
                 // A Bot wears its face, a Task its runtime mark, as everywhere else.
                 mentionRow(title: conversation.displayTitle) { pickMention(conversation) } icon: {
                     AgentAvatar(agentId: conversation.sessionId, runtime: conversation.agentRuntime, size: 20)
@@ -371,11 +377,12 @@ struct ChatComposerBar<Controls: View>: View {
         .buttonStyle(.plain)
     }
 
-    private func pickMention(_ conversation: AgentConversation) {
-        guard let source = mentions,
-              let link = SessionLink.url(teamId: conversation.teamId ?? source.teamId, sessionId: conversation.sessionId)
-        else { return }
+    private func pickMention(_ conversation: any MentionTarget) {
+        guard let source = mentions else { return }
+        let link = SessionMention.link(for: conversation, in: source)
+        guard link != nil || source.chatAgentIds.contains(conversation.sessionId) else { return }
         let name = "@" + (conversation.title.isEmpty ? conversation.sessionId : conversation.title)
+        // The chat's own agent goes as the name, dropping a link an earlier pick gave it.
         mentionLinks[name] = link
         text = SessionMention.insert(name, into: text)
     }
@@ -534,7 +541,7 @@ struct ChatComposerBar<Controls: View>: View {
                     text += string
                 } else if !allowsAttachments {
                     attachmentError = String(localized: "Send attachments after this turn; it takes text now.")
-                } else if let attachment = await ComposerAttachment.load(pasted: provider, temporaryDirectory: temporaryDirectory) {
+                } else if let attachment = await ComposerAttachment.load(pasted: provider) {
                     attachments.append(attachment)
                 } else {
                     attachmentError = String(localized: "Couldn’t paste this item. Try choosing it from Files.")
@@ -644,6 +651,7 @@ struct ChatComposerBar<Controls: View>: View {
                 mentionLinks = [:]
                 attachments.removeAll { attachment in draft.attachments.contains { $0.id == attachment.id } }
                 focused = keepingFocus
+                sends += 1
                 onSend(submission)
             } catch {
                 attachmentError = error.localizedDescription
@@ -720,16 +728,21 @@ struct ComposerChip: View {
 
 /// A brand mark from the asset catalog, sized like an inline symbol.
 /// Monochrome marks are template images and take the foreground colour.
+/// An asset-catalog mark; without one it holds the same space empty, never a guess.
 struct BrandLogo: View {
-    let name: String
+    let name: String?
     var size: CGFloat = 16
 
     var body: some View {
-        Image(name)
-            .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        Group {
+            if let name {
+                Image(name).resizable().scaledToFit()
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 

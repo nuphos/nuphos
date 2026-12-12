@@ -1,9 +1,9 @@
 // A computer's own setup failing a turn, said as what to do there, never the raw error.
 // #3401: an agent that cannot reach its model API is told what to check, not EPROTO.
-import { writeFileSync, rmSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 
-import { botCliLocalScenarios } from './bot-cli-local-scenarios.ts'
-import { artifacts } from './processes.ts'
+import { inDatabase } from './agent-sign-in-scenarios.ts'
+import { artifacts, until } from './processes.ts'
 import { newTask, pickAgent, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -47,40 +47,9 @@ export const providerUnreachableScenarios: Scenario[] = [
     },
   },
   {
-    // A Bot's chat, where a Bot's first and later turns fail (Bot onboarding, 2026-11-19): the
-    // line says what to do, not "couldn't reply." alone, and never the raw spawn error.
-    name: 'a Bot whose Codex install is missing its binary says in its chat to install it again',
-    expected: /Codex process has exited with code 1:.*spawn \/Users\/e2e\/[^"]*ENOENT/,
-    run: async (page) => {
-      await page.getByRole('tab', { name: /^Bots/ }).click()
-      await page.getByRole('button', { name: 'New', exact: true }).click()
-      await page.getByRole('menuitem', { name: 'New Bot', exact: true }).click()
-      await page.getByRole('textbox', { name: 'Bot name' }).fill('E2E Broken Codex')
-      await page.getByRole('button', { name: 'Create', exact: true }).click()
-      await page
-        .getByText('POSTED E2E_DELIVERY:missing', { exact: true })
-        .filter({ visible: true })
-        .waitFor()
-      await send(page, 'Start Codex E2E_CODEX_BROKEN E2E_DELIVERY:bot-codex-broken')
-      await page
-        .getByText(`couldn’t reply: ${REINSTALL}`)
-        .filter({ visible: true })
-        .first()
-        .waitFor()
-      if (await page.getByRole('button', { name: /^Install (Codex|Claude Code)$/ }).count())
-        throw new Error('Another computer must not offer Install here')
-      await page.evaluate(() => {
-        document.documentElement.classList.remove('dark')
-        document.documentElement.classList.add('light')
-      })
-      await page.screenshot({ path: `${artifacts}/bot-codex-broken.png` })
-      const raw = await page.getByText(/ENOENT|codex-darwin-arm64|process has exited/).count()
-
-      if (raw > 0) throw new Error(`The Bot chat shows the raw error ${raw} times`)
-    },
-  },
-  {
-    name: 'a Bot onboarding turn whose Codex binary is missing shows its repair sentence',
+    // The chat no longer says a Bot couldn't reply: a new Bot whose setup turn fails keeps
+    // its plain welcome, and the record stays only to wake it once it is moved.
+    name: 'a new Bot whose setup turn fails keeps its plain welcome',
     expected: /Codex process has exited with code 1:.*spawn \/Users\/e2e\/[^"]*ENOENT/,
     run: async (page, stack) => {
       const broken = `${stack.acpLog}.codex-broken-onboarding`
@@ -92,22 +61,31 @@ export const providerUnreachableScenarios: Scenario[] = [
       writeFileSync(broken, '')
       try {
         await page.getByRole('button', { name: 'Create', exact: true }).click()
+        await until(
+          'the setup turn’s couldn’t-reply record',
+          async () =>
+            inDatabase(
+              stack.mongoUri,
+              `const bot = await db.collection('agent_conversations').findOne({ title: 'Onboarding Codex' })
+              const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId } } })
+              console.log(row ? 'yes' : 'no')`,
+            ) === 'yes',
+          120_000,
+        )
         await page
-          .getByText(`couldn’t reply: ${REINSTALL}`)
-          .filter({ visible: true })
-          .first()
+          .getByText('You can start by telling Onboarding Codex what you would like to do.')
           .waitFor()
-        if (await page.getByRole('button', { name: /^Install (Codex|Claude Code)$/ }).count())
-          throw new Error('Another computer must not offer Install here')
         await page.evaluate(() => {
           document.documentElement.classList.remove('dark')
           document.documentElement.classList.add('light')
         })
         await page.screenshot({ path: `${artifacts}/bot-onboarding-codex-broken-light.png` })
+        const said = await page.getByText(/couldn’t reply|first reply could not be sent/).count()
+
+        if (said > 0) throw new Error(`The chat still says the Bot could not reply ${said} times`)
       } finally {
         rmSync(broken, { force: true })
       }
     },
   },
-  ...botCliLocalScenarios,
 ]

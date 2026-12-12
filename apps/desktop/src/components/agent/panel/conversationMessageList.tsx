@@ -3,6 +3,7 @@ import { Fragment, useMemo } from 'react'
 
 import { t } from '../../../i18n'
 import { runtimeAllows, runtimeIsExecuting } from '../../../lib/runtimeExecution'
+import { useReactionTarget } from '../../reactions/useReactionTarget'
 import { useReportVisibleError } from '../../VisibleErrorReporter'
 import {
   useOpenRequestedArtifact,
@@ -12,6 +13,7 @@ import {
 import { conversationActivity } from './activity'
 import { AssistantMessage } from './AssistantMessage'
 import { toolAnchorIds } from './chatTarget'
+import { CardConversationContext } from './connectCardContext'
 import { DecisionCardsProvider } from './DecisionCardsProvider'
 import { AgentHomeAnimation } from './homeAnimation'
 import { OpenQuestionCards } from './OpenQuestionCards'
@@ -73,6 +75,8 @@ function MessageList({
   usePublishSessionArtifacts(tab.sessionId, tab.messages)
   useOpenRequestedArtifact(tab.sessionId, teamId, onOpenNuphosLink)
   const downloadsByMessage = useTransferDownloads(tab, teamId, hasEarlier)
+  // Whoever may reply may react, to any message (the rating stays the owner's).
+  const reactTo = useReactionTarget(teamId, tab.sessionId, !tab.readOnly)
   const messages = useMemo(() => collapseRepeatedFailures(tab.messages), [tab.messages])
   const timeline = placeTimelineEvents(messages, tab.timelineEvents, hasEarlier)
   // Events newer than the moment this session was opened animate in; the ones
@@ -129,6 +133,7 @@ function MessageList({
         // team views get copy + time but no vote buttons.
         onMessageFeedback={tab.readOnly || tab.foreign ? undefined : onMessageFeedback}
         onRequestFeedbackComment={onRequestFeedbackComment}
+        reactTo={isStreamingMessage ? undefined : reactTo}
       />
     </div>
   )
@@ -193,6 +198,7 @@ function MessageList({
                   teamId={teamId}
                   onOpenNuphosLink={onOpenNuphosLink}
                   onEdit={onEditMessage?.allowed(m) ? onEditMessage.edit : undefined}
+                  reactTo={reactTo}
                 />
               </div>
             ) : (
@@ -274,9 +280,18 @@ function MessageList({
 
 /** The transcript; each choice card reads its answer from the replies after it. */
 export function ConversationMessageList(props: Parameters<typeof MessageList>[0]) {
+  const { teamId } = props
+  const { sessionId, title: name } = props.tab
+  const conversation = useMemo(
+    () => (teamId && sessionId ? { teamId, sessionId, name } : null),
+    [teamId, sessionId, name],
+  )
+
   return (
     <DecisionCardsProvider messages={props.tab.messages} waiting={props.tab.waitingAnswers}>
-      <MessageList {...props} />
+      <CardConversationContext.Provider value={conversation}>
+        <MessageList {...props} />
+      </CardConversationContext.Provider>
     </DecisionCardsProvider>
   )
 }

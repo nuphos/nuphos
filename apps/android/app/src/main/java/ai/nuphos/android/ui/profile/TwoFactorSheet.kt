@@ -80,12 +80,11 @@ fun TwoFactorSheet(onDismiss: () -> Unit) {
         catch (e: Exception) { if (e.needsFreshSignIn()) TwoFactorLoad.SignInAgain else TwoFactorLoad.Failed }
     }
     LaunchedEffect(token) { refresh() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PushedPage(stringResource(R.string.profile_two_factor), onDismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.profile_two_factor), style = MaterialTheme.typography.headlineSmall)
             Text(
                 stringResource(R.string.profile_two_factor_intro),
                 style = MaterialTheme.typography.bodyMedium,

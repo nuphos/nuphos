@@ -94,8 +94,9 @@ export async function recordDeviceExecAudit(input: DeviceExecAuditInput): Promis
     const entry = await buildDeviceExecAuditEntry(input)
 
     if (input.operationId) {
+      // `$type` matches the partial index's filter; without it the planner cannot use the index.
       await deviceExecAudit().updateOne(
-        { operationId: input.operationId },
+        { operationId: { $eq: input.operationId, $type: 'string' } },
         { $set: entry },
         { upsert: true },
       )

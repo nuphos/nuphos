@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Teams and the conversation list for the Agent page. One per signed-in
-/// session; owns pagination, search and the selected team.
+/// session; owns the listing, search and the selected team.
 @Observable
 final class AgentStore {
     /// What failed, and how to try it again.
@@ -16,12 +16,12 @@ final class AgentStore {
         case idle, loading, loaded, failed(String)
     }
 
-    static let pageSize = 30
     private var lastTeamKey: String { "nuphos.workspace.lastTeamId.\(LaunchCache.accountKey(token))" }
 
     private(set) var teams: [Team] = []
     private(set) var teamsPhase: Phase = .idle
-    private(set) var selectedTeam: Team?
+    /// The share extension posts to this team's Bots (#5732).
+    private(set) var selectedTeam: Team? { didSet { publishSharingContext() } }
 
     private(set) var conversations: [AgentConversation] = [] {
         didSet { BotFaces.shared.learn(conversations) }
@@ -34,9 +34,6 @@ final class AgentStore {
     private var workspaceScope = 0
     /// Conversations with a Watch or Unwatch on its way.
     private(set) var watchChanges: Set<String> = []
-    private(set) var isLoadingMore = false
-    private(set) var hasMore = false
-    private var nextCursor: String?
 
     // MARK: - Chats (channels)
 
@@ -44,8 +41,7 @@ final class AgentStore {
     private(set) var channels: [AgentConversation] = [] {
         didSet { BotFaces.shared.learn(channels) }
     }
-    /// The viewer's Bots, own and shared, listed by the server rather than found in the
-    /// loaded history. A shared one is in no history here, so its face is learned from this.
+    /// The viewer's own Bots, listed by the server rather than found in the loaded history.
     private(set) var bots: [AgentConversation] = [] {
         didSet { BotFaces.shared.learn(bots) }
     }
@@ -53,30 +49,67 @@ final class AgentStore {
     private(set) var channelsLoaded = false
 
     /// Both listings the desktop sidebar reads: chats of one's own, then the ones joined.
-    /// Then the Bots in the same two, for those that have no chat yet: one shared
-    /// with the viewer is theirs to open too (#3852).
+    /// Then one's Bots, for those that have no chat yet.
     func loadChannels() async {
         guard let team = selectedTeam else { return }
         let query = search
         var rows: [AgentConversation] = []
-        var botRows: [AgentConversation] = []
         for scope in ["mine", "shared"] {
             guard let page = try? await NuphosAPI.conversations(
                 token: token, teamId: team.id, limit: 100, search: query, scope: scope, channels: true
-            ), let botPage = try? await NuphosAPI.conversations(
-                token: token, teamId: team.id, limit: 100, search: query, scope: scope, bots: true
             ) else { return }
             let seen = Set(rows.map(\.sessionId))
             rows += page.conversations.filter { !seen.contains($0.sessionId) }
-            let seenBots = Set(botRows.map(\.sessionId))
-            botRows += botPage.conversations.filter { !seenBots.contains($0.sessionId) }
         }
+        guard let botPage = try? await NuphosAPI.conversations(
+            token: token, teamId: team.id, limit: 100, search: query, bots: true
+        ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
-        bots = botRows.sorted { $0.lastActiveAt > $1.lastActiveAt }
+        bots = botPage.conversations
+        // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
+        if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
+        // A chat the device keeps, which is behind the posts its preview shows, is read now:
+        // opened, it shows them at once, as its preview already does (#5791). It is compared
+        // with what it holds, not with the last list, so a read that failed or never ran is
+        // made by the next list read. A read still running is left to finish.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil {
+            let id = row.sessionId
+            guard let kept = openedChannels[id] ?? (LaunchCache.chat(id, token: token) != nil ? channel(for: row) : nil),
+                  kept.revision?.messageCount.map({ $0 != row.messageCount }) == true else { continue }
+            catchUps[id] = Task {
+                await kept.refresh(force: true)
+                catchUps[id] = nil
+            }
+        }
     }
+
+    /// Every chat, all pages of both listings.
+    private func allChats(teamId: String) async throws -> [AgentConversation] {
+        var rows: [AgentConversation] = []
+        for scope in ["mine", "shared"] {
+            var cursor: String?
+            var cursors: Set<String> = []
+            while true {
+                let page = try await NuphosAPI.conversations(
+                    token: token, teamId: teamId, cursor: cursor, limit: 100, scope: scope, channels: true
+                )
+                let seen = Set(rows.map(\.sessionId))
+                rows += page.conversations.filter { !seen.contains($0.sessionId) }
+                guard page.hasMore, let next = page.nextCursor, cursors.insert(next).inserted else { break }
+                cursor = next
+            }
+        }
+        return rows
+    }
+
+    /// Kept chats being read because the list showed them changed, one read at a time per chat.
+    /// Opening one leaves its read running: a read that lands after a newer one is dropped.
+    private var catchUps: [String: Task<Void, Never>] = [:]
+    /// The chat `poll` reads, which needs no read from the list.
+    private var polledChannel: String?
 
     func channel(for conversation: AgentConversation) -> ChannelSession {
         channel(sessionId: conversation.sessionId, title: title(of: conversation), teamId: conversation.teamId)
@@ -90,6 +123,10 @@ final class AgentStore {
     /// The open agent conversation's idle poll, owned here for the same reason.
     private var conversationPoll: (session: ChatSession, task: Task<Void, Never>)?
 
+    /// The chats opened last, newest first. Reopening one shows the
+    /// transcript it already has while it reads the conversation again (#3525).
+    @ObservationIgnored private var recentSessions: [ChatSession] = []
+
     /// The polls hold only their conversation, so they would outlive a signed-out store.
     deinit {
         channelPoll?.cancel()
@@ -99,6 +136,7 @@ final class AgentStore {
     /// Polls `channel` alone, or nothing when no chat is open.
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
+        polledChannel = channel?.channelId
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
@@ -118,14 +156,24 @@ final class AgentStore {
         if conversationPoll?.session === session { follow(nil) }
     }
 
+    /// Chats opened since sign-in: one opened again shows what it last read at once,
+    /// while its poll reads it again (#3525). One that failed to load starts over, as an agent session does.
+    private var openedChannels: [String: ChannelSession] = [:]
+
     func channel(sessionId: String, title: String, teamId: String? = nil) -> ChannelSession {
-        let channel = ChannelSession(token: token, teamId: teamId ?? selectedTeam?.id ?? "", channelId: sessionId, title: title)
+        let channel = openedChannels[sessionId].flatMap { $0.loadError == nil ? $0 : nil } ?? {
+            let fresh = ChannelSession(token: token, teamId: teamId ?? selectedTeam?.id ?? "", channelId: sessionId, title: title)
+            // The list row's icon shows at once; the chat's own load keeps it current.
+            let row = channels.first { $0.sessionId == sessionId }
+            fresh.faces = row?.faces ?? []
+            fresh.groupPhoto = row?.groupPhoto
+            fresh.botId = row?.botId
+            return fresh
+        }()
+        // Who is signed in may have loaded since the chat was first opened.
         channel.viewerId = userId
         channel.me = me
-        // The list row's icon shows at once; the chat's own load keeps it current.
-        let row = channels.first { $0.sessionId == sessionId }
-        channel.faces = row?.faces ?? []
-        channel.botId = row?.botId
+        openedChannels[sessionId] = channel
         return channel
     }
 
@@ -166,22 +214,82 @@ final class AgentStore {
         return observations.value(team: row.teamId ?? selectedTeam?.id ?? "", session: row.sessionId)?.turnActive == true
     }
 
+    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
+    func pinState(_ row: AgentConversation) -> BotWidgetSnapshot.State {
+        let bot = row.isBot ? row : bot(of: row)
+        let runs = bot.map { [$0] + threads(of: $0) } ?? []
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: inTurn) { return .running }
+        let team = row.teamId ?? selectedTeam?.id ?? ""
+        return unread.contains(team: team, session: row.sessionId) ? .unread : .read
+    }
+
+    /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
+    var widgetBots: [BotWidgetSnapshot.Bot] {
+        guard let team = selectedTeam?.id else { return [] }
+        return botsList.compactMap { row in
+            guard let bot = bot(of: row) else { return nil }
+            return BotWidgetSnapshot.Bot(
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) },
+                state: pinState(row))
+        }
+    }
+
+    /// Hands the widgets what the Bots page shows now. The share extension lists Bots too, but never publishes.
+    func publishWidgets(_ bots: [BotWidgetSnapshot.Bot]) {
+        guard !isShareEntry else { return }
+        BotWidgetSnapshot.write(bots: bots)
+    }
+
     /// What a Bot dispatched itself: its direct threads, not Bots.
     func threads(of bot: AgentConversation) -> [AgentConversation] {
         conversations.filter { !$0.isBot && $0.parentSessionId == bot.sessionId }
     }
 
-    /// Rows that ask for the viewer on Bots and on Tasks, as Desktop badges
-    /// its pages. Open questions count in the Inbox, not here (#2669).
-    var pageCounts: [HomePage: Int] {
+    /// Unread Tasks that ask for the viewer, as Desktop badges its Tasks page.
+    /// Open questions count in the Inbox, not here (#2669).
+    var unreadTaskCount: Int {
         let team = selectedTeam?.id ?? ""
-        let asks = { (row: AgentConversation) in
-            !row.isWaiting && self.unread.contains(team: row.teamId ?? team, session: row.sessionId)
-        }
-        return [.chats: channels.filter(asks).count, .agent: listedConversations.filter(asks).count]
+        return listedConversations.filter {
+            !$0.isWaiting && unread.contains(team: $0.teamId ?? team, session: $0.sessionId)
+        }.count
     }
 
     // MARK: - Archive
+
+    /// The viewer's archived conversations, newest archived first, a page at a time.
+    private(set) var archived: [AgentConversation] = []
+    private(set) var archivedFailed = false
+    /// Whether the read that failed was a next page, so Retry repeats that read.
+    private var archivedFailedMore = false
+    private var archivedCursor: String?
+    var archivedHasMore: Bool { archivedCursor != nil }
+
+    func loadArchived(more: Bool = false) async {
+        guard let team = selectedTeam?.id else { return }
+        do {
+            let page = try await NuphosAPI.conversations(
+                token: token, teamId: team, cursor: more ? archivedCursor : nil, archived: true
+            )
+            guard team == selectedTeam?.id else { return }
+            let seen = more ? Set(archived.map(\.sessionId)) : []
+            archived = (more ? archived : []) + page.conversations.filter { !seen.contains($0.sessionId) }
+            archivedCursor = page.hasMore ? page.nextCursor : nil
+            archivedFailed = false
+        } catch {
+            guard team == selectedTeam?.id else { return }
+            archivedFailed = true
+            archivedFailedMore = more
+        }
+    }
+
+    /// Repeats the archived read that failed. Rows still shown after a failed reopen
+    /// do not make it a next page: that would append to them and keep them stale.
+    func retryArchived() async {
+        await loadArchived(more: archivedFailedMore)
+    }
 
     func archive(sessionId: String, teamId: String?) async {
         guard let teamId = teamId ?? selectedTeam?.id else { return }
@@ -193,7 +301,9 @@ final class AgentStore {
             // An archived Bot comes back folded, as on Desktop.
             updateFolds { _ = $0.remove("bots:\(sessionId)") }
             // A Bot goes with its chat on the server, so the chats list drops it too.
-            await loadChannels()
+            async let chats: () = loadChannels()
+            async let archivedLoad: () = loadArchived()
+            _ = await (chats, archivedLoad)
         } catch {
             rowActionFailed(error, scope: scope) { [weak self] in await self?.archive(sessionId: sessionId, teamId: teamId) }
         }
@@ -229,11 +339,9 @@ final class AgentStore {
         }
     }
 
-    /// Drops a chat that was archived. The poller
-    /// keeps rows its first page misses, so it would not drop it; reads
-    /// already in flight are discarded so they cannot bring it back. Before
-    /// the list has loaded, the discarded read is the load itself, so start
-    /// it again.
+    /// Drops a chat that was archived. Reads already in flight are
+    /// discarded so they cannot bring it back. Before the list has loaded,
+    /// the discarded read is the load itself, so start it again.
     func removeFromList(_ sessionId: String) {
         conversations.removeAll { $0.sessionId == sessionId }
         if phase == .loaded { loadGeneration += 1 } else { Task { await reload() } }
@@ -249,11 +357,18 @@ final class AgentStore {
 
     /// The Tasks rows: agent-opened threads under the conversation that opened them.
     var nestedConversations: [NestedConversation] {
-        ConversationNesting.nest(listedConversations, folded: foldedThreads[selectedTeam?.id ?? ""] ?? [], byFamily: true)
+        let team = selectedTeam?.id ?? ""
+        return ConversationNesting.nest(
+            ConversationNesting.withProjects(listedConversations), folded: foldedThreads[team] ?? [],
+            attention: { $0.isWaiting || self.unread.contains(team: $0.teamId ?? team, session: $0.sessionId) }
+        )
     }
 
     /// The Bots rows: each chat or Bot, flat. What a Bot dispatched opens from its page (#3592).
-    var nestedBots: [NestedConversation] { ConversationNesting.nest(botsList) }
+    /// A pinned row sits in the pin shelf instead, as on Desktop; a search hides the shelf, so it lists them all.
+    var nestedBots: [NestedConversation] {
+        ConversationNesting.nest(search.isEmpty ? botsList.filter { !isPinned($0) } : botsList)
+    }
 
     func isFolded(_ sessionId: String) -> Bool {
         foldedThreads[selectedTeam?.id ?? ""]?.contains(sessionId) == true
@@ -264,8 +379,11 @@ final class AgentStore {
     /// The viewer's favorites in this team, which Desktop pins Bots and chats into.
     private(set) var favorites: SidebarFavorites?
 
+    /// The pins the last launch showed, until the favorites are read (#5763).
+    private var launchPins: [String]?
+
     /// Pinned chats and Bots, in the order they were pinned or arranged.
-    private var pinnedIds: [String] { favorites?.entries.compactMap(\.sessionId) ?? [] }
+    private var pinnedIds: [String] { favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins ?? [] }
 
     /// The pin shelf above Bots: only Bots and chats pin; an older Task pin stays stored.
     var pins: [AgentConversation] {
@@ -339,6 +457,10 @@ final class AgentStore {
         guard let teamId = selectedTeam?.id, !creatingBot else { return nil }
         creatingBot = true
         defer { creatingBot = false }
+        // `channels` is the first 100 chats and may be a stale read: only the whole listing says there is none.
+        if let chat = try await allChats(teamId: teamId).first(where: { $0.botId == botId }) {
+            return channel(for: chat)
+        }
         let scope = workspaceScope
         let id = try await AgentChatAPI.createBotChannel(token: token, teamId: teamId, botId: botId)
         guard scope == workspaceScope else { return nil }
@@ -356,6 +478,28 @@ final class AgentStore {
         guard scope == workspaceScope else { return nil }
         await reload(afterChange: true)
         return id
+    }
+
+    /// New Group Chat: the chat, then its people and Bots, as Desktop's dialog adds them.
+    /// Throws only when no chat was made, so the sheet keeps its name and picks. Once
+    /// it exists the chat opens anyway, saying when anyone could not be added.
+    func createGroupChat(title: String, people: [String], bots: [String]) async throws -> ChannelSession? {
+        guard let teamId = selectedTeam?.id else { return nil }
+        let scope = workspaceScope
+        let id = try await AgentChatAPI.createChannel(token: token, teamId: teamId, group: true, title: title)
+        let chat = channel(sessionId: id, title: title, teamId: teamId)
+        var missed = false
+        if !people.isEmpty {
+            struct Invite: Encodable { let userIds: [String]; let grantComputerUse: Bool }
+            do { _ = try await chat.access("POST", body: Invite(userIds: people, grantComputerUse: false)) } catch { missed = true }
+        }
+        for bot in bots {
+            do { try await chat.addAgent(bot) } catch { missed = true }
+        }
+        guard scope == workspaceScope else { return nil }
+        if missed { chat.notice = String(localized: "Some people or Bots couldn’t be added. Add them from Members.") }
+        await loadChannels()
+        return chat
     }
 
     /// "Make this a Bot" or "Turn into a Task". Whether it was saved.
@@ -420,18 +564,16 @@ final class AgentStore {
         guard let team = selectedTeam else { return }
         selectedRuntimeId = runtime.id
         UserDefaults.standard.set(runtime.id, forKey: runtimeKey(for: team))
-        publishSharingContext()
     }
 
-    func loadRuntimes(force: Bool = false) async {
-        guard let team = selectedTeam, force || !runtimesLoaded else { return }
+    func loadRuntimes() async {
+        guard let team = selectedTeam else { return }
         do {
             let next = try await NuphosAPI.runtimeInstances(token: token, teamId: team.id)
             guard !Task.isCancelled, selectedTeam?.id == team.id else { return }
             runtimes = next
             runtimesError = nil
             runtimesLoaded = true
-            publishSharingContext()
         } catch {
             guard !Task.isCancelled, selectedTeam?.id == team.id else { return }
             runtimesError = error.localizedDescription
@@ -480,9 +622,23 @@ final class AgentStore {
 
     func loadQuotas() async {
         guard let team = selectedTeam,
-              let list = try? await NuphosAPI.runtimeQuotas(token: token, teamId: team.id),
-              team.id == selectedTeam?.id else { return }
-        quotas = Dictionary(list.map { ($0.runtimeId, $0) }) { _, last in last }
+              let list = try? await NuphosAPI.runtimeQuotas(token: token, teamId: team.id) else { return }
+        // Only a runtime with free credit is asked for its model, all at once.
+        var spent = list.filter { !$0.reportsFreeCredit }
+        await withTaskGroup(of: RuntimeQuota.self) { group in
+            for quota in list where quota.reportsFreeCredit {
+                group.addTask { [self] in quota.spent(by: await runtimeModel(team: team.id, runtime: quota.runtimeId)) }
+            }
+            for await quota in group { spent.append(quota) }
+        }
+        guard team.id == selectedTeam?.id else { return }
+        quotas = Dictionary(spent.map { ($0.runtimeId, $0) }) { _, last in last }
+    }
+
+    private func runtimeModel(team: String, runtime: String) async -> String? {
+        guard let data = try? await AgentChatAPI.send("GET", "teams/\(team)/agent-runtimes/\(runtime)/model-config",
+                                                      token: token, body: Optional<Int>.none, timeout: 20) else { return nil }
+        return (try? JSONDecoder().decode(SessionConfigState.self, from: data))?.model?.currentValue
     }
 
     private(set) var newModelConfig: SessionConfigState?
@@ -500,12 +656,15 @@ final class AgentStore {
         return "Model"
     }
 
-    /// The model a Bot runs, as its own Task's model settings name it; nil when unknown.
-    func botModel(_ botId: String) async -> String? {
-        guard let team = selectedTeam?.id,
-              let config = try? await AgentChatAPI.sessionConfig(token: token, teamId: team, sessionId: botId),
-              let model = config.model, !model.currentValue.isEmpty else { return nil }
-        return model.currentLabel
+    /// Saves what changed in Edit Bot; the error says which part the server refused.
+    func saveBot(_ botId: String, title: String?, face: (avatar: String, background: String)?, instructions: String?) async throws {
+        guard let team = selectedTeam?.id else { return }
+        if let title { try await AgentChatAPI.rename(token: token, teamId: team, sessionId: botId, title: title) }
+        if let face { try await AgentChatAPI.setAvatar(token: token, teamId: team, sessionId: botId, avatar: face.avatar, background: face.background) }
+        if let instructions {
+            _ = try await AgentChatAPI.setBotInstructions(token: token, teamId: team, sessionId: botId, instructions: instructions)
+        }
+        await reload(afterChange: true)
     }
 
     func loadNewModelConfig() async {
@@ -557,6 +716,11 @@ final class AgentStore {
         channels = []
         bots = []
         favorites = nil
+        launchPins = nil
+        archived = []
+        archivedFailed = false
+        archivedFailedMore = false
+        archivedCursor = nil
         runtimes = []
         agentDevices = []
         agentDevicesError = false
@@ -580,8 +744,6 @@ final class AgentStore {
 
     private var searchTask: Task<Void, Never>?
     private var loadGeneration = 0
-    private var loadedPageCursors: [String] = []
-    private var refreshPageIndex = 0
 
     /// What a conversation is doing, as its row and a Bot's details show it.
     func indicator(for row: AgentConversation, team: String) -> ConversationIndicator {
@@ -631,12 +793,12 @@ final class AgentStore {
     /// What a new conversation starts with.
     var credentialSelection: CredentialSelection {
         get { credentials.selection }
-        set { credentials.selection = newValue; publishSharingContext() }
+        set { credentials.selection = newValue }
     }
     /// Nothing stored yet means Full Access; anything unreadable fails safe
     /// to Auto Mode.
     var permissionMode: PermissionMode = .bypass {
-        didSet { UserDefaults.standard.set(permissionMode.rawValue, forKey: permissionModeKey); publishSharingContext() }
+        didSet { UserDefaults.standard.set(permissionMode.rawValue, forKey: permissionModeKey) }
     }
 
     /// Loads the IAM catalog for the selected team (cached per team).
@@ -645,7 +807,6 @@ final class AgentStore {
         let load = credentials.begin()
         do {
             credentials.finish(load, with: .success(try await NuphosAPI.credentialOptions(token: token, teamId: team.id)))
-            publishSharingContext()
         } catch {
             guard !Task.isCancelled else { return }
             credentials.finish(load, with: .failure(error))
@@ -676,6 +837,12 @@ final class AgentStore {
         if let cached = LaunchCache.read(LaunchCache.Agents.self), cached.accountKey == LaunchCache.accountKey(token) {
             selectedTeam = cached.team
             conversations = cached.conversations
+            if let channels = cached.channels, let bots = cached.bots {
+                self.channels = channels
+                self.bots = bots
+                channelsLoaded = true
+            }
+            launchPins = cached.pins
             selectedRuntimeId = UserDefaults.standard.string(forKey: runtimeKey(for: cached.team))
             phase = .loaded
         }
@@ -683,10 +850,21 @@ final class AgentStore {
 
     // MARK: - Teams
 
+    /// The load in flight: the home shell and a page that asks at the same time share it.
+    private var teamsLoad: Task<Void, Never>?
+
     /// Loads teams and picks the last-used one (or the first). Reloads the
     /// list if the selection changed.
     func loadTeams() async {
-        let shown = teamsPhase
+        if let teamsLoad { return await teamsLoad.value }
+        let load = Task { await loadTeamsNow() }
+        teamsLoad = load
+        await load.value
+        teamsLoad = nil
+    }
+
+    /// Not tied to the caller: a page that leaves mid-load no longer cancels it into an error (#3620).
+    private func loadTeamsNow() async {
         teamsPhase = .loading
         do {
             let firstLoad = self.teams.isEmpty
@@ -704,8 +882,6 @@ final class AgentStore {
                 await reload()
             }
         } catch {
-            // Cancelled: the teams stay as they were; the page's next appearance loads them (#3620).
-            guard !Task.isCancelled else { teamsPhase = shown; return }
             teamsPhase = .failed(error.localizedDescription)
             if teams.isEmpty && conversations.isEmpty { phase = .failed(error.localizedDescription) }
         }
@@ -717,7 +893,6 @@ final class AgentStore {
         Analytics.shared.track("team_switched", teamID: team.id)
         UserDefaults.standard.set(team.id, forKey: lastTeamKey)
         resetTeamScopedState()
-        publishSharingContext()
         Task { await reload() }
     }
 
@@ -728,12 +903,12 @@ final class AgentStore {
 
     private func publishSharingContext() {
         guard !isShareEntry, let team = selectedTeam else { return }
-        sharingOwner.update(.init(teamID: team.id, runtimeID: newConversationRuntime?.id,
-                           credentials: credentialSelection.json, permissionMode: permissionMode.rawValue))
+        sharingOwner.update(.init(teamID: team.id))
     }
 
     /// Strictly the containing app's workspace: no fallback to the first team,
-    /// and no conversation/favorites/history request on the share entry path.
+    /// and no conversation/favorites/history request here. The share extension
+    /// reads only its chats and Bots after this, to share to a Bot (#5732).
     func prepareForSharing(_ lease: SharedShareSession.Record) async throws {
         isShareEntry = true
         guard let context = lease.context else { throw SharedShareSession.Failure.workspace }
@@ -742,19 +917,13 @@ final class AgentStore {
         try SharedShareSession.validate(lease)
         guard let team = teams.first(where: { $0.id == context.teamID }) else { throw SharedShareSession.Failure.workspace }
         self.teams = teams; teamsPhase = .loaded; selectedTeam = team
-        resetTeamScopedState(); selectedRuntimeId = context.runtimeID
-        permissionMode = PermissionMode(rawValue: context.permissionMode) ?? .auto
-        await loadRuntimes()
-        await loadCredentialOptions()
-        try SharedShareSession.validate(lease)
-        guard credentialsReady, credentialCatalog != nil else { throw SharedShareSession.Failure.workspace }
-        if let selected = context.credentials { credentialSelection = CredentialSelection(json: selected).pruned(to: credentialCatalog!) }
+        resetTeamScopedState()
         phase = .loaded
     }
 
     // MARK: - Conversations
 
-    /// First page, replacing whatever is shown. Keeps the old rows visible
+    /// The whole list, replacing whatever is shown. Keeps the old rows visible
     /// while loading so a refresh does not flash empty.
     /// A failure keeps a list already on screen and reports it instead.
     /// `afterChange`: the read follows a change that was saved.
@@ -770,31 +939,29 @@ final class AgentStore {
             return
         }
         loadGeneration += 1
-        loadedPageCursors = []
-        refreshPageIndex = 0
         let generation = loadGeneration
         let shown = phase
         if conversations.isEmpty { phase = .loading }
         async let runtimesLoad: () = loadRuntimes()
         async let channelsLoad: () = loadChannels()
         async let pinsLoad: () = loadFavorites()
+        async let archivedLoad: () = loadArchived()
 
         do {
-            let page = try await NuphosAPI.conversations(
-                token: token, teamId: team.id, limit: Self.pageSize, search: search
-            )
-            _ = await (runtimesLoad, channelsLoad, pinsLoad)
+            let rows = try await listConversations(teamId: team.id)
+            _ = await (runtimesLoad, channelsLoad, pinsLoad, archivedLoad)
             guard generation == loadGeneration else { return }
-            conversations = page.rows
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            conversations = rows
             phase = .loaded
             if search.isEmpty {
-                LaunchCache.write(LaunchCache.Agents(team: team, conversations: page.rows, accountKey: LaunchCache.accountKey(token)))
+                LaunchCache.write(LaunchCache.Agents(
+                    team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
+                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {
             guard generation == loadGeneration else { return }
-            // Cancelled (a pull or page that went away): the list stays as it was (#3620).
+            // Cancelled (a page that went away): the list stays as it was (#3620).
             guard !Task.isCancelled else { phase = shown; return }
             guard phase == .loaded else {
                 phase = .failed(error.localizedDescription)
@@ -812,44 +979,61 @@ final class AgentStore {
         if case .failed = phase { true } else { false }
     }
 
-    /// Next page, appended. Rows can repeat across pages because the cursor
-    /// is a timestamp, so dedupe by session id.
-    func loadMore() async {
-        guard loadsHistory else { return }
-        guard hasMore, !isLoadingMore, let team = selectedTeam, let cursor = nextCursor else { return }
-        isLoadingMore = true
-        defer { isLoadingMore = false }
-        let generation = loadGeneration
-
-        do {
-            let page = try await NuphosAPI.conversations(
-                token: token, teamId: team.id, cursor: cursor, limit: Self.pageSize, search: search
-            )
-            guard generation == loadGeneration else { return }
-            if !loadedPageCursors.contains(cursor) { loadedPageCursors.append(cursor) }
-            let seen = Set(conversations.map(\.sessionId))
-            conversations.append(contentsOf: page.rows.filter { !seen.contains($0.sessionId) })
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
-        } catch {
-            // Leave what we have; the sentinel row offers a retry.
+    /// Every page of the agents the viewer owns or was invited to, newest
+    /// activity first, as the Desktop sidebar lists them (#4601). A page is a
+    /// transport bound, never a limit on the list: Tasks leaves Bots and their
+    /// work out afterwards, which can leave a page with nothing to show.
+    /// Rows can repeat across pages because the cursor is a timestamp.
+    private func listConversations(teamId: String) async throws -> [AgentConversation] {
+        var rows: [AgentConversation] = []
+        var listed: Set<String> = []
+        for scope in ["mine", "shared"] {
+            var cursor: String?
+            var cursors: Set<String> = []
+            repeat {
+                let page = try await NuphosAPI.conversations(
+                    token: token, teamId: teamId, cursor: cursor, limit: 100, search: search, scope: scope
+                )
+                for row in page.rows where listed.insert(row.sessionId).inserted { rows.append(row) }
+                cursor = page.nextCursor
+                if let cursor, !cursors.insert(cursor).inserted { throw NuphosAPI.Failure.invalidResponse }
+            } while cursor != nil
         }
+        // Ties keep the server's order. A dictionary's changed from one read to the next,
+        // moving a row under a tap so the other one opened (#4732).
+        return rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
     }
 
     /// A live session for an existing conversation, already loading. The
     /// load belongs to the session, not to the view showing it, so a view
-    /// SwiftUI cancels or keeps cannot leave it unloaded.
+    /// SwiftUI cancels or keeps cannot leave it unloaded. A chat opened
+    /// recently comes back as it was and reads the conversation again.
     func session(for conversation: AgentConversation) -> ChatSession {
+        let teamId = conversation.teamId ?? selectedTeam?.id ?? ""
+        if let i = recentSessions.firstIndex(where: { $0.sessionId == conversation.sessionId && $0.teamId == teamId }) {
+            let session = recentSessions.remove(at: i)
+            if session.loadError == nil {
+                recentSessions.insert(session, at: 0)
+                Task { await session.revalidate() }
+                return session
+            }
+        }
         let session = ChatSession(
             token: token,
-            teamId: conversation.teamId ?? selectedTeam?.id ?? "",
+            teamId: teamId,
             sessionId: conversation.sessionId,
             title: conversation.displayTitle,
             agentRuntime: conversation.agentRuntime,
-            runtimeLabel: conversation.runtimeLabel
+            runtimeLabel: conversation.runtimeLabel,
+            isBot: conversation.isBot
         )
         session.me = me
         session.userId = userId
+        recentSessions.insert(session, at: 0)
+        // A session still streaming stays, or reopening it would build a second one following the same run.
+        if recentSessions.count > 20, let oldest = recentSessions.lastIndex(where: { !$0.streaming }) {
+            recentSessions.remove(at: oldest)
+        }
         Task { await session.load() }
         return session
     }
@@ -873,7 +1057,7 @@ final class AgentStore {
         session.me = me
         session.userId = userId
         session.presetPermissionMode(permissionMode)
-        session.credentialAccess = credentialSelection.isEmpty ? nil : credentialSelection
+        session.credentialAccess = credentialSelection.isBlank ? nil : credentialSelection
         session.runtime = newConversationRuntime
         if newModelRuntimeId == newConversationRuntime?.id { session.presetSessionConfig(newModelConfig, pick: newModelPick) }
         return session
@@ -881,7 +1065,7 @@ final class AgentStore {
 
     private var poller: Task<Void, Never>?
 
-    /// Keeps the first page fresh for as long as the store lives — also while
+    /// Keeps the list fresh for as long as the store lives — also while
     /// a chat sits on top of the list — so replies running elsewhere (desktop,
     /// Slack, wake-ups) show up and clear, and coming back from a chat never
     /// shows a stale row. A view's `.task` would stop whenever a chat is
@@ -900,34 +1084,29 @@ final class AgentStore {
 
     private func pollOnce() async {
         // A failed list keeps polling too, so it comes back on its own.
-        guard phase == .loaded || isFailed, !isLoadingMore else { return }
+        guard phase == .loaded || isFailed, let team = selectedTeam else { return }
         async let chats: () = loadChannels()
-        await refreshFirstPage()
-        await chats
-    }
-
-    /// At most two requests per tick: page one and one rotating loaded page.
-    /// Scrolling increases the rotation interval, never the request burst size.
-    private func refreshFirstPage() async {
-        guard let team = selectedTeam else { return }
         let generation = loadGeneration
-        guard let page = try? await NuphosAPI.conversations(
-            token: token, teamId: team.id, limit: Self.pageSize, search: search
-        ), generation == loadGeneration, !Task.isCancelled else { return }
-        conversations = conversations.refreshed(firstPage: page.rows)
-        if isFailed { phase = .loaded }
-        if loadedPageCursors.isEmpty, !isLoadingMore, conversations.count <= page.rows.count {
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+        if let rows = try? await listConversations(teamId: team.id), generation == loadGeneration, !Task.isCancelled {
+            conversations = rows
+            if isFailed { phase = .loaded }
         }
-        guard !loadedPageCursors.isEmpty else { return }
-        let cursor = loadedPageCursors[refreshPageIndex % loadedPageCursors.count]
-        refreshPageIndex = (refreshPageIndex + 1) % loadedPageCursors.count
-        guard let background = try? await NuphosAPI.conversations(
-            token: token, teamId: team.id, cursor: cursor, limit: Self.pageSize, search: search
-        ), generation == loadGeneration, !Task.isCancelled else { return }
-        let fresh = Dictionary(background.rows.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first })
-        conversations = conversations.map { fresh[$0.sessionId] ?? $0 }
+        await chats
+        // A Box still coming up lists no selectable runtime yet, and a host
+        // that drops on its way can leave "getting ready" before any joins:
+        // keep reading until one is, so Home reaches a usable state untouched.
+        // A running Box counts whether or not its host is online, so a host
+        // that comes back is seen. With no Box on its way nothing is awaited.
+        // runtimesLoaded is not part of the check: a failed first load leaves
+        // it false forever, and the poll should retry that load too. A device
+        // list not loaded yet is read here, but only the devices: Home loads
+        // it only from its empty state, which a listed but unselectable
+        // runtime skips, and without a Box on its way there is nothing to wait for.
+        if RuntimeInstance.defaultPick(runtimes) == nil {
+            let waiting = agentDevices.contains(where: { ["creating", "connecting", "running"].contains($0.box?.state) })
+            if waiting { await loadRuntimes() }
+            if waiting || !agentDevicesLoaded { await loadAgentDevices(metrics: false) }
+        }
     }
 
     /// Search is server-backed; debounce like the desktop (250 ms).

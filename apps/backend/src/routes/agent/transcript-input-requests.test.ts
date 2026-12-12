@@ -110,3 +110,28 @@ test("a request for the member's own credential reaches clients with its exact t
 
   expect((body.inputRequests as { credentials?: unknown }[])[0]?.credentials).toEqual(credentials)
 })
+
+test('an answer its turn is delivering shows no waiting note', () => {
+  const waiting = (requestId: string, deliveringAt?: Date) => ({
+    requestId,
+    cause: 'offline',
+    at: askedAt(1),
+    ...(deliveringAt ? { deliveringAt } : {}),
+    message: { renderedText: 'Yes', answers: { id: requestId } },
+  })
+  const body = serializeConversationDoc({
+    sessionId: 's1',
+    runtimeLabel: 'Mac mini',
+    waitingAnswers: [waiting('q1'), waiting('q2', askedAt(2))],
+  })
+
+  expect(body.waitingAnswers).toEqual([
+    { requestId: 'q1', note: 'Answered · waiting for Mac mini (offline)' },
+  ])
+  const delivering = serializeConversationDoc({
+    sessionId: 's1',
+    waitingAnswers: [waiting('q1', askedAt(2))],
+  })
+
+  expect(delivering).not.toHaveProperty('waitingAnswers')
+})

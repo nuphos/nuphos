@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">Kontrol sumber</string>
     <string name="connectors_category_project_management">Manajemen proyek</string>
     <string name="connectors_category_document">Dokumen</string>
+    <string name="connectors_category_design">Desain</string>
     <string name="connectors_category_email">Email</string>
     <string name="connectors_category_messaging">Perpesanan</string>
     <string name="connectors_category_other">Lainnya</string>
@@ -61,4 +62,27 @@
     <string name="connectors_error_invalid">Masukkan %1$s yang valid.</string>
     <string name="connectors_error_need_api_token">Berikan setidaknya satu token API.</string>
     <string name="connectors_error_need_token_or_login">Berikan token, atau nama pengguna dan kata sandi sekaligus.</string>
+    <string name="connectors_personal_title">Koneksi saya</string>
+    <string name="connectors_shared_title">Dibagikan dengan tim</string>
+    <string name="connectors_personal_intro">Hubungkan akun Anda sendiri agar Bot dan tugas Anda bertindak atas nama Anda.</string>
+    <string name="connectors_personal_summary_github">Commit, PR, dan komentar ditulis atas nama Anda.</string>
+    <string name="connectors_personal_summary_linear">Issue dan komentar ditulis atas nama Anda.</string>
+    <string name="connectors_personal_summary_gmail">Baca, buat draf, dan kirim email Anda.</string>
+    <string name="connectors_personal_summary_google_drive">Cari, baca, dan simpan file Anda sendiri.</string>
+    <string name="connectors_personal_summary_google_calendar">Cek jadwal Anda dan atur acara.</string>
+    <string name="connectors_personal_summary_outlook">Baca, buat draf, dan kirim email Outlook Anda.</string>
+    <string name="connectors_personal_summary_outlook_calendar">Cek jadwal Outlook Anda dan atur acara.</string>
+    <string name="connectors_personal_summary_onedrive">Cari, baca, dan simpan file OneDrive Anda sendiri.</string>
+    <string name="connectors_personal_summary_microsoft_teams">Baca dan kirim obrolan dan pesan saluran Anda. Memerlukan akun kerja atau sekolah.</string>
+    <string name="connectors_personal_connected_as">Terhubung sebagai %1$s</string>
+    <string name="connectors_personal_reconnect_required">Perlu dihubungkan ulang</string>
+    <string name="connectors_personal_reconnect">Hubungkan ulang</string>
+    <string name="connectors_personal_disconnect">Putuskan</string>
+    <string name="connectors_personal_disconnect_title">Putuskan %1$s</string>
+    <string name="connectors_personal_connect_another">Hubungkan akun lain</string>
+    <string name="connectors_personal_disconnect_failed">Tidak dapat memutuskan %1$s</string>
+    <string name="connectors_personal_google_client">Memerlukan klien OAuth Google di Pengaturan tim.</string>
+    <string name="connectors_personal_disconnect_account">%1$s diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai %1$s mungkin perlu memilih akun lain.</string>
+    <string name="connectors_personal_disconnect_google">Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin setelah Gmail maupun Google Drive tidak lagi terhubung.</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s akan diputus. Bot dan tugas yang menggunakannya kehilangan akses.</string>
 </resources>

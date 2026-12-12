@@ -1,22 +1,21 @@
-import { cjk as cjkPlugin } from '@streamdown/cjk'
-import { createCodePlugin } from '@streamdown/code'
 import clsx from 'clsx'
 import { ExternalLink, Link2, PanelRight } from 'lucide-react'
 import { isValidElement, memo, useContext, useMemo, useState } from 'react'
-import { Streamdown, defaultRemarkPlugins } from 'streamdown'
+import { Streamdown } from 'streamdown'
+import 'katex/dist/katex.min.css'
 import 'streamdown/styles.css'
 
 import { t } from '../../i18n'
-import { remarkCodexDirectives } from '../../lib/codexDirectives'
 import { linkClickMode } from '../../lib/linkClickMode'
 import { isSynthesizedAutolink } from '../../lib/markdownAutolink'
-import { messageRehypePlugins } from '../../lib/messageRehypePlugins'
+import { markdownOnlyRehypePlugins, messageRehypePlugins } from '../../lib/messageRehypePlugins'
 import { isMac } from '../../lib/platform'
 import { ContextMenu } from '../ContextMenu'
 import { INLINE_LINK } from '../ui/inline-link'
 
 import { ChatLinkMenuContext, isChatMenuLink } from './chatLinkMenuContext'
 import { standaloneLocalLink } from './localPreviewLink'
+import { basePlugins, messageRemarkPlugins, visualizePlugins } from './messagePlugins'
 import { MarkdownImage, ReplyImage } from './ReplyImage'
 
 import type { LinkRenderOptions } from './localPreviewLink'
@@ -24,9 +23,6 @@ import type { ContextMenuItem } from '../ContextMenu'
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 
 type StreamdownComponents = ComponentProps<typeof Streamdown>['components']
-
-// Streamdown's defaults (GFM), then Codex directives, which need GFM's nodes.
-const messageRemarkPlugins = [...Object.values(defaultRemarkPlugins), remarkCodexDirectives]
 
 function extractText(node: ReactNode): string {
   if (node == null || node === false || node === true) return ''
@@ -187,6 +183,9 @@ function createComponents(
         return <>{children}</>
       }
 
+      // The sanitizer drops hrefs it rejects; nothing is left to click.
+      if (!link) return <>{children}</>
+
       return (
         <ChatLink link={link} onLinkClick={onLinkClick}>
           {children}
@@ -222,12 +221,13 @@ function createComponents(
   }
 }
 
-const codePlugin = createCodePlugin({ themes: ['github-light', 'night-owl'] })
-
 type Props = {
   children: string
   className?: string
   streaming?: boolean
+  disableRawHtml?: boolean
+  /** Render ```nuphos-visualize fences live. Only for an agent's own replies. */
+  visualize?: boolean
   teamId?: string
   currentUrl?: string
   onLinkClick?: (href: string, beside: boolean) => boolean
@@ -236,7 +236,16 @@ type Props = {
 }
 
 export const MessageResponse = memo(
-  ({ children, className, streaming = false, teamId, onLinkClick, renderLink }: Props) => {
+  ({
+    children,
+    className,
+    streaming = false,
+    disableRawHtml = false,
+    visualize = false,
+    teamId,
+    onLinkClick,
+    renderLink,
+  }: Props) => {
     const components = useMemo(
       () => createComponents(teamId, onLinkClick, renderLink),
       [teamId, onLinkClick, renderLink],
@@ -262,9 +271,10 @@ export const MessageResponse = memo(
           lineNumbers={false}
           // cjk: ends an autolink at CJK punctuation. Without it `https://…/ec2，然後`
           // swallows the rest of the sentence into the href.
-          plugins={{ code: codePlugin, cjk: cjkPlugin }}
+          plugins={visualize ? visualizePlugins : basePlugins}
           remarkPlugins={messageRemarkPlugins}
-          rehypePlugins={messageRehypePlugins}
+          skipHtml={disableRawHtml}
+          rehypePlugins={disableRawHtml ? markdownOnlyRehypePlugins : messageRehypePlugins}
           components={components}
         >
           {children}
@@ -277,6 +287,8 @@ export const MessageResponse = memo(
     prev.className === next.className &&
     prev.teamId === next.teamId &&
     prev.streaming === next.streaming &&
+    prev.disableRawHtml === next.disableRawHtml &&
+    prev.visualize === next.visualize &&
     prev.onLinkClick === next.onLinkClick &&
     prev.renderLink === next.renderLink,
 )

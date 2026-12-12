@@ -196,7 +196,9 @@ export const dashboardUiScenarios: Scenario[] = [
   },
   {
     // #4168: a panel no agent could run said "bring one online" to someone whose agents were.
-    name: 'a panel no agent can run says why, and offers an Administrator a Box',
+    // This stack has no Boxes, so an Administrator is not offered one to rent.
+    name: 'a panel no agent can run says why, and offers no Box on a backend without Boxes',
+    expected: /"event":"dashboard\.panel\.exec_failed".*"kind":"no_runtime"/,
     run: async (page, stack) => {
       const owner = api(stack, stack.token)
       const created = await owner('POST', `/teams/${stack.teamId}/dashboards`, {
@@ -228,12 +230,10 @@ export const dashboardUiScenarios: Scenario[] = [
         .click()
       await page.getByText(NO_RUNTIME).waitFor()
       await shot(page, '10-no-agent-panel')
-      await page.getByRole('button', { name: 'Rent a computer from Nuphos', exact: true }).click()
-      await page.getByRole('dialog').getByText('Rent a computer from Nuphos').first().waitFor()
-      await shot(page, '11-no-agent-rent-box')
-      // Opened on this step, the dialog has nothing to go back to.
-      await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
-      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      const rent = page.getByRole('button', { name: 'Rent a computer from Nuphos' })
+      const notShown = await rent.waitFor({ timeout: 5_000 }).catch(() => true)
+
+      if (notShown !== true) throw new Error('A backend without Boxes offered a computer to rent')
     },
   },
   {
@@ -290,7 +290,7 @@ export const dashboardUiScenarios: Scenario[] = [
         .first()
         .click()
       // The app learned its teams before joining this one, as a member's would.
-      await page.getByRole('button', { name: 'Reload workspaces' }).click()
+      await page.getByRole('button', { name: 'Reload teams' }).click()
       await page.getByText('Ask a team admin to rent one, then refresh.').waitFor()
       if ((await page.getByRole('button', { name: 'Rent a computer from Nuphos' }).count()) > 0)
         throw new Error('A member was offered a computer to rent')

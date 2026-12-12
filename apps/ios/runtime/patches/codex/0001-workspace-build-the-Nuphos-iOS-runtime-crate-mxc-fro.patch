@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nuphos iOS runtime <noreply@nuphos.invalid>
+Date: Tue, 8 Dec 2026 14:27:12 +0800
+Subject: [PATCH 1/7] workspace: build the Nuphos iOS runtime crate; mxc from a
+ local patched checkout
+
+---
+ codex-rs/Cargo.lock | 42 ++++++++++++++++++++++++++++++++++++++++--
+ codex-rs/Cargo.toml |  5 +++--
+ 2 files changed, 43 insertions(+), 4 deletions(-)
+
+diff --git a/codex-rs/Cargo.lock b/codex-rs/Cargo.lock
+index 9bd47e795c..e870511594 100644
+--- a/codex-rs/Cargo.lock
++++ b/codex-rs/Cargo.lock
+@@ -3433,6 +3433,7 @@ dependencies = [
+  "serde",
+  "serde_json",
+  "serial_test",
++ "shlex",
+  "tempfile",
+  "test-case",
+  "thiserror 2.0.18",
+@@ -11051,7 +11052,6 @@ dependencies = [
+ [[package]]
+ name = "mxc-sdk"
+ version = "1.1.0"
+-source = "git+https://github.com/microsoft/mxc?rev=c66201839d63cae2239db5e92f1f1d6076cf5181#c66201839d63cae2239db5e92f1f1d6076cf5181"
+ dependencies = [
+  "anyhow",
+  "base64 0.22.1",
+@@ -11419,6 +11419,40 @@ version = "0.2.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "6aa2c4e539b869820a2b82e1aef6ff40aa85e65decdd5185e83fb4b1249cd00f"
+ 
++[[package]]
++name = "nuphos-ios-runtime"
++version = "0.1.0"
++dependencies = [
++ "anyhow",
++ "base64 0.22.1",
++ "codex-app-server",
++ "codex-app-server-transport",
++ "codex-arg0",
++ "codex-code-mode-host",
++ "codex-code-mode-runtime",
++ "codex-config",
++ "codex-exec-server",
++ "codex-exec-server-protocol",
++ "codex-protocol",
++ "codex-utils-absolute-path",
++ "codex-utils-cli",
++ "codex-websocket-auth",
++ "futures",
++ "hex",
++ "libc",
++ "native-tls",
++ "rand 0.9.3",
++ "reqwest 0.12.28",
++ "serde_json",
++ "sha1 0.10.6",
++ "sha2 0.10.9",
++ "tokio",
++ "tokio-tungstenite",
++ "url",
++ "uuid",
++ "zip",
++]
++
+ [[package]]
+ name = "oai-statsig-rust-client"
+ version = "0.1.1"
+@@ -16535,10 +16569,12 @@ source = "git+https://github.com/openai-oss-forks/tokio-tungstenite?rev=7a920470
+ dependencies = [
+  "futures-util",
+  "log",
++ "native-tls",
+  "rustls",
+  "rustls-native-certs",
+  "rustls-pki-types",
+  "tokio",
++ "tokio-native-tls",
+  "tokio-rustls",
+  "tungstenite",
+ ]
+@@ -17033,6 +17069,7 @@ dependencies = [
+  "http 1.4.0",
+  "httparse",
+  "log",
++ "native-tls",
+  "rand 0.9.3",
+  "rustls",
+  "rustls-pki-types",
+@@ -17324,7 +17361,8 @@ dependencies = [
+ [[package]]
+ name = "v8"
+ version = "152.2.0"
+-source = "git+https://github.com/openai-oss-forks/rusty_v8.git?rev=90a65f887a0c0f048f3784afbcb320b373c8a2e0#90a65f887a0c0f048f3784afbcb320b373c8a2e0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a10fe1a92da5c32c7c7f838ce36c0ccfcfd5edf0865b58bdde820aa64cea9888"
+ dependencies = [
+  "bindgen",
+  "bitflags 2.13.1",
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+index a19cd8aa9f..1669a849ce 100644
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -123,6 +123,7 @@ members = [
+     "tool-call-id",
+     "tools",
+     "v8-poc",
++    "nuphos-ios-runtime",
+     "websocket-auth",
+     "websocket-client",
+     "windows-sandbox-rs/tests/support",
+@@ -457,7 +458,7 @@ maplit = "1.0.2"
+ memchr = "2.7.6"
+ mime_guess = "2.0.5"
+ multimap = "0.10.0"
+-mxc-sdk = { git = "https://github.com/microsoft/mxc", rev = "c66201839d63cae2239db5e92f1f1d6076cf5181" }
++mxc-sdk = { path = "../mxc/src/mxc-sdk" }
+ notify = "8.2.0"
+ nucleo = { git = "https://github.com/helix-editor/nucleo.git", rev = "4253de9faabb4e5c6d81d946a5e35a90f87347ee" }
+ once_cell = "1.20.2"
+@@ -709,7 +710,7 @@ sqlx-core = { git = "https://github.com/transact-rs/sqlx", rev = "10462fa4414c6c
+ sqlx-sqlite = { git = "https://github.com/transact-rs/sqlx", rev = "10462fa4414c6c7f1ed1d39bb31678e3b726878c" }
+ tokio-tungstenite = { git = "https://github.com/openai-oss-forks/tokio-tungstenite", rev = "7a920470d62138955446b64220c7609e46ad770e" }
+ tungstenite = { git = "https://github.com/openai-oss-forks/tungstenite-rs", rev = "e19950ef7828cb311e6d51a6bedcebf0192e055c" }
+-v8 = { git = "https://github.com/openai-oss-forks/rusty_v8.git", rev = "90a65f887a0c0f048f3784afbcb320b373c8a2e0" }
++# v8 patch removed: iOS builds use JavaScriptCore and never link v8.
+ 
+ # Uncomment to debug local changes.
+ # rmcp = { path = "../../rust-sdk/crates/rmcp" }

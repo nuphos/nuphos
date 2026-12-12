@@ -13,6 +13,7 @@ import { teamRuntimeFallbacks } from '@/models'
 import { resolveConversationChatRuntime } from './conversation-chat-route'
 import { moveConversationRuntime } from './conversation-runtime-move'
 import { turnFailureCause } from './openab-acp-errors'
+import { userSetupFailure } from './plain-failure'
 import { listRuntimeInstances, listRuntimeQuotas } from './runtime-catalog'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -37,9 +38,9 @@ const CONVERSATION_REFUSALS = new Set([
 
 type Conversation = AgentConversation & { teamId: string; runtimeId: string }
 
-/** The turn failed because of the agent: out of usage, signed out, or unreachable. */
+/** The turn failed because of the agent: out of usage, signed out, unreachable, or not serving its model. */
 export function runtimeFailed(error: unknown): boolean {
-  return turnFailureCause(error) !== 'other'
+  return turnFailureCause(error) !== 'other' || userSetupFailure(error) === 'model_unavailable'
 }
 
 /**
@@ -118,7 +119,7 @@ async function fallBack(
       (instance) => instance.id === id && usableBy(instance, conversation, options.actorId),
     ),
   )
-  const quotas = await listRuntimeQuotas(teamId, listed)
+  const quotas = await listRuntimeQuotas(listed)
   const failed = recentlyFailed(conversation)
   const skipped: { label: string; reason: string }[] = []
 
@@ -202,7 +203,7 @@ async function beforeTurnReason(conversation: Conversation): Promise<RuntimeFall
     // Any other refusal is the turn's to report when it resolves its runtime.
     return runtimeFailed(error) && !current[0]?.local?.box ? 'offline' : null
   }
-  const [quota] = await listRuntimeQuotas(conversation.teamId, current)
+  const [quota] = await listRuntimeQuotas(current)
 
   return lowOnUsage(quota) ? 'quota' : null
 }

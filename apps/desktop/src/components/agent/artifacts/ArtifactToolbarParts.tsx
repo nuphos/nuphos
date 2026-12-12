@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Eye,
+  Kanban,
   LayoutTemplate,
   MoreHorizontal,
   SquareArrowOutUpRight,
@@ -36,6 +37,7 @@ export function MoreMenu({
   onStep,
   onAskAgent,
   onAddToDesign,
+  onSaveToBoards,
 }: ArtifactToolbarProps & {
   previous: ArtifactVersion | undefined
   next: ArtifactVersion | undefined
@@ -111,6 +113,11 @@ export function MoreMenu({
         {current.kind === 'html' && onAddToDesign && (
           <MenuItem icon={<LayoutTemplate className="size-3.5" />} onClick={onAddToDesign}>
             Add to design
+          </MenuItem>
+        )}
+        {current.kind === 'html' && onSaveToBoards && (
+          <MenuItem icon={<Kanban className="size-3.5" />} onClick={onSaveToBoards}>
+            {t('Save to Boards')}
           </MenuItem>
         )}
         {link && (

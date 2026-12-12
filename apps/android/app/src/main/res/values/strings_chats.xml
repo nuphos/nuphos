@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">From %1$s</string>
     <string name="chats_question_credentials_and">%1$s and %2$s</string>
     <string name="chats_question_use_own">Use your own %1$s</string>
     <string name="chats_question_choose_credentials">Choose credentials</string>
@@ -10,25 +9,31 @@
     <string name="chats_show_more">Show more</string>
     <string name="chats_question_your_answer">Your answer</string>
     <string name="chats_question_send_answer">Send answer</string>
-    <string name="chats_question_heading_approval">Approval needed</string>
-    <string name="chats_question_heading_preference">Your choice</string>
-    <string name="chats_question_heading_credential">Credential needed</string>
-    <string name="chats_question_heading_integration">Integration needed</string>
-    <string name="chats_question_heading_tradeoff">Weigh the tradeoff</string>
-    <string name="chats_question_heading_decision">Decision needed</string>
-    <string name="chats_file_open_failed">Couldn\'t open the file. Try again.</string>
+    <string name="chats_question_other_picked">Other</string>
+    <string name="chats_question_choose_any">Choose any</string>
+    <plurals name="chats_question_answer_more">
+        <item quantity="one">Answer %1$d more</item>
+        <item quantity="other">Answer %1$d more</item>
+    </plurals>
     <string name="chats_file_save_failed">Couldn\'t save the file. Try again.</string>
     <string name="chats_retry_attachments">Retry attachments</string>
     <string name="chats_file_open">Open %1$s</string>
     <string name="chats_file_save">Save %1$s</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">Search bots</string>
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">New Bot</string>
-    <string name="chats_archive_bot">Archive Bot</string>
+    <string name="chats_loading">Loading chats…</string>
+    <string name="chats_empty_title">No Bots yet</string>
+    <string name="chats_empty_body">A Bot is a teammate you chat with and hand work to. Tap + to make your first one.</string>
     <string name="chats_more_actions">More actions</string>
     <string name="chats_is_typing">%1$s is typing</string>
+    <string name="chats_is_thinking">%1$s is thinking</string>
+    <string name="chats_working_two">%1$s and %2$s are working…</string>
+    <plurals name="chats_working_others">
+        <item quantity="one">%1$s, %2$s and %3$d other are working…</item>
+        <item quantity="other">%1$s, %2$s and %3$d others are working…</item>
+    </plurals>
     <string name="chats_unread_posts">unread posts</string>
     <string name="chats_opening">opening</string>
     <string name="chats_untitled_chat">Untitled chat</string>
@@ -37,17 +42,16 @@
     <string name="chats_new_bot_name_too_long">Use 120 characters or fewer.</string>
     <string name="chats_new_bot_full_access">A new Bot starts with full access, so it can act without asking first.</string>
     <string name="chats_back">Back</string>
+    <!-- A Bot chat's count, read aloud: what waits on you plus the Tasks still running. -->
+    <string name="chats_bot_inbox_entry">Inbox, %1$d pending</string>
     <string name="chats_desktop">Desktop</string>
     <string name="chats_empty_chat_body">Everyone here sees each message and decides for themselves whether to reply, as in any group chat.</string>
     <string name="chats_scroll_to_latest">Scroll to latest</string>
     <string name="chats_post_actions">Post actions</string>
     <string name="chats_select_text">Select Text</string>
+    <string name="chats_answered_in_inbox">Answered in Inbox</string>
     <string name="chats_reply">Reply</string>
     <string name="chats_copy">Copy</string>
-    <string name="chats_usage_resets">Usage %1$s.</string>
-    <string name="chats_verify_with_anthropic">Verify with Anthropic</string>
-    <string name="chats_switch_runtime">Switch runtime</string>
-    <string name="chats_retry">Retry</string>
     <string name="chats_send_failed_title">Couldn\'t send the message</string>
     <string name="chats_message_placeholder">Message %1$s</string>
     <string name="chats_replying_to">Replying to %1$s</string>
@@ -58,7 +62,7 @@
     <string name="chats_question_snooze_tomorrow">Tomorrow, 9:00</string>
     <string name="chats_question_snooze_monday">Next Monday, 9:00</string>
     <string name="chats_question_dismiss_reason">Reason (optional)</string>
-    <string name="chats_empty_bot_body">This is your conversation with %1$s. Talk about what you want help with, and shape how you work together.</string>
+    <string name="chats_empty_bot_body">This is where you and %1$s get things done. Talk about what you want help with, and shape how you work together.</string>
     <string name="chats_empty_bot_start">You can start by telling %1$s what you would like to do.</string>
     <string name="chats_bot_computer_offline">%1$s’s computer is offline.</string>
     <string name="chats_presence_online">Online</string>
@@ -67,4 +71,46 @@
     <string name="chats_presence_sign_in">Needs sign-in</string>
     <string name="chats_presence_usage">Out of usage</string>
     <string name="chats_presence_unavailable">Unavailable</string>
+    <!-- A group chat's Members (#5313). -->
+    <string name="chats_members">Members</string>
+    <string name="chats_members_people">People</string>
+    <string name="chats_members_add_bot">Add Bot</string>
+    <string name="chats_members_your_bots">Your Bots</string>
+    <string name="chats_members_add_bot_note">Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.</string>
+    <string name="chats_members_owner_only">Only the owner can add people.</string>
+    <string name="chats_members_you">%1$s (you)</string>
+    <string name="chats_members_add">Add %1$s</string>
+    <string name="chats_members_leave">Leave chat</string>
+    <string name="chats_members_leave_title">Leave “%1$s”?</string>
+    <string name="chats_members_leave_owner">%1$s becomes the owner. You can come back only if someone adds you.</string>
+    <string name="chats_members_leave_member">You can come back only if someone adds you.</string>
+    <string name="chats_members_leave_last">You’re the last one here, so the chat is archived.</string>
+    <string name="chats_members_leave_confirm">Leave</string>
+    <string name="chats_members_left">You left “%1$s”</string>
+    <string name="chats_members_leave_failed">Couldn’t leave the chat</string>
+    <string name="chats_members_add_bot_failed">Couldn’t add the Bot</string>
+    <string name="chats_members_add_person_failed">Couldn’t add them</string>
+    <string name="chats_members_remove_failed">Couldn’t remove them</string>
+    <string name="chats_members_load_failed">Couldn’t load the members</string>
+    <string name="chats_members_retry">Retry</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">New Group Chat</string>
+    <string name="chats_new_group_name">Name (optional)</string>
+    <string name="chats_new_group_name_note">Without a name, the chat is called by the people in it.</string>
+    <string name="chats_new_group_search">Search teammates and Bots</string>
+    <string name="chats_new_group_alone_title">It’s just you for now</string>
+    <string name="chats_new_group_alone_body">No one else is in %1$s and you have no Bots yet. Create the chat now and add people or Bots later from Members.</string>
+    <string name="chats_new_group_failed_title">Couldn’t create the group chat</string>
+    <string name="chats_new_group_failed_body">%1$s Nothing was created; your name and picks are kept, so you can try again.</string>
+    <string name="chats_new_group_partial">Some people or Bots couldn’t be added. Add them from Members.</string>
+    <string name="chats_load_failed_title">Couldn’t load this chat</string>
+    <string name="chats_empty_history">See earlier messages with %1$s</string>
+    <string name="chats_wake_starting">Starting computer…</string>
+    <string name="chats_wake_paused">Paused</string>
+    <string name="chats_wake_failed">Couldn’t wake the computer.</string>
+    <string name="chat_integration_pick_hint">Choose a connected account to let this task use it.</string>
+    <string name="chat_integration_owner_hint">The task owner can choose credentials for this task.</string>
+    <string name="chat_integration_connect_hint_admin">Account not connected yet? Add it in Connectors, then return here and choose it.</string>
+    <string name="chat_integration_connect_hint_member">Account not connected yet? Ask a team administrator to add it in Connectors, then return here and choose it.</string>
+    <string name="chats_working_open">Open Task</string>
 </resources>

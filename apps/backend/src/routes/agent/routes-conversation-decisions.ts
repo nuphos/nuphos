@@ -5,7 +5,8 @@ import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
 import { getReadableConversation, resolveInputRequest } from '@/lib/agent/db'
 import { snoozeInputRequest } from '@/lib/agent/db/pending-decision'
-import { answerDecision, dismissDecision } from '@/lib/agent/decision-answer'
+import { dismissDecision } from '@/lib/agent/decision-answer'
+import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { AppError } from '@/lib/errors'
@@ -130,7 +131,7 @@ agent.post('/conversations/:sessionId/decisions/:requestId/answer', async (c) =>
     throw new AppError(400, 'invalid_request', 'An answer needs choices, text or questions')
   const { sender } = await createMessageMetadata(userId, 'nuphos')
 
-  await answerDecision({
+  await answerWithSameScreen({
     conversation,
     requestId,
     answer: answer.data,

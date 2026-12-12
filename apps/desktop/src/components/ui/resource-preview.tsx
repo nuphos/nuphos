@@ -41,7 +41,7 @@ export function ResourcePreview({
         {children}
       </PreviewCard.Trigger>
       <PreviewCard.Portal>
-        <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} className="z-[1000]">
+        <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} className="z-floating">
           <PreviewCard.Popup
             className={(popup) =>
               clsx(

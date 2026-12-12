@@ -2,12 +2,10 @@ import { describe, expect, test } from 'bun:test'
 
 import { toolResult } from '@/lib/mcp/protocol'
 
-import {
-  mergeToolHandlers,
-  NUPHOS_TOOLS_INSTRUCTIONS,
-  nuphosToolsSurface,
-  toolsHash,
-} from './nuphos-tools-mcp'
+import { NUPHOS_TOOLS_INSTRUCTIONS, nuphosToolsSurface, toolsHash } from './nuphos-tools-mcp'
+import { mergeToolHandlers } from './preview-tool-context'
+import { channelToolModule } from './preview-tools/channels'
+import { decisionToolModule } from './preview-tools/decisions'
 
 import type { PreviewToolContext, PreviewToolModule } from './preview-tool-context'
 
@@ -73,9 +71,23 @@ describe('the tools version', () => {
     )
   })
 
-  test('ignores descriptions, which carry per-turn data', () => {
-    expect(toolsHash([tool({ model: {} }, 'Today is Monday.')])).toBe(
-      toolsHash([tool({ model: {} }, 'Today is Tuesday.')]),
+  test('changes when a tool stops being deferred, so idle agents load it', () => {
+    expect(toolsHash([tool({ model: {} })])).not.toBe(
+      toolsHash([{ ...tool({ model: {} }), _meta: { 'anthropic/alwaysLoad': true } }]),
     )
+  })
+
+  // #6575: a reworded description reaches a long session only through a respawn.
+  test('changes when a description is reworded, so idle agents read the new text', () => {
+    expect(toolsHash([tool({ model: {} }, 'Post a message.')])).not.toBe(
+      toolsHash([tool({ model: {} }, 'Post a message; ask your owner with a card.')]),
+    )
+  })
+
+  test('stays put from one build of the same tools to the next', () => {
+    const build = () =>
+      [channelToolModule(), decisionToolModule()].flatMap((module) => [...module.definitions])
+
+    expect(toolsHash(build())).toBe(toolsHash(build()))
   })
 })

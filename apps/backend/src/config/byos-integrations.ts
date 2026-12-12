@@ -33,6 +33,10 @@ export function byosIntegrationsConfig() {
       // non-default id there.)
       encryptionKeyId: 'default',
     },
+    whatsapp: {
+      // The e2e stack points the client at a local stand-in; nothing else sets it.
+      apiBaseUrl: optional('WHATSAPP_API_BASE_URL'),
+    },
     outbound: {
       // Escape hatch for lib/net/safe-outbound: let team-configured hosts
       // (Grafana, GitLab, SonarQube, Uptime Kuma, databases) resolve to
@@ -67,6 +71,15 @@ export function byosIntegrationsConfig() {
           optional('CLOUDFLARE_OAUTH_SCOPES') ??
           'account-settings.read user-details.read memberships.read zone.read dns.write workers-scripts.write workers-routes.write workers-kv-storage.write d1.write page.write workers-r2.write offline_access',
       },
+    },
+    customMcp: {
+      // Header values on a team's remote MCP servers. Falls back so an existing
+      // deployment can store them without a dedicated key.
+      encryptionKey:
+        optional('CUSTOM_MCP_BYOK_ENCRYPTION_KEY') ??
+        optional('LINODE_BYOK_ENCRYPTION_KEY') ??
+        optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
+      encryptionKeyId: 'default',
     },
     linode: {
       encryptionKey:
@@ -205,10 +218,15 @@ export function byosIntegrationsConfig() {
     connectorOAuthDeferredBind: bool('CONNECTOR_OAUTH_DEFERRED_BIND', false),
     composio: {
       // A Composio project's API key. When set, every Composio connector is on:
-      // Trello, and Gmail / Google Drive for teams without their own Google
-      // OAuth client. Each toolkit's Composio-managed auth config is found (or
-      // created) in the project at first use.
+      // Trello, Figma, Supabase, Vercel, Canva, and Gmail / Google Drive for teams
+      // without their own Google OAuth client. Each toolkit's auth config is
+      // found (or created) in the project at first use; Vercel's, a custom OAuth
+      // config with the deployment's own Vercel app, must be created by hand.
       apiKey: optional('NUPHOS_COMPOSIO_API_KEY'),
+      // The signing secret of the project's webhook subscription, which points at
+      // /webhooks/composio. Unset: Composio event Triggers cannot be created and
+      // that endpoint refuses every delivery.
+      webhookSecret: optional('NUPHOS_COMPOSIO_WEBHOOK_SECRET'),
     },
     linear: {
       // OAuth2 app the team authorises against. Linear has a single hosted

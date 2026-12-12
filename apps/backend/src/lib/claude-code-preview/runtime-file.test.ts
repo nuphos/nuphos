@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import * as transfers from '@/lib/file-transfer/service'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 
 import { controlRegistry } from './agent-chat-registry'
 import { readRuntimeFile, parseRuntimeFile, shareRuntimeFile } from './runtime-file'
@@ -18,11 +17,10 @@ useRuntimeCatalog({
     id: 'r',
     provider: 'codex',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
   }),
-  developmentRuntimeEndpoint: () => {},
+  developmentRuntimeEndpoint: () => endpoint,
 })
-useRuntimeRegistry({ resolveTeamRuntimeEndpoints: async () => [endpoint] })
 let restore = () => {}
 
 afterEach(() => restore())
@@ -86,7 +84,7 @@ test('a moved conversation reads the original runtime without redirecting', asyn
 
 test('maps file errors and rejects malformed runtime responses', () => {
   expect(() => parseRuntimeFile('{"error":"file_not_found"}')).toThrow('no longer exists')
-  expect(() => parseRuntimeFile('{"error":"file_too_large"}')).toThrow('512 KiB')
+  expect(() => parseRuntimeFile('{"error":"file_too_large"}')).toThrow('750 KiB')
   for (const value of ['garbage', 'null', '{}', '{"name":"x","size":99,"data":"aGk="}'])
     expect(() => parseRuntimeFile(value)).toThrow()
 })

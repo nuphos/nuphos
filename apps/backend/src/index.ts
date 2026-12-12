@@ -8,16 +8,21 @@ import '@/otel/bootstrap'
 import { config } from '@/config'
 import { app, websocket } from '@/index-app'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
+import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
+import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import { conversationAutoArchive } from '@/lib/agent/conversation-auto-archive'
+import {
+  conversationAutoArchive,
+  restoreStrandedBotChats,
+} from '@/lib/agent/conversation-auto-archive'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
   shutdownMemoryRetentionRollup,
 } from '@/lib/agent/memory-slots/attribution-store'
-import { cancelOpenAgentPlans, migrateTeamPlanApprovalPolicies } from '@/lib/agent/plans'
+import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
 import { flushGuardWrites } from '@/lib/agent/run-store'
@@ -33,10 +38,6 @@ import {
   publishRuntimeHandoffs,
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
-import {
-  initRuntimeMetricsSampler,
-  shutdownRuntimeMetricsSampler,
-} from '@/lib/claude-code-preview/runtime-metrics-sampler'
 import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
@@ -47,19 +48,17 @@ import { startEventLoopStallLog } from '@/lib/event-loop-stall'
 import { backfillPersonalTokenExpiry } from '@/lib/identity/cli-tokens'
 import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
+import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
 import { markShuttingDown } from '@/lib/lifecycle'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
+import { startLiveActivityIdleSweep } from '@/lib/push/live-activity-sweep'
 import { closeRedis } from '@/lib/redis'
 import { startHealthTelemetry } from '@/lib/telemetry/report'
 import { startWebhookDelivery } from '@/lib/webhooks/deliver'
-import {
-  setupIndexes,
-  tolerateIndexConflict,
-  migrateLegacyAliyunBindings,
-  migrateLegacyTencentBindings,
-} from '@/models'
+import { startWhatsAppPoller } from '@/lib/whatsapp/poller'
+import { setupIndexes, tolerateIndexConflict } from '@/models'
 import { shutdownTelemetry } from '@/otel/bootstrap'
 import { drainInFlightAgentRuns, startAgentRunStallSweeper } from '@/routes/agent'
 
@@ -92,33 +91,20 @@ await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await recoverDashboardPanelExecutions()
 
-// One-time backfill: drop pre-OIDC Aliyun bindings (no roleArn) so they don't
-// surface as permanently-broken accounts after the AccessKey → RAM-role
-// migration. Idempotent — a no-op once none remain.
-const removedAliyun = await migrateLegacyAliyunBindings()
-
-if (removedAliyun > 0) {
-  logEvent('info', 'backend.migration.aliyun_legacy_bindings_removed', { teams: removedAliyun })
-}
-// Same for the Tencent SecretId/SecretKey -> CAM-role-OIDC migration.
-const removedTencent = await migrateLegacyTencentBindings()
-
-if (removedTencent > 0) {
-  logEvent('info', 'backend.migration.tencent_legacy_bindings_removed', { teams: removedTencent })
-}
-// Plans gave way to decisions and connection policies (#2316). Both steps are idempotent.
-await migrateTeamPlanApprovalPolicies()
+await runLegacyBindingMigrations()
+// Plans gave way to approval decisions (#2316). Idempotent.
 const cancelledPlans = await cancelOpenAgentPlans()
 
 if (cancelledPlans > 0) {
   logEvent('info', 'backend.migration.agent_plans_cancelled', { plans: cancelledPlans })
 }
 
+await restoreStrandedBotChats()
 await backfillPersonalTokenExpiry()
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
 installQueuedTurnStarter(startQueuedTurn)
-installRuntimeWake(wakeOnRuntime)
+installRuntimeWake((teamId, endpoint) => void wakeOnRuntime(teamId, endpoint))
 await dashboardRefreshScheduler.init()
 if (await initTriggerScheduler()) logEvent('info', 'backend.trigger_scheduler.ready')
 
@@ -137,12 +123,15 @@ initStuckTurnProbe()
 startReminderSweeper()
 logEvent('info', 'backend.stuck_turn_probe.ready')
 
-initRuntimeMetricsSampler()
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
+const stopDecisionExpirySweep = startDecisionExpirySweep()
+const stopLiveActivityIdleSweep = startLiveActivityIdleSweep()
 const stopFreeBoxSweep = startFreeBoxSweep()
+const stopBoxUpdateSweep = startBoxUpdateSweep()
 const stopWebhookDelivery = startWebhookDelivery()
 const stopRuntimeHandoffAdoption = startRuntimeHandoffAdoption()
+const stopWhatsAppPoller = startWhatsAppPoller()
 
 if (await initDiscordGateway()) logEvent('info', 'backend.discord_gateway.ready')
 startHealthTelemetry()
@@ -218,13 +207,16 @@ async function shutdown(sig: string) {
   markShuttingDown()
   // 1. Stop schedulers and background loops so nothing new touches storage.
   dashboardRefreshScheduler.shutdown()
-  shutdownRuntimeMetricsSampler()
   shutdownDiscordGateway()
+  stopWhatsAppPoller()
   shutdownMemoryRetentionRollup()
   conversationAutoArchive.shutdown()
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
+  stopDecisionExpirySweep()
+  stopLiveActivityIdleSweep()
   stopFreeBoxSweep()
+  stopBoxUpdateSweep()
   stopWebhookDelivery()
   const workersStopped = Promise.allSettled([quiesceAgentWorkers(), shutdownJournalSealer()])
 
@@ -251,8 +243,15 @@ async function shutdown(sig: string) {
   }
 
   // 4. Send computers to a ready replica (their tunnels never end on their own), then drain HTTP.
-  closeTunnelsForRestart()
-  await stopHttpWithDeadline(server, devHttpServer, shutdownBudget.httpDrainMs, workersStopped)
+  // The force stop waits for them too: one it cuts ends its sessions after storage is closed.
+  const tunnelsClosed = closeTunnelsForRestart()
+
+  await stopHttpWithDeadline(
+    server,
+    devHttpServer,
+    shutdownBudget.httpDrainMs,
+    Promise.all([workersStopped, tunnelsClosed]),
+  )
 
   // 5. Flush busy-guard releases before Redis closes; the owner-lease sweep covers later ones.
   await Promise.allSettled([

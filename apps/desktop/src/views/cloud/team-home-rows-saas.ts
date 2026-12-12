@@ -1,12 +1,18 @@
 import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
 
+import { buildComposioRows } from './team-home-rows-composio'
+
 import type { IntegrationPlatformRow, OpenConnectorInfo } from './team-home-bind'
 import type {
   AliyunAccount,
   AzureAccount,
   HuaweiAccount,
   InstaboxAccount,
+  FigmaIntegration,
+  SupabaseIntegration,
+  VercelIntegration,
+  CanvaIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -24,6 +30,10 @@ export function buildSaasConnectorRows({
   secureframeIntegrations,
   sonarqubeIntegrations,
   notionIntegrations,
+  figmaIntegrations,
+  supabaseIntegrations,
+  vercelIntegrations,
+  canvaIntegrations,
   upstashAccounts,
   resendIntegrations,
   trelloIntegrations,
@@ -40,6 +50,10 @@ export function buildSaasConnectorRows({
   secureframeIntegrations: SecureframeIntegration[]
   sonarqubeIntegrations: SonarqubeIntegration[]
   notionIntegrations: NotionIntegration[]
+  figmaIntegrations: FigmaIntegration[]
+  supabaseIntegrations: SupabaseIntegration[]
+  vercelIntegrations: VercelIntegration[]
+  canvaIntegrations: CanvaIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
@@ -125,6 +139,14 @@ export function buildSaasConnectorRows({
         }),
       onDelete: () => api.atlasUnbindNotionIntegration(teamId, integration.id),
     })),
+    ...buildComposioRows({
+      teamId,
+      figmaIntegrations,
+      supabaseIntegrations,
+      vercelIntegrations,
+      canvaIntegrations,
+      onOpenConnectorInfo,
+    }),
     ...upstashAccounts.map((account) => ({
       key: `upstash:${account.id}`,
       provider: 'upstash' as const,
@@ -175,6 +197,7 @@ export function buildSaasConnectorRows({
       account: account.label,
       principal: t('API key'),
       status: t('instabox account'),
+      attention: account.keyRejectedAt ? t('API key rejected') : undefined,
       onAction: () =>
         onOpenConnectorInfo({ provider: 'instabox', connectorId: account.id, name: account.label }),
       onDelete: () => api.unbindInstaboxAccount(teamId, account.id),

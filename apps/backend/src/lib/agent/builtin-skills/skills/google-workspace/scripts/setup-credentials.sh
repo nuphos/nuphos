@@ -59,7 +59,7 @@ src, dst, var = sys.argv[1:4]
 data = json.load(open(src))
 token = (data.get("token") or "").strip()
 if not token:
-    raise SystemExit("Credentials response missing token; reconnect in Settings > Personal Credentials.")
+    raise SystemExit("Credentials response missing token; reconnect the account in Connectors.")
 with open(dst, "w") as f:
     f.write(f"export {var}_ACCESS_TOKEN={shlex.quote(token)}\n")
     f.write(f"export {var}_ACCOUNT={shlex.quote(data.get('login') or '')}\n")

@@ -13,8 +13,8 @@ Object.assign(process.env, {
   JWT_SECRET: 'test-jwt',
   RESEND_API_KEY: 're_test',
   NUPHOS_EMAIL_FROM: 'test@example.com',
-  RUNTIME_DOMAIN: 'runtime.example.com',
-  RUNTIME_PASSWORD: 'test-runtime-password-with-32-characters',
+  NUPHOS_API_URL: 'https://api.example.com',
+  NUPHOS_JOIN_TOKEN: 'nbj_test',
 })
 const context = createRailwayContext({ environment: 'production' })
 
@@ -51,20 +51,21 @@ test('data project keeps Mongo private, persistent, authenticated and Redis-free
   }
 })
 
-test('runtime is a separate project with only runtime variables and a home volume', async () => {
+test('runtime is a separate project that joins with a token, with only a home volume', async () => {
   const result = await runtimeTemplate(context, project)
   assert.equal(result.name, 'nuphos-runtime')
   const [runtime] = result.resources
   assert.deepEqual(Object.keys(runtime.variables).sort(), [
-    'OPENAB_ACP_AUTH_KEY',
+    'NUPHOS_API_URL',
+    'NUPHOS_JOIN_TOKEN',
     'OPENAB_STREAM_EDIT_INTERVAL_MS',
-    'PORT',
   ])
   assert.deepEqual(
     Object.values(runtime.volumeAttachments).map((v) => v.mountPath),
     ['/home/node'],
   )
   assert.equal(result.resources.filter((r) => r.type === 'service').length, 1)
+  assert.equal(runtime.networking, undefined)
   assert.deepEqual(runtime.build, { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' })
   assert.deepEqual(runtime.deploy.multiRegionConfig, { 'us-west2': { numReplicas: 1 } })
   assert.equal(runtime.volumeAttachments['runtime-home'].volumeConfig.region, 'us-west2')

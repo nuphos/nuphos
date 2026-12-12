@@ -36,10 +36,11 @@ export type SessionCredentials = {
 
 export type EntryDetails = Omit<ClaudeCodeCredentialEntry, 'provider' | 'id'>
 
-// teamIdentity chooses who a credential acts as; it is not a credential to list.
+// teamIdentity chooses who a credential acts as. mcpServerIds selects remote MCP
+// servers, which are attached to the session rather than vended as credentials.
 export type SelectionKey = Exclude<
   keyof AgentCredentialSelection,
-  'teamIdentity' | 'personalConnectionIds'
+  'teamIdentity' | 'mcpServerIds' | 'allCredentials' | 'allDevices'
 >
 
 export type Lister = (
@@ -130,7 +131,10 @@ export function vendedAccount(
 }
 
 export function viaSkill(label: string, skill: string): EntryDetails {
-  return { label, usage: `No raw value to fetch; use the ${skill} skill with this id.` }
+  return {
+    label,
+    usage: `No raw value to fetch; use the ${skill} skill (skills/${skill}/SKILL.md) with this id.`,
+  }
 }
 
 export function viaTeamApi(label: string, path: string): EntryDetails {
@@ -151,3 +155,19 @@ export const deviceLister: Lister = lister<AgentCredentialOptions['devices'][num
       : 'Selected, but offline or with local exec turned off; local_exec cannot reach it until Nuphos Desktop is open on it with local exec allowed.',
   }),
 })
+
+// A Composio connector bound through the team API, which agents reach by its execute route.
+export function composioLister(
+  provider: string,
+  available: (
+    o: AgentCredentialOptions,
+  ) => { integrationId: string; label: string; handle: string }[] | undefined,
+): Lister {
+  return lister({
+    provider,
+    available: (o) => available(o) ?? [],
+    idOf: (i) => i.integrationId,
+    details: (i, id) =>
+      viaTeamApi(`${i.label} (${i.handle})`, `POST /${provider}-integrations/${id}/execute`),
+  })
+}

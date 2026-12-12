@@ -12,7 +12,7 @@ import { askSteps, credentialsSelected } from './fixture-ask.mjs'
 import { answerChannel } from './fixture-channel.mjs'
 import { scriptedPlan, scriptedUpdates } from './fixture-commands.mjs'
 import { fileLink } from './fixture-file-link.mjs'
-import { answerPermission, askPermission } from './fixture-permission.mjs'
+import { answerPermission, askPermission, titledCall } from './fixture-permission.mjs'
 import { hop, inherit, startThread } from './fixture-hop.mjs'
 import {
   call,
@@ -31,12 +31,15 @@ import {
   currentModel,
   heldDefaults,
   longReply,
+  reportDrift,
   turnFacts,
 } from './fixture-settings.mjs'
-import { discoveryFails, initialize, opening } from './fixture-session.mjs'
+import { discoveryFails, initialize, opening, updatedRule } from './fixture-session.mjs'
+import { reportWorking, steer } from './fixture-steering.mjs'
 import { retune } from './fixture-retune.mjs'
 import { refuse } from './fixture-turn-refusals.mjs'
 import { CLAUDE_TURN_QUOTA, CLAUDE_TURN_USAGE } from './fixture-usage.mjs'
+import { visualize } from './fixture-visualize.mjs'
 
 const send = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
@@ -65,7 +68,8 @@ const CHILD = 'Child task'
 /** Starts a sub-agent on an agent other than this one, in fast mode when asked. */
 async function delegate(sessionId, fast) {
   const listed = await call(sessionId, 'list_agent_runtimes', { label: 'List the agents' })
-  const other = listed.result?.structuredContent?.runtimes?.find((runtime) => !runtime.current)
+  const all = listed.result?.structuredContent?.runtimes
+  const other = all?.find((runtime) => runtime.label?.endsWith(' in E2E second agent'))
   const start = (prompt, speed) =>
     call(sessionId, 'create_thread', {
       label: 'Delegate to another agent',
@@ -84,13 +88,12 @@ async function delegate(sessionId, fast) {
   // A speed the agent does not offer is refused, and the refusal names the ones it does.
   if (fast) log({ sessionId, event: 'refused', detail: detail(await start(CHILD, 'warp')) })
 }
-
 const permission = (...args) => askPermission({ send, log }, ...args)
 
 // Sessions whose answer the first agent refuses as out of usage (#3055).
 const late = new Set()
 
-async function prompt({ sessionId, prompt: parts }) {
+async function prompt({ sessionId, prompt: parts, _meta }) {
   const text = parts
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
@@ -103,6 +106,7 @@ async function prompt({ sessionId, prompt: parts }) {
     marker,
     markers,
     event: 'start',
+    update: updatedRule(parts, _meta),
     ...turnFacts(text),
     model: currentModel(sessionId),
   })
@@ -111,7 +115,7 @@ async function prompt({ sessionId, prompt: parts }) {
   const outOfUsage =
     text.includes('E2E_USAGE_LIMIT') || (late.has(sessionId) && !text.includes('E2E_ASK'))
 
-  refuse(text, outOfUsage && process.env.E2E_AGENT !== 'second')
+  refuse(text, outOfUsage && process.env.E2E_AGENT !== 'second', { send, sessionId })
   // Nuphos tells the agent when a person dismisses its question.
   if (text.includes('was dismissed by')) log({ sessionId, marker, event: 'dismissed' })
   if (text.includes('E2E_DELEGATE') && !text.includes(CHILD)) {
@@ -153,9 +157,8 @@ async function prompt({ sessionId, prompt: parts }) {
     })
   }
   // The thread's own prompt can carry its parent's words; only the parent starts one.
-  if (text.includes('E2E_THREAD') && !text.includes('E2E_PERMISSION')) {
+  if (text.includes('E2E_THREAD') && !text.includes('E2E_PERMISSION'))
     thread = await startThread({ call, log, sessionId, marker })
-  }
   if (text.includes('E2E_POKE')) {
     await call(sessionId, 'send_message_to_thread', {
       label: 'Message the thread',
@@ -163,24 +166,34 @@ async function prompt({ sessionId, prompt: parts }) {
       prompt: 'Run it again E2E_PERMISSION E2E_DELIVERY:thread-again',
     })
   }
-  if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
+  if (text.includes('E2E_PERMISSION'))
+    await permission(sessionId, marker, text.includes('_TITLED') ? titledCall : undefined)
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
+  visualize({ send, sessionId, text })
   scriptedPlan({ send, sessionId, text })
-  if (text.includes('E2E_CALL')) await callNamed({ log, sessionId, text })
+  if (text.includes('E2E_CALL')) await callNamed({ log, send, sessionId, text })
   if (text.includes('E2E_ACK_WORK')) await confirmWork({ log, sessionId, marker, text })
   if (text.includes('E2E_PERSONAL_TOKEN')) await personalToken({ log, sessionId, marker, text })
   if (text.includes('E2E_REPORT_BACK')) await reportBack({ log, sessionId, marker })
   if (text.includes('E2E_INSTRUCTION')) await instruction({ log, sessionId, marker })
   // Answers only once the scenario writes E2E_RELEASE (else `release` beside the ACP log, in
-  // the artifacts), so a turn can span what it does meanwhile.
+  // the artifacts), so a turn can span what it does meanwhile. Meanwhile the session moves to
+  // a model a `behind` file names, and reports that, as a runtime does.
   if (text.includes('E2E_WAIT_RELEASE')) {
     const release = process.env.E2E_RELEASE ?? join(dirname(process.env.E2E_ACP_LOG), 'release')
 
-    while (!existsSync(release)) await new Promise((resolve) => setTimeout(resolve, 100))
+    while (!existsSync(release)) {
+      reportDrift(send, sessionId)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
   }
+  // After the wait, so the write lands in whatever the turn has become meanwhile.
+  if (text.includes('E2E_LATE_INSTRUCTION'))
+    await instruction({ log, send, sessionId, marker, late: true })
   if (text.includes('E2E_RECHECK')) await recheck({ log, sessionId })
   if (text.includes('E2E_HOLD')) {
+    reportWorking(send, sessionId)
     await new Promise((resolve) => held.set(sessionId, resolve))
     log({ sessionId, marker, event: 'cancelled' })
 
@@ -224,7 +237,7 @@ async function answer(request) {
       )
 
       // The settings the conversation was created with, applied by the runtime's own code,
-      // which refuses to open a session on a value this agent does not offer.
+      // which leaves a value this agent does not offer to the agent's own choice.
       const defaults = request.params._meta?.['ai.nuphos/runtimeDefaults'] ?? {}
       const agent = {
         setSessionConfigOption: async ({ configId, value }) => ({
@@ -250,6 +263,8 @@ async function answer(request) {
       log({ sessionId: request.params.sessionId, event: 'loaded', ...opening(request.params) })
 
       return {}
+    case '_session/steering':
+      return steer(log, request.params)
     case 'session/set_mode':
       return {}
     case 'session/set_config_option': {

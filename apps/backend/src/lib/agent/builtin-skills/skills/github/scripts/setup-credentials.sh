@@ -7,7 +7,7 @@ fi
 
 usage() {
   cat >&2 <<EOF
-Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit] [--team]
+Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit [--repo OWNER/REPO --branch NAME]] [--team]
 
   teamId          Nuphos team id (24-char hex)
   installationId  Numeric GitHub App installation id (from
@@ -16,12 +16,16 @@ Usage: setup-credentials.sh <teamId> <installationId|personal> [--for-commit] [-
                   selected it (no team installation needed)
 
   --for-commit    Require and print the current Nuphos participant co-author trailer.
+                  With --repo and --branch, also print this session's sealed trailer for
+                  commits on that branch, which links its PR to the session when opened.
   --team          Use the team's App identity even when the turn's member connected
                   a Personal Credential (their own GitHub account is the default).
 
 Environment:
   GH_CONFIG_DIR     Optional. Defaults to \$XDG_CONFIG_HOME/gh or \$HOME/.config/gh.
   GIT_CONFIG_GLOBAL Optional. Respected by git when supplied.
+  GITHUB_CONNECTION_ID Optional, with \`personal\`. The connectionId of the account
+                    to use when the member connected several GitHub accounts.
   NUPHOS_TOKEN       Required. Already exported in the Nuphos agent sandbox.
   NUPHOS_BACKEND_URL Required. Base URL of the Nuphos backend API; defaults to https://api.nuphos.ai.
 
@@ -37,10 +41,15 @@ EOF
 if [ "$#" -lt 2 ]; then usage; fi
 for_commit=""
 identity_query=""
-for arg in "${@:3}"; do
-  case "$arg" in
+trailer_repo=""
+trailer_branch=""
+args=("${@:3}")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in
     --for-commit) for_commit=1 ;;
     --team) identity_query="?identity=team" ;;
+    --repo) i=$((i + 1)); trailer_repo="${args[i]:-}" ;;
+    --branch) i=$((i + 1)); trailer_branch="${args[i]:-}" ;;
     *) usage ;;
   esac
 done
@@ -55,6 +64,8 @@ fi
 
 if [ "$installation_id" = personal ]; then
   token_path="personal-credentials/github/token"
+  # With several connected accounts, GITHUB_CONNECTION_ID names the one for this call.
+  [ -z "${GITHUB_CONNECTION_ID:-}" ] || token_path="${token_path}?connectionId=${GITHUB_CONNECTION_ID}"
 elif [[ "$installation_id" =~ ^[1-9][0-9]*$ ]]; then
   token_path="github-installations/$installation_id/token$identity_query"
 else
@@ -81,18 +92,27 @@ if ! command -v gh >/dev/null 2>&1; then
   exit 1
 fi
 
+# Extra arguments replace the default failure handling (fail fast, retry on any error).
 team_get() {
-  curl -fsSL \
+  local path="$1"
+  shift
+  [ "$#" -gt 0 ] || set -- --fail --retry-all-errors
+  curl -sSL \
     --connect-timeout 10 \
     --max-time 30 \
     --retry 2 \
     --retry-delay 1 \
-    --retry-all-errors \
+    "$@" \
     -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") \
-    "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}/teams/$team_id/$1"
+    "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}/teams/$team_id/$path"
 }
 
-token_response="$(team_get "$token_path")"
+# Print the body on failure: a 409 personal_credential_account_required lists the accounts.
+if ! token_response="$(team_get "$token_path" --fail-with-body --retry-connrefused)"; then
+  echo "Credential fetch failed:" >&2
+  printf '%s\n' "$token_response" >&2
+  exit 1
+fi
 
 token="$(printf '%s' "$token_response" | python3 -c '
 import json, sys
@@ -173,4 +193,9 @@ if not isinstance(email, str) or not re.fullmatch(r"[^\s<>@\x00-\x1f\x7f]+@[^\s<
     sys.exit("Missing or invalid Nuphos participant email; stop before committing")
 print(f"Co-authored-by: {name.strip()} <{email}>")
 '
+  # Names this session on the PR, so its CI wakes it without a manual bind.
+  if [ -n "$trailer_repo" ] && [ -n "$trailer_branch" ]; then
+    team_get "github-installations/session-trailer?repository=${trailer_repo}&branch=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$trailer_branch")" 2>/dev/null |
+      python3 -c 'import json, sys; print(json.load(sys.stdin).get("trailer") or "")' | grep . || true
+  fi
 fi

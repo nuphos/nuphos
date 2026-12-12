@@ -1,6 +1,11 @@
-import { callJsonForRenderer, teamQuery } from './http'
+import { callJson, teamQuery } from './http'
 
 import type { ChannelAgent, ChannelMention } from '../../src/api/agent-types'
+import type {
+  BotGuestChat,
+  BotGuestMessage,
+  TeamDirectoryMember,
+} from '../../src/api/bot-directory-types'
 import type { FileTransferGroup } from '../../src/types'
 
 const at = (sessionId: string) => `/agent/conversations/${encodeURIComponent(sessionId)}`
@@ -14,7 +19,7 @@ export async function createChannel(
   group?: boolean,
   title?: string,
 ): Promise<{ sessionId: string }> {
-  return callJsonForRenderer('POST', `/agent/channels${teamQuery(teamId)}`, {
+  return callJson('POST', `/agent/channels${teamQuery(teamId)}`, {
     ...(group ? { group } : {}),
     ...(title ? { title } : {}),
   })
@@ -31,6 +36,8 @@ export type NewBot = {
   runtimeId?: string
   agentRuntime?: string
   runtimeLabel?: string
+  /** Whether teammates may find the Bot and add it to their chats (#5683). */
+  public?: boolean
 }
 
 /** "+" on Bots: a Bot with a name and a face, before anyone types. */
@@ -38,19 +45,19 @@ export async function createBot(
   teamId: string,
   bot: NewBot = {},
 ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }> {
-  return callJsonForRenderer('POST', `/agent/bots${teamQuery(teamId)}`, bot)
+  return callJson('POST', `/agent/bots${teamQuery(teamId)}`, bot)
 }
 
 /** "Make this a Bot": the Task gets its face and is asked to name itself. */
 export async function makeBot(sessionId: string, teamId: string): Promise<{ avatar: string }> {
-  return callJsonForRenderer('POST', `${at(sessionId)}/bot${teamQuery(teamId)}`, {})
+  return callJson('POST', `${at(sessionId)}/bot${teamQuery(teamId)}`, {})
 }
 
 export async function listChannelAgents(
   channelId: string,
   teamId: string,
 ): Promise<{ agents: ChannelAgent[] }> {
-  return callJsonForRenderer('GET', `${at(channelId)}/agents${teamQuery(teamId)}`)
+  return callJson('GET', `${at(channelId)}/agents${teamQuery(teamId)}`)
 }
 
 /** Only the agent's owner can add it: their word that the channel may talk to it. */
@@ -59,7 +66,7 @@ export async function addChannelAgent(
   teamId: string,
   agentSessionId: string,
 ): Promise<{ agents: ChannelAgent[] }> {
-  return callJsonForRenderer('POST', `${at(channelId)}/agents${teamQuery(teamId)}`, {
+  return callJson('POST', `${at(channelId)}/agents${teamQuery(teamId)}`, {
     sessionId: agentSessionId,
   })
 }
@@ -69,21 +76,9 @@ export async function removeChannelAgent(
   teamId: string,
   agentSessionId: string,
 ): Promise<void> {
-  await callJsonForRenderer(
+  await callJson(
     'DELETE',
     `${at(channelId)}/agents/${encodeURIComponent(agentSessionId)}${teamQuery(teamId)}`,
-  )
-}
-
-/** Retry after an agent could not reply: it reads again what it has not read yet. */
-export async function wakeChannelAgent(
-  channelId: string,
-  teamId: string,
-  agentSessionId: string,
-): Promise<void> {
-  await callJsonForRenderer(
-    'POST',
-    `${at(channelId)}/agents/${encodeURIComponent(agentSessionId)}/wake${teamQuery(teamId)}`,
   )
 }
 
@@ -101,7 +96,7 @@ export async function postChannelMessage(
   mentions?: string[],
   replyTo?: string,
 ): Promise<{ id: string }> {
-  return callJsonForRenderer('POST', `${at(channelId)}/channel-messages${teamQuery(teamId)}`, {
+  return callJson('POST', `${at(channelId)}/channel-messages${teamQuery(teamId)}`, {
     text,
     id,
     ...(upload ? { upload } : {}),
@@ -116,7 +111,7 @@ export async function resolveChannelAttachment(
   teamId: string,
   groupId: string,
 ): Promise<FileTransferGroup> {
-  return callJsonForRenderer(
+  return callJson(
     'GET',
     `${at(channelId)}/attachments/${encodeURIComponent(groupId)}${teamQuery(teamId)}`,
   )
@@ -124,7 +119,7 @@ export async function resolveChannelAttachment(
 
 /** The Inbox's channel entries: posts that @mention the viewer. */
 export async function listChannelMentions(teamId: string): Promise<{ mentions: ChannelMention[] }> {
-  return callJsonForRenderer('GET', `/agent/channels/mentions${teamQuery(teamId)}`)
+  return callJson('GET', `/agent/channels/mentions${teamQuery(teamId)}`)
 }
 
 export function startBotOnboarding(
@@ -132,7 +127,43 @@ export function startBotOnboarding(
   teamId: string,
   channelId: string,
 ): Promise<{ started: boolean }> {
-  return callJsonForRenderer('POST', `${at(sessionId)}/bot-onboarding${teamQuery(teamId)}`, {
+  return callJson('POST', `${at(sessionId)}/bot-onboarding${teamQuery(teamId)}`, {
     channelId,
   })
+}
+
+/** The team's people and the Bots the viewer may bring into a chat: their public ones and the viewer's own (#5683). */
+export async function getTeamDirectory(
+  teamId: string,
+): Promise<{ members: TeamDirectoryMember[] }> {
+  return callJson('GET', `/agent/team-directory${teamQuery(teamId)}`)
+}
+
+/** The owner makes a Bot public, or private again. */
+export async function setBotPublic(
+  sessionId: string,
+  teamId: string,
+  isPublic: boolean,
+): Promise<{ public: boolean }> {
+  return callJson('PATCH', `${at(sessionId)}/visibility`, { public: isPublic, teamId })
+}
+
+/** The chats teammates brought a Bot into without its owner, for the owner to read (#5683). */
+export async function listBotGuestChats(
+  botId: string,
+  teamId: string,
+): Promise<{ chats: BotGuestChat[] }> {
+  return callJson('GET', `${at(botId)}/guest-chats${teamQuery(teamId)}`)
+}
+
+/** What the Bot saw of one of those chats; read-only. */
+export async function readBotGuestChat(
+  botId: string,
+  chatId: string,
+  teamId: string,
+): Promise<{ messages: BotGuestMessage[] }> {
+  return callJson(
+    'GET',
+    `${at(botId)}/guest-chats/${encodeURIComponent(chatId)}${teamQuery(teamId)}`,
+  )
 }

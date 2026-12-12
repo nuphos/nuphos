@@ -12,6 +12,7 @@ const catalog = {
   models: [
     { id: 'sol', name: 'Sol' },
     { id: 'astra', name: 'Astra' },
+    { id: 'opus', name: 'Opus', description: 'Opus 5.5 · Best for everyday work' },
   ],
   controls: {
     modelId: 'sol',
@@ -159,7 +160,7 @@ test('an unstarted Task starts on its own pick', async () => {
 
 test('a model its agent does not offer is refused with the choices, and nothing is saved', async () => {
   await expect(queueOwnSessionConfig(running(), { model: 'retired' }, SELF_PICK)).rejects.toThrow(
-    'Choose one of: sol, astra',
+    'Choose one of: sol (Sol), astra (Astra), opus (Opus — Opus 5.5)',
   )
   expect(writes).toEqual([])
 })

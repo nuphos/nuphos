@@ -233,6 +233,7 @@ export async function nuphosSyncRuntimeSkills(params, run) {
   // OpenAB runs one agent process per session, so a wrapper goes when its process
   // exits, and one whose process is gone without that (killed, crashed) is swept by
   // the next session to start.
+  const hidden = new Set(String(env.NUPHOS_HIDDEN_SKILLS ?? '').split(','))
   const prefix = 'nuphos-skill-plugins-'
 
   for (const entry of await fs.readdir(os.tmpdir()).catch(() => [])) {
@@ -258,7 +259,16 @@ export async function nuphosSyncRuntimeSkills(params, run) {
       path.join(plugins, name, '.claude-plugin', 'plugin.json'),
       JSON.stringify({ name }),
     )
-    await fs.symlink(tree, path.join(plugins, name, 'skills'), 'junction')
+    // One link per skill, leaving out the provider skills the backend names as
+    // unselected for this conversation (NUPHOS_HIDDEN_SKILLS).
+    await fs.mkdir(path.join(plugins, name, 'skills'))
+    for (const entry of await fs.readdir(tree, { withFileTypes: true }).catch(() => []))
+      if (entry.isDirectory() && !hidden.has(entry.name))
+        await fs.symlink(
+          path.join(tree, entry.name),
+          path.join(plugins, name, 'skills', entry.name),
+          'junction',
+        )
   }
   options.plugins = [
     ...(options.plugins ?? []).filter(
@@ -275,7 +285,7 @@ export async function nuphosSyncRuntimeSkills(params, run) {
 // session is loaded or resumed. The backend sends the conversation's own
 // settings (those it started with, then every change it confirmed), which the
 // agent's restored state can lag: a change no turn followed is not on record.
-export async function nuphosApplyRuntimeDefaults(agent, params, response, reopened = false) {
+export async function nuphosApplyRuntimeDefaults(agent, params, response) {
   const defaults = params._meta?.['ai.nuphos/runtimeDefaults']
   if (!defaults || Object.keys(defaults).length === 0) return response
   let options = response.configOptions
@@ -292,26 +302,17 @@ export async function nuphosApplyRuntimeDefaults(agent, params, response, reopen
     const value = defaults[kind]
     if (value === undefined) continue
     const option = options?.find((entry) => kindOf(entry) === kind)
-    if (!option?.options?.some((choice) => choice.value === value)) {
-      // A reopened session keeps its restored value when the runtime no longer offers
-      // the stored one; any other failure stops it before it can prompt.
-      if (reopened) continue
-      throw new Error(
-        `The default ${kind} is not supported. Update this runtime in Settings → Agent, then start a new conversation.`,
-      )
-    }
+    // A value the agent does not offer (a model that lacks the saved effort, or an older
+    // agent) or does not take leaves the session on the agent's own choice, new or
+    // reopened alike: the session reports what it runs with.
+    if (!option?.options?.some((choice) => choice.value === value)) continue
     if (option.currentValue === value) continue
     const updated = await agent.setSessionConfigOption({
       sessionId: response.sessionId ?? params.sessionId,
       configId: option.id,
       value,
     })
-    options = updated.configOptions
-    if (!options?.some((entry) => entry.id === option.id && entry.currentValue === value)) {
-      throw new Error(
-        `The runtime did not accept the default ${kind}. Update Settings → Agent, then start a new conversation.`,
-      )
-    }
+    options = updated?.configOptions ?? options
   }
   const model = options?.find((entry) => kindOf(entry) === 'model')
   return {
@@ -438,7 +439,7 @@ export function patchRuntimeDefaults(source) {
             nuphosRestorePhase('adapter-restore');
             nuphosReplyImages(this, params, { sessionId: params.sessionId });
             try {
-                return await nuphosApplyRuntimeDefaults(this, params, await this.nuphos_${method}(params, nuphosRestorePhase), true);
+                return await nuphosApplyRuntimeDefaults(this, params, await this.nuphos_${method}(params, nuphosRestorePhase));
             } finally {
                 await this.nuphosFlushReplyImages?.(params.sessionId);
             }

@@ -48,3 +48,28 @@ test("another team's agent never lends its name", async () => {
 
   expect(message?.metadata.sender.displayName).toBe('Nuphos CSM')
 })
+
+test("a post a Task wrote in its Bot's name reads as the Bot's", async () => {
+  const viaTask = from('agent', 'bot', 'Nuphos CSM')
+  const [post, own, token] = await withCurrentAgentNames(
+    [
+      { metadata: { ...viaTask.metadata, sourceSessionId: 'task' } },
+      { metadata: { ...viaTask.metadata, sourceSessionId: 'bot' } },
+      viaTask,
+    ],
+    'team',
+  )
+
+  expect(post?.metadata.sourceSessionId).toBe('bot')
+  expect(post?.metadata.sender.displayName).toBe('Nuphos Account Manager')
+  expect(own?.metadata.sourceSessionId).toBe('bot')
+  // A message that names no conversation, such as an agent token's, gains none.
+  expect(token?.metadata.sourceSessionId).toBeUndefined()
+  // Without a team to look names up in, it still reads as the Bot's.
+  const [unscoped] = await withCurrentAgentNames(
+    [{ metadata: { ...viaTask.metadata, sourceSessionId: 'task' } }],
+    undefined,
+  )
+
+  expect(unscoped?.metadata.sourceSessionId).toBe('bot')
+})

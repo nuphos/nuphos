@@ -68,6 +68,19 @@ describe('outOfUsageUntilReset', () => {
       ),
     ).toBe(false)
   })
+
+  test('a usage limit that stopped automatic compaction is out of usage until the reset', () => {
+    const error = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit · resets Nov 25, 3am (UTC)\n> {"errorKind":"invalid_request"}`,
+      -32603,
+    )
+
+    expect(outOfUsageUntilReset(error)).toBe(true)
+    expect(turnFailureCause(error)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(error)).toBe(
+      "You've hit your weekly limit · resets Nov 25, 3am (UTC)",
+    )
+  })
 })
 
 describe('turnFailureCause', () => {
@@ -84,6 +97,8 @@ describe('turnFailureCause', () => {
       'offline',
     )
     expect(turnFailureCause(new AppError(409, 'runtime_disabled', 'Retired'))).toBe('offline')
+    // Removed, or its computer no longer shared: only moving the conversation helps.
+    expect(turnFailureCause(new AppError(404, 'runtime_not_found', 'Gone'))).toBe('offline')
     expect(turnFailureCause(new AppError(409, 'conversation_busy', 'Busy'))).toBe('other')
   })
 
@@ -106,6 +121,18 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(relayed)).toBe('usage_limit')
     expect(turnFailureCause(wrappedOnly)).toBe('usage_limit')
     expect(turnFailureCause(new Error('internal detail'))).toBe('other')
+  })
+
+  test('a Codex usage limit hit while compacting is the agent out of usage', () => {
+    // As production logged it from codex-acp 1.1.4.
+    const compacting = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error\n> Error running remote compact task: You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Nov 27th, 2026 3:22 AM.',
+      -32603,
+      { code: -32603, message: 'Internal error' },
+    )
+
+    expect(turnFailureCause(compacting)).toBe('usage_limit')
+    expect(claudeNotice(compacting)).toStartWith('You’ve hit your usage limit.')
   })
 
   test('a provider’s 401 for the API key behind Codex is a sign-in to repair', () => {
@@ -134,6 +161,23 @@ describe('turnFailureCause', () => {
     expect(isRuntimeAuthRequired(refused)).toBe(false)
   })
 
+  test('a model the subscription only serves with usage credits is the agent out of usage', () => {
+    // Claude Code 2.1.330's two wordings for one refusal, as the runtime relays them.
+    for (const notice of [
+      "You're out of usage credits. Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue.",
+      'Fable 5.2 requires usage credits. Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue.',
+    ]) {
+      const refused = new OpenAbRpcError(
+        `**Internal Error** (code: -32603)\nInternal error: ${notice}\n> {"errorKind":"rate_limit"}`,
+        -32603,
+        { code: -32603, message: `Internal error: ${notice}` },
+      )
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+    }
+  })
+
   test('OpenCode’s free usage limit, as the runtime relays it, is the agent out of usage', () => {
     const notice =
       'The model provider refused the request: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go'
@@ -145,6 +189,34 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(wrapped('The model provider refused the request: overloaded'))).toBe(
       'other',
     )
+  })
+
+  test('a spent provider key is the agent out of usage, a disabled one a sign-in to repair', () => {
+    const spent = wrapped(
+      'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00',
+    )
+    const disabled = wrapped(
+      'The model provider refused the request: 403 Forbidden, Authorization failed',
+    )
+
+    expect(turnFailureCause(spent)).toBe('usage_limit')
+    expect(outOfUsageUntilReset(spent)).toBe(true)
+    expect(turnFailureCause(disabled)).toBe('auth')
+    expect(isRuntimeAuthRequired(disabled)).toBe(true)
+  })
+
+  test('OpenCode 2.x’s own free usage limit error is the agent out of usage', () => {
+    // OpenCode 2.4.2's ACP reply to session/prompt, which the runtime forwards unchanged.
+    const notice =
+      'Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}\n> {"errorName":"provider.free-limit","service":"session"}`,
+      -32603,
+      { code: -32603, message: `Internal error: ${notice}` },
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
 })
 

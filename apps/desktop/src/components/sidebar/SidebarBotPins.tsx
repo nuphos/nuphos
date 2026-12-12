@@ -6,13 +6,15 @@ import { SESSION_DRAG_TYPE } from '../../app/workspace/splitLayout'
 import { t } from '../../i18n'
 
 import { BOT_PIN_DRAG_TYPE } from './bot-pin-drag'
-import { previewPinOrder } from './bot-pin-order'
+import { bubbled, bubbleSpan, LANE, previewPinOrder } from './bot-pin-order'
 import { BotPinFace } from './BotPinFace'
+import { PinBubble } from './PinBubble'
 import { setRowDragImage } from './rowDragImage'
 import { SidebarPinShelf } from './SidebarPinShelf'
 import { useBotPinDrag } from './useBotPinDrag'
 import { usePinPreview } from './usePinPreview'
 
+import type { PinFace } from './bot-pin-order'
 import type { Item, ItemMenuRequest } from './types'
 import type { ReactNode } from 'react'
 
@@ -80,8 +82,11 @@ export function SidebarBotPins({
   const displayPins = previewPinOrder(pins, draggedBot, preview)
   const columns = Math.max(1, Math.min(displayPins.length, availableColumns))
   const rows = Math.max(1, Math.ceil(displayPins.length / columns))
-  const faceSize = Math.min(56, cellWidth - 20)
-  const cellHeight = Math.max(cellWidth, faceSize + 44)
+  const faceSize = Math.min(66, cellWidth - 10)
+  const cellHeight = Math.max(cellWidth, faceSize + 60) + LANE - 8
+  const faces = displayPins.map((pin): PinFace =>
+    bubbled(pin) ? 'bubble' : pin.trailing ? 'mark' : undefined,
+  )
 
   const dropBot = (data: DataTransfer) =>
     bots.find((bot) => bot.key === data.getData(BOT_PIN_DRAG_TYPE))
@@ -92,7 +97,7 @@ export function SidebarBotPins({
         createPortal(
           <div
             ref={ghost}
-            className="pointer-events-none fixed left-0 top-0 z-[9999] flex w-[88px] flex-col items-center gap-1 rounded-xl bg-surface-raised/90 p-2 shadow-lg"
+            className="pointer-events-none fixed left-0 top-0 z-drag flex w-[88px] flex-col items-center gap-1 rounded-xl bg-surface-raised/90 p-2 shadow-lg"
           >
             <BotPinFace item={draggedBot} size={faceSize} />
             <span className="w-full truncate text-center text-[11px] text-main">
@@ -137,7 +142,7 @@ export function SidebarBotPins({
             setOver(false)
           }}
         >
-          {displayPins.map((bot) => (
+          {displayPins.map((bot, i) => (
             <div
               key={bot.key}
               data-pin-slot={bot.key}
@@ -149,6 +154,10 @@ export function SidebarBotPins({
                 draggable
                 title={bot.label}
                 aria-label={bot.label}
+                aria-description={
+                  (bot.dot ?? undefined) &&
+                  (bot.dot === 'waiting' ? t('Needs your input') : t('Unread reply'))
+                }
                 onClick={(event) =>
                   bot.onActivate
                     ? bot.onActivate(event.metaKey || event.ctrlKey)
@@ -173,17 +182,24 @@ export function SidebarBotPins({
                     bot.label,
                   )
                 }}
-                style={{ height: cellHeight }}
+                style={{ height: cellHeight, paddingTop: LANE }}
                 className={clsx(
-                  'flex w-full flex-col items-center justify-center gap-1 rounded-xl hover:bg-state-hover focus-visible:outline focus-visible:outline-line-focus',
+                  'flex w-full flex-col items-center justify-start gap-2 rounded-xl pb-2 hover:bg-state-hover focus-visible:outline focus-visible:outline-line-focus',
                   bot.active && 'bg-state-selected',
                 )}
               >
                 <span className="relative">
                   <BotPinFace item={bot} size={faceSize} />
-                  <span className="absolute -right-1 top-0">{bot.trailing}</span>
+                  {bot.trailing && <span className="absolute -right-1 top-0">{bot.trailing}</span>}
                 </span>
-                <span className="line-clamp-2 w-full break-words px-1 text-center text-[12px] leading-4 text-secondary">
+                {bubbled(bot) && (
+                  <PinBubble
+                    bot={bot}
+                    span={bubbleSpan(faces, i, columns, cellWidth)}
+                    cellWidth={cellWidth}
+                  />
+                )}
+                <span className="line-clamp-2 w-full shrink-0 break-words px-1 text-center text-[12px] leading-4 text-secondary">
                   {bot.label}
                 </span>
               </button>

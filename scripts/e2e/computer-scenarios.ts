@@ -6,19 +6,21 @@ import { join, resolve } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
 import { agentSignInScenarios } from './agent-sign-in-scenarios.ts'
-import { backendLines, backendLog } from './backend-log.ts'
+import { appDeviceId, backendLines, backendLog } from './backend-log.ts'
 import { boxBusyScenarios } from './box-busy-scenarios.ts'
 import { boxScenarios } from './box-scenarios.ts'
 import { computerRemoveScenarios } from './computer-remove-scenarios.ts'
 import { browserDownloadScenarios } from './browser-download-scenarios.ts'
 import { browserHandBackScenarios } from './browser-hand-back-scenarios.ts'
 import { browserVideoScenarios } from './browser-video-scenarios.ts'
+import { chatComputerUseScenarios } from './chat-computer-use-scenarios.ts'
 import { computersPageScenarios } from './computers-page-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { shareNoticeScenarios } from './share-notice-scenarios.ts'
 import { threadRuntimeScenarios } from './thread-runtime-scenarios.ts'
 import { transferLimitScenarios } from './transfer-limit-scenarios.ts'
 import { transferRefundScenarios } from './transfer-refund-scenarios.ts'
+import { vaultAgentScenarios } from './vault-agent-scenarios.ts'
 import { newTask, openComputers, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
@@ -89,9 +91,7 @@ export const computerScenarios: Scenario[] = [
 
       // The app's tunnel opens first; computers other scenarios fake open theirs later.
       await until('the app to open its tunnel', async () => {
-        deviceId = backendLog()
-          .map((line) => OPENED.exec(line)?.[1])
-          .find(Boolean)
+        deviceId = appDeviceId(stack)
 
         return deviceId
       })
@@ -142,7 +142,7 @@ export const computerScenarios: Scenario[] = [
 
       writeFileSync(path, content)
       await newTask(page)
-      const args = JSON.stringify({ label: 'Upload the file', path })
+      const args = JSON.stringify({ label: 'Upload the file', path, device: appDeviceId(stack) })
 
       await send(page, `Bring it in E2E_CALL local_upload ${args} E2E_DELIVERY:uploaded`)
       await page.getByText('ACK E2E_DELIVERY:uploaded').waitFor()
@@ -177,7 +177,13 @@ export const computerScenarios: Scenario[] = [
       const second = `<p>${randomUUID()}</p>`
       const save = async (marker: string, content: string, overwrite?: boolean) => {
         const groupId = await pushed(stack, 'deck.html', content)
-        const args = JSON.stringify({ label: 'Save the file', groupId, path, overwrite })
+        const args = JSON.stringify({
+          label: 'Save the file',
+          groupId,
+          path,
+          overwrite,
+          device: appDeviceId(stack),
+        })
         const before = agentLog(stack).length
 
         await send(page, `Save it E2E_CALL local_download ${args} E2E_DELIVERY:${marker}`)
@@ -264,4 +270,6 @@ export const computerScenarios: Scenario[] = [
   ...browserVideoScenarios,
   ...threadRuntimeScenarios,
   ...shareNoticeScenarios,
+  ...chatComputerUseScenarios,
+  ...vaultAgentScenarios,
 ]

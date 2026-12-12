@@ -1,0 +1,12 @@
+<resources>
+    <string name="reactions_add">新增表情回應</string>
+    <string name="reactions_save_failed">無法儲存表情回應</string>
+    <string name="reactions_search">搜尋表情符號</string>
+    <string name="reactions_empty">找不到表情符號</string>
+    <string name="reactions_you">你</string>
+    <string name="reactions_by">%1$s 以 %2$s 表情回應</string>
+    <string name="reactions_names_two">%1$s 和 %2$s</string>
+    <plurals name="reactions_names_more">
+        <item quantity="other">%1$s、%2$s 和另外 %3$d 人</item>
+    </plurals>
+</resources>

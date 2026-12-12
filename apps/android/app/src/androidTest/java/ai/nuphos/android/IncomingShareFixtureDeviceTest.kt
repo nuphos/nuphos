@@ -102,7 +102,7 @@ class IncomingShareFixtureDeviceTest {
                     unexpected += "${request.method} $path"
                     throw IOException("No link-triggered writes are allowed")
                 }
-                path == "/auth/ai-consent" -> """{"version":"2026-09-28","accepted":true}"""
+                path == "/auth/ai-consent" -> """{"version":"2026-11-23","accepted":true}"""
                 path == "/auth/me" -> Http.json.encodeToString(NuphosUser.serializer(), NuphosUser.preview)
                 path == "/teams" -> """{"teams":[{"id":"$a","name":"Fixture Alpha"},{"id":"$b","name":"Fixture Beta"}]}"""
                 path == "/agent/credential-options" -> """{"options":{}}"""
@@ -124,7 +124,6 @@ class IncomingShareFixtureDeviceTest {
                 path.endsWith("/members") -> """{"members":[]}"""
                 path.endsWith("/connectors") -> "{}"
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
-                path == "/agent/plan-approval-policy" -> """{"requesterApprovalRequired":true,"minimumOtherApprovals":0}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
                 else -> {
                     unexpected += "${request.method} $path"
@@ -146,7 +145,6 @@ class IncomingShareFixtureDeviceTest {
             app.conversationLinks.value.value?.let(app.conversationLinks::complete)
             ConnectorIntents.callback.value = null
             // Reset only this explicitly isolated, token-free synthetic package between cases.
-            app.getSharedPreferences("nuphos.composer-drafts", Context.MODE_PRIVATE).edit().clear().commit()
             auth = AuthSession(app, app.tokenStore)
             NuphosApplication::class.java.getDeclaredField("authSession").also { it.isAccessible = true }.set(app, auth)
             app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit()

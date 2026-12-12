@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { Loader2, Play, Plus } from 'lucide-react'
+import { useState } from 'react'
 
 import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
@@ -7,10 +8,11 @@ import { relativeTimeFromNow } from '../../components/agent/panel/textUtils'
 import { Button } from '../../components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../components/ui/menu'
 import { t } from '../../i18n'
-import { AGENT_PROVIDER } from '../../types/runtime'
+import { agentProvider } from '../../types/runtime'
 
 import { agentName, agentOffline, newAgentAction } from './agentPresentation'
 import { accessHint, machineLine, seenFrom } from './boxPresentation'
+import { CustomAgentDialog } from './CustomAgentDialog'
 import { PreviewTag } from './PreviewTag'
 import { STATUS_DOT } from './runtimePresentation'
 
@@ -18,16 +20,19 @@ import type { AgentDevice } from '../../api'
 import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
+/** An agent's name, and why it is greyed out when it is. */
+function tileLabel(agent: RuntimeInstance) {
+  if (agentOffline(agent)) return `${agentName(agent)} · ${t('Offline')}`
+  // Signed out after a sign-in, it stays on the card: its page is where it signs in again.
+  if (agent.local?.signedIn === false) return `${agentName(agent)} · ${t('Sign in')}`
+
+  return agentName(agent)
+}
+
 /** Open the same agent details panel as the usage table. */
 export function AgentTile({ agent, onSelect }: { agent: RuntimeInstance; onSelect: () => void }) {
-  const offline = agentOffline(agent)
-  // Signed out after a sign-in, it stays on the card: its page is where it signs in again.
-  const signedOut = agent.local?.signedIn === false
-  let state = ''
-
-  if (signedOut) state = ` · ${t('Sign in')}`
-  if (offline) state = ` · ${t('Offline')}`
-  const label = `${agentName(agent)}${state}`
+  const dimmed = agentOffline(agent) || agent.local?.signedIn === false
+  const label = tileLabel(agent)
 
   return (
     <li className="shrink-0">
@@ -36,11 +41,45 @@ export function AgentTile({ agent, onSelect }: { agent: RuntimeInstance; onSelec
         title={label}
         aria-label={t('Open {label} details', { label })}
         onClick={onSelect}
-        className={`flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus ${offline || signedOut ? 'opacity-40 grayscale' : ''}`}
+        className={`flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus ${dimmed ? 'opacity-40 grayscale' : ''}`}
       >
         <AgentProviderIcon provider={agent.provider} className="h-4 w-4" />
       </button>
     </li>
+  )
+}
+
+/** The agents past the card's two rows, each a click from the same details panel as its tile. */
+export function MoreAgentsMenu({
+  agents,
+  onSelect,
+}: {
+  agents: RuntimeInstance[]
+  onSelect: (runtimeId: string) => void
+}) {
+  const more = t('+{count} more', { count: agents.length })
+
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label={more}
+        title={more}
+        className="flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected text-[11px] font-medium tabular-nums text-secondary transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
+      >
+        +{agents.length}
+      </MenuTrigger>
+      <MenuContent align="start">
+        {agents.map((agent) => (
+          <MenuItem
+            key={agent.id}
+            icon={<AgentProviderIcon provider={agent.provider} className="h-4 w-4" />}
+            onClick={() => onSelect(agent.id)}
+          >
+            {tileLabel(agent)}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
   )
 }
 
@@ -108,45 +147,58 @@ export function NewAgentMenu({
   device,
   agents,
   busy,
+  here,
   onAdd,
 }: {
   device: AgentDevice
   agents: RuntimeInstance[]
   busy: boolean
+  /** This is the computer the app runs on. */
+  here: boolean
   onAdd: (provider: LocalAgentProvider) => void
 }) {
-  return (
-    <Menu>
-      <MenuTrigger
-        aria-label={t('New runtime on {device}', { device: device.label })}
-        title={t('New runtime')}
-        render={<Button size="sm" variant="secondary" className="w-8 px-0" />}
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </MenuTrigger>
-      <MenuContent align="start">
-        {LOCAL_AGENT_PROVIDERS.map((provider) => {
-          const action = newAgentAction(agents, provider)
-          const { label, preview } = AGENT_PROVIDER[provider]
+  const [customOpen, setCustomOpen] = useState(false)
 
-          return (
+  // The custom ACP program is saved on this computer only, so only its own Desktop sets it.
+  return (
+    <>
+      <Menu>
+        <MenuTrigger
+          aria-label={t('New runtime on {device}', { device: device.label })}
+          title={t('New runtime')}
+          render={<Button size="sm" variant="secondary" className="w-8 px-0" />}
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </MenuTrigger>
+        <MenuContent align="start">
+          {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {
+            const action = newAgentAction(agents, provider)
+            const { label, preview } = agentProvider(provider)
+
+            return (
+              <MenuItem
+                key={provider}
+                disabled={busy}
+                icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
+                onClick={() => onAdd(provider)}
+              >
+                {'create' in action ? label : t('Sign in to {provider}', { provider: label })}
+                {preview && <PreviewTag />}
+              </MenuItem>
+            )
+          })}
+          {here && (
             <MenuItem
-              key={provider}
-              disabled={busy || !action}
-              icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
-              onClick={() => onAdd(provider)}
+              icon={<AgentProviderIcon provider="custom" className="h-4 w-4" />}
+              onClick={() => setCustomOpen(true)}
             >
-              {provider === 'antigravity' && !action
-                ? t('Antigravity uses this computer’s shared sign-in')
-                : action && 'create' in action
-                  ? label
-                  : t('Sign in to {provider}', { provider: label })}
-              {preview && <PreviewTag />}
+              {t('Custom ACP')}
             </MenuItem>
-          )
-        })}
-      </MenuContent>
-    </Menu>
+          )}
+        </MenuContent>
+      </Menu>
+      {customOpen && <CustomAgentDialog onClose={() => setCustomOpen(false)} />}
+    </>
   )
 }
 

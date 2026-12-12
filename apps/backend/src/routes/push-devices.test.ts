@@ -16,6 +16,7 @@ const TOKEN = 'AB'.repeat(32)
 let registered: { userId: string; device: PushDeviceRegistration }[]
 let unregistered: { userId: string; token: string }[]
 let activities: { sessionId: string; token: LiveActivityToken; row: LiveActivityRow }[]
+let forgotten: { userId: string; token: string }[]
 
 const store: PushDeviceStore = {
   register: async (userId, device) => {
@@ -44,8 +45,12 @@ app.route(
     async (userId, teamId, sessionId) => {
       if (userId !== 'user-1' || teamId !== 'team-1') return null
       if (sessionId === 'readable') return { title: 'Fix login' }
+      if (sessionId === 'bot') return { title: 'Triage', bot: true }
 
       return sessionId === 'untitled' ? {} : null
+    },
+    async (userId, token) => {
+      forgotten.push({ userId, token })
     },
   ),
 )
@@ -63,6 +68,7 @@ beforeEach(() => {
   registered = []
   unregistered = []
   activities = []
+  forgotten = []
 })
 
 describe('push device routes', () => {
@@ -88,6 +94,14 @@ describe('push device routes', () => {
         },
       },
     ])
+  })
+
+  test('stores a known app icon and rejects any other', async () => {
+    const device = { token: TOKEN, deviceId: 'd', environment: 'sandbox' }
+
+    expect((await put({ ...device, appIcon: 'Z9' })).status).toBe(400)
+    expect((await put({ ...device, appIcon: 'C2' })).status).toBe(200)
+    expect(registered.map((r) => r.device.appIcon)).toEqual(['C2'])
   })
 
   test('rejects a malformed token or environment', async () => {
@@ -172,10 +186,24 @@ describe('Live Activity registration', () => {
     expect(activities.map((a) => a.row)).toEqual([{ teamId: 'team-1', title: '' }])
   })
 
+  test('accepts a Bot without putting it on the card', async () => {
+    expect((await putActivity({ sessionId: 'bot' })).status).toBe(200)
+    expect(activities).toEqual([])
+  })
+
   test('refuses a conversation the user cannot read', async () => {
     expect((await putActivity({ sessionId: 'someone-elses' })).status).toBe(404)
     expect((await putActivity({ sessionId: 'readable', teamId: 'team-2' })).status).toBe(404)
     expect(activities).toEqual([])
+  })
+
+  test('forgets a dismissed card as the signed-in user, with a normalized token', async () => {
+    const remove = (token: string) =>
+      app.request(`/push/live-activities/${token}`, { method: 'DELETE' })
+
+    expect((await remove(TOKEN)).status).toBe(200)
+    expect((await remove('not-a-token')).status).toBe(400)
+    expect(forgotten).toEqual([{ userId: 'user-1', token: TOKEN.toLowerCase() }])
   })
 })
 

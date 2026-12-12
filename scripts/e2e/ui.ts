@@ -1,12 +1,14 @@
 // What a person does in the app that most scenarios repeat.
 import { until } from './processes.ts'
 
+import type { Desktop } from './desktop.ts'
 import type { Stack } from './stack.ts'
 import type { Locator, Page } from 'playwright-core'
 
 export type Scenario = {
   name: string
-  run: (page: Page, stack: Stack) => Promise<void>
+  /** `desktop` is given by the main scenarios (chain.ts) alone. */
+  run: (page: Page, stack: Stack, desktop?: Desktop) => Promise<void>
   /** A backend failure this scenario alone is known to cause. */
   expected?: RegExp
 }
@@ -25,7 +27,7 @@ export async function send(page: Page, text: string) {
 /** Moves the open conversation to `label`'s Claude Code runtime. */
 export async function pickAgent(page: Page, label: string, provider = 'Claude Code') {
   await page.getByRole('button', { name: /^Runtime:/ }).click()
-  await pickInRow(page, label, new RegExp(`^${label}.*${provider}`))
+  await pickInRow(page, label, new RegExp(`^${provider}`))
 }
 
 /** Hovers a computer's row, then takes the runtime by key without pressing its action chips. */
@@ -38,21 +40,30 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
     .and(page.locator('[aria-haspopup="menu"]'))
     .first()
 
-  await trigger.hover()
   const runtime = page
     .locator('[role="menu"][data-nested][data-open]')
     .getByRole('menuitem', { name: item })
     .last()
     .and(page.locator(':not([data-disabled]):not([aria-disabled="true"])'))
 
-  await runtime.waitFor({ timeout: 60_000 })
-  await runtime.focus()
-  await page.keyboard.press('Enter')
+  // The menu opens upward, so a computer that joins while it is open slides another row under
+  // the pointer and opens that row's submenu instead: hover again until the menu takes the key.
+  await until(`${row}'s runtime to take the key`, async () => {
+    // A submenu the pointer opened shields the rest of the menu from the pointer, and hover()
+    // waits for the row rather than moving the pointer. Moving onto the row anyway closes that
+    // submenu and lifts the shield, while the pointer stays on the menu (#5902).
+    await trigger.hover({ force: true })
+    await trigger.hover()
+    await runtime.press('Enter', { timeout: 2_000 })
+    await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
+
+    return true
+  })
 }
 
 /** Activates `item` in an open menu by key: a pointer that jumps onto a submenu lands on the
  *  row's hover guard and closes it. Waits for the menu's own word that the item can be taken,
- *  since a runtime is disabled while its conversation still streams. */
+ *  since a runtime is disabled while a move is in flight. */
 export async function pickInSubmenu(page: Page, item: Locator) {
   await until(
     'the menu item to take a key',
@@ -67,12 +78,42 @@ export function botDetailsToggle(page: Page) {
   return page.getByRole('button', { name: 'Bot details', exact: true })
 }
 
-/** Opens or closes the Bot chat's details, whichever they are now. */
+/** Opens or closes the Bot chat's details. They can change between the look and the press: a
+ *  floating panel closes once the pointer leaves it, a post naming the Bot opens it (#6675). */
 export async function setBotDetails(page: Page, open: boolean) {
   const toggle = botDetailsToggle(page)
 
-  if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
-  await page.locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`).waitFor()
+  await until(`Bot details to be ${open ? 'open' : 'closed'}`, async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
+    await page
+      .locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`)
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
+}
+
+/** Opens the composer's model chip. The menu opens a frame after the press, and a press while
+ *  the last one still animates out is lost, so wait for it and press again if it stays shut (#6656). */
+export async function openModelChip(page: Page) {
+  const chip = page.locator('[data-model-chip]:visible').last()
+
+  await until('the model menu to open', async () => {
+    if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click()
+    await page
+      .locator('[data-model-chip][aria-expanded="true"]:visible')
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
+}
+
+/** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */
+export async function settingButton(page: Page, name: RegExp) {
+  if (!(await botDetailsToggle(page).isVisible())) return page.getByRole('button', { name })
+  await setBotDetails(page, true)
+
+  return page.getByRole('complementary', { name: 'Bot details' }).getByRole('button', { name })
 }
 
 /** In a narrow pane the panel floats under the name, start-aligned with it, as the Task summary floats. */
@@ -101,6 +142,13 @@ export async function openBotTask(page: Page) {
 export async function newTask(page: Page) {
   await page.getByRole('tab', { name: 'Tasks' }).click()
   await page.getByRole('button', { name: 'New task', exact: true }).click()
+  // Until the Bot chat left behind is gone, its details' controls show beside the new Task's.
+  await page.getByRole('complementary', { name: 'Bot details' }).waitFor({ state: 'hidden' })
+}
+
+/** Opens a sidebar row by its title: a long title's text box runs on under the row's menu. */
+export async function openRow(page: Page, title: string) {
+  await page.locator('[data-sidebar-row]').filter({ hasText: title }).first().click()
 }
 
 /** The team's Computers page, through ⌘K. */
@@ -109,6 +157,8 @@ export async function openComputers(page: Page) {
     .getByRole('button', { name: /^Search/ })
     .first()
     .click()
-  await page.keyboard.type('Computers')
+  // fill waits for the field: the dialog opens a frame after the click, and keys typed before
+  // that are lost (#4394).
+  await page.getByRole('combobox', { name: 'Search Bots and tasks' }).fill('Computers')
   await page.getByRole('option', { name: 'Computers' }).first().click()
 }

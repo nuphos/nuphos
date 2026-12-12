@@ -10,10 +10,11 @@ import { withLinearAccessToken } from '@/lib/byos/linear-tokens'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
+import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
 
-import { agentConversations, credentialSource } from './db'
+import { agentConversations } from './db'
 import { resolveGithubIssue } from './github-issue-lookup'
-import { fetchPullHealth } from './github-pull-health'
+import { readPull } from './github-pull-health'
 import { mergedAtOf } from './merged-at'
 
 import type { AgentConversation } from './db'
@@ -30,7 +31,7 @@ export async function resourceCredentialAllowed(
 ) {
   if (!conversation.teamId || !(await getTeamMembership(conversation.userId, conversation.teamId)))
     return false
-  const { credentialAccess: access } = await credentialSource(conversation)
+  const access = await effectiveCredentialAccess(conversation)
   const selected = {
     github: access?.githubInstallationIds,
     gitlab: access?.gitlabBindingIds,
@@ -133,7 +134,8 @@ export async function resolveResource(
     const mergedAt = mergedAtOf(pr.merged_at)
 
     const repository = pr.base.repo.full_name
-    const health = await fetchPullHealth(input.installationId, repository, pr.number, pr).catch(
+    const health = await readPull(input.installationId, repository, pr.number, pr).then(
+      (read) => read?.health ?? null,
       () => null,
     )
 

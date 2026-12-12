@@ -50,15 +50,12 @@ export class SkillsS3Client {
     this.bucket = bucket
   }
 
+  /** A bucket is all it takes: without keys the client signs with the SDK's default credential chain, like the file store. */
   static fromConfig(): SkillsS3Client {
     const { bucket, region, accessKeyId, secretAccessKey, endpoint } = config.skillsStore.s3
 
-    if (!bucket || !accessKeyId || !secretAccessKey) {
-      throw new AppError(
-        503,
-        'skills_store_unconfigured',
-        'Skills store is not configured on this server (set ATLAS_SKILLS_BUCKET and credentials)',
-      )
+    if (!bucket || !hasWholeKeys(accessKeyId, secretAccessKey)) {
+      throw new AppError(503, 'skills_store_unconfigured', unconfiguredMessage(bucket))
     }
 
     return new SkillsS3Client(
@@ -236,5 +233,22 @@ function isNotFound(err: unknown): boolean {
 export function isSkillsS3Configured(): boolean {
   const { bucket, accessKeyId, secretAccessKey } = config.skillsStore.s3
 
-  return Boolean(bucket && accessKeyId && secretAccessKey)
+  return Boolean(bucket) && hasWholeKeys(accessKeyId, secretAccessKey)
+}
+
+// One key without the other is a typo, and must not fall back to a wider role.
+function hasWholeKeys(
+  accessKeyId: string | undefined,
+  secretAccessKey: string | undefined,
+): boolean {
+  return Boolean(accessKeyId) === Boolean(secretAccessKey)
+}
+
+function unconfiguredMessage(bucket: string | undefined): string {
+  if (!bucket) return 'Skills store is not configured on this server (set ATLAS_SKILLS_BUCKET)'
+
+  return (
+    'Skills store has only one of ATLAS_SKILLS_S3_ACCESS_KEY_ID and ' +
+    'ATLAS_SKILLS_S3_SECRET_ACCESS_KEY: set both, or neither to use the default credential chain'
+  )
 }

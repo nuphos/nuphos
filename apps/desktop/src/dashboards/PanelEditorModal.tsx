@@ -92,12 +92,13 @@ export function PanelEditorModal({ teamId, panel, saving, onCancel, onSave }: Pr
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onCancel()}>
       <Dialog.Portal>
-        {/* z-[1000]+ is the app's popup tier: `[data-base-ui-inert]` gets
-            `z-index: 999` in index.css, which includes Base UI's fixed
-            full-screen internal backdrop. Anything below 999 renders under it,
-            so every click lands on the backdrop (= outside press). */}
-        <Dialog.Backdrop className="fixed inset-0 z-[1000] bg-black/50" />
-        <Dialog.Viewport className="fixed inset-0 z-[1001] flex items-center justify-center p-6">
+        {/* The modal layer (lib/layers.ts). Base UI's fixed full-screen
+            internal backdrop (`[data-base-ui-inert]` in index.css) shares it
+            and comes first in the portal, so this dialog paints above it.
+            Anything on a lower layer would render under it, and every click
+            would land on the backdrop (= outside press). */}
+        <Dialog.Backdrop className="fixed inset-0 z-modal bg-black/50" />
+        <Dialog.Viewport className="fixed inset-0 z-modal flex items-center justify-center p-6">
           <Dialog.Popup className="relative flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-control bg-surface-canvas shadow-2xl outline-none">
             <div className="flex items-center justify-between border-b border-line-control px-4 py-3">
               <Dialog.Title className="text-[14px] font-medium text-main">
@@ -128,7 +129,6 @@ export function PanelEditorModal({ teamId, panel, saving, onCancel, onSave }: Pr
                     {t('Kind')}
                   </span>
                   <AppSelect
-                    positionerClassName="!z-[1100]"
                     ariaLabel={t('Kind')}
                     value={kind}
                     options={PANEL_KINDS}
@@ -155,11 +155,7 @@ export function PanelEditorModal({ teamId, panel, saving, onCancel, onSave }: Pr
                 />
               </label>
               <div className="flex items-center gap-2">
-                <CredentialSelectorButton
-                  {...credentials.control}
-                  hero={false}
-                  positionerClassName="!z-[1100]"
-                />
+                <CredentialSelectorButton {...credentials.control} hero={false} />
                 <span className="text-[12px] text-secondary">
                   {credentials.usesDefault
                     ? t(

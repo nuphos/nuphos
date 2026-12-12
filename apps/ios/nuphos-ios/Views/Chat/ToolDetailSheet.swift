@@ -5,9 +5,6 @@ import SwiftUI
 struct ToolDetailSheet: View {
     let part: ChatPart.ToolPart
     let session: ChatSession
-    @Environment(AgentStore.self) private var store
-    @State private var choosingCredentials = false
-    @State private var showingConnectors = false
     @Environment(\.dismiss) private var dismiss
 
     private var isCommand: Bool { part.isCommandTool }
@@ -18,7 +15,7 @@ struct ToolDetailSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
 
-                    if part.isProviderIntegrationRequest { integrationActions }
+                    if part.isIntegrationRequest { IntegrationActions(part: part, session: session) }
 
                     if isCommand, let command = part.input?["command"]?.stringValue {
                         section(String(localized: "Command")) { code(command) }
@@ -48,55 +45,7 @@ struct ToolDetailSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .sheet(isPresented: $choosingCredentials) {
-            CredentialPickerSheet(selection: Binding(
-                get: { (session.credentialAccess ?? CredentialSelection()).reaching(store.credentialCatalog) },
-                set: { session.setCredentials($0) }), providers: part.integrationProviders)
-        }
-        .sheet(isPresented: $showingConnectors) {
-            NavigationStack {
-                ConnectorsPage()
-                    .navigationTitle("Connectors")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingConnectors = false } }
-                    }
-            }
-        }
         .tint(Theme.heading)
-    }
-
-    private var integrationActions: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(part.input?["question"]?.stringValue ?? "")
-                .font(Theme.Text.body)
-                .foregroundStyle(Theme.heading)
-            if session.ownsChat {
-                Button("Choose credentials") { choosingCredentials = true }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("integration.chooseCredentials")
-                Text("Choose a connected account to let this task use it.")
-                    .font(Theme.Text.caption)
-                    .foregroundStyle(Theme.muted)
-            } else {
-                Text("The task owner can choose credentials for this task.")
-                    .font(Theme.Text.caption)
-                    .foregroundStyle(Theme.muted)
-            }
-            Button("Open Connectors") { showingConnectors = true }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("integration.openConnectors")
-            Text(store.selectedTeam?.isAdministrator == true
-                 ? "Account not connected yet? Add it in Connectors, then return here and choose it."
-                 : "Account not connected yet? Ask a team administrator to add it in Connectors, then return here and choose it.")
-                .font(Theme.Text.caption)
-                .foregroundStyle(Theme.muted)
-            if let error = session.error {
-                Text(error).font(Theme.Text.caption).foregroundStyle(.red)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .raisedCard()
     }
 
     private var header: some View {

@@ -1,15 +1,14 @@
 // A real `nuphos agent` host whose Claude Code runtime runs the fixture agent, so its turns go
 // through its tunnel: one whose path goes silent mid-turn and redials (#3366), one whose path is
 // reset as a turn starts (#3648), and one updated from its card mid-turn, which restarts at once.
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { agentEvents } from './agent-log.ts'
 import { backendLines, backendLog } from './backend-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { DESKTOP_DIR, startSecondComputer } from './second-computer.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { proxyTo } from './tcp-proxy.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
@@ -20,66 +19,27 @@ import type { Page } from 'playwright-core'
 const LABEL = 'E2E patchy mini'
 const RESET = 'E2E reset mini'
 const UPDATED = 'E2E office mini'
+const CLONED = 'E2E cloned mini'
 const UPDATE_RELEASE = join(artifacts, 'update-release')
 const RELEASE = join(artifacts, 'tunnel-release')
 
-/** The app's local-runtime bundle with the fixture agent as Claude Code; E2E_WAIT_RELEASE waits for `release`. */
-export function fixtureBundle(stack: Stack, name = 'tunnel', release = RELEASE): string {
-  const real = join(DESKTOP_DIR, 'build', 'local-runtime', 'linux-x64')
-  const root = join(artifacts, `${name}-bundle`)
-  const neverFile = join(artifacts, `${name}-never`)
-  const adapter = join(root, 'adapters', 'claude-code')
-  const manifest = JSON.parse(readFileSync(join(real, 'manifest.json'), 'utf8')) as {
-    adapters: Record<string, { version: string }>
-  }
-
-  // Copies, not links: the bundle's scripts run only when started by their own path.
-  cpSync(real, root, {
-    recursive: true,
-    filter: (source) => !source.startsWith(join(real, 'adapters')) || source === real,
-  })
-  mkdirSync(adapter, { recursive: true })
-  cpSync(
-    join(real, 'adapters', 'claude-code', 'mcp-http-bridge.mjs'),
-    join(adapter, 'mcp-http-bridge.mjs'),
-  )
-  // OpenAB passes the adapter only the runtime's own environment, so the fixture's is set here.
-  writeFileSync(
-    join(adapter, 'agent.mjs'),
-    [
-      `process.env.E2E_ACP_LOG = ${JSON.stringify(stack.acpLog)}`,
-      `process.env.E2E_AGENT = ${JSON.stringify(name)}`,
-      `process.env.E2E_RELEASE = ${JSON.stringify(release)}`,
-      `process.env.E2E_HOLD_OPENING = ${JSON.stringify(neverFile)}`,
-      `await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, 'acp-fixture.mjs')).href)})`,
-      '',
-    ].join('\n'),
-  )
-  writeFileSync(
-    join(root, 'manifest.json'),
-    JSON.stringify({
-      ...manifest,
-      adapters: {
-        'claude-code': { entry: 'agent.mjs', version: manifest.adapters['claude-code']?.version },
-      },
-    }),
-  )
-
-  return root
-}
-
 /** Adds Claude Code to `label` as a person does (the installer is the fixture's), and starts a Task there. */
-async function newTaskOn(page: Page, label: string) {
+export async function newTaskOn(page: Page, label: string) {
   await openComputers(page)
   await page.getByRole('button', { name: `New runtime on ${label}` }).click()
   await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Claude Code offers its account, an API key or a Vault token first.
+  await page
+    .getByRole('button', { name: /^Claude account with subscription/u })
+    .click({ timeout: 60_000 })
   const code = page.getByPlaceholder('Paste code')
 
   await code.waitFor({ timeout: 60_000 })
   await code.fill('e2e-code#e2e-state')
   await page.keyboard.press('Enter')
-  await page.getByText(/is ready\./).waitFor({ timeout: 60_000 })
+  await page.getByText(`Claude Code is ready on ${label}`).waitFor({ timeout: 60_000 })
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByText('Back to app', { exact: true }).click()
 
   await newTask(page)
@@ -188,6 +148,40 @@ export const tunnelScenarios: Scenario[] = [
       } finally {
         await computer.stop()
         proxy.close()
+        forgetComputer(stack.mongoUri, computer.deviceId)
+      }
+    },
+  },
+  {
+    // #4844: two `nuphos agent` services with one identity, as on a cloned machine, took the
+    // computer from each other forever, as the one taken over exited 0, which systemd restarts.
+    name: 'a computer taken over by another with its identity stops for good',
+    run: async (_page, stack) => {
+      const computer = await startSecondComputer(stack, CLONED)
+
+      try {
+        const from = backendLines()
+        const tunnel = `${stack.apiUrl.replace(/^http/, 'ws')}/agent/devices/${computer.deviceId}/runtime-tunnel`
+        const other = new WebSocket(tunnel, {
+          headers: { authorization: `Bearer ${stack.token}` },
+        } as unknown as string[])
+
+        await new Promise((opened, failed) => {
+          other.addEventListener('open', opened)
+          other.addEventListener('error', failed)
+        })
+        // It takes the computer once it speaks, as a host does on connecting.
+        other.send(JSON.stringify({ t: 'status', status: { agents: {} } }))
+        await until('the other connection to take the computer', async () =>
+          about(computer.deviceId, from).some((line) => line.includes('"code":4000')),
+        )
+        await until('the computer to stop', async () => computer.exitCode() !== null)
+        other.close()
+        // 78 is the status its systemd unit is not restarted after.
+        if (computer.exitCode() !== 78)
+          throw new Error(`It exited ${String(computer.exitCode())}, which its service restarts`)
+      } finally {
+        await computer.stop()
         forgetComputer(stack.mongoUri, computer.deviceId)
       }
     },

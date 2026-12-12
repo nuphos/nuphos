@@ -56,6 +56,27 @@ describe('createMeetingBot', () => {
   })
 })
 
+test('tells everyone in the call, pinned, what the bot is and that they can make it leave', async () => {
+  let sent: { chat?: { on_bot_join?: { send_to: string; message: string; pin: boolean } } } = {}
+
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    sent = JSON.parse(init.body as string)
+
+    return Promise.resolve(new Response(JSON.stringify({ id: 'bot' })))
+  }) as unknown as typeof fetch
+
+  await createMeetingBot({
+    meetingUrl: 'https://meet.google.com/a',
+    botName: 'Nova',
+    face: 'jpeg',
+    webhookUrl: 'https://w',
+  })
+
+  expect(sent.chat?.on_bot_join).toMatchObject({ send_to: 'everyone', pin: true })
+  expect(sent.chat?.on_bot_join?.message).toStartWith("Hi, I'm Nova, an AI assistant")
+  expect(sent.chat?.on_bot_join?.message).toContain('Ask me to leave')
+})
+
 describe('leaveMeeting', () => {
   test('a bot whose call already ended has left', async () => {
     answer(400, { code: 'cannot_command_unstarted_bot', detail: 'Cannot send a command…' })

@@ -51,6 +51,8 @@ class RuntimeSheetFixtureDeviceTest {
 
     /** Served for `/agent/devices` when set; otherwise that read fails like other polling. */
     @Volatile private var devicesBody: String? = null
+    /** Served for the Task's `/model-config` when set; otherwise that read fails like other polling. */
+    @Volatile private var modelConfigBody: String? = null
 
     @Before fun blockNetwork() {
         compose.runOnIdle {
@@ -68,6 +70,9 @@ class RuntimeSheetFixtureDeviceTest {
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(catalogStatus).message("fixture").body(catalogBody.toResponseBody(Http.jsonMedia)).build()
             }
             devicesBody?.takeIf { request.url.encodedPath == "/agent/devices" }?.let {
+                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(it.toResponseBody(Http.jsonMedia)).build()
+            }
+            modelConfigBody?.takeIf { request.url.encodedPath.endsWith("/model-config") }?.let {
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(it.toResponseBody(Http.jsonMedia)).build()
             }
             val chat = request.url.encodedPath == "/agent/chat"
@@ -322,4 +327,43 @@ class RuntimeSheetFixtureDeviceTest {
         Assert.assertTrue(requests.none { it.method != "GET" })
     }
 
+    // A way into the product from a Task's chat (#4205), as HomeNavigationFixtureDeviceTest has for home.
+    // Where an entry sits is not asserted, only that it is there and opens what it names.
+
+    /** Waits for what [find] matches, failing with [missing] rather than a bare timeout. */
+    private fun reach(missing: String, find: () -> SemanticsNodeInteractionCollection) =
+        Assert.assertTrue(missing, runCatching { compose.waitUntil(8_000) { find().fetchSemanticsNodes().isNotEmpty() } }.isSuccess)
+
+    @Test fun taskChatReachesRuntimeAndModel() {
+        modelConfigBody = """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
+        gate.countDown()
+        // The composer takes focus, and so shows its controls, only once drafts are bound to the account.
+        val shares = (compose.activity.application as NuphosApplication).incomingShares
+        kotlinx.coroutines.runBlocking { shares.identityReset(); shares.awaitIdle(); shares.bindAccount("runtime-fixture") }
+        render(snapshot(phase = "completed", send = true), native = true, owner = true)
+        val app = compose.activity
+
+        // Runtime: Task actions → Switch runtime → the runtime picker, listing runtimes to choose from.
+        val actions = app.getString(R.string.chat_task_actions)
+        val switch = app.getString(R.string.chat_switch_runtime)
+        reach("The Task's chat has no Task actions") { compose.onAllNodesWithContentDescription(actions) }
+        compose.onNodeWithContentDescription(actions).performClick()
+        reach("Task actions offer no Switch runtime") { compose.onAllNodesWithText(switch) }
+        compose.onNodeWithText(switch).assertIsEnabled().performClick()
+        reach("Switch runtime did not open the runtime picker") {
+            compose.onAllNodes(hasTestTag("conversation-runtime-sheet") and
+                hasAnyDescendant(hasText(app.getString(R.string.agent_choose_runtime))), useUnmergedTree = true)
+        }
+        reach("The runtime picker lists no runtime") { compose.onAllNodesWithText(app.getString(R.string.agent_cloud)) }
+        compose.onNodeWithContentDescription(app.getString(R.string.agent_close_runtime_picker)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-runtime-sheet").fetchSemanticsNodes().isEmpty() }
+
+        // Model: the composer's chip names the Task's model and opens the model picker.
+        reach("The Task's chat has no composer") { compose.onAllNodes(hasSetTextAction()) }
+        compose.onNode(hasSetTextAction()).performClick()
+        reach("The Task's composer has no model picker naming its model") { compose.onAllNodes(hasText("Sonnet") and hasClickAction()) }
+        compose.onNode(hasText("Sonnet") and hasClickAction()).performClick()
+        reach("The model chip did not open the model picker") { compose.onAllNodesWithText("Opus") }
+        Assert.assertTrue(requests.none { it.method != "GET" })
+    }
 }

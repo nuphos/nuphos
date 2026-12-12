@@ -1,46 +1,23 @@
 import { t } from '../../i18n/index.ts'
 import { isThisComputer } from '../../lib/agentName.ts'
-import { AGENT_PROVIDER } from '../../types/runtime.ts'
+import { agentProvider } from '../../types/runtime.ts'
 
-import type { AgentDevice, LocalAgentProvider } from '../../api/device-types'
+import type {
+  AgentDevice,
+  CustomProviderAgent,
+  DeviceAgentInstance,
+  LocalAgentProvider,
+  LocalRuntimeState,
+} from '../../api/device-types'
 import type { ThisComputer } from '../../lib/agentName.ts'
 import type { LocalRuntimeSummary, RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
-/**
- * A person's own computer's default agent whose CLI is signed in. That computer's report
- * lists it whatever Nuphos forgets, so it cannot be removed while it stays signed in.
- */
-export function ownSignedInCli(instance: RuntimeInstance): boolean {
-  const local = instance.local
-
-  return local !== undefined && !local.instanceId && !local.box && local.signedIn === true
-}
-
-/**
- * How a computer's agent is removed: an added one by its id, a default one by its provider
- * (as for rename). A person's own computer's default is their CLI login, so Nuphos only
- * forgets it, and only while that CLI is signed out; it shows again once it signs in (see
- * visibleAgent).
- */
+/** How a computer's agent is removed: an added one by its id, its own one by its provider
+ *  (as for rename). */
 export function localRemovalId(instance: RuntimeInstance): string | undefined {
   const local = instance.local
 
-  if (!local || ownSignedInCli(instance)) return undefined
-  if (instance.provider === 'antigravity' && !local.instanceId) return undefined
-
-  return local.instanceId ?? instance.provider
-}
-
-/**
- * A computer's agent shows once it has signed in, and stays when it signs out so it can sign
- * in again. A default agent no one used, or a sign-in that failed, never shows.
- */
-export function visibleAgent(instance: RuntimeInstance): boolean {
-  return (
-    instance.kind !== 'local' ||
-    instance.local?.signedIn === true ||
-    instance.local?.everSignedIn === true
-  )
+  return local && (local.instanceId ?? instance.provider)
 }
 
 const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
@@ -56,7 +33,7 @@ const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
  */
 export function agentName(instance: RuntimeInstance): string {
   return instance.kind === 'local'
-    ? (instance.local?.agentLabel ?? AGENT_PROVIDER[instance.provider].label)
+    ? (instance.local?.agentLabel ?? agentProvider(instance.provider).label)
     : instance.label
 }
 
@@ -72,7 +49,7 @@ function agentNameOfPerson(agent: Pick<RuntimeInstance, 'provider' | 'local'>): 
   const label = agent.local?.agentLabel
 
   if (!label) return undefined
-  const base = AGENT_PROVIDER[agent.provider].label
+  const base = agentProvider(agent.provider).label
 
   if (label === base) return undefined
   if (label.startsWith(`${base} `) && NUMBERED_DEFAULT.test(label.slice(base.length + 1)))
@@ -98,7 +75,7 @@ export function agentDisplayName(
     agentNameOfPerson(instance) ??
     local.accountLabel ??
     local.agentLabel ??
-    AGENT_PROVIDER[instance.provider].label
+    agentProvider(instance.provider).label
   )
 }
 
@@ -152,37 +129,97 @@ export function managesRuntime(
 
 /**
  * How an agent signs in while it is not signed in, for those who manage its computer
- * (managesRuntime). This computer's default Claude Code or Codex agent signs in through its CLI.
- * Any other agent, added or on another computer, signs in through the runtime sign-in, which
- * reaches exactly that agent (the CLI's login is only this computer's default agent's).
+ * (managesRuntime). This computer's default Codex agent signs in through its CLI, which logs
+ * Codex in for the terminal too. Every other agent, Claude Code included, signs in through the
+ * runtime sign-in, which reaches exactly that agent wherever it runs.
  */
 export function localSignIn(
   instance: RuntimeInstance,
   thisComputer: ThisComputer,
-): 'claude-code' | 'codex' | 'runtime' | undefined {
+): 'codex' | 'runtime' | undefined {
   const local = instance.local
 
   if (!local || local.signedIn === true) return undefined
-  if (instance.provider !== 'claude-code' && instance.provider !== 'codex') return 'runtime'
 
-  return !local.instanceId && isThisComputer(thisComputer, computerOf(local))
-    ? instance.provider
+  // An ended sign-in too: the CLI's login here tells the backend it runs as this person now.
+  return instance.provider === 'codex' &&
+    !local.instanceId &&
+    isThisComputer(thisComputer, computerOf(local))
+    ? 'codex'
     : 'runtime'
+}
+
+/** The agents a custom provider can stand in for the sign-in of. */
+export const isCustomProviderAgent = (provider: string): provider is CustomProviderAgent =>
+  provider === 'claude-code' ||
+  provider === 'codex' ||
+  provider === 'opencode' ||
+  provider === 'antigravity'
+
+/**
+ * This Desktop's own Claude Code, Codex, OpenCode or Antigravity, an added one too: settings
+ * saved on this computer for that runtime, such as its custom provider.
+ */
+export function ownCliProvider(
+  instance: RuntimeInstance,
+  thisComputer: ThisComputer,
+): CustomProviderAgent | undefined {
+  const local = instance.local
+
+  if (!local || !isThisComputer(thisComputer, computerOf(local))) return
+  if (isCustomProviderAgent(instance.provider)) return instance.provider
 }
 
 /**
  * What New Agent does for a provider: sign in the machine's signed-out one first, so a lapsed
- * sign-in never turns into a second agent; else add an agent. An older host is the backend's to
- * refuse: the agents a computer lists say nothing about what its host can do.
+ * sign-in never turns into a second agent; else add an agent, which has the computer install the
+ * CLI it is missing. An older host is the backend's to refuse: the agents a computer lists
+ * say nothing about what its host can do.
  */
 export function newAgentAction(
   agents: RuntimeInstance[],
   provider: LocalAgentProvider,
-): { create: true } | { signIn: string } | null {
+): { create: true } | { signIn: string } {
   const idle = agents.find((agent) => agent.provider === provider && agent.local?.signedIn !== true)
 
-  if (idle) return { signIn: idle.id }
+  return idle ? { signIn: idle.id } : { create: true }
+}
 
-  // Native keyring sign-in is shared; another home does not create another account.
-  return provider === 'antigravity' ? null : { create: true }
+/** The CLIs whose own sign-in on a person's computer an agent links to, never copies (#6501). */
+export const LINKED_LOGIN: ReadonlySet<string> = new Set(['claude-code', 'codex'])
+
+/** Whether a new agent on this computer may take the sign-in its own CLI has: signed in, unused. */
+export function ownSignIn(state: LocalRuntimeState | null, provider: LocalAgentProvider): boolean {
+  const agent = state?.agents[provider]
+
+  return (
+    LINKED_LOGIN.has(provider) &&
+    agent?.adopted === false &&
+    agent.cli?.installed === true &&
+    agent.cli.loggedIn === true
+  )
+}
+
+/** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */
+export function signedInAs(name: string, signerId: string, viewerId: string | undefined): string {
+  return signerId === viewerId ? t('Signed in as you') : t('Signed in as {name}', { name })
+}
+
+/** The agent just made, as the sign-in knows an agent; the catalog lists it once signed in. */
+export function pendingInstance(agent: DeviceAgentInstance, device: AgentDevice): RuntimeInstance {
+  return {
+    id: agent.runtimeId,
+    provider: agent.provider,
+    label: t('{runtime} on {computer}', { runtime: agent.label, computer: device.label }),
+    status: 'active',
+    kind: 'local',
+    createdAt: '',
+    local: {
+      ownerUserId: '',
+      deviceId: device.deviceId,
+      deviceLabel: device.label,
+      instanceId: agent.instanceId,
+      signedIn: false,
+    },
+  }
 }

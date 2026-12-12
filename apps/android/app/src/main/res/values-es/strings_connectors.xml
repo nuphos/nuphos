@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">Control de código fuente</string>
     <string name="connectors_category_project_management">Gestión de proyectos</string>
     <string name="connectors_category_document">Documentos</string>
+    <string name="connectors_category_design">Diseño</string>
     <string name="connectors_category_email">Correo electrónico</string>
     <string name="connectors_category_messaging">Mensajería</string>
     <string name="connectors_category_other">Otro</string>
@@ -61,4 +62,27 @@
     <string name="connectors_error_invalid">Introduce un valor válido para %1$s.</string>
     <string name="connectors_error_need_api_token">Proporciona al menos un token de API.</string>
     <string name="connectors_error_need_token_or_login">Proporciona un token o bien el nombre de usuario y la contraseña.</string>
+    <string name="connectors_personal_title">Mis conexiones</string>
+    <string name="connectors_shared_title">Compartidas con el equipo</string>
+    <string name="connectors_personal_intro">Conecta tus propias cuentas para que tus Bots y tareas actúen en tu nombre.</string>
+    <string name="connectors_personal_summary_github">Commits, PR y comentarios firmados por ti.</string>
+    <string name="connectors_personal_summary_linear">Issues y comentarios firmados por ti.</string>
+    <string name="connectors_personal_summary_gmail">Lee, redacta y envía tu correo.</string>
+    <string name="connectors_personal_summary_google_drive">Busca, lee y guarda tus propios archivos.</string>
+    <string name="connectors_personal_summary_google_calendar">Consulta tu agenda y programa eventos.</string>
+    <string name="connectors_personal_summary_outlook">Lee, redacta y envía tu correo de Outlook.</string>
+    <string name="connectors_personal_summary_outlook_calendar">Consulta tu agenda de Outlook y crea eventos.</string>
+    <string name="connectors_personal_summary_onedrive">Busca, lee y guarda tus propios archivos de OneDrive.</string>
+    <string name="connectors_personal_summary_microsoft_teams">Lee y publica tus chats y mensajes de canal. Requiere una cuenta de trabajo o escuela.</string>
+    <string name="connectors_personal_connected_as">Conectado como %1$s</string>
+    <string name="connectors_personal_reconnect_required">Es necesario volver a conectar</string>
+    <string name="connectors_personal_reconnect">Volver a conectar</string>
+    <string name="connectors_personal_disconnect">Desconectar</string>
+    <string name="connectors_personal_disconnect_title">Desconectar %1$s</string>
+    <string name="connectors_personal_connect_another">Conectar otra cuenta</string>
+    <string name="connectors_personal_disconnect_failed">No se pudo desconectar %1$s</string>
+    <string name="connectors_personal_google_client">Requiere un cliente OAuth de Google en la configuración del equipo.</string>
+    <string name="connectors_personal_disconnect_account">%1$s se desconecta y su autorización se revoca en el proveedor. Tus otras cuentas siguen conectadas. Los Bots y las tareas que usaban %1$s quizá deban elegir otra cuenta.</string>
+    <string name="connectors_personal_disconnect_google">Tus Bots y tareas ya no tendrán acceso. Google revoca el permiso cuando ni Gmail ni Google Drive están conectados.</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s se desconectará. Los Bots y tareas que lo usaban perderán el acceso.</string>
 </resources>

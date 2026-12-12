@@ -8,29 +8,32 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InlineRename } from '../../components/ui/inline-rename'
 import { toast } from '../../components/ui/toast'
 import { RUNTIME_INSTANCES_CHANGED } from '../../hooks/useRuntimeInstances'
-import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
 import { useRuntimeStatusQuery } from '../../lib/query/runtime'
-import { AGENT_PROVIDER } from '../../types/runtime'
+import { agentProvider } from '../../types/runtime'
 
-import { AgentAddedBy } from './AgentAddedBy'
-import { agentName, localSignIn, managesRuntime, ownSignedInCli } from './agentPresentation'
+import { AgentAddedBy, AgentSignedInBy } from './AgentAddedBy'
+import { agentName, managesRuntime } from './agentPresentation'
+import { CustomProviderSettings } from './CustomProviderSettings'
 import { LocalAgentSignInRow } from './LocalAgentSignInRow'
+import { PreviewTag } from './PreviewTag'
 import { RuntimeActionsMenu } from './RuntimeActionsMenu'
 import { editsRuntime } from './runtimeFallback'
 import { RuntimeFallbackPicker } from './RuntimeFallbackPicker'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { RuntimeMetricsCharts } from './RuntimeMetricsCharts'
-import { PreviewTag } from './PreviewTag'
 import { RuntimeOverview, RuntimeUsageSection } from './RuntimeOverview'
 import { STATUS_DOT, runtimeRemovalDescription, runtimeStatusView } from './runtimePresentation'
 import { removeRuntime } from './runtimeRemoval'
+import { RuntimeSessionList } from './RuntimeSessionList'
 import { RuntimeSignIn } from './RuntimeSignIn'
 import { RuntimeUpdateNotice } from './RuntimeUpdateNotice'
 import { runtimeUpdatePresentation } from './runtimeUpdatePresentation'
 import { RuntimeUsageBar } from './RuntimeUsageBar'
 import { useAgentDevices } from './useAgentDevices'
+import { useVaultCard } from './vaultTokens'
+import { VaultTokenSection } from './VaultTokenSection'
 
 import type { PolledRuntimeStatus } from '../../lib/query/runtime'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
@@ -49,13 +52,12 @@ export function RuntimeInstanceCard({
 }) {
   const [signingIn, setSigningIn] = useState(false)
   const [cliSigningIn, setCliSigningIn] = useState(false)
-  const thisComputer = useThisComputer()
   const computer = useAgentDevices(() => 0, teamId, {
     teamId,
     enabled: instance.local !== undefined,
   }).list?.devices.find((device) => device.deviceId === instance.local?.deviceId)
   const manages = managesRuntime(instance, computer, isAdmin)
-  const signIn = manages ? localSignIn(instance, thisComputer) : undefined
+  const { signIn, usage } = useVaultCard(teamId, instance, manages, quota)
   const [editing, setEditing] = useState(false)
   const [confirmRemoval, setConfirmRemoval] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -113,7 +115,7 @@ export function RuntimeInstanceCard({
                 <InlineRename
                   value={agentName(instance)}
                   {...(instance.local
-                    ? { defaultName: AGENT_PROVIDER[instance.provider].label }
+                    ? { defaultName: agentProvider(instance.provider).label }
                     : {})}
                   canEdit={canEdit}
                   editing={editing}
@@ -139,13 +141,16 @@ export function RuntimeInstanceCard({
               )}
             </div>
             <p className="mt-0.5 truncate text-xs text-tertiary">
-              {AGENT_PROVIDER[instance.provider].label}
-              {AGENT_PROVIDER[instance.provider].preview && <PreviewTag />}
+              {agentProvider(instance.provider).label}
+              {agentProvider(instance.provider).preview && <PreviewTag />}
               {instance.local && <span> · {instance.local.deviceLabel}</span>}
               {runtime?.runtimeVersion && <span> · v{runtime.runtimeVersion}</span>}
             </p>
             {instance.local?.addedBy && (
               <AgentAddedBy teamId={teamId} addedBy={instance.local.addedBy} />
+            )}
+            {instance.local?.signedInBy && (
+              <AgentSignedInBy teamId={teamId} signedInBy={instance.local.signedInBy} />
             )}
           </div>
         </div>
@@ -215,10 +220,12 @@ export function RuntimeInstanceCard({
           </p>
         ) : (
           <>
+            <CustomProviderSettings instance={instance} />
+            <VaultTokenSection teamId={teamId} instance={instance} edit={canEdit && setSigningIn} />
             {runtime?.credentialRevoked ? (
               <p className="px-4 py-4 text-xs leading-relaxed text-secondary">
                 {t(
-                  'The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.',
+                  'The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.',
                 )}
               </p>
             ) : signIn ? (
@@ -243,7 +250,7 @@ export function RuntimeInstanceCard({
               )
             )}
             <div className="px-5 py-6">
-              <RuntimeUsageSection quota={quota} />
+              <RuntimeUsageSection quota={usage} />
             </div>
             <div className="px-5 py-6">
               <RuntimeFallbackPicker teamId={teamId} instance={instance} canEdit={canEdit} />
@@ -251,18 +258,8 @@ export function RuntimeInstanceCard({
             <div className="px-5 py-6">
               <RuntimeOverview instance={instance} runtime={runtime} statusError={statusError} />
             </div>
+            <RuntimeSessionList teamId={teamId} instance={instance} />
             {hosted && enabled && <RuntimeMetricsCharts teamId={teamId} runtimeId={instance.id} />}
-            {instance.local && ownSignedInCli(instance) && (
-              <p className="px-5 py-4 text-xs leading-relaxed text-tertiary">
-                {t(
-                  'This runtime is the {provider} already signed in on {device}, so it cannot be removed from Nuphos.',
-                  {
-                    provider: AGENT_PROVIDER[instance.provider].label,
-                    device: instance.local.deviceLabel,
-                  },
-                )}
-              </p>
-            )}
           </>
         )}
       </div>
@@ -271,6 +268,7 @@ export function RuntimeInstanceCard({
           teamId={teamId}
           instance={instance}
           apiKey={runtime?.apiKey === true}
+          signedIn={runtime?.authenticated === true}
           onClose={() => setSigningIn(false)}
         />
       )}

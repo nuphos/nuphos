@@ -2,12 +2,16 @@
 // turn: the agent and only the model and effort it offers, Full Access, and
 // the Bot it starts under.
 
+import { ObjectId } from 'mongodb'
+
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { currentPick } from '@/lib/agent/thread-runtime'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { offeredSessionConfig } from '@/lib/claude-code-preview/session-config-catalog'
+import { choiceList } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
+import { teamWebhooks } from '@/lib/webhooks/store'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
@@ -46,7 +50,7 @@ async function offeredPick(
         const choices = options.find((option) => option.id === key)?.options ?? []
 
         return choices.length
-          ? `${key} "${String(pick[key as keyof RuntimeDefaults])}" is not offered by this agent. Choose one of: ${choices.map((c) => c.value).join(', ')}.`
+          ? `${key} "${String(pick[key as keyof RuntimeDefaults])}" is not offered by this agent. Choose one of: ${choiceList(choices)}.`
           : `This agent does not offer a ${key} choice.`
       })
       .join(' '),
@@ -60,6 +64,8 @@ export type StartChoice = {
   fullAccess?: boolean
   /** The caller's Bot the new session starts under, as its Task. */
   bot?: AgentConversation
+  /** The team webhook the new session and its Tasks report to. */
+  webhookId?: string
 }
 
 /** One of the caller's own Bots in the team: a Task takes credentials and mode from its owner's Bot only. */
@@ -93,6 +99,13 @@ async function lastStandalone(teamId: string, userId: string) {
   )
 }
 
+async function enabledWebhook(id: string, teamId: string) {
+  return (
+    ObjectId.isValid(id) &&
+    (await teamWebhooks().countDocuments({ _id: new ObjectId(id), teamId, enabled: true })) > 0
+  )
+}
+
 /** The runtime check and model pick for a new session on `runtimeId`. */
 async function onRuntime(
   teamId: string,
@@ -101,7 +114,7 @@ async function onRuntime(
   pick: RuntimeDefaults | undefined,
 ): Promise<{ runtimeId: string; pick?: RuntimeDefaults } | { refused: string }> {
   const refused = await requireRuntimeInstance(teamId, runtimeId, userId).then(
-    (instance) => (instance.status === 'disabled' ? 'This agent is disabled.' : null),
+    () => null,
     (err: unknown) => {
       if (err instanceof AppError) return err.message
       throw err
@@ -117,7 +130,8 @@ async function onRuntime(
 
 /**
  * What a new session starts on: the agent (`runtime_id`) and its model and
- * effort, Full Access, or a Bot (`parent_session_id`) whose agent, model and
+ * effort, Full Access, the team webhook it and its Tasks report to, or a
+ * Bot (`parent_session_id`) whose agent, model and
  * effort it starts on and whose credentials and mode it uses. Otherwise it
  * starts as a new Task in the app does: with Full Access, on the agent, model
  * and effort of the caller's last standalone Task. An existing session keeps
@@ -133,6 +147,7 @@ export async function startChoice(
   const pick = requestedPick(args)
   const fullAccess = typeof args.full_access === 'boolean' ? args.full_access : undefined
   const parentId = text(args.parent_session_id)
+  const webhookId = text(args.webhook_id)
 
   if (existing) {
     if (runtimeId && existing.runtimeId !== runtimeId)
@@ -148,9 +163,14 @@ export async function startChoice(
         refused: 'full_access applies to a new session; change it with nuphos_update_session.',
       }
     if (parentId) return { refused: 'parent_session_id applies to a new session only.' }
+    if (webhookId) return { refused: 'webhook_id applies to a new session only.' }
 
     return {}
   }
+  if (webhookId && !(await enabledWebhook(webhookId, teamId)))
+    return {
+      refused: `webhook_id must be an enabled webhook of this team; ${webhookId} is not. See nuphos_webhooks.`,
+    }
   const bot = parentId ? await ownBot(parentId, teamId, userId) : undefined
 
   if (bot === null)
@@ -162,7 +182,10 @@ export async function startChoice(
       refused:
         "A Task under a Bot runs in its Bot's permission mode. Change Full Access on the Bot.",
     }
-  const base = bot ? { bot } : { fullAccess: fullAccess ?? true }
+  const base = {
+    ...(bot ? { bot } : { fullAccess: fullAccess ?? true }),
+    ...(webhookId ? { webhookId } : {}),
+  }
   // Naming none of its own: the Bot's agent, model and effort, else the last Task's.
   const from = runtimeId || pick ? undefined : (bot ?? (await lastStandalone(teamId, userId)))
 

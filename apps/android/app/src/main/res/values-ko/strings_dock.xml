@@ -1,0 +1,17 @@
+<resources>
+    <string name="chat_dock_new_tab">새 탭</string>
+    <string name="chat_dock_recent">최근</string>
+    <string name="chat_dock_workspace">워크스페이스</string>
+    <string name="chat_dock_browser">브라우저</string>
+    <string name="chat_dock_files">파일</string>
+    <string name="chat_dock_local_terminal">로컬 터미널</string>
+    <string name="chat_dock_runtime_terminal">런타임 터미널</string>
+    <string name="chat_dock_architecture">아키텍처</string>
+    <string name="chat_dock_designs">디자인</string>
+    <string name="chat_dock_dashboards">대시보드</string>
+    <string name="chat_dock_monitoring">모니터링</string>
+    <string name="chat_dock_opened_on_mac">Mac에서 %1$s을(를) 열었습니다.</string>
+    <string name="chat_dock_favorites">즐겨찾기</string>
+    <string name="chat_dock_search_destinations">이동할 위치 또는 기록 검색</string>
+    <string name="chat_dock_search_for">\'%1$s\' 검색</string>
+</resources>

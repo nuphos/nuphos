@@ -1,6 +1,5 @@
 import { ObjectId as MongoObjectId } from 'mongodb'
 
-import { upsertCachedTeam } from '@/lib/agent/directory'
 import { extractEmailDomain, isPublicEmailDomain } from '@/lib/email-domains'
 import { mapTeam, teams, users } from '@/lib/identity/shared'
 import { addUserToTeam } from '@/lib/identity/teams'
@@ -21,11 +20,8 @@ export async function setTeamAllowedEmailDomains(
   )
 
   if (!result) return null
-  const mapped = mapTeam(result)
 
-  upsertCachedTeam(mapped)
-
-  return mapped
+  return mapTeam(result)
 }
 
 export type DiscoverableTeam = {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_tagline">รวมการสมัคร AI ไว้ที่โต๊ะเดียว\nแล้วทำงานกับบอทของคุณ</string>
+    <string name="welcome_sign_in">ลงชื่อเข้าใช้หรือสร้างบัญชี</string>
+    <string name="welcome_own_server">ใช้เซิร์ฟเวอร์ของคุณ</string>
+    <string name="welcome_art">ภาพประกอบบอทนั่งเรียงกันริมโต๊ะยาว</string>
+    <string name="welcome_language">ภาษา</string>
+</resources>

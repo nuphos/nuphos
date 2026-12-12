@@ -20,12 +20,18 @@ import { gitApi } from './api/git-api.ts'
 import { instructionsApi } from './api/instructions-api.ts'
 import { integrationsApi } from './api/integrations-api.ts'
 import { k8sApi } from './api/k8s-api.ts'
+import { mcpServersApi } from './api/mcp-servers-api.ts'
 import { monitoringApi } from './api/monitoring-api.ts'
+import { figmaApi } from './api/figma-api.ts'
+import { supabaseApi } from './api/supabase-api.ts'
+import { vercelApi } from './api/vercel-api.ts'
+import { canvaApi } from './api/canva-api.ts'
 import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
 import { shellApi } from './api/shell-api.ts'
 import { teamApi } from './api/team-api.ts'
+import { vaultApi } from './api/vault-api.ts'
 import { webhooksApi } from './api/webhooks-api.ts'
 import { reportFrontendError } from './lib/frontendErrorReporter.ts'
 import { instrumentApi } from './lib/instrumentApi.ts'
@@ -46,13 +52,19 @@ import type { WindowGitApi } from './api/window-git.ts'
 import type { WindowInstructionsApi } from './api/window-instructions.ts'
 import type { WindowIntegrationsApi } from './api/window-integrations.ts'
 import type { WindowK8sApi } from './api/window-k8s.ts'
+import type { WindowMcpServersApi } from './api/window-mcp-servers.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
+import type { WindowFigmaApi } from './api/window-figma.ts'
+import type { WindowSupabaseApi } from './api/window-supabase.ts'
+import type { WindowVercelApi } from './api/window-vercel.ts'
+import type { WindowCanvaApi } from './api/window-canva.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
 import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
 import type { WindowSessionAccessApi } from './api/window-session-access.ts'
 import type { WindowShellApi } from './api/window-shell.ts'
 import type { WindowTeamApi } from './api/window-team.ts'
+import type { WindowVaultApi } from './api/window-vault.ts'
 import type { WindowWebhooksApi } from './api/window-webhooks.ts'
 
 export * from './api/agent-audit-types.ts'
@@ -81,6 +93,10 @@ declare global {
       WindowIntegrationsApi &
       WindowPosthogApi &
       WindowPlaudApi &
+      WindowFigmaApi &
+      WindowSupabaseApi &
+      WindowVercelApi &
+      WindowCanvaApi &
       WindowBindingAccessApi &
       WindowSessionAccessApi &
       WindowChannelsApi &
@@ -91,8 +107,10 @@ declare global {
       WindowShellApi &
       WindowInstructionsApi &
       WindowWebhooksApi &
+      WindowMcpServersApi &
       WindowDeviceApi &
-      WindowBrowserExtensionsApi
+      WindowBrowserExtensionsApi &
+      WindowVaultApi
   }
 }
 
@@ -108,6 +126,10 @@ const rawApi = {
   ...integrationsApi,
   ...posthogApi,
   ...plaudApi,
+  ...figmaApi,
+  ...supabaseApi,
+  ...vercelApi,
+  ...canvaApi,
   ...bindingAccessApi,
   ...awsApi,
   ...gcpClustersApi,
@@ -117,8 +139,10 @@ const rawApi = {
   ...shellApi,
   ...instructionsApi,
   ...webhooksApi,
+  ...mcpServersApi,
   ...deviceApi,
   ...browserExtensionsApi,
+  ...vaultApi,
 }
 
 let sessionRejected: (() => void) | null = null
@@ -127,6 +151,14 @@ let sessionRejected: (() => void) | null = null
  * accepted (expired or revoked). The app signs out; no retry can succeed. */
 export function onSessionRejected(handler: (() => void) | null): void {
   sessionRejected = handler
+}
+
+let forbidden: (() => void) | null = null
+
+/** Called on every API call refused with `forbidden`. A team that removed this
+ * account answers its polls that way and tells it nothing else. */
+export function onForbidden(handler: (() => void) | null): void {
+  forbidden = handler
 }
 
 export const api = instrumentApi(
@@ -147,6 +179,8 @@ export const api = instrumentApi(
       return
     }
     const parsed = parseAtlasError(error)
+
+    if (parsed.code === 'forbidden') forbidden?.()
 
     // A file transfer is deleted a day after upload, so every view of an older
     // message resolves a group that is gone; its callers show it as expired.
@@ -178,7 +212,7 @@ export const api = instrumentApi(
       reportFrontendError({
         source: 'api',
         phase: `${operation}_stalled`,
-        message: `${operation} took ${String(Math.round(elapsedMs / 1000))} seconds to settle.`,
+        message: `${operation} was slow to settle.`,
         apiOperation: operation,
         elapsedMs,
       })

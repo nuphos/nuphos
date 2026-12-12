@@ -37,3 +37,27 @@ export const participantsQuery = (teamId: string, sessionId: string) =>
     queryFn: () => api.agentGetConversationParticipants(sessionId, teamId),
     staleTime: 60_000,
   })
+
+/** The team's people with their public Bots, and the viewer's own: who a chat can bring in (#5683). */
+export const teamDirectoryQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: queryKeys.teamDirectory(teamId),
+    queryFn: async () => (await api.agentGetTeamDirectory(teamId)).members,
+    staleTime: 30_000,
+  })
+
+/** The chats teammates brought a Bot into without its owner: only the owner may read them. */
+export const botGuestChatsQuery = (teamId: string, botId: string) =>
+  queryOptions({
+    queryKey: queryKeys.botGuestChats(teamId, botId),
+    queryFn: async () => (await api.agentListBotGuestChats(botId, teamId)).chats,
+    staleTime: 30_000,
+  })
+
+/** What a Bot saw of one such chat, read-only. */
+export const botGuestChatQuery = (teamId: string, botId: string, chatId: string) =>
+  queryOptions({
+    queryKey: queryKeys.botGuestChat(teamId, botId, chatId),
+    queryFn: async () => (await api.agentReadBotGuestChat(botId, chatId, teamId)).messages,
+    staleTime: 30_000,
+  })

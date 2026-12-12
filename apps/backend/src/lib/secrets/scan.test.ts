@@ -8,6 +8,7 @@ import {
   redactSecrets,
   redactSecretsSync,
   redactTokenShapes,
+  redactTokenShapesSync,
   shannonEntropy,
 } from './scan'
 
@@ -217,6 +218,43 @@ describe('redactTokenShapes', () => {
 
     expect(await redactTokenShapes(text)).toBe(text)
   })
+
+  test('AWS secret keys and session tokens under the names AWS prints them with', async () => {
+    const secret = randomAlnum(40)
+    const session = `IQoJb3JpZ2luX2Vj${randomAlnum(200)}`
+    const inputs = [
+      `aws_secret_access_key = ${secret}`,
+      `export AWS_SESSION_TOKEN=${secret}`,
+      JSON.stringify({ Credentials: { SecretAccessKey: secret, SessionToken: session } }),
+      JSON.stringify(JSON.stringify({ SecretAccessKey: secret })),
+      `printed alone ${session}`,
+    ]
+
+    for (const input of inputs) {
+      const out = await redactTokenShapes(input)
+
+      expect(out).toContain('[REDACTED:aws')
+      expect(out).not.toContain(secret)
+      expect(out).not.toContain(session.slice(0, 40))
+    }
+  })
+
+  test('PostHog personal API keys, not public project keys', async () => {
+    const key = `phx_${randomAlnum(43)}`
+    const project = `phc_${randomAlnum(43)}`
+
+    expect(await redactTokenShapes(`key ${key} project ${project}`)).toBe(
+      `key [REDACTED:posthog-key] project ${project}`,
+    )
+  })
+
+  test('the sync variant, without the secretlint preset, covers the same shapes', () => {
+    const secret = randomAlnum(40)
+
+    expect(
+      redactTokenShapesSync(`x aws_secret_access_key=${secret} ghp_abcdefghijklmnopqrstuvwxyz0123`),
+    ).toBe('x aws_secret_access_key=[REDACTED:aws-secret] [REDACTED:github-token]')
+  })
 })
 
 // Keys are generated per run so no real-looking credential sits in the repo.
@@ -372,13 +410,14 @@ describe('scanner regressions', () => {
     ['JWT prefixes', 'eyJ-'],
     ['JWT prefixes before a dot', 'eyJaaaa-'],
     ['unclosed PEM headers', '-----BEGIN RSA PRIVATE KEY-----\n'],
-  ])('1 MB of %s scans in linear time', async (_name, unit) => {
-    const text = unit.repeat(Math.ceil(1_000_000 / unit.length))
-    const start = performance.now()
-
-    await redactSecrets(text)
-    expect(performance.now() - start).toBeLessThan(1_000)
-  })
+  ])(
+    '1 MB of %s scans in linear time',
+    async (_name, unit) => {
+      await redactSecrets(unit.repeat(Math.ceil(1_000_000 / unit.length)))
+    },
+    // Linear takes 0.1 s, about 2 s on a starved runner; a quadratic rescan takes 15 s or more.
+    5_000,
+  )
 
   test('compact JSON without newlines is chunked and stays fast', async () => {
     const passwords = Array.from({ length: 32_000 }, () => randomAlnum(14))

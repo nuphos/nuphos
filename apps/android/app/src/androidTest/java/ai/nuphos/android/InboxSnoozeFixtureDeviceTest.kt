@@ -86,8 +86,9 @@ class InboxSnoozeFixtureDeviceTest {
         compose.onNodeWithTag("bot-question-dismiss").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("We deploy the docs from CI now.")
         capture("3-dismiss-reason")
-        compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Back").performClick()
+        // The Dismiss pill puts the field away, as iOS's toggle does.
+        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithTag("inbox-back").performClick()
         capture("4-snoozed-section")
         compose.onNodeWithTag("inbox-unsnooze").performClick()
         compose.waitUntil(5_000) { source.snoozed.size == 2 }
@@ -97,12 +98,35 @@ class InboxSnoozeFixtureDeviceTest {
         compose.onNodeWithText("Which region should the docs site deploy to?").performClick()
         compose.onNodeWithTag("bot-question-dismiss").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").assertTextContains("We deploy the docs from CI now.")
-        // The reason sits under the card's own row, and on a small screen under the keyboard too (#3468).
-        compose.onNodeWithTag("bot-question-dismiss-send").performScrollTo().performClick()
+        // The reason is pinned at the bottom with the answers, above the keyboard (#3468).
+        compose.onNodeWithTag("bot-question-dismiss-send").performClick()
         // Sent at once: nothing waits for an Undo.
         compose.waitUntil(1_000) { source.dismissed.isNotEmpty() }
         capture("5-dismissed")
         assertEquals("q-region" to "We deploy the docs from CI now.", source.dismissed.single())
+    }
+
+    /** #5112: return in Dismiss's reason dismisses with it, as Dismiss beside it does, and adds no new line. */
+    @Test fun theReturnKeyDismissesWithTheReason() {
+        val source = Source()
+        val inbox = OpenQuestions(source)
+        runBlocking { inbox.refresh() }
+        val store = agents
+        compose.setContent {
+            NuphosTheme {
+                androidx.compose.runtime.CompositionLocalProvider(ai.nuphos.android.ui.LocalAgentStore provides store) {
+                    InboxPage(inbox, rememberNavController(), allowed = { true })
+                }
+            }
+        }
+        compose.onNodeWithText("Ship release 4.2 to production?").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        val reason = compose.onNodeWithTag("bot-question-dismiss-reason")
+        reason.performTextInput("Shipped by hand")
+        reason.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        // The dismissal goes out off the main thread: give it a moment, then say what was sent.
+        runCatching { compose.waitUntil(2_000) { source.dismissed.isNotEmpty() } }
+        assertEquals("Return does not dismiss", listOf("q-ship" to "Shipped by hand"), source.dismissed.toList())
     }
 
     /** #3474: a secret could only be answered with its value. Dismiss sits under its masked card too. */
@@ -127,8 +151,8 @@ class InboxSnoozeFixtureDeviceTest {
         compose.onNodeWithTag("bot-question-dismiss").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("Use the token already in CI")
         capture("8-inbox-secret-reason")
-        // The reason sits under the card's own row, and on a small screen under the keyboard too (#3468).
-        compose.onNodeWithTag("bot-question-dismiss-send").performScrollTo().performClick()
+        // The reason is pinned at the bottom with the answers, above the keyboard (#3468).
+        compose.onNodeWithTag("bot-question-dismiss-send").performClick()
         compose.waitUntil(1_000) { source.dismissed.isNotEmpty() }
         // A dismissal with its reason, never a value.
         assertEquals("q-token" to "Use the token already in CI", source.dismissed.single())

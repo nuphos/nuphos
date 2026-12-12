@@ -44,8 +44,26 @@ enum SessionMention {
     }
 
     /// The sessions whose title or first message answers the query, newest first, as desktop matches them.
-    static func sessions(_ rows: [AgentConversation], matching query: String) -> [AgentConversation] {
+    static func sessions(_ rows: [any MentionTarget], matching query: String) -> [any MentionTarget] {
         Array(rows.filter { matches($0.title, query) || matches($0.firstMessage, query) }.prefix(5))
+    }
+
+    /// What an `@` in a chat offers, as desktop (#6254): the chat's own agents first,
+    /// whoever's they are, then the viewer's sessions not among them, none of them
+    /// `excluded`; nil until the viewer's are listed, so the list never opens part-filled.
+    static func offered(_ agents: [ChannelAgent], then mine: [AgentConversation]?,
+                        excluding excluded: String?) -> [any MentionTarget]? {
+        guard let mine else { return nil }
+        let own = agents.filter { $0.sessionId != excluded }
+        let others = mine.filter { row in row.sessionId != excluded && !own.contains { $0.sessionId == row.sessionId } }
+        return own as [any MentionTarget] + others
+    }
+
+    /// The link a picked session is sent as: none for the chat's own agent, which goes
+    /// as its `@Name` as on desktop; any other Bot or Task's own link.
+    static func link(for target: any MentionTarget, in source: MentionSource) -> URL? {
+        guard !source.chatAgentIds.contains(target.sessionId) else { return nil }
+        return SessionLink.url(teamId: target.teamId ?? source.teamId, sessionId: target.sessionId)
     }
 
     /// Whether a device's label answers the query, as desktop matches it.
@@ -61,7 +79,30 @@ struct MentionSource {
     /// Turns a mentioned device on for the session.
     var pickDevice: @MainActor (CredentialCatalog.Item) -> Void = { _ in }
     /// Every Bot and Task it may offer, listed before the `@`; nil until then.
-    var sessions: [AgentConversation]?
+    var sessions: [any MentionTarget]?
+    /// The chat's own agents, picked by name rather than sent as links; none outside a chat.
+    var chatAgentIds: Set<String> = []
     /// Lists the sessions (and devices) again, in the background as the composer appears.
     var refresh: @MainActor () async -> Void = {}
+}
+
+/// What the `@` list reads of a session it offers: a Bot or Task the viewer lists,
+/// or one of a group chat's own agents, whoever's it is.
+protocol MentionTarget {
+    var sessionId: String { get }
+    /// Its team; nil for the composer's own.
+    var teamId: String? { get }
+    var title: String { get }
+    var firstMessage: String { get }
+    var displayTitle: String { get }
+    var agentRuntime: String? { get }
+}
+
+extension AgentConversation: MentionTarget {}
+
+extension ChannelAgent: MentionTarget {
+    var teamId: String? { nil }
+    var firstMessage: String { "" }
+    var displayTitle: String { title.isEmpty ? String(localized: "Untitled task") : title }
+    var agentRuntime: String? { provider }
 }

@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
-import { cleanUpArchived } from '@/lib/agent/archive-cleanup'
+import { cleanUpArchived, stopArchivedTurns } from '@/lib/agent/archive-cleanup'
+import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
 import { addedCredentialIds, answerCredentialAsks } from '@/lib/agent/credential-asks'
-
 import {
   archiveConversationAs,
   credentialSource,
@@ -34,7 +34,12 @@ import {
   resolveVerifiedTeamId,
 } from './team-scope'
 import { getFirstTranscriptMessage, normalizeTranscriptMessages } from './transcript'
-import { importedCount, isTranscriptImport } from './transcript-import'
+import {
+  importedCount,
+  isTranscriptImport,
+  validateTranscriptImportPermissionMode,
+  validateTranscriptImportWorkspace,
+} from './transcript-import'
 
 const parentBody = z
   .object({ parentSessionId: z.string().min(1).nullable(), teamId: z.string().optional() })
@@ -152,10 +157,25 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
 
   // What moved with it (a Bot and its chats), so clients close and hide exactly that. Someone
   // else in a Task archives it for themselves alone; a group chat they leave instead.
-  const moved = conversation && (await archiveConversationAs(conversation, userId, body.archived))
+  const cliToken = c.get('cliToken')
+  const moved =
+    conversation &&
+    (await archiveConversationAs(
+      conversation,
+      {
+        source: c.get('agentRun') ? 'agent_run' : 'user',
+        userId,
+        ...(cliToken?.kind === 'agent' ? { agentTokenId: cliToken.id } : {}),
+      },
+      body.archived,
+    ))
 
   if (!moved) throw new AppError(404, 'not_found', 'Conversation not found')
   if (body.archived) await cleanUpArchived(moved.sessionIds)
+  // Only a person's archive stops the turns: an agent that archives its own Task, or the one
+  // above it, is still running the turn that made the call.
+  if (body.archived && !c.get('agentRun') && cliToken?.kind !== 'agent')
+    await stopArchivedTurns(moved.sessionIds)
 
   return c.json({ ok: true, archived: body.archived, ...moved })
 })
@@ -182,6 +202,8 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
 
   validateRequestedAgentRuntime(body.agentRuntime)
   validateRequestedRuntimeId(body.runtimeId)
+  const requestedWorkspace = validateTranscriptImportWorkspace(body.workspace)
+  const requestedPermissionMode = validateTranscriptImportPermissionMode(body.permissionMode)
   let messages = normalizeTranscriptMessages(body.messages)
   const baseIndex = typeof body.baseIndex === 'number' ? body.baseIndex : 0
 
@@ -203,8 +225,6 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
 
   if (!existing && body.runtimeId && !teamId)
     throw new AppError(400, 'invalid_request', 'An agent requires a workspace')
-  if (instance?.status === 'disabled')
-    throw new AppError(409, 'runtime_disabled', 'This agent is disabled')
   if (await isTranscriptSyncBlockedBySlackBinding(sessionId)) {
     return c.json({ ok: true, skipped: 'slack_bound' })
   }
@@ -240,8 +260,11 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
       ? body.title.trim().slice(0, 120)
       : 'New chat'
   const firstMessage = getFirstTranscriptMessage(messages, title)
-
-  await syncConversationTranscript({
+  const workspace =
+    importing && !existing && instance && requestedWorkspace
+      ? { kind: 'folder' as const, path: requestedWorkspace.path, runtimeId: instance.id }
+      : undefined
+  const { isNew } = await syncConversationTranscript({
     sessionId,
     userId,
     teamId,
@@ -252,7 +275,12 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
     agentRuntime: instance?.provider ?? body.agentRuntime,
     runtimeId: instance?.id,
     runtimeLabel: instance?.label,
+    workspace,
   })
+
+  if (importing && isNew && requestedPermissionMode) {
+    await initializeSessionBypass(sessionId, userId, requestedPermissionMode === 'bypass')
+  }
 
   return c.json({ ok: true })
 })

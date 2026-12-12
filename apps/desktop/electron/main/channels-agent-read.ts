@@ -65,6 +65,12 @@ export const agentReadChannels = {
   ) => agent.setConversationAvatar(sessionId, avatar, teamId, background),
   'agent:setBotInstructions': (_e: unknown, ...args: Parameters<typeof agent.setBotInstructions>) =>
     agent.setBotInstructions(...args),
+  'agent:setGroupPhoto': (
+    _e: unknown,
+    sessionId: string,
+    image: Uint8Array | null,
+    teamId: string,
+  ) => agent.setGroupPhoto(sessionId, image, teamId),
   'agent:uploadConversationAvatar': (
     _e: unknown,
     sessionId: string,

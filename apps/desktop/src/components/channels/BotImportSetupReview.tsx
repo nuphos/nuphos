@@ -1,6 +1,17 @@
 import { t } from '../../i18n'
-import type { ReactNode } from 'react'
+import { composioEventSummary } from '../../views/triggers/composioEvent'
+
 import type { BotImportSetup } from '../../api/bot-import-types'
+import type { ReactNode } from 'react'
+
+/** When a routine runs: its cron, the event it waits for, or why it needs manual setup. */
+function scheduleText({ schedule, timeZone }: BotImportSetup['schedules'][number]) {
+  if (schedule.kind === 'cron') return `${schedule.expression} · ${timeZone}`
+  // An event fires when it happens, whatever the time zone.
+  if (schedule.kind === 'event') return composioEventSummary(schedule)
+
+  return `${String(schedule.seconds)}s — ${t('Requires manual setup')} · ${timeZone}`
+}
 
 export function SetupReview({
   setup,
@@ -37,11 +48,8 @@ export function SetupReview({
       </details>
       {setup.schedules.map((routine) => (
         <p key={routine.key} className="text-secondary">
-          {routine.name} ·{' '}
-          {routine.schedule.kind === 'cron'
-            ? routine.schedule.expression
-            : `${routine.schedule.seconds}s — ${t('Requires manual setup')}`}{' '}
-          · {routine.timeZone} · {routine.requestedEnabled ? t('Requested active') : t('Disabled')}
+          {routine.name} · {scheduleText(routine)} ·{' '}
+          {routine.requestedEnabled ? t('Requested active') : t('Disabled')}
         </p>
       ))}
       {setup.manualTasks.map((task, index) => (

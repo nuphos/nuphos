@@ -16,11 +16,21 @@ const sent = (url: unknown) => {
   requests.push(String(url))
 }
 
+// Every answer carries what PostHog's remote config says for our project. It turns
+// on everything the project can turn on remotely; the app's own config must win.
+const body = JSON.stringify({
+  autocapture_opt_out: false,
+  autocaptureExceptions: true,
+  heatmaps: true,
+  captureDeadClicks: true,
+  sessionRecording: { endpoint: '/s/' },
+})
+
 Object.assign(dom, {
   fetch: (url: unknown) => {
     sent(url)
 
-    return Promise.resolve(new Response('{}', { headers: { 'content-type': 'application/json' } }))
+    return Promise.resolve(new Response(body, { headers: { 'content-type': 'application/json' } }))
   },
   XMLHttpRequest: class {
     open(_method: string, url: string) {
@@ -96,7 +106,7 @@ const use = async (analytics: typeof Analytics) => {
   await settle()
 }
 
-test('usage analytics stays off a self-hosted backend, and clicks carry no text on Cloud', async () => {
+test('usage analytics stays off a self-hosted backend, and on Cloud sends only named events', async () => {
   const analytics = await import('./analytics')
   const posthog = (await import('posthog-js')).default as PostHog
   const events: { event: string }[] = []
@@ -113,12 +123,36 @@ test('usage analytics stays off a self-hosted backend, and clicks carry no text 
   posthog.on('eventCaptured', (event: { event: string }) => events.push(event))
   await settle()
   await use(analytics)
-  const click = events.find((event) => event.event === '$autocapture')
+  const names = () => events.map((event) => event.event)
 
-  assert.ok(click, 'the click is recorded')
+  assert.ok(names().includes('app_ready'), 'a named product event is sent')
   assert.ok(requests.length > 0 && requests.every((url) => url.startsWith(HOST)))
-  // Nothing of what the button says, as text or as an attribute.
-  assert.ok(!JSON.stringify(events).includes(TITLE), JSON.stringify(click))
+  // No autocapture, so nothing of what the button says leaves either.
+  assert.ok(!names().includes('$autocapture'), JSON.stringify(names()))
+  assert.ok(!JSON.stringify(events).includes(TITLE))
+  // No session replay, exception autocapture, heatmaps or dead clicks, whatever
+  // the project setting says.
+  assert.equal(posthog.sessionRecording?.status, 'disabled')
+  assert.equal(posthog.exceptionObserver?.isEnabled, false)
+  assert.equal(posthog.heatmaps?.isEnabled, false)
+  assert.ok(!names().some((name) => name.startsWith('$$heatmap') || name === '$dead_click'))
+  assert.equal(posthog.deadClicksAutocapture?.isEnabled(posthog.deadClicksAutocapture), false)
+
+  // A handled failure is one renderer_error event, not also an exception.
+  analytics.trackError({ source: 'toast', phase: 'api_error', message: 'Request failed' })
+  await settle()
+  assert.ok(names().includes('renderer_error'))
+  assert.ok(!names().includes('$exception'), JSON.stringify(names()))
+
+  // Debugging telemetry skips person processing; product events keep it.
+  analytics.track('agent_end_effects_deferred', { stream_id: 'st1' })
+  await settle()
+  const profile = (name: string) =>
+    (events.findLast((event) => event.event === name) as { properties?: Record<string, unknown> })
+      ?.properties?.$process_person_profile
+
+  assert.equal(profile('agent_end_effects_deferred'), false)
+  assert.equal(profile('app_ready'), true)
 
   // Back to a self-hosted backend during the same session: nothing more is sent.
   usage = false

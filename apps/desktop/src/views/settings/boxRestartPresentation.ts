@@ -124,7 +124,8 @@ export function boxUpdateConfirm(boxLabel: string, version: string | undefined) 
 export function appUpdateLabel(app: NonNullable<AgentDevice['app']>): string {
   const update = app.update
 
-  if (!update) return t('Up to date')
+  // Only Desktop: the Nuphos CLI on that computer is another install, so "up to date" alone would claim it too.
+  if (!update) return t('Desktop is up to date')
 
   return update.ready
     ? t('Update to v{version}', { version: update.version })

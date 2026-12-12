@@ -8,6 +8,10 @@ export const AGENT_PROVIDERS = [
   'hermes',
   'dsh',
   'pi',
+  'cursor',
+  'codebuddy',
+  'minimax',
+  'custom',
 ] as const
 
 export type AgentProvider = (typeof AGENT_PROVIDERS)[number]
@@ -23,8 +27,22 @@ export const AGENT_PROVIDER: Record<
   antigravity: { label: 'Antigravity', account: 'Google' },
   opencode: { label: 'OpenCode', account: 'a model provider' },
   hermes: { label: 'Hermes Agent', account: 'a model provider' },
-  dsh: { label: 'DeepSeek Harness', account: 'DeepSeek', preview: true },
+  dsh: { label: 'DeepSeek Harness', account: 'a model provider', preview: true },
   pi: { label: 'Pi', account: 'a model provider', preview: true },
+  cursor: { label: 'Cursor', account: 'Cursor', preview: true },
+  codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
+  minimax: { label: 'MiniMax Code', account: 'MiniMax', preview: true },
+  custom: { label: 'Custom ACP', account: 'its own tools', preview: true },
+}
+
+/**
+ * An agent's entry. A newer backend can list an agent this build does not know yet; it is
+ * named by its id instead of taking the window down.
+ */
+export function agentProvider(provider: string): (typeof AGENT_PROVIDER)[AgentProvider] {
+  return Object.hasOwn(AGENT_PROVIDER, provider)
+    ? AGENT_PROVIDER[provider as AgentProvider]
+    : { label: provider, account: 'a model provider' }
 }
 
 export type LocalRuntimeSummary = {
@@ -50,8 +68,12 @@ export type LocalRuntimeSummary = {
   desktopOpen?: true
   /** The owner's own `claude` sign-in, last reported while away; null when the computer cannot tell. */
   signedIn: boolean | null
-  /** Seen signed in at least once; a host's default agent no one used, or a failed sign-in, has none. */
-  everSignedIn?: true
+  /** Someone lost access since it was signed in; only a sign-in through Nuphos renews it. */
+  signInEnded?: true
+  /** Why the runtime CLI failed its existing startup probe. */
+  probeError?: string
+  /** Who signed it in through Nuphos, and when, while it is signed in. */
+  signedInBy?: { userId: string; at: string }
   /** Provider usage that computer reported; the backend normalizes it. */
   usage?: unknown
   /** When that computer read the usage above. */
@@ -84,37 +106,6 @@ export type RuntimeInstance = {
   createdAt: string
 }
 
-/** A runtime the operator runs themselves: Nuphos only learns where it is and
- *  the password its container was started with. The backend detects the
- *  provider when it is omitted and names the runtime after its host. */
-export type RegisterExternalRuntimeInput = {
-  url: string
-  password: string
-  provider?: RuntimeInstance['provider']
-}
-
-/** Best-effort agent detection for a runtime the operator has not registered
- *  yet, from just the address and password the connect form collects.
- *  `provider` is null when the runtime is unreachable or its adapter did not
- *  identify itself. */
-export type ExternalRuntimeProviderProbe = { provider: RuntimeInstance['provider'] | null }
-
-/** Exchanges a pairing code from the agent's console for this team's own key.
- *  `replaceRuntimeId` rotates an existing connection to the same agent in place. */
-export type PairExternalRuntimeInput = {
-  url: string
-  code: string
-  label?: string
-  replaceRuntimeId?: string
-}
-
-export type PairedExternalRuntime = {
-  id: string
-  label?: string
-  provider: RuntimeInstance['provider']
-  replaced: boolean
-}
-
 export type UpdateRuntimeInput = {
   label?: string
   status?: RuntimeInstance['status']
@@ -125,6 +116,10 @@ export type RuntimeQuotaWindow = {
   label: string
   usedPercent: number
   resetsAt: string | null
+  /** A window measured in money, as a Box's free credit is: what is left, in US dollars. */
+  remainingUsd?: number
+  /** What that money window started at. Older backends leave it out. */
+  limitUsd?: number
 }
 
 export type RuntimeQuota = {

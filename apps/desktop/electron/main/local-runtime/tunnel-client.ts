@@ -1,5 +1,6 @@
 import { InstanceStreams } from './instance-streams.ts'
 import { reportMetrics } from './metrics-report.ts'
+import { agentsInTurn } from './runtime-turn.ts'
 import { parseFrame } from './tunnel-protocol.ts'
 import { connectLocalStream } from './tunnel-streams.ts'
 
@@ -14,11 +15,20 @@ const RECONNECT_BACKOFF_MS = [500, 1_000, 2_000, 5_000, 10_000]
 
 /** The backend pings every 5s; silence this long means the socket is dead. */
 export const TUNNEL_IDLE_TIMEOUT_MS = 12_000
+
+/** A backend that says it pings faster is given proportionally less silence, never more. */
+export function tunnelIdleTimeout(heartbeatMs: unknown): number {
+  if (typeof heartbeatMs !== 'number' || !Number.isInteger(heartbeatMs) || heartbeatMs <= 0)
+    return TUNNEL_IDLE_TIMEOUT_MS
+
+  return Math.min(Math.max(Math.round(heartbeatMs * 2.4), 500), TUNNEL_IDLE_TIMEOUT_MS)
+}
+
 const CLOSE_SUPERSEDED = 4000
 const CLOSE_REVOKED = 4003
 
 /** The socket in use, with the time of the last frame it received; unset until it opens. */
-type Live = { socket: SocketLike; lastFrameAt?: number }
+type Live = { socket: SocketLike; lastFrameAt?: number; idleMs?: number }
 
 /** One reconnecting backend tunnel; agent runtime listeners stay on loopback. */
 export class RuntimeTunnelClient {
@@ -39,6 +49,7 @@ export class RuntimeTunnelClient {
   constructor(deps: TunnelClientDeps) {
     this.deps = deps
     this.instanceStreams = new InstanceStreams(deps.instances, (frame) => this.send(frame))
+    if (deps.activity) deps.activity.inTurn = () => agentsInTurn(deps)
   }
 
   start(): void {
@@ -77,6 +88,7 @@ export class RuntimeTunnelClient {
       status: {
         ...this.deps.status(),
         agentInstances: Boolean(this.deps.instances),
+        agentReset: Boolean(this.deps.instances),
         localMetrics: Boolean(this.deps.sampleMetrics),
         localExec: Boolean(this.deps.connectExec),
         localUpload: Boolean(this.deps.connectUpload),
@@ -87,6 +99,7 @@ export class RuntimeTunnelClient {
         localBrowserView: Boolean(this.deps.connectBrowserView),
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
+        secureFileRead: Boolean(this.deps.connectFile),
       },
     })
   }
@@ -117,7 +130,7 @@ export class RuntimeTunnelClient {
     // every stream before a tunnel exists to take them (#3366).
     if (!socket || !this.running || reason !== 'idle') return close()
     this.closeReplaced?.()
-    const timer = setTimeout(() => this.closeReplaced?.(), TUNNEL_IDLE_TIMEOUT_MS)
+    const timer = setTimeout(() => this.closeReplaced?.(), live?.idleMs ?? TUNNEL_IDLE_TIMEOUT_MS)
 
     this.closeReplaced = () => {
       clearTimeout(timer)
@@ -138,7 +151,7 @@ export class RuntimeTunnelClient {
       if (this.live !== live) return
       this.drop('idle')
       this.lost()
-    }, TUNNEL_IDLE_TIMEOUT_MS)
+    }, live.idleMs ?? TUNNEL_IDLE_TIMEOUT_MS)
   }
 
   /** The redial is armed before the listener runs, so a listener that throws cannot strand the tunnel. */
@@ -181,9 +194,11 @@ export class RuntimeTunnelClient {
     })
     socket.addEventListener('message', (event) => {
       if (this.live !== live) return
-      this.armIdle(live, Date.now())
       const frame = parseFrame(event.data)
 
+      // Each ping says how often the backend pings, so the silence allowed follows it at once.
+      if (frame?.t === 'ping') live.idleMs = tunnelIdleTimeout(frame.every)
+      this.armIdle(live, Date.now())
       if (frame) this.handle(frame)
     })
     // A failed connection fires `error` and then `close`; only `close` says why, in its code.
@@ -225,7 +240,6 @@ export class RuntimeTunnelClient {
         if (this.instanceStreams.data(frame.s, frame.d)) return
         const stream = this.streams.get(frame.s)
 
-        if (stream) this.deps.activity?.data(frame.s, frame.d, true)
         if (stream?.runtime.readyState === OPEN) stream.runtime.send(frame.d)
         else stream?.pending.push(frame.d)
 
@@ -273,7 +287,6 @@ export class RuntimeTunnelClient {
     runtime.addEventListener('message', (event) => {
       if (this.streams.get(s) !== stream) return
       if (typeof event.data === 'string') {
-        this.deps.activity?.data(s, event.data, false)
         this.send({ t: 'data', s, d: event.data })
       }
     })

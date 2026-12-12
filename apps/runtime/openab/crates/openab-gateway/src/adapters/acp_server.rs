@@ -54,9 +54,12 @@ const ACP_PROTOCOL_VERSION: u32 = 1;
 pub const BINDING_REVOKED_CLOSE_CODE: u16 = 4401;
 
 /// Lightweight per-connection resource caps: turn unbounded client-driven growth into
-/// a deterministic overload error. Full backpressure (bounded outbound channel), idle
-/// eviction, and global connection/worker limits are a follow-up (review F6, roadmap).
-const MAX_SESSIONS_PER_CONNECTION: usize = 128;
+/// a deterministic overload error. Full backpressure (bounded outbound channel) and
+/// global connection/worker limits are a follow-up (review F6, roadmap).
+///
+/// Sessions attached to a connection are not capped. Nothing ever detaches one, so a cap
+/// only counted every conversation the connection had seen and refused the next after
+/// 128 of them, however few were running. Agent processes are bounded by the pool.
 const MAX_INFLIGHT_PROMPTS: usize = 32;
 /// Cap on concurrently-establishing tunnels per connection.
 ///
@@ -233,7 +236,7 @@ pub struct AcpConfig {
     /// browser-set `Origin` is rejected; non-browser clients (no `Origin`) are unaffected.
     pub allowed_origins: Vec<String>,
     /// Command `_openab/runtime/login` runs to drive a provider's interactive sign-in
-    /// (`OPENAB_RUNTIME_LOGIN_COMMAND`, whitespace-separated argv). Unset → the method
+    /// (`OPENAB_RUNTIME_LOGIN_COMMAND`, whitespace-separated or a JSON array). Unset → the method
     /// reports that this runtime has no sign-in.
     pub login_command: Option<LoginCommand>,
     /// Files, `:`-separated, any one of whose presence means the provider CLI in this
@@ -903,6 +906,22 @@ fn remove_reply_sink_if_owner(registry: &AcpReplyRegistry, channel_id: &str, tur
     {
         sink.turn_id = None;
         sink.tx = None;
+    }
+}
+
+/// Drop `channel_id`'s connection-level route, unless a turn owns it.
+///
+/// The removal above leaves the entry behind between turns, because the next prompt of an
+/// idle session routes through it. A close says there is no next prompt — and the entry is
+/// what the binding's session cap reads as in use, so one left here holds a claim in the
+/// owner ledger that nothing can evict (#5002).
+fn remove_idle_reply_sink(registry: &AcpReplyRegistry, channel_id: &str) {
+    let mut reg = registry.lock().unwrap_or_else(|e| e.into_inner());
+    if reg
+        .get(channel_id)
+        .is_some_and(|sink| sink.turn_id.is_none())
+    {
+        reg.remove(channel_id);
     }
 }
 
@@ -2368,6 +2387,7 @@ async fn handle_acp_connection(
                     | "_openab/session/steer"
                     | "_openab/session/state"
                     | "_openab/runtime/state"
+                    | "_openab/runtime/reclaim_idle"
                     | "_openab/runtime/login"
                     | "_openab/runtime/login/cancel"
                     | "_openab/runtime/login/input"
@@ -2445,16 +2465,6 @@ async fn handle_acp_connection(
                     req.params.as_ref(),
                 ) {
                     let resp = JsonRpcResponse::error(id, -32602, msg);
-                    let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
-                    continue;
-                }
-                // Cap sessions per connection (deterministic overload, not unbounded).
-                if sessions.lock().await.len() >= MAX_SESSIONS_PER_CONNECTION {
-                    let resp = JsonRpcResponse::error(
-                        id,
-                        ACP_OVERLOADED,
-                        format!("Too many sessions on this connection (max {MAX_SESSIONS_PER_CONNECTION})"),
-                    );
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -2562,11 +2572,7 @@ async fn handle_acp_connection(
                     .as_ref()
                     .and_then(|p| p["sessionId"].as_str())
                     .unwrap_or_default();
-                let over_cap = {
-                    let guard = sessions.lock().await;
-                    !guard.contains_key(requested) && guard.len() >= MAX_SESSIONS_PER_CONNECTION
-                };
-                if let Some(channel) = derive_channel_id(requested).filter(|_| !over_cap) {
+                if let Some(channel) = derive_channel_id(requested) {
                     if let Some((code, message)) = scope.claim_or_refusal(&channel) {
                         let resp = JsonRpcResponse::error(id, code, message);
                         let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
@@ -2774,6 +2780,25 @@ async fn handle_acp_connection(
                     )
                 } else {
                     JsonRpcResponse::error(id, -32601, "Runtime inventory unavailable")
+                };
+                let _ = out_tx.send(serde_json::to_string(&response).unwrap());
+            }
+            "_openab/runtime/reclaim_idle" => {
+                let response = if !runtime_control {
+                    JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                } else if !initialized {
+                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                } else if let Some(reclaim) = &state.acp_reclaim_idle {
+                    let min_idle_secs = req
+                        .params
+                        .as_ref()
+                        .and_then(|p| p.get("minIdleSecs"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(60);
+                    let reclaimed = reclaim(min_idle_secs).await;
+                    JsonRpcResponse::success(id, json!({ "reclaimed": reclaimed }))
+                } else {
+                    JsonRpcResponse::error(id, -32601, "Runtime reclaim unavailable")
                 };
                 let _ = out_tx.send(serde_json::to_string(&response).unwrap());
             }
@@ -3322,7 +3347,7 @@ async fn handle_acp_connection(
                 {
                     JsonRpcResponse::error(id, -32003, "Session is not attached to this connection")
                 } else {
-                    handle_session_close(&state, id, session_id)
+                    handle_session_close(&state, &sessions, id, session_id).await
                 };
                 let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
             }
@@ -3608,7 +3633,7 @@ async fn handle_session_new(
 /// Returns the response and, **only when the resume actually succeeded**, the channel it resumed.
 /// The caller uses that `Some` as its permission to open tunnels: deriving a channel id from the
 /// requested `sessionId` is not sufficient, because a well-formed id derives fine even on the
-/// paths that reject the resume (unknown session, per-connection cap, busy).
+/// paths that reject the resume (unknown session, busy).
 /// Returns the response, the channel on success, and the declarations this resume RETIRES —
 /// servers the session had that the client no longer offers.
 ///
@@ -3650,19 +3675,6 @@ async fn handle_session_resume(
     };
 
     let mut guard = sessions.lock().await;
-    // Same per-connection cap as session/new: resume must not be an unbounded insert
-    // path (a client can mint unlimited valid `sess_<uuid>`). An already-present key is
-    // exempt so re-resuming an existing session stays idempotent.
-    if !guard.contains_key(&session_id) && guard.len() >= MAX_SESSIONS_PER_CONNECTION {
-        return (
-            JsonRpcResponse::error(
-                id,
-                ACP_OVERLOADED,
-                format!("Too many sessions on this connection (max {MAX_SESSIONS_PER_CONNECTION})"),
-            ),
-            None,
-        );
-    }
     // R16-F2: refuse to resume a session that currently has a prompt in flight. The insert
     // below unconditionally rewrites AcpSession{busy:false,cancel:None}, which would drop the
     // active turn's cancel handle — and then that turn's cleanup would clobber the resumed
@@ -3731,8 +3743,14 @@ async fn handle_session_resume(
 }
 
 /// Hands a session's thread to the pool to be reset; the reply does not wait for it.
-fn handle_session_close(
+///
+/// The per-session state the gateway held goes with it: the connection's own entry, one
+/// per conversation it served until the connection closed, which is the growth #4986
+/// measured, and the idle reply route the binding's session cap counts as in use (#5002).
+/// A close the pool could not take keeps both, so the session is still this connection's.
+async fn handle_session_close(
     state: &crate::AppState,
+    sessions: &Arc<tokio::sync::Mutex<HashMap<String, AcpSession>>>,
     id: Value,
     session_id: Option<&str>,
 ) -> JsonRpcResponse {
@@ -3748,6 +3766,12 @@ fn handle_session_close(
     };
     if tx.try_send(format!("acp:{channel}")).is_err() {
         return JsonRpcResponse::error(id, ACP_OVERLOADED, "Close queue is full");
+    }
+    if let Some(session_id) = session_id {
+        sessions.lock().await.remove(session_id);
+    }
+    if let Some(registry) = &state.acp_reply_registry {
+        remove_idle_reply_sink(registry, &channel);
     }
     JsonRpcResponse::success(id, json!({}))
 }
@@ -6538,51 +6562,21 @@ mod acp_review_fixes {
         Arc::new(tokio::sync::Mutex::new(HashMap::new()))
     }
 
-    // M1 — session/resume enforces the same per-connection cap as session/new, so a
-    // client cannot grow the map without bound by resuming arbitrary `sess_<uuid>`.
+    // A connection attaches every conversation it has seen and never detaches one, so it must
+    // take a session after the 128 that used to fill a cap, and re-resume one it already holds.
     #[tokio::test]
-    async fn resume_enforces_session_cap() {
+    async fn resume_attaches_past_the_former_session_cap() {
         let sessions = sessions_map();
-        let mut ids = Vec::new();
-        for _ in 0..MAX_SESSIONS_PER_CONNECTION {
-            let sid = format!("sess_{}", Uuid::new_v4());
+        let ids: Vec<String> = (0..200)
+            .map(|_| format!("sess_{}", Uuid::new_v4()))
+            .collect();
+        for sid in ids.iter().chain(&ids[..1]) {
             let p = json!({ "sessionId": sid });
-            let v = serde_json::to_value(
-                handle_session_resume(&sessions, json!(1), Some(&p), false)
-                    .await
-                    .0,
-            )
-            .unwrap();
-            assert_eq!(v["result"], json!({}), "resume under cap should succeed");
-            ids.push(sid);
+            let (resp, chan) = handle_session_resume(&sessions, json!(1), Some(&p), false).await;
+            assert_eq!(serde_json::to_value(resp).unwrap()["result"], json!({}));
+            assert!(chan.is_some(), "an attached session yields its channel");
         }
-        assert_eq!(sessions.lock().await.len(), MAX_SESSIONS_PER_CONNECTION);
-        // A new distinct session over the cap is refused with ACP_OVERLOADED.
-        let over = json!({ "sessionId": format!("sess_{}", Uuid::new_v4()) });
-        let v = serde_json::to_value(
-            handle_session_resume(&sessions, json!(2), Some(&over), false)
-                .await
-                .0,
-        )
-        .unwrap();
-        assert_eq!(
-            v["error"]["code"],
-            json!(ACP_OVERLOADED),
-            "over-cap resume must be refused"
-        );
-        // Re-resuming an already-present session is exempt (idempotent).
-        let existing = json!({ "sessionId": ids[0] });
-        let v = serde_json::to_value(
-            handle_session_resume(&sessions, json!(3), Some(&existing), false)
-                .await
-                .0,
-        )
-        .unwrap();
-        assert_eq!(
-            v["result"],
-            json!({}),
-            "re-resume of existing session must bypass the cap"
-        );
+        assert_eq!(sessions.lock().await.len(), ids.len());
     }
 
     // --- R3-F1: declaration fan-out is bounded before it costs anything ---
@@ -6754,25 +6748,7 @@ mod acp_review_fixes {
             "malformed sessionId must not yield a channel"
         );
 
-        // 3. over the per-connection cap — note the id IS well formed, so the old
-        //    derive-from-params guard would have happily produced a channel here.
-        for _ in 0..MAX_SESSIONS_PER_CONNECTION {
-            let p = json!({ "sessionId": format!("sess_{}", Uuid::new_v4()) });
-            let (_r, chan) = handle_session_resume(&sessions, json!(3), Some(&p), false).await;
-            assert!(chan.is_some(), "resume under the cap should succeed");
-        }
-        let over = json!({ "sessionId": format!("sess_{}", Uuid::new_v4()) });
-        let (resp, chan) = handle_session_resume(&sessions, json!(4), Some(&over), false).await;
-        assert_eq!(
-            serde_json::to_value(resp).unwrap()["error"]["code"],
-            json!(ACP_OVERLOADED)
-        );
-        assert!(
-            chan.is_none(),
-            "an over-cap resume must not yield a channel"
-        );
-
-        // 4. busy — likewise a well-formed id on a session that really exists.
+        // 3. busy — likewise a well-formed id on a session that really exists.
         let busy_sid = format!("sess_{}", Uuid::new_v4());
         sessions.lock().await.insert(
             busy_sid.clone(),
@@ -8668,6 +8644,7 @@ mod acp_ws_integration {
             Box::pin(async { json!({"epoch":"provider","state":"active","operation":"prompt"}) })
         }));
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let app = axum::Router::new()
             .route("/acp", axum::routing::get(ws_upgrade))
             .with_state(Arc::new(state));
@@ -8693,6 +8670,7 @@ mod acp_ws_integration {
             let resolve = json!({"sessionId":session,"operation":"resolve","userId":"victim","waitId":"w","decision":{"approved":true}});
             for (method, params) in [
                 ("_openab/runtime/state", json!({})),
+                ("_openab/runtime/reclaim_idle", json!({})),
                 ("_openab/session/state", json!({"sessionId":session})),
                 ("_openab/session/requests", register),
                 ("_openab/session/requests", resolve),
@@ -8742,6 +8720,7 @@ mod acp_ws_integration {
             console: None,
         });
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let suspends = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counter = suspends.clone();
         state.acp_runtime_suspend = Some(Arc::new(move || {
@@ -8877,6 +8856,7 @@ mod acp_ws_integration {
             console: None,
         });
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let app = axum::Router::new()
             .route("/acp", axum::routing::get(ws_upgrade))
             .with_state(Arc::new(state));
@@ -9147,7 +9127,7 @@ mod acp_ws_integration {
     >;
 
     async fn send(ws: &mut Ws, v: Value) {
-        ws.send(WsMessage::Text(v.to_string())).await.unwrap();
+        ws.send(WsMessage::Text(v.to_string().into())).await.unwrap();
     }
 
     /// Next JSON frame from the server, skipping anything that is not text (pings etc).
@@ -11868,41 +11848,6 @@ mod acp_ws_integration {
     }
 
     #[tokio::test]
-    async fn a_resume_refused_by_the_session_cap_claims_nothing() {
-        let store = Arc::new(CredentialStore::in_memory(None, None));
-        let a = store
-            .create_pending("a".into(), Default::default())
-            .unwrap();
-        let url = serve_with_credentials(store.clone()).await;
-        let mut ws = connect_bearer(&url, &a.transport_key).await.unwrap();
-        initialize(&mut ws).await;
-        for n in 0..MAX_SESSIONS_PER_CONNECTION {
-            let session = format!("sess_{}", Uuid::new_v4());
-            let resumed = call(
-                &mut ws,
-                100 + n as u64,
-                "session/resume",
-                json!({"sessionId": session, "cwd": "/tmp"}),
-            )
-            .await;
-            assert!(resumed["result"].is_object(), "{resumed}");
-        }
-        let refused = format!("sess_{}", Uuid::new_v4());
-        let response = call(
-            &mut ws,
-            1,
-            "session/resume",
-            json!({"sessionId": refused, "cwd": "/tmp"}),
-        )
-        .await;
-        assert_eq!(response["error"]["code"], ACP_OVERLOADED);
-        assert_eq!(
-            store.sessions.owner(&derive_channel_id(&refused).unwrap()),
-            None
-        );
-    }
-
-    #[tokio::test]
     async fn a_binding_with_every_session_attached_is_refused_a_new_one() {
         let mut store = CredentialStore::in_memory(None, None);
         store.sessions = super::super::session_owners::SessionOwners::default()
@@ -12332,22 +12277,100 @@ mod acp_teardown_ownership {
 mod session_close_tests {
     use super::*;
 
+    /// The connection's session table, with one entry the tests below close.
+    async fn attached() -> (Arc<tokio::sync::Mutex<HashMap<String, AcpSession>>>, String) {
+        let sessions = Arc::new(tokio::sync::Mutex::new(HashMap::new()));
+        let created = handle_session_new(&sessions, json!(0), Vec::new(), None)
+            .await
+            .0;
+        let sid = serde_json::to_value(created).unwrap()["result"]["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        (sessions, sid)
+    }
+
     #[tokio::test]
     async fn close_hands_the_session_thread_to_the_pool() {
         let (events, _) = tokio::sync::broadcast::channel(1);
         let mut state = crate::AppState::test_default(events);
-        let sid = format!("sess_{}", Uuid::new_v4());
-        let unified = handle_session_close(&state, json!(1), Some(&sid));
+        let (sessions, sid) = attached().await;
+        let unified = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
         assert_eq!(unified.error.unwrap().code, -32601);
         let (tx, mut rx) = mpsc::channel::<String>(1);
         state.acp_pool_close = Some(tx);
-        let bad = handle_session_close(&state, json!(2), Some("bad"));
+        let bad = handle_session_close(&state, &sessions, json!(2), Some("bad")).await;
         assert_eq!(bad.error.unwrap().code, -32602);
         assert!(rx.try_recv().is_err());
-        let closed = handle_session_close(&state, json!(3), Some(&sid));
+        let closed = handle_session_close(&state, &sessions, json!(3), Some(&sid)).await;
         assert!(closed.error.is_none());
         let channel = derive_channel_id(&sid).unwrap();
         assert_eq!(rx.try_recv().unwrap(), format!("acp:{channel}"));
+        // #5002: the connection kept an entry per conversation it served until it closed.
+        // A close is the connection saying it is done with one, so the entry goes too.
+        assert!(!sessions.lock().await.contains_key(&sid));
+    }
+
+    // Neither refusal above took the session away from the connection: an entry it can still
+    // prompt stays, or a client that retried a close would be told the session is not its own.
+    #[tokio::test]
+    async fn a_close_the_pool_cannot_take_keeps_the_connection_entry() {
+        let (events, _) = tokio::sync::broadcast::channel(1);
+        let mut state = crate::AppState::test_default(events);
+        let (sessions, sid) = attached().await;
+        let (tx, _rx) = mpsc::channel::<String>(1);
+
+        tx.try_send("acp:filler".into()).unwrap();
+        state.acp_pool_close = Some(tx);
+        let full = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
+
+        assert_eq!(full.error.unwrap().code, ACP_OVERLOADED);
+        assert!(sessions.lock().await.contains_key(&sid));
+    }
+
+    /// An entry in the reply registry for `channel`, owning a turn or idle between two.
+    fn route(registry: &AcpReplyRegistry, channel: &str, turn_id: Option<&str>) {
+        let (out_tx, _) = mpsc::unbounded_channel::<String>();
+
+        registry.lock().unwrap().insert(
+            channel.to_string(),
+            ReplySink {
+                turn_id: turn_id.map(Into::into),
+                tx: None,
+                session_id: "sess_outer".into(),
+                out_tx,
+                owner: "acp_conn_1".into(),
+                generation: 1,
+                permission_relay: None,
+            },
+        );
+    }
+
+    // The idle route of a closed session is the last per-session state the gateway held, and
+    // the one with teeth: `SessionScope::claim` reads the registry as "in use", so an entry
+    // left behind pins the binding's claim in the owner ledger and its cap fills up with
+    // sessions nobody can prompt. A turn's own route is not the sweep's to take.
+    #[tokio::test]
+    async fn close_drops_an_idle_reply_route_and_leaves_a_turn_its_own() {
+        let (events, _) = tokio::sync::broadcast::channel(1);
+        let mut state = crate::AppState::test_default(events);
+        let (sessions, sid) = attached().await;
+        let channel = derive_channel_id(&sid).unwrap();
+        let registry = new_reply_registry();
+        let (tx, _rx) = mpsc::channel::<String>(2);
+
+        state.acp_pool_close = Some(tx);
+        state.acp_reply_registry = Some(registry.clone());
+        route(&registry, &channel, None);
+        let idle = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
+        assert!(idle.error.is_none());
+        assert!(!registry.lock().unwrap().contains_key(&channel));
+
+        route(&registry, &channel, Some("evt_live"));
+        let mid_turn = handle_session_close(&state, &sessions, json!(2), Some(&sid)).await;
+        assert!(mid_turn.error.is_none());
+        assert!(registry.lock().unwrap().contains_key(&channel));
     }
 }
 

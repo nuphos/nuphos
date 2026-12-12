@@ -1,53 +1,14 @@
 import { faKubernetes } from '@fortawesome/free-brands-svg-icons'
-import { faLaptop } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { Laptop as LaptopIcon, Plug } from 'lucide-react'
 
 import { t } from '../i18n'
 
 import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
+import { UiIcon } from './ui/ui-icon'
 
 type Props = {
-  provider:
-    | 'aws'
-    | 'gcp'
-    | 'cloudflare'
-    | 'linode'
-    | 'hetzner'
-    | 'betterstack'
-    | 'uptime-kuma'
-    | 'jira'
-    | 'asana'
-    | 'trello'
-    | 'sentry'
-    | 'posthog'
-    | 'plaud'
-    | 'tailscale'
-    | 'grafana'
-    | 'github'
-    | 'gitlab'
-    | 'linear'
-    | 'gmail'
-    | 'google-drive'
-    | 'google-calendar'
-    | 'zeabur'
-    | 'vanta'
-    | 'secureframe'
-    | 'sonarqube'
-    | 'notion'
-    | 'upstash'
-    | 'resend'
-    | 'instabox'
-    | 'tencent'
-    | 'aliyun'
-    | 'volcengine'
-    | 'huawei'
-    | 'azure'
-    | 'slack'
-    | 'discord'
-    | 'lark'
-    | 'onprem-k8s'
-    | 'mongodb'
-    | 'device'
+  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
   size?: number
   className?: string
 }
@@ -79,6 +40,10 @@ const SRC = {
   gmail: '/gmail.svg',
   'google-drive': '/google-drive.svg',
   'google-calendar': '/google-calendar.svg',
+  outlook: '/outlook.svg',
+  'outlook-calendar': '/outlook.svg',
+  onedrive: '/onedrive.svg',
+  'microsoft-teams': '/microsoft-teams.svg',
   zeabur: '/zeabur-dark-bg.svg',
   vanta: '/vanta.png',
   secureframe: '/secureframe.png',
@@ -86,6 +51,10 @@ const SRC = {
   // Notion's brand mark is monochrome; render white on the dark sidebar and
   // swap to black in light theme (same split as GitHub/Tailscale below).
   notion: '/notion-dark.svg',
+  figma: '/figma.svg',
+  supabase: '/supabase.svg',
+  vercel: '/vercel-dark.svg',
+  canva: '/canva-dark.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',
@@ -100,6 +69,7 @@ const SRC = {
   slack: '/slack.svg',
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
+  whatsapp: '/whatsapp.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'
@@ -114,9 +84,21 @@ const THEMED_SRC = {
   trello: { alt: 'Trello', dark: SRC.trello, light: 'https://cdn.simpleicons.org/trello/181717' },
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
+  vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
+  canva: { alt: 'Canva', dark: SRC.canva, light: '/canva-light.svg' },
 } as const
 
 export function CloudLogo({ provider, size = 14, className = '' }: Props) {
+  if (provider === 'mcp')
+    return (
+      <span
+        className={`flex flex-shrink-0 items-center justify-center text-secondary ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <Plug size={size} strokeWidth={1.75} />
+      </span>
+    )
+
   if (provider === 'mongodb') {
     return (
       <span
@@ -191,8 +173,9 @@ export function CloudLogo({ provider, size = 14, className = '' }: Props) {
 
   if (provider === 'device') {
     return (
-      <FontAwesomeIcon
-        icon={faLaptop}
+      <UiIcon
+        size={14}
+        icon={LaptopIcon}
         aria-label={t('Computer')}
         className={`flex-shrink-0 text-tertiary ${className}`}
         style={{ width: size, height: size }}

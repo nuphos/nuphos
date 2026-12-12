@@ -1,14 +1,14 @@
 // #3299: a download in an agent's browser tab is saved with no save dialog, and the agent hears where.
 // The person sees it too: a notice in the tab's window says it started and where it went.
 import { execFileSync } from 'node:child_process'
+import { appDeviceId } from './backend-log.ts'
 import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, dirname, join } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
 import type { AddressInfo } from 'node:net'
@@ -84,7 +84,7 @@ export const browserDownloadScenarios: Scenario[] = [
 
         await send(
           page,
-          `Browse E2E_CALL local_browser ${JSON.stringify({ label: 'Download the file', ...args })} E2E_DELIVERY:${marker}`,
+          `Browse E2E_CALL local_browser ${JSON.stringify({ label: 'Download the file', device: appDeviceId(stack), ...args })} E2E_DELIVERY:${marker}`,
         )
         await page.getByText(`ACK E2E_DELIVERY:${marker}`).waitFor()
         const answer = JSON.stringify(
@@ -138,7 +138,6 @@ export const browserDownloadScenarios: Scenario[] = [
 
         // The Downloads folder itself, which on a Linux runner with none set up is the home folder.
         const folder = dirname(path)
-        const home = homedir()
         const shown = folder.startsWith(home) ? `~${folder.slice(home.length)}` : folder
 
         const notice = await noticeOf(page, `Downloaded ${name}`)

@@ -2,12 +2,10 @@ import { config } from '@/config'
 import { isLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
-import { runtimeLogins } from './runtime-login-store'
 import { OPENAB_PROVIDERS, runtimeLabel } from './runtime-provider'
 import { fetchRuntimeQuota } from './runtime-quota'
 import { usedUp, withSharedQuota } from './runtime-quota-shape'
 import { runtimeGone } from './runtime-refusal'
-import { listTeamRuntimes, resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 import type { RuntimeInstance } from './runtime-instances'
 import type { OpenAbProvider } from './runtime-provider'
@@ -43,65 +41,24 @@ export async function listRuntimeInstances(
   teamId: string,
   userId?: string,
 ): Promise<RuntimeInstance[]> {
-  const groups = await Promise.all(
-    OPENAB_PROVIDERS.map(async (provider) => {
-      // Every registered runtime owns its login and reports it through its status.
-      const registered: RuntimeInstance[] = (await listTeamRuntimes(teamId, provider)).map(
-        (runtime) => ({
-          id: runtime.id,
-          provider,
-          label: runtime.label ?? `${runtimeLabel(provider)} · ${runtime.id.slice(0, 6)}`,
-          status: runtime.status,
-          kind: 'external' as const,
-          ...(runtime.connection ? { connection: runtime.connection } : {}),
-          createdAt: runtime.createdAt,
-        }),
-      )
-      const development = developmentRuntimeEndpoint(provider)
+  const groups = OPENAB_PROVIDERS.map((provider) => {
+    const development = developmentRuntimeEndpoint(provider)
 
-      return [
-        ...registered,
-        ...(development
-          ? [
-              {
-                id: development.runtimeId,
-                provider,
-                label: `${runtimeLabel(provider)} (local development)`,
-                status: 'active' as const,
-                kind: 'development' as const,
-                createdAt: '',
-              },
-            ]
-          : []),
-      ]
-    }),
-  )
+    return development
+      ? [
+          {
+            id: development.runtimeId,
+            provider,
+            label: `${runtimeLabel(provider)} (local development)`,
+            status: 'active' as const,
+            kind: 'development' as const,
+            createdAt: '',
+          },
+        ]
+      : []
+  })
 
   return [...groups.flat(), ...(userId ? await listOwnLocalRuntimes(teamId, userId) : [])]
-}
-
-/**
- * Flags registered agents a conversation cannot reach right now, by the same
- * chat (transport) lookup a move makes, so a picker can disable them up front
- * instead of failing on click. A missing control key only means usage cannot be
- * read (the Usage reading marks that `offline`); such an agent still chats, so it
- * stays ready. Kept out of listRuntimeInstances, which the chat path also calls:
- * resolving endpoints may read runtime keys, and only the picker needs this.
- */
-export async function withRuntimeReadiness(
-  teamId: string,
-  instances: RuntimeInstance[],
-): Promise<RuntimeInstance[]> {
-  const endpoints = await Promise.all(
-    OPENAB_PROVIDERS.map((provider) => resolveTeamRuntimeEndpoints(teamId, provider)),
-  )
-  const reachable = new Set(endpoints.flat().map((endpoint) => endpoint.runtimeId))
-
-  return instances.map((instance) =>
-    instance.kind === 'external' && instance.status === 'active' && !reachable.has(instance.id)
-      ? { ...instance, notReady: true as const }
-      : instance,
-  )
 }
 
 export async function requireRuntimeInstance(
@@ -121,20 +78,8 @@ export async function requireRuntimeInstance(
 }
 
 /** Usage for each instance, read by the agent that holds its own credential. */
-export async function listRuntimeQuotas(
-  teamId: string,
-  instances: RuntimeInstance[],
-): Promise<RuntimeQuota[]> {
-  const signIns = await runtimeLogins()
-    .find({ teamId, state: 'connected' }, { projection: { runtimeId: 1, attemptId: 1 } })
-    .toArray()
-  const signIn = new Map(signIns.map((login) => [login.runtimeId, login.attemptId]))
-
-  const quotas = await Promise.all(
-    instances.map((instance) =>
-      fetchRuntimeQuota(teamId, instance, undefined, undefined, signIn.get(instance.id)),
-    ),
-  )
+export async function listRuntimeQuotas(instances: RuntimeInstance[]): Promise<RuntimeQuota[]> {
+  const quotas = await Promise.all(instances.map((instance) => fetchRuntimeQuota(instance)))
 
   return withSharedQuota(quotas, instances)
 }
@@ -148,7 +93,7 @@ export async function usageResetsAt(
   const instance = (await listRuntimeInstances(teamId, userId)).find(
     (entry) => entry.id === runtimeId,
   )
-  const [quota] = instance ? await listRuntimeQuotas(teamId, [instance]) : []
+  const [quota] = instance ? await listRuntimeQuotas([instance]) : []
 
   return usedUp(quota)?.resetsAt
 }

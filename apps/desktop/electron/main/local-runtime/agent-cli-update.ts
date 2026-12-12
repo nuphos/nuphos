@@ -1,5 +1,9 @@
 import { execFile } from 'node:child_process'
+import path from 'node:path'
 
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
+import { homeOf } from './agent-cli-apps.ts'
 import { LOCAL_AGENT_PROVIDERS, findAgentCli } from './agent-cli.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -21,12 +25,20 @@ export function updateAgentCli(
   const file = NPM_PACKAGE[provider] ? findAgentCli(provider, env) : null
 
   if (!file) return Promise.reject(new Error('Install the runtime on this computer first.'))
+  const command = cmdShell(file, ['update'])
+  // `codex update` runs a bare `npm install -g`, which would land in npm's own prefix and leave the copy
+  // Nuphos installed into ~/.local stale. Pointing npm at ~/.local when the CLI lives there keeps them one.
+  const local = path.join(homeOf(env), '.local')
+  const updateEnv =
+    process.platform !== 'win32' && path.dirname(file) === path.join(local, 'bin')
+      ? { ...env, npm_config_prefix: local }
+      : env
 
   return new Promise((resolve, reject) => {
     execFile(
-      file,
-      ['update'],
-      { env, timeout: UPDATE_TIMEOUT_MS, shell: file.endsWith('.cmd') },
+      command.file,
+      command.args,
+      { env: updateEnv, timeout: UPDATE_TIMEOUT_MS, shell: command.shell },
       (error) => (error ? reject(new Error(error.message)) : resolve()),
     )
   })

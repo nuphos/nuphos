@@ -23,8 +23,12 @@ export function taskPrompt(reminder: Reminder): string {
       ? 'this conversation itself, not typed by its owner'
       : "this conversation's owner"
 
+  const head = `Scheduled work ${id}, due ${describeDueAt(reminder.dueAt, reminder.timeZone)}, scheduled by ${by}:\n\n${reminder.text}`
+
+  if (reminder.kind === 'alarm') return head
+
   return (
-    `Scheduled work ${id}, due ${describeDueAt(reminder.dueAt, reminder.timeZone)}, scheduled by ${by}:\n\n${reminder.text}\n\n` +
+    `${head}\n\n` +
     `Once it has actually succeeded, confirm it with ${ack} and {"outcome":"done"}. ` +
     `If you cannot do it, send {"outcome":"failed","reason":"..."}. Never confirm before it has succeeded.`
   )
@@ -34,7 +38,8 @@ export function taskPrompt(reminder: Reminder): string {
  * Hands a due task to its conversation as an ordinary turn, once. The message id is stable, so a
  * redelivery of a turn the conversation already accepted starts nothing new, and a crash between
  * the acceptance and recording it only repeats this call. Dispatched is not done: only the
- * conversation's own confirmation completes it.
+ * conversation's own confirmation completes it. An alarm asks for none, so it is delivered once
+ * handed over.
  */
 export async function dispatchTask(reminder: Reminder, now: Date): Promise<void> {
   const conversation = await ownConversation(reminder.userId, reminder.sessionId, reminder.teamId)
@@ -68,7 +73,13 @@ export async function dispatchTask(reminder: Reminder, now: Date): Promise<void>
   })
   await reminders().updateOne(
     { _id: reminder._id, status: 'pending' },
-    { $set: { status: 'dispatched', dispatchedAt: now }, $unset: { lastError: '' } },
+    {
+      $set:
+        reminder.kind === 'alarm'
+          ? { status: 'delivered', dispatchedAt: now, ackedAt: now }
+          : { status: 'dispatched', dispatchedAt: now },
+      $unset: { lastError: '' },
+    },
   )
   logEvent('info', 'agent.reminder.dispatched', { reminder_id: reminder._id.toHexString() })
 }

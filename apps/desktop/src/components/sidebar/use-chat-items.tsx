@@ -6,7 +6,7 @@ import { useAgentActivityTimes, useAgentUnreadSessions } from '../../lib/agentUn
 import { runtimeTurnActive, runtimeBackgroundRunning } from '../../lib/runtimeExecution'
 import { botOfChannel } from '../channels/botChannel'
 
-import { botChatRows } from './bot-status'
+import { botChatRow } from './bot-status'
 import { chatSidebarItem } from './chat-item'
 import { nextReplyInbox } from './replyInbox'
 import { RowMenuButton } from './row-menu-button'
@@ -14,10 +14,7 @@ import { RowMenuButton } from './row-menu-button'
 import type { Item } from './types'
 import type { AgentConversation } from '../../api'
 
-/**
- * The sidebar's chat rows: one per conversation, and under each Bot's chat its
- * sub-agents, with what they are doing.
- */
+/** The sidebar's chat rows, one per conversation, with what each is doing. */
 export function useChatItems({
   agentSessions,
   teamId,
@@ -82,7 +79,7 @@ export function useChatItems({
     runtimeState: runtimeStates.get(conversation.sessionId),
   })
 
-  return agentSessions.flatMap((conversation) => {
+  return agentSessions.map((conversation) => {
     const unread = unreadSessions.has(conversation.sessionId)
     const item = chatSidebarItem({
       conversation: {
@@ -102,10 +99,7 @@ export function useChatItems({
       // A Bot's sub-agents show no status on it when it is folded: only its face says it works.
       ...(parent &&
         isBotRow(parent, avatarPicks.get(parent.sessionId)) && { foldedStatus: undefined }),
-      ...(pendingReplies.has(conversation.sessionId) && {
-        taskState: 'attention' as const,
-        finished: false,
-      }),
+      ...(pendingReplies.has(conversation.sessionId) && { taskState: 'attention' as const }),
       actions: <RowMenuButton title={item.label} />,
     }
     // A Bot's chat, or a Bot with no chat yet in its own row: both show the Bot's work alike.
@@ -116,20 +110,15 @@ export function useChatItems({
           ? conversation.sessionId
           : undefined
 
-    if (!botId) return [row]
+    if (!botId) return row
     const bot = byId.get(botId)
 
-    const rows = botChatRows({
-      openId,
+    return botChatRow({
       faces: conversation.faces,
       chat: row,
       bot: bot && run(bot),
       kids: (kidsOf.get(botId) ?? []).map(run),
-      teamId,
       unread,
     })
-
-    // A Bot's own row already has its sub-agents under it; only a chat gathers copies of them.
-    return conversation.kind === 'channel' ? rows : rows.slice(0, 1)
   })
 }

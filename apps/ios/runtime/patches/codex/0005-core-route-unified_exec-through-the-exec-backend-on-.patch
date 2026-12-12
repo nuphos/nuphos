@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nuphos iOS runtime <noreply@nuphos.invalid>
+Date: Tue, 8 Dec 2026 14:27:12 +0800
+Subject: [PATCH 5/7] core: route unified_exec through the exec backend on iOS
+
+---
+ codex-rs/core/src/unified_exec/process_manager.rs | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/codex-rs/core/src/unified_exec/process_manager.rs b/codex-rs/core/src/unified_exec/process_manager.rs
+index c042ff1bab..dcbc88e69d 100644
+--- a/codex-rs/core/src/unified_exec/process_manager.rs
++++ b/codex-rs/core/src/unified_exec/process_manager.rs
+@@ -1419,7 +1419,11 @@ impl UnifiedExecProcessManager {
+         tty: bool,
+         environment: &codex_exec_server::Environment,
+     ) -> Result<UnifiedExecProcess, UnifiedExecError> {
+-        if environment.is_remote() || request.exec_server_shell_snapshot.is_some() {
++        // iOS cannot spawn: its local environment runs commands through an in-process shell.
++        if environment.is_remote()
++            || request.exec_server_shell_snapshot.is_some()
++            || cfg!(target_os = "ios")
++        {
+             let backend = environment.get_exec_backend();
+             let params = exec_server_params_for_request(
+                 process_id,

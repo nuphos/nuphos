@@ -6,4 +6,6 @@
     <string name="failed_turn_retry">다시 시도</string>
     <string name="failed_turn_copy">복사</string>
     <string name="failed_turn_copied">복사됨</string>
+    <string name="failed_message_not_sent">전송되지 않음</string>
+    <string name="failed_message_edit">수정</string>
 </resources>

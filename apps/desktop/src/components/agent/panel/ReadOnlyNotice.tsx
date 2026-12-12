@@ -1,7 +1,7 @@
 import { faSlack } from '@fortawesome/free-brands-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import clsx from 'clsx'
-import { ExternalLink, Loader2, X } from 'lucide-react'
+import { CircleAlert, ExternalLink, Loader2, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
 import { api } from '../../../api'
@@ -13,9 +13,12 @@ import { toast } from '../../ui/toast'
 import { noticeCopy } from './agentBannerCopy'
 import { BANNER, bannerCopy } from './agentBannerVariants'
 import { agentProblem } from './agentRowFix'
+import { CreditMeter } from './CreditMeter'
+import { dismissCredit } from './creditSnooze'
+import { useDeletedFreeBox } from './deletedFreeBox'
 import { dismissDisk } from './diskSnooze'
 import { ConversationActivityBadges } from './historyRows'
-import { runtimeGone, selectedAgentReachability } from './runtimeControlSignOut'
+import { deletedFreeBoxText, runtimeGone, selectedAgentReachability } from './runtimeControlSignOut'
 import { useAskedName } from './signInAsks'
 import { slackThreadFallbackUrl } from './slackThreadUrl'
 import { useClearCachesFix } from './useClearCachesFix'
@@ -110,6 +113,17 @@ export function OpenSlackThreadButton({ thread }: { thread: AgentSlackThread }) 
   )
 }
 
+/** What the agent's computer says while it still takes the message, from `useComputerNotice`. */
+const NOTICE_KINDS = new Set<BannerKind>(['disk', 'outdated', 'paused', 'creditOut', 'creditLow'])
+const isNotice = (kind: BannerKind): kind is Exclude<BannerKind, BlockedKind> =>
+  NOTICE_KINDS.has(kind)
+
+const unreachableOf = (control: RuntimeControl) => {
+  const reachability = selectedAgentReachability(control)
+
+  return reachability === 'signIn' || reachability === 'offline' ? reachability : null
+}
+
 /**
  * Said before the message goes, not after it fails. A slim tab on the composer's
  * top edge: positioned out of flow, so showing or hiding it never moves the input.
@@ -117,19 +131,21 @@ export function OpenSlackThreadButton({ thread }: { thread: AgentSlackThread }) 
  */
 export function AgentStatusBanner({
   control,
+  model,
   hero = false,
   onSwitchAgent,
 }: {
   control: RuntimeControl
+  /** The model the agent answers with, once known: a Box's free one is warned about. */
+  model?: string
   /** The new-chat card: wider corners to clear. */
   hero?: boolean
   /** Set for a new chat, a gone agent, or an offline computer the conversation may leave: the fix is picking another. */
   onSwitchAgent?: () => void
 }) {
-  const reachability = selectedAgentReachability(control)
   // A teammate's computer that asks its owner first: this conversation waits, or was declined.
   const shareApproval = useShareApprovalWait(control, control.sessionId)
-  const unreachable = reachability === 'signIn' || reachability === 'offline' ? reachability : null
+  const unreachable = unreachableOf(control)
   // Reachability comes first: an offline computer cannot run it even once approved.
   // Its agent is gone: nothing else about it matters until the conversation moves.
   const blocked: BlockedKind | null =
@@ -138,12 +154,16 @@ export function AgentStatusBanner({
     (control.offlineAgent ? 'offline' : null) ??
     (shareApproval === 'pending' ? 'waiting' : shareApproval === 'denied' ? 'declined' : null)
   // An agent that can take the message, on a computer about to fail it: said, without blocking.
-  const { notice, device, reload } = useComputerNotice(control)
+  const { notice, device, reload } = useComputerNotice({ ...control, model })
   const [noticed, setNoticed] = useState(notice)
   const active: BannerKind | null = blocked ?? notice?.kind ?? null
-  // The words stay while the banner leaves, so it closes on what it said.
-  const [shown, setShown] = useState(active)
-  const selected = control.options?.find((instance) => instance.id === control.value?.id)
+  // The words stay while the banner leaves, so it closes on what it said: about the agent it was
+  // open for, not the one the conversation just moved to.
+  const [said, setSaid] = useState({ kind: active, control })
+  const { kind: shown, control: spoken } = said
+  const boxDeleted = useDeletedFreeBox(spoken.teamId, spoken.value?.id, shown === 'gone')
+  const deleted = shown === 'gone' && boxDeleted
+  const selected = spoken.options?.find((instance) => instance.id === spoken.value?.id)
   // The same fix the picker offers for this agent, so the two never disagree.
   const { fixes, dialogs } = usePickerFixes({
     teamId: control.teamId,
@@ -156,33 +176,51 @@ export function AgentStatusBanner({
   const outdatedFix = useOutdatedFix(control.teamId ?? '', device, selected?.id, reload)
   const clearFix = useClearCachesFix(control.teamId ?? '', device)
   const fix =
-    unreachable && selected ? agentProblem(selected, undefined, fixes.viewer)?.fix : undefined
+    unreachableOf(spoken) && selected
+      ? agentProblem(selected, undefined, fixes.viewer)?.fix
+      : undefined
 
-  if (active && active !== shown) setShown(active)
+  if (active && (active !== shown || control !== spoken)) setSaid({ kind: active, control })
   if (notice && JSON.stringify(notice) !== JSON.stringify(noticed)) setNoticed(notice)
-  const variant = shown ? BANNER[shown] : null
+  // A Box the cleanup deleted is not a fault, so it is not shown as an error.
+  const variant = shown ? BANNER[deleted ? 'paused' : shown] : null
   let copy: BannerCopy = { text: '', action: null }
 
-  if (shown === 'disk' || shown === 'outdated' || shown === 'paused')
-    copy = noticeCopy(noticed, { ...outdatedFix, clear: clearFix.clear })
+  if (shown && isNotice(shown))
+    copy = noticeCopy(noticed, {
+      ...outdatedFix,
+      clear: clearFix.clear,
+      // The agent's own sign-in, where a provider of the person's own is added.
+      connect: selected ? () => fixes.run({ kind: 'signIn', instance: selected }) : undefined,
+      switchAgent: onSwitchAgent,
+    })
   else if (shown)
     copy = bannerCopy(
       shown,
-      control,
+      spoken,
       fix,
       { ...fixes, ...(askedName && { askedName }) },
       onSwitchAgent,
     )
-  if (shown === 'offline' && !unreachable && control.offlineAgent)
+  if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
+  if (shown === 'offline' && !unreachableOf(spoken) && spoken.offlineAgent)
     copy = {
-      text: t('{name}’s computer is offline.', { name: control.offlineAgent }),
+      text: t('{name}’s computer is offline.', { name: spoken.offlineAgent }),
       action: null,
     }
   const { text, action } = copy
-  // Only the disk warning is the person's to put away: the rest block the message they are sending.
+  const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
+  // Only the disk and low-credit warnings are the person's to put away: the rest fail the message.
   const putAway =
     shown === 'disk' && noticed?.kind === 'disk'
       ? () => dismissDisk(noticed.deviceId, noticed.percent)
+      : shown === 'creditLow' && noticed?.kind === 'creditLow'
+        ? () => dismissCredit(noticed.deviceId, noticed.usedPercent)
+        : null
+  const credit =
+    (shown === 'creditOut' || shown === 'creditLow') &&
+    (noticed?.kind === 'creditOut' || noticed?.kind === 'creditLow')
+      ? noticed
       : null
 
   return (
@@ -200,7 +238,7 @@ export function AgentStatusBanner({
           active ? 'is-open' : 'pointer-events-none',
         )}
       >
-        {variant && (
+        {variant && Icon && (
           <div
             className={clsx(
               'relative overflow-hidden rounded-t-[10px] border border-b-0 bg-composer',
@@ -210,14 +248,15 @@ export function AgentStatusBanner({
             <span aria-hidden className={clsx('absolute inset-0', variant.tint)} />
             {/* A long reason wraps and the tab grows upward, never under the input. */}
             <div className="relative flex min-h-8 min-w-0 items-center gap-2 px-3 py-1 text-[12.5px] leading-snug text-secondary">
-              <variant.Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
+              <Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
               <span className="min-w-0 flex-1">{text}</span>
+              {credit && <CreditMeter credit={credit} />}
               {action && (
                 <Button
                   type="button"
-                  size="sm"
+                  size="xs"
                   variant="ghost"
-                  className="h-6 shrink-0 px-2 text-[12px]"
+                  className="shrink-0"
                   onClick={action.run}
                 >
                   {action.label}
@@ -231,7 +270,7 @@ export function AgentStatusBanner({
                   className="shrink-0"
                   title={t('Dismiss for today')}
                   aria-label={t('Dismiss for today')}
-                  data-testid="disk-notice-dismiss"
+                  data-testid={`${String(shown)}-notice-dismiss`}
                   onClick={putAway}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />

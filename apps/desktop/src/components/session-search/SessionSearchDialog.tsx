@@ -112,8 +112,8 @@ export function SessionSearchDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-[1000] bg-black/25 transition-opacity duration-[var(--modal-open-dur)] ease-[var(--modal-ease)] data-[ending-style]:opacity-0 data-[ending-style]:duration-[var(--modal-close-dur)] data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Viewport className="titlebar-no-drag fixed inset-0 z-[1001] flex items-start justify-center px-4 pt-[min(15vh,138px)] pb-6">
+        <Dialog.Backdrop className="fixed inset-0 z-modal bg-black/25 transition-opacity duration-[var(--modal-open-dur)] ease-[var(--modal-ease)] data-[ending-style]:opacity-0 data-[ending-style]:duration-[var(--modal-close-dur)] data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Viewport className="titlebar-no-drag fixed inset-0 z-modal flex items-start justify-center px-4 pt-[min(15vh,138px)] pb-6">
           <Dialog.Popup
             initialFocus={inputRef}
             finalFocus={finalFocus}
@@ -144,9 +144,8 @@ export function SessionSearchDialog({
             }}
           >
             <Dialog.Title className="sr-only">{t('Search Bots, tasks and people')}</Dialog.Title>
-            {/* One line of text to type in: no box inside the sheet, one hairline under it. */}
-            {/* Focus shows as the hairline darkening, not as a box around the query. */}
-            <InputGroup className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line-control px-4 focus-within:!ring-0 focus-within:border-line-focus">
+            {/* Keep the resting row quiet; a focused query gets a visible inset outline. */}
+            <InputGroup className="flex h-14 shrink-0 items-center gap-2.5 px-4 focus-within:!ring-2 focus-within:!ring-inset focus-within:!ring-line-focus">
               <Search size={17} className="shrink-0 text-tertiary" />
               <InputGroupInput
                 ref={inputRef}

@@ -40,6 +40,8 @@ let cleanupFails: boolean
 let role: 'ADMINISTRATOR' | 'VIEWER'
 // An owner changed who may use the binding after its disconnect was allowed.
 let accessChanged: boolean
+// Runs between a disconnect reading the binding and pulling it, e.g. a reconnect.
+let beforePull: undefined | (() => Promise<void>)
 const realFetch = globalThis.fetch
 const authConfigSpy = spyOn(composioClient, 'composioAuthConfigId').mockResolvedValue('ac_fixture')
 
@@ -77,15 +79,20 @@ useModels({
       _filter: unknown,
       update: {
         $push?: { trelloIntegrations: TrelloIntegrationBinding }
-        $pull?: { trelloIntegrations: { id: ObjectId } }
+        $pull?: { trelloIntegrations: { id: ObjectId; composioAccountId?: string } }
         $set?: Record<string, unknown>
       },
     ) => {
       if (update.$pull) {
+        await beforePull?.()
         if (accessChanged) return { matchedCount: 0 }
-        const { id } = update.$pull.trelloIntegrations
+        const { id, composioAccountId } = update.$pull.trelloIntegrations
+        const hit = (b: TrelloIntegrationBinding) =>
+          b.id.equals(id) &&
+          (composioAccountId === undefined || b.composioAccountId === composioAccountId)
 
-        stored = stored.filter((b) => !b.id.equals(id))
+        if (!stored.some(hit)) return { matchedCount: 0 }
+        stored = stored.filter((b) => !hit(b))
 
         return { matchedCount: 1 }
       }
@@ -96,7 +103,13 @@ useModels({
 
       return { matchedCount: 1 }
     },
-    countDocuments: async () => stored.length,
+    countDocuments: async (filter?: {
+      trelloIntegrations?: { $elemMatch?: { composioAccountId?: string } }
+    }) => {
+      const account = filter?.trelloIntegrations?.$elemMatch?.composioAccountId
+
+      return stored.filter((b) => account === undefined || b.composioAccountId === account).length
+    },
   }),
 })
 
@@ -111,6 +124,7 @@ beforeEach(() => {
   cleanupFails = false
   role = 'ADMINISTRATOR'
   accessChanged = false
+  beforePull = undefined
   Object.assign(config.byos.composio, { apiKey: 'fixture-key' })
   config.agent.publicBackendUrl = 'https://app.example'
   config.agent.backendUrl = undefined
@@ -338,6 +352,28 @@ describe('Trello disconnect', () => {
     accessChanged = true
     expect((await disconnect()).status).toBe(409)
     expect(stored).toHaveLength(1)
+    expect(deleted).toEqual([])
+  })
+  test('a reconnect that lands before the pull keeps the new binding and its connection', async () => {
+    const disconnect = await bound()
+
+    beforePull = async () => {
+      beforePull = undefined
+      await persistTrelloBinding(
+        TEAM,
+        {
+          memberId: 'member-fixture',
+          username: 'Fixture',
+          authorizedBy: MEMBER,
+          composioAccountId: 'ca_reconnected',
+          composioUserId: `${TEAM.toHexString()}:${MEMBER}`,
+        },
+        createBinderOnlyAccess(MEMBER),
+      )
+      deleted = []
+    }
+    expect((await disconnect()).status).toBe(409)
+    expect(stored.map((b) => b.composioAccountId)).toEqual(['ca_reconnected'])
     expect(deleted).toEqual([])
   })
   test('a Composio failure after the binding is gone still disconnects', async () => {

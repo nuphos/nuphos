@@ -100,9 +100,24 @@ export function receiveConversationReadStates(
 export function markSessionRead(sessionId: string) {
   const state = states.get(sessionId)
 
-  if (!state || !isSessionBeingRead(sessionId)) return
-  const target = state.displayedSeq
+  if (state && isSessionBeingRead(sessionId)) sendRead(sessionId, state, state.displayedSeq)
+}
 
+/**
+ * A Bot opens in its chat, so its own session is never on screen. Opening it
+ * reads what it had done by then; a later turn still reads as unread.
+ */
+export function botReader(sessionId: string) {
+  const target = states.get(sessionId)?.activitySeq ?? 0
+
+  return () => {
+    const state = states.get(sessionId)
+
+    if (state) sendRead(sessionId, state, target)
+  }
+}
+
+function sendRead(sessionId: string, state: ReadState, target: number) {
   if (target <= Math.max(state.readSeq, state.pendingReadSeq)) return
   state.pendingReadSeq = target
   publish()

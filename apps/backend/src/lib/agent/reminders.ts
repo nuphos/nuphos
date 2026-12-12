@@ -10,8 +10,11 @@ import { isTimeZone, parseDueAt } from './reminder-time'
 export type ReminderStatus =
   'pending' | 'dispatched' | 'delivered' | 'failed' | 'unconfirmed' | 'cancelled'
 
-/** `text` is written for its owner to read. `task` is work a Bot must carry out and confirm. */
-export type ReminderKind = 'text' | 'task'
+/**
+ * `text` is written for its owner to read. `task` is work a Bot must carry out and confirm.
+ * `alarm` only wakes a Bot with a turn: handing it over is all that is asked, nothing to confirm.
+ */
+export type ReminderKind = 'text' | 'task' | 'alarm'
 
 /**
  * One occurrence of a one-time reminder. `_id` is its stable identity: the transcript message
@@ -64,6 +67,18 @@ export async function setupReminderIndexes(): Promise<void> {
       name: 'reminder_user_dedupe',
       unique: true,
       partialFilterExpression: { dedupeKey: { $type: 'string' } },
+    },
+  )
+  // Alarms a to-do note made before `alarm` existed were `task`s nobody confirms: wake the
+  // ones still due, and settle the ones that rang, so no old alarm is reported as unconfirmed.
+  const oldAlarm = { kind: 'task' as const, dedupeKey: { $regex: '^todo-' } }
+
+  await reminders().updateMany({ ...oldAlarm, status: 'pending' }, { $set: { kind: 'alarm' } })
+  await reminders().updateMany(
+    { ...oldAlarm, status: { $in: ['dispatched', 'unconfirmed'] } },
+    {
+      $set: { kind: 'alarm', status: 'delivered', ackedAt: new Date() },
+      $unset: { failureReason: '', failedAt: '' },
     },
   )
 }
@@ -144,9 +159,9 @@ export async function createReminder(
     text,
     dueAt,
     timeZone: input.timeZone ?? 'UTC',
-    ...(input.kind === 'task'
+    ...(input.kind === 'task' || input.kind === 'alarm'
       ? {
-          kind: 'task' as const,
+          kind: input.kind,
           createdBy: input.callerSessionId ? ('conversation' as const) : ('owner' as const),
         }
       : {}),

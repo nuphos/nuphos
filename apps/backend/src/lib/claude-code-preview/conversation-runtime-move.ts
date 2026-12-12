@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { updateConversationSettings } from '@/lib/agent/db/settings-history'
+import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { agentConversations } from '@/lib/agent/db/shared'
-import { deliverWaitingAnswers } from '@/lib/agent/deliver-waiting-answers'
+import { deliverWaitingAnswers, wakeWhereReplyFailed } from '@/lib/agent/deliver-waiting-answers'
 import { claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { AppError } from '@/lib/errors'
 
@@ -12,7 +14,6 @@ import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { runtimeModelCatalog } from './runtime-models'
 import { runtimeProvider } from './runtime-provider'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { reclaimSessionHome } from './runtime-session-home'
 import { offeredSessionConfig } from './session-config-catalog'
 import { storedPick } from './session-config-options'
@@ -21,6 +22,7 @@ import type { FailedPrompt } from './failed-turn-retry'
 import type { SettingsChangeBy } from '@/lib/agent/db/settings-history'
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { RuntimeFallbackReason } from '@/lib/agent/db/timeline-events'
+import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
 export async function moveConversationRuntime(
   conversation: AgentConversation,
@@ -39,15 +41,13 @@ export async function moveConversationRuntime(
   const sourceUrl = conversation.claudeCodePreview?.runtimeUrl
   const target = await requireRuntimeInstance(teamId, targetId, userId)
 
-  if (target.status !== 'active')
-    throw new AppError(409, 'runtime_unavailable', 'Choose an agent that is enabled.')
   // Only the conversation history moves: it reaches a freshly created inner
   // session as the plain-text preamble previewHistoryPreamble builds from the
   // stored transcript, so Claude Code ↔ Codex is just another move. Files stay
   // behind, since every conversation on a runtime shares its /workspace.
   if (conversation.runtimeId === target.id)
     return { runtimeId: target.id, runtimeLabel: target.label, agentRuntime: target.provider }
-  const endpoints = await resolveTeamRuntimeEndpoints(teamId, target.provider)
+  const endpoints: TeamRuntimeEndpoint[] = []
   const development = developmentRuntimeEndpoint(target.provider)
 
   if (development) endpoints.push(development)
@@ -58,11 +58,13 @@ export async function moveConversationRuntime(
   if (!endpoint)
     throw new AppError(409, 'runtime_starting', 'The destination agent is not ready yet.')
   const token = randomUUID()
+  // A group chat runs on no agent (its Bots run on their own), so it never moves onto one.
   const locked = await agentConversations().updateOne(
     {
       sessionId: conversation.sessionId,
       teamId,
       userId: ownerId,
+      kind: { $ne: 'channel' },
       runtimeId: conversation.runtimeId ?? { $exists: false },
       $or: [
         { runtimeOperation: { $exists: false } },
@@ -82,23 +84,14 @@ export async function moveConversationRuntime(
   let retry: FailedPrompt | null | undefined
 
   try {
-    release = options.claimed
-      ? () => {}
-      : await claimAgentRunForSession(ownerId, conversation.sessionId, true)
+    release = options.claimed ? () => {} : await claimSession(conversation, !options.reason)
     if (!release)
       throw new AppError(
         409,
         'conversation_busy',
-        'Wait for the current response to finish before moving this conversation.',
+        'The current response has not stopped yet. Try the move again.',
       )
-    const latestTarget = await requireRuntimeInstance(teamId, target.id, userId)
-
-    if (latestTarget.status !== 'active')
-      throw new AppError(
-        409,
-        'runtime_unavailable',
-        'The destination was disabled during the move. Choose another agent and retry.',
-      )
+    await requireRuntimeInstance(teamId, target.id, userId)
     const latest = await agentConversations().findOne({
       sessionId: conversation.sessionId,
       teamId,
@@ -122,6 +115,11 @@ export async function moveConversationRuntime(
       ({ kept }) => kept,
       () => (sameProvider ? (saved ?? {}) : undefined),
     )
+    const from = parseLocalRuntimeId(conversation.runtimeId ?? '')
+    const to = parseLocalRuntimeId(target.id)
+    // Every agent on one computer works in the same home, so a move between them leaves none.
+    const sameComputer =
+      from !== undefined && from.userId === to?.userId && from.deviceId === to.deviceId
     const by: SettingsChangeBy = {
       ...(options.by ??
         (options.reason
@@ -151,6 +149,20 @@ export async function moveConversationRuntime(
           },
         },
         ...(sourceUrl ? { $addToSet: { previousRuntimeUrls: sourceUrl } } : {}),
+        // The destination starts a new home generation, so the one left behind is
+        // reclaimed from the archive queue on the runtime that holds it.
+        ...(sameComputer
+          ? {}
+          : {
+              $inc: { sessionHomeEpoch: 1 },
+              $push: {
+                archiveHomePendingEpochs: {
+                  epoch: latest?.sessionHomeEpoch ?? 0,
+                  runtimeId: conversation.runtimeId ?? null,
+                  provider,
+                },
+              },
+            }),
         // A move leaves the conversation exactly where a brand-new one starts:
         // no session anywhere. It used to mint `openabSessionId: randomUUID()`
         // with forceNew, but that id is not in the runtime's namespace, and
@@ -177,16 +189,50 @@ export async function moveConversationRuntime(
       )
     closeMovedSession(teamId, conversation.sessionId)
   } finally {
-    release?.()
-    await agentConversations().updateOne(
-      { sessionId: conversation.sessionId, teamId, 'runtimeOperation.token': token },
-      { $unset: { runtimeOperation: '' } },
-    )
+    // Unlock first: the release starts any queued message, which a lock refuses.
+    // A failed unlock still releases; the lock expires, the claim would not.
+    try {
+      await agentConversations().updateOne(
+        { sessionId: conversation.sessionId, teamId, 'runtimeOperation.token': token },
+        { $unset: { runtimeOperation: '' } },
+      )
+    } finally {
+      release?.()
+    }
   }
   if (retry) resendFailedPrompt(conversation.sessionId, retry)
+  // A Bot that could not reply in a chat answers there now.
+  if (!options.reason) void wakeWhereReplyFailed(conversation.sessionId)
   void deliverWaitingAnswers(conversation.sessionId)
 
   return { runtimeId: target.id, runtimeLabel: target.label, agentRuntime: target.provider }
+}
+
+/** How long a person's move waits for the turn it stopped to end. */
+const STOP_WAIT_MS = 15_000
+
+/**
+ * The session's run claim. A person's move stops the turn holding it, as Stop
+ * does, and takes the claim once that turn has ended; a fallback never stops one.
+ */
+async function claimSession(conversation: AgentConversation, stopTurn: boolean) {
+  const claim = () => claimAgentRunForSession(conversation.userId, conversation.sessionId, true)
+  const release = await claim()
+
+  if (release || !stopTurn) return release
+  // Lazy so importing the move does not pull in the route graph.
+  const { stopConversationTurn } = await import('@/routes/agent/run-cancel')
+
+  await stopConversationTurn(conversation)
+  const until = Date.now() + STOP_WAIT_MS
+  let stopped = await claim()
+
+  while (!stopped && Date.now() < until) {
+    await sleep(250)
+    stopped = await claim()
+  }
+
+  return stopped
 }
 
 /**

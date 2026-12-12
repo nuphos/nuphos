@@ -1,15 +1,8 @@
-// An archived Task's home on its computer goes with its Triggers, and only that Task's (#4265, #4354).
-// A stack of its own: restarting its backend for the sweep touches no other scenario.
-// Everything is fictional: its own backend, database and computers.
+// An archived Task's home on its computer goes with its Triggers, and only that Task's (#4265,
+// #4354); one moved to another agent on that computer keeps it (#5465). All fictional, on a stack of
+// its own: restarting its backend for the sweep touches no other scenario.
 import { randomUUID } from 'node:crypto'
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
@@ -17,9 +10,9 @@ import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, logPath, stopAll, until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
+import { ended, leftover, signedIn, stopLeftovers, withCodex } from './session-home-fixtures.ts'
 import { startStack } from './stack.ts'
-import { fixtureBundle } from './tunnel-scenarios.ts'
 
 import type { Stack } from './stack.ts'
 
@@ -63,21 +56,6 @@ function task(
   return { sessionId, home }
 }
 
-/** Claude Code installed and signed in on the computer, as fixture-claude.mjs's sign-in leaves it. */
-const signedIn = (ownerId: string) => (home: string, agentHome: string) => {
-  const bin = join(home, '.local', 'bin')
-  const config = join(agentHome, 'users', ownerId, 'claude-home')
-
-  mkdirSync(bin, { recursive: true })
-  copyFileSync(join(import.meta.dirname, 'fixture-claude.mjs'), join(bin, 'claude'))
-  chmodSync(join(bin, 'claude'), 0o755)
-  mkdirSync(config, { recursive: true })
-  writeFileSync(
-    join(config, '.credentials.json'),
-    JSON.stringify({ claudeAiOauth: { accessToken: 'e2e', subscriptionType: 'max' } }),
-  )
-}
-
 function reclaimedAt(stack: Stack, { sessionId }: Home): string {
   return inDatabase(
     stack.mongoUri,
@@ -86,6 +64,10 @@ function reclaimedAt(stack: Stack, { sessionId }: Home): string {
     sessionId,
   )
 }
+
+const MOVED_QUEUE = `const row = await db.collection('agent_conversations').findOne({ sessionId:
+  process.argv[2] })
+console.log(row?.archiveHomePendingEpochs?.length ?? 0)`
 
 let failed = false
 
@@ -128,10 +110,11 @@ try {
   }
 
   // The real `nuphos agent` host, whose session-homes job #4267 points at this HOME.
-  const computer = await startSecondComputer(stack, 'E2E homes mini', {
-    runtimeDir: fixtureBundle(stack, 'homes'),
-    prepare: signedIn(ownerId),
-  })
+  const computer = await startSecondComputer(
+    stack,
+    'E2E homes mini',
+    withCodex(fixtureBundle(stack, 'homes'), join(artifacts, 'homes-bin'), signedIn(ownerId)),
+  )
   const away = await startSecondComputer(stack, 'E2E homes away', {
     runtimeDir: fixtureBundle(stack, 'homes-away'),
     prepare: signedIn(ownerId),
@@ -146,10 +129,15 @@ try {
 
   // Signed out, a computer gives the backend no control channel and nothing is reclaimed.
   for (const label of ['E2E homes mini', 'E2E homes away']) await online(label)
+  await until('E2E homes mini to have Codex online', async () =>
+    readFileSync(logPath('computer-E2E homes mini'), 'utf8').includes('Codex: online'),
+  )
   const target = task(stack, ownerId, computer.deviceId, computer.home)
   const child = task(stack, ownerId, computer.deviceId, computer.home, target.sessionId)
   const control = task(stack, ownerId, computer.deviceId, computer.home)
   const offline = task(stack, ownerId, away.deviceId, away.home)
+  const moved = task(stack, ownerId, computer.deviceId, computer.home)
+  const work = join(moved.home, 'project', 'edit-list.txt')
   const controlTriggers = [await trigger(control, true)]
 
   await trigger(target, true)
@@ -162,22 +150,51 @@ try {
   await away.stop()
   // A job looking in another HOME answers "absent" and the backend took that as removed: each
   // home is there first, so only removing it can pass.
-  for (const { home } of [target, child, control, offline])
+  for (const { home } of [target, child, control, offline, moved])
     must(existsSync(home), `${home} to exist`)
+  // A process a turn left running, as a dev server or an agent's children: archiving ends the
+  // archived Task's, not another Task's.
+  const archivedLeftover = leftover(target.home)
+  const otherLeftover = leftover(control.home)
+
+  // Work done on Claude Code, then the Task moves to Codex on the same computer (#5465).
+  mkdirSync(join(moved.home, 'project'), { recursive: true })
+  writeFileSync(work, 'hours of work\n')
+  const switched = await owner('POST', `/agent/conversations/${moved.sessionId}/runtime`, {
+    runtimeId: `local_${ownerId}_${computer.deviceId}_codex`,
+  })
+
+  must(switched.status < 300, `the move to Codex to be taken, got ${String(switched.status)}`)
   await archive(target)
   await archive(offline)
 
-  // Archiving removes the Task's Triggers and, its computer online, its home at once.
+  // Archiving removes the Task's Triggers at once; the sweep, a minute after the backend
+  // starts, removes its home while its computer is online (#4629).
   must((await triggersOf(target)).length === 0, "the archived Task's Triggers to be deleted")
   must((await triggersOf(child)).length === 0, 'the Triggers of a sub-Task archived with it to go')
-  must(!existsSync(child.home), "the sub-Task's home to be removed with it")
   must(
     JSON.stringify(await triggersOf(control)) === JSON.stringify(controlTriggers),
     "the other Task's Trigger to be kept",
   )
-  must(!existsSync(target.home), "the archived Task's home to be removed from the computer")
+  must(existsSync(target.home), "the archived Task's home to be left to the sweep")
+  must(!reclaimedAt(stack, target), 'the archived Task not to be marked reclaimed before the sweep')
+  await stack.restartBackend()
+  await until(
+    "the archived Task's home and its sub-Task's to be removed from the computer",
+    async () =>
+      !existsSync(target.home) &&
+      !existsSync(child.home) &&
+      ended(archivedLeftover) &&
+      Boolean(reclaimedAt(stack, target)) &&
+      // The moved Task's queue is drained after the archived one's.
+      inDatabase(stack.mongoUri, MOVED_QUEUE, moved.sessionId) === '0',
+    180_000,
+  )
   must(Boolean(reclaimedAt(stack, target)), 'the archived Task to be marked reclaimed')
   must(existsSync(control.home), "the other Task's home on that computer to be kept")
+  must(!ended(otherLeftover), "the other Task's running process to be left alone")
+  console.log('PASS archiving ends what the Task left running, and only that Task')
+  must(existsSync(work), 'a Task moved to Codex on the same computer to keep its home and work')
   must(!reclaimedAt(stack, control), 'the Task still in use not to be marked reclaimed')
   must(existsSync(offline.home), 'the home on the computer that is off to be kept')
   must(!reclaimedAt(stack, offline), 'a computer that is off not to be marked reclaimed')
@@ -214,12 +231,30 @@ try {
   console.log('PASS an archived Task’s home and Triggers go with its sub-Task’s, and only theirs')
   console.log('PASS a restored Task keeps its new home and Triggers through the sweep')
   console.log('PASS archive, restore, then a late reclaim removes only the archived generation')
+  console.log('PASS a Task moved to another agent on the same computer keeps its home')
+
+  // A computer from before generations ran the restored Task's turn in its first home;
+  // archived again, only generation 1 is queued, and the sweep removes both (#4723).
+  const before = reclaimedAt(stack, target)
+
+  mkdirSync(target.home, { recursive: true })
+  await archive(target)
+  await stack.restartBackend()
+  await until(
+    "the archived Task's home of each generation to be removed",
+    async () =>
+      !existsSync(target.home) && !existsSync(restored) && reclaimedAt(stack, target) > before,
+    180_000,
+  )
+  must(existsSync(control.home), "the other Task's home to be kept by the sweep")
+  console.log('PASS archived again, a home an older computer used goes with the queued generation')
   await computer.stop()
   await away.stop()
 } catch (error) {
   failed = true
   console.error(error)
 } finally {
+  stopLeftovers()
   await stopAll()
 }
 process.exit(failed ? 1 : 0)

@@ -14,10 +14,10 @@
 //
 // Required env (same as backend skills store):
 //   ATLAS_SKILLS_BUCKET
-//   ATLAS_SKILLS_S3_ACCESS_KEY_ID
-//   ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
 //   MONGODB_URI (provenance/event persistence)
 // Optional:
+//   ATLAS_SKILLS_S3_ACCESS_KEY_ID, ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
+//     (unset ⇒ the AWS SDK's default credential chain signs)
 //   ATLAS_SKILLS_S3_REGION (default us-east-1)
 
 import { promises as fs } from 'node:fs'
@@ -52,11 +52,11 @@ options:
 
 required env:
   ATLAS_SKILLS_BUCKET
-  ATLAS_SKILLS_S3_ACCESS_KEY_ID
-  ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
   MONGODB_URI
 
 optional env:
+  ATLAS_SKILLS_S3_ACCESS_KEY_ID, ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
+    (unset ⇒ the AWS SDK's default credential chain signs)
   ATLAS_SKILLS_S3_REGION`)
   process.exit(code)
 }
@@ -123,9 +123,7 @@ async function main(): Promise<void> {
   const skillsRoot = path.resolve(args.dir)
 
   if (!args.dryRun && !isSkillsS3Configured()) {
-    throw new Error(
-      'Skills store env not set (need ATLAS_SKILLS_BUCKET + ATLAS_SKILLS_S3_ACCESS_KEY_ID + ATLAS_SKILLS_S3_SECRET_ACCESS_KEY)',
-    )
+    throw new Error('Skills store env not set (need ATLAS_SKILLS_BUCKET)')
   }
 
   const skillDirs = (await fs.readdir(skillsRoot, { withFileTypes: true }))

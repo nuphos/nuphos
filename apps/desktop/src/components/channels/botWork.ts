@@ -1,16 +1,19 @@
-import { attentionInputRequests } from '../../lib/agentInputRequests.ts'
+import { waitingInputRequests } from '../../lib/agentInputRequests.ts'
 import { runtimeTypingIn, runtimeTurnActive } from '../../lib/runtimeExecution.ts'
 import { subAgentState } from '../../lib/subAgentState.ts'
 import { activityOf } from '../sidebar/bot-activity.ts'
+
+import { pendingToolApprovals } from './toolApprovals.ts'
 
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
 
 /** What a run is doing right now, as specific as its runtime says. */
 export type Step =
+  /** The agent's own plain words: the step it described, or its plan entry. */
+  | { kind: 'words'; text: string }
   | { kind: 'command'; command: string }
   | { kind: 'tool'; title: string }
-  | { kind: 'plan'; title: string }
   | { kind: 'thinking' }
 
 /**
@@ -18,7 +21,7 @@ export type Step =
  * the sidebar. Null when the Bot rests, or its row says something else (failed).
  */
 export type BotWork =
-  | { kind: 'turn'; step: Step; reason: 'chat' | 'report' | 'other'; kids: Run[] }
+  | { kind: 'turn'; step: Step; kids: Run[] }
   | { kind: 'onboarding'; kids: Run[] }
   | { kind: 'waiting'; kids: Run[] }
   | { kind: 'background'; kids: Run[] }
@@ -26,9 +29,16 @@ export type BotWork =
 
 const RUNNING = new Set(['running', 'in_progress', 'pending'])
 
-/** The run's current step: a command in a shell, then a tool. */
+/**
+ * The run's current step: the words the agent put on the call it is running,
+ * then the command in a shell, then the tool's own name.
+ */
 export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
   const tools = [...(runtimeState?.tools ?? [])].reverse()
+  // Why the call was made outranks what it runs: a command says only the latter.
+  const said = tools.find((tool) => RUNNING.has(tool.status ?? '') && tool.description)
+
+  if (said?.description) return { kind: 'words', text: oneLine(said.description) }
   const shell = tools.find((tool) => tool.terminal?.status === 'running' && tool.terminal.command)
 
   if (shell?.terminal?.command) return { kind: 'command', command: oneLine(shell.terminal.command) }
@@ -36,36 +46,48 @@ export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
 
   if (tool?.title) return { kind: 'tool', title: oneLine(tool.title) }
   if (runtimeState?.phase === 'plan' && runtimeState.label)
-    return { kind: 'plan', title: runtimeState.label }
+    return { kind: 'words', text: oneLine(runtimeState.label) }
 
   return { kind: 'thinking' }
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/**
+ * What a chat's line says an agent is doing: the words its running step put on
+ * itself, or the last words while a step describes none, so one line stands
+ * through the work instead of falling back between two steps. A closed line
+ * forgets, so the next turn never opens on the last one's words.
+ */
+export function heldWords(
+  previous: string,
+  runtimeState: RuntimeExecution | undefined,
+  open: boolean,
+): string {
+  if (!open) return ''
+  const step = stepOf(runtimeState)
+
+  return step.kind === 'words' ? step.text : previous
+}
+
 /** The sub-agents still at work or asking, in their listed order. */
 export function activeKids(kids: Run[]): Run[] {
   return kids.filter((kid) => subAgentState(kid.conversation, kid.runtimeState) !== 'done')
 }
 
-/**
- * Why the Bot's own turn runs: a post in this chat, a sub-agent's report (the
- * Bot's newest message came from one of its sub-agents), or something else,
- * such as a schedule.
- */
-function reasonOf(bot: Run, kids: Run[], channelId: string): 'chat' | 'report' | 'other' {
-  if (runtimeTypingIn(bot.runtimeState, channelId)) return 'chat'
-  const from = bot.conversation.lastMessage?.from
-
-  return from && kids.some((kid) => kid.conversation.title === from) ? 'report' : 'other'
-}
-
 export function botWorkOf(bot: Run | undefined, kids: Run[], channelId: string): BotWork | null {
   const working = activeKids(kids)
   // Every open question of the Bot and the agents under it, the oldest first.
-  const open = [...(bot ? [bot] : []), ...kids]
-    .flatMap((run) => attentionInputRequests(run.conversation))
-    .sort((a, b) => a.askedAt.localeCompare(b.askedAt))
+  // A tool call the Bot's turn waits on is asked too, by its title.
+  const approvals = pendingToolApprovals(bot?.runtimeState).map((approval) => ({
+    id: approval.toolCallId,
+    question: approval.title,
+    askedAt: new Date(approval.at).toISOString(),
+  }))
+  const open = [
+    ...approvals,
+    ...[...(bot ? [bot] : []), ...kids].flatMap((run) => waitingInputRequests(run.conversation)),
+  ].sort((a, b) => a.askedAt.localeCompare(b.askedAt))
   const oldest = open.at(0)
 
   if (oldest)
@@ -85,14 +107,19 @@ export function botWorkOf(bot: Run | undefined, kids: Run[], channelId: string):
     bot &&
     activity.run === bot &&
     runtimeTurnActive(bot.runtimeState)
-  )
-    return {
-      kind: 'turn',
-      // The Bot's own words are already the chat's latest post; its tools say more.
-      step: stepOf(bot.runtimeState),
-      reason: reasonOf(bot, kids, channelId),
-      kids: working,
-    }
+  ) {
+    // A turn this chat did not wake is the Bot's own business: its face says it
+    // works, and this chat is told only what still waits for someone here.
+    if (runtimeTypingIn(bot.runtimeState, channelId))
+      return {
+        kind: 'turn',
+        // The Bot's own words are already the chat's latest post; its tools say more.
+        step: stepOf(bot.runtimeState),
+        kids: working,
+      }
+
+    return working.length > 0 ? { kind: 'waiting', kids: working } : null
+  }
   if (activity.kind === 'working') return { kind: 'waiting', kids: working }
   if (activity.kind === 'background')
     return working.length > 0

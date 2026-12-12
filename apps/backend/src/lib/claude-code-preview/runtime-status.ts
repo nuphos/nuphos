@@ -1,18 +1,16 @@
 // Runtime-status probe for the Settings > Agent card: what the backend knows
-// about the Team's Claude Code runtime — registered runtimes, workspace
-// selection, reachability, the sandbox's /statusz, and this process's
-// connection state.
+// about the Team's Claude Code runtime — reachability, the sandbox's /statusz,
+// and this process's connection state.
 
 import { controlRegistry } from './agent-chat-registry'
 import { previewRuntimeObservability } from './agent-chat-runtime'
 import { developmentRuntimeEndpoint } from './runtime-catalog'
-import { pairedBindingRevoked } from './runtime-pairing'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { fetchStatusz } from './runtime-statusz'
 import { teamRuntimeSessions } from './runtime-team-sessions'
 
 import type { OpenAbProvider } from './runtime-provider'
 import type { OwnedSessionIds } from './runtime-team-sessions'
+import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
 import { getTeamAgentRuntime } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
@@ -110,8 +108,6 @@ export type PreviewRuntimeStatus = {
   apiKey?: true
   /** When a sign-in that lapses on its own (a one-year token) does; absent for one that refreshes. */
   credentialExpiresAt?: string
-  /** The runtime's owner revoked this team's pairing; only a new pairing code restores it. */
-  credentialRevoked?: boolean
 }
 
 export async function claudeCodePreviewRuntimeStatus(
@@ -120,13 +116,10 @@ export async function claudeCodePreviewRuntimeStatus(
   provider: OpenAbProvider = 'claude-code',
   runtimeId?: string,
 ): Promise<PreviewRuntimeStatus> {
-  const endpoints = await resolveTeamRuntimeEndpoints(teamId, provider)
   const development = developmentRuntimeEndpoint(provider)
-
-  if (development && runtimeId === development.runtimeId) endpoints.push(development)
-  const registered = runtimeId
-    ? endpoints.filter((endpoint) => endpoint.runtimeId === runtimeId)
-    : endpoints
+  // Only the development runtime is an endpoint of its own; a computer reports through its own channel.
+  const registered: TeamRuntimeEndpoint[] =
+    development && runtimeId === development.runtimeId ? [development] : []
   const observed = previewRuntimeObservability(
     teamId,
     provider,
@@ -134,18 +127,12 @@ export async function claudeCodePreviewRuntimeStatus(
   )
   const configured = registered.length > 0
   const selected = (await getTeamAgentRuntime(teamId)) === provider
-  const controls = await resolveTeamRuntimeEndpoints(teamId, provider, 'control')
-
-  if (development && runtimeId === development.runtimeId) {
-    const control = developmentRuntimeEndpoint(provider, 'control')
-
-    if (control) controls.push(control)
-  }
   const snapshots = await Promise.allSettled(
     registered.map(async (endpoint) => {
-      const control = controls.find((candidate) => candidate.url === endpoint.url)
+      const control = developmentRuntimeEndpoint(provider, 'control')
 
-      if (!control) throw new Error('Runtime operator credential is unavailable')
+      if (control?.url !== endpoint.url)
+        throw new Error('Runtime operator credential is unavailable')
       const client = await controlRegistry.acquire(teamId, control)
       const inventory = await client.getRuntimeExecutionState()
 
@@ -162,7 +149,6 @@ export async function claudeCodePreviewRuntimeStatus(
       }
     }),
   )
-  const reached = snapshots.every((result) => result.status === 'fulfilled')
   const known = snapshots.every(
     (result) => result.status === 'fulfilled' && result.value.sessions !== null,
   )
@@ -194,9 +180,6 @@ export async function claudeCodePreviewRuntimeStatus(
     ...(typeof authenticated === 'boolean' ? { authenticated } : {}),
     ...(typeof expiresAt === 'string' && !Number.isNaN(Date.parse(expiresAt))
       ? { credentialExpiresAt: expiresAt }
-      : {}),
-    ...(runtimeId && !reached && (await pairedBindingRevoked(teamId, runtimeId))
-      ? { credentialRevoked: true }
       : {}),
   }
   const probeTarget = registered[0]

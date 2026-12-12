@@ -13,11 +13,14 @@ import { memo, useState } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../components/ui/menu'
 import { t } from '../i18n'
 
+import { AskBotMenuItems } from './AskBotMenuItems'
 import { NoAgentNotice } from './NoAgentNotice'
 import { panelDisplay, panelNotice } from './panelDisplay'
 import { PanelOutputView } from './PanelOutputView'
 import { ScriptErrorModal } from './ScriptErrorModal'
 
+import type { AskableBot } from './askBot'
+import type { AskBotChoices } from './AskBotMenuItems'
 import type { DashboardPanel, DashboardPanelOutput, NuphosDashboard } from './schema'
 import type { HTMLAttributes } from 'react'
 
@@ -35,6 +38,9 @@ type Props = {
   onDelete: (panel: DashboardPanel) => void
   onConfigureAlert: (panel: DashboardPanel) => void
   onAskAgent: (panel: DashboardPanel) => void
+  /** The Bots the panel can be asked about; absent until they load. */
+  askBots?: AskBotChoices
+  onAskBot?: (panel: DashboardPanel, bot: AskableBot) => void
   dragHandleProps?: HTMLAttributes<HTMLButtonElement>
 }
 
@@ -102,6 +108,8 @@ export const PanelCard = memo(
     onDelete,
     onConfigureAlert,
     onAskAgent,
+    askBots,
+    onAskBot,
     dragHandleProps,
   }: Props) => {
     const [errorOpen, setErrorOpen] = useState(false)
@@ -142,6 +150,9 @@ export const PanelCard = memo(
               }
             />
             <MenuContent align="end">
+              {askBots && onAskBot && (
+                <AskBotMenuItems menu={askBots} onAsk={(bot) => onAskBot(panel, bot)} />
+              )}
               <MenuItem
                 icon={<Sparkles className="h-3.5 w-3.5" />}
                 onClick={() => onAskAgent(panel)}

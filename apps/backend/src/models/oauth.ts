@@ -171,6 +171,22 @@ export type TrelloPendingOAuth = {
 export const trelloPendingOAuth = (): Collection<TrelloPendingOAuth> =>
   db().collection<TrelloPendingOAuth>('trello_oauth_pending')
 
+// Figma's Composio Connect Link stages the same fields as Trello's.
+export const figmaPendingOAuth = (): Collection<TrelloPendingOAuth> =>
+  db().collection<TrelloPendingOAuth>('figma_oauth_pending')
+
+// Supabase's Composio Connect Link stages the same fields as Trello's.
+export const supabasePendingOAuth = (): Collection<TrelloPendingOAuth> =>
+  db().collection<TrelloPendingOAuth>('supabase_oauth_pending')
+
+// Vercel's Composio Connect Link stages the same fields as Trello's.
+export const vercelPendingOAuth = (): Collection<TrelloPendingOAuth> =>
+  db().collection<TrelloPendingOAuth>('vercel_oauth_pending')
+
+// Canva's Composio Connect Link stages the same fields as Trello's.
+export const canvaPendingOAuth = (): Collection<TrelloPendingOAuth> =>
+  db().collection<TrelloPendingOAuth>('canva_oauth_pending')
+
 export type ConnectorOAuthReady = {
   _id: string
   /** sha256 of the one-time code delivered only to the approving client. */

@@ -3,8 +3,11 @@ import { useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import type { WebviewTag } from 'electron'
 
-/** The page size a phone watching a dock tab asked for, in CSS pixels, and the tab's conversation. */
-export type WatchSize = { width: number; height: number; sessionId: string }
+/**
+ * The page size a phone watching a dock tab asked for, in CSS pixels, and the tab's
+ * conversation; or an agent's tab (`agent`), kept painting the same way while out of sight.
+ */
+export type WatchSize = { width: number; height: number; sessionId: string; agent?: boolean }
 
 const watched = new Map<string, WatchSize>()
 const listeners = new Set<() => void>()
@@ -39,7 +42,9 @@ export function useWatchedTabsOfSession(sessionId: string): string[] {
 
 /** The dock tabs a phone watches in one conversation. */
 export function watchedTabsOf(sessionId: string): string[] {
-  return [...watched].flatMap(([tabId, watch]) => (watch.sessionId === sessionId ? [tabId] : []))
+  return [...watched].flatMap(([tabId, watch]) =>
+    watch.sessionId === sessionId && !watch.agent ? [tabId] : [],
+  )
 }
 
 export function useWatchedDockTab(tabId: string): WatchSize | undefined {

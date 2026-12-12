@@ -140,3 +140,10 @@ export function desktopDeviceId(
 
   return mint()
 }
+
+/**
+ * Every id this machine runs Nuphos as: this app's, and the one `nuphos agent` mints here
+ * (cli-host.ts). Both share this machine's screen.
+ */
+export const machineDeviceIds = (appId: string, machineKey: string | null): string[] =>
+  machineKey ? [appId, stableDeviceId(machineKey, 'cli')] : [appId]

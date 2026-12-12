@@ -38,7 +38,7 @@ useRedis({
     op(fake as unknown as Parameters<Parameters<typeof realRedis.withRedis>[0]>[0]),
 })
 
-const { addRunChannels, readRunChannels } = await import('./run-channels')
+const { addRunChannels, knownRunChannels, readRunChannels } = await import('./run-channels')
 
 test('a turn keeps the channels that started it and those steered in, once each', async () => {
   await addRunChannels('owner', 'turn', ['channel-a'])
@@ -54,8 +54,12 @@ test('a turn keeps the channels that started it and those steered in, once each'
   expect(ttls.get('atlas:agentrun:owner:turn:channels')).toBe(2 * 60 * 60)
 })
 
-test('a turn no channel started writes nothing', async () => {
+test('a turn no channel started answers none, and one never written is unknown', async () => {
   sets.clear()
   await addRunChannels('owner', 'own-chat-turn', [])
-  expect(sets.size).toBe(0)
+  expect(await knownRunChannels('owner', 'own-chat-turn')).toEqual([])
+  expect(await readRunChannels('owner', 'own-chat-turn')).toEqual([])
+  // A failed write at turn start leaves nothing, which the teammate guard must not read as none.
+  expect(await knownRunChannels('owner', 'unwritten-turn')).toBeNull()
+  expect(await readRunChannels('owner', 'unwritten-turn')).toEqual([])
 })

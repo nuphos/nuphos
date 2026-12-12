@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { byCodeUnit } from '@/lib/agent/sort-order'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
 
 import { createSessionTools } from './tools-sessions'
@@ -34,6 +35,25 @@ test('report_task has no working status: routine progress would wake the parent 
   expect(report('working').success).toBe(false)
 })
 
+test('report_task takes an optional JSON object as data, up to 8 KB', () => {
+  const tools = createSessionTools('u', 'c', 'team') as Record<
+    string,
+    { inputSchema: { safeParse: (input: unknown) => { success: boolean } } }
+  >
+  const report = (data: unknown) =>
+    tools.report_task!.inputSchema.safeParse({
+      label: 'x',
+      report_id: 'r',
+      status: 'done',
+      summary: 's',
+      data,
+    }).success
+
+  expect(report({ pr_url: 'https://example.com/pull/1', ci: 'passed' })).toBe(true)
+  expect(report(['not', 'an', 'object'])).toBe(false)
+  expect(report({ log: 'x'.repeat(8192) })).toBe(false)
+})
+
 test('offers nothing outside a team scope', () => {
   expect(createSessionTools('u', 'c', null)).toEqual({})
 })
@@ -58,6 +78,15 @@ const callerAccess = {
   updatedAt: new Date(),
   updatedBy: 'u',
 }
+
+// The owner's default agent, which a Bot is stored on before its first turn.
+useConversationChatRoute({
+  resolveNewConversationRuntime: async () => ({
+    agentRuntime: 'codex',
+    runtimeId: 'rt_box',
+    runtimeLabel: 'Box',
+  }),
+})
 
 useDb({
   db: () => ({
@@ -357,6 +386,7 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
     // What its maker may use, never more: not everything its owner may, as "+" gives.
     credentialAccess: callerAccess,
     bot: {
+      // Private unless the agent is asked to make it public (#5683).
       avatar: '07-ada',
       // The record says which conversation's agent made it.
       change: {
@@ -368,11 +398,15 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
         avatar: '07-ada',
       },
     },
+    agentRuntime: 'codex',
+    runtimeId: 'rt_box',
+    runtimeLabel: 'Box',
   })
   expect(result).toEqual({
     session_id: result.session_id,
     name: 'Release Helper',
     avatar: '07-ada',
+    public: false,
     full_access: true,
     _links: { web: `/teams/team/agent/${result.session_id}` },
   })

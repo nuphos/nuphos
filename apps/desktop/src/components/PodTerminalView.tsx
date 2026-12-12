@@ -207,10 +207,11 @@ export function ExecTerminalView({ start, label, sessionKey }: ExecTerminalProps
           {t('Connecting to {label}…', { label })}
         </div>
       )}
-      <div
-        ref={containerRef}
-        className={`flex-1 min-h-[360px] overflow-hidden ${surface} px-5 py-3`}
-      />
+      {/* Padding on the wrapper, never on the element xterm is opened into; the
+          reason is on the same wrapper in LocalTerminalView (#5499). */}
+      <div className={`flex-1 min-h-[360px] overflow-hidden ${surface} px-5 py-3`}>
+        <div ref={containerRef} className="h-full" />
+      </div>
     </div>
   )
 }

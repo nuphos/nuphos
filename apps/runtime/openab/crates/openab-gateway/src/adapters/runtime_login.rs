@@ -49,11 +49,23 @@ pub struct LoginCommand {
     pub args: Vec<String>,
 }
 
-/// Whitespace-separated argv. Deliberately not a shell: the value is operator
-/// configuration for a fixed command, and a shell would turn it into an execution
-/// surface for anything that can write the environment.
+/// Whitespace-separated argv, or a JSON array of strings for paths with spaces. Deliberately
+/// not a shell: the value is operator configuration for a fixed command, and a shell would
+/// turn it into an execution surface for anything that can write the environment.
 pub fn parse_login_command(raw: &str) -> Option<LoginCommand> {
-    let mut parts = raw.split_whitespace().map(str::to_string);
+    let raw = raw.trim();
+    let parts: Vec<String> = if raw.starts_with('[') {
+        match serde_json::from_str(raw) {
+            Ok(parts) => parts,
+            Err(error) => {
+                warn!(error = %error, "a command is not a JSON string array; it is ignored");
+                return None;
+            }
+        }
+    } else {
+        raw.split_whitespace().map(str::to_string).collect()
+    };
+    let mut parts = parts.into_iter();
     let program = parts.next()?;
     Some(LoginCommand {
         program,
@@ -137,8 +149,16 @@ pub fn start(
         .stderr(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .kill_on_drop(true);
+    // A session of its own, so the command has no controlling terminal and its group, the one
+    // `kill_group` ends, is also the session's: the provider CLI and its children stay in it.
     #[cfg(unix)]
-    builder.process_group(0);
+    // SAFETY: `setsid` is async-signal-safe and touches no memory of ours.
+    unsafe {
+        builder.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
+    }
     // Held until the new command is installed, so the one it replaces is dead before it
     // starts and two starts cannot interleave.
     let mut slot = RUNNING.lock();
@@ -430,6 +450,21 @@ mod tests {
     }
 
     #[test]
+    fn a_json_array_carries_paths_with_spaces() {
+        assert_eq!(
+            parse_login_command(
+                r#" ["/Users/me/Library/Application Support/node", "/opt/login.mjs"] "#
+            ),
+            Some(LoginCommand {
+                program: "/Users/me/Library/Application Support/node".into(),
+                args: vec!["/opt/login.mjs".into()],
+            })
+        );
+        assert_eq!(parse_login_command("[]"), None);
+        assert_eq!(parse_login_command(r#"["node", 1]"#), None);
+    }
+
+    #[test]
     fn an_attempt_id_stays_loggable() {
         assert!(valid_attempt_id("a-b_C9"));
         assert!(!valid_attempt_id(""));
@@ -579,6 +614,36 @@ mod tests {
         assert_eq!(frames[1]["exitCode"], 0);
         assert!(started.elapsed() < std::time::Duration::from_secs(RELAY_DRAIN_SECS + 5));
         assert_eq!(running(), None);
+    }
+
+    /// A command with no terminal of its own reads its prompts from stdin, and its group,
+    /// which is the one killed on cancel, is its session's.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_command_leads_a_session_of_its_own() {
+        let _serialized = TEST_GUARD.lock().await;
+        let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+        start(
+            &sh(r#"printf '{"pid":%s}\n' $$; exec sleep 30"#),
+            "attempt-s",
+            "conn-1",
+            out_tx,
+            None,
+        )
+        .unwrap();
+
+        let message = tokio::time::timeout(std::time::Duration::from_secs(30), out_rx.recv())
+            .await
+            .expect("the command starts")
+            .expect("the relay stays open");
+        let message: Value = serde_json::from_str(&message).unwrap();
+        let pid = message["params"]["frame"]["pid"].as_i64().unwrap() as i32;
+        // SAFETY: `getsid` only reads the session id of a process.
+        let (session, group) = unsafe { (libc::getsid(pid), libc::getpgid(pid)) };
+        cancel(Some("attempt-s"));
+        frames_until_exit(&mut out_rx, "attempt-s").await;
+
+        assert_eq!((session, group), (pid, pid));
     }
 
     #[tokio::test]

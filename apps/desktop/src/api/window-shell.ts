@@ -35,6 +35,9 @@ export type AppShortcutAction =
   | SessionShortcutAction
   | RegionShortcutAction
 
+/** One press of ⌘/Ctrl with = (or +), − or 0. */
+export type PageZoomStep = 'in' | 'out' | 'reset'
+
 /** What one pane shows, saved so a relaunch reopens it. */
 export type PaneSurface = {
   sessionId: string | null
@@ -113,13 +116,23 @@ export type WindowShellApi = {
   onAgentEvent(cb: (payload: { streamId: string; event: unknown }) => void): () => void
   /** A team's conversation that changed; `sessionId` null: the push stream came up or went down. */
   onAgentChanges(
-    cb: (change: { teamId: string; sessionId: string | null; connected?: boolean }) => void,
+    cb: (change: {
+      teamId: string
+      sessionId: string | null
+      connected?: boolean
+      groupPhotoChanged?: boolean
+    }) => void,
   ): () => void
   onAgentPlanUpdated(cb: (payload: { plan: Plan }) => void): () => void
   onAppShortcut(cb: (action: AppShortcutAction) => void): () => void
   suspendAppShortcuts(suspended: boolean): void
   /** A visible chat owns the session shortcuts, so the main process may swallow them. */
   setSessionShortcutsActive(active: boolean): void
+  /**
+   * Until the returned function runs, ⌘/Ctrl with = − 0 stop zooming the window: the main
+   * process keeps them from the page and the menu, and sends each press to `onKey`.
+   */
+  claimPageZoomKeys(onKey: (step: PageZoomStep) => void): () => void
   k8sStartPortForward(
     context: string,
     ns: string,

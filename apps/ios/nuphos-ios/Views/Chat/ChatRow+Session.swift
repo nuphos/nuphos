@@ -64,7 +64,7 @@ extension ChatRow {
         } else if session.isStreaming {
             rows.append(.activity(text: session.phaseLabel ?? String(localized: "Thinking…"), live: true))
         }
-        if let error = session.error, !session.stoppedByUser, error != failure {
+        if let error = session.error, !session.stoppedByUser, error != failure, session.failedSubmission == nil {
             rows.append(.hint(id: "error", text: error, isError: true))
         } else if session.error == nil, session.sending == nil, !session.isStreaming, session.serverQueued.isEmpty {
             // A queued send is already waking or waiting for its computer.

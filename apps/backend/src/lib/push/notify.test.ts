@@ -10,6 +10,7 @@ import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
 import type { PushDevice, PushDeviceStore } from './devices'
 import type { FcmRequest } from './fcm'
 import type { NotifiableRun, TurnNotifierDeps } from './notify'
+import type { PushConversation } from './notification-identity'
 
 const credentials: ApnsCredentials = {
   keyId: 'K',
@@ -121,6 +122,37 @@ afterEach(() => {
 })
 
 describe('turn notifier', () => {
+  test("a Bot's push opens the Bot chat; its Tasks do too, other Tasks open themselves", async () => {
+    const bot = {
+      userId: 'owner-1',
+      title: 'Bot',
+      teamId: 'team-1',
+      watcherIds: ['user-1'],
+      avatar: '07-ada',
+    }
+    const task = { userId: 'owner-1', title: 'Task', teamId: 'team-1', watcherIds: ['user-1'] }
+    const docs: Record<string, PushConversation> = {
+      'bot-1': bot,
+      'task-1': { ...task, parentSessionId: 'bot-1' },
+      'task-2': { ...task, parentSessionId: 'task-1' },
+      'task-3': task,
+      'chat-1': { ...task, kind: 'channel', parentSessionId: 'bot-1' },
+    }
+    const lookup = async (id: string) => docs[id] ?? null
+    const ended = async (id: string) => {
+      sent = []
+      await notifier({ conversation: lookup }).runEnded({ ...run(), sessionId: id })
+
+      return sent[0]?.payload
+    }
+
+    expect(await ended('bot-1')).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
+    expect(await ended('task-1')).toMatchObject({ sessionId: 'task-1', botId: 'bot-1' })
+    expect(await ended('task-2')).toMatchObject({ sessionId: 'task-2', botId: 'bot-1' })
+    expect(await ended('task-3')).not.toHaveProperty('botId')
+    expect(await ended('chat-1')).not.toHaveProperty('botId')
+  })
+
   test('APNs receives the original Bot face/runtime, while Tasks and denied nudges do not', async () => {
     const conversation = {
       userId: 'owner-1',
@@ -673,5 +705,77 @@ describe('nudge', () => {
     await n.nudge('user-1', push)
 
     expect(sent).toHaveLength(2)
+  })
+})
+
+const onCard = () => Promise.resolve(new Set(['device-aa']))
+const aps = (token: string) =>
+  sent.find((r) => r.deviceToken === token)?.payload.aps as Record<string, unknown>
+
+describe('replies a Live Activity already shows', () => {
+  test('a finished reply reaches the card phone quietly and the other as before', async () => {
+    await notifier({ onCard }).runEnded(run())
+
+    expect(sent).toHaveLength(2)
+    expect(aps('aa')).toMatchObject({
+      alert: { body: 'All done.' },
+      'interruption-level': 'passive',
+      'thread-id': 'session-1',
+      badge: 3,
+    })
+    expect(aps('aa').sound).toBeUndefined()
+    expect(aps('bb')).toMatchObject({ alert: { body: 'All done.' }, sound: 'default' })
+    expect(aps('bb')['interruption-level']).toBeUndefined()
+  })
+
+  test('approvals, plans and failures still alert the card phone', async () => {
+    const gated = run({
+      frames: [
+        frame({ type: 'tool-input-start', toolCallId: 'c1', toolName: 'kubectl delete pod' }),
+        frame({ type: 'tool-approval-request', toolCallId: 'c1' }),
+      ],
+    })
+
+    await notifier({ onCard }).approvalRequested(gated)
+    expect(aps('aa')).toMatchObject({ sound: 'default' })
+
+    for (const turn of [
+      () => {
+        planNumber = 7
+
+        return run({ sessionId: 's-plan' })
+      },
+      () => run({ sessionId: 's-fail', frames: [frame({ type: 'error', errorText: 'Boom' })] }),
+    ]) {
+      sent = []
+      await notifier({ onCard }).runEnded(turn())
+      expect(aps('aa')).toMatchObject({ sound: 'default' })
+      expect(aps('aa')['interruption-level']).toBeUndefined()
+    }
+  })
+
+  test('Android is never quieted, even under a matching device id', async () => {
+    const fcm: FcmRequest[] = []
+
+    devices = [{ ...device('aa'), platform: 'android', projectId: 'p' }]
+    await notifier({
+      onCard,
+      fcmProject: () => 'p',
+      sendFcm: async (_project, request) => {
+        fcm.push(request)
+
+        return { status: 200, deadToken: false }
+      },
+    }).runEnded(run())
+
+    expect(fcm).toHaveLength(1)
+  })
+
+  test('a failed card lookup falls back to the alert', async () => {
+    await notifier({ onCard: () => Promise.reject(new Error('mongo down')) }).runEnded(run())
+
+    expect(sent).toHaveLength(2)
+    expect(aps('aa')).toMatchObject({ alert: { body: 'All done.' }, sound: 'default' })
+    expect(aps('aa')['interruption-level']).toBeUndefined()
   })
 })

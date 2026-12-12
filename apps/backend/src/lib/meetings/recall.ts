@@ -35,10 +35,11 @@ function recallCode(body: string): string | undefined {
 
 /**
  * One log line for every meeting bot that did not make it: Recall refused a request, gave up
- * on the bot, or the bot never joined. Any reason counts; Recall's codes are only there to read.
+ * on the bot, its call ended before it got in, or it never got in. Any reason counts; Recall's
+ * codes are only there to read.
  */
 export function logMeetingBotFailure(
-  reason: 'request_failed' | 'fatal' | 'join_timeout',
+  reason: 'request_failed' | 'fatal' | 'failed_before_join' | 'join_timeout',
   details: {
     path?: string
     status?: number
@@ -46,6 +47,7 @@ export function logMeetingBotFailure(
     sub_code?: string | null
     bot_id?: string
     session_id?: string
+    platform?: string
   },
 ): void {
   logEvent('warn', 'meeting_bot.failed', {
@@ -62,6 +64,8 @@ async function recallFetch(path: string, body?: object, done?: string): Promise<
     method: body ? 'POST' : 'GET',
     headers: { Authorization: recall.apiKey, 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),
+    // The webhook handler waits on a status read, so a hung Recall must not hold it.
+    signal: AbortSignal.timeout(15_000),
   })
 
   if (!response.ok) {
@@ -90,6 +94,14 @@ export async function createMeetingBot(input: {
     meeting_url: input.meetingUrl,
     bot_name: input.botName,
     automatic_video_output: { in_call_recording: image, in_call_not_recording: image },
+    // Everyone in the call is told once, pinned for whoever joins later, what the bot is.
+    chat: {
+      on_bot_join: {
+        send_to: 'everyone',
+        message: `Hi, I'm ${input.botName}, an AI assistant on Nuphos. I transcribe this call live for the person who sent me; no audio or video is recorded. Ask me to leave at any time.`,
+        pin: true,
+      },
+    },
     // Recall leaves an empty call in seconds by default; this also leaves one where only notetakers
     // are left. Bots are told by name only: people who just type in the chat never count as bots.
     automatic_leave: {

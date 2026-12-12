@@ -16,7 +16,7 @@ never in the repository.
 ## Requirements
 
 - Android Studio or Android SDK command-line tools.
-- JDK 21 to start Gradle. Gradle uses a JDK 17 Kotlin toolchain.
+- JDK 21 to run Gradle.
 - Android SDK platform 37 and platform-tools. Accept the SDK licenses first.
 - Android 14 (API 34) or later on a device or emulator.
 - Python 3.10 or later for the optional live-test runner.
@@ -31,10 +31,10 @@ cd apps/android
 adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The Gradle toolchain resolver can download JDK 17. Gradle downloads build tools
-once the SDK licenses are accepted. The debug APK is for development and uses a
-local debug signing key. It is not a signed store release. An installed APK must
-use the same signing key to update without removing app data.
+Gradle downloads build tools once the SDK licenses are accepted. The debug APK is
+for development and uses a local debug signing key. It is not a signed store
+release. An installed APK must use the same signing key to update without
+removing app data.
 
 For repeat device builds, keep an existing development key in a stable local
 `ANDROID_USER_HOME` and set that directory explicitly for every build. Verify
@@ -46,8 +46,8 @@ Play app signing and CI upload keys remain separate from this development key.
 
 ## Translations
 
-The app follows the system language, using the seven languages Desktop ships
-(`zh-rTW`, `zh-rCN`, `ja`, `ko`, `th`, `in` for Indonesian, `es`) with English as
+The app follows the system language, using the eight languages Desktop ships
+(`zh-rTW`, `zh-rCN`, `ja`, `ko`, `th`, `in` for Indonesian, `es`, `fr`) with English as
 the fallback. Android 13 and later list them in the app's language setting; there
 is no in-app picker.
 
@@ -68,16 +68,18 @@ It keeps translations written by hand and copies Desktop's where the English
 matches exactly. Write the rest, and every plural, in each
 `values-<locale>/strings_<area>.xml`. `lintDebug` fails when a string is missing
 any of the languages (`MissingTranslation`). Mark text that must stay as written
-`translatable="false"`. If you cannot write all seven languages, ask for
+`translatable="false"`. If you cannot write all eight languages, ask for
 translations in the pull request; a follow-up commit on the same branch fills
 them before it merges.
 
 Legal and consent statements (the sign-in terms, the AI data sharing consent,
-account deletion and the voice transcription notice) stay in English in every
-language until a native speaker confirms the translation (#3031). They are
-`translatable="false"`, and `LegalTextTest` fails if one is translated before
-review. To ship a reviewed language set, add the translations, remove
-`translatable="false"` and list the key in the test's `REVIEWED`.
+account deletion and the voice transcription notice) are translated only into
+languages a native speaker has confirmed (#3031), currently `zh-rTW` and
+`zh-rCN`; the other languages show English. They carry
+`tools:ignore="MissingTranslation"`, and `LegalTextTest` fails if one is
+translated in a language outside its `REVIEWED` set or missing from one inside
+it. To add a reviewed language, translate every key and add the locale to
+`REVIEWED`.
 
 ## Service support
 
@@ -105,13 +107,14 @@ service-dependent and are not added to the self-hosted backend by this client.
 
 ### Composer drafts and Agent usage
 
-Text drafts persist in app-private storage, separately for each account, workspace,
-existing conversation, and the new-conversation composer. Sending clears only the
+Text drafts are kept in memory while the app runs, like iOS, separately for each account, workspace,
+existing conversation, and the new-conversation composer. They are never written to disk and do not
+survive the process ending. Sending clears only the
 submitted draft; sign-out, identity replacement and consent withdrawal remove
 that account's drafts. Picker and clipboard attachments remain temporary and are not restored after
 leaving the composer or restarting the process. Shared attachment drafts follow
-the Sharesheet lifecycle described below. Draft preferences are explicitly excluded from cloud backup, device-to-device
-transfer, and legacy full backup by the XML backup rules.
+the Sharesheet lifecycle described below. Earlier versions saved text drafts in preferences; startup deletes
+that file, which stays excluded from cloud backup, device-to-device transfer, and legacy full backup by the XML backup rules.
 
 The Agent chip remains visible beside Send. New conversations open the Agent
 picker; existing conversations show their assigned Agent and open its usage details
@@ -499,7 +502,29 @@ field implementation. Never install the fixture over the Play package.
 
 ### Image sharing and saving
 
-The full-screen message image pager offers Share image and Save image. Both use
+The full-screen message image pager grows out of the tapped thumbnail over a
+4dp blur of the conversation and a black scrim (32% dark, 12% light), and
+shrinks back into it on close when the image is not zoomed and the thumbnail is
+still on screen; otherwise it fades. Channel files have no thumbnail to grow
+from and fade. Every control sits in one dark bar, at most 600dp wide, under the
+image, which it never covers at fit: previous and next (greyed with one image),
+the file name and place in the set (its menu has Share image, Save image and
+Copy file name), − and + with the zoom level and its menu, Save image, and
+Close. The bar is hidden and takes no touches while the image grows or shrinks.
+The zoom level at fit reads the fit's own percentage. A bar narrower than 560dp
+moves − and + into the zoom level's menu and Share image into the file menu, and
+closes up its groups so the name has the room; below 440dp the place in the set
+moves under the name in the file menu, and a long name loses its middle, keeping
+its start and extension; below 300dp previous, next and the zoom leave the bar,
+and swipes and pinches still do both.
+
+The zoom reads as a percentage of the image's own pixels. Fit shows the whole
+image, never above 100%; − and + step by half again, up to 800%; a tap on the
+image toggles between fit and its own pixels (at least twice fit), a tap beside
+it closes the pager, and pinch or Ctrl + wheel zooms around the fingers or the
+pointer. With a keyboard, Ctrl + = and Ctrl + − step the zoom, Ctrl + 0 fits,
+arrows pan a zoomed image or else go to the previous or next image, and Enter or
+Space toggle the zoom. Back and Esc close the pager. Share and save use
 original bytes, never the sampled display bitmap. Inline data images are decoded
 locally; transfer images refresh their scoped group and use the existing
 credential-free storage downloader. Unsupported remote inline URLs remain
@@ -525,7 +550,12 @@ validation evidence; build properties alone are not proof.
 
 Share text, URLs, images or files to Nuphos, choose a workspace and a new or
 existing agent, then review the editable draft. Sharing never sends a message.
-Existing text is preserved and shared text is appended. Binary inputs must be
+Existing text is preserved and shared text is appended. The New task menu also
+lists the viewer's Bots; picking one opens the Bot's 1:1 chat with the share
+placed above anything already typed there, still as an editable draft. Once a Bot
+has a chat, a Direct Share shortcut for it appears in the system share sheet and
+opens that chat; shortcuts for Bots that are gone, or that belong to another
+workspace, are removed, and sign-out removes them all. Binary inputs must be
 content-provider URIs; at most 20 attachments, 100 MiB per file and 500 MiB total
 are accepted, using the composer's existing image conversion and size limits.
 Shared text and the resulting merged draft are limited to 100,000 characters.
@@ -537,20 +567,18 @@ restored, never provider URIs or persisted read grants. JPEGs remain file-backed
 and are streamed for upload. Only an explicit Send generates the existing inline
 JPEG wire representation, one file at a time; it is never persisted in metadata. No credentials or tokens are written to this journal.
 The old process-local directory is discarded once on upgrade because it had no
-recoverable metadata; existing text drafts remain compatible.
+recoverable metadata.
 
 Each saved record expires seven days after its last modification, checked at app
 startup. Across all shared drafts and one pending share the limits are 64 draft
 records, 128 retained payloads, 500 MiB of payload bytes and 1,000,000 text characters;
-metadata is limited to 8 MiB. Expiry, permission loss and send cleanup also erase
-older text preferences. An empty journal tombstone is kept if that erase fails,
-and expiry cleanup retries the erase at a later startup before that tombstone
-can be retired. Independent per-address authority markers survive journal loss;
-only confirmed legacy-text erasure allows an orphan marker to be retired at startup.
+metadata is limited to 8 MiB. Expiry, permission loss and send cleanup also drop
+any in-memory composer text for that address. Independent per-address authority markers survive journal loss;
+an orphan marker is retired at startup.
 Each marker contains an address and transaction epoch/revision, never text or payloads;
 at most 256 markers of 2 KiB each are accepted. A prepared marker whose publication
 never committed is distinguished by the prior journal revision, preserving ordinary drafts.
-Malformed markers suppress legacy fallback without deleting unidentified preferences. Physical quota checks also count in-flight and
+Malformed markers hide the text for that address and are kept. Physical quota checks also count in-flight and
 unreferenced copies, so repeated interrupted imports cannot grow storage without bound. Per-draft attachment limits still apply. Incomplete
 copies and unreferenced payloads are pruned at the next process start. Invalid,
 unknown-version, expired, missing or changed payload metadata fails closed. No
@@ -561,9 +589,9 @@ then be discarded too. Import/edit failures retain the prior committed snapshot.
 
 After restart a pending share requires explicit destination selection again and
 fresh access checks. Already imported text and attachments are one transaction:
-a crash before updating older text preferences cannot append the share twice.
+a crash mid-import cannot append the share twice.
 Subsequent edits update that shared draft journal. A single IO actor owns journal,
-authority and legacy-preference IO; UI callbacks read immutable projections.
+and authority IO; UI callbacks read immutable projections.
 Typing updates an optimistic in-memory value and coalesces only the trailing edit,
 never across a consumption/deletion/identity barrier. Consumption and send preflight
 wait for durable IO before updating the composer or accepting submission. Pending
@@ -584,8 +612,7 @@ identified content is never restored to a different account.
 
 Cancel removes the pending share. Removing an attachment removes its saved copy.
 Explicit Send transfers ownership to the existing local submission workflow and
-writes an empty draft tombstone, preventing older text preferences from restoring
-it. In-flight uploads/submissions are not resumed automatically after process
+writes an empty draft tombstone, so the sent text is not restored. In-flight uploads/submissions are not resumed automatically after process
 death; this journal is a draft store, not a durable message outbox. All restored
 content remains editable and nothing sends automatically.
 
@@ -653,3 +680,68 @@ change Android's link defaults. The website must separately trust the installed
 Play signing certificate (including the applicable signing lineage/platform), and
 Chrome may require an explicit user tap. An installed development APK's verified
 state does not establish Play verification. No link sends a message.
+
+## Performance benchmarks
+
+Two modules measure the app on a real device and never ship: `:benchmark` holds the
+Jetpack Macrobenchmarks, `:baselineprofile` records Baseline and Startup Profiles.
+Both run against the `benchmarkRelease` build of `:app`, the release build (R8,
+resource shrinking, not debuggable) signed with the debug key, installed beside a
+store build as `ai.nuphos.android.benchmark`; the test APKs install as
+`ai.nuphos.android.benchmark.test` and `ai.nuphos.android.baselineprofile`.
+Macrobenchmark needs a physical device with USB debugging; it refuses emulators
+for timing.
+
+```sh
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest
+```
+
+- `StartupBenchmark`: cold start of the launcher activity, signed out. Time to
+  initial display is the first frame; time to full display is reported by
+  `MainActivity` once the session has been restored. One run with nothing
+  compiled, one fully compiled.
+- `ChatScrollBenchmark`: frame times and peak memory while flinging through 160
+  messages on the real conversation screen.
+- `StreamingBenchmark`: frame times and peak memory while a 2,000-character
+  Markdown reply streams in over about twelve seconds. The measured block sends
+  the prompt itself and ends when the session stops streaming, so it covers the
+  request and the whole reply. The fixture announces the end with a broadcast, so
+  the block never queries the screen while it streams. The first reply after
+  install is streamed once in the setup block and not measured, because it is
+  slower than the rest and Macrobenchmark pools all iterations into one P99.
+
+Results are under `benchmark/build/outputs/connected_android_test_additional_output`
+as JSON, one object per metric with min, median and max; Android Studio shows the
+same numbers in the run window.
+
+The conversation benchmarks launch `BenchmarkFixtureActivity`, a benchmark-only
+screen (`app/src/benchmarkFixture`) that renders `ConversationScreen` over an
+in-process OkHttp interceptor. The interceptor answers the conversation detail with
+a deterministic transcript and the chat request with paced `text-delta` events,
+so no account exists and nothing reaches a backend. A two-pixel marker reports the
+fixture's phase as a content description (`benchmark:loading`, `benchmark:streaming`,
+`benchmark:ready`), which the benchmarks wait for with UiAutomator. The streamed
+reply starts only when a benchmark sends the `ai.nuphos.android.benchmark.SEND`
+broadcast to the fixture activity. The action names live in
+`benchmark-shared/`, which `:app` (benchmark builds), `:benchmark` and
+`:baselineprofile` each compile.
+
+To record profiles, connect a rooted device or an AOSP emulator image and run
+
+```sh
+./gradlew :app:generateBaselineProfile
+```
+
+which drives `BaselineProfileGenerator` (cold start, then the scroll and streaming
+journeys) on the `nonMinifiedRelease` build and writes
+`app/src/release/generated/baselineProfiles/`. `StartupProfileBenchmark` in the
+same module compares a cold start with and without that profile.
+
+Release builds keep `SourceFile` and `LineNumberTable`, so traces and crash stacks
+point at source lines; the mapping file under `app/build/outputs/mapping/` resolves
+names. Debug builds install StrictMode (main-thread disk and network work, leaked
+closeables, logged under the `StrictMode` tag) and LeakCanary, which reports leaked
+activities and view models as a notification. Both are compiled out of release and
+benchmark builds. `-PnuphosComposeMetrics=true` writes the Compose compiler's
+stability and skippability reports under `app/build/compose-metrics` and
+`app/build/compose-reports`.

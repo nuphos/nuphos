@@ -5,11 +5,12 @@ import ai.nuphos.android.R
 object RuntimeIdentity {
     fun logo(provider: String?): String? = when (provider) {
         "codex" -> "openai"; "claude-code" -> "claude"; "grok" -> "grok"
-        "opencode" -> "opencode"; "antigravity" -> "antigravity"; "dsh" -> "deepseek"; else -> null
+        "opencode" -> "opencode"; "antigravity" -> "antigravity"; "dsh" -> "deepseek"
+        "hermes" -> "hermes"; "pi" -> "pi"; "cursor" -> "cursor"; "codebuddy" -> "codebuddy"; "minimax" -> "minimax"; else -> null
     }
     fun name(provider: String?): String = when (provider) {
         "codex" -> "Codex"; "claude-code" -> "Claude Code"; "grok" -> "Grok Build"
-        "opencode" -> "OpenCode"; "antigravity" -> "Antigravity"; "hermes" -> "Hermes Agent"; "dsh" -> "DeepSeek Harness"; "pi" -> "Pi"; "nuphos" -> "Nuphos"
+        "opencode" -> "OpenCode"; "antigravity" -> "Antigravity"; "hermes" -> "Hermes Agent"; "dsh" -> "DeepSeek Harness"; "pi" -> "Pi"; "cursor" -> "Cursor"; "codebuddy" -> "CodeBuddy"; "minimax" -> "MiniMax Code"; "custom" -> "Custom ACP"; "nuphos" -> "Nuphos"
         null, "" -> Words(R.string.agent_runtime); else -> Words(R.string.storetext_runtime_unknown)
     }
     fun detail(provider: String?, instance: String?): String =

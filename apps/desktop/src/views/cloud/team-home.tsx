@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { t } from '../../i18n'
 import { CONNECTOR_INFO_LABELS } from '../../lib/appRoutes'
 
 import { applyFilter } from './shared'
@@ -24,6 +25,10 @@ export function TeamHomeView({
   secureframeIntegrations,
   sonarqubeIntegrations,
   notionIntegrations,
+  figmaIntegrations,
+  supabaseIntegrations,
+  vercelIntegrations,
+  canvaIntegrations,
   onpremClusters,
   upstashAccounts,
   resendIntegrations,
@@ -47,6 +52,7 @@ export function TeamHomeView({
   sentryAccounts,
   posthogIntegrations,
   plaudAccounts,
+  mcpServers = [],
   discordConnection,
   slackInstallation,
   larkInstallation,
@@ -104,6 +110,10 @@ export function TeamHomeView({
       secureframeIntegrations,
       sonarqubeIntegrations,
       notionIntegrations,
+      figmaIntegrations,
+      supabaseIntegrations,
+      vercelIntegrations,
+      canvaIntegrations,
       upstashAccounts,
       resendIntegrations,
       trelloIntegrations,
@@ -132,6 +142,15 @@ export function TeamHomeView({
       larkInstallation,
       onOpenConnectorInfo,
     }),
+    ...mcpServers.map((server) => ({
+      key: `mcp:${server.id}`,
+      provider: 'mcp' as const,
+      account: server.name,
+      principal: server.url,
+      status: t('MCP server'),
+      onAction: () =>
+        onOpenConnectorInfo({ provider: 'mcp', connectorId: server.id, name: server.name }),
+    })),
   ]
   const filtered = applyFilter(
     rows,

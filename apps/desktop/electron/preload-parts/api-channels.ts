@@ -1,12 +1,23 @@
 import { ipcRenderer } from 'electron'
 
-import type { BotImportSelection, BotImportTarget } from '../../src/api/bot-import-types'
+import type {
+  BotImportSelection,
+  BotImportStart,
+  BotImportTarget,
+  StarterBotOptions,
+} from '../../src/api/bot-import-types'
 
 export const channelsApi = {
   agentGetBotImportStatus: (target: BotImportTarget, id: string) =>
     ipcRenderer.invoke('agent:getBotImportStatus', target, id),
-  agentChooseBotImport: (target: BotImportTarget, newCopy?: boolean) =>
-    ipcRenderer.invoke('agent:chooseBotImport', target, newCopy),
+  agentPreviewStarterBot: (target: BotImportTarget, options: StarterBotOptions) =>
+    ipcRenderer.invoke('agent:previewStarterBot', target, options),
+  agentChooseBotImport: (
+    target: BotImportStart,
+    newCopy?: boolean | string,
+    template?: { id: string; version: string },
+  ) => ipcRenderer.invoke('agent:chooseBotImport', target, newCopy, template),
+  agentListBotTemplates: () => ipcRenderer.invoke('agent:listBotTemplates'),
   agentApplyBotImport: (target: BotImportTarget, id: string, selection: BotImportSelection) =>
     ipcRenderer.invoke('agent:applyBotImport', target, id, selection),
   agentSaveGrokExportSkill: () => ipcRenderer.invoke('agent:saveGrokExportSkill'),
@@ -24,10 +35,22 @@ export const channelsApi = {
       runtimeId?: string
       agentRuntime?: string
       runtimeLabel?: string
+      public?: boolean
     },
   ) => ipcRenderer.invoke('agent:createBot', teamId, bot),
+  agentGetTeamDirectory: (teamId: string) => ipcRenderer.invoke('agent:getTeamDirectory', teamId),
+  agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
+    ipcRenderer.invoke('agent:setBotPublic', sessionId, teamId, isPublic),
+  agentListBotGuestChats: (botId: string, teamId: string) =>
+    ipcRenderer.invoke('agent:listBotGuestChats', botId, teamId),
+  agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>
+    ipcRenderer.invoke('agent:readBotGuestChat', botId, chatId, teamId),
   agentStartBotOnboarding: (sessionId: string, teamId: string, channelId: string) =>
     ipcRenderer.invoke('agent:startBotOnboarding', sessionId, teamId, channelId),
+  agentWaitForRunEnd: (args: { sessionId: string; teamId: string; streamId: string }) =>
+    ipcRenderer.invoke('agent:waitForRunEnd', args),
+  agentStopWaitingForRunEnd: (streamId: string) =>
+    ipcRenderer.invoke('agent:stopWaitingForRunEnd', streamId),
   agentMakeBot: (sessionId: string, teamId: string) =>
     ipcRenderer.invoke('agent:makeBot', sessionId, teamId),
   agentListChannelMentions: (teamId: string) =>
@@ -38,8 +61,6 @@ export const channelsApi = {
     ipcRenderer.invoke('agent:addChannelAgent', channelId, teamId, agentSessionId),
   agentRemoveChannelAgent: (channelId: string, teamId: string, agentSessionId: string) =>
     ipcRenderer.invoke('agent:removeChannelAgent', channelId, teamId, agentSessionId),
-  agentWakeChannelAgent: (channelId: string, teamId: string, agentSessionId: string) =>
-    ipcRenderer.invoke('agent:wakeChannelAgent', channelId, teamId, agentSessionId),
   agentNotifyMention: (args: {
     messageId: string
     title: string

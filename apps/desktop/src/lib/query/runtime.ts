@@ -21,6 +21,8 @@ const STATUS_POLL_MS = 10_000
 /** An agent that is starting is watched closely, so Sign in appears the moment it can. */
 const STARTING_POLL_MS = 2_000
 
+/** A runtime's default model changes only when someone changes it. */
+const MODEL_POLL_MS = 60_000
 const METRICS_POLL_MS = 30_000
 /** A reading is held ten minutes on the backend, so nothing new arrives sooner. */
 const QUOTA_HISTORY_POLL_MS = 600_000
@@ -71,6 +73,19 @@ export const useRuntimeQuotasQuery = (teamId?: string) =>
     ...runtimeQuotasQuery(teamId ?? ''),
     enabled: Boolean(teamId),
     refetchInterval: QUOTAS_POLL_MS,
+  })
+
+/** The model a runtime answers a new conversation with, as its model settings say; null without one. */
+export const runtimeModelQuery = (teamId: string, runtimeId: string) =>
+  queryOptions({
+    queryKey: queryKeys.runtimeModel(teamId, runtimeId),
+    queryFn: async () => {
+      const config = await api.atlasGetRuntimeModelConfig(teamId, runtimeId, {})
+
+      return config.options.find((option) => option.kind === 'model')?.currentValue || null
+    },
+    staleTime: MODEL_POLL_MS,
+    refetchInterval: MODEL_POLL_MS,
   })
 
 /** One agent's live status, read again on mount and watched closely while it starts. */

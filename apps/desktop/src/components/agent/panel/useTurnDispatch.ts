@@ -119,7 +119,7 @@ export function useTurnDispatch(acc: Acc) {
         else
           toast.error(
             t('The local runtime is still starting'),
-            t('Try again in a moment, or check User settings › This computer › Local runtime.'),
+            t('Try again in a moment, or check this computer’s runtime in Settings → Computers.'),
           )
       })
 
@@ -287,7 +287,12 @@ export function useTurnDispatch(acc: Acc) {
     [activeId, startChatWith, dispatchTurn, sendSteering, teamId, currentUser],
   )
 
-  const { steerQueued, removeQueued } = useQueueActions({ tabsRef, setTabs, teamId, sendSteering })
+  const { steerQueued, removeQueued, moveQueuedUp } = useQueueActions({
+    tabsRef,
+    setTabs,
+    teamId,
+    sendSteering,
+  })
 
-  return { startChatWith, dispatchTurn, sendInActive, steerQueued, removeQueued }
+  return { startChatWith, dispatchTurn, sendInActive, steerQueued, removeQueued, moveQueuedUp }
 }

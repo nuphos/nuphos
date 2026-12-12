@@ -9,8 +9,9 @@ const MENTION_POLL_MS = 10_000
 
 /**
  * Channels and shared agents where someone @mentioned the viewer since they last
- * posted there, or null before the first load. Posting there clears it. A failed
- * read keeps what is already shown.
+ * posted there, or null before the first load. Posting clears it, and so does
+ * reading a channel up to its latest activity. A failed read keeps what is
+ * already shown.
  */
 export function useChannelMentions(teamId: string): ChannelMention[] | null {
   const { data } = useQuery({

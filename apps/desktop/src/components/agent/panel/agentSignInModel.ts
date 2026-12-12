@@ -6,7 +6,7 @@ import type { TeamMember } from '../../../types/team.ts'
 /** How a signed-out agent gets signed in again, from where the viewer sits. */
 export type SignInRoute =
   /** This computer's agent: its own CLI sign-in. */
-  | { kind: 'cli'; provider: 'claude-code' | 'codex' }
+  | { kind: 'cli' }
   /** The runtime sign-in the viewer may start for exactly this agent. */
   | { kind: 'dialog'; instance: RuntimeInstance }
   /** Someone else signs it in; `name` is null until the team's members load. */
@@ -51,15 +51,10 @@ export function signInRoute({
   manages?: (deviceId: string) => boolean
 }): SignInRoute {
   if (!runtimeId) return { kind: 'none' }
-  // Grok Build, OpenCode, DSH, Hermes Agent and Pi sign in with the runtime sign-in below, as in settings, not
-  // their own CLI here. An added agent has its own login, which only the runtime sign-in
-  // reaches too.
-  if (
-    onThisComputer &&
-    !instance?.local?.instanceId &&
-    !/_(grok|opencode|dsh|hermes|pi)$/u.test(runtimeId)
-  )
-    return { kind: 'cli', provider: runtimeId.endsWith('_codex') ? 'codex' : 'claude-code' }
+  // Only this computer's own Codex (`local_<owner>_<device>_codex`) signs in with its CLI here,
+  // also once a sign-in ended. Every other agent, Claude Code included, takes the runtime sign-in
+  // below, as in settings.
+  if (onThisComputer && /^local_[^_]+_[^_]+_codex$/u.test(runtimeId)) return { kind: 'cli' }
   // A Box handed to someone else is theirs to sign in, though its id still names its first owner.
   const owner = instance?.local?.ownerUserId ?? localRuntimeOwner(runtimeId)
 

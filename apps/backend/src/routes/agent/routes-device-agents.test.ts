@@ -35,6 +35,14 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     removeInstance: async (target, agent) => {
       calls.push({ target, removed: agent })
     },
+    vaultTokens: async (_target, agent) => ({
+      ...(agent && { current: { owner: 'owner', item: 'claude' } }),
+      vaults: ['owner'],
+      tokens: [{ owner: 'owner', ownerName: 'Owner', item: 'claude' }],
+    }),
+    useVaultToken: async (target, instanceId, token) => {
+      calls.push({ target, instanceId, token })
+    },
     forgetAgent: async (userId, deviceId, agent) => {
       calls.push({ forgot: [userId, deviceId, agent] })
     },
@@ -82,7 +90,20 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
       body: JSON.stringify({ teamId: '69e989027ab63e8d6a0ffcb6', label }),
     })
 
-  return { create, remove, rename, calls }
+  const tokens = (agent = '') =>
+    server.request(`/devices/box/agents/vault-tokens?teamId=69e989027ab63e8d6a0ffcb6${agent}`)
+  // Without an agent, the computer's own Claude Code.
+  const useToken = (agent: string, token: unknown) =>
+    server.request(
+      `/devices/box/agents${agent ? '/' + agent : ''}/vault-token?teamId=69e989027ab63e8d6a0ffcb6`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      },
+    )
+
+  return { create, remove, rename, tokens, useToken, calls }
 }
 
 test('create dispatches exact retry id and provider and returns a usable runtime id', async () => {
@@ -106,6 +127,25 @@ test('create dispatches exact retry id and provider and returns a usable runtime
       },
       instance: { instanceId: id, provider: 'claude-code', label: 'Work' },
     },
+  ])
+})
+
+test('adding Antigravity creates an agent of its own, like any other provider', async () => {
+  const { create, calls } = app()
+  const response = await create({
+    provider: 'antigravity',
+    label: 'Second account',
+    instanceId: id,
+  })
+
+  expect(response.status).toBe(201)
+  expect(await response.json()).toMatchObject({
+    provider: 'antigravity',
+    label: 'Second account',
+    runtimeId: `local_owner_box_antigravity_${id}`,
+  })
+  expect(calls).toMatchObject([
+    { instance: { instanceId: id, provider: 'antigravity', label: 'Second account' } },
   ])
 })
 
@@ -197,7 +237,7 @@ test('remove is managed, reaches the transport owner, and refuses an unknown age
   expect(calls).toHaveLength(2)
 })
 
-test("a Box removes its default agent; a person's computer only forgets its own", async () => {
+test("a computer's own agent is removed by its host, or kept hidden till it can be", async () => {
   const box = { ...device, box: {} as never }
   const onBox = app({ requireAccess: async () => box })
 
@@ -206,11 +246,29 @@ test("a Box removes its default agent; a person's computer only forgets its own"
     { removed: { provider: 'codex' } },
     { forgot: ['owner', 'box', { provider: 'codex' }] },
   ])
-  const computer = app()
+  // A person's computer that keeps a list of its agents removes one for good (#6501).
+  const computer = app({
+    getPresence: async () => ({
+      conn: 'c1',
+      seenAt: Date.now(),
+      status: { agents: {}, agentInstances: true, agentInventory: [] },
+    }),
+  })
 
-  // Its CLI login is the person's: the computer is never asked to remove it.
   expect((await computer.remove('claude-code')).status).toBe(204)
-  expect(computer.calls).toEqual([{ forgot: ['owner', 'box', { provider: 'claude-code' }] }])
+  expect(computer.calls).toMatchObject([
+    { removed: { provider: 'claude-code' } },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+  ])
+  // One from before would list it again: it stays hidden until it updates and removes it.
+  const older = app()
+
+  expect((await older.remove('claude-code')).status).toBe(204)
+  expect(older.calls).toEqual([
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { provider: 'claude-code' } })] },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+    { settle: ['owner', 'box'] },
+  ])
 })
 
 test('remove without access or on an older host never reaches the host', async () => {
@@ -302,12 +360,16 @@ test('removing anyway while the computer is online removes the agent from it now
   ])
 })
 
-test("an offline person's computer's default agent is only forgotten, never queued", async () => {
+test("an offline person's computer's own agent is removed now and deleted by it later", async () => {
   const { remove, calls } = app({ getPresence: async () => null })
-  const response = await remove('claude-code', '&force=true')
+  const response = await remove('claude-code')
 
   expect(response.status).toBe(204)
-  expect(calls).toEqual([{ forgot: ['owner', 'box', { provider: 'claude-code' }] }])
+  expect(calls).toEqual([
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { provider: 'claude-code' } })] },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+    { settle: ['owner', 'box'] },
+  ])
 })
 
 test("removing anyway is for the computer's managers only", async () => {
@@ -322,5 +384,118 @@ test("removing anyway is for the computer's managers only", async () => {
   const response = await remove(id, '&force=true')
 
   expect(response.status).toBe(404)
+  expect(calls).toEqual([])
+})
+
+test('an agent the host is too old to know is refused with the update it needs (#5082)', async () => {
+  const host = (client: string, status = {}) =>
+    app({
+      getPresence: async () => ({
+        conn: 'c1',
+        seenAt: Date.now(),
+        client,
+        status: { agents: {}, agentInstances: true, ...status },
+      }),
+    })
+  const old = host('nuphos-desktop/0.136.0')
+  const response = await old.create({ provider: 'cursor' })
+
+  expect(response.status).toBe(409)
+  expect(await response.json()).toEqual({
+    error: 'Nuphos on this computer is too old to add Cursor. Update it there, then try again.',
+  })
+  expect(old.calls).toEqual([])
+  // The version a host reports in its status wins over the one it connected with.
+  expect(
+    (
+      await host('nuphos-desktop/0.137.0', { app: { version: '0.132.0' } }).create({
+        provider: 'cursor',
+      })
+    ).status,
+  ).toBe(409)
+  expect((await host('nuphos-cli/0.29.5').create({ provider: 'cursor' })).status).toBe(409)
+  expect((await old.create({ provider: 'codex' })).status).toBe(201)
+  expect((await host('nuphos-desktop/0.137.0').create({ provider: 'cursor' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.30.0').create({ provider: 'cursor' })).status).toBe(201)
+  expect((await host('nuphos-desktop/dev').create({ provider: 'cursor' })).status).toBe(201)
+  // CodeBuddy came after the releases below.
+  const released = await host('nuphos-desktop/0.146.0').create({ provider: 'codebuddy' })
+
+  expect(released.status).toBe(409)
+  expect(await released.json()).toEqual({
+    error: 'Nuphos on this computer is too old to add CodeBuddy. Update it there, then try again.',
+  })
+  expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.147.0').create({ provider: 'codebuddy' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
+  // MiniMax Code came after the releases below.
+  const minimax = await host('nuphos-desktop/0.158.0').create({ provider: 'minimax' })
+
+  expect(minimax.status).toBe(409)
+  expect((await host('nuphos-cli/0.37.3').create({ provider: 'minimax' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.158.1').create({ provider: 'minimax' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.37.4').create({ provider: 'minimax' })).status).toBe(201)
+  // The custom agent is set on the computer by its owner, so no one can add it from here.
+  expect((await host('nuphos-desktop/0.200.0').create({ provider: 'custom' })).status).toBe(400)
+  // Antigravity's several accounts came after these: an older host refuses every create.
+  const agy = await host('nuphos-desktop/0.157.0').create({ provider: 'antigravity' })
+
+  expect(agy.status).toBe(409)
+  expect(await agy.json()).toEqual({
+    error:
+      'Nuphos on this computer is too old to add Antigravity. Update it there, then try again.',
+  })
+  expect((await host('nuphos-cli/0.37.2').create({ provider: 'antigravity' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.157.1').create({ provider: 'antigravity' })).status).toBe(
+    201,
+  )
+  expect((await host('nuphos-cli/0.37.3').create({ provider: 'antigravity' })).status).toBe(201)
+})
+
+test('the computer lists its Vault tokens, and its agents sign in with one by reference', async () => {
+  const { tokens, useToken, calls } = app()
+
+  expect(await (await tokens()).json()).toEqual({
+    vaults: ['owner'],
+    tokens: [{ owner: 'owner', ownerName: 'Owner', item: 'claude' }],
+  })
+  expect(await (await tokens(`&agent=${id}`)).json()).toMatchObject({
+    current: { owner: 'owner', item: 'claude' },
+  })
+  expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(204)
+  expect((await useToken(id, null)).status).toBe(204)
+  expect((await useToken('', { owner: 'owner', item: 'claude' })).status).toBe(204)
+  expect(calls).toMatchObject([
+    { instanceId: id, token: { owner: 'owner', item: 'claude' } },
+    { instanceId: id, token: null },
+    { instanceId: undefined, token: { owner: 'owner', item: 'claude' } },
+  ])
+  // An agent is named by its id alone, and names are only what the computer listed.
+  expect((await useToken('claude-code', null)).status).toBe(404)
+  expect((await useToken(id, { owner: 'owner', item: '../x' })).status).toBe(400)
+  expect(calls).toHaveLength(3)
+})
+
+test('without manage access a computer neither lists its Vault tokens nor signs an agent in', async () => {
+  const { tokens, useToken, calls } = app({
+    requireAccess: async (_actorId, _teamId, _deviceId, level) => {
+      throw Object.assign(new Error(`No ${level} access`), { status: 403 })
+    },
+  })
+
+  expect((await tokens()).status).toBe(403)
+  expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(403)
+  expect((await useToken('', { owner: 'owner', item: 'claude' })).status).toBe(403)
+  expect(calls).toEqual([])
+})
+
+test('a computer that cannot add agents has no Vault token shared with its agents', async () => {
+  const { tokens, calls } = app({
+    getPresence: async () => ({ conn: 'c1', seenAt: Date.now(), status: { agents: {} } }),
+  })
+  const response = await tokens(`&agent=${id}`)
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ vaults: [], tokens: [] })
   expect(calls).toEqual([])
 })

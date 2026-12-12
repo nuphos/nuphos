@@ -18,6 +18,7 @@ export type SessionExecutionState = {
     label?: string
     ref?: string
     clientTool?: { toolName: string; input?: unknown; streamId?: string }
+    toolCall?: { title: string; input?: unknown }
     createdAt: number
   }[]
   tools?: {

@@ -96,6 +96,11 @@ pub type AcpSessionInventory = Arc<
 /// no working credential, so there is no turn to strand.
 pub type AcpRuntimeSuspend = Arc<dyn Fn() + Send + Sync>;
 
+/// Suspend the oldest idle, resumable session idle at least `min_idle_secs` seconds.
+pub type AcpReclaimIdle = Arc<
+    dyn Fn(u64) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>> + Send + Sync,
+>;
+
 /// Coalesced pool-cancel queue: inserts are deduplicated by thread key,
 /// so every distinct session's cancel is retained even if one client
 /// sends many cancels. Memory is bounded by the number of live sessions.
@@ -172,6 +177,7 @@ pub struct AppState {
     pub acp_session_credentials: Option<AcpSessionCredentials>,
     pub acp_session_inventory: Option<AcpSessionInventory>,
     pub acp_runtime_suspend: Option<AcpRuntimeSuspend>,
+    pub acp_reclaim_idle: Option<AcpReclaimIdle>,
     pub acp_session_automation: adapters::acp_server::SessionAutomation,
     pub acp_session_operations: Arc<adapters::session_operations::SessionOperations>,
     pub acp_session_states: adapters::session_snapshot::SessionSnapshots,
@@ -255,6 +261,7 @@ impl AppState {
             acp_session_credentials: None,
             acp_session_inventory: None,
             acp_runtime_suspend: None,
+            acp_reclaim_idle: None,
             acp_session_automation: Default::default(),
             acp_session_operations: Default::default(),
             acp_session_states: Default::default(),
@@ -392,6 +399,7 @@ impl AppState {
             acp_session_credentials: None,
             acp_session_inventory: None,
             acp_runtime_suspend: None,
+            acp_reclaim_idle: None,
             acp_session_automation: Default::default(),
             acp_session_operations: Default::default(),
             acp_session_states: Default::default(),
@@ -791,7 +799,6 @@ pub async fn serve(config: ServeConfig) -> anyhow::Result<()> {
                 app = app.route("/acp", get(adapters::acp_server::ws_upgrade));
                 if adapters::runtime_credentials::console_enabled() {
                     app = app
-                        .merge(adapters::runtime_pairing::routes())
                         .merge(adapters::runtime_console::routes())
                         .merge(adapters::runtime_console_ui::routes());
                 }
@@ -1027,6 +1034,7 @@ pub async fn serve(config: ServeConfig) -> anyhow::Result<()> {
         acp_session_credentials: None,
         acp_session_inventory: None,
         acp_runtime_suspend: None,
+        acp_reclaim_idle: None,
         acp_session_automation: Default::default(),
         acp_session_operations: Default::default(),
         acp_session_states: Default::default(),
@@ -1384,7 +1392,7 @@ pub async fn status_page(acp_enabled: bool) -> axum::response::Html<String> {
     <h1>Nuphos runtime</h1>
     <p class="status">&#9679; Nuphos runtime is running</p>
     <dl>{rows}</dl>
-    <p class="hint">Paste this runtime's address into Nuphos &rarr; Settings &rarr; Agent &rarr; Connect your own, along with the admin password you started it with.</p>
+    <p class="hint">To add this runtime to a team, open its console, sign in with the admin password you started it with, and press Connect to Nuphos.</p>
   </div>
 </body>
 </html>

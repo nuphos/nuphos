@@ -4,44 +4,40 @@ import path from 'node:path'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 
 import { createDockTerminalStream } from '../../agent/dock-terminal.ts'
-import { callJson } from '../../agent/http.ts'
 import { logLocalTool } from '../../agent/local-exec.ts'
 import { apiUrl, deviceRegistrationAllowed } from '../../api-endpoint.ts'
 import { authSession } from '../../auth-session.ts'
-import { keychainFor } from '../../auth/token-store.ts'
+import { keychainFor, secureStorageEnabled } from '../../auth/token-store.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../../client-version.ts'
 import { resolveShellEnv } from '../../shell-env.ts'
 import { leftAloneDir } from '../app-paths.ts'
 import { readAutoInstall, writeAutoInstall } from '../auto-update-electron.ts'
 import { dialDeviceTunnel, syncDeviceRegistration } from '../device-controller.ts'
-import { readDeviceIdentity } from '../device-identity.ts'
+import { readDeviceIdentity, thisMachineDeviceIds } from '../device-identity.ts'
 import { readDeviceMetrics } from '../device-metrics.ts'
 import { isDev } from '../env.ts'
 import { getUpdaterState, installUpdate, readyUpdate, watchUpdater } from '../updater.ts'
 
-import { LOCAL_AGENT_PROVIDERS, probeAgentCli } from './agent-cli.ts'
+import { probeAgentCli } from './agent-cli.ts'
 import { readAgentUsage } from './agent-cli-usage.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { localFileConnectors } from './attachment-stream.ts'
 import { browserStreams } from './browser-streams.ts'
 import { readCliCache, writeCliCache } from './cli-cache.ts'
 import { readBundle } from './config.ts'
-import {
-  PROVIDER_KEYCHAIN_SERVICE,
-  readCustomProviders,
-  notSaved,
-  saveCustomProvider,
-  withProviderKey,
-  withProviderStatus,
-} from './custom-provider.ts'
+import { withCustomAgentLaunch, withCustomAgentStatus } from './custom-agent.ts'
+import { localProviders, withProviderKey, withProviderStatus } from './custom-provider-local.ts'
+import { PROVIDER_KEYCHAIN_SERVICE } from './custom-provider.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
-import { devBundleHint, watchDevBundle } from './dev-bundle.ts'
+import { desktopVault } from './desktop-vault-tokens.ts'
+import { watchDevBundle } from './dev-bundle.ts'
 import { tunnelUrlFor } from './device-credential.ts'
 import { startDiskMaintenance } from './disk-usage.ts'
 import { appUpdateStatus, appUpdateTunnel } from './app-update-request.ts'
 import { localLogins } from './local-logins.ts'
-import { macScreenApp } from './mac-screen-app.ts'
+import { askAccessibility, macScreenApp } from './mac-screen-app.ts'
+import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
 import * as sleep from './sleep-prevention-electron.ts'
@@ -49,6 +45,7 @@ import { RuntimeTunnelClient } from './tunnel-client.ts'
 
 import type { AccountContext } from '../../auth-session.ts'
 import type { LocalRuntimeBundle } from './config.ts'
+import type { KeyStore } from './custom-provider.ts'
 import type { LocalRuntimeState, LocalRuntimeViewState } from './controller-types.ts'
 
 const dataDir = () => path.join(app.getPath('userData'), 'local-runtime')
@@ -67,8 +64,20 @@ function bundleRoot(): string {
 }
 
 const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
-const providerKeys = keychainFor(PROVIDER_KEYCHAIN_SERVICE)
-const ownDir = (userId: string) => path.join(dataDir(), 'users', userId)
+// A dev build keeps keys in memory until it quits, out of the OS credential store (token-store.ts).
+const devKeys = new Map<string, string>()
+const providerKeys: KeyStore = secureStorageEnabled()
+  ? keychainFor(PROVIDER_KEYCHAIN_SERVICE)
+  : {
+      get: (account) => Promise.resolve(devKeys.get(account) ?? null),
+      set: (account, key) => {
+        devKeys.set(account, key)
+
+        return Promise.resolve()
+      },
+      delete: (account) => Promise.resolve(devKeys.delete(account)),
+    }
+const providers = localProviders(dataDir, providerKeys, () => controller)
 
 export async function userEnv(fresh?: boolean): Promise<NodeJS.ProcessEnv> {
   return { ...process.env, ...((await resolveShellEnv(fresh)) ?? {}) }
@@ -82,6 +91,7 @@ function broadcastState(): void {
 
 // On a Mac, its owner can watch the Mac's own screen (mac-screen.ts).
 const macScreen = macScreenApp(dataDir(), bundleRoot, () => tunnel?.sendStatus())
+const memoryGuard = hostMemoryProtection(dataDir, () => tunnel?.sendStatus(), { log: logLocalTool })
 let tunnel: RuntimeTunnelClient | undefined
 
 const controller: LocalRuntimeController = new LocalRuntimeController({
@@ -92,18 +102,20 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
     return apiUrl()
   },
   userEnv,
-  probeCli: withProviderStatus(probeAgentCli, providerKeys),
+  vault: desktopVault(() => readDeviceIdentity().deviceId),
+  probeCli: withCustomAgentStatus(withProviderStatus(probeAgentCli, providerKeys)),
   readUsage: readAgentUsage,
   readCliCache: (userId) => readCliCache(dataDir(), userId),
   writeCliCache: (userId, cli) => writeCliCache(dataDir(), userId, cli),
   onChange: broadcastState,
   prepareAgentHome,
   registerDevice: () => syncDeviceRegistration(),
-  createProcess: () => withProviderKey(new OpenabProcess(), providerKeys),
+  createProcess: () => withCustomAgentLaunch(withProviderKey(new OpenabProcess(), providerKeys)),
   probeModels: bundledModelProbe(findBundle, providerKeys),
+  providerKeys,
   createTunnel: (runtime, runtimeStatus, onChange, agentInstances) => {
     // Its owner updates this Nuphos from another computer (app-update-request.ts).
-    const { status, instances } = appUpdateTunnel(runtimeStatus, agentInstances, {
+    const upd = appUpdateTunnel(runtimeStatus, agentInstances, {
       version: () => app.getVersion(),
       state: getUpdaterState,
       ready: readyUpdate,
@@ -111,6 +123,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
       autoInstall: { read: readAutoInstall, write: writeAutoInstall },
       changed: () => tunnel?.sendStatus(),
     })
+    const [status, instances] = memoryGuard.wrap(runtime, runtimeStatus, upd.status, upd.instances)
 
     tunnel = new RuntimeTunnelClient({
       instances,
@@ -129,7 +142,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
         })
       },
       ...localFileConnectors(() => controller.state(), bundleRoot()),
-      ...localToolStreams,
+      ...localToolStreams(bundleRoot(), askAccessibility),
       ...browserStreams,
       connectTerminal: createDockTerminalStream,
       connectRuntime: (purpose, provider, instanceId) => {
@@ -164,9 +177,13 @@ watchUpdater(() => {
   tunnel?.sendStatus()
 })
 
+export const adoptLocalAgent = (provider: unknown) =>
+  controller.instanceRequest({ method: 'adopt', provider }).then(getLocalRuntimeState)
+
 const logins = localLogins({
   changed: broadcastState,
   refresh: (provider) => controller.refresh(true, [provider]),
+  adopt: adoptLocalAgent,
   userId: () => controller.state().userId,
   userEnv,
   userDir: (userId) => path.join(dataDir(), 'users', userId),
@@ -215,21 +232,16 @@ export function initLocalRuntime(): void {
 
   authSession.subscribe(follow)
   follow(authSession.context())
-  if (devBuild())
-    watchDevBundle(bundleRoot(), {
-      bundle: () => void controller.refresh(true),
-      status: broadcastState,
-    })
+  if (devBuild()) watchDevBundle(bundleRoot(), () => void controller.refresh(true))
   powerMonitor.on('resume', () => {
     broadcastState()
     controller.reconnect()
   })
-  powerMonitor.on('unlock-screen', () => {
-    controller.reconnect()
-  })
+  powerMonitor.on('unlock-screen', () => controller.reconnect())
 }
 
 export function stopLocalRuntime(): Promise<void> {
+  memoryGuard.stop()
   sleep.stopSleepPrevention()
   cancelLocalClaudeLogin()
   cancelLocalCodexLogin()
@@ -238,9 +250,6 @@ export function stopLocalRuntime(): Promise<void> {
 }
 
 export function getLocalRuntimeState(): LocalRuntimeViewState {
-  const bundle = findBundle()
-  const incomplete = LOCAL_AGENT_PROVIDERS.some((provider) => !bundle?.adapters[provider])
-  const devBundle = devBuild() && incomplete ? devBundleHint(bundleRoot()) : undefined
   const state = controller.state()
 
   return {
@@ -250,24 +259,31 @@ export function getLocalRuntimeState(): LocalRuntimeViewState {
     claudeLogin: logins.state('claude-code'),
     codexLogin: logins.state('codex'),
     deviceId: readDeviceIdentity().deviceId,
-    ...(devBundle ? { devBundle } : {}),
-    ...(state.userId ? { customProviders: readCustomProviders(ownDir(state.userId)) } : {}),
+    machineDeviceIds: thisMachineDeviceIds(),
+    ...(state.userId ? providers.of(state.userId) : {}),
   }
 }
 
-/** Saves this account's provider for one agent, or with null removes it, then restarts it. */
-export async function setLocalCustomProvider(
-  provider: unknown,
-  value: unknown,
-): Promise<LocalRuntimeState> {
-  const { userId } = controller.state()
-
-  if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
-  await saveCustomProvider(providerKeys, ownDir(userId), userId, provider, value).catch(notSaved)
-  await controller.refresh(true, [provider === 'codex' ? 'codex' : 'claude-code'])
+/** Saves this computer's custom agent, or with null removes it, then restarts it. */
+export async function setLocalCustomAgent(value: unknown): Promise<LocalRuntimeState> {
+  await providers.setAgent(value)
 
   return getLocalRuntimeState()
 }
+
+/** Saves a provider for one agent, or with null removes it, then restarts that agent. */
+export async function setLocalCustomProvider(
+  provider: unknown,
+  value: unknown,
+  instanceId?: unknown,
+): Promise<LocalRuntimeState> {
+  await providers.set(provider, value, instanceId)
+
+  return getLocalRuntimeState()
+}
+
+/** Tests a provider for one agent with one request, before or without saving it. */
+export const checkLocalCustomProvider = providers.check
 
 export async function refreshLocalRuntime(): Promise<LocalRuntimeState> {
   await controller.refresh()
@@ -281,16 +297,4 @@ export async function openLocalRuntimeWorkspace(): Promise<void> {
   if (!workspace) return
   mkdirSync(workspace, { recursive: true })
   await shell.openPath(workspace)
-}
-
-export function listLocalRuntimeActivity(before?: string): Promise<unknown> {
-  const { deviceId } = readDeviceIdentity()
-  const query = new URLSearchParams({ limit: '20' })
-
-  if (before) query.set('before', before)
-
-  return callJson(
-    'GET',
-    `/agent/devices/${encodeURIComponent(deviceId)}/runtime-activity?${query.toString()}`,
-  )
 }

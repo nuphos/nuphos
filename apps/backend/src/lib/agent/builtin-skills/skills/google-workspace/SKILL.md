@@ -1,6 +1,6 @@
 ---
 name: google-workspace
-description: "Read and act on the sender's own Gmail, Google Drive and Calendar: search, draft and send mail; find, read and share files; manage events. Uses their Personal Credential."
+description: "The sender's own Gmail, Drive and Calendar: search, draft and send mail; find files; manage events."
 ---
 
 # google-workspace
@@ -27,9 +27,7 @@ Run once per conversation, and again on a 401 (tokens last about an hour).
 Several Google accounts: `list_credentials` shows each account with its `connectionId`. When more
 than one is authorized and the request does not say which, ask the user; never pick one yourself.
 Pass the chosen id as `GOOGLE_CONNECTION_ID=<id>` before `setup-credentials.sh` or `composio.sh`.
-A 409 `personal_credential_account_required` lists the choices; a 403
-`personal_credential_account_not_authorized` means the owner has not given this conversation that
-account, so ask them to select it.
+A 409 `personal_credential_account_required` lists the choices.
 `<teamId>` is the current team id from the session context:
 
 ```bash
@@ -44,13 +42,13 @@ email. Never print the token. Every shell call is a fresh process, so source the
 env file in each call that uses it.
 
 A 404 `personal_credential_not_connected` means this member has not connected
-that provider through this team: ask them to connect Gmail, Google Drive or Google Calendar under
-Settings → Personal Credentials, then retry. A 403
-`personal_credential_not_selected` means the member has connected it, but it is
-not selected for this conversation: ask them to select it with
-`request_user_decision` (category `integration`, `credentials`
+that provider through this team, and a 403 `personal_credential_not_selected`
+means it is connected but not selected for this conversation. For either, ask
+with `request_user_decision` (category `integration`, `credentials`
 `[{provider: "personal", id: "gmail"}]`, or `google-drive` / `google-calendar`),
-then retry. Do not tell them to reconnect it. A 409
+then retry: the card connects or selects it. Never ask with `providers`
+(`gcp` is a Google Cloud project, not their Google account), and do not tell
+them to reconnect a connected one. A 409
 `google_oauth_client_not_configured` means the team has no Google OAuth client
 yet: a team administrator adds one in Team settings (guide:
 https://docs.nuphos.ai/connectors/google-workspace). There is no team fallback.
@@ -66,6 +64,8 @@ https://docs.composio.dev/toolkits/googlecalendar) through Nuphos:
 bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_FETCH_EMAILS '{"query":"is:unread newer_than:2d","max_results":20}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID '{"message_id":"<id>"}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_CREATE_EMAIL_DRAFT '{"recipient_email":"…","subject":"…","body":"…"}'
+bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_REPLY_TO_THREAD '{"thread_id":"<id>","recipient_email":"…","message_body":"…"}'
+bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_SEND_EMAIL '{"recipient_email":"…","subject":"…","body":"…"}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_ADD_LABEL_TO_EMAIL '{"message_id":"<id>","remove_label_ids":["UNREAD"]}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLEDRIVE_FIND_FILE '{"q":"name contains '"'"'roadmap'"'"' and trashed = false"}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLEDRIVE_DOWNLOAD_FILE '{"fileId":"<id>","mime_type":"text/plain"}'
@@ -77,6 +77,11 @@ bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLECALENDAR_EVENTS_
 for regular files. Composio's tool names and arguments do not match the REST
 paths below, so take any other tool's exact slug and arguments from the toolkit
 pages above rather than guessing; an unknown one fails with `Tool … not found`.
+
+The body field differs by tool: `GMAIL_REPLY_TO_THREAD` takes `message_body`, while
+`GMAIL_SEND_EMAIL` and `GMAIL_CREATE_EMAIL_DRAFT` take `body`. An argument a tool does not
+declare, or a send or reply with no body text, is refused with a 400 that lists the accepted
+names, so read the error and resend instead of assuming the mail went out.
 
 Each prints `{"successful":…,"data":…,"error":…}`. Only `GMAIL_*`,
 `GOOGLEDRIVE_*` and Google Calendar event tools run. Permanent mail deletion is refused (trash

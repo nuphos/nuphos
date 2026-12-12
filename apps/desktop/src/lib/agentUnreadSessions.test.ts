@@ -38,6 +38,7 @@ mock.module('react', {
 })
 
 const {
+  botReader,
   receiveConversationReadStates,
   refreshSessionReader,
   registerSessionReader,
@@ -134,6 +135,29 @@ test('a failed read is retried by the next transcript fetch', async () => {
   await settle()
   assert.equal(server.get('retry')!.readSeq, 1)
   reopen()
+})
+
+test('opening a Bot reads its own session up to what it had done by then', async () => {
+  server.set('bot', { activitySeq: 2, readSeq: 0 })
+  listPoll('bot')
+  assert.deepEqual(unread('bot'), ['bot'])
+
+  const read = botReader('bot')
+
+  server.set('bot', { activitySeq: 3, readSeq: 0 })
+  listPoll('bot')
+  failPosts = true
+  read()
+  await settle()
+  failPosts = false
+  assert.deepEqual(unread('bot'), ['bot'], 'a failed read releases its claim')
+  read()
+  await settle()
+  assert.equal(server.get('bot')!.readSeq, 2)
+  assert.deepEqual(unread('bot'), ['bot'], 'a turn after the open is still unread')
+  read()
+  await settle()
+  assert.equal(posted.filter(([id]) => id === 'bot').length, 2, 'nothing new, nothing sent')
 })
 
 test('a turn boundary refreshes an on-screen conversation right away', async () => {

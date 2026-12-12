@@ -1,26 +1,24 @@
-import { File, Image as ImageIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { api } from '../../../api'
 import { usePaneId } from '../../../app/workspace/WorkspacePaneContext'
 import { t } from '../../../i18n'
 import { useAgentRuntimeStates } from '../../../lib/agentRuntimeStates'
 import { setChatSummaryOpen, useChatSummaryDocked } from '../../../lib/chatSummaryPanel'
-import { toast } from '../../ui/toast'
 import { shellsFromRuntimeState } from '../panel/shells'
 
-import { BotInstructionsSection } from './BotInstructionsSection'
 import { BackgroundTasksSection } from './ChatSummaryBackgroundTasks'
 import { ChangesSection } from './ChatSummaryChanges'
-import { changesOf, splitFileName, subAgentsOf } from './chatSummaryModel'
-import { SummaryEmpty, SummaryRow, SummarySection } from './ChatSummaryRows'
+import { changesOf, subAgentsOf } from './chatSummaryModel'
+import { SummaryEmpty } from './ChatSummaryRows'
 import { SubAgentsSection } from './ChatSummarySubAgents'
 import { ChatSummaryTaskActions } from './ChatSummaryTaskActions'
 import { summaryTriggerHome } from './chatSummaryTriggerHome'
 import { ChatSummaryTriggers } from './ChatSummaryTriggers'
 import { SessionInputQueue, SessionInputReply } from './SessionInputQueue'
 import { inputRequestKey } from './sessionInputRequests'
+import { SummaryLayout } from './SummaryLayout'
+import { OutputsSection } from './SummaryOutputs'
 import {
   PANE,
   TOGGLE,
@@ -33,7 +31,6 @@ import {
 } from './summaryPlacement'
 import { useChatSummary } from './useChatSummary'
 
-import type { OutputFile } from './chatSummaryModel'
 import type { SessionInputRequest } from './sessionInputRequests'
 import type { Motion } from './summaryPlacement'
 import type { JournalChatTarget } from '../../../lib/journalEvent'
@@ -46,14 +43,15 @@ type Props = {
   onOpenSession: (sessionId: string) => void
   /** Opens the conversation in the main pane at the message asking this question. */
   onOpenRequest: (sessionId: string, target?: JournalChatTarget) => void
+  /** Where a question under "Needs your input" opens instead: a Bot's details send it to the Inbox. */
+  onSelectRequest?: (request: SessionInputRequest) => void
   requests: SessionInputRequest[]
   requestsLoaded: boolean
   requestsFailed: boolean
   /** Drawn first, above everything the chat did: a Bot chat's card of the Bot. With it, no Changes. */
   lead?: ReactNode
-  /** Drawn after a Bot's instructions: what the Bot may use. */
+  /** Drawn after the Task actions: what the Bot may use. */
   access?: ReactNode
-  onEditTrigger?: (message: string) => void // seeds the composer: a Trigger row's Edit
   /** The panel's accessible name; by default "Task summary". */
   label?: string
   /** Closes the panel; by default this pane's Task summary. */
@@ -95,54 +93,6 @@ function Skeleton() {
   )
 }
 
-/** Files the agent handed over; a click saves one, as the card in the transcript does. */
-function OutputsSection({
-  files,
-  teamId,
-  sessionId,
-}: {
-  files: OutputFile[]
-  teamId: string
-  sessionId: string
-}) {
-  async function download(file: OutputFile) {
-    const { groupId, fileId, fileName } = file
-
-    try {
-      const saved = await api.fileTransferDownloadOne({
-        teamId,
-        sessionId,
-        groupId,
-        fileId,
-        fileName,
-      })
-
-      if (saved.saved) toast.success(t('Saved'), fileName)
-    } catch (error) {
-      toast.apiError(t('Download failed'), error)
-    }
-  }
-
-  return (
-    <SummarySection title={t('Outputs')}>
-      {files.map((file) => {
-        const [name, extension] = splitFileName(file.fileName)
-
-        return (
-          <SummaryRow
-            key={file.fileId}
-            icon={file.image ? <ImageIcon className="size-3.5" /> : <File className="size-3.5" />}
-            label={name}
-            labelEnd={extension}
-            title={t('Download {name}', { name: file.fileName })}
-            onClick={() => void download(file)}
-          />
-        )
-      })}
-    </SummarySection>
-  )
-}
-
 /**
  * Esc inside the panel closes it and hands focus back to the toggle that opened it. A dialog it
  * opened sits in a portal: its Esc bubbles here through React, but closes only the dialog.
@@ -162,12 +112,12 @@ function SummaryBody({
   onOpenLink,
   onOpenSession,
   onOpenRequest,
+  onSelectRequest,
   requests,
   requestsLoaded,
   requestsFailed,
   lead,
   access,
-  onEditTrigger,
   label,
   onClose: close,
   onDismiss: dismiss,
@@ -180,17 +130,14 @@ function SummaryBody({
   const frameRef = useRef<HTMLSpanElement>(null)
   const docked = useChatSummaryDocked(paneId)
   const [selected, setSelected] = useState<SessionInputRequest | null>(null)
-  // A question this conversation asked is answered in its own chat: a second copy
-  // of the same transcript beside it would only repeat it.
+  // Its own question is answered in its own chat, not in a second copy beside it.
   const select = (request: SessionInputRequest) => {
-    if (request.sessionId === sessionId) {
-      const { id, question, options } = request.inputRequest
+    if (onSelectRequest) return onSelectRequest(request)
+    if (request.sessionId !== sessionId) return setSelected(request)
+    const { id, question, options } = request.inputRequest
 
-      setSelected(null)
-      onOpenRequest(sessionId, { toolCallId: id, question, options })
-    } else {
-      setSelected(request)
-    }
+    setSelected(null)
+    onOpenRequest(sessionId, { toolCallId: id, question, options })
   }
   const { loaded, conversation, threads, outputs } = useChatSummary(sessionId, teamId)
   // The lists that listed these threads published their states to the shared store.
@@ -202,19 +149,6 @@ function SummaryBody({
   const { floating, style } = useSummaryPlacement(frameRef, selected !== null, docked)
 
   useDismissOutside(rootRef, dismiss, floating && !closing, popover)
-  // A chat opened before stays in the page, hidden, for a quick switch back. This floating panel
-  // sits at the root, outside what hides, so it hides with its chat and shows again with it.
-  useEffect(() => {
-    const frame = frameRef.current
-    const root = rootRef.current
-
-    root?.style.removeProperty('display')
-
-    return () => {
-      if (root && !frame?.checkVisibility()) root.style.display = 'none'
-    }
-  }, [floating])
-
   const panel = (
     <aside
       ref={rootRef}
@@ -246,26 +180,49 @@ function SummaryBody({
             onSelect={select}
           />
           {conversation && <ChatSummaryTaskActions conversation={conversation} teamId={teamId} />}
-          <BotInstructionsSection conversation={conversation} teamId={teamId} />
-          {access}
-          {background.length > 0 && <BackgroundTasksSection shells={background} />}
-          <ChatSummaryTriggers
-            key={`${teamId}:${triggerHome}`}
-            teamId={teamId}
-            sessionId={triggerHome}
-            onEdit={onEditTrigger}
-          />
           {!loaded && <Skeleton />}
-          {/* A Bot's details leave out a Task's pull requests and issues. */}
-          {changes.length > 0 && !lead && (
-            <ChangesSection sessionId={sessionId} changes={changes} onOpen={onOpenLink} />
-          )}
-          {subAgents.length > 0 && (
-            <SubAgentsSection subAgents={subAgents} onOpen={onOpenSession} />
-          )}
-          {outputs.length > 0 && (
-            <OutputsSection files={outputs} teamId={teamId} sessionId={sessionId} />
-          )}
+          <SummaryLayout
+            key={teamId}
+            teamId={teamId}
+            sections={[
+              Boolean(access) && { id: 'access', title: t('Access'), content: access },
+              background.length > 0 && {
+                id: 'background',
+                title: t('Background tasks'),
+                content: <BackgroundTasksSection shells={background} />,
+              },
+              // A Bot's instructions and Triggers are edited in Edit Bot, by its owner only.
+              !lead && {
+                id: 'triggers',
+                title: t('Triggers'),
+                content: (
+                  <ChatSummaryTriggers
+                    key={`${teamId}:${triggerHome}`}
+                    teamId={teamId}
+                    sessionId={triggerHome}
+                  />
+                ),
+              },
+              changes.length > 0 &&
+                !lead && {
+                  id: 'changes',
+                  title: t('Changes'),
+                  content: (
+                    <ChangesSection sessionId={sessionId} changes={changes} onOpen={onOpenLink} />
+                  ),
+                },
+              subAgents.length > 0 && {
+                id: 'sub-agents',
+                title: t('Sub-tasks'),
+                content: <SubAgentsSection subAgents={subAgents} onOpen={onOpenSession} />,
+              },
+              outputs.length > 0 && {
+                id: 'outputs',
+                title: t('Outputs'),
+                content: <OutputsSection files={outputs} teamId={teamId} sessionId={sessionId} />,
+              },
+            ]}
+          />
           {/* A Task's first reply fills it; a Bot's card already stands in. */}
           {loaded && !conversation && !lead && <SummaryEmpty />}
         </>

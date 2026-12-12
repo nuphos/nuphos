@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect } from 'react'
 import { api } from '../../api.ts'
 import { WorkspaceTabContext } from '../../hooks/useWorkspaceTab.ts'
 import { useChatSwitchShown } from '../../lib/chatSwitchTiming.ts'
+import { onChatTitleChanged } from '../../lib/chatTitleEvents.ts'
 import { queryKeys } from '../../lib/query/keys.ts'
 import { prefetchTask } from '../agent/panel/taskTranscript.ts'
 
@@ -21,7 +22,10 @@ const TAIL = 200
 
 type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revision: string }
 
-/** With a copy on hand, a cheap probe first and the rest only when it shows a change. */
+/**
+ * With a copy on hand, a cheap probe first and the rest only when it shows a change. A copy
+ * known to be behind (a push or a post changed the chat, see refreshChannel) skips the probe.
+ */
 export async function loadChannel(client: QueryClient, teamId: string, channelId: string) {
   const last = client.getQueryData<Channel>(queryKeys.channel(teamId, channelId))
   const all = async () => {
@@ -33,7 +37,7 @@ export async function loadChannel(client: QueryClient, teamId: string, channelId
     return { detail, agents: listed.agents, revision: channelRevision(detail) }
   }
 
-  if (!last) return all()
+  if (!last?.revision) return all()
   const probe = await api.agentGetConversation(channelId, teamId, {
     tail: 1,
     messages: 'omit',
@@ -45,11 +49,16 @@ export async function loadChannel(client: QueryClient, teamId: string, channelId
 
 /** Loads a Bot chat before it is opened, so it opens from memory. */
 export function prefetchChannel(client: QueryClient, teamId: string, channelId: string) {
+  void loadChannelAhead(client, teamId, channelId)
+}
+
+/** {@link prefetchChannel}, for a caller that waits until the chat is in memory. */
+export async function loadChannelAhead(client: QueryClient, teamId: string, channelId: string) {
   const queryKey = queryKeys.channel(teamId, channelId)
 
   // One that failed (a chat left or deleted) is read again only when it is opened.
   if (client.getQueryState(queryKey)?.status === 'error') return
-  client
+  await client
     .query({
       queryKey,
       queryFn: () => loadChannel(client, teamId, channelId),
@@ -130,6 +139,15 @@ export function useChannel(teamId: string, channelId: string) {
   const refresh = useCallback(
     () => void refreshChannel(client, teamId, channelId),
     [client, teamId, channelId],
+  )
+
+  // Renamed from its header or its sidebar row: read again for the new name.
+  useEffect(
+    () =>
+      onChatTitleChanged((change) => {
+        if (change.teamId === teamId && change.sessionId === channelId) refresh()
+      }),
+    [teamId, channelId, refresh],
   )
 
   const detail = data?.detail ?? null

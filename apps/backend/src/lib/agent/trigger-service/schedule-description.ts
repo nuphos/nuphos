@@ -1,3 +1,5 @@
+import { COMPOSIO_EVENTS, isComposioTriggerEvent } from '@/lib/composio-triggers'
+
 function hourlyDescription(minute: string, hour: string): string | undefined {
   if (hour === '*') {
     if (minute === '*') return 'Every minute'
@@ -48,7 +50,12 @@ export function triggerScheduleDescription(trigger: {
   triggerType: string
   cronExpression?: string
   timeZone?: string
+  composio?: { event: string }
 }): string {
+  if (trigger.triggerType === 'composio')
+    return isComposioTriggerEvent(trigger.composio?.event)
+      ? COMPOSIO_EVENTS[trigger.composio.event].description
+      : 'When an account event arrives'
   if (trigger.triggerType !== 'cron') return 'When a webhook arrives'
 
   const description = describeCron(trigger.cronExpression ?? '')

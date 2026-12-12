@@ -2,7 +2,7 @@ import Foundation
 
 /// Uses actual SecItem operations in a UUID-namespaced service, never app auth.
 @main struct ShareSessionKeychainIntegrationTests {
-    static let context = SharedShareSession.Context(teamID: "synthetic-team", runtimeID: "synthetic-runtime", credentials: .object([:]), permissionMode: "auto")
+    static let context = SharedShareSession.Context(teamID: "synthetic-team")
     static func login() throws {
         try SharedShareSession.publishLogin(token: "synthetic-only", accountID: "synthetic-account", backend: URL(string: "https://example.invalid")!)
     }

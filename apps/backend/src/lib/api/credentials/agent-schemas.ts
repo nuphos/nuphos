@@ -23,9 +23,11 @@ export const agentCredentialSelectionSchema = z.object({
   secureframeIntegrationIds: z.array(objectIdStringSchema).default([]),
   resendIntegrationIds: z.array(objectIdStringSchema).default([]),
   trelloIntegrationIds: z.array(objectIdStringSchema).default([]),
-  // Left optional on purpose: undefined means "not narrowed", which for these
-  // connectors is still team-wide reach, unlike an explicit empty list.
-  githubInstallationIds: z.array(z.string().min(1)).optional(),
+  figmaIntegrationIds: z.array(objectIdStringSchema).default([]),
+  supabaseIntegrationIds: z.array(objectIdStringSchema).default([]),
+  vercelIntegrationIds: z.array(objectIdStringSchema).default([]),
+  canvaIntegrationIds: z.array(objectIdStringSchema).default([]),
+  githubInstallationIds: z.array(z.string().min(1)).optional(), // these: unset = team-wide, not []
   gitlabBindingIds: z.array(objectIdStringSchema).optional(),
   grafanaInstanceIds: z.array(objectIdStringSchema).optional(),
   sonarqubeIntegrationIds: z.array(objectIdStringSchema).optional(),
@@ -35,11 +37,13 @@ export const agentCredentialSelectionSchema = z.object({
   instaboxAccountIds: z.array(objectIdStringSchema).optional(),
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
-  personalConnectionIds: z.array(objectIdStringSchema).optional(),
   deviceIds: z.array(z.string().min(1)).default([]),
+  mcpServerIds: z.array(objectIdStringSchema).optional(), // opt-in remote MCP servers
+  allCredentials: z.boolean().optional(), // everything the owner can use when read
+  allDevices: z.boolean().optional(),
 })
 
-const agentCredentialAccessSchema = z.object({
+export const agentCredentialAccessSchema = z.object({
   awsRoleIds: z.array(objectIdStringSchema),
   gcpServiceAccountIds: z.array(objectIdStringSchema),
   linodeAccountIds: z.array(objectIdStringSchema),
@@ -58,6 +62,10 @@ const agentCredentialAccessSchema = z.object({
   secureframeIntegrationIds: z.array(objectIdStringSchema),
   resendIntegrationIds: z.array(objectIdStringSchema).optional(),
   trelloIntegrationIds: z.array(objectIdStringSchema).optional(),
+  figmaIntegrationIds: z.array(objectIdStringSchema).optional(),
+  supabaseIntegrationIds: z.array(objectIdStringSchema).optional(),
+  vercelIntegrationIds: z.array(objectIdStringSchema).optional(),
+  canvaIntegrationIds: z.array(objectIdStringSchema).optional(),
   githubInstallationIds: z.array(z.string().min(1)).optional(),
   gitlabBindingIds: z.array(objectIdStringSchema).optional(),
   grafanaInstanceIds: z.array(objectIdStringSchema).optional(),
@@ -68,13 +76,19 @@ const agentCredentialAccessSchema = z.object({
   instaboxAccountIds: z.array(objectIdStringSchema).optional(),
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
-  personalConnectionIds: z.array(objectIdStringSchema).optional(),
-  // Sent instead of personalConnectionIds to anyone but the conversation's owner.
-  personalAccountCount: z.number().int().nonnegative().optional(),
   deviceIds: z.array(z.string().min(1)).optional(),
+  mcpServerIds: z.array(objectIdStringSchema).optional(),
+  allCredentials: z.boolean().optional(),
+  allDevices: z.boolean().optional(),
   updatedAt: z.string().datetime().optional(),
   updatedBy: objectIdStringSchema.optional(),
 })
+
+const composioIntegrationOptions = z
+  .array(
+    z.object({ integrationId: objectIdStringSchema, label: z.string().min(1), handle: z.string() }),
+  )
+  .optional()
 
 export const agentCredentialOptionsSchema = z.object({
   awsRoles: z.array(
@@ -200,6 +214,10 @@ export const agentCredentialOptionsSchema = z.object({
       }),
     )
     .default([]),
+  figmaIntegrations: composioIntegrationOptions,
+  supabaseIntegrations: composioIntegrationOptions,
+  vercelIntegrations: composioIntegrationOptions,
+  canvaIntegrations: composioIntegrationOptions,
   resendIntegrations: z.array(
     z.object({
       integrationId: objectIdStringSchema,
@@ -215,63 +233,13 @@ export const agentCredentialOptionsSchema = z.object({
       available: z.boolean(),
     }),
   ),
-})
-
-export const agentCredentialOptionsQuerySchema = z.object({
-  teamId: objectIdStringSchema.optional(),
-})
-
-export const agentConversationCredentialsPathSchema = z.object({
-  sessionId: z.string().min(1).describe('Agent conversation/session id.'),
-})
-
-export const agentConversationCredentialsBodySchema = z.object({
-  teamId: objectIdStringSchema.optional(),
-  credentialAccess: agentCredentialSelectionSchema,
-})
-
-export const agentConversationCredentialsResponseSchema = z.object({
-  credentialAccess: agentCredentialAccessSchema,
-  options: agentCredentialOptionsSchema,
-})
-
-export const agentSessionIdentitySchema = z.object({
-  sessionId: z.string(),
-  userId: objectIdStringSchema,
-  subjectId: z.string(),
-})
-
-export const awsCredentialsSchema = z.object({
-  accessKeyId: z.string().min(1),
-  secretAccessKey: z.string().min(1),
-  sessionToken: z.string().min(1),
-  expiresAt: z.string().datetime(),
-})
-
-export const gcpCredentialsSchema = z.object({
-  accessToken: z.string().min(1),
-  projectId: z.string().min(1),
-  serviceAccountEmail: z.string().email(),
-  expiresAt: z.string().datetime(),
-})
-
-export const cloudflareCredentialsSchema = z.object({
-  accountId: z.string().min(1),
-  accountName: z.string().nullable(),
-  apiKey: z.string().min(1),
-  authType: z.literal('api_token'),
-})
-
-export const tailscaleCredentialsSchema = z.object({
-  clientId: objectIdStringSchema,
-  label: z.string().min(1),
-  oauthClientId: z.string().min(1).describe('Tailscale OAuth client ID used to mint this token.'),
-  accessToken: z.string().min(1),
-  tokenType: z.string().min(1),
-  expiresAt: z.string().datetime(),
-  scope: z.string().nullable(),
-  tailnet: z
-    .literal('-')
-    .describe('Tailscale OAuth tokens use "-" to represent the current tailnet.'),
-  authType: z.literal('oauth_access_token').optional(),
+  mcpServers: z
+    .array(
+      z.object({
+        id: objectIdStringSchema,
+        name: z.string().min(1),
+        url: z.string().url().optional(),
+      }),
+    )
+    .default([]),
 })

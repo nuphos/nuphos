@@ -6,15 +6,22 @@ import { after, before, mock, test } from 'node:test'
 
 let importLocalSession: typeof import('./local-session-import.ts').importLocalSession
 const calls: { method: string; route: string; body: unknown }[] = []
+// Conversations whose import the backend fails.
+const failingTitles = new Set<string>()
 const originalHome = process.env.HOME
+const originalConfigHome = process.env.XDG_CONFIG_HOME
+const originalAppData = process.env.APPDATA
+let home: string
 let sessionPath: string
 
 before(async () => {
   // A real session log under a temp HOME, so the import goes through the same
   // listing the composer menu shows instead of a mocked allow-list.
-  const home = mkdtempSync(path.join(os.tmpdir(), 'import-home-'))
+  home = mkdtempSync(path.join(os.tmpdir(), 'import-home-'))
 
   process.env.HOME = home
+  process.env.XDG_CONFIG_HOME = path.join(home, '.config')
+  process.env.APPDATA = path.join(home, '.config')
   const projects = path.join(home, '.claude', 'projects', 'repo')
 
   mkdirSync(projects, { recursive: true })
@@ -27,6 +34,9 @@ before(async () => {
     namedExports: {
       callJson: (method: string, route: string, body: unknown) => {
         calls.push({ method, route, body })
+        if (failingTitles.has((body as { title?: string }).title ?? '')) {
+          return Promise.reject(new Error('Bad gateway'))
+        }
 
         return Promise.resolve({ ok: true })
       },
@@ -38,6 +48,8 @@ before(async () => {
 
 after(() => {
   process.env.HOME = originalHome
+  process.env.XDG_CONFIG_HOME = originalConfigHome
+  process.env.APPDATA = originalAppData
 })
 
 const args = { teamId: 'team', runtimeId: 'runtime-1', agentRuntime: 'claude-code' as const }
@@ -77,4 +89,118 @@ test('imports a listed session as a new conversation stamped with the runtime', 
     body.messages.map((message) => message.role),
     ['user'],
   )
+})
+
+// Claude Desktop keeps one record per session; a side session names the record
+// of the session that started it.
+function writeDesktopSessions(
+  project: string,
+  sessions: { id: string; parent: string | null; prompt: string }[],
+): string {
+  const projects = path.join(home, '.claude', 'projects', project)
+  const appData =
+    process.platform === 'darwin'
+      ? path.join(home, 'Library', 'Application Support')
+      : path.join(home, '.config')
+  const records = path.join(appData, 'Claude', 'claude-code-sessions', 'acct', 'org')
+
+  mkdirSync(projects, { recursive: true })
+  mkdirSync(records, { recursive: true })
+  for (const session of sessions) {
+    writeFileSync(
+      path.join(projects, `cli-${session.id}.jsonl`),
+      `${JSON.stringify({ type: 'user', message: { role: 'user', content: session.prompt } })}\n`,
+    )
+    writeFileSync(
+      path.join(records, `local_${session.id}.json`),
+      JSON.stringify({
+        sessionId: `local_${session.id}`,
+        cliSessionId: `cli-${session.id}`,
+        ...(session.parent
+          ? { spawnedFrom: { sessionId: `local_${session.parent}`, sideSession: true } }
+          : {}),
+      }),
+    )
+  }
+  calls.length = 0
+
+  return projects
+}
+
+// Conversation title -> the title of the conversation it was nested under.
+function nesting(): Map<string, string | undefined> {
+  const titles = new Map<string, string>()
+  const parents = new Map<string, string>()
+
+  for (const call of calls) {
+    const [, id = '', kind] = /^\/agent\/conversations\/([^/]+)\/(\w+)/u.exec(call.route) ?? []
+
+    if (kind === 'transcript') titles.set(id, (call.body as { title: string }).title)
+    if (kind === 'parent')
+      parents.set(id, (call.body as { parentSessionId: string }).parentSessionId)
+  }
+
+  return new Map(
+    [...parents].map(([id, parent]) => [titles.get(id) ?? id, titles.get(parent)] as const),
+  )
+}
+
+test('imports a Claude Desktop session with its side sessions nested under it', async () => {
+  const projects = writeDesktopSessions('demo', [
+    { id: 'plan', parent: null, prompt: 'Plan the demo site' },
+    { id: 'footer', parent: 'plan', prompt: 'Write the footer' },
+    { id: 'links', parent: 'footer', prompt: 'Check the footer links' },
+  ])
+
+  const result = await importLocalSession({
+    source: 'claude-code',
+    id: path.join(projects, 'cli-plan.jsonl'),
+    withChildren: true,
+    ...args,
+  })
+
+  assert.equal(result.title, 'Plan the demo site')
+  assert.deepEqual({ children: result.children, failed: result.failed }, { children: 2, failed: 0 })
+  assert.deepEqual(
+    nesting(),
+    new Map([
+      ['Write the footer', 'Plan the demo site'],
+      ['Check the footer links', 'Write the footer'],
+    ]),
+  )
+})
+
+test('a side session that fails to import does not fail the session it nests under', async () => {
+  const projects = writeDesktopSessions('shop', [
+    { id: 'shop', parent: null, prompt: 'Plan the shop' },
+    { id: 'cart', parent: 'shop', prompt: 'Build the cart' },
+    { id: 'tax', parent: 'cart', prompt: 'Add sales tax' },
+    { id: 'search', parent: 'shop', prompt: 'Add search' },
+  ])
+
+  failingTitles.add('Build the cart')
+  try {
+    const result = await importLocalSession({
+      source: 'claude-code',
+      id: path.join(projects, 'cli-shop.jsonl'),
+      withChildren: true,
+      ...args,
+    })
+
+    assert.equal(result.title, 'Plan the shop')
+    assert.deepEqual(
+      { children: result.children, failed: result.failed },
+      { children: 2, failed: 1 },
+    )
+    // What the failed session started still lands under the nearest imported one.
+    assert.deepEqual(
+      nesting(),
+      new Map([
+        ['Add search', 'Plan the shop'],
+        ['Add sales tax', 'Plan the shop'],
+      ]),
+    )
+  } finally {
+    failingTitles.clear()
+  }
 })

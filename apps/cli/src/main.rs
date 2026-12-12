@@ -12,6 +12,8 @@ mod render;
 mod secret;
 mod service;
 mod shared;
+#[cfg(test)]
+mod tls;
 mod transcript;
 mod triggers;
 mod update;
@@ -99,13 +101,16 @@ enum Command {
         #[arg(long, requires = "name", conflicts_with = "session")]
         login: bool,
     },
-    /// List your Bots in the team, or create one named NAME with --create. A new Bot runs with Full Access.
+    /// List your Bots in the team, create one named NAME with --create, or mint a token that is NAME in its channels.
     #[command(name = "bots", alias = "bot")]
     Bots {
         name: Option<String>,
         /// Create a Bot named NAME.
         #[arg(long, requires = "name")]
         create: bool,
+        /// Mint a token a script can use as Bot NAME: it reads and posts in its channels and drives its Tasks over MCP, until the Bot is archived. Shown once.
+        #[arg(long, requires = "name", conflicts_with = "create")]
+        token: bool,
         /// The new Bot's face, such as 01-vermeer-girl (the desktop's Bot picker shows them).
         #[arg(long, requires = "create")]
         avatar: Option<String>,
@@ -200,11 +205,25 @@ enum VaultCommand {
     /// Save an item; the value is read from stdin.
     Set { name: String },
     /// Print an item's value.
-    Get { name: String },
+    Get {
+        name: String,
+        /// On a computer added from Desktop: read with its device credential, without signing in.
+        #[arg(long)]
+        computer: bool,
+        /// With --computer: whose vault (default: the computer's owner).
+        #[arg(long, requires = "computer")]
+        user: Option<String>,
+    },
     /// List item names.
     List,
     /// Delete an item.
     Rm { name: String },
+    /// Make this computer's vault key and print its public key (Desktop's "Add to Vault" runs it).
+    #[command(hide = true)]
+    Keygen {
+        #[arg(long)]
+        user: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -298,6 +317,11 @@ async fn run(args: Args) -> Result<i32> {
             println!("Signed in as {}.", who(&session));
             return Ok(0);
         }
+        // A computer added to a vault from Desktop needs no sign-in of its own.
+        Some(Command::Vault { command: VaultCommand::Keygen { user } }) => return vault::keygen(user).map(|_| 0),
+        Some(Command::Vault { command: VaultCommand::Get { name, computer: true, user } }) => {
+            return vault::get_on_computer(name, user.clone()).await.map(|_| 0);
+        }
         Some(Command::Token { command }) => {
             let (api, _, _) = sign_in(false).await?;
             return token(&api, command, args.json).await;
@@ -355,7 +379,8 @@ async fn run(args: Args) -> Result<i32> {
             VaultCommand::Approve { device, yes } => vault::approve(&ctx, &device, yes).await,
             VaultCommand::RemoveDevice { device } => vault::remove_device(&ctx, &device).await,
             VaultCommand::Set { name } => vault::set(&ctx, &name).await,
-            VaultCommand::Get { name } => vault::get(&ctx, &name).await,
+            VaultCommand::Get { name, .. } => vault::get(&ctx, &name).await,
+            VaultCommand::Keygen { .. } => unreachable!("handled before sign-in"),
             VaultCommand::List => vault::list(&ctx).await,
             VaultCommand::Rm { name } => vault::remove(&ctx, &name).await,
         }
@@ -367,8 +392,8 @@ async fn run(args: Args) -> Result<i32> {
         Some(Command::Runtime { name, session, make_default, .. }) => {
             cli::runtime(&mut ctx, name, session, make_default).await.map(|_| 0)
         }
-        Some(Command::Bots { name, create, avatar, runtime }) => {
-            bots::bots(&ctx, name, create, avatar, runtime).await.map(|_| 0)
+        Some(Command::Bots { name, create, token, avatar, runtime }) => {
+            bots::bots(&ctx, name, create, token, avatar, runtime).await.map(|_| 0)
         }
         Some(Command::Model { value, effort, session }) => {
             cli::model(&mut ctx, value, effort, session).await.map(|_| 0)
@@ -581,12 +606,13 @@ async fn read_avatar(source: &str) -> Result<Vec<u8>> {
 /// state. Only a missing session waits, for the browser sign-in.
 async fn tui(start: app::Start, team: Option<String>) -> Result<i32> {
     let api_url = config::api_url();
-    let token = match config::read_session().token {
-        Some(token) => token,
-        None => login::login(&api_url, false).await?.token.unwrap_or_default(),
-    };
+    let mut session = config::read_session();
+    if session.token.is_none() {
+        session = login::login(&api_url, false).await?;
+    }
+    let token = session.token.clone().unwrap_or_default();
     let app = app::App::new(Api::new(api_url, token), config::read_prefs());
-    if let Some((team_id, session_id)) = app.run(start, team).await? {
+    if let Some((team_id, session_id)) = app.run(start, team, session).await? {
         let web = std::env::var("NUPHOS_WEB_URL").unwrap_or_else(|_| "https://nuphos.ai".into());
         let path = render::clean(&format!("/teams/{team_id}/agent/{session_id}"));
         println!("Task: {}{path}", web.trim_end_matches('/'));
@@ -607,7 +633,11 @@ async fn sign_in(interactive: bool) -> Result<(Api, Value, Vec<Value>)> {
         match tokio::try_join!(api.me(), api.teams()) {
             Ok((me, teams)) => return Ok((api, me, teams)),
             // Expired or signed out elsewhere.
-            Err(e) if e.is_rejected_token() => config::forget_rejected(&session)?,
+            Err(e) if e.is_rejected_token() => {
+                if !config::forget_rejected(&session)? {
+                    bail!("your sign-in changed while this command ran; run it again");
+                }
+            }
             Err(e) => return Err(e.into()),
         }
     }
@@ -761,6 +791,20 @@ mod vault_args {
         let args = Args::try_parse_from(["nuphos", "vault", "set", "token"]).unwrap();
         assert!(
             matches!(args.command, Some(Command::Vault { command: VaultCommand::Set { name } }) if name == "token")
+        );
+    }
+
+    #[test]
+    fn a_computer_reads_without_signing_in_and_names_whose_vault() {
+        let args = Args::try_parse_from(["nuphos", "vault", "get", "token", "--computer", "--user", "u1"]).unwrap();
+        assert!(matches!(
+            args.command,
+            Some(Command::Vault { command: VaultCommand::Get { computer: true, user: Some(u), .. } }) if u == "u1"
+        ));
+        assert!(Args::try_parse_from(["nuphos", "vault", "get", "token", "--user", "u1"]).is_err());
+        let args = Args::try_parse_from(["nuphos", "vault", "keygen", "--user", "u1"]).unwrap();
+        assert!(
+            matches!(args.command, Some(Command::Vault { command: VaultCommand::Keygen { user } }) if user == "u1")
         );
     }
 }

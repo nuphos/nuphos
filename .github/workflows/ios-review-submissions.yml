@@ -1,0 +1,67 @@
+name: iOS review submissions
+
+# Lists the app's App Store review submissions with their state and version.
+# With `cancel`, it first withdraws that one submission. release-ios.yml
+# leaves a submission alone when `asc submit` cannot reuse it; this is how a
+# release replaces it without a signed-in Mac.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cancel:
+        description: Review submission id to withdraw (empty lists only)
+        required: false
+        default: ''
+
+permissions: {}
+
+jobs:
+  submissions:
+    environment: ios-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: List, and withdraw one if asked
+        env:
+          API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APP_ID: '6812533633'
+          CANCEL: ${{ inputs.cancel }}
+          # Same version as release-ios.yml.
+          ASC_VERSION: 5.14.3
+          ASC_SHA256: c8e964528c3861a476b0d257d357533d8431b362fab2a7db078cc450ef48b6e9
+        run: |
+          set -euo pipefail
+          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          (umask 077 && echo "$API_KEY_BASE64" | base64 -d > "$KEY_PATH")
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/asc" \
+            "https://github.com/rudrankriyam/App-Store-Connect-CLI/releases/download/$ASC_VERSION/asc_${ASC_VERSION}_linux_amd64"
+          echo "$ASC_SHA256  $RUNNER_TEMP/asc" | sha256sum -c - >/dev/null
+          chmod +x "$RUNNER_TEMP/asc"
+          "$RUNNER_TEMP/asc" auth login --bypass-keychain --skip-validation --name ci \
+            --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
+          # asc reads the key file on every call, so it goes when the job ends.
+          trap 'rm -f "$KEY_PATH"' EXIT
+          if [[ -n "$CANCEL" ]]; then
+            [[ "$CANCEL" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::cancel must be a submission id"; exit 1; }
+            "$RUNNER_TEMP/asc" review submissions-update --id "$CANCEL" --canceled=true --confirm >/dev/null
+            echo "Withdrew review submission $CANCEL." | tee -a "$GITHUB_STEP_SUMMARY"
+            sleep 30
+          fi
+          "$RUNNER_TEMP/asc" review submissions-list --app "$APP_ID" --platform IOS \
+            --include appStoreVersionForReview --output json > "$RUNNER_TEMP/subs.json"
+          {
+            echo "Checked at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+            echo
+            echo '| Submission | State | Submitted | Version | Version state |'
+            echo '| --- | --- | --- | --- | --- |'
+            jq -r '
+              (.included // []) as $inc
+              | (.data // .)[]
+              | .relationships.appStoreVersionForReview.data as $ref
+              | (first($inc[] | select($ref != null and .type == $ref.type and .id == $ref.id) | .attributes) // {}) as $v
+              | [ .id, .attributes.state, .attributes.submittedDate, $v.versionString, $v.appStoreState ]
+              | "| " + (map(if . == null then "-" else tostring end) | join(" | ")) + " |"
+            ' "$RUNNER_TEMP/subs.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

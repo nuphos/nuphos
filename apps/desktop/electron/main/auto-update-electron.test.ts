@@ -14,7 +14,7 @@ before(() => {
     namedExports: { app: { getPath: () => userData }, powerMonitor: {} },
   })
   mock.module('./local-runtime/sleep-prevention-electron.ts', {
-    namedExports: { taskActivity: { busy: () => false } },
+    namedExports: { taskActivity: { refresh: async () => false } },
   })
 })
 

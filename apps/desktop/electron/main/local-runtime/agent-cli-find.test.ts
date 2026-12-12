@@ -54,6 +54,25 @@ for (const [provider, command, bin] of [
     assert.equal(findAgentCli(provider, env), exe)
   })
 
+test("on Windows, Antigravity's own installer location is found without it on PATH", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agy-'))
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  // Where antigravity.google/cli/install.ps1 puts it, leaving PATH alone.
+  const exe = path.join(root, 'AppData', 'Local', 'agy', 'bin', 'agy.exe')
+
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  t.after(() => {
+    Object.defineProperty(process, 'platform', platform)
+    rmSync(root, { recursive: true, force: true })
+  })
+  const env = { USERPROFILE: root, LOCALAPPDATA: path.join(root, 'AppData', 'Local'), PATH: '' }
+
+  assert.equal(findAgentCli('antigravity', env), null)
+  mkdirSync(path.dirname(exe), { recursive: true })
+  writeFileSync(exe, '', { mode: 0o755 })
+  assert.equal(findAgentCli('antigravity', env), exe)
+})
+
 test('a .cmd shim whose executable is missing is kept as found', (t) => {
   const { shim, done } = npmGlobal('opencode', 'opencode-ai/bin/opencode.exe', false)
 

@@ -24,8 +24,7 @@ export function AgentSignInButton({
 }) {
   const [signingIn, setSigningIn] = useState(false)
 
-  if (route.kind === 'cli')
-    return <LocalAgentSignIn provider={route.provider} label={label} onClosed={onSignedIn} />
+  if (route.kind === 'cli') return <LocalAgentSignIn label={label} onClosed={onSignedIn} />
   if (route.kind !== 'dialog') return null
 
   return (

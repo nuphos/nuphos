@@ -1,7 +1,7 @@
 import { RuntimeSelector } from '../../components/agent/panel/RuntimeSelector'
 import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
+import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { t } from '../../i18n'
-import { useRuntimeQuotasQuery } from '../../lib/query/runtime'
 
 import { fallbackCandidates } from './runtimeFallback'
 import { PanelHeading } from './RuntimePanel'
@@ -23,7 +23,7 @@ export function RuntimeFallbackPicker({
   const { fallbacks, save, isPending } = useRuntimeFallback(teamId, instance.id)
   // Its own toast says why a save failed.
   const mutate = (next: string | null) => void save(next).catch(() => {})
-  const { data: quotas } = useRuntimeQuotasQuery(teamId)
+  const quotas = useRuntimeQuotas(teamId)
   const current = fallbacks?.[instance.id]
   const target = instances.find((other) => other.id === current)
   const editable = canEdit && Boolean(fallbacks)

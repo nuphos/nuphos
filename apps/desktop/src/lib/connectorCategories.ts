@@ -17,7 +17,9 @@ export type ConnectorCategoryId =
   | 'source-control'
   | 'project-management'
   | 'document'
+  | 'design'
   | 'messaging'
+  | 'custom'
 
 export type ConnectorCategory = {
   id: ConnectorCategoryId
@@ -46,7 +48,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
   {
     id: 'messaging',
     label: t('Communication'),
-    catalog: ['slack', 'discord', 'lark', 'resend'],
+    catalog: ['slack', 'discord', 'lark', 'whatsapp', 'resend'],
   },
   {
     id: 'project-management',
@@ -57,6 +59,11 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     id: 'document',
     label: t('Docs & knowledge'),
     catalog: ['notion', 'plaud'],
+  },
+  {
+    id: 'design',
+    label: t('Design'),
+    catalog: ['figma', 'canva'],
   },
   {
     id: 'source-control',
@@ -80,6 +87,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
       'huawei',
       'azure',
       'zeabur',
+      'vercel',
       'instabox',
       'onprem-k8s',
     ],
@@ -95,7 +103,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     id: 'databases',
     label: t('Databases'),
     foldedAtRest: true,
-    catalog: ['mongodb', 'upstash'],
+    catalog: ['mongodb', 'upstash', 'supabase'],
     sidebarOnly: ['postgresql'],
   },
   {
@@ -109,6 +117,11 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     label: t('Security & compliance'),
     foldedAtRest: true,
     catalog: ['vanta', 'secureframe', 'sonarqube'],
+  },
+  {
+    id: 'custom',
+    label: t('Custom'),
+    catalog: ['mcp'],
   },
 ]
 
@@ -183,7 +196,7 @@ export function connectorCategoryFor(provider: string): ConnectorCategory | unde
  * Bound sidebar items grouped by category, in category order, skipping
  * categories nothing was bound in.
  *
- * Project management / Document / Messaging never produce a group here, but not
+ * Project management / Document / Design / Messaging never produce a group here, but not
  * because they are filtered out: those connectors have no in-app pages to drill
  * into, so they never become sidebar items in the first place. The day one does,
  * it gets a group for free — which is the point of sharing this table.

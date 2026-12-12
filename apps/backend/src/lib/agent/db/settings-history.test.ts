@@ -164,6 +164,19 @@ test('the first agent a conversation is placed on is recorded, and only once', a
   expect(history()).toHaveLength(1)
 })
 
+test('a group chat is placed on no agent, whatever resolved one for it', async () => {
+  memory.rows('agent_conversations').push({
+    sessionId: 'c',
+    teamId: 't',
+    userId: 'owner',
+    kind: 'channel',
+  })
+  await stampConversationRuntimeInstance('c', 'mini', 'Mac Mini')
+
+  expect(stored().runtimeId).toBeUndefined()
+  expect(history()).toBeUndefined()
+})
+
 test('no write matching leaves the conversation and its history alone', async () => {
   conversation(attached(options('sol', 'low')))
   await storeSessionConfig('c', 't', 'another-session', options('astra', 'low'), {

@@ -1,12 +1,15 @@
 import type {
   AgentDeviceListOptions,
   BoxAccess,
-  CliLoginProvider,
+  CustomProviderAgent,
+  CustomAgentInput,
+  CustomProviderInput,
   LocalAgentProvider,
   LocalRuntimeState,
   LocalShareInput,
   SleepPreferences,
   ShareTrustDuration,
+  VaultRef,
 } from './device-types.ts'
 
 export const deviceApi = {
@@ -14,13 +17,23 @@ export const deviceApi = {
   deviceSetLabel: (label: string) => window.api.deviceSetLabel(label),
   /** Ends a phone watching this dock tab (`dock-tabs.ts`). */
   stopDockTabWatch: (tabId: string) => window.api.stopDockTabWatch(tabId),
+  /** The person came to an agent's dock tab, or left it; leaving one it was shown wakes the agent. */
+  agentTabOnScreen: (tabId: string, shown: boolean) => window.api.agentTabOnScreen(tabId, shown),
   deviceListAudit: (before?: string) => window.api.deviceListAudit(before),
   localRuntimeApplyApiKey: (provider: 'claude-code' | 'codex', key: string | null) =>
     window.api.localRuntimeApplyApiKey(provider, key),
   localRuntimeSetCustomProvider: (
-    provider: CliLoginProvider,
-    value: { baseUrl: string; apiKey?: string; models: string[] } | null,
-  ) => window.api.localRuntimeSetCustomProvider(provider, value),
+    provider: CustomProviderAgent,
+    value: CustomProviderInput | null,
+    instanceId?: string,
+  ) => window.api.localRuntimeSetCustomProvider(provider, value, instanceId),
+  localRuntimeSetCustomAgent: (value: CustomAgentInput | null) =>
+    window.api.localRuntimeSetCustomAgent(value),
+  localRuntimeCheckCustomProvider: (
+    provider: CustomProviderAgent,
+    value: CustomProviderInput,
+    instanceId?: string,
+  ) => window.api.localRuntimeCheckCustomProvider(provider, value, instanceId),
   localRuntimeSubmitClaudeLoginCode: (code: string) =>
     window.api.localRuntimeSubmitClaudeLoginCode(code),
   localRuntimeStartClaudeLogin: () => window.api.localRuntimeStartClaudeLogin(),
@@ -33,14 +46,16 @@ export const deviceApi = {
   onLocalRuntimeState: (cb: (state: LocalRuntimeState) => void) =>
     window.api.onLocalRuntimeState(cb),
   localRuntimeRefresh: () => window.api.localRuntimeRefresh(),
-  localRuntimeRefreshModels: () => window.api.localRuntimeRefreshModels(),
+  localRuntimeAdopt: (provider: LocalAgentProvider) => window.api.localRuntimeAdopt(provider),
+  localRuntimeFindInstalled: () => window.api.localRuntimeFindInstalled(),
+  localRuntimeRefreshModels: (pickerOpened?: boolean) =>
+    window.api.localRuntimeRefreshModels(pickerOpened),
   localRuntimeUpdateAgent: (provider: LocalAgentProvider) =>
     window.api.localRuntimeUpdateAgent(provider),
   localRuntimeInstallAgent: (provider: LocalAgentProvider) =>
     window.api.localRuntimeInstallAgent(provider),
   localRuntimeLatestAgentVersions: () => window.api.localRuntimeLatestAgentVersions(),
   localRuntimeOpenWorkspace: () => window.api.localRuntimeOpenWorkspace(),
-  localRuntimeListActivity: (before?: string) => window.api.localRuntimeListActivity(before),
   boxListDevices: (options?: AgentDeviceListOptions) => window.api.boxListDevices(options),
   boxCreate: (
     label?: string,
@@ -54,6 +69,8 @@ export const deviceApi = {
     window.api.bindInstaboxAccount(teamId, label, apiKey),
   unbindInstaboxAccount: (teamId: string, accountId: string) =>
     window.api.unbindInstaboxAccount(teamId, accountId),
+  replaceInstaboxKey: (teamId: string, accountId: string, apiKey: string) =>
+    window.api.replaceInstaboxKey(teamId, accountId, apiKey),
   instaboxSizes: (teamId: string, accountId: string) => window.api.instaboxSizes(teamId, accountId),
   boxPause: (deviceId: string, teamId: string) => window.api.boxPause(deviceId, teamId),
   boxResume: (deviceId: string, teamId: string) => window.api.boxResume(deviceId, teamId),
@@ -64,6 +81,11 @@ export const deviceApi = {
   boxClearCaches: (deviceId: string, teamId: string) => window.api.boxClearCaches(deviceId, teamId),
   deviceSetAutoInstall: (deviceId: string, teamId: string, enabled: boolean) =>
     window.api.deviceSetAutoInstall(deviceId, teamId, enabled),
+  deviceSetMemoryProtection: (
+    deviceId: string,
+    teamId: string,
+    prefs: { enabled: boolean; stopDocker: boolean },
+  ) => window.api.deviceSetMemoryProtection(deviceId, teamId, prefs),
   boxJoinToken: () => window.api.boxJoinToken(),
   sshHosts: () => window.api.sshHosts(),
   sshJoin: (id: string, target: string) => window.api.sshJoin(id, target),
@@ -79,6 +101,14 @@ export const deviceApi = {
   ) => window.api.boxCreateAgent(deviceId, teamId, provider, label),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     window.api.boxRemoveAgent(deviceId, teamId, instanceId, offline),
+  boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>
+    window.api.boxVaultTokens(deviceId, teamId, instanceId),
+  boxUseVaultToken: (
+    deviceId: string,
+    teamId: string,
+    instanceId: string | undefined,
+    token: VaultRef | null,
+  ) => window.api.boxUseVaultToken(deviceId, teamId, instanceId, token),
   boxRenameAgent: (deviceId: string, teamId: string, agent: string, label: string) =>
     window.api.boxRenameAgent(deviceId, teamId, agent, label),
   boxRename: (deviceId: string, teamId: string, label: string) =>

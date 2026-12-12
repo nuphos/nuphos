@@ -1,29 +1,49 @@
-# Image preview zoom
+# Image preview
 
-Proposed on `feat/image-zoom`; no deployment is implied.
+Desktop's ImageLightbox opens an image from a chat thumbnail by growing it out
+of the thumbnail on a 0.3 s spring, over a 4 px blur and a black scrim (32% in
+dark, 12% in light) that fades in over 100 ms. Closing shrinks it back into
+the thumbnail in 0.22 s when it is at fit size and the thumbnail is on screen,
+and fades it otherwise; the blur and scrim drop at once. Without a thumbnail
+the viewer simply fades in.
 
-The existing ImageLightbox composes ZoomableImage for still images. It adds
-zoom buttons, 100% actual pixels, Fit, double-click, mouse drag, ordinary scroll,
-trackpad/touch pinch, +/-/1/0 keys and arrow panning while enlarged. At Fit,
-arrows still navigate the gallery. Switching images resets zoom. Caption,
-download, Escape, close and mouse blank-area dismissal retain their behavior;
-video uses its existing viewer.
+Every control sits in one bar under the image, so the cursor stays in one
+place: previous/next (for a gallery only), the file name with a menu (the
+gallery's images, Copy image, Download, Copy file name), zoom out/in, a %
+menu (Zoom to fit and fixed steps from 25% to 800%), Copy and Download where
+the image offers them, a details panel listing the gallery, and close. The bar
+is dark in both themes, at most 600 px wide and 16 px above the window's
+bottom edge. Below a 528 px window, where the whole row no longer fits, the
+arrows, the name and the zoom go together and the bar shrinks around Copy,
+Download, Details and close, which fit at any window size. It is faded and inert
+while the image grows in or shrinks away. At fit size the image is laid out
+above the bar, never under it.
 
-ZoomableImage captures pointer/scroll anchors before image dimensions change,
-so browser clamping cannot shift the zoom target. Fit-size mouse clicks do not
-record uncaptured pointers; enlarged dragging and touch gestures use capture.
-imageZoom.ts owns fit/zoom bounds and anchor geometry. Toolbar contrast remains
-legible over the dark backdrop in both app themes. No image transport or API
-contract changes are involved. Native iOS/Android viewers are outside this scope.
+ZoomableImage keeps the zoom and pan from the earlier toolbar. A click toggles
+between fit and a zoom of actual size, or twice the fitted size when it
+already fits; so do Enter and Space on the focused image. − and + step by
+×1.5 up to 800%, and zooming out to the fitted size is fit again, which
+follows the window. ⌘/Ctrl with + or =, − and 0 zoom in, out and back to fit
+instead of zooming the whole window while a still image is open: the viewer
+claims those keys, and the main process then keeps them from the page and the
+View menu and sends each press to the viewer. The bare +, −, 0 and 1 keys
+still work. Ctrl/⌘ + wheel and a trackpad or touch pinch zoom toward the
+pointer; mouse drag and ordinary scroll pan; arrows pan 40 px while the
+focused image is enlarged. Otherwise ← and → step through the gallery.
+Switching images resets zoom. Esc, the Back shortcut (⌘[ on macOS, Alt+←
+elsewhere), the mouse Back button, the X and a click on empty space close it.
+Video uses its existing viewer. With reduced motion the open, close and zoom
+are instant.
 
-Evidence uses the neutral synthetic SVG in fixtures/long-image.svg and the
-actual light-theme before/after components. It contains no product content and
-is not an installed-app capture. The 390px view is the responsive desktop renderer.
+imageZoom.ts owns fit/zoom bounds, the % steps, the click and wheel zoom and
+the thumbnail-to-viewer geometry; useImageZoom.ts holds the zoom state;
+imageFlight.ts runs the grow, shrink and zoom animations. The `.theme-dark`
+class in index.css keeps the bar dark in the light theme. No image transport
+or API contract changes are involved.
 
-| Before: fit only                                  | After: actual pixels                           |
-| ------------------------------------------------- | ---------------------------------------------- |
-| ![Before](images/image-zoom/image-before-fit.png) | ![100%](images/image-zoom/image-after-100.png) |
+Captures are from the Desktop dev app on a local stack, with a neutral test
+pattern and fixtures/long-image.svg rasterized to 1440x10000.
 
-![Fit controls](images/image-zoom/image-after-fit.png)
-![Panned and zoomed](images/image-zoom/image-pan-zoom.png)
-![390px](images/image-zoom/image-after-mobile.png)
+![The bar, light](images/image-zoom/viewer-bar-light.png)
+![100%, dark](images/image-zoom/viewer-100-dark.png)
+![Details panel, dark](images/image-zoom/viewer-details-dark.png)

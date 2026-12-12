@@ -65,6 +65,46 @@ export async function removeApiKey(directory = CODEX_AUTH_DIRECTORY) {
 }
 
 /**
+ * What an Android phone running this sign-in keeps from its own environment: the app's
+ * library path and temporary directory, and its CA bundle and loopback proxy. Without
+ * them the native Codex CLI there cannot load or reach OpenAI.
+ */
+export const ANDROID_LOGIN_ENV = [
+  'LD_LIBRARY_PATH',
+  'TMPDIR',
+  'SSL_CERT_FILE',
+  'CODEX_CA_CERTIFICATE',
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'NO_PROXY',
+]
+
+/**
+ * The environment `codex login` runs with. It starts empty so the sign-in never inherits
+ * transport keys, actor tokens, or another Codex login; on Android only the names in
+ * `ANDROID_LOGIN_ENV` are added back.
+ */
+export function loginEnvironment({
+  home,
+  codexHome,
+  env = process.env,
+  platform = process.platform,
+}) {
+  return {
+    ...(platform === 'android'
+      ? Object.fromEntries(
+          ANDROID_LOGIN_ENV.filter((name) => env[name]).map((name) => [name, env[name]]),
+        )
+      : {}),
+    HOME: home,
+    CODEX_HOME: codexHome,
+    // An npm-installed `codex` is `#!/usr/bin/env node`, so it needs the PATH that has node.
+    PATH: env.PATH || '/usr/local/bin:/usr/bin:/bin',
+    TERM: 'dumb',
+  }
+}
+
+/**
  * The account sign-in (`--device-auth`), or with `apiKey` the key sign-in, which reads the key
  * from stdin. A key is only accepted with `install`: the path that hands the credential back
  * would carry it out of this container.
@@ -99,17 +139,8 @@ export async function runDeviceLogin({
       ],
       {
         // Do not inherit transport keys, actor tokens, or another Codex login.
-        env: {
-          HOME: home,
-          CODEX_HOME: directory,
-          // An npm-installed `codex` is `#!/usr/bin/env node`, so it needs the PATH that has node.
-          PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin',
-          TERM: 'dumb',
-        },
+        env: loginEnvironment({ home, codexHome: directory }),
         stdio: [apiKey === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-        // The npm CLI launches a native child. Cancel the entire process group,
-        // otherwise that child keeps the pipes and temporary login home alive.
-        detached: process.platform !== 'win32',
       },
     )
     let output = ''
@@ -130,14 +161,12 @@ export async function runDeviceLogin({
     child.stdin?.end(`${apiKey}\n`)
     const code = await new Promise((resolve, reject) => {
       let failure
+      // The npm CLI launches a native child and forwards only SIGTERM to it, so ask first;
+      // SIGKILL would end the wrapper and leave the child holding the pipes. OpenAB's group
+      // kill on cancel reaches both, as neither is detached.
       const kill = () => {
-        if (!child.pid) return
-        try {
-          if (process.platform === 'win32') child.kill('SIGKILL')
-          else process.kill(-child.pid, 'SIGKILL')
-        } catch (error) {
-          if (error.code !== 'ESRCH') failure = error
-        }
+        child.kill('SIGTERM')
+        setTimeout(() => child.kill('SIGKILL'), 2000).unref()
       }
       const stop = () => {
         failure = new Error('Codex login stopped')

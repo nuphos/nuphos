@@ -24,6 +24,8 @@ export type Message = {
   createdAt?: number
   /** Viewer's stored thumbs reaction (assistant messages only). */
   feedback?: MessageRating
+  /** Emoji reactions from the server, apart from the rating; never uploaded back. */
+  reactions?: import('../../../api/agent-types').AgentMessageReaction[]
 }
 
 export type AgentPromptSeed = {
@@ -173,6 +175,11 @@ export type Tab = {
   // cleanly (no error). Optional so older persisted snapshots keep loading;
   // read with `?? []`.
   queued?: QueuedMessage[]
+  // The server queue waits for the agent's usage to reset, at `until` when known.
+  queueHeld?: { until?: string }
+  // The failed request whose held message was taken back (`failureOf`); it
+  // explains nothing once the runtime reports another outcome.
+  withdrawnFailure?: string
   // Deterministic-failure detector: the last normalized error that latched and
   // how many times in a row it did. Deliberately NOT cleared when a new turn
   // dispatches (a retry into the same broken transcript must escalate, not
@@ -190,6 +197,8 @@ export type QueuedMessage = {
   filePaths: string[]
   steering?: boolean
   turnKind?: Message['turnKind']
+  /** Why it was not sent: the server never held it, so it waits here to be sent again. */
+  failed?: string
 }
 
 export type { Tab as AgentSessionSnapshot }

@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process'
+
 import type { ChildProcess } from 'node:child_process'
 
 type Result = Record<string, unknown>
@@ -97,5 +99,27 @@ export function adapterRpc(child: ChildProcess, fail: (error: Error) => void): A
       for (const request of waiting.values()) request.reject(stopped)
       waiting.clear()
     },
+  }
+}
+
+/**
+ * Ends the adapter and the agent it started. Killing the adapter alone can orphan the
+ * agent: cursor-agent keeps running after its stdin closes.
+ */
+export function endTree(child: ChildProcess) {
+  if (child.pid == null) return
+  if (process.platform === 'win32') {
+    const taskkill = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\taskkill.exe`
+
+    spawn(taskkill, ['/pid', String(child.pid), '/T', '/F']).on('error', () => {
+      // No taskkill: nothing else can end the tree.
+    })
+
+    return
+  }
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    // Already gone.
   }
 }

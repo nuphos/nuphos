@@ -47,9 +47,8 @@ export function vcpuHours(prior: Sample | null, rows: Sample[], from: number, to
   return (total + used * (to - at)) / 3_600_000
 }
 
-/** The vCPU-hours the team's Boxes ran this month. */
-export async function monthVcpuHours(teamId: string, nowMs = Date.now()): Promise<number> {
-  const from = monthStart(nowMs)
+/** The vCPU-hours the team's Boxes ran over [from, to]. */
+export async function teamVcpuHours(teamId: string, from: number, to: number): Promise<number> {
   const [prior, rows] = await Promise.all([
     samples()
       .find({ teamId, at: { $lt: new Date(from) } })
@@ -57,12 +56,17 @@ export async function monthVcpuHours(teamId: string, nowMs = Date.now()): Promis
       .limit(1)
       .next(),
     samples()
-      .find({ teamId, at: { $gte: new Date(from), $lte: new Date(nowMs) } })
+      .find({ teamId, at: { $gte: new Date(from), $lte: new Date(to) } })
       .sort({ at: 1 })
       .toArray(),
   ])
 
-  return vcpuHours(prior, rows, from, nowMs)
+  return vcpuHours(prior, rows, from, to)
+}
+
+/** The vCPU-hours the team's Boxes ran this month. */
+export function monthVcpuHours(teamId: string, nowMs = Date.now()): Promise<number> {
+  return teamVcpuHours(teamId, monthStart(nowMs), nowMs)
 }
 
 function refuse(teamId: string, reason: string, message: string): never {

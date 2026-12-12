@@ -19,6 +19,8 @@ export type ConnectCardContextValue = {
   dismiss?: (card: DecisionCardRef) => Promise<boolean>
   /** Sets a card's question aside until a time; given only to its owner, whose Inbox it is. */
   snooze?: (card: DecisionCardRef, until: Date) => void
+  /** Brings a snoozed card's question back to its owner's Inbox now. */
+  unsnooze?: (card: DecisionCardRef) => void
   /** Who asked, drawn first on a question card shown outside the conversation that asked. */
   source?: ReactNode
   // Writes a secret to a file on the agent's runtime and returns its path; absent when read-only.
@@ -30,3 +32,10 @@ export type ConnectCardContextValue = {
 }
 
 export const ConnectCardContext = createContext<ConnectCardContextValue | null>(null)
+
+/** The conversation a transcript's cards were asked in, and its name, for a card that shows its desktop. */
+export const CardConversationContext = createContext<{
+  teamId: string
+  sessionId: string
+  name?: string
+} | null>(null)

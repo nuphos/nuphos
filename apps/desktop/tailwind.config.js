@@ -2,6 +2,8 @@ import containerQueries from '@tailwindcss/container-queries'
 
 import { tokenColors, tokenVariables } from '../../packages/design-tokens/src/tailwind.mjs'
 
+import { tailwindZIndex } from './src/lib/layers.ts'
+
 /** @type {import('tailwindcss').Config} */
 function withOpacity(variableName) {
   return ({ opacityValue }) => {
@@ -20,6 +22,8 @@ export default {
   darkMode: 'selector',
   theme: {
     extend: {
+      // The overlay layers (`z-modal`, `z-floating`, `z-step-up`, …), one scale for the app (#5817).
+      zIndex: tailwindZIndex(),
       colors: {
         // Semantic tokens from packages/design-tokens (#1632).
         ...colorTokens,
@@ -63,7 +67,8 @@ export default {
   },
   plugins: [
     containerQueries,
-    // Desktop defaults to dark on <html> and switches with `html.light`.
-    ({ addBase }) => addBase(tokenVariables({ light: 'html.light', dark: 'html' })),
+    // Desktop defaults to dark on <html> and switches with `html.light`; a
+    // `.theme-dark` subtree stays dark in both.
+    ({ addBase }) => addBase(tokenVariables({ light: 'html.light', dark: 'html, .theme-dark' })),
   ],
 }

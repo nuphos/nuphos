@@ -21,6 +21,33 @@ class RuntimeObservationTest {
         assertFalse(RuntimeObservation.typingIn(state("""{"state":"active","phase":"resume_disconnected","channelIds":["chat-a"]}"""), "chat-a"))
         assertFalse(RuntimeObservation.typingIn(null, "chat-a"))
     }
+    @Test fun aChatLineSaysTheRunningStepInItsOwnWords() {
+        fun state(json: String) = JsonValue.parse(json)!!
+        // The latest running call that describes itself wins, on one line.
+        val two = state("""{"tools":[{"status":"running","description":"Reading the deploy logs"},{"status":"in_progress","description":"Checking\n  the   ingress"}]}""")
+        assertEquals("Checking the ingress", RuntimeObservation.ownWords(two))
+        // A finished call says nothing any more.
+        assertNull(RuntimeObservation.ownWords(state("""{"tools":[{"status":"completed","description":"Done reading"}]}""")))
+        // A command or a bare tool name is no sentence: no words, even with a plan entry.
+        assertNull(RuntimeObservation.ownWords(state("""{"phase":"plan","label":"Plan the rollout","tools":[{"status":"running","title":"Bash"}]}""")))
+        assertNull(RuntimeObservation.ownWords(state("""{"phase":"plan","label":"Plan the rollout","tools":[{"status":"completed","terminal":{"status":"running","command":"ls"}}]}""")))
+        // With no running step, the plan entry speaks.
+        assertEquals("Plan the rollout", RuntimeObservation.ownWords(state("""{"phase":"plan","label":"Plan the rollout"}""")))
+        assertNull(RuntimeObservation.ownWords(state("""{"phase":"working","label":"Working"}""")))
+        assertNull(RuntimeObservation.ownWords(null))
+    }
+    @Test fun aChatLineHoldsItsLastWordsUntilItCloses() {
+        fun state(json: String) = JsonValue.parse(json)!!
+        val said = state("""{"tools":[{"status":"running","description":"Reading the deploy logs"}]}""")
+        val silent = state("""{"tools":[{"status":"running","title":"Bash"}]}""")
+        assertEquals("Reading the deploy logs", RuntimeObservation.heldWords("", said, open = true))
+        assertEquals("Reading the deploy logs", RuntimeObservation.heldWords("Reading the deploy logs", silent, open = true))
+        assertEquals("", RuntimeObservation.heldWords("", silent, open = true))
+        assertEquals("", RuntimeObservation.heldWords("Reading the deploy logs", said, open = false))
+        assertTrue(RuntimeObservation.holdsRequest(state("""{"requests":[{"id":"q"}]}""")))
+        assertFalse(RuntimeObservation.holdsRequest(state("""{"requests":[]}""")))
+        assertFalse(RuntimeObservation.holdsRequest(null))
+    }
     @Test fun actionsRequireFreshV2AndExactFlag() {
         val value = observation()
         assertTrue(value.allows("send", 21.999))

@@ -1,7 +1,6 @@
 import { GeneralSection } from './GeneralSection'
 import { InstructionsSection } from './InstructionsSection'
 import { LocalExecSection } from './LocalExecSection'
-import { LocalRuntimeSection } from './LocalRuntimeSection'
 import { LocalSetupSection } from './LocalSetupSection'
 import { AppearanceSection } from './personalSections'
 import { PrivacySection } from './PrivacySection'
@@ -9,6 +8,7 @@ import { ProfileSection } from './ProfileSection'
 import { SignedInDevicesSection } from './SignedInDevicesSection'
 import { TwoFactorSection } from './TwoFactorSection'
 import { UpdatesSection } from './UpdatesSection'
+import { VaultSection } from './VaultSection'
 import { WebhooksSection } from './WebhooksSection'
 
 import type { AtlasTeam, UserInfo } from '../../types'
@@ -42,12 +42,10 @@ const SECTIONS: Partial<Record<string, (props: SectionProps) => ReactNode>> = {
   ),
   'account.devices': ({ onSignOut }) => <SignedInDevicesSection onSignOut={onSignOut} />,
   'account.mfa': ({ onSignOut }) => <TwoFactorSection onSignOut={onSignOut} />,
+  'account.vault': ({ user }) => <VaultSection userId={user.id} />,
   'device.appearance': () => <AppearanceSection />,
   'device.updates': () => <UpdatesSection />,
   'device.privacy': () => <PrivacySection />,
-  'device.localRuntime': ({ team, onOpenConversation }) => (
-    <LocalRuntimeSection currentTeamId={team?.id} onOpenConversation={onOpenConversation} />
-  ),
   'device.localExec': ({ team, onOpenConversation }) => (
     <LocalExecSection currentTeamId={team?.id} onOpenConversation={onOpenConversation} />
   ),

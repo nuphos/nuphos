@@ -3,11 +3,10 @@ import { useState } from 'react'
 
 import { api } from '../../../api'
 import { t } from '../../../i18n'
-import { agentAvatarPick } from '../../../lib/agentAvatarChoices'
 import { participantsQuery, teamMembersQuery } from '../../../lib/query/team'
 import { agentSessionsQuery } from '../../sidebar/agentSessions'
 import { AppAlertDialog } from '../../ui/alert-dialog'
-import { needsComputerUse } from '../computerUse'
+import { computerUseNeeded, needsComputerUse } from '../computerUse'
 import { ComputerUseConfirm } from '../ComputerUseConfirm'
 
 import { matchDevices, matchMembers, matchSessions, mentionQuery } from './composerMention'
@@ -15,7 +14,9 @@ import { mentionedMembers, optionChip } from './composerMentionChips'
 import { MentionPicker } from './composerMentionOptions'
 import { announceTimelineChange } from './timelineEvents'
 
+import type { ChannelAgent } from '../../../api/agent-types'
 import type { ComputerUseRequest } from '../computerUse'
+import type { MentionSession } from './composerMention'
 import type { ComposerSend, MentionOption } from './composerMentionChips'
 import type { CredentialSelectorControl } from './credentialSections'
 import type { TeamMember } from '../../../types'
@@ -47,7 +48,7 @@ export function useComposerMentions(
     teamId: string
     sessionId?: string
     /** A chat's own people and agents: only those people are offered, and not the sender. */
-    only?: { agentIds: string[]; selfId: string }
+    only?: { agents: ChannelAgent[]; selfId: string }
   },
   credentials?: Pick<CredentialSelectorControl, 'options' | 'value' | 'onChange'>,
 ) {
@@ -75,6 +76,17 @@ export function useComposerMentions(
   const members = (team.data ?? []).filter(
     (m) => !here || (here.has(m.id) && m.id !== only?.selfId),
   )
+  // A chat's agents are offered whoever's they are: they are not all in the viewer's chats.
+  const agents: MentionSession[] = (only?.agents ?? []).map((agent) => ({
+    ...agent,
+    agentRuntime: agent.provider,
+  }))
+  const sessions = [
+    ...agents,
+    ...(chats.data ?? []).filter(
+      (chat) => !agents.some((agent) => agent.sessionId === chat.sessionId),
+    ),
+  ]
   const loading = team.isLoading || access.isLoading || chats.isLoading
   const matches: MentionOption[] =
     query === null || loading
@@ -87,9 +99,10 @@ export function useComposerMentions(
           ...matchDevices(credentials?.options.devices ?? [], query).map(
             (device): MentionOption => ({ kind: 'device', device }),
           ),
-          ...matchSessions(chats.data ?? [], query, scope?.sessionId).map(
-            (session): MentionOption => ({ kind: 'session', session }),
-          ),
+          ...matchSessions(sessions, query, scope?.sessionId).map((session): MentionOption => ({
+            kind: 'session',
+            session,
+          })),
         ]
 
   function onInput() {
@@ -117,7 +130,11 @@ export function useComposerMentions(
     range.setStart(caret.node, caret.offset - query.length - 1)
     range.setEnd(caret.node, caret.offset)
     range.deleteContents()
-    const chip = optionChip(option, scope.teamId, scope.only?.agentIds)
+    const chip = optionChip(
+      option,
+      scope.teamId,
+      scope.only?.agents.map((agent) => agent.sessionId),
+    )
 
     if (
       option.kind === 'device' &&
@@ -162,13 +179,16 @@ export function useComposerMentions(
 
   async function offerInvites(ids: string[]) {
     if (!scope?.sessionId || ids.length === 0) return
-    const { participants } = await api.agentGetConversationParticipants(
+    const { participants, shareable } = await api.agentGetConversationParticipants(
       scope.sessionId,
       scope.teamId,
     )
     const joined = new Set(participants.map((participant) => participant.id))
 
-    setUninvited(members.filter((m) => ids.includes(m.id) && !joined.has(m.id)))
+    // Only what may be shared offers to invite: never a Bot or what an agent opened.
+    setUninvited(
+      shareable === false ? [] : members.filter((m) => ids.includes(m.id) && !joined.has(m.id)),
+    )
   }
 
   /** Read the mentions before the composer clears; ask about them once sent. */
@@ -187,8 +207,6 @@ export function useComposerMentions(
     }
   }
 
-  const bot = Boolean(scope?.sessionId && agentAvatarPick(scope.sessionId))
-
   const names = uninvited.map((member) => member.name || member.email)
   const ui = (
     <>
@@ -205,22 +223,12 @@ export function useComposerMentions(
         open={uninvited.length > 0}
         title={
           uninvited.length === 1
-            ? bot
-              ? t('Invite {name} to this Bot?', { name: names[0] })
-              : t('Invite {name} to this task?', { name: names[0] })
-            : bot
-              ? t('Invite {n} people to this Bot?', { n: String(uninvited.length) })
-              : t('Invite {n} people to this task?', { n: String(uninvited.length) })
+            ? t('Invite {name} to this task?', { name: names[0] })
+            : t('Invite {n} people to this task?', { n: String(uninvited.length) })
         }
-        description={
-          bot
-            ? t('You mentioned {names}, but they are not in this Bot yet.', {
-                names: names.join(', '),
-              })
-            : t('You mentioned {names}, but they are not in this task yet.', {
-                names: names.join(', '),
-              })
-        }
+        description={t('You mentioned {names}, but they are not in this task yet.', {
+          names: names.join(', '),
+        })}
         confirmLabel={t('Invite')}
         cancelLabel={t("Don't invite")}
         onConfirm={async () => {
@@ -234,7 +242,11 @@ export function useComposerMentions(
 
           await invite().catch((err: unknown) => {
             if (!needsComputerUse(err)) throw err
-            setComputerUse({ count: ids.length, confirm: () => invite(true) })
+            setComputerUse({
+              count: ids.length,
+              ...computerUseNeeded(err),
+              confirm: () => invite(true),
+            })
           })
         }}
         onClose={() => setUninvited([])}

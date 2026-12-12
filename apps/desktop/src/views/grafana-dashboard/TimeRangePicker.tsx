@@ -46,7 +46,7 @@ export function TimeRangePicker({
         <ChevronDown className="w-3 h-3 text-tertiary" strokeWidth={1.8} />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-[1000]">
+        <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-floating">
           <Popover.Popup
             className={(state) =>
               clsx(

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
   desktopDeviceId,
+  machineDeviceIds,
   parseDeviceIdentity,
   parseIoregPlatformUuid,
   parseModelName,
@@ -83,4 +84,12 @@ test("a dev build never runs as the installed app's machine id", () => {
   assert.equal(desktopDeviceId(null, machine, true, mint), 'minted')
   assert.equal(desktopDeviceId(machine, machine, true, mint), 'minted')
   assert.equal(desktopDeviceId('own-dev-id', machine, true, mint), 'own-dev-id')
+})
+
+test('this machine runs as this app and as the CLI its machine key mints', () => {
+  assert.deepEqual(machineDeviceIds('app-id', 'MACHINE-KEY'), [
+    'app-id',
+    stableDeviceId('MACHINE-KEY', 'cli'),
+  ])
+  assert.deepEqual(machineDeviceIds('app-id', null), ['app-id'])
 })

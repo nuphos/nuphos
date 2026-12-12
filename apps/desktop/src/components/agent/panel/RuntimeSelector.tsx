@@ -6,17 +6,20 @@ import { useAgentUpdates } from '../../../hooks/useAgentUpdates'
 import { useThisComputer } from '../../../hooks/useThisComputer'
 import { t } from '../../../i18n'
 import { agentName } from '../../../lib/agentName'
-import { AGENT_PROVIDER } from '../../../types/runtime'
+import { agentProvider } from '../../../types/runtime'
 import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
 import { ConfirmDialog } from '../../ConfirmDialog'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
+import { fieldClass } from '../../ui/input-group'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../ui/menu'
+import { SummaryMenuNote, SummaryMenuRow } from '../summary/ChatSummaryRows'
 
 import { AgentProviderIcon } from './icons'
 import { selectedAgentReachability } from './runtimeControlSignOut'
 import { selectorBoxes } from './selectorBoxes'
 import { SelectorBoxMenu } from './SelectorBoxMenu'
+import { threadRuntimeName } from './threadBadges'
 import { usePickerFixes } from './usePickerFixes'
 
 import type { AgentDevice } from '../../../api/device-types'
@@ -41,16 +44,20 @@ export type RuntimeControl = {
   shareApproval?: 'pending' | 'denied' | null
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
+  /** The model the selected agent answers with, once known: a Box's free one is warned about. */
+  model?: string
   /** Picks the agent: the one a new conversation starts on, or — for an open
    *  conversation — the one it moves to. Absent, the list still shows each agent's
    *  state and fixes, with nothing to pick. */
   onSelect?: (runtimeId: string, access?: AgentDevice['access']) => void
-  /** Nothing can be picked right now (a turn is streaming, or a move is in flight). */
+  /** Nothing can be picked right now: a move is in flight. A running turn does not block one (#4619). */
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
   /** A group chat's: no runtime of its own, only a member Bot whose computer is offline (#3308). */
   offlineAgent?: string
+  /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
+  statusOnly?: boolean
   loading?: boolean
   error?: string | null
   onSettings?: () => void
@@ -95,6 +102,8 @@ export function RuntimeSelector({
   hero = false,
   emptyLabel,
   onClear,
+  asRow,
+  asField,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
   menuOpen?: boolean
@@ -105,8 +114,11 @@ export function RuntimeSelector({
   emptyLabel?: string
   /** Offers a first item that clears the choice, labelled with emptyLabel. */
   onClear?: () => void
+  /** A row of a details panel, opening the list under it, instead of a composer chip. */
+  asRow?: boolean
+  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
+  asField?: boolean
 }) {
-  const providerName = AGENT_PROVIDER[value?.provider ?? 'claude-code'].label
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
   const [internalOpen, setInternalOpen] = useState(false)
@@ -147,9 +159,11 @@ export function RuntimeSelector({
           className="h-3 w-16 rounded bg-state-selected animate-pulse motion-reduce:animate-none"
         />
       ) : (
-        <span className="min-w-0 max-w-40 truncate">{label}</span>
+        <span className={clsx('min-w-0 truncate', asField ? 'flex-1 text-left' : 'max-w-40')}>
+          {label}
+        </span>
       )}
-      {value?.id && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
+      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
       {dot && (
         <span
           role="img"
@@ -161,10 +175,13 @@ export function RuntimeSelector({
       {unavailable && <span className="shrink-0 text-status-warning">· {t('Unavailable')}</span>}
     </>
   )
-  const classes = clsx(
-    hero ? 'h-8 px-2.5' : 'h-7 px-2',
-    'flex min-w-0 max-w-fit grow basis-16 items-center gap-1.5 overflow-hidden rounded-full text-[12px] text-secondary',
-  )
+  const title = value ? `${label} · ${agentProvider(value.provider).label}` : label
+  const classes = asField
+    ? clsx(fieldClass, 'flex h-9 min-w-0 items-center gap-1.5 overflow-hidden')
+    : clsx(
+        hero ? 'h-8 px-2.5' : 'h-7 px-2',
+        'flex min-w-0 max-w-fit grow basis-24 items-center gap-1.5 overflow-hidden rounded-full text-[12px] text-secondary',
+      )
 
   return (
     <>
@@ -184,16 +201,39 @@ export function RuntimeSelector({
         />
       )}
       <Menu open={open} onOpenChange={setOpen}>
-        <MenuTrigger
-          data-keep=""
-          aria-label={t('Runtime: {label}', { label })}
-          title={`${label} · ${providerName}`}
-          className={`${classes} transition-colors hover:bg-state-hover hover:text-main`}
+        {asRow ? (
+          <SummaryMenuRow
+            aria-label={t('Runtime: {label}', { label })}
+            title={title}
+            icon={<AgentProviderIcon provider={value?.provider} className="size-3.5" />}
+            label={t('Runtime')}
+            note={
+              <SummaryMenuNote>
+                {(value && threadRuntimeName(value.provider, label)) ?? label}
+                {unavailable && ` · ${t('Unavailable')}`}
+              </SummaryMenuNote>
+            }
+          />
+        ) : (
+          <MenuTrigger
+            data-keep=""
+            aria-label={t('Runtime: {label}', { label })}
+            title={title}
+            className={clsx(
+              classes,
+              'transition-colors',
+              asField ? 'hover:border-line-focus' : 'hover:bg-state-hover hover:text-main',
+            )}
+          >
+            {content}
+            <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
+          </MenuTrigger>
+        )}
+        <MenuContent
+          side={asRow ? 'bottom' : 'top'}
+          align={asField ? 'start' : 'end'}
+          className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
         >
-          {content}
-          <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
-        </MenuTrigger>
-        <MenuContent side="top" align="end" className="w-72">
           {error && <p className="px-2 py-2 text-xs text-error">{error}</p>}
           {!loading && !error && groups.length === 0 && (
             <p className="px-2 py-2 text-xs text-tertiary">

@@ -4,11 +4,13 @@ import {
   ADDITION_GRACE_MS,
   goneAdditions,
   isPendingRemoval,
+  keepsAgent,
   mergeAgentRegistry,
   renameRegisteredAgent,
   reportedAgents,
 } from './agent-registry'
 
+import type { RegisteredAgent } from './agent-registry'
 import type { LocalRuntimeStatus } from './local-runtime/protocol'
 
 const work = '11111111-1111-4111-8111-111111111111'
@@ -108,4 +110,52 @@ test('a pending removal hides exactly the agent it names', () => {
   // A provider's removal is its default agent, not an added agent of the same provider.
   expect(isPendingRemoval({ provider: 'codex', instanceId: 'other' }, removals)).toBe(false)
   expect(isPendingRemoval({ provider: 'claude-code' }, removals)).toBe(false)
+})
+
+test('a host that keeps a list drops an agent of its own it no longer lists, running or not', () => {
+  const registered: RegisteredAgent[] = [
+    { provider: 'claude-code', signedIn: true },
+    { provider: 'opencode', signedIn: true },
+    { provider: 'claude-code', instanceId: work, label: 'Work', signedIn: true },
+  ]
+  // Claude Code is restarting, so it is not reported, but it is still listed.
+  const report = { agents: {}, agentInventory: ['claude-code'] } as LocalRuntimeStatus
+
+  expect(mergeAgentRegistry(registered, [], report)).toEqual([
+    { provider: 'claude-code', signedIn: true },
+    { provider: 'claude-code', instanceId: work, label: 'Work', signedIn: true },
+  ])
+  // An older host reports only what runs: one left out is kept.
+  expect(mergeAgentRegistry(registered, [], { agents: {} })).toBeNull()
+})
+
+test('only an agent in its computer’s record is kept while it is not reported', () => {
+  const records = {
+    agents: [{ provider: 'codex', signedIn: true }] as RegisteredAgent[],
+    listsAgents: true as const,
+  }
+
+  expect(keepsAgent({ provider: 'codex' }, records)).toBe(true)
+  expect(keepsAgent({ provider: 'claude-code' }, records)).toBe(false)
+  expect(keepsAgent({ provider: 'codex', instanceId: work }, records)).toBe(false)
+  // A host from before its inventory registered only what it saw signed in.
+  const older = { agents: records.agents }
+
+  expect(keepsAgent({ provider: 'claude-code' }, older)).toBe(true)
+  expect(keepsAgent({ provider: 'codex', instanceId: work }, older)).toBe(false)
+})
+
+test('a host that keeps a list registers each agent of its own it lists, signed in or not', () => {
+  const report = {
+    agents: { 'claude-code': cli(true), codex: cli(false), grok: cli(null), opencode: cli(false) },
+    instances: [{ instanceId: orphan, provider: 'codex', label: 'Codex', ...cli(false) }],
+    agentInventory: ['claude-code', 'codex', 'grok'],
+  } as LocalRuntimeStatus
+
+  // OpenCode is installed but not listed; an added agent still joins only once signed in.
+  expect(mergeAgentRegistry([], reportedAgents(report), report)).toEqual([
+    { provider: 'claude-code', signedIn: true },
+    { provider: 'codex', signedIn: false, neverSignedIn: true },
+    { provider: 'grok', signedIn: null, neverSignedIn: true },
+  ])
 })

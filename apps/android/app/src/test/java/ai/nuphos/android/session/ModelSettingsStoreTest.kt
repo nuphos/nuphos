@@ -2,8 +2,12 @@ package ai.nuphos.android.session
 
 import ai.nuphos.android.data.SessionConfigState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -41,6 +45,22 @@ class ModelSettingsStoreTest {
         store.select("model", "a"); assertEquals(1, writes)
         failing = false; store.refresh()
         assertEquals(2, writes); assertNull(store.error); assertTrue(store.pending.isEmpty())
+    }
+    // A chat restarts its refresh when a reply starts or ends (#6595).
+    @Test fun aRestartedRefreshReplacesTheOneInFlight() = runTest {
+        val first = CompletableDeferred<SessionConfigState>()
+        var reads = 0
+        // Like a blocking HTTP call, the first read finishes before its cancellation lands.
+        val store = ModelSettingsStore({ true }, { true }, { false }, {
+            if (reads++ == 0) withContext(NonCancellable) { first.await() }.also { currentCoroutineContext().ensureActive() } else state(model = "b")
+        })
+        val old = launch { store.refresh() }
+        testScheduler.runCurrent()
+        old.cancel()
+        val restarted = launch { store.refresh() }
+        testScheduler.runCurrent()
+        first.complete(state()); old.join(); restarted.join()
+        assertNull(store.error); assertFalse(store.loading); assertEquals("b", store.config?.options?.first()?.currentValue)
     }
     @Test fun accountTeamSessionRuntimeInvalidationRejectsLateReadsAndWrites() = runTest {
         for (write in listOf(false, true)) {

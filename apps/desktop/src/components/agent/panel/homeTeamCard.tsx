@@ -49,7 +49,7 @@ function CellTooltip({
           anchor={hover?.el}
           side="top"
           sideOffset={6}
-          className="z-[1000]"
+          className="z-floating"
         >
           <TooltipPrimitive.Popup
             onMouseEnter={onKeep}

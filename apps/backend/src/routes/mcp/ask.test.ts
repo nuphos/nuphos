@@ -10,13 +10,17 @@ import { useClaimOrEnqueue } from '@/lib/test/doubles/claim-or-enqueue'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useDecisionAnswer } from '@/lib/test/doubles/decision-answer'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
+import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useMessageAttribution } from '@/lib/test/doubles/message-attribution'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
+import { useSessionReleased } from '@/lib/test/doubles/session-released'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 import { useTriggerRunExecute } from '@/lib/test/doubles/trigger-run-execute'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 
 const session = (userId = 'a'.repeat(24)) =>
   ({ sessionId: 's1', userId, teamId: 't1', title: 'Fix the importer' }) as AgentConversation
@@ -35,19 +39,29 @@ let bots: Record<string, AgentConversation>
 // The caller's most recent standalone Task, as the app's next new chat would start from it.
 let last: AgentConversation | null
 let lastQuery: Record<string, unknown> | undefined
+// The runtime refuses the next run, as admission does while it loads the session.
+let refuseRun: AppError | undefined
+// What the claim took from the queue for this turn.
+let carried: PendingUserMessage[]
+let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
-  createMessageMetadata: async (userId) =>
-    ({ version: 1, sender: { type: 'user', id: userId, displayName: 'Ada' } }) as never,
+  createMessageMetadata: async (userId, _source, _device, cliToken) =>
+    ({
+      version: 1,
+      sender: cliToken
+        ? { type: 'agent', id: cliToken.id, displayName: cliToken.name }
+        : { type: 'user', id: userId, displayName: 'Ada' },
+    }) as never,
 })
-// The caller's runtimes: r1 is theirs to use, r2 is disabled; any other is gone.
+// The caller's runtimes: r1 is theirs to use; any other is gone.
 useRuntimeCatalog({
   requireRuntimeInstance: async (_team, id) => {
-    if (id !== 'r1' && id !== 'r2')
+    if (id !== 'r1')
       throw new AppError(404, 'runtime_not_found', 'This agent is no longer available to you.')
 
-    return { id, status: id === 'r1' ? 'active' : 'disabled' } as never
+    return { id, status: 'active' } as never
   },
 })
 // What agent r1 offers.
@@ -73,11 +87,19 @@ useDecisionAnswer({
     answered.push({ requestId, answer, actor: actor.id })
   },
 })
+let running = false
+let queuedBehind: Partial<PendingUserMessage>[] | undefined
+
+useAgentRunStore({ getActiveAgentRunForSession: async () => (running ? {} : null) })
+usePendingQueue({
+  listPendingUserMessages: async () => (queuedBehind ?? []) as PendingUserMessage[],
+})
 useClaimOrEnqueue({
   claimAgentRunOrEnqueue: async ({ userId, message }) => {
     claims.push({ userId, actorUserId: message.actorUserId })
+    if (queuedBehind) return { mode: 'queued' }
 
-    return { mode: 'run', release: () => undefined, carried: [] }
+    return { mode: 'run', release: () => undefined, carried }
   },
 })
 useAutoModeStore({
@@ -87,10 +109,17 @@ useAutoModeStore({
 })
 const runtimeRequests = useFakeRuntimeRequests()
 
+useSessionReleased({
+  requeueTurnQueue: async (_userId, _sessionId, rest, queued) => {
+    requeued.push({ carried: rest, queued })
+  },
+})
+
 useTriggerRunExecute({
   executeAgentForTrigger: async (params) => {
     steps.push(`run ${params.sessionId}`)
     runs.push(params as unknown as Record<string, unknown>)
+    if (refuseRun) throw refuseRun
     await new Promise<void>((resolve) => {
       finishRun = resolve
     })
@@ -138,11 +167,16 @@ beforeEach(() => {
   runs = []
   events = []
   claims = []
+  queuedBehind = undefined
+  running = false
   steps = []
   bots = {}
   last = null
   lastQuery = undefined
   finishRun = () => undefined
+  refuseRun = undefined
+  requeued = []
+  carried = []
 })
 
 describe('nuphos_ask request_id', () => {
@@ -161,6 +195,42 @@ describe('nuphos_ask request_id', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({ text: 'Answer this question in its own card' })
+  })
+})
+
+describe('nuphos_ask while the session is queued', () => {
+  test('behind a usage-held head with no run, it says so instead of "already working"', async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString()
+
+    queuedBehind = [{ usageHold: { until } }]
+    const result = body(
+      await nuphosAsk({ prompt: 'status?', team_id: 't1', session_id: 's1' }, ctx),
+    )
+
+    expect(result).toMatchObject({ status: 'running', held: { reason: 'usage_limit', until } })
+    expect(result.progress.message).toContain('waiting for its usage limit')
+    expect(result.progress.message).not.toContain('already working')
+  })
+
+  test('with a run in progress, the prompt is handed to it', async () => {
+    queuedBehind = [{ usageHold: { until: new Date(Date.now() + 3_600_000).toISOString() } }]
+    running = true
+    const result = body(
+      await nuphosAsk({ prompt: 'status?', team_id: 't1', session_id: 's1' }, ctx),
+    )
+
+    expect(result.held).toBeUndefined()
+    expect(result.progress.message).toContain('already working')
+  })
+
+  test('behind a head that is not held, it is just queued', async () => {
+    queuedBehind = [{}]
+    const result = body(
+      await nuphosAsk({ prompt: 'status?', team_id: 't1', session_id: 's1' }, ctx),
+    )
+
+    expect(result.held).toBeUndefined()
+    expect(result.progress.message).toContain('is queued')
   })
 })
 
@@ -203,6 +273,31 @@ describe('nuphos_ask on a teammate’s session', () => {
   })
 })
 
+describe('nuphos_ask with a Bot’s agent token', () => {
+  test('the message is the Bot’s, and the run keeps the agent token', async () => {
+    const principal = { id: 'bot-1', kind: 'agent', userId: ME, teamId: 't1', name: 'Deploy Bot' }
+    const bot = { userId: ME, cliToken: { principal, token: 'nup_bot' } } as never
+    const sent = nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, bot)
+
+    expect(body(await sent).status).toBe('running')
+    expect(runs[0]).toMatchObject({ userId: ME, nuphosToken: 'nup_bot' })
+    expect((runs[0]!.messages as { metadata: unknown }[]).at(-1)!.metadata).toMatchObject({
+      sender: { type: 'agent', id: 'bot-1', displayName: 'Deploy Bot' },
+    })
+    finishRun()
+  })
+
+  test('a token bound to a Bot starts its run under the person’s run token, not the token itself', async () => {
+    const principal = { id: 'bot-1', kind: 'agent', teamId: 't1', botSessionId: 'b1', name: 'Bot' }
+    const bound = { userId: ME, cliToken: { principal, token: 'nup_bound' } } as never
+
+    await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, bound)
+
+    expect(runs[0]!.nuphosToken).not.toBe('nup_bound')
+    finishRun()
+  })
+})
+
 describe('nuphos_ask wait', () => {
   test('false returns once the turn is accepted; the default waits for the answer', async () => {
     // A new session is returned only once it is stored, so a check finds it.
@@ -238,21 +333,18 @@ describe('nuphos_ask runtime_id', () => {
     stored = session()
     expect(body(await starting).status).toBe('running')
     expect(runs[0]).toMatchObject({ runtimeId: 'r1' })
+    // No queue holds a new session yet to send a refused first turn again.
+    expect(runs[0]?.clientResendsRefusal).toBeUndefined()
     finishRun()
   })
 
-  test('refuses an agent the caller cannot use, or a disabled one, before anything runs', async () => {
+  test('refuses an agent the caller cannot use before anything runs', async () => {
     stored = null
 
-    for (const [id, message] of [
-      ['r9', 'This agent is no longer available to you.'],
-      ['r2', 'This agent is disabled.'],
-    ]) {
-      const result = await nuphosAsk({ prompt: 'Go.', team_id: 't1', runtime_id: id }, ctx)
+    const result = await nuphosAsk({ prompt: 'Go.', team_id: 't1', runtime_id: 'r9' }, ctx)
 
-      expect(result.isError).toBe(true)
-      expect(result.content[0]).toMatchObject({ text: message })
-    }
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).toMatchObject({ text: 'This agent is no longer available to you.' })
     expect(claims).toEqual([])
     expect(runs).toEqual([])
   })
@@ -302,7 +394,7 @@ describe('nuphos_ask model and effort', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({
-      text: 'model "gpt-9" is not offered by this agent. Choose one of: gpt-5, gpt-5-mini.',
+      text: 'model "gpt-9" is not offered by this agent. Choose one of: gpt-5 (GPT-5), gpt-5-mini (GPT-5 mini).',
     })
     expect(claims).toEqual([])
     expect(runs).toEqual([])
@@ -556,5 +648,71 @@ describe('nuphos_ask parent_session_id', () => {
       text: expect.stringContaining('Change Full Access on the Bot'),
     })
     expect(runs).toEqual([])
+  })
+})
+
+describe('nuphos_ask the runtime refuses for now', () => {
+  // #4302: admission refused a second ask 300 ms after the first turn ended, and the ask was lost.
+  test('the message waits in the session queue, which sends it again', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+
+    const sent = body(
+      await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx),
+    )
+
+    expect(sent).toMatchObject({ status: 'running', session_id: 's1' })
+    // The turn leaves the refusal unrecorded, for the queue to send again.
+    expect(runs[0]).toMatchObject({ clientResendsRefusal: true })
+    await Bun.sleep(0)
+    expect(requeued).toHaveLength(1)
+    expect(requeued[0]?.carried).toEqual([])
+    expect(requeued[0]?.queued).toMatchObject({
+      renderedText: 'Next.',
+      source: 'mcp',
+      actorUserId: ME,
+    })
+    // The message the turn saved, so sending it again does not save it twice.
+    const saved = runs[0]?.messages as { id: string }[]
+
+    expect(requeued[0]?.queued?.id).toBe(saved.at(-1)?.id)
+  })
+
+  test('the messages the turn carried keep their place ahead of the caller’s', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+    carried = [
+      { id: 'm1', renderedText: 'First.' },
+      { id: 'm2', renderedText: 'Second.' },
+    ] as never
+
+    await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx)
+    await Bun.sleep(0)
+
+    expect(requeued[0]?.queued).toMatchObject({ id: 'm1' })
+    expect(requeued[0]?.carried.map((message) => message.renderedText)).toEqual([
+      'Second.',
+      'Next.',
+    ])
+    // Still the caller's message, as the run would have recorded it.
+    expect(requeued[0]?.carried[1]?.metadata).toMatchObject({ sender: { id: ME } })
+  })
+
+  test('a caller who waits hears the prompt is queued, not that it failed', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+
+    const result = body(await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1' }, ctx))
+
+    expect(result).toMatchObject({ status: 'running', session_id: 's1' })
+    expect(requeued).toHaveLength(1)
+  })
+
+  test('another failure is not requeued', async () => {
+    refuseRun = new AppError(500, 'boom', 'Broken.')
+
+    expect(
+      body(await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1' }, ctx)),
+    ).toMatchObject({
+      status: 'failed',
+    })
+    expect(requeued).toEqual([])
   })
 })

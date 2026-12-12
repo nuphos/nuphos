@@ -24,7 +24,7 @@ export function useSteering({
 }) {
   /**
    * `queuedId` names a message waiting in the server queue: the server takes
-   * it off the queue to steer it and keeps it queued if the steer is refused.
+   * it off the queue once the runtime accepts the steer, and keeps it queued if refused.
    */
   const sendSteering = useCallback(
     async (tabId: string, text: string, filePaths: string[] = [], queuedId?: string) => {

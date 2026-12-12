@@ -13,13 +13,13 @@ import {
   requireRuntimeInstance,
 } from './runtime-catalog'
 import { runtimeLabel as providerLabel } from './runtime-provider'
-import { listTeamRuntimes, resolveTeamRuntimeEndpoints } from './runtime-registry'
 import {
-  assertClaudeCodeSetupConfigured,
   defaultConversationRuntimeId,
   resolveConversationAgentRuntime,
   resolveConversationRuntimeId,
+  runtimeUnavailable,
   selectClaudeCodeChatEndpoint,
+  setupRequired,
 } from './runtime-routing'
 
 import type { OpenAbProvider } from './runtime-provider'
@@ -41,7 +41,7 @@ export type ConversationChatRequest = {
   ownerUserId?: string
   runtime?: OpenAbProvider
   runtimeId?: string
-  purpose?: 'transport' | 'control'
+  purpose?: 'transport' | 'steer' | 'control'
   /** The conversation this turn is for, even before it is stored; a shared computer asks about it. */
   sessionId?: string
   /** Where this turn comes from (a channel or trigger), which may differ from where the conversation began. */
@@ -69,6 +69,28 @@ async function ownerDefaultRuntimeId(
     recentIds: recent.flatMap((conversation) => conversation.runtimeId ?? []),
     provider,
   })
+}
+
+/**
+ * The runtime a conversation stored before its first turn (a new Bot) is placed on: the one
+ * asked for, else its owner's default, else the team's. A workspace without one refuses,
+ * so no conversation is stored without its runtime.
+ */
+export async function resolveNewConversationRuntime(
+  teamId: string,
+  userId: string,
+  runtimeId?: string,
+): Promise<{ agentRuntime: OpenAbProvider; runtimeId?: string; runtimeLabel?: string }> {
+  const id = runtimeId ?? (await ownerDefaultRuntimeId(teamId, userId, undefined))
+
+  if (id) {
+    const instance = await requireRuntimeInstance(teamId, id, userId)
+
+    return { agentRuntime: instance.provider, runtimeId: instance.id, runtimeLabel: instance.label }
+  }
+  const agentRuntime = await getTeamAgentRuntime(teamId)
+
+  return setupRequired(agentRuntime)
 }
 
 type RoutedConversation =
@@ -122,12 +144,6 @@ async function resolveChatRuntime(
       ? await requireRuntimeInstance(teamId, selectedId, localAgentUser)
       : undefined
 
-  if (instance?.status === 'disabled')
-    throw new AppError(
-      409,
-      'runtime_disabled',
-      'This conversation’s agent is disabled. Enable it on the Runtimes page, or start a new conversation with another agent.',
-    )
   const needsTeamDefault = !instance && !requestedRuntime && !pinned
   const teamDefault = needsTeamDefault && teamId ? await getTeamAgentRuntime(teamId) : 'claude-code'
   const runtime =
@@ -143,7 +159,8 @@ async function resolveChatRuntime(
 
     return { runtime, endpoint, runtimeId: instance.id, runtimeLabel: instance.label }
   }
-  const developmentEndpoint = developmentRuntimeEndpoint(runtime, purpose)
+  const channel = purpose === 'steer' ? 'control' : purpose
+  const developmentEndpoint = developmentRuntimeEndpoint(runtime, channel)
 
   if (
     developmentEndpoint &&
@@ -172,28 +189,7 @@ async function resolveChatRuntime(
       runtimeLabel,
     }
   }
-  const registered = await resolveTeamRuntimeEndpoints(teamId, runtime, purpose)
-  const endpoints = selectedId
-    ? registered.filter((endpoint) => endpoint.runtimeId === selectedId)
-    : registered
-
-  if (endpoints.length === 0 && !selectedId)
-    assertClaudeCodeSetupConfigured((await listTeamRuntimes(teamId, runtime)).length > 0, runtime)
-  const endpoint = selectClaudeCodeChatEndpoint(
-    runtime,
-    endpoints,
-    conversation?.claudeCodePreview?.runtimeUrl,
-    selectedId,
-  )
-
-  const runtimeId = selectedId ?? endpoint?.runtimeId
-  const runtimeLabel =
-    instance?.label ??
-    (runtimeId ? (await requireRuntimeInstance(teamId, runtimeId)).label : undefined)
-
-  if (conversation && !conversation.runtimeId && runtimeId) {
-    await stampConversationRuntimeInstance(conversation.sessionId, runtimeId, runtimeLabel)
-  }
-
-  return { runtime, endpoint, runtimeId, runtimeLabel }
+  // Only a computer or the development runtime serves chat, and neither matched.
+  if (!selectedId) setupRequired(runtime)
+  throw runtimeUnavailable(runtime, conversation?.claudeCodePreview?.runtimeUrl)
 }

@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 
 import { agentEvents, agentLog } from './agent-log.ts'
+import { appDeviceId } from './backend-log.ts'
 import { freePorts, logPath, until } from './processes.ts'
 import { pickAgent } from './ui.ts'
 
@@ -93,10 +94,13 @@ export const formScenario = {
         180_000,
       )
       await page.getByRole('textbox', { name: 'Message' }).click()
-      await page.keyboard.type(`fill the form E2E_FORM:${site} E2E_DELIVERY:form`)
+      await page.keyboard.type(
+        `fill the form E2E_FORM:${site} E2E_DEVICE:${appDeviceId(stack)} E2E_DELIVERY:form`,
+      )
       await page.keyboard.press('Enter')
 
-      await page.getByText(`Details needed for ${site}`).waitFor()
+      // A chat opened before stays mounted but hidden (#4507), with its own copy of the card.
+      await page.getByText(`Details needed for ${site}`).filter({ visible: true }).waitFor()
       // #3397: the person types while the agent's turn still runs, and the turn ends under them.
       await field(page, 'ID number').fill(ID)
       await field(page, 'Date of birth').fill(BIRTH)
@@ -106,11 +110,11 @@ export const formScenario = {
       // The Nuphos browser runs on this computer, so the person lets the Task use it.
       // An earlier scenario's Task keeps its own composer, inert, behind this one.
       await page.locator('button[title^="Computers"]:not([inert])').last().click()
-      const selectAll = page.getByRole('button', { name: 'Select all' }).last()
+      const all = page.getByRole('menu').getByRole('switch')
 
-      await selectAll.waitFor()
-      // Already selected when the person has used this computer in another Task.
-      if (await selectAll.isEnabled()) await selectAll.click()
+      await all.waitFor()
+      // A new Task starts on All, which already lets it use this computer.
+      if ((await all.getAttribute('aria-checked')) !== 'true') await all.click()
       await page.keyboard.press('Escape')
       // The app takes the stored transcript within a second of the turn's end, and nothing on
       // the page says when. After it, the card is still the card that was typed in.
@@ -120,7 +124,7 @@ export const formScenario = {
         (await field(page, 'Date of birth').inputValue()) === BIRTH
 
       if (!kept) throw new Error('The card lost what was typed when the turn ended')
-      await page.getByRole('button', { name: 'Send securely' }).click()
+      await page.getByRole('button', { name: 'Send securely' }).filter({ visible: true }).click()
       // Submitting the card is all the person does: the agent carries on from the saved files.
       await until('the agent to fill the form', async () => events().length === 2)
 

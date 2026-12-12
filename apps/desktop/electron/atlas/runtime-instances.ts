@@ -3,16 +3,12 @@ import { call } from './client'
 import type { OpenAbRuntimeStatus } from './claude-code'
 import type { SessionConfigPick, SessionConfigState } from '../../src/api/session-config-types'
 import type {
-  ExternalRuntimeProviderProbe,
   RuntimeInstance,
   RuntimeLoginStatus,
   RuntimeMetrics,
   RuntimeQuotaHistoryRange,
   RuntimeQuotaHistorySeries,
   RuntimeQuota,
-  PairExternalRuntimeInput,
-  PairedExternalRuntime,
-  RegisterExternalRuntimeInput,
   UpdateRuntimeInput,
 } from '../../src/types/runtime'
 
@@ -24,41 +20,6 @@ function path(teamId: string, runtimeId?: string): string {
 
 export async function listRuntimeInstances(teamId: string): Promise<RuntimeInstance[]> {
   return (await call<{ runtimes: RuntimeInstance[] }>('GET', path(teamId))).runtimes
-}
-export function probeExternalRuntimeProvider(
-  teamId: string,
-  url: string,
-  password: string,
-): Promise<ExternalRuntimeProviderProbe> {
-  return call(
-    'POST',
-    `${path(teamId)}/probe-provider`,
-    { url, authKey: password },
-    {
-      retry: false,
-    },
-  )
-}
-export function registerExternalRuntime(
-  teamId: string,
-  input: RegisterExternalRuntimeInput,
-): Promise<{ id: string }> {
-  return call(
-    'POST',
-    `${path(teamId)}/external`,
-    {
-      url: input.url,
-      authKey: input.password,
-      ...(input.provider ? { provider: input.provider } : {}),
-    },
-    { retry: false },
-  )
-}
-export function pairExternalRuntime(
-  teamId: string,
-  input: PairExternalRuntimeInput,
-): Promise<PairedExternalRuntime> {
-  return call('POST', `${path(teamId)}/pair`, input, { retry: false })
 }
 export function updateRuntimeInstance(
   teamId: string,

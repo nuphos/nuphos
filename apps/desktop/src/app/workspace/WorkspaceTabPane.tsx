@@ -1,6 +1,7 @@
 import clsx from 'clsx'
-import { Fragment, memo, useCallback, useMemo } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo } from 'react'
 
+import { api } from '../../api'
 import { KubeContextProvider } from '../../hooks/KubeContextProvider'
 import { WorkspaceTabContext } from '../../hooks/useWorkspaceTab'
 import { t } from '../../i18n'
@@ -73,7 +74,18 @@ export const WorkspaceTabPane = memo(
     dockVisible = true,
   }: WorkspaceTabPaneProps) => {
     const tabId = tab.id
-    const layout = paneLayout(active, dockVisible, useWatchedDockTab(tabId))
+    const watch = useWatchedDockTab(tabId)
+    const layout = paneLayout(active, dockVisible, watch)
+    // The person looks at an agent's tab, then leaves or closes it, which wakes an agent that
+    // showed it to them (browser-tabs.ts).
+    const agentTabOnScreen = watch?.agent === true && active && dockVisible
+
+    useEffect(() => {
+      if (!agentTabOnScreen) return
+      api.agentTabOnScreen(tabId, true)
+
+      return () => api.agentTabOnScreen(tabId, false)
+    }, [agentTabOnScreen, tabId])
     const onBrowserNavigate = useCallback(
       (url: string) => {
         updateTab(

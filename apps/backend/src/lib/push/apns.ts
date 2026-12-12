@@ -23,6 +23,9 @@ export type ApnsRequest = {
   collapseId?: string
   /** Live Activity updates go to the activity's own token under their own topic. */
   pushType?: 'alert' | 'liveactivity'
+  /** 10 delivers at once; 5 lets iOS batch it and does not count against the
+   *  Live Activity update budget. Defaults to 10. */
+  priority?: 5 | 10
 }
 
 export type ApnsResponse = { status: number; reason?: string }
@@ -45,6 +48,13 @@ const REQUEST_TIMEOUT_MS = 10_000
 
 // mutable-content hands the alert to the iOS extension that shows the Agent's avatar.
 export const SESSION_ALERT_APS = { sound: 'default', category: 'REPLY', 'mutable-content': 1 }
+/** A reply the phone's Live Activity already shows: into Notification Center
+ *  without a sound, a banner or lighting the screen. */
+export const SESSION_QUIET_APS = {
+  category: 'REPLY',
+  'mutable-content': 1,
+  'interruption-level': 'passive',
+}
 
 export function apnsCredentials(): ApnsCredentials | null {
   const { keyId, teamId, bundleId, privateKey, environment } = config.apns
@@ -233,7 +243,7 @@ export async function sendApns(
         ? `${credentials.bundleId}.push-type.liveactivity`
         : credentials.bundleId,
     'apns-push-type': pushType,
-    'apns-priority': '10',
+    'apns-priority': String(request.priority ?? 10),
     'content-type': 'application/json',
   }
 

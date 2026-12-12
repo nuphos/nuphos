@@ -77,6 +77,30 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
     terminal.insert("status".into(), json!("running"));
 }
 
+/// The agent's own words for this call, as the transcript's step title already
+/// reads them (`toolTitle` in the backend's `preview-agent-update.ts`): an MCP
+/// call carries its intent in the input, under `description`, or `label` for the
+/// adapted Nuphos tools. The raw title names the tool; this says what it is for.
+/// Agent-supplied text rides on every snapshot, so it is cut like the commands.
+fn step_description(update: &Value) -> Option<String> {
+    let title = update["title"].as_str()?;
+    // Claude Code sends `mcp__<server>__<tool>` with the arguments at the top;
+    // codex-acp sends `mcp.<server>.<tool>` with them under `arguments`.
+    let input = match title.strip_prefix("mcp")? {
+        rest if rest.starts_with("__") => &update["rawInput"],
+        rest if rest.starts_with('.') => &update["rawInput"]["arguments"],
+        _ => return None,
+    };
+    let words = input["description"]
+        .as_str()
+        .or_else(|| input["label"].as_str())?
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    (!words.is_empty()).then(|| words.chars().take(200).collect())
+}
+
 /// A cancelled turn's tools are over: adapters kill them without reporting a
 /// terminal status, so left alone they would show as running forever. Tools an
 /// earlier turn left running in the background are not part of it and stay.
@@ -121,6 +145,23 @@ impl SessionState {
             }
         });
     }
+    /// Pressure eviction requires positive evidence that all work has finished.
+    pub(super) fn idle_for_reclaim(&self) -> bool {
+        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        state["state"] == "idle"
+            && state["providerState"] == "idle"
+            && state["operation"] == "none"
+            && state["tools"].as_object().is_some_and(|t| t.is_empty())
+            && state["asyncTasks"].as_object().is_some_and(|tasks| {
+                tasks.values().all(|task| {
+                    matches!(
+                        task["state"].as_str(),
+                        Some("completed" | "failed" | "cancelled" | "stopped")
+                    )
+                })
+            })
+    }
+
     pub fn snapshot(&self) -> Value {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
@@ -229,6 +270,17 @@ impl SessionState {
         self.change(|snapshot| {
             match update["sessionUpdate"].as_str() {
                 Some("session_info_update") => {
+                    // Codex reports a model request it will retry (such as a model at
+                    // capacity) only here; without it a long retry wait looks like work.
+                    if let Some(error) = update
+                        .pointer("/_meta/codex/error")
+                        .filter(|error| error["willRetry"] == true)
+                    {
+                        snapshot["activity"] = json!({ "retry": {
+                            "message": error["message"],
+                            "additionalDetails": error["additionalDetails"],
+                        } });
+                    }
                     let provider = update
                         .pointer("/_meta/ai.nuphos~1sessionState/state")
                         .or_else(|| update.pointer("/_meta/codex/threadStatus/type"))
@@ -301,6 +353,9 @@ impl SessionState {
                 Some("agent_thought_chunk") => snapshot["activity"] = json!("thinking"),
                 Some("agent_message_chunk") => snapshot["activity"] = json!("responding"),
                 Some("tool_call" | "tool_call_update") => {
+                    if snapshot["activity"].is_object() {
+                        snapshot["activity"] = json!("working");
+                    }
                     if let Some(id) = update["toolCallId"].as_str() {
                         let status = update["status"].as_str();
                         // A terminal exit ends the tool even when no terminal status follows.
@@ -321,6 +376,9 @@ impl SessionState {
                                     if let Some(value) = update[field].as_str() {
                                         tool[field] = json!(value);
                                     }
+                                }
+                                if let Some(words) = step_description(update) {
+                                    tool["description"] = json!(words);
                                 }
                                 apply_terminal_fields(tool, update);
                             }
@@ -394,6 +452,59 @@ mod tests {
                 "provider {provider}"
             );
         }
+    }
+
+    #[test]
+    fn a_tool_carries_the_agents_own_words_for_the_step() {
+        let described = |title: &str, input: Value| {
+            let state = SessionState::default();
+            state.observe(Some(&json!({"update":{"sessionUpdate":"tool_call","toolCallId":"c",
+                "status":"in_progress","title":title,"rawInput":input}})));
+            state.snapshot()["tools"]["c"]["description"].clone()
+        };
+        assert_eq!(
+            described(
+                "mcp__nuphos-tools__channel_post",
+                json!({"label":"Posting the\n  weekly summary"})
+            ),
+            "Posting the weekly summary"
+        );
+        assert_eq!(
+            described(
+                "mcp__nuphos-credentials__list_credentials",
+                json!({"description":"Listing the fictional team's credentials","label":"ignored"})
+            ),
+            "Listing the fictional team's credentials"
+        );
+        // codex-acp wraps an MCP call's arguments one level down.
+        assert_eq!(
+            described(
+                "mcp.nuphos-tools.channel_post",
+                json!({"server":"nuphos-tools","tool":"channel_post","arguments":{"label":"Posting a note"}})
+            ),
+            "Posting a note"
+        );
+        // A built-in tool's input is not read: the transcript does not read it either.
+        assert_eq!(described("Bash", json!({"description":"List files"})), Value::Null);
+        assert_eq!(described("mcp__a__b", json!({"label":"   "})), Value::Null);
+        assert_eq!(described("mcp__a__b", json!({})), Value::Null);
+        let long = described("mcp__a__b", json!({"label":"x".repeat(500)}));
+        assert_eq!(long.as_str().unwrap().chars().count(), 200);
+    }
+
+    #[test]
+    fn a_tools_words_outlive_updates_that_do_not_repeat_them() {
+        let state = SessionState::default();
+        state.observe(Some(&json!({"update":{"sessionUpdate":"tool_call","toolCallId":"c",
+            "status":"pending","title":"mcp__nuphos-tools__channel_post",
+            "rawInput":{"label":"Posting a note"}}})));
+        state.observe(Some(
+            &json!({"update":{"sessionUpdate":"tool_call_update","toolCallId":"c","status":"in_progress"}}),
+        ));
+        assert_eq!(
+            state.snapshot()["tools"]["c"]["description"],
+            "Posting a note"
+        );
     }
 
     #[test]
@@ -544,6 +655,23 @@ mod tests {
         assert_eq!(waiting["operation"], "prompt");
         state.operation("none");
         assert!(state.snapshot()["revision"].as_u64() > waiting["revision"].as_u64());
+    }
+    #[test]
+    fn codex_retry_notice_is_kept_until_the_model_answers() {
+        let state = SessionState::default();
+        state.operation("prompt");
+        state.observe(Some(&json!({"update":{"sessionUpdate":"session_info_update","_meta":{"codex":{"error":{"message":"Reconnecting... 2/5","additionalDetails":"Selected model is at capacity.","willRetry":true}}}}})));
+        assert_eq!(
+            state.snapshot()["activity"]["retry"]["message"],
+            "Reconnecting... 2/5"
+        );
+        state.observe(Some(&json!({"update":{"sessionUpdate":"session_info_update","_meta":{"codex":{"threadStatus":{"type":"active"}}}}})));
+        assert!(state.snapshot()["activity"]["retry"].is_object());
+        state.observe(Some(&json!({"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Hi"}}})));
+        assert_eq!(state.snapshot()["activity"], "responding");
+        state.observe(Some(&json!({"update":{"sessionUpdate":"session_info_update","_meta":{"codex":{"error":{"message":"Reconnecting... 1/5","willRetry":true}}}}})));
+        state.observe(Some(&json!({"update":{"sessionUpdate":"tool_call","toolCallId":"t","status":"in_progress"}})));
+        assert_eq!(state.snapshot()["activity"], "working");
     }
     #[test]
     fn unfamiliar_provider_state_is_retained_and_revision_is_monotonic() {

@@ -7,6 +7,21 @@ private final class BotAvatarBundle: NSObject {}
 
 /// Keep this order and hash identical to Desktop's botAvatars.ts.
 enum BotAvatars {
+    /// Uploaded Bot photos belong only to the backend currently in use.
+    static func uploadedURL(_ raw: String, apiBase: URL) -> URL? {
+        func port(_ url: URL) -> Int? {
+            url.port ?? (url.scheme?.lowercased() == "https" ? 443 : url.scheme?.lowercased() == "http" ? 80 : nil)
+        }
+        guard raw.count <= 2048, let url = URL(string: raw),
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              url.scheme?.lowercased() == apiBase.scheme?.lowercased(), url.host?.lowercased() == apiBase.host?.lowercased(),
+              url.host != nil, port(url) == port(apiBase),
+              ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
+              (URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? "").range(of: #"^/avatars/[0-9a-f]{24}/[0-9a-f]{64}\.webp$"#, options: .regularExpression) != nil
+        else { return nil }
+        return url
+    }
+
     static let enabledKey = "nuphos.botAvatars"
 
     /// Shared with the notification extension, which shows the avatar on pushes.
@@ -87,34 +102,64 @@ enum BotAvatars {
         case "dsh": "logo-deepseek"
         case "hermes": "logo-hermes"
         case "pi": "logo-pi"
+        case "cursor": "logo-cursor"
+        case "codebuddy": "logo-codebuddy"
+        case "minimax": "logo-minimax"
         default: nil
         }
     }
 
-    /// Old payloads and Tasks stay ordinary notifications; never derive a persona from an id.
-    static func notificationIdentity(_ userInfo: [AnyHashable: Any]) -> (avatar: String, provider: String?)? {
-        guard let identity = userInfo["agentIdentity"] as? [String: Any],
-              identity["isBot"] as? Bool == true,
-              let avatar = identity["avatar"] as? String,
-              asset(named: avatar) != nil else { return nil }
-        return (avatar, identity["provider"] as? String)
+    /// The tints a Bot's character may sit on (`avatar.*` in packages/design-tokens).
+    /// The characters are drawn for light discs, so the tints stay light in the dark.
+    /// A Bot without one sits on white.
+    static let backgrounds: [String: UInt32] = [
+        "sand": 0xF2E7D3, "peach": 0xF8DCCB, "rose": 0xF6D5DE, "lilac": 0xE5DCF5,
+        "sky": 0xD6E6F7, "mint": 0xD3EEDF, "sage": 0xE1E9D1, "slate": 0xE1E4EA,
+    ]
+
+    /// None, unset or a tint this build doesn't know is a white disc.
+    static func backgroundHex(_ name: String?) -> UInt32 {
+        name.flatMap { backgrounds[$0] } ?? 0xFFFFFF
+    }
+
+    /// A Bot shows its own face; a Task (no avatar) its runtime's mark. Old payloads,
+    /// unknown faces and runtimes this build has no logo for keep the app icon.
+    static func notificationIdentity(_ userInfo: [AnyHashable: Any]) -> (avatar: String?, provider: String?, background: String?)? {
+        guard let identity = userInfo["agentIdentity"] as? [String: Any] else { return nil }
+        let provider = identity["provider"] as? String
+        guard identity["isBot"] as? Bool == true else { return runtimeLogo(provider) == nil ? nil : (nil, provider, nil) }
+        guard let avatar = identity["avatar"] as? String, asset(named: avatar) != nil else { return nil }
+        return (avatar, provider, identity["background"] as? String)
     }
 
 
     #if canImport(UIKit)
     /// Bitmap for INPerson, also exercised directly without delivering a notification.
-    static func notificationPNG(avatar: String, provider: String?) -> Data? {
+    static func notificationPNG(avatar: String?, provider: String?, background: String? = nil) -> Data? {
         let bundle = Bundle(for: BotAvatarBundle.self)
+        let logo = runtimeLogo(provider).flatMap { UIImage(named: $0, in: bundle, compatibleWith: nil) }
+        let mark = provider == "claude-code" ? logo : logo?.withTintColor(.label, renderingMode: .alwaysOriginal)
+        let size = CGSize(width: 120, height: 120)
+        guard let avatar else {
+            guard let mark else { return nil }
+            return UIGraphicsImageRenderer(size: size).pngData { context in
+                UIColor.systemBackground.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                mark.draw(in: CGRect(x: 30, y: 30, width: 60, height: 60))
+            }
+        }
         guard let asset = asset(named: avatar),
               let face = UIImage(named: asset, in: bundle, compatibleWith: nil) else { return nil }
-        let size = CGSize(width: 120, height: 120)
         return UIGraphicsImageRenderer(size: size).pngData { context in
+            let tint = backgroundHex(background)
+            UIColor(red: CGFloat(tint >> 16 & 0xFF) / 255, green: CGFloat(tint >> 8 & 0xFF) / 255,
+                    blue: CGFloat(tint & 0xFF) / 255, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
             face.draw(in: CGRect(origin: .zero, size: size))
-            if let name = runtimeLogo(provider), let logo = UIImage(named: name, in: bundle, compatibleWith: nil) {
+            if let mark {
                 let disc = CGRect(x: 74, y: 74, width: 32, height: 32)
                 UIColor.systemBackground.setFill()
                 context.cgContext.fillEllipse(in: disc)
-                let mark = provider == "claude-code" ? logo : logo.withTintColor(.label, renderingMode: .alwaysOriginal)
                 mark.draw(in: disc.insetBy(dx: 3, dy: 3))
             }
         }

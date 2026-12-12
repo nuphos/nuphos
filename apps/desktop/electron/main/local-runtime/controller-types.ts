@@ -5,18 +5,20 @@ import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstance } from './agent-instances.ts'
 import type { LocalAgentLogin } from './agent-login.ts'
-import type { LocalRuntimeBundle } from './config.ts'
-import type { CustomProvider, CustomProviderAgent } from './custom-provider.ts'
-import type { DevBundleHint } from './dev-bundle.ts'
+import type { LocalRuntimeBundle, LocalRuntimeLaunch } from './config.ts'
+import type { CustomAgent } from './custom-agent.ts'
+import type { CustomProvider, CustomProviderAgent, KeyStore } from './custom-provider.ts'
 import type { LocalModelCatalog } from './model-probe.ts'
-import type { OpenabProcessOptions, RunningRuntime } from './openab-process.ts'
 import type { SleepState } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 import type { LocalConnection } from './tunnel-streams.ts'
+import type { ComputerVault } from './vault-token.ts'
 
 export type LocalAgentState = {
   /** This build ships the agent for this platform. */
   available: boolean
+  /** This computer lists it; one that is not is only read, for its own sign-in. */
+  adopted: boolean
   /** Its owner can use it from Nuphos right now. */
   online: boolean
   /** Why it cannot come online on its own; absent while it is on its way. */
@@ -38,12 +40,30 @@ export type LocalRuntimeState = {
 export type LocalRuntimeViewState = LocalRuntimeState & {
   detectionDisabled?: boolean
   deviceId: string
+  /** The ids this machine runs Nuphos as (device-identity.ts). */
+  machineDeviceIds: string[]
   sleepPrevention: SleepState
-  devBundle?: DevBundleHint
   /** This account's own model providers; the keys stay in the credential store. */
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>
+  /** This computer's custom ACP agent, as its owner set it. */
+  customAgent?: CustomAgent
+  /** Each added OpenCode's own provider, by instance id. */
+  instanceProviders?: Record<string, CustomProvider>
   claudeLogin: ReturnType<LocalAgentLogin['state']>
   codexLogin: ReturnType<LocalAgentLogin['state']>
+}
+
+export type RunningRuntime = {
+  port: number
+  authKey: string
+  controlKey: string
+  pid?: number
+  scope?: string
+  provider?: LocalAgentProvider
+}
+
+export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & {
+  logDir: string
 }
 
 export type RuntimeProcess = {
@@ -75,6 +95,8 @@ export type LocalRuntimeControllerDeps = {
   backendUrl: string
   /** `fresh` reads the shell again instead of reusing what it said when the app started. */
   userEnv: (fresh?: boolean) => Promise<NodeJS.ProcessEnv>
+  /** What is shared with this computer through the Vault; an added Claude Code agent can sign in with a token from it. */
+  vault?: ComputerVault
   probeCli: (
     provider: LocalAgentProvider,
     env: NodeJS.ProcessEnv,
@@ -112,6 +134,8 @@ export type LocalRuntimeControllerDeps = {
   /** A Box: Nuphos owns the whole computer, so its default agents' logins are Nuphos's
    *  to delete. A person's computer never removes them; their CLIs keep their logins. */
   ownsMachine?: boolean
+  /** Where custom providers' keys are kept; an added OpenCode's goes with it. */
+  providerKeys?: KeyStore
 }
 
 export type Agent = {
@@ -129,6 +153,10 @@ export type Agent = {
   generation: number
   /** The look for a CLI that was missing, while it runs. */
   recheck?: Promise<void>
+  /** A reset holding the agent stopped: nothing starts it before this settles. */
+  paused?: Promise<unknown>
+  /** The last model read, which runs the agent's CLI on its home. */
+  probing?: Promise<unknown>
 }
 
 export function userDir(dataDir: string, userId: string, ...parts: string[]): string {
@@ -184,6 +212,16 @@ export function prepareHomeFor(
   )
 }
 
+/** Deps that prepare an agent's home for the signed-in user, if any. */
+export const withAgentHome = (deps: LocalRuntimeControllerDeps, userId: () => string | null) => ({
+  ...deps,
+  agentHome: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
+    const id = userId()
+
+    return id ? prepareHomeFor(deps, provider, id, env) : undefined
+  },
+})
+
 export function scheduleAgentRestart(
   agent: Agent,
   run: LocalAgentRun,
@@ -195,6 +233,29 @@ export function scheduleAgentRestart(
   agent.restartTimer = setTimeout(() => {
     if (run.current()) void start()
   }, delay)
+}
+
+/**
+ * Stops the agent, then runs `work` with it stopped and its CLI no longer running a model read,
+ * which could save a login again. Each waits for the one before, so a launch that stops the
+ * agent first starts nothing before `work` is done. It stays stopped until the next launch.
+ */
+export function pauseAgent<T>(
+  agent: Agent,
+  changed: () => void,
+  work?: () => Promise<T> | T,
+): Promise<T | undefined> {
+  const done = (agent.paused ?? Promise.resolve()).then(async () => {
+    await stopAgentProcess(agent, changed)
+    if (!work) return undefined
+    await agent.probing?.catch(() => {})
+
+    return work()
+  })
+
+  agent.paused = done.catch(() => {})
+
+  return done
 }
 
 export async function stopAgentProcess(agent: Agent, changed: () => void): Promise<void> {

@@ -2,9 +2,7 @@ package ai.nuphos.android.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -15,90 +13,100 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-val LocalChatCanvas = staticCompositionLocalOf { SurfaceLight }
+val LocalChatCanvas = staticCompositionLocalOf { ChatCanvasLight }
+/** iOS `Theme.attention`: what waits on the reader, as a Bot's Task that needs input. */
+val LocalAttention = staticCompositionLocalOf { AttentionLight }
 
-private val LightScheme = lightColorScheme(
+val LocalAvatarForeground = staticCompositionLocalOf { Color.White }
+/** iOS `Theme.muted`: secondary words and marks, a step softer than `Theme.body` (the scheme's secondary). */
+val LocalMuted = staticCompositionLocalOf { MutedLight }
+val LocalAvatarGradient = staticCompositionLocalOf { AvatarGradientLight }
+/** Whether `NuphosTheme` is dark, for the few colours that differ by theme without a scheme role. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
+internal val LightScheme = lightColorScheme(
     primary = BrandLight,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE9DDFF),
-    onPrimaryContainer = Color(0xFF25005A),
-    secondary = Color(0xFF625B71),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8DEF8),
-    onSecondaryContainer = Color(0xFF1E192B),
-    tertiary = Color(0xFFB45309),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFE0B2),
-    onTertiaryContainer = Color(0xFF3E1F00),
-    error = Color(0xFFBA1A1A),
-    onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
+    onPrimary = InverseInkLight,
+    primaryContainer = BubbleLight,
+    onPrimaryContainer = BrandLight,
+    secondary = BodyLight,
+    onSecondary = InverseInkLight,
+    secondaryContainer = BubbleLight,
+    onSecondaryContainer = BrandLight,
+    tertiary = WarningLight,
+    onTertiary = InverseInkLight,
+    tertiaryContainer = Color(0xFFFCE8D5),
+    onTertiaryContainer = Color(0xFF4D2002),
+    error = DangerLight,
+    onError = InverseInkLight,
+    errorContainer = Color(0xFFFDE8E6),
+    onErrorContainer = Color(0xFF690E0E),
     background = CanvasLight,
-    onBackground = Color(0xFF18181B),
+    onBackground = BrandLight,
     surface = SurfaceLight,
-    onSurface = Color(0xFF18181B),
+    onSurface = BrandLight,
     surfaceVariant = BubbleLight,
-    onSurfaceVariant = Color(0xFF52525B),
-    outline = Color(0xFF84848C),
-    outlineVariant = Color(0xFFD4D4D8),
-    // Neutral surface tiers that match the iOS palette (`Theme.surface`,
-    // `chatSurface`, `bubble`) instead of Material's violet-tinted defaults.
-    surfaceContainerLowest = Color.White,
+    onSurfaceVariant = BodyLight,
+    outline = MutedLight,
+    outlineVariant = LineControlLight,
+    // Warm neutral surface ladder aligned with `packages/design-tokens` and iOS `Theme`.
+    surfaceContainerLowest = RaisedLight,
     surfaceContainerLow = SurfaceLight,
-    surfaceContainer = Color(0xFFF1F1F4),
+    surfaceContainer = Color(0xFFF2F0EC),
     surfaceContainerHigh = BubbleLight,
-    surfaceContainerHighest = Color(0xFFE1E1E5),
-    inverseSurface = Color(0xFF313033),
-    inverseOnSurface = Color(0xFFF4EFF4),
+    surfaceContainerHighest = Color(0xFFE5E2DD),
+    inverseSurface = SurfaceDark,
+    inverseOnSurface = BrandDark,
     inversePrimary = BrandDark,
 )
 
-private val DarkScheme = darkColorScheme(
+internal val DarkScheme = darkColorScheme(
     primary = BrandDark,
-    // White on the brand violet: Material's tonal #3B0091 falls below 3:1
-    // against #8B4DFF, so selected tabs and the send button lost their icons.
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF5600C9),
-    onPrimaryContainer = Color(0xFFE9DDFF),
-    secondary = Color(0xFFCBC2DB),
-    onSecondary = Color(0xFF332D41),
-    secondaryContainer = Color(0xFF4A4458),
-    onSecondaryContainer = Color(0xFFE8DEF8),
-    tertiary = Color(0xFFFFB74D),
-    onTertiary = Color(0xFF4A2800),
-    tertiaryContainer = Color(0xFF6B3C00),
-    onTertiaryContainer = Color(0xFFFFE0B2),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
+    // iOS uses a light ink accent in dark appearance; filled controls need dark labels.
+    onPrimary = InverseInkDark,
+    primaryContainer = BubbleDark,
+    onPrimaryContainer = BrandDark,
+    secondary = BodyDark,
+    onSecondary = InverseInkDark,
+    secondaryContainer = BubbleDark,
+    onSecondaryContainer = BrandDark,
+    tertiary = WarningDark,
+    onTertiary = InverseInkDark,
+    tertiaryContainer = Color(0xFF4A2E07),
+    onTertiaryContainer = Color(0xFFFDE5C2),
+    error = DangerDark,
+    onError = InverseInkDark,
+    errorContainer = Color(0xFF4C1814),
+    onErrorContainer = Color(0xFFFAD7D2),
     background = CanvasDark,
-    onBackground = Color.White,
+    onBackground = BrandDark,
     surface = SurfaceDark,
-    onSurface = Color.White,
+    onSurface = BrandDark,
     surfaceVariant = BubbleDark,
-    onSurfaceVariant = Color(0xFFA1A1AA),
-    outline = Color(0xFF71717A),
-    // One step above surfaceContainerHighest, so a divider on the highest
-    // tier is still visible.
-    outlineVariant = Color(0xFF3F3F46),
-    surfaceContainerLowest = Color(0xFF0F0F12),
-    surfaceContainerLow = Color(0xFF1A1A1D),
-    surfaceContainer = SurfaceDark,
+    onSurfaceVariant = BodyDark,
+    outline = MutedDark,
+    // Above surfaceContainerHighest so dividers remain visible on every container tier.
+    outlineVariant = LineControlDark,
+    // Warm neutral surface ladder: each step stays distinct from `surface` (#1A1917),
+    // keeping circular badges and cards on `surface` clearly visible in dark mode.
+    surfaceContainerLowest = Color(0xFF11100F),
+    surfaceContainerLow = Color(0xFF201F1D),
+    surfaceContainer = RaisedDark,
     surfaceContainerHigh = BubbleDark,
-    surfaceContainerHighest = Color(0xFF353539),
-    inverseSurface = Color(0xFFE6E1E5),
-    inverseOnSurface = Color(0xFF313033),
+    surfaceContainerHighest = Color(0xFF2E2C29),
+    inverseSurface = BubbleLight,
+    inverseOnSurface = BrandLight,
     inversePrimary = BrandLight,
 )
 
 /**
- * App theme. Brand colors are fixed so Android matches iOS and Desktop;
- * [dynamicColor] (Material You wallpaper colors) is opt-in, because on
- * Android 12+ it replaced the whole palette with the wallpaper's hue.
+ * Single Android app theme aligned with `packages/design-tokens` and iOS `Theme`.
+ *
+ * New screens should style directly with [MaterialTheme.colorScheme], [MaterialTheme.shapes], and
+ * [MaterialTheme.typography] so they automatically inherit the warm palette, corner radii, and
+ * typography scale. [dynamicColor] (Material You wallpaper colors) remains opt-in so Android
+ * stays visually consistent with iOS and Desktop by default.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NuphosTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -114,11 +122,20 @@ fun NuphosTheme(
         else -> LightScheme
     }
 
-    MaterialExpressiveTheme(
+    MaterialTheme(
         colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
         typography = NuphosTypography,
         shapes = NuphosShapes,
-        content = { CompositionLocalProvider(LocalChatCanvas provides if (darkTheme) CanvasDark else SurfaceLight, content = content) },
+        content = {
+            CompositionLocalProvider(
+                LocalAttention provides if (darkTheme) AttentionDark else AttentionLight,
+                LocalChatCanvas provides if (darkTheme) ChatCanvasDark else ChatCanvasLight,
+                LocalAvatarGradient provides if (darkTheme) AvatarGradientDark else AvatarGradientLight,
+                LocalAvatarForeground provides if (darkTheme) BrandLight else Color.White,
+                LocalMuted provides if (darkTheme) MutedDark else MutedLight,
+                LocalDarkTheme provides darkTheme,
+                content = content,
+            )
+        },
     )
 }

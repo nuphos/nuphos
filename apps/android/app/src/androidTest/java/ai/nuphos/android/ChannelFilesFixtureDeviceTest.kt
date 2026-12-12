@@ -36,6 +36,10 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(AndroidJUnit4::class)
 class ChannelFilesFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
+    /** A control in the viewer's bar, by the label it reads out. */
+    private fun bar(label: String) = compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-bar")))
+    /** The viewer's place in the set: shown in the bar, or read out by the file button where the name takes the room. */
+    private fun at(place: String) = hasText(place) or hasStateDescription(place)
     private val dark get() = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
     private val fetched = ConcurrentHashMap<String, AtomicInteger>()
 
@@ -135,14 +139,14 @@ class ChannelFilesFixtureDeviceTest {
         shot("channel-files-grid")
         // The pager opens on the tapped image of the second group and pages across both groups.
         compose.onNodeWithContentDescription("three.png").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("3 / 3").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(at("3 / 3")).fetchSemanticsNodes().isNotEmpty() }
         shot("channel-files-pager")
-        compose.onNodeWithText("Next").performClick()
-        compose.onNodeWithText("1 / 3").assertExists()
-        compose.onNodeWithText("Next").performClick()
-        compose.onNodeWithText("2 / 3").assertExists()
-        compose.onNodeWithText("Close").performClick()
-        compose.onNodeWithText("2 / 3").assertDoesNotExist()
+        bar("Next").performClick()
+        compose.onNode(at("1 / 3")).assertExists()
+        bar("Next").performClick()
+        compose.onNode(at("2 / 3")).assertExists()
+        bar("Close").performClick()
+        compose.onNode(at("2 / 3")).assertDoesNotExist()
     }
 
     @Test fun aLoneImageTakesItsOwnShape() {
@@ -163,10 +167,14 @@ class ChannelFilesFixtureDeviceTest {
             val gap = box.top - said.bottom
             with(compose.density) { assertTrue("$name has no band above it: $gap", gap >= 0f && gap <= 16.dp.toPx()) }
         }
-        assertSize("wide.png", "Wide", 260f, 65f)
+        // The longer side is 260, unless the row is narrower: it keeps 48 free on the other side, as iOS,
+        // inside the transcript's 16 margins and 720 readable width. A wide image then keeps its shape.
+        val row = with(compose.density) { compose.onNodeWithTag("channel-transcript").fetchSemanticsNode().size.width.toDp().value } - 32f
+        val cap = minOf(260f, minOf(row, 720f) - 48f)
+        assertSize("wide.png", "Wide", cap, cap / 4f)
         assertSize("tall.png", "Tall", 146.25f, 260f)
         assertSize("long.png", "Long", 65f, 260f)
-        assertSize("six.png", "Square", 260f, 260f)
+        assertSize("six.png", "Square", cap, cap)
     }
     @Test fun mixedGroupsLoneImagesAndGoneGroups() {
         render()
@@ -178,8 +186,8 @@ class ChannelFilesFixtureDeviceTest {
         assertTrue("$four $pdf", pdf.top >= four.bottom)
         compose.onNodeWithText("notes.txt").assertExists()
         compose.onNodeWithContentDescription("four.png").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("1 / 2").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Close").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(at("1 / 2")).fetchSemanticsNodes().isNotEmpty() }
+        bar("Close").performClick()
         // One group gone: the other still shows, whole, and the gone one can be retried.
         scrollTo("One group gone, one fine:")
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("six.png").fetchSemanticsNodes().isNotEmpty() }

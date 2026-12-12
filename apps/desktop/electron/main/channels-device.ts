@@ -14,18 +14,21 @@ import { readThisComputerFile, resolveThisComputerFile } from './linked-file.ts'
 import { installAgentCli } from './local-runtime/agent-cli-install.ts'
 import { latestAgentCliVersions, updateAgentCli } from './local-runtime/agent-cli-update.ts'
 import { refreshRunningModels } from './local-runtime/agent-models.ts'
+import { findInstalledAgents } from './local-runtime/installed-scan.ts'
 import {
   cancelLocalClaudeLogin,
   cancelLocalCodexLogin,
   getLocalRuntimeState,
-  listLocalRuntimeActivity,
   openLocalRuntimeWorkspace,
   refreshLocalRuntime,
+  adoptLocalAgent,
   startLocalClaudeLogin,
   startLocalCodexLogin,
   submitLocalClaudeLoginCode,
   applyLocalApiKey,
+  setLocalCustomAgent,
   setLocalCustomProvider,
+  checkLocalCustomProvider,
   userEnv,
 } from './local-runtime/index.ts'
 import { setSleepPreferences } from './local-runtime/sleep-prevention-electron.ts'
@@ -53,8 +56,19 @@ export const deviceChannels = {
   'localRuntime:cancelClaudeLogin': () => cancelLocalClaudeLogin(),
   'localRuntime:applyApiKey': (_e: unknown, provider: unknown, key: unknown) =>
     applyLocalApiKey(provider, key),
-  'localRuntime:setCustomProvider': (_e: unknown, provider: unknown, value: unknown) =>
-    setLocalCustomProvider(provider, value),
+  'localRuntime:setCustomProvider': (
+    _e: unknown,
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ) => setLocalCustomProvider(provider, value, instanceId),
+  'localRuntime:setCustomAgent': (_e: unknown, value: unknown) => setLocalCustomAgent(value),
+  'localRuntime:checkCustomProvider': (
+    _e: unknown,
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ) => checkLocalCustomProvider(provider, value, instanceId),
   'localRuntime:setSleepPreferences': (_e: unknown, value: unknown) => setSleepPreferences(value),
   'localRuntime:getState': () => getLocalRuntimeState(),
   'atlas:readLinkedFile': async (_e: unknown, ...args: [string, string, string, string]) => {
@@ -86,8 +100,12 @@ export const deviceChannels = {
     await shell.openExternal(pathToFileURL(target).href)
   },
   'localRuntime:refresh': () => refreshLocalRuntime(),
+  'localRuntime:adopt': (_e: unknown, provider: unknown) => adoptLocalAgent(provider),
+  // Read-only: which runtimes are on this computer, even where detection is off.
+  'localRuntime:findInstalled': async () => findInstalledAgents(await userEnv()),
   // An opened model picker: true when a running agent's list changed.
-  'localRuntime:refreshModels': () => refreshRunningModels(),
+  'localRuntime:refreshModels': (_event: unknown, pickerOpened?: boolean) =>
+    refreshRunningModels(pickerOpened === true),
   // Running agents keep their version; the next one started picks up the update.
   'localRuntime:updateAgent': async (_e: unknown, provider: LocalAgentProvider) => {
     await updateAgentCli(provider, await userEnv())
@@ -101,5 +119,4 @@ export const deviceChannels = {
   },
   'localRuntime:latestAgentVersions': () => latestAgentCliVersions(),
   'localRuntime:openWorkspace': () => openLocalRuntimeWorkspace(),
-  'localRuntime:listActivity': (_e: unknown, before?: string) => listLocalRuntimeActivity(before),
 }
