@@ -5,6 +5,7 @@
 // is the gate.
 import { waitPastSessionCutoffs } from '@/lib/internal-token/revocation'
 import { selectedConversationMcpServers } from '@/lib/mcp/session-servers'
+import { logEvent } from '@/lib/observability'
 import type { PreviewSessionAccess } from '@/lib/mcp/session-servers'
 
 import { listSelectedCredentials } from './credential-listing'
@@ -33,6 +34,24 @@ export {
 // resolve that name at all, so it is handed the public base instead.
 export function previewMcpBaseUrl(external?: boolean, backendUrl?: string): string | undefined {
   return backendUrl ?? runtimeBackendUrl(external)
+}
+
+// Every turn on such a runtime would hit this, so say it once per process.
+let warnedNoPublicBackendUrl = false
+
+export function resetNoPublicBackendUrlWarningForTest(): void {
+  warnedNoPublicBackendUrl = false
+}
+
+function warnNoPublicBackendUrl(): void {
+  if (warnedNoPublicBackendUrl) return
+  warnedNoPublicBackendUrl = true
+  logEvent('warn', 'agent.mcp.public_backend_url_missing', {
+    message:
+      'A session on an external runtime gets no Nuphos MCP servers (nuphos-tools, ' +
+      'nuphos-credentials) because this backend has no URL that runtime can reach. ' +
+      'Set NUPHOS_PUBLIC_BACKEND_URL to an https URL, or http on localhost for local development.',
+  })
 }
 
 export function previewSessionEnv(args: {
@@ -119,6 +138,7 @@ export async function previewSessionAccess(
 ): Promise<PreviewSessionAccess> {
   const base = previewMcpBaseUrl(options?.external, options?.backendUrl)
 
+  if (!base && options?.external) warnNoPublicBackendUrl()
   if (!base || !userId) return { mcpServers: [], notices: [] }
   const mount = `${base.endsWith('/') ? base.slice(0, -1) : base}/agent-sessions/${conversationId}/teams/${teamId}`
 
