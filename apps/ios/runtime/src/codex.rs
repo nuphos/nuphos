@@ -1,6 +1,6 @@
 //! Codex inside this process: the code-mode host (JavaScriptCore on iOS) and the app-server each run on
-//! their own threads and listen on loopback; nothing is spawned. `AppClient` speaks the
-//! app-server's JSON-RPC over its WebSocket listener.
+//! their own threads and listen on loopback, each behind a secret drawn for this launch; nothing is
+//! spawned. `AppClient` speaks the app-server's JSON-RPC over its WebSocket listener.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -87,7 +87,10 @@ async fn stop_previous() {
 pub async fn start(workspace: &Path) -> Result<Arc<AppClient>> {
     stop_previous().await;
     let host_port = free_port()?;
-    let host_url = format!("grpc://127.0.0.1:{host_port}");
+    // Other apps on the device can reach loopback too: the host serves only a client that sends
+    // this launch's secret.
+    let host_secret: String = hex::encode(rand::random::<[u8; 32]>());
+    let host_url = format!("grpc://:{host_secret}@127.0.0.1:{host_port}");
     // Code mode runs on JavaScriptCore in this process (see code-mode-runtime's jsc backend).
     std::thread::Builder::new()
         .name("codex-code-mode-host".into())
@@ -108,7 +111,7 @@ pub async fn start(workspace: &Path) -> Result<Arc<AppClient>> {
     let bind_address: SocketAddr = format!("127.0.0.1:{server_port}").parse()?;
     let token: String = hex::encode(rand::random::<[u8; 32]>());
     let token_sha256: [u8; 32] = sha2::Sha256::digest(token.as_bytes()).into();
-    let host = url::Url::parse(&format!("http://127.0.0.1:{host_port}"))?;
+    let host = url::Url::parse(&format!("http://:{host_secret}@127.0.0.1:{host_port}"))?;
     let workspace = workspace.to_path_buf();
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     let (done_tx, done_rx) = oneshot::channel::<()>();
