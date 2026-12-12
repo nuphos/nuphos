@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 
 import { AppError } from '@/lib/errors'
-import { authenticateToken } from '@/lib/identity/auth'
+import { authenticateSession } from '@/lib/identity/auth'
 import { FIRST_TOUCH_COOKIE, recordSignupSource } from '@/lib/identity/signup-source'
 import { config } from '@/config'
 import {
@@ -62,7 +62,7 @@ socialAuth.route('/device', deviceApproval)
 
 socialAuth.get('/session', async (c) => {
   const token = getCookie(c, '__Host-nuphos-social')
-  const identity = token ? await authenticateToken(token) : null
+  const identity = token ? await authenticateSession(token) : null
 
   if (!identity) throw new AppError(401, 'unauthorized', 'Sign in first')
 

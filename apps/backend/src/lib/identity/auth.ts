@@ -53,6 +53,17 @@ export async function authenticateToken(token: string): Promise<AuthenticatedIde
 }
 
 /**
+ * A sign-in session only, never an agent run: what a browser cookie carries.
+ * Every cookie-authenticated page uses this, so a run's JWT set as a cookie
+ * reaches nothing a sign-in reaches there.
+ */
+export async function authenticateSession(token: string): Promise<AuthenticatedIdentity | null> {
+  const identity = isSessionToken(token) ? await authenticateToken(token) : null
+
+  return identity?.sessionId ? identity : null
+}
+
+/**
  * A deleted account is a disabled one. Signing in with its email or Google
  * identity is refused rather than creating a second account for that email.
  */

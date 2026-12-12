@@ -1,7 +1,7 @@
 import { config } from '@/config'
 import { collectCookieTokenCandidates } from '@/lib/cookie-auth'
 import { AppError } from '@/lib/errors'
-import { authenticateToken, getTeamMembership } from '@/lib/identity'
+import { authenticateSession, getTeamMembership } from '@/lib/identity'
 
 import type { NuphosUser } from '@/lib/identity'
 import type { MiddlewareHandler } from 'hono'
@@ -46,7 +46,7 @@ async function authenticateCookieAdmin(
   let authenticatedUser: NuphosUser | null = null
 
   for (const token of collectCookieTokenCandidates(cookieHeader, config.admin.cookieNames)) {
-    const result = await authenticateToken(token)
+    const result = await authenticateSession(token)
 
     if (!result) continue
     authenticatedUser = result.user

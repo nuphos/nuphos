@@ -3,7 +3,8 @@ import { Hono } from 'hono'
 import { DEVICE_CREDENTIAL_PREFIX, hashDeviceSecret } from '@/lib/agent/devices/join-tokens'
 import { findAgentDeviceByCredentialHash } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
-import { getNuphosUserForCredential } from '@/lib/identity'
+import { authenticateToken, getNuphosUserForCredential } from '@/lib/identity'
+import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
 import { requireAuth } from '@/middleware/auth'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
@@ -42,6 +43,28 @@ export async function liveDevice(
     throw new AppError(401, 'unauthorized', 'Invalid device credential')
 
   return { device, user }
+}
+
+/**
+ * Whether `header` still signs in as it did when it opened a runtime tunnel: a
+ * device credential, a sign-in session or a CLI token, none revoked or expired.
+ */
+export async function stillSignedIn(
+  header: string | undefined,
+  deps = liveDeviceDeps,
+): Promise<boolean> {
+  const live = await liveDevice(header, deps).catch((error: unknown) => {
+    if (error instanceof AppError) return false
+    throw error
+  })
+
+  if (live !== null) return Boolean(live)
+  const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : ''
+
+  return Boolean(
+    token &&
+    (isCliToken(token) ? await authenticateCliToken(token) : await authenticateToken(token)),
+  )
 }
 
 /**

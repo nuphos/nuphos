@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 
 import { hashDeviceSecret } from '@/lib/agent/devices/join-tokens'
 import { errorHandler } from '@/lib/errors'
-import { requireAuthOrDeviceCredential } from '@/routes/agent/router'
+import { requireAuthOrDeviceCredential, stillSignedIn } from '@/routes/agent/router'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { NuphosUser } from '@/lib/identity'
@@ -12,25 +12,24 @@ import type { AuthVariables } from '@/middleware/auth'
 const CREDENTIAL = 'nbx_secret'
 const USER = { id: 'owner', email: 'o@example.com', name: 'Owner' } as NuphosUser
 
+const deps = (user: NuphosUser | null = USER, box = false) => ({
+  findDevice: async (hash: string) =>
+    hash === hashDeviceSecret(CREDENTIAL)
+      ? ({
+          userId: 'owner',
+          deviceId: 'd1',
+          credentialIssuedAt: new Date('2026-10-14T00:00:00Z'),
+          ...(box ? { box: { provider: 'instabox', teamId: 't1' } } : {}),
+        } as AgentDevice)
+      : null,
+  getUser: async (id: string, issuedAt: Date) =>
+    user?.id === id && issuedAt >= signedOutEverywhereAt ? user : null,
+})
+
 function app(user: NuphosUser | null = USER, box = false) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
-  routes.use(
-    '*',
-    requireAuthOrDeviceCredential({
-      findDevice: async (hash) =>
-        hash === hashDeviceSecret(CREDENTIAL)
-          ? ({
-              userId: 'owner',
-              deviceId: 'd1',
-              credentialIssuedAt: new Date('2026-10-14T00:00:00Z'),
-              ...(box ? { box: { provider: 'instabox', teamId: 't1' } } : {}),
-            } as AgentDevice)
-          : null,
-      getUser: async (id, issuedAt) =>
-        user?.id === id && issuedAt >= signedOutEverywhereAt ? user : null,
-    }),
-  )
+  routes.use('*', requireAuthOrDeviceCredential(deps(user, box)))
   routes.all('*', (c) => c.text(c.get('userId')))
   const root = new Hono()
 
@@ -78,6 +77,18 @@ describe('device credentials on the agent routes', () => {
     expect(
       (await app().request('/agent/devices/d1/runtime-tunnel', bearer(CREDENTIAL))).status,
     ).toBe(401)
+    signedOutEverywhereAt = new Date(0)
+  })
+
+  test('an open tunnel learns when its credential stops working', async () => {
+    const header = `Bearer ${CREDENTIAL}`
+
+    expect(await stillSignedIn(header, deps())).toBe(true)
+    expect(await stillSignedIn('Bearer nbx_old', deps())).toBe(false)
+    expect(await stillSignedIn(header, deps(null))).toBe(false)
+    expect(await stillSignedIn(header, deps(null, true))).toBe(true)
+    signedOutEverywhereAt = new Date('2026-10-15T00:00:00Z')
+    expect(await stillSignedIn(header, deps())).toBe(false)
     signedOutEverywhereAt = new Date(0)
   })
 

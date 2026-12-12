@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { recheckTunnels } from '@/lib/agent/devices/local-runtime/recheck'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserForCredential } from '@/lib/identity'
@@ -176,7 +177,7 @@ export async function revokeCliToken(userId: string, id: string): Promise<boolea
   if (!ObjectId.isValid(id)) return false
   const { deletedCount } = await cliTokens().deleteOne({ _id: new ObjectId(id), userId })
 
-  if (deletedCount === 1) await deleteUserAvatars(id)
+  if (deletedCount === 1) await Promise.all([deleteUserAvatars(id), recheckTunnels(userId)])
 
   return deletedCount === 1
 }
@@ -191,7 +192,10 @@ export async function revokeAllCliTokens(userId: string): Promise<void> {
     .toArray()
 
   await cliTokens().deleteMany({ userId })
-  await Promise.all(docs.map((doc) => deleteUserAvatars(doc._id.toHexString())))
+  await Promise.all([
+    ...docs.map((doc) => deleteUserAvatars(doc._id.toHexString())),
+    recheckTunnels(userId),
+  ])
 }
 
 /**

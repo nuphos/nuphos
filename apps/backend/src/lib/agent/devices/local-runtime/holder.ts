@@ -7,6 +7,7 @@ import { reportedAgentsKey } from '../agent-registry'
 import { heldTunnels } from './held-tunnels'
 import { RUNTIME_PRESENCE_HEARTBEAT_MS, modelCatalogRecovered } from './presence'
 import { desktopFrameSchema, holderChannel, parseJson } from './protocol'
+import { signInCheck } from './sign-in-check'
 import { streamRelay } from './stream-relay'
 
 import type { RuntimeTunnel, TunnelConnection, TunnelHolderDeps } from './holder-types'
@@ -53,7 +54,6 @@ export async function attachRuntimeTunnel(
   let ended = false
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let unsubscribe = () => {}
-
   const { toStream, toComputer, usedAt } = streamRelay(deps.bus, streams, connection)
   const current = () => ({
     conn,
@@ -122,6 +122,7 @@ export async function attachRuntimeTunnel(
     end()
     connection.close(code, reason)
   }
+  const signIn = signInCheck(deps.signedIn, () => shut(TUNNEL_CLOSE_REVOKED, 'Signed out'))
 
   const openStream = async (message: Extract<HolderMessage, { t: 'open' }>) => {
     // The person acting must still be in the team; the owner's membership is irrelevant.
@@ -150,13 +151,12 @@ export async function attachRuntimeTunnel(
     switch (message.t) {
       case 'supersede':
         if (message.previous ? message.previous !== conn : message.conn === conn) return
-        shut(TUNNEL_CLOSE_SUPERSEDED, 'Another connection took over this computer')
 
-        return
+        return shut(TUNNEL_CLOSE_SUPERSEDED, 'Another connection took over this computer')
       case 'revoke':
-        shut(TUNNEL_CLOSE_REVOKED, 'This computer was disconnected from Nuphos')
-
-        return
+        return shut(TUNNEL_CLOSE_REVOKED, 'This computer was disconnected from Nuphos')
+      case 'recheck':
+        return signIn.check()
       case 'revoke-actor':
         for (const [s, { actorId, teamId }] of streams)
           if (actorId === message.actorId && (message.teamId ?? teamId) === teamId) {
@@ -213,6 +213,7 @@ export async function attachRuntimeTunnel(
       steadyAt = Infinity
       deps.connectionSteady?.(userId, deviceId)
     }
+    signIn.due()
     // Saying how often lets the computer time out a silent tunnel in step with these pings.
     connection.send({ t: 'ping', every: heartbeatMs })
     void deps.bus
@@ -250,7 +251,6 @@ export async function attachRuntimeTunnel(
           break
         case 'status': {
           const reported = frame.status
-
           const recoveredModels = modelCatalogRecovered(status, reported)
 
           status = reported
