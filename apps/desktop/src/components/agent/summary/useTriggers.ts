@@ -45,35 +45,40 @@ export function useTriggers(teamId: string, sessionId: string) {
     }
   }, [teamId, sessionId])
 
-  async function toggle(trigger: AgentTrigger, enabled: boolean) {
+  async function update(
+    trigger: AgentTrigger,
+    patch: { enabled: boolean } | { quietWhenNoPost: boolean },
+  ) {
     if (updating.current.has(trigger.id)) return
     revision.current++
     updating.current.add(trigger.id)
     setPending(new Set(updating.current))
     try {
-      const updated = await api.agentUpdateTrigger(trigger.id, { enabled }, teamId)
+      const updated = await api.agentUpdateTrigger(trigger.id, patch, teamId)
 
       if (mounted.current) {
         setTriggers((current) =>
-          current.map((row) =>
-            row.id === trigger.id
-              ? {
-                  ...row,
-                  enabled: updated.enabled,
-                  // A person changed it: no reason Nuphos paused it for still applies.
-                  executionAuthorizationError: undefined,
-                  nextRunAt:
-                    enabled && row.triggerType === 'cron'
-                      ? nextOccurrencesAfter(
-                          row.cronExpression ?? '',
-                          new Date(),
-                          1,
-                          row.timeZone,
-                        )[0]?.toISOString()
-                      : null,
-                }
-              : row,
-          ),
+          current.map((row) => {
+            if (row.id !== trigger.id) return row
+            if ('quietWhenNoPost' in patch)
+              return { ...row, quietWhenNoPost: updated.quietWhenNoPost }
+
+            return {
+              ...row,
+              enabled: updated.enabled,
+              // A person changed it: no reason Nuphos paused it for still applies.
+              executionAuthorizationError: undefined,
+              nextRunAt:
+                updated.enabled && row.triggerType === 'cron'
+                  ? nextOccurrencesAfter(
+                      row.cronExpression ?? '',
+                      new Date(),
+                      1,
+                      row.timeZone,
+                    )[0]?.toISOString()
+                  : null,
+            }
+          }),
         )
         setError(false)
       }
@@ -86,5 +91,5 @@ export function useTriggers(teamId: string, sessionId: string) {
     }
   }
 
-  return { triggers, loaded, error, pending, toggle }
+  return { triggers, loaded, error, pending, update }
 }

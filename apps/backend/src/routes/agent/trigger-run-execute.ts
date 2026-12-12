@@ -106,6 +106,8 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
     channelWoken: params.channelWoken,
   })
 
+  if (params.quietWhenNoPost) run.quietWhenNoPost = true
+
   // Every caller of this function is headless — nobody on the other end can
   // press Stop, so the turn needs an outer bound of its own.
   run.deadlineAt = Date.now() + HEADLESS_TURN_DEADLINE_MS

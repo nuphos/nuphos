@@ -52,6 +52,7 @@ const options = {
 } as unknown as AgentCredentialOptions
 
 const runs: TriggerRunParams[] = []
+let quietWhenNoPost = false
 let heldTurn: Promise<void> | undefined
 let conversation: {
   sessionId: string
@@ -89,7 +90,7 @@ useDb({
           name === 'agent_conversations'
             ? conversation
             : name === 'agent_triggers'
-              ? {}
+              ? { quietWhenNoPost }
               : name === 'agent_messages' &&
                   channelPosts.some((post) =>
                     post.messages.some((message) => message.id === filter.messageId),
@@ -212,6 +213,19 @@ describe('a Trigger bound to an existing session', () => {
       source: 'agent.resource',
       sender: { type: 'system', id: `trigger:${bound._id!.toHexString()}` },
     })
+  })
+
+  test('the live Trigger preference reaches the running turn', async () => {
+    runs.length = 0
+    conversation = { sessionId, userId: PRINCIPAL_ID, teamId: 'team-1' }
+    quietWhenNoPost = true
+    try {
+      await executeTrigger(bound, undefined, { runKind: 'scheduled', fireId: 'quiet' })
+      expect(runs[0]?.quietWhenNoPost).toBe(true)
+    } finally {
+      quietWhenNoPost = false
+      conversation = null
+    }
   })
 
   test('runs fires that arrive during a turn once, after it, coalesced', async () => {

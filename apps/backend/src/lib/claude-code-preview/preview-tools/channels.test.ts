@@ -154,6 +154,28 @@ test('an agent opens a channel as its owner and invites teammates', async () => 
   expect(appended).toHaveLength(0)
 })
 
+test('a hidden channel post records only its own successful turn on the sender', async () => {
+  const sessionId = 'agent-a'
+
+  await agentConversations().updateOne(
+    { sessionId },
+    { $set: { claudeCodePreviewContext: { activeTurnKey: 'turn' } } },
+  )
+  const post = channelToolModule().handlers({
+    userId: 'teammate',
+    teamId: 'team',
+    sessionId,
+    locale: 'en',
+    turnKey: 'turn',
+  } as PreviewToolContext).channel_post
+  const sender = () => agentConversations().findOne({ sessionId })
+
+  await post?.({ label: 'x', channelId: OTHER_CHANNEL, text: 'Cannot post.' })
+  expect((await sender())?.lastChannelPostTurnKey).toBeUndefined()
+  await post?.({ label: 'x', channelId: CHANNEL, text: 'Important.' })
+  expect((await sender())?.lastChannelPostTurnKey).toBe('turn')
+})
+
 test('an agent posts in the channel it opened, as itself', async () => {
   const result = await tools('agent-a').channel_create?.({
     label: 'x',

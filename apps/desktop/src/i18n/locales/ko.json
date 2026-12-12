@@ -2912,6 +2912,7 @@
   "Mutable": "변경 가능",
   "Mutations": "변경 작업",
   "Mutations only": "변경 작업만",
+  "Mute mobile notifications when no message is sent": "메시지를 보내지 않았을 때 모바일 알림 끄기",
   "My Hetzner Project": "내 Hetzner 프로젝트",
   "My Linode Account": "내 Linode 계정",
   "My connections": "내 연결",

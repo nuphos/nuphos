@@ -10,6 +10,7 @@ import { pushDeviceStore } from './devices'
 import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
 import { apsSound, showingOnCard, splitByCard } from './live-activity-quiet'
+import { quietCompletion } from './notifiable-run'
 import { notificationIdentity } from './notification-identity'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
 import { watcherCanRead } from './watchers'
@@ -196,7 +197,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
           const plan = outcome.kind === 'failed' ? null : await planNumber(run, conversation)
 
           // Silence never hides approvals, errors, or plans discovered outside MCP.
-          if (outcome.kind === 'finished' && !outcome.text.trim() && plan === null) return null
+          if (plan === null && quietCompletion(outcome, run, conversation)) return null
 
           return { text: outcomeBody(outcome, plan), quiet: outcome.kind === 'finished' && !plan }
         },

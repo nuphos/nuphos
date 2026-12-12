@@ -206,6 +206,7 @@ export const agentApi = {
       messageTemplate?: string
       cronExpression?: string
       targetSessionId?: string
+      quietWhenNoPost?: boolean
       enabled?: boolean
     },
     teamId?: string,

@@ -105,6 +105,7 @@ export type AgentRun = {
   channelIds?: string[]
   /** Every message the turn started with was a channel's wake-up notice. */
   channelWoken?: boolean
+  quietWhenNoPost?: boolean
   frames: string[]
   /** The last runtime snapshot this run carried, to drop an unchanged repeat. */
   lastRuntimeSnapshot?: string

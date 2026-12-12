@@ -52,6 +52,7 @@ export type TriggerRunParams = {
   channelIds?: string[]
   /** Only channel posts started this turn: its end is not pushed to the owner. */
   channelWoken?: boolean
+  quietWhenNoPost?: boolean
 }
 
 export type AgentRunOutcome = {

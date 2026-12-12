@@ -2912,6 +2912,7 @@
   "Mutable": "可变",
   "Mutations": "变更",
   "Mutations only": "仅变更",
+  "Mute mobile notifications when no message is sent": "未发送消息时，跳过手机推送通知",
   "My Hetzner Project": "我的 Hetzner 项目",
   "My Linode Account": "我的 Linode 账号",
   "My connections": "我的连接",

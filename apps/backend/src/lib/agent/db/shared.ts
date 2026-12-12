@@ -142,6 +142,7 @@ export type AgentConversation = ConversationTaskState & {
   initialSessionConfig?: RuntimeDefaults
   /** The project: a folder on this runtime's computer, picked when the task starts and never changed. */
   workspace?: { kind: 'folder'; path: string; runtimeId: string }
+  lastChannelPostTurnKey?: string
   claudeCodePreviewContext?: ConversationPreviewContext
   // What became of whatever the inner agent process left running — background
   // tasks, monitors, watchers. `session_lost` is a resume answering that the

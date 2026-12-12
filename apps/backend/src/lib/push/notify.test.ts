@@ -277,6 +277,70 @@ describe('turn notifier', () => {
     expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'Provider failed' } } })
   })
 
+  test('a quiet Trigger skips an internal summary, a read and a failed send', async () => {
+    const frames = [
+      frame({ type: 'tool-input-available', toolName: 'channel_read', toolCallId: 'read' }),
+      frame({ type: 'tool-output-available', toolCallId: 'read' }),
+      frame({ type: 'tool-input-available', toolName: 'channel_post', toolCallId: 'failed' }),
+      frame({ type: 'tool-output-error', toolCallId: 'failed' }),
+      ...finishedFrames,
+    ]
+
+    await notifier().runEnded(run({ quietWhenNoPost: true, frames }))
+    expect(sent).toEqual([])
+  })
+
+  test.each(['channel_post', 'send_message_to_thread', 'request_user_decision'])(
+    'a quiet Trigger still notifies after %s',
+    async (toolName) => {
+      const frames = [
+        frame({ type: 'tool-input-available', toolName, toolCallId: 'write' }),
+        frame({ type: 'tool-output-available', toolCallId: 'write', output: { posted: true } }),
+        ...finishedFrames,
+      ]
+
+      await notifier().runEnded(run({ quietWhenNoPost: true, frames }))
+      expect(sent.length).toBeGreaterThan(0)
+    },
+  )
+  test('a Full Access post without tool frames only unmutes its own turn', async () => {
+    const push = notifier({
+      conversation: async () => ({
+        userId: 'owner-1',
+        watcherIds: ['user-1'],
+        lastChannelPostTurnKey: 'posted',
+      }),
+    })
+    const finish = (requestId: string) =>
+      push.runEnded(run({ quietWhenNoPost: true, trace: { userId: 'user-1', requestId } }))
+
+    await finish('another')
+    expect(sent).toEqual([])
+    await finish('posted')
+    expect(sent.length).toBeGreaterThan(0)
+  })
+
+  test('a quiet Trigger still reports errors', async () => {
+    await notifier().runEnded(
+      run({
+        quietWhenNoPost: true,
+        frames: [frame({ type: 'error', errorText: 'Provider failed' })],
+      }),
+    )
+    expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'Provider failed' } } })
+  })
+  test('a quiet Trigger still asks for approval', async () => {
+    await notifier().runEnded(run({ quietWhenNoPost: true, awaitingAuthorization: true }))
+    expect(sent.length).toBeGreaterThan(0)
+  })
+  test('a quiet Trigger still announces plans', async () => {
+    planNumber = 7
+    await notifier().runEnded(run({ quietWhenNoPost: true }))
+    expect(sent[0]?.payload).toMatchObject({
+      aps: { alert: { body: 'Plan #7 is waiting for approval' } },
+    })
+  })
+
   test('announces a plan proposed during the turn', async () => {
     planNumber = 7
     await notifier().runEnded(run())

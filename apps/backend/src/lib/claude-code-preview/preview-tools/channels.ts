@@ -8,6 +8,7 @@ import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
+import { recordChannelPostTurn } from '@/lib/agent/db/conversations-runtime'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
@@ -245,20 +246,25 @@ export function channelToolModule(): PreviewToolModule {
               ? []
               : [...refs.slice(0, 10 - cards.length), ...cards].map(entityRefPart)
 
-            await postAsAgent(
-              id,
-              speaker,
-              text,
-              [...parts, ...objects],
-              replyTo,
-              undefined,
-              self.sessionId,
-            ).catch(async (err: unknown) => {
+            try {
+              const sent = await postAsAgent(
+                id,
+                speaker,
+                text,
+                [...parts, ...objects],
+                replyTo,
+                undefined,
+                self.sessionId,
+              )
+
+              if (!sent) throw new Error('The Bot is no longer in this channel.')
+            } catch (err) {
               // A card whose post never went out points at nothing.
               if (typeof requestId === 'string')
                 await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId)
               throw err
-            })
+            }
+            await recordChannelPostTurn(ctx)
             const posted = { posted: true, channelId: id, files: files.length }
 
             if (decision) return { ...posted, decision: asked }

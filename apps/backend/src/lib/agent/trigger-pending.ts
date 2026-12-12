@@ -10,22 +10,23 @@ import type { PendingUserMessage } from './pending-messages'
 
 type Deps = {
   archived: (sessionId: string) => Promise<boolean>
-  live: (triggerId: string, sessionId: string) => Promise<boolean>
+  live: (triggerId: string, sessionId: string) => Promise<boolean | 'quiet'>
 }
 
 const deps: Deps = {
   archived: async (sessionId) => Boolean((await getConversationBySessionId(sessionId))?.archivedAt),
-  live: async (triggerId, sessionId) =>
-    Boolean(
-      await agentTriggers().findOne(
-        {
-          _id: new ObjectId(triggerId),
-          targetSessionId: sessionId,
-          enabled: true,
-        },
-        { projection: { _id: 1 } },
-      ),
-    ),
+  live: async (triggerId, sessionId) => {
+    const trigger = await agentTriggers().findOne(
+      {
+        _id: new ObjectId(triggerId),
+        targetSessionId: sessionId,
+        enabled: true,
+      },
+      { projection: { quietWhenNoPost: 1 } },
+    )
+
+    return trigger?.quietWhenNoPost ? 'quiet' : Boolean(trigger)
+  },
 }
 
 /** Drop stale Trigger deliveries without affecting human or other resource messages. */
@@ -41,7 +42,13 @@ export async function liveTriggerMessages(
   for (const message of messages) {
     const id = triggerIdOf(message)
 
-    if (!id || (!archived && (await check.live(id, sessionId)))) kept.push(message)
+    if (!id) {
+      kept.push(message)
+      continue
+    }
+    const state = !archived && (await check.live(id, sessionId))
+
+    if (state) kept.push({ ...message, quietWhenNoPost: state === 'quiet' })
     else
       logEvent('info', 'agent.trigger_fire.dropped', {
         session_id: sessionId,
