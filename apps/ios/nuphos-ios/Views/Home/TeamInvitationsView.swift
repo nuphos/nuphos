@@ -245,7 +245,6 @@ struct TeamInvitationsSheet: View {
             ScrollView {
                 TeamInvitationsList(invitations: invitations) { answered, _ in
                     invitations.removeAll { $0.id == answered.id }
-                    if invitations.isEmpty { dismiss() }
                 }.padding(16)
             }
             .background(Theme.canvas)
@@ -256,6 +255,9 @@ struct TeamInvitationsSheet: View {
                     Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
                 }
             }
+        }
+        .onChange(of: invitations.isEmpty, initial: true) { _, empty in
+            if empty { dismiss() }
         }
         .presentationDetents([.medium, .large])
     }
