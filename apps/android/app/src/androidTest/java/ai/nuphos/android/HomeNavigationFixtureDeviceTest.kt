@@ -125,7 +125,6 @@ class HomeNavigationFixtureDeviceTest {
                 val updateSubscription = computerNotificationsFixture && path == "/push/computer-subscriptions/fixture-mac" &&
                     request.method == "PUT"
                 val teamRead = request.method == "GET" && path == "/teams"
-                val invitationsRead = request.method == "GET" && path == "/invitations"
                 val discovery = request.method == "GET" && path == "/teams/discoverable"
                 val favorites = request.method == "GET" && path in setOf("/teams/${a.id}/favorites", "/teams/${b.id}/favorites")
                 val archive = request.method == "PATCH" && path == "/agent/conversations/fixture-chat/archive" && request.url.queryParameter("teamId") == a.id
@@ -144,7 +143,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -165,7 +164,6 @@ class HomeNavigationFixtureDeviceTest {
                         """{"devices":[{"deviceId":"fixture-mac","label":"Fixture Mac","online":true},{"deviceId":"fixture-other","label":"Other computer","online":false}]}"""
                     else """{"devices":[]}"""
                     teamRead -> { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
-                    invitationsRead -> """{"invitations":[]}"""
                     discovery -> "{\"teams\":[]}"
                     archive -> {
                         val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
