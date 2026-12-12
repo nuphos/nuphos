@@ -7,7 +7,6 @@ type Scope = { ownerId: string; deviceId: string }
 
 /** What each share collection holds, by collection name. */
 const tables: Record<string, Row[]> = {
-  agent_device_share_approvals: [],
   agent_device_share_trusts: [],
 }
 /** The computers that are still registered. */
@@ -92,12 +91,6 @@ const { dropOrphanedShareState } = await import('./local-share-orphans')
 
 function seat() {
   registryUnreadable = false
-  tables.agent_device_share_approvals = [
-    { ownerId: 'alice', deviceId: 'gone', teamId: 'team-1', actorId: 'bob' },
-    { ownerId: 'alice', deviceId: 'gone', teamId: 'team-2', actorId: 'bob' },
-    { ownerId: 'alice', deviceId: 'here', teamId: 'team-1', actorId: 'bob' },
-    { ownerId: 'bob', deviceId: 'gone', teamId: 'team-1', actorId: 'alice' },
-  ]
   tables.agent_device_share_trusts = [
     { ownerId: 'alice', deviceId: 'gone', teamId: 'team-1', actorId: 'bob' },
     { ownerId: 'alice', deviceId: 'here', teamId: 'team-1', actorId: 'bob' },
@@ -123,7 +116,6 @@ test('running it again with nothing orphaned leaves every row alone', async () =
   await dropOrphanedShareState()
 
   expect(await dropOrphanedShareState()).toBe(0)
-  expect(tables.agent_device_share_approvals).toHaveLength(4)
   expect(tables.agent_device_share_trusts).toHaveLength(1)
 })
 
