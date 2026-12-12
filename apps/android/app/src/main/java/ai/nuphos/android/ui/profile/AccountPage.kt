@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The Account sheet, as iOS presents ProfileSheet with `.sheet`: it rises from the bottom to the
- * large detent, leaves a 10dp gap under the status bar, has 38dp top corners and no drag indicator
+ * large detent, leaves an 8dp gap under the status bar, has 38dp top corners and no drag indicator
  * (iOS hides it with a single detent), and closes on swipe down, system back or [content]'s `close`.
  * Pages pushed inside it ([PushedPage]) stack within the sheet like the iOS NavigationStack.
  */
@@ -51,7 +51,7 @@ internal fun AccountSheet(onDismiss: () -> Unit, content: @Composable (close: ()
     val scope = rememberCoroutineScope()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp).testTag("account-sheet"),
+        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp).testTag("account-sheet"),
         sheetState = state,
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
         containerColor = MaterialTheme.colorScheme.background,
