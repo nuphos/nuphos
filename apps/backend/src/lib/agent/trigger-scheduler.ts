@@ -46,7 +46,7 @@ export async function initTriggerScheduler(): Promise<boolean> {
   _worker = new Worker(
     AGENT_TRIGGER_QUEUE,
     // A stall during a job names it, as it names the requests being served.
-    async (job) =>
+    async (job, token) =>
       serving('job', job.name, async () => {
         if (job.name === 'task-report') {
           const { deliverTaskReport } = await import('./task-report-delivery')
@@ -63,9 +63,10 @@ export async function initTriggerScheduler(): Promise<boolean> {
           return
         }
         if (job.name === 'resource-session-turn') {
-          const { executeResourceTurn } = await import('./resource-turn')
+          const { executeResourceBatch } = await import('./resource-turn')
+          const { runResourceJob } = await import('./resource-window')
 
-          await executeResourceTurn(job.data)
+          await runResourceJob(job, token, executeResourceBatch)
 
           return
         }
