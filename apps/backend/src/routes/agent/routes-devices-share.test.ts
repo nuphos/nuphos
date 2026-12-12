@@ -364,6 +364,7 @@ test('teammates who lose the share lose the trust too', async () => {
 
 test('retired share approval routes no longer handle requests', async () => {
   const { server, calls } = app()
+
   for (const [method, path] of [
     ['GET', '/devices/share-approvals?teamId=team'],
     ['GET', '/devices/share-approvals/mine?sessionId=s1'],

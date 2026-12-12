@@ -70,5 +70,6 @@ export function bannerCopy(
           ? { label: t('Switch runtime'), run: onSwitchAgent }
           : null,
     }
+
   return reachabilityCopy(reachability, control, fix, fixes, onSwitchAgent)
 }
