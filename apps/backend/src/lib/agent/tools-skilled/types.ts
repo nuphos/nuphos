@@ -56,6 +56,8 @@ export type ExplicitUserDecision = {
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: DecisionQuestion[]
+  /** Transfer groups the agent pushed, shown as file cards with the question. */
+  files?: string[]
 }
 
 export type DecisionQuestion = { question: string; options?: string[]; multiSelect?: boolean }

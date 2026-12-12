@@ -193,6 +193,8 @@ data class InputRequest(
     val askedAt: String? = null,
     /** Markdown the agent wrote to decide from: context, findings, links, risks. */
     val body: String? = null,
+    /** Transfer groups the agent attached to decide from, shown as file cards under the body. */
+    val files: List<String>? = null,
     /** The plan an approval decides: answered with its Approve or Reject, never in words. */
     val planId: String? = null,
     /** An integration question's providers (any access answers it), or the exact credentials it names. */

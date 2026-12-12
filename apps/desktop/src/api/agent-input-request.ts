@@ -19,6 +19,8 @@ export type AgentInputRequest = {
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: { question: string; options?: string[]; multiSelect?: boolean }[]
+  /** Transfer groups the agent pushed, shown as file cards with the question. */
+  files?: string[]
   /** The secret a `credential` request asks for, the providers an `integration` one connects (any access) or the member's own credentials it asks for (only selecting one answers), or the plan it approves. */
   secretName?: string
   /** The details a `credential` request asks for in one card, and the site they are entered on. */

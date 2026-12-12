@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ChatIcon } from '../channels/channelParts'
 
-import { botChatRows } from './bot-status'
+import { botChatRow } from './bot-status'
 import { BotPinFace } from './BotPinFace'
 import { chatSidebarItem } from './chat-item'
 
@@ -210,12 +210,10 @@ test("a Bot's row shows typing dots exactly while its chat does, else its latest
     !markup(at('kid').foldedStatus).includes('animate-spin'),
     "a Bot's own sub-agent shows no spinner on it when folded",
   )
-  const copies = items.filter((item) => item.parentKey === 'agent-session:resting-chat')
-
-  assert.equal(copies.length, 1)
-  assert.ok(
-    !markup(copies[0]?.foldedStatus).includes('animate-spin'),
-    'a folded Bot shows no spinner for its sub-Task',
+  assert.equal(
+    items.filter((item) => item.key === 'agent-session:kid').length,
+    1,
+    "a Bot's sub-Task is one row, which its chat's tree nests",
   )
   assert.ok(markup(at('task').trailing).includes('animate-spin'), 'a Task keeps its spinner')
 })
@@ -230,37 +228,6 @@ test('a pinned face receives its actual rendering size rather than a larger wrap
   const html = markup(result)
 
   assert.equal((html.match(/width:56px;height:56px/g) ?? []).length, 2, html)
-})
-
-test('Bots show actual sub-agents directly, without a duplicate own Task', () => {
-  const chat = { ...item(), key: 'chat', channel: true, bot: false }
-  const bot = { conversation, runtimeState: undefined }
-  const kid = {
-    conversation: { ...conversation, sessionId: 'kid', parentSessionId: conversation.sessionId },
-    runtimeState: undefined,
-  }
-  const rows = botChatRows({
-    chat,
-    bot,
-    kids: [kid],
-    faces: [],
-    teamId: 'team-a',
-    unread: false,
-    openId: 'kid',
-  })
-
-  assert.equal(
-    rows[1]?.active,
-    true,
-    'a Bot task opened directly still highlights its only sidebar row',
-  )
-  assert.deepEqual(
-    rows.map((row) => [row.key, row.parentKey]),
-    [
-      ['chat', undefined],
-      ['agent-session:kid', 'chat'],
-    ],
-  )
 })
 
 test('a Bot an agent nested is a top-level Bot; a nested Task keeps its parent', () => {
@@ -302,14 +269,12 @@ test('a Bot question stays out of the preview, which keeps the newest post, and 
   }
 
   for (const unread of [false, true]) {
-    const [row] = botChatRows({
+    const row = botChatRow({
       chat,
       bot,
       kids: [],
       faces: [],
-      teamId: 'team-a',
       unread,
-      openId: undefined,
     })
 
     // A pinned face says the question over its face, as it does an unread post.
@@ -348,15 +313,13 @@ test('a question snoozed to a time still to come keeps the waiting dot off its r
 test('a Bot says "Getting started" only until its setup chat is opened', () => {
   const chat = { ...item(), key: 'chat', channel: true, preview: 'The newest reply' }
   const previewNode = (botOnboarding: 'pending' | 'active' | 'completed') =>
-    botChatRows({
+    botChatRow({
       chat,
       bot: { conversation: { ...conversation, botOnboarding }, runtimeState: undefined },
       kids: [],
       faces: [],
-      teamId: 'team-a',
       unread: false,
-      openId: undefined,
-    })[0]?.previewNode
+    })?.previewNode
 
   assert.notEqual(previewNode('pending'), undefined)
   assert.equal(previewNode('active'), undefined)
@@ -378,14 +341,12 @@ test('finishing Bot work restores the latest chat post, never its older Task pre
     runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const make = (state: 'active' | 'idle') =>
-    botChatRows({
+    botChatRow({
       chat,
       bot: { ...bot, runtimeState: { ...bot.runtimeState, state } },
       kids: [],
-      teamId: 'team-a',
       unread: false,
-      openId: 'chat',
-    })[0]
+    })
 
   assert.ok(make('active')?.previewNode, 'the indicator takes the preview line while busy')
   const finished = make('idle')
@@ -417,15 +378,13 @@ test("a busy Bot's chat row never previews the Bot's own transcript, only the ch
     runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const row = (state: 'active' | 'idle') =>
-    botChatRows({
+    botChatRow({
       chat,
       bot: { ...bot, runtimeState: { ...bot.runtimeState, state } },
       kids: [],
       faces: [],
-      teamId: 'team-a',
       unread: false,
-      openId: undefined,
-    })[0]
+    })
   const busy = row('active')
 
   assert.ok(isValidElement(busy?.previewNode))
@@ -446,14 +405,12 @@ test("a Bot whose last run failed keeps the chat's newest post, with the alert m
     preview: 'The newest reply posted in this chat',
   }
   const failed = { state: 'idle' as const, schemaVersion: 2 as const, phase: 'failed' }
-  const [failedRow] = botChatRows({
+  const failedRow = botChatRow({
     chat,
     bot: { conversation, runtimeState: failed },
     kids: [],
     faces: [],
-    teamId: 'team-a',
     unread: false,
-    openId: undefined,
   })
 
   assert.equal(failedRow?.previewNode, undefined)
@@ -463,14 +420,12 @@ test("a Bot whose last run failed keeps the chat's newest post, with the alert m
 })
 
 test('an unread Bot with no failure leaves the mark empty, so its pinned face shows the dot', () => {
-  const [unreadRow] = botChatRows({
+  const unreadRow = botChatRow({
     chat: { ...item(), key: 'chat', channel: true },
     bot: { conversation, runtimeState: { state: 'idle', schemaVersion: 2 } },
     kids: [],
     faces: [],
-    teamId: 'team-a',
     unread: true,
-    openId: undefined,
   })
 
   assert.equal(unreadRow?.dot, 'unread')

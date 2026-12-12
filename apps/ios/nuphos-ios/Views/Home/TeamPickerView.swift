@@ -53,13 +53,17 @@ struct TeamSelectionLabel: View {
 struct TeamAvatar: View {
     let team: Team
     var size: CGFloat = 24
+    /// The placeholder's background.
+    var tint: Color = Theme.surface
+    /// A thin ring around the image, for an avatar shown on a card.
+    var ringed = false
 
     var body: some View {
         AsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             ZStack {
-                Theme.surface
+                tint
                 Text(String(team.name.prefix(2)).uppercased())
                     .font(.system(size: size * 0.4, weight: .semibold))
                     .foregroundStyle(Theme.body)
@@ -67,6 +71,7 @@ struct TeamAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.25))
+        .overlay { if ringed { RoundedRectangle(cornerRadius: size * 0.25).strokeBorder(Theme.hairline, lineWidth: 1) } }
         .accessibilityHidden(true)
     }
 }

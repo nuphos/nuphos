@@ -138,6 +138,7 @@ internal fun BotQuestionCard(
                         color = MaterialTheme.colorScheme.onSurface, maxLines = if (open) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { open = !open }.semantics { heading() }.testTag("bot-question-title"))
                     question.ownBody?.let { Spacer(Modifier.height(4.dp)); QuestionBody(question.id, it, onLink) }
+                    QuestionFiles(question, Modifier.padding(top = 12.dp))
                 }
                 val desktop = question.request.desktop?.takeIf {
                     question.request.category == "computer" && it.display in 0..65535

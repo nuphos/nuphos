@@ -16,7 +16,6 @@
     <string name="queue_message">メッセージをキューに追加…</string>
     <string name="send">送信</string>
     <string name="stop">停止</string>
-    <string name="coming_soon">Nuphos アプリに近日登場します。</string>
     <string name="no_chats">タスクはまだありません</string>
     <string name="no_chats_body">あなたが始めたタスクがここに表示されます。+ をタップして始めましょう。</string>
     <string name="couldnt_load_chats">タスクを読み込めませんでした</string>

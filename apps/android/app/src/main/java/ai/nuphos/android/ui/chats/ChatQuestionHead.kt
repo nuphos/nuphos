@@ -1,13 +1,13 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.R
+import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.model.ReplyFiles
 import ai.nuphos.android.model.TransferUpload
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
-import ai.nuphos.android.ui.chat.TransferCard
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.theme.IosText
@@ -49,6 +49,7 @@ internal fun ChatQuestionHead(question: BotQuestion, showsFrom: Boolean, onOpen:
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp), fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface)
         question.ownBody?.let { Spacer(Modifier.height(4.dp)); QuestionBody(question.id, it, onLink) }
+        QuestionFiles(question, Modifier.padding(top = 12.dp))
     }
 }
 
@@ -116,19 +117,33 @@ private fun QuestionMarkdown(text: String, modifier: Modifier, onLink: ((String)
     val segments = remember(text) { ReplyFiles.segments(text) }
     val only = segments.singleOrNull() as? ReplyFiles.Segment.Text
     if (only != null) return MarkdownText(only.text, modifier, onLink = onLink, compact = compact, bodyStyle = bodyStyle)
-    val store = LocalAgentStore.current
-    val auth = LocalAuthSession.current
-    val teamId = store.selectedTeam?.id
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         segments.forEach { segment ->
             when (segment) {
                 is ReplyFiles.Segment.Text -> MarkdownText(segment.text, onLink = onLink, compact = compact, bodyStyle = bodyStyle)
-                is ReplyFiles.Segment.Files -> if (teamId != null) {
-                    val allowed = { auth.aiAllowed && store.selectedTeam?.id == teamId }
-                    TransferCard(TransferUpload(segment.groupId, emptyList()), { store.transferGroup(teamId, segment.groupId) },
-                        allowed(), allowed, compact = true)
-                }
+                is ReplyFiles.Segment.Files -> QuestionFileGroups(listOf(segment.groupId))
             }
         }
     }
+}
+
+/** The files the agent attached to decide from (`files`), under the body. */
+@Composable
+internal fun QuestionFiles(question: BotQuestion, modifier: Modifier = Modifier) {
+    val files = question.request.files.orEmpty()
+    if (files.isNotEmpty()) Box(modifier) { QuestionFileGroups(files) }
+}
+
+/**
+ * Groups of files read with the viewer's access to the team, as a reply's are, and drawn as a channel post's:
+ * images and videos in one grid that opens the pager, where a video plays.
+ */
+@Composable
+private fun QuestionFileGroups(groupIds: List<String>) {
+    val store = LocalAgentStore.current
+    val auth = LocalAuthSession.current
+    val teamId = store.selectedTeam?.id ?: return
+    val downloads = remember { TransferDownloads() }
+    ChannelFiles(groupIds.map { TransferUpload(it, emptyList()) }, mine = false, { store.transferGroup(teamId, it) },
+        { auth.aiAllowed && store.selectedTeam?.id == teamId }, downloads)
 }

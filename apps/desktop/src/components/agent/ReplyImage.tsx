@@ -5,12 +5,12 @@ import { parseAtlasError } from '../../api/errors'
 import { t } from '../../i18n'
 import { toast } from '../ui/toast'
 
+import { ImageLightbox } from './panel/ImageLightbox'
 import { MediaPreview } from './panel/MediaPreview'
-import { ImageLightbox } from './panel/messageInline'
 import { MEDIA_FRAME, viewerKind } from './panel/transferDownloads'
 
 import type { PdfSource } from './panel/MediaPreview'
-import type { LightboxImage } from './panel/messageInline'
+import type { LightboxImage } from './panel/viewerItems'
 import type { FileTransferGroup } from '../../types'
 
 /** What the lightbox shows this reply full size: a PDF is framed from its record, anything else is its own link. */

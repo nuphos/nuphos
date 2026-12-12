@@ -18,6 +18,12 @@ mock.module('../MessageResponse', () => ({
     createElement('div', { 'data-team-id': teamId }, children),
 }))
 
+// The files a question attaches, as the ids and team they are read with.
+mock.module('../../channels/ChannelFiles', () => ({
+  PushedFiles: ({ teamId, groupIds }: { teamId: string; groupIds: string[] }) =>
+    createElement('div', { 'data-files': groupIds.join(','), 'data-files-team': teamId }),
+}))
+
 const { ChoiceCard } = await import('./ChoiceCard')
 const { CardConversationContext, ConnectCardContext } = await import('./connectCardContext')
 
@@ -527,5 +533,49 @@ test("a card reads its body with the asking conversation's team, so a file it ci
   )
 
   assert.equal(body?.getAttribute('data-team-id'), 'team')
+  await act(() => root.unmount())
+})
+
+test("a card shows the files the agent attached, read with the asking conversation's team", async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const card = (files?: string[]) =>
+    createElement(
+      CardConversationContext.Provider,
+      { value: { teamId: 'team', sessionId: 'task-1' } },
+      createElement(ChoiceCard, {
+        toolCallId: 'q-attached',
+        category: 'approval',
+        question: 'Ship the new header?',
+        body: 'The new header, as built.',
+        options: ['Ship it', 'Wait'],
+        ...(files ? { files } : {}),
+        state: 'open',
+      }),
+    )
+
+  await act(() => root.render(card(['0123456789abcdef01234567'])))
+  const files = container.querySelector('[data-files]')
+
+  assert.equal(files?.getAttribute('data-files'), '0123456789abcdef01234567')
+  assert.equal(files?.getAttribute('data-files-team'), 'team')
+  await act(() => root.render(card()))
+  assert.equal(container.querySelector('[data-files]'), null)
   await act(() => root.unmount())
 })

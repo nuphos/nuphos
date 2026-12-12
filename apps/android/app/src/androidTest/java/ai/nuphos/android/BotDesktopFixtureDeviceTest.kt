@@ -6,7 +6,9 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -734,8 +736,10 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-inbox-position").assertTextEquals("1/2")
         compose.onAllNodes(hasTestTag("bot-question") and inPanel).assertCountEquals(1)
         compose.onNodeWithTag("bot-inbox-previous").assertIsNotEnabled()
+        // The panel's sub-task rows repeat each question's title, so look for it on the card itself.
+        val onCard = hasAnyAncestor(hasTestTag("bot-question")) and inPanel
         // Whichever question comes first, an answer typed into one survives paging away and back.
-        val typedFirst = compose.onAllNodes(hasText("Ship 0.26 on Friday?") and inPanel).fetchSemanticsNodes().isNotEmpty()
+        val typedFirst = compose.onAllNodes(hasText("Ship 0.26 on Friday?") and onCard).fetchSemanticsNodes().isNotEmpty()
         if (!typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
         compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
         compose.onNodeWithTag(if (typedFirst) "bot-inbox-next" else "bot-inbox-previous").performClick()
@@ -756,7 +760,7 @@ class BotDesktopFixtureDeviceTest {
         assertEquals("Features", org.json.JSONObject(sentAnswers.single()).getJSONArray("choices").getString(0))
         // The question left takes its place, and there is nothing to page.
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox-position").fetchSemanticsNodes().isEmpty() }
-        compose.onNode(hasText("Ship 0.26 on Friday?") and inPanel).assertIsDisplayed()
+        compose.onNode(hasText("Ship 0.26 on Friday?") and onCard).assertIsDisplayed()
         compose.onNode(hasSetTextAction() and inPanel and hasText("Friday works")).assertIsDisplayed()
     }
 
@@ -768,7 +772,8 @@ class BotDesktopFixtureDeviceTest {
         openInbox()
         val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
         val inBody = hasAnyAncestor(hasTestTag("bot-question-body")) and hasAnyAncestor(hasTestTag("bot-question")) and inPanel
-        val file = hasContentDescription("Save release-notes.pdf") and inBody
+        // A file that is not an image or video is a channel post's Save chip (#6599), named by its click label.
+        val file = SemanticsMatcher("saves release-notes.pdf") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Save release-notes.pdf" } and inBody
         reach("No file card for release-notes.pdf in the inbox card's body while it is cut") { compose.onAllNodes(file, useUnmergedTree = true) }
         compose.onAllNodes(file, useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodes(hasText("_reply-images", substring = true) and inPanel, useUnmergedTree = true).assertCountEquals(0)

@@ -34,7 +34,7 @@
     },
     { "name": "libnodeexec.so", "component": "node", "version": "24.23.0", "license": "MIT", "source": { "type": "local", "from": "build-all.sh node" }, "sha256": "dec252e8f53e7f1ac4a39c05a23ac85931fb40826f2c4678c87a645ad83ebd55" },
     { "name": "libc++_shared_so.so", "component": "node", "license": "Apache-2.0 WITH LLVM-exception", "source": { "type": "local", "from": "build-all.sh node (the NDK r30 libc++)" }, "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df" },
-    { "name": "libopenab.so", "component": "openab", "version": "0.10.0", "license": "MIT", "source": { "type": "local", "from": "build-all.sh ndk" }, "sha256": "08fedcf55f4874b934317a89b2dfb95237d36dc09b68b9558418578aa3af6468" },
+    { "name": "libopenab.so", "component": "openab", "version": "0.10.0", "license": "MIT", "source": { "type": "local", "from": "build-all.sh ndk" }, "sha256": "998cac4fdf2f9f8d18c29216a286cbec02d30155ebcde366580d2d9a6cd97210" },
     { "name": "libbusybox.so", "component": "tools", "version": "1.37.0", "license": "GPL-2.0-only", "source": { "type": "local", "from": "build-all.sh busybox" }, "sha256": "44bbb42b90192d3e99fdecc182cdce04d9b70c52ee99b2c1f5a180cf83be9660" },
     { "name": "librg.so", "component": "tools", "version": "16.0.0", "license": "MIT OR Unlicense", "source": { "type": "local", "from": "build-all.sh ripgrep" }, "sha256": "8a45ddae6e6ec1f7ff36c32a1c3c07898c3246f4ddc1a23320bf78d4632a3bfe" },
     { "name": "libjq.so", "component": "tools", "version": "1.8.2", "license": "MIT", "source": { "type": "local", "from": "build-all.sh jq" }, "sha256": "eed3d42625dab2a6d401a223e79847dbba1eb6807951046568d777aeac3b3da5" },

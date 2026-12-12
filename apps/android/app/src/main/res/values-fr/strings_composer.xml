@@ -34,6 +34,7 @@
     <string name="composer_paste">Coller</string>
     <string name="composer_paste_failed">Impossible de coller cet élément. Essayez de le choisir depuis Fichiers.</string>
     <string name="composer_runtime_usage">Utilisation du Runtime</string>
+    <string name="composer_switch_runtime_label">Changer d’environnement d’exécution, %1$s</string>
     <string name="composer_queue_message">Mettre en file d’attente</string>
     <string name="composer_send_to_current_reply">Envoyer dans la réponse en cours</string>
     <string name="composer_remove">Retirer</string>

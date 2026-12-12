@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 
-import { TITLEBAR_ROW_H, TITLEBAR_TOP_INSET } from './window-titlebar'
+import { TITLEBAR_ROW_H, TITLEBAR_TOP_INSET } from './window-titlebar.ts'
 
 import type { WebContents } from 'electron'
 
@@ -19,6 +19,35 @@ export function zoom(contents: WebContents, step: ZoomStep) {
   }
   // 0.5 is the level step Chromium and Electron's own roles use.
   contents.zoomLevel += step === 'in' ? 0.5 : -0.5
+}
+
+// Renderers showing something that zooms on its own, such as the image viewer,
+// which take ⌘= / ⌘- / ⌘0 from page zoom until they let go or the page reloads.
+// The keys never reach their page as keys: zoomForKey sends it the step instead.
+const claimed = new WeakSet<WebContents>()
+const tracked = new WeakSet<WebContents>()
+
+ipcMain.on('app:pageZoomKeysClaimed', (event, value: unknown) => {
+  const contents = event.sender
+
+  if (value !== true) {
+    claimed.delete(contents)
+
+    return
+  }
+  claimed.add(contents)
+  if (tracked.has(contents)) return
+  tracked.add(contents)
+  contents.on('did-navigate', () => claimed.delete(contents))
+})
+
+/**
+ * ⌘= / ⌘- / ⌘0, already kept from the page and the View menu's accelerators by the
+ * caller: the window zooms, unless its page claimed the keys, which gets the step.
+ */
+export function zoomForKey(contents: WebContents, step: ZoomStep) {
+  if (claimed.has(contents)) contents.send('app:pageZoomKey', step)
+  else zoom(contents, step)
 }
 
 /** ⌘= / ⌘+ / ⌘- / ⌘0, with the modifier already checked by the caller. */

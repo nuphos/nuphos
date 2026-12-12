@@ -1,5 +1,6 @@
 // Follow-ups to request_user_decision: the agent lists, corrects or withdraws
 // the questions it asked while they are still open in the user's Inbox.
+import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import {
   listOpenInputRequests,
@@ -12,6 +13,8 @@ import { queuedAnswers } from '@/lib/agent/pending-queue'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
+
+import { owner } from './channel-members'
 
 import type { PreviewToolContext } from '../preview-tool-context'
 import type { AiSdkToolLike } from './ai-sdk-adapter'
@@ -163,6 +166,25 @@ export async function aboutRefs(
   }
 
   return refs
+}
+
+/**
+ * The files a question shows, as channel_post takes them: finished groups pushed in
+ * this team, which any member who sees the question can then read. Or why one is not.
+ */
+export async function questionFiles(
+  ctx: PreviewToolContext,
+  files: unknown,
+): Promise<string[] | string> {
+  if (!Array.isArray(files) || files.length === 0) return []
+
+  try {
+    const parts = await agentFileParts(await owner(ctx), files as string[])
+
+    return parts.map((part) => part.groupId)
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
 }
 
 /**

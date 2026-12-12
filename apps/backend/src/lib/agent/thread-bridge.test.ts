@@ -333,6 +333,15 @@ describe('conversation-scoped thread tools', () => {
     })
   })
 
+  test("a Trigger run's thread is part of that run, so Chats never lists it without its parent", async () => {
+    Object.assign(source, {
+      metadata: { locale: 'zh-TW', trigger: { id: 'trigger-1', kind: 'scheduled' } },
+    })
+    await createAgentThread(actor, 'Wait for CI', 'CI watcher')
+
+    expect(shells[0]?.trigger).toEqual({ id: 'trigger-1', kind: 'scheduled' })
+  })
+
   test('a thread of a private parent stays private', async () => {
     Object.assign(source, { generalAccess: 'none' })
     await createAgentThread(actor, 'Wait for CI', 'CI watcher')
