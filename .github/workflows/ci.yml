@@ -179,6 +179,7 @@ jobs:
             # electron main imports these program texts from the backend.
             desktop:
               - 'apps/desktop/**'
+              - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
               # The local runtime bundles most of the runtime image (apps/runtime/README.md).
@@ -203,6 +204,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/app/src/test/resources/stream-rows.json'
             cli:
               - 'apps/cli/**'
               - '.github/workflows/ci.yml'

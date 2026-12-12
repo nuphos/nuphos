@@ -1,0 +1,34 @@
+[
+  {
+    "name": "a resumed text stream can start with a delta",
+    "events": [
+      { "type": "text-delta", "id": "a", "delta": "連線" },
+      { "type": "text-delta", "id": "a", "delta": "恢復" },
+      { "type": "text-end", "id": "a" }
+    ],
+    "rows": ["text:連線恢復"]
+  },
+  {
+    "name": "replaying a tool input after reconnect keeps one call",
+    "events": [
+      { "type": "tool-input-available", "toolCallId": "a", "toolName": "bash", "input": {} },
+      { "type": "tool-input-available", "toolCallId": "a", "toolName": "bash", "input": {} },
+      { "type": "tool-output-available", "toolCallId": "a", "output": "ok" },
+      { "type": "reasoning-delta", "delta": "Checking" },
+      { "type": "tool-input-available", "toolCallId": "b", "toolName": "bash", "input": {} }
+    ],
+    "rows": ["run:tool.a,thinking,tool.b"]
+  },
+  {
+    "name": "narration splits two tool runs",
+    "events": [
+      { "type": "tool-input-available", "toolCallId": "a", "toolName": "bash", "input": {} },
+      { "type": "tool-output-available", "toolCallId": "a", "output": "ok" },
+      { "type": "text-start", "id": "t" },
+      { "type": "text-delta", "id": "t", "delta": "Next" },
+      { "type": "text-end", "id": "t" },
+      { "type": "tool-input-available", "toolCallId": "b", "toolName": "bash", "input": {} }
+    ],
+    "rows": ["run:tool.a", "text:Next", "run:tool.b"]
+  }
+]

@@ -163,6 +163,27 @@ class ChatRowTest {
         assertTrue(row.rows.filterIsInstance<ChatRow.Tool>().last().canDecide)
     }
 
+    @Test fun sharedStreamRows() {
+        val source = javaClass.getResource("/stream-rows.json")!!.readText()
+        val examples = JsonValue.parse(source)!!.arrayValue!!
+        assertTrue(examples.isNotEmpty())
+        fun shape(row: ChatRow): String = when (row) {
+            is ChatRow.AssistantText -> "text:${row.text}"
+            is ChatRow.Tool -> "tool.${row.part.toolCallId}"
+            is ChatRow.Reasoning -> "thinking"
+            is ChatRow.ToolRun -> "run:" + row.rows.joinToString(",") { shape(it) }
+            else -> "other"
+        }
+        for (example in examples) {
+            val reducer = ai.nuphos.android.session.UIStreamReducer(ChatMessage(id = "m", parts = emptyList()))
+            for (event in example["events"]!!.arrayValue!!) reducer.apply(event)
+            val rows = ChatRow.rows(listOf(reducer.message), isStreaming = true)
+                .filterNot { it is ChatRow.Timestamp || it is ChatRow.Activity }
+            val expected = example["rows"]!!.arrayValue!!.map { it.stringValue!! }
+            assertEquals(example["name"]!!.stringValue, expected, rows.map { shape(it) })
+        }
+    }
+
     @Test fun streamedReplayUpdatesSameCallsAndHistoryKeepsTheirRun() {
         val reducer = ai.nuphos.android.session.UIStreamReducer(ChatMessage(id = "streamed", parts = emptyList()))
         fun frame(value: String) { reducer.apply(JsonValue.parse(value)!!) }
