@@ -3,18 +3,13 @@ import { AppError } from '@/lib/errors'
 
 import { getJoinedSlackChannel, isSlackChannelMember } from './destinations'
 import { getSlackBindingByWorkspaceId, resolveInstalledWorkspaceBot } from './installations'
-import { resolveSlackSelfMapping } from './self-mapping'
+import { lookupSlackUserByEmail } from './self-mapping'
 
 export type ChannelMappingAuthorizationDependencies = {
   getInstallationTeamId: (slackWorkspaceId: string) => Promise<string | null>
   resolveWorkspaceBot: (slackWorkspaceId: string) => Promise<{ botToken: string } | null>
   getMembership: (userId: string, teamId: string) => Promise<{ role?: string | null } | null>
-  getSelfSlackUserId: (input: {
-    botToken: string
-    slackWorkspaceId: string
-    teamId: string
-    nuphosUserId: string
-  }) => Promise<string | null>
+  getVerifiedSlackUserId: (botToken: string, userId: string) => Promise<string | null>
   assertBotInChannel: (botToken: string, channelId: string) => Promise<unknown>
   isChannelMember: (botToken: string, channelId: string, slackUserId: string) => Promise<boolean>
   legacyBotConfigured: () => boolean
@@ -29,15 +24,12 @@ const defaultDependencies: ChannelMappingAuthorizationDependencies = {
 
     return await getTeamMembership(userId, teamId)
   },
-  getSelfSlackUserId: async (input) =>
-    (
-      await resolveSlackSelfMapping({
-        botToken: input.botToken,
-        slackWorkspaceId: input.slackWorkspaceId,
-        teamId: input.teamId,
-        nuphosUserId: input.nuphosUserId,
-      })
-    )?.slackUserId ?? null,
+  getVerifiedSlackUserId: async (botToken, userId) => {
+    const { getNuphosUserById } = await import('@/lib/identity')
+    const email = (await getNuphosUserById(userId))?.email.trim().toLowerCase()
+
+    return email ? await lookupSlackUserByEmail(botToken, email) : null
+  },
   assertBotInChannel: getJoinedSlackChannel,
   isChannelMember: isSlackChannelMember,
   legacyBotConfigured: () => Boolean(config.slack.botToken),
@@ -52,8 +44,8 @@ const defaultDependencies: ChannelMappingAuthorizationDependencies = {
  *
  * - Workspace installed by the same team: nothing more to prove.
  * - Workspace installed by another team: the caller must be an administrator
- *   of the installing team, OR their linked Slack identity must currently be
- *   a member of that exact channel (and the bot must be able to reach it).
+ *   of the installing team, OR the Slack account the workspace reports for the
+ *   caller's email (never a typed-in mapping) must be in that exact channel.
  * - Workspace not installed: rejected — except when only the legacy shared
  *   bot is configured, which predates per-workspace installations and keeps
  *   its historical (weaker) trust model.
@@ -93,21 +85,16 @@ export async function assertChannelMappingCreationAllowed(
     )
   }
   await dependencies.assertBotInChannel(bot.botToken, input.slackChannelId)
-  const selfSlackUserId = await dependencies.getSelfSlackUserId({
-    botToken: bot.botToken,
-    slackWorkspaceId: input.slackWorkspaceId,
-    teamId: input.teamId,
-    nuphosUserId: input.userId,
-  })
+  const slackUserId = await dependencies.getVerifiedSlackUserId(bot.botToken, input.userId)
 
   if (
-    !selfSlackUserId ||
-    !(await dependencies.isChannelMember(bot.botToken, input.slackChannelId, selfSlackUserId))
+    !slackUserId ||
+    !(await dependencies.isChannelMember(bot.botToken, input.slackChannelId, slackUserId))
   ) {
     throw new AppError(
       403,
       'slack_channel_membership_required',
-      "Linking a channel served by another team's installation requires your linked Slack account to be a member of that channel, or being an administrator of the installing team",
+      "Linking a channel served by another team's installation requires the Slack account with your Nuphos email to be a member of that channel, or being an administrator of the installing team",
     )
   }
 }
