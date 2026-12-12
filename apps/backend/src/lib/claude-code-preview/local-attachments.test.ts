@@ -17,6 +17,7 @@ import type { LocalRuntimePresenceStore } from '../agent/devices/local-runtime/p
 async function desktopTunnel(
   client: string | undefined,
   paths: string[] = ['/workspace/image.png'],
+  secureFileWrite = false,
 ): Promise<{
   presence: LocalRuntimePresenceStore
   bus: TunnelBus
@@ -47,12 +48,49 @@ async function desktopTunnel(
     client,
   )
 
-  tunnel.receive(JSON.stringify({ t: 'status', status: { agents: {}, localAttachments: true } }))
+  tunnel.receive(
+    JSON.stringify({
+      t: 'status',
+      status: { agents: {}, localAttachments: true, secureFileWrite },
+    }),
+  )
   tunnel.receive(JSON.stringify({ t: 'pong' }))
   await new Promise((resolve) => setTimeout(resolve, 5))
 
   return { presence, bus, tunnel, opened: () => opened, sent }
 }
+
+test('a secure card requires a separate batch before any transfer', async () => {
+  const files = [{ name: 'field', url: 'data:text/plain,test', size: 4 }]
+
+  for (const supported of [false, true]) {
+    const desktop = await desktopTunnel('nuphos-desktop/dev', undefined, supported)
+
+    try {
+      const result = localAttachments(
+        'team',
+        'owner',
+        'local_owner_device',
+        files,
+        {
+          bus: desktop.bus,
+          presence: desktop.presence,
+        },
+        true,
+      )
+
+      if (supported) {
+        await result
+        expect(desktop.sent).toEqual([{ files }])
+      } else {
+        await expect(result).rejects.toMatchObject({ code: 'runtime_outdated' })
+        expect(desktop.opened()).toBe(false)
+      }
+    } finally {
+      desktop.tunnel.closed()
+    }
+  }
+})
 
 test('a Desktop that cannot take a value inline is refused as outdated, not as a failure', async () => {
   const desktop = await desktopTunnel('nuphos-desktop/0.94.0')
