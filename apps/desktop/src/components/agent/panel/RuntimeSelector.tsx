@@ -39,9 +39,6 @@ export type RuntimeControl = {
   options?: RuntimeInstance[]
   /** The open conversation: a teammate's computer may still be asking its owner about it. */
   sessionId?: string
-  /** Its share approval, already watched by the conversation; null when its queued messages
-   *  say it instead of the composer's banner. */
-  shareApproval?: 'pending' | 'denied' | null
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
   /** The model the selected agent answers with, once known: a Box's free one is warned about. */

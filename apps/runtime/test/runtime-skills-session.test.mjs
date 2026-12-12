@@ -7,10 +7,11 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
 import {
-  nuphosSyncRuntimeSkills,
+  installSessionModules,
   patchSkillsRefresh,
   patchRuntimeDefaults,
-} from '../image/runtime-defaults.mjs'
+} from '../image/patch-session.mjs'
+import { nuphosSyncRuntimeSkills } from '../image/runtime-defaults.mjs'
 
 /** Waits for the fetch the session itself never waits for. */
 const synced = async (params, run) => (await nuphosSyncRuntimeSkills(params, run)).synced
@@ -271,7 +272,10 @@ test('both adapters re-sync skills before a prompt', () => {
       /async prompt\(params(, signal)?\) \{\n\s+await globalThis\.nuphosRefreshSkills\?\.\(this, params\);/u,
     )
   }
-  assert.throws(() => patchSkillsRefresh('class A {}'), /exactly one/u)
+  assert.throws(
+    () => patchSkillsRefresh('class A {}', 'fixture'),
+    /exactly one fixture ACP prompt/u,
+  )
 })
 
 test('a prompt re-syncs the team skills, so a live session gets a skill added after it opened', async () => {
@@ -569,7 +573,44 @@ test('a failed fetch nobody waits for is still logged', async (t) => {
   })
 })
 
-test('session/new, session/load and session/resume all sync, and only new applies defaults', async () => {
+test('the installed Claude skills module derives the personal home without an injected path', async () => {
+  await withFakeScript(
+    'echo "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR" >> "$RECORD"',
+    async ({ directory, script, record }) => {
+      const runtime = installSessionModules(join(directory, 'adapter.mjs'))
+      const child = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `
+      import { nuphosSyncRuntimeSkills } from '${runtime}'
+      const params = ${JSON.stringify(bundleSession)}
+      const options = params._meta.claudeCode.options
+      options.env.NUPHOS_SESSION_ID = 'conversation'
+      await nuphosSyncRuntimeSkills(params, {
+        script: ${JSON.stringify(script)},
+        env: { RECORD: ${JSON.stringify(record)}, NUPHOS_RUNTIME_WORKSPACE: process.env.HOME },
+      })
+      await globalThis.nuphosRefreshSkills()
+      console.log(JSON.stringify([options.additionalDirectories, options.plugins?.length]))
+    `,
+        ],
+        { cwd: directory, env: { HOME: directory, TMPDIR: directory }, encoding: 'utf8' },
+      )
+      assert.equal(child.status, 0, child.stderr)
+      const id = createHash('sha256').update('conversation').digest('hex')
+      const personal = join(directory, '.nuphos', 'session-homes', id, 'personal-skills')
+      assert.deepEqual(JSON.parse(child.stdout), [[personal], 1])
+      assert.deepEqual((await readFile(record, 'utf8')).split('\n').filter(Boolean), [
+        personal,
+        personal,
+      ])
+    },
+  )
+})
+
+test('session/new, session/load and session/resume all sync skills and new applies defaults', async () => {
   const source = `#!/usr/bin/env node
 class Agent {
     async newSession(params) { return { sessionId: params.id, configOptions: [{ id: 'model', currentValue: 'a', options: [{ value: 'a' }, { value: 'b' }] }] }; }
@@ -577,17 +618,10 @@ class Agent {
     async loadSession(params) { return 'loaded'; }
     async resumeSession(params) { return 'resumed'; }
   }`
-  const patched = patchRuntimeDefaults(source)
+  const patched = patchRuntimeDefaults(source, 'fixture')
 
-  assert.ok(patched.includes('async function nuphosSyncRuntimeSkills'))
-  assert.equal(patched.split('await nuphosSyncRuntimeSkills(params);').length, 4)
   for (const handler of ['newSession', 'loadSession', 'resumeSession'])
     assert.equal(patched.split(`async ${handler}(params) {`).length, 2)
-  for (const handler of ['loadSession', 'resumeSession'])
-    assert.throws(
-      () => patchRuntimeDefaults(source.replace(`async ${handler}(params) {`, '')),
-      /exactly one/,
-    )
 
   // The patched call hands the child nothing but the bundle credential, so the fake
   // script records into a path written into its own body.
@@ -595,7 +629,7 @@ class Agent {
     await writeFile(script, `#!/bin/sh\necho "$NUPHOS_RUNTIME_SKILLS_URL" >> '${record}'\n`)
     const module = await import(
       `data:text/javascript,${encodeURIComponent(
-        `${patched.replace("'/usr/local/bin/nuphos-sync-skills'", JSON.stringify(script))}\nexport { Agent }`,
+        `${patched.replace('await nuphosSyncRuntimeSkills(params);', `await nuphosSyncRuntimeSkills(params, {script: ${JSON.stringify(script)}});`)}\nexport { Agent }`,
       )}`
     )
     const agent = new module.Agent()

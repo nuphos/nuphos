@@ -64,7 +64,7 @@ useSlackInstallations({
 const { registerSlackMappingRoutes } = await import('./mappings')
 const { agentConversations, agentMessages } = await import('@/lib/agent/db')
 const { addChannelAgent } = await import('@/lib/agent/db/channels')
-const { slackChannelMappings } = await import('@/lib/slack/agent-bot')
+const { setupSlackAgentIndexes, slackChannelMappings } = await import('@/lib/slack/agent-bot')
 const { closeDb, connectDb } = await import('@/lib/db')
 const app = new Hono<{ Variables: AuthVariables }>()
 
@@ -122,6 +122,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
   () => {
     beforeAll(async () => {
       await connectDb()
+      await setupSlackAgentIndexes()
     })
     afterAll(async () => {
       await cleanUp()
@@ -197,6 +198,52 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         expect.objectContaining({ sessionId: `${TEAM}-member-bot`, mine: true, ownerName: 'Mei' }),
       ])
       expect(listed.myBots.map((bot) => bot.sessionId)).toEqual([`${TEAM}-member-bot`])
+    })
+
+    test('a channel another team connected stays with that team', async () => {
+      const otherTeam = new ObjectId().toHexString()
+      const now = new Date()
+
+      await slackChannelMappings().insertOne({
+        slackWorkspaceId: 'T1',
+        slackChannelId: channel,
+        teamId: otherTeam,
+        enabled: true,
+        createdBy: 'other-admin',
+        createdAt: now,
+        updatedAt: now,
+      })
+      try {
+        const response = await connect()
+
+        expect(response.status).toBe(409)
+        expect(await response.json()).toMatchObject({
+          error: { code: 'slack_channel_linked_elsewhere' },
+        })
+        expect(await slackChannelMappings().find({ slackChannelId: channel }).toArray()).toEqual([
+          expect.objectContaining({ teamId: otherTeam, createdBy: 'other-admin', enabled: true }),
+        ])
+      } finally {
+        await slackChannelMappings().deleteMany({ teamId: otherTeam })
+      }
+    })
+
+    test('the owning team updates its own channel in place', async () => {
+      expect((await connect()).status).toBe(200)
+      const before = await slackChannelMappings().findOne({ slackChannelId: channel })
+
+      expect(
+        (
+          await send('PUT', '/mappings', {
+            slackWorkspaceId: 'T1',
+            slackChannelId: channel,
+            enabled: false,
+          })
+        ).status,
+      ).toBe(200)
+      expect(await slackChannelMappings().find({ slackChannelId: channel }).toArray()).toEqual([
+        expect.objectContaining({ _id: before?._id, teamId: TEAM, enabled: false }),
+      ])
     })
 
     test('a member cannot connect a channel', async () => {

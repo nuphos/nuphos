@@ -8,6 +8,7 @@ import type {
   BotImportTarget,
   StarterBotOptions,
 } from '../../src/api/bot-import-types'
+import type { EntityRef } from '../../src/api/entity-ref-types'
 import type { IpcMainInvokeEvent } from 'electron'
 
 // Channels: places where people and agents talk.
@@ -35,6 +36,8 @@ export const agentChannelChannels = {
   'agent:createBot': (_e: unknown, teamId: string, bot?: agent.NewBot) =>
     agent.createBot(teamId, bot),
   'agent:getTeamDirectory': (_e: unknown, teamId: string) => agent.getTeamDirectory(teamId),
+  'agent:resolveEntityRefs': (_e: unknown, teamId: string, refs: EntityRef[]) =>
+    agent.resolveEntityRefs(teamId, refs),
   'agent:setBotPublic': (_e: unknown, sessionId: string, teamId: string, isPublic: boolean) =>
     agent.setBotPublic(sessionId, teamId, isPublic),
   'agent:listBotGuestChats': (_e: unknown, botId: string, teamId: string) =>

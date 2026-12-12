@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -300,24 +302,30 @@ internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)?
 
 /** iOS 26's glass toolbar button, as a raised capsule. */
 @Composable
-private fun GlassButton(modifier: Modifier, shape: Shape, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun GlassButton(modifier: Modifier, shape: Shape, onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
     Box(modifier.shadow(2.dp, shape).clip(shape).background(sheetColor())
         .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
-        .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { content() }
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center) { content() }
 }
 
-/** `.searchable` in the navigation bar's drawer, always shown: a capsule field with a magnifier. */
+/**
+ * `.searchable` in the navigation bar's drawer, always shown: a capsule field with a magnifier. [filled] draws it as
+ * the grey fill iOS gives it over a grouped List, instead of the raised glass over a sheet.
+ */
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit) {
+internal fun SearchField(value: String, placeholder: String = stringResource(R.string.chat_share_search_teammates), tag: String = "members-search",
+    filled: Boolean = false, enabled: Boolean = true, onChange: (String) -> Unit) {
     val shape = CircleShape
     Row(Modifier.padding(horizontal = Grouped.margin, vertical = 8.dp).fillMaxWidth().height(Grouped.search)
-        .shadow(1.dp, shape).clip(shape).background(sheetColor())
-        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
+        .then(if (filled) Modifier.clip(shape).background(LocalMuted.current.copy(alpha = 0.12f))
+            else Modifier.shadow(1.dp, shape).clip(shape).background(sheetColor())
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape))
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(painterResource(R.drawable.members_search), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text(stringResource(R.string.chat_share_search_teammates), style = IosText.body, color = LocalMuted.current, maxLines = 1)
-            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("members-search"), singleLine = true,
+            if (value.isEmpty()) Text(placeholder, style = IosText.body, color = LocalMuted.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = placeholder }, enabled = enabled, singleLine = true,
                 textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
         }
@@ -409,30 +417,5 @@ private fun PresenceTag(presence: BotPresence) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(6.dp).background(color, CircleShape))
         Text(word, style = IosText.caption, color = LocalMuted.current, maxLines = 1)
-    }
-}
-
-@Composable
-internal fun SectionLabel(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun Note(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun MemberRow(avatar: @Composable () -> Unit, name: String, modifier: Modifier = Modifier, detail: String? = null,
-    trailing: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        avatar()
-        Column(Modifier.weight(1f)) {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-            detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
     }
 }

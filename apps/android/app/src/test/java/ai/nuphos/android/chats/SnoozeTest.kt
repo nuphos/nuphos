@@ -3,6 +3,7 @@ package ai.nuphos.android.chats
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.InputRequest
+import ai.nuphos.android.session.ConversationNesting
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.session.SnoozePreset
 import ai.nuphos.android.session.snoozeTimes
@@ -111,5 +112,44 @@ class SnoozeTest {
         assertEquals(JsonValue.obj("until" to JsonValue.Str("2026-11-18T01:00:00Z")),
             ai.nuphos.android.data.AgentChatApi.snoozeBody(Instant.parse("2026-11-18T01:00:00Z")))
         assertEquals(JsonValue.obj("until" to JsonValue.Null), ai.nuphos.android.data.AgentChatApi.snoozeBody(null))
+    }
+
+    @Test fun aSnoozedQuestionWaitsOnNobodyUntilItsTime() {
+        val now = Instant.parse("2026-11-17T08:00:00Z")
+        assertTrue(row("a" to null).waiting(now))
+        assertFalse(row("a" to "2026-11-17T09:00:00Z").waiting(now))
+        assertTrue(row("a" to "2026-11-17T07:00:00Z").waiting(now))
+        // Back at its time, as the Inbox: snoozed only while the time is still to come.
+        assertTrue(row("a" to "2026-11-17T08:00:00Z").waiting(now))
+        assertTrue(row("a" to "2026-11-17T09:00:00Z", "b" to null).waiting(now))
+    }
+
+    @Test fun aWaitingTasksRowNamesItsOldestQuestionThatIsNotSnoozed() {
+        val now = Instant.parse("2026-11-17T08:00:00Z")
+        assertEquals("b", row("a" to "2026-11-17T09:00:00Z", "b" to null).waitingOn(now)?.id)
+        assertEquals("a", row("a" to "2026-11-17T07:00:00Z", "b" to null).waitingOn(now)?.id)
+        assertNull(row("a" to "2026-11-17T09:00:00Z").waitingOn(now))
+    }
+
+    @Test fun aTaskWhoseOnlyQuestionIsSnoozedRanksByItsActivityOnTasksAndInItsParentsStatus() {
+        fun task(id: String, seconds: Long, until: String?, parent: String? = null) = row(id to until)
+            .copy(sessionId = id, teamId = "team", parentSessionId = parent, lastActiveAt = Instant.ofEpochSecond(seconds))
+        val snoozed = task("snoozed", 30, "2999-01-01T00:00:00Z")
+        val open = task("open", 10, null)
+        val expired = task("expired", 5, "2000-01-01T00:00:00Z")
+        val newest = task("newest", 40, null).copy(inputRequests = null)
+        val tree = ConversationNesting.nest(listOf(snoozed, open, expired, newest), attention = { it.isWaiting }).rows
+        assertEquals(listOf("open", "expired", "newest", "snoozed"), tree.map { it.conversation.sessionId })
+
+        val parent = task("parent", 1, null).copy(inputRequests = null)
+        val folded = ConversationNesting.nest(listOf(parent, task("child", 2, "2999-01-01T00:00:00Z", "parent")), folded = setOf("parent")).rows.single()
+        assertNull(ConversationNesting.status(folded) { null })
+    }
+
+    @Test fun anUnreadTaskWhoseOnlyQuestionIsSnoozedCountsOnTheTasksBadge() {
+        val unread = row("a" to "2999-01-01T00:00:00Z").copy(teamId = "team")
+            .copy(unread = JsonValue.Bool(true), activitySeq = JsonValue.Number(2.0), readSeq = JsonValue.Number(1.0))
+        assertEquals(1, ConversationNesting.unreadTaskCount(listOf(unread), emptyList(), "team"))
+        assertEquals(0, ConversationNesting.unreadTaskCount(listOf(unread.copy(inputRequests = unread.inputRequests!!.map { it.copy(snoozedUntil = null) })), emptyList(), "team"))
     }
 }

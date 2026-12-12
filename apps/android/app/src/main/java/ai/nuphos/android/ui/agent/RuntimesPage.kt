@@ -36,9 +36,12 @@ import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-/** A destination, not a runtime picker: inspecting a runtime never changes the composer selection. */
+/**
+ * A destination, not a runtime picker: inspecting a runtime never changes the composer selection.
+ * [connecting] opens the Connect a computer guide from the host's own Add computer button.
+ */
 @Composable
-fun RuntimesPage() {
+fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
     val auth = LocalAuthSession.current
     val agents = LocalAgentStore.current
     val team = agents.selectedTeam
@@ -89,7 +92,7 @@ fun RuntimesPage() {
                 current() && observations.devices.any { it.online && it.desktopRuntimeId == id }
             }) { desktopRuntimeId = null }
         }
-        if (guide) ConnectComputerFlow { guide = false; observations.refresh() }
+        if (guide || connecting) ConnectComputerFlow { guide = false; onConnectDone(); observations.refresh() }
         adding?.let { target ->
             val device = observations.devices.firstOrNull { it.id == target.device?.id }
             if (device?.canAddRuntime == true) key(device.id) {

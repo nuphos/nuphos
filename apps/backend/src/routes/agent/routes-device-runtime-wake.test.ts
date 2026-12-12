@@ -12,7 +12,7 @@ import { useChannelMissedPosts } from '@/lib/test/doubles/channel-missed-posts'
 import { useDeliverWaitingAnswers } from '@/lib/test/doubles/deliver-waiting-answers'
 import { usePresenceAlerts } from '@/lib/test/doubles/presence-alerts'
 
-import { createDeviceRuntimeRoutes } from './routes-device-runtime'
+import { createDeviceRuntimeRoutes, defaultDependencies } from './routes-device-runtime'
 
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -47,7 +47,11 @@ describe('what a reconnecting computer wakes', () => {
       c.set('userId', 'owner')
       await next()
     })
-    app.route('/agent', createDeviceRuntimeRoutes())
+    // Signed in by the stand-in above, with no credential for the tunnel to check again.
+    app.route(
+      '/agent',
+      createDeviceRuntimeRoutes({ ...defaultDependencies(), signedIn: async () => true }),
+    )
     const server = Bun.serve({
       port: 0,
       websocket,

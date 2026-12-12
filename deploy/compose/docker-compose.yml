@@ -122,6 +122,8 @@ services:
       CLIENT_IP_SOURCE: ${CLIENT_IP_SOURCE:-socket}
       ATLAS_REDIS_ENABLED: 'false'
       NUPHOS_BACKEND_URL: http://backend:3000
+      # Where agents on computers outside this network reach Nuphos tools: https, or http://localhost on this machine. Unset, they run without Nuphos tools.
+      NUPHOS_PUBLIC_BACKEND_URL: ${NUPHOS_PUBLIC_BACKEND_URL:-}
       NUPHOS_FILE_TRANSFER_S3_BUCKET: nuphos-file-transfers
       NUPHOS_FILE_TRANSFER_S3_ENDPOINT: http://rustfs:9000
       # Origin of presigned transfer URLs; unset means http://rustfs:9000 (see README).

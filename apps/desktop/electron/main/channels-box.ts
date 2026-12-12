@@ -28,13 +28,10 @@ import { deviceVaultTokens, setDeviceVaultToken } from '../atlas/device-vault-to
 import { setDeviceAutoInstall, setDeviceMemoryProtection } from '../atlas/computer-settings.ts'
 import {
   askRuntimeSignIn,
-  decideShareApproval,
   dropShareTrust,
   getDeviceAccessHistory,
   getDeviceShare,
-  listShareApprovals,
   listShareTrusts,
-  ownShareApprovalStatus,
   setDeviceShare,
   settleRuntimeSignIn,
 } from '../atlas/local-share.ts'
@@ -220,20 +217,10 @@ export const boxChannels = {
     ),
   'localShare:set': (_e: unknown, deviceId: unknown, teamId: unknown, input: unknown) =>
     setDeviceShare(string(deviceId), string(teamId), localShare(input)),
-  'localShare:approvals': (_e: unknown, teamId: unknown) => listShareApprovals(string(teamId)),
-  'localShare:status': (_e: unknown, sessionId: unknown) =>
-    ownShareApprovalStatus(string(sessionId)),
   'signIn:ask': (_e: unknown, teamId: unknown, runtimeId: unknown, sessionId: unknown) =>
     askRuntimeSignIn(string(teamId), string(runtimeId), string(sessionId)),
   'signIn:settle': (_e: unknown, teamId: unknown, runtimeId: unknown) =>
     settleRuntimeSignIn(string(teamId), string(runtimeId)),
-  'localShare:decide': (_e: unknown, approvalId: unknown, approve: unknown, trust: unknown) => {
-    if (typeof approve !== 'boolean') throw new TypeError('Expected a decision')
-    if (trust !== undefined && trust !== '8h' && trust !== 'always')
-      throw new TypeError('Expected a trust duration')
-
-    return decideShareApproval(string(approvalId), approve, trust)
-  },
   'localShare:trusts': (_e: unknown, deviceId: unknown, teamId: unknown) =>
     listShareTrusts(string(deviceId), string(teamId)),
   'localShare:untrust': (_e: unknown, deviceId: unknown, teamId: unknown, actorId: unknown) =>
@@ -257,27 +244,6 @@ export const boxChannels = {
       title: string(title),
       body: string(body),
       parentWindow: BrowserWindow.fromWebContents(e.sender),
-    })
-  },
-  'localShare:notify': async (
-    _e: unknown,
-    approvalId: unknown,
-    teamId: unknown,
-    title: unknown,
-    body: unknown,
-  ) => {
-    // Loaded on use: both reach into Electron, which this module's tests do not load.
-    const [{ notifyShareApproval }, { handleDeepLink }] = await Promise.all([
-      import('../agent/notify.ts'),
-      import('./deep-links.ts'),
-    ])
-    const inbox = encodeURIComponent(`/teams/${encodeURIComponent(string(teamId))}/inbox`)
-
-    notifyShareApproval({
-      approvalId: string(approvalId),
-      title: string(title),
-      body: string(body),
-      openInbox: () => handleDeepLink(`nuphos://open?path=${inbox}`),
     })
   },
 }

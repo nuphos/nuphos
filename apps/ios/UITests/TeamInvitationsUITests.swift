@@ -51,6 +51,20 @@ final class TeamInvitationsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pied Piper"].exists, "The other invitations went too")
     }
 
+    func testReturningAfterTheLastInvitationWasWithdrawnDismissesTheSheet() throws {
+        launch()
+        let banner = app.buttons["invitations.banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        banner.tap()
+        let sheet = app.navigationBars["Team invitations"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        try respond("GET /invitations", ["invitations": []])
+        app.activate()
+        XCTAssertTrue(waitForNo(sheet))
+        XCTAssertFalse(banner.exists)
+    }
+
     func testScreenshotsInLightAndDark() throws {
         defer { XCUIDevice.shared.appearance = .light }
         for style in ["Light", "Dark"] {
@@ -72,7 +86,7 @@ final class TeamInvitationsUITests: XCTestCase {
     private func launch() {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
     }

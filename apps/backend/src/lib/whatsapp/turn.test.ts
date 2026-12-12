@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
-import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -9,6 +8,7 @@ import { useMessageAttribution } from '@/lib/test/doubles/message-attribution'
 import { handleWhatsAppMessage } from './turn'
 
 import type { WhatsAppAgent } from './store'
+import type { TurnRunner, TriggerRunParams } from '@/lib/agent/turn-runner'
 
 const deleted: unknown[] = []
 let member = true
@@ -44,17 +44,15 @@ const agent = {
 } as unknown as WhatsAppAgent
 const message = { id: 'm1', from: '15550001', text: 'hello' }
 
-function setup(admit: unknown) {
+function setup(admit: 'run' | 'taken' | 'dropped' | Error) {
   const sent: string[] = []
-  const ran: unknown[] = []
+  const ran: TriggerRunParams[] = []
   const released = { count: 0 }
-  let finish: () => void = () => {}
-  const turnDone = new Promise<void>((resolve) => {
-    finish = resolve
-  })
+  const done = Promise.withResolvers<undefined>()
+  const turnDone = Promise.withResolvers<undefined>()
 
-  installTurnRunner({
-    admitChannelTurn: (async () => {
+  const runner: Pick<TurnRunner, 'admitChannelTurn' | 'runAgentForTrigger'> = {
+    admitChannelTurn: async () => {
       if (admit instanceof Error) throw admit
 
       return admit === 'run'
@@ -63,23 +61,26 @@ function setup(admit: unknown) {
             carried: [],
             release: () => {
               released.count++
+              done.resolve(undefined)
             },
           }
         : { mode: admit }
-    }) as never,
-    runAgentForTrigger: (async (params: unknown) => {
+    },
+    runAgentForTrigger: async (params) => {
       ran.push(params)
-      await turnDone
+      await turnDone.promise
 
-      return {}
-    }) as never,
-  })
+      return { status: 'completed' }
+    },
+  }
 
   return {
+    runner,
     sent,
     ran,
     released,
-    finish,
+    done: done.promise,
+    finish: () => turnDone.resolve(undefined),
     client: {
       sendText: async (_to: string, text: string) => {
         sent.push(text)
@@ -93,22 +94,47 @@ describe('handleWhatsAppMessage', () => {
     deleted.length = 0
     member = true
   })
-  afterEach(resetTurnRunner)
 
   test('resolves once the message is admitted, while the turn is still running', async () => {
     const t = setup('run')
 
     await handleWhatsAppMessage({
       agent,
+      runner: t.runner,
       client: t.client,
       message,
       signal: new AbortController().signal,
     })
     expect(t.released.count).toBe(0)
     t.finish()
-    await new Promise((r) => setTimeout(r, 20))
+    await t.done
     expect(t.ran).toHaveLength(1)
     expect(t.released.count).toBe(1)
+  })
+
+  test('concurrent bridges keep separate runners through admission, execution and release', async () => {
+    const first = setup('run')
+    const second = setup('run')
+    const signal = new AbortController().signal
+
+    await Promise.all(
+      [first, second].map(({ runner, client }, index) =>
+        handleWhatsAppMessage({
+          runner,
+          client,
+          signal,
+          agent: { ...agent, sessionId: `session-${String(index)}` },
+          message: { ...message, text: `input-${String(index)}` },
+        }),
+      ),
+    )
+    first.finish()
+    second.finish()
+    await Promise.all([first.done, second.done])
+    expect(first.ran.map((run) => run.firstMessage)).toEqual(['input-0'])
+    expect(second.ran.map((run) => run.firstMessage)).toEqual(['input-1'])
+    expect(first.released.count).toBe(1)
+    expect(second.released.count).toBe(1)
   })
 
   test('a message taken by the running turn starts nothing and says nothing', async () => {
@@ -116,6 +142,7 @@ describe('handleWhatsAppMessage', () => {
 
     await handleWhatsAppMessage({
       agent,
+      runner: t.runner,
       client: t.client,
       message,
       signal: new AbortController().signal,
@@ -125,10 +152,11 @@ describe('handleWhatsAppMessage', () => {
   })
 
   test('a message that could not be held asks the member to send it again', async () => {
-    const t = setup('busy')
+    const t = setup('dropped')
 
     await handleWhatsAppMessage({
       agent,
+      runner: t.runner,
       client: t.client,
       message,
       signal: new AbortController().signal,
@@ -143,6 +171,7 @@ describe('handleWhatsAppMessage', () => {
     member = false
     await handleWhatsAppMessage({
       agent,
+      runner: t.runner,
       client: t.client,
       message,
       signal: new AbortController().signal,
@@ -157,6 +186,7 @@ describe('handleWhatsAppMessage', () => {
 
     await handleWhatsAppMessage({
       agent,
+      runner: live.runner,
       client: live.client,
       message,
       signal: new AbortController().signal,
@@ -167,7 +197,13 @@ describe('handleWhatsAppMessage', () => {
     const abort = new AbortController()
 
     abort.abort()
-    await handleWhatsAppMessage({ agent, client: gone.client, message, signal: abort.signal })
+    await handleWhatsAppMessage({
+      agent,
+      runner: gone.runner,
+      client: gone.client,
+      message,
+      signal: abort.signal,
+    })
     expect(gone.sent).toHaveLength(0)
     quiet.mockRestore()
   })
