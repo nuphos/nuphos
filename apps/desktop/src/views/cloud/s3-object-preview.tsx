@@ -44,30 +44,18 @@ export function S3ObjectPreviewPanel({
   const looksImage = isImageObject(object.key)
   const looksText = isTextObject(object.key)
 
-  // The loader props are inline closures recreated on every parent render
-  // (the app-level poll tick re-renders the view every few seconds), so the
-  // fetch effects must not key off their identity — only off the object and
-  // the manual reload counter.
-  const getDownloadUrlRef = useRef(getDownloadUrl)
-  const getPreviewRef = useRef(getPreview)
-
-  useEffect(() => {
-    getDownloadUrlRef.current = getDownloadUrl
-    getPreviewRef.current = getPreview
-  })
-
   useEffect(() => () => window.clearTimeout(copyResetRef.current), [])
 
   // A signed download link expires, so it is read again whenever the panel opens.
   const link = useQuery({
     queryKey: queryKeys.s3Object(scope, bucket.name, object.key, 'download-url'),
-    queryFn: () => getDownloadUrlRef.current?.(object.key) ?? '',
+    queryFn: () => getDownloadUrl?.(object.key) ?? '',
     enabled: Boolean(getDownloadUrl),
     staleTime: 0,
   })
   const text = useQuery({
     queryKey: queryKeys.s3Object(scope, bucket.name, object.key, 'preview'),
-    queryFn: () => getPreviewRef.current?.(object.key) ?? null,
+    queryFn: () => getPreview?.(object.key) ?? null,
     enabled: looksText && Boolean(getPreview),
   })
   const downloadUrl = link.data ?? null
