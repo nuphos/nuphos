@@ -1,5 +1,5 @@
 import { ExternalLink as ExternalLinkIcon, LoaderCircle as LoaderCircleIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../api'
 import { CloudLogo } from '../components/CloudLogo'
@@ -13,6 +13,7 @@ import { shareFromAllowList } from '../lib/bindingShare'
 import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 type Props = {
@@ -27,19 +28,7 @@ type Phase = 'idle' | 'waiting'
 export function BindPlaudDialog({ open, teamId, onClose, onBound }: Props) {
   const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
-  const attemptRef = useRef<symbol | null>(null)
-
-  // A retry dialog can unmount without ever rendering open=false. Tie the
-  // pending authorization to the lifetime of the open dialog for this team.
-  useEffect(() => {
-    if (!open) return
-
-    return () => {
-      if (attemptRef.current === null) return
-      attemptRef.current = null
-      void api.atlasCancelPlaudOAuth(teamId).catch(() => {})
-    }
-  }, [open, teamId])
+  const begin = useOAuthAttempt(open, teamId, api.atlasCancelPlaudOAuth)
 
   useResetOnKey(open ? teamId : '', () => {
     if (open) setShareList(null)
@@ -51,21 +40,17 @@ export function BindPlaudDialog({ open, teamId, onClose, onBound }: Props) {
   }
 
   async function startInstall() {
-    const attempt = Symbol('Plaud authorization')
-
-    attemptRef.current = attempt
+    const finish = begin()
 
     setPhase('waiting')
     try {
       await api.atlasStartPlaudOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
-      if (attempt !== attemptRef.current) return
-      attemptRef.current = null
+      if (!finish()) return
       setPhase('idle')
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== attemptRef.current) return
-      attemptRef.current = null
+      if (!finish()) return
       setPhase('idle')
       toast.apiError(t('Could not connect {name}', { name: 'Plaud' }), e)
     }

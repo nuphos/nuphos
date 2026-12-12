@@ -1,5 +1,5 @@
 import { ExternalLink, GitBranch, GitPullRequest, Loader2, Search } from 'lucide-react'
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useState } from 'react'
 
 import { api } from '../api'
 import { CloudLogo } from '../components/CloudLogo'
@@ -12,6 +12,7 @@ import { shareFromAllowList } from '../lib/bindingShare'
 
 import { BindShareField } from './bind-account/share-field'
 
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 type Props = {
@@ -38,10 +39,10 @@ export function BindGitlabDialog({ open, teamId, onClose, onBound }: Props) {
     repository: true,
     mergeRequests: true,
   })
-  const attemptRef = useRef(0)
+  const begin = useOAuthAttempt(open, teamId, api.atlasCancelGitlabOAuth)
 
   // Keep the host/client values on close; users are likely to retry with the same.
-  useResetOnKey(String(open), () => {
+  useResetOnKey(open ? teamId : '', () => {
     if (open) setShareList(null)
     if (!open) setPhase({ kind: 'idle' })
   })
@@ -65,19 +66,11 @@ export function BindGitlabDialog({ open, teamId, onClose, onBound }: Props) {
   })
 
   function close() {
-    if (phase.kind === 'waiting') {
-      attemptRef.current += 1
-      // Tear down the pending OAuth server-side right away so the authorize
-      // URL left open in the browser can't complete into a ghost binding.
-      // This rejects the in-flight startGitlabOAuth promise, which the bumped
-      // attemptRef above tells startInstall to ignore.
-      void api.atlasCancelGitlabOAuth(teamId).catch(() => {})
-    }
     onClose()
   }
 
   async function startInstall() {
-    const attempt = ++attemptRef.current
+    const finish = begin()
 
     setPhase({ kind: 'waiting' })
     const scopes = [
@@ -95,11 +88,11 @@ export function BindGitlabDialog({ open, teamId, onClose, onBound }: Props) {
         scopes,
         shareList ? shareFromAllowList(shareList) : undefined,
       )
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       toast.apiError(t('Failed to connect {name}', { name: 'GitLab' }), e)
       setPhase({ kind: 'idle' })
     }
