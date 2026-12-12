@@ -74,31 +74,16 @@ const RESPONSIVE_DEFAULTS =
   ':where(svg,iframe,embed,object,table){max-width:100%}:where(pre){overflow-x:auto}</style>'
 const HAS_VIEWPORT = /<meta\b[^>]*\bname\s*=\s*["']?viewport\b/i
 
-// Only what may come before a document's content: blanks, comments, the
-// doctype and the opening <html> and <head> tags. A "<head>" further in (in a
-// comment, a script string) is the page's text, not its head.
-const GAP = '(?:\\s|<!--[\\s\\S]*?-->)*'
-const PROLOGUE = new RegExp(
-  `^${GAP}(<!doctype[^>]*>)?${GAP}(<html(?:\\s[^>]*)?>)?${GAP}(<head(?:\\s[^>]*)?>)?`,
-  'i',
-)
-
 /**
- * The artifact's markup with `head` ahead of everything it loads, after a
- * charset, a viewport if it brought none, and the responsive defaults.
+ * The artifact's markup after a fixed head: `head` first, so nothing the page
+ * writes can come before it, then a charset, a viewport if the page brought
+ * none, and the responsive defaults. The page is appended unparsed; the HTML
+ * parser folds its own doctype, <html> and <head> into this document.
  */
 export function withArtifactHead(html: string, head: string): string {
   const viewport = HAS_VIEWPORT.test(html) ? '' : VIEWPORT
-  const boot = `<meta charset="utf-8">${viewport}${RESPONSIVE_DEFAULTS}${head}`
-  const prologue = PROLOGUE.exec(html)
-  const [opening = '', doctype, openHtml, openHead] = prologue ?? []
-  const rest = html.slice(opening.length)
 
-  if (openHead) return `${opening}${boot}${rest}`
-  if (openHtml || doctype) return `${opening}<head>${boot}</head>${rest}`
-
-  // A fragment: give it a document, so it renders in standards mode.
-  return `<!doctype html><html><head>${boot}</head><body>${html}</body></html>`
+  return `<!doctype html><html><head>${head}<meta charset="utf-8">${viewport}${RESPONSIVE_DEFAULTS}</head>${html}`
 }
 
 /** The artifact's markup with the bootstrap ahead of everything it loads. */

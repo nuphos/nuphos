@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { artifactSrcDoc, parseArtifactClick, readArtifactFrameMessage } from './artifactSandbox.ts'
+import { Window } from 'happy-dom'
+
+import {
+  artifactSrcDoc,
+  parseArtifactClick,
+  readArtifactFrameMessage,
+  withArtifactHead,
+} from './artifactSandbox.ts'
 
 const bootstrapAt = (doc: string) => doc.indexOf('<base target="_blank">')
 
@@ -11,50 +18,41 @@ test('the bootstrap runs before anything the page loads', () => {
     'c1',
   )
 
-  assert.ok(doc.startsWith('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'))
   assert.ok(bootstrapAt(doc) < doc.indexOf('cdn.example'))
   assert.ok(doc.includes('"c1"'))
-})
-
-test('a page without a head still gets one, after its doctype', () => {
-  assert.ok(artifactSrcDoc('<html><body>x</body></html>', 'c').startsWith('<html><head><meta'))
-  assert.ok(
-    artifactSrcDoc('<!doctype html><body>x</body>', 'c').startsWith('<!doctype html><head><meta'),
-  )
 })
 
 test('a fragment is wrapped in a standards-mode document', () => {
   const doc = artifactSrcDoc('<div>hi</div>', 'c')
 
   assert.ok(doc.startsWith('<!doctype html><html><head>'))
-  assert.ok(doc.endsWith('<body><div>hi</div></body></html>'))
+  assert.ok(doc.endsWith('</head><div>hi</div>'))
 })
 
-test('a <header> is not mistaken for the head', () => {
-  const doc = artifactSrcDoc('<header>top</header>', 'c')
+// What a browser would make of the page: the policy only counts in the head.
+const POLICY = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'
 
-  assert.ok(doc.startsWith('<!doctype html>'))
-  assert.ok(doc.includes('<body><header>top</header></body>'))
-})
+test('the head comes first, whatever the page starts with', () => {
+  const pages = [
+    '<p>x</p>',
+    "<html a='>'><body>x",
+    "<!doctype html><html a='>'><head><title>t</title></head><body>x",
+    "<html><head a='>'></head><body>x",
+    '<html a=">"><body>x',
+    '<!--><body>x',
+    '<!----><body>x',
+    '<!--<head>--><body>x',
+    "<script>var s='<head>'</script>",
+  ]
 
-test('a <head> inside a comment or a script string is the page’s text, not its head', () => {
-  const commented = artifactSrcDoc('<!-- <head> --><!doctype html><p>x</p>', 'c')
+  for (const page of pages) {
+    const document = new Window().document
 
-  assert.ok(commented.startsWith('<!-- <head> --><!doctype html><head><meta'))
-  const scripted = artifactSrcDoc('<script>var t = "<head>"</script><p>x</p>', 'c')
+    document.write(withArtifactHead(page, `${POLICY}<title>ours</title>`))
+    const first = document.head.firstElementChild
 
-  assert.ok(scripted.startsWith('<!doctype html><html><head><meta'))
-  assert.ok(scripted.includes('<body><script>var t = "<head>"</script>'))
-})
-
-test('a comment before the head does not hide it', () => {
-  const doc = artifactSrcDoc(
-    '<!doctype html>\n<!-- made by the agent -->\n<html>\n<head><title>T</title>',
-    'c',
-  )
-
-  assert.ok(doc.includes('<head><meta charset="utf-8"><meta name="viewport"'))
-  assert.ok(doc.indexOf('<base') < doc.indexOf('<title>'))
+    assert.equal(first?.getAttribute('http-equiv'), 'Content-Security-Policy', page)
+  }
 })
 
 test('a page gets a viewport only when it brought none, and defaults it can override', () => {
