@@ -183,10 +183,16 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
   const panel = dom.document.body.querySelector<HTMLElement>('aside[aria-label="Bot details"]')
 
   assert.ok(panel, 'the Bot details panel opens beside the chat')
-  assert.ok(buttonNamed(panel, 'Edit Bot'), 'its owner can edit the Bot')
-  // Its instructions and Triggers are edited in Edit Bot, so the details list neither.
-  assert.equal(triggerQueries.length, 0)
-  assert.ok(!panel.textContent.includes('Triggers'))
+  assert.equal(
+    buttonNamed(panel, 'Edit Bot'),
+    undefined,
+    'editing happens on the panel, not in a dialog',
+  )
+  // The owner's instructions and Triggers are on the panel itself.
+  assert.match(panel.textContent ?? '', /Instructions/)
+  assert.match(panel.textContent ?? '', /Triggers/)
+  assert.ok(panel.querySelector('textarea'), 'instructions are edited in place')
+  assert.ok(triggerQueries.length > 0, 'the panel loads this Bot’s triggers')
   assert.equal(
     panel.querySelector('section[aria-label="Changes"]'),
     null,
@@ -386,6 +392,11 @@ test("a teammate's Bot chat shows its runtime and access read-only", async () =>
   assert.ok(panel, 'the details stay open in the next Bot chat')
   assert.match(panel.textContent, /Ada/)
   assert.equal(buttonNamed(panel, 'Edit Bot'), undefined)
+  assert.equal(
+    panel.querySelector('textarea'),
+    null,
+    "a teammate cannot edit the Bot's instructions",
+  )
   // #3790: anyone else reads what the Bot may use and its mode, with nothing to open.
   assert.deepEqual(bypassQueries, ['bot'], "reads the Bot's permission mode, not its chat's")
   assert.deepEqual(sectionRows(panel), [

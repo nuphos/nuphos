@@ -8,8 +8,9 @@ mock.module('../agent/AgentAvatar', () => ({
   AgentAvatar: ({ size }: { size: number }) =>
     createElement('span', { 'data-avatar-size': String(size) }),
 }))
-mock.module('../agent/EditBotDialog', () => ({
-  EditBotDialog: () => createElement('div', { role: 'dialog' }, 'Edit Bot dialog'),
+mock.module('./BotSettingsFields', () => ({
+  BotSettingsFields: ({ title }: { title: string }) =>
+    createElement('div', { 'data-bot-settings': '' }, title),
 }))
 
 const dom = new Window()
@@ -60,20 +61,15 @@ async function render(props: Partial<Props>) {
   }
 }
 
-test("the card shows the Bot's face and name, with Edit Bot for its owner", async () => {
+test("the owner's card edits on the panel instead of opening a dialog", async () => {
   const card = await render({ onOpenTask: () => null, canOpenDesktop: true })
 
-  assert.ok(card.container.querySelector('[data-avatar-size="56"]'))
+  assert.ok(card.container.querySelector('[data-bot-settings]'))
   assert.match(card.container.textContent, /Scout/)
   // Where it runs is Bot details' Runtime section, not a line under the name.
   assert.doesNotMatch(card.container.textContent, /Claude Code/)
-  assert.ok(card.button('Task'))
-  assert.ok(card.button('Desktop'))
-  const edit = card.button('Edit Bot')
-
-  assert.ok(edit)
-  await act(async () => edit.click())
-  assert.match(card.container.textContent, /Edit Bot dialog/)
+  // Task and Desktop live in the settings body, which this test stands in for.
+  assert.equal(card.button('Edit Bot'), undefined)
   await card.unmount()
 })
 

@@ -5,6 +5,7 @@ import { pickAgentAvatar } from '../../lib/agentAvatarChoices'
 import { botReader } from '../../lib/agentUnreadSessions'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
 import { botAvatarName, derivedBotAvatar } from '../../lib/botAvatars'
+import { askBotFace, cancelBotSettings, showBotSettings } from '../../lib/botDetailsPanel'
 import { announceChatArchived, announceChatUnarchived } from '../../lib/chatArchiveEvents'
 import { toast } from '../ui/toast'
 
@@ -110,20 +111,75 @@ function findBotChannel(teamId: string, botId: string): Promise<BotChat> {
  * is not listed comes here, listed by its own session, so opening it reads that
  * (#5730). A Bot archived since the list was read leaves it, rather than coming back.
  */
-export function openBotChannel(teamId: string, botId: string, open: (key: string) => void) {
+function openBotChannelNow(
+  teamId: string,
+  botId: string,
+  open: (key: string) => void,
+): Promise<boolean> {
   const read = botReader(botId)
 
-  findBotChannel(teamId, botId).then(
+  return findBotChannel(teamId, botId).then(
     ({ chatId, archived }) => {
       if (archived) {
         announceChatArchived({ sessionId: botId, teamId })
-      } else {
-        open(`agent-session:${chatId}`)
-        read()
+
+        return false
       }
+      open(`agent-session:${chatId}`)
+      read()
+
+      return true
     },
-    (error: unknown) => toast.apiError(t('Failed to open task'), error),
+    (error: unknown) => {
+      toast.apiError(t('Failed to open task'), error)
+
+      return false
+    },
   )
+}
+
+export function openBotChannel(teamId: string, botId: string, open: (key: string) => void): void {
+  void openBotChannelNow(teamId, botId, open)
+}
+
+/**
+ * Edit Bot: open its chat when this one is not it, and show its settings beside that chat.
+ * `stay` is the chat you are already in, so the sidebar does not navigate again.
+ */
+export function openBotSettings(
+  teamId: string,
+  botId: string,
+  open: (key: string) => void,
+  stay = false,
+): Promise<boolean> {
+  showBotSettings(botId)
+  if (stay) return Promise.resolve(true)
+
+  return openBotChannelNow(teamId, botId, open).then((opened) => {
+    if (!opened) cancelBotSettings(botId)
+
+    return opened
+  })
+}
+
+/** Edit Bot from a menu that has no sidebar select, such as a Task's title. */
+export function openBotSettingsInApp(teamId: string, botId: string): Promise<boolean> {
+  return openBotSettings(teamId, botId, (key) => {
+    const chatId = key.slice('agent-session:'.length)
+
+    openInApp(
+      pageLocationForNavigation(
+        emptyNavigation({ kind: 'team', teamId }, 'team.agent', { agentSessionId: chatId }),
+      ).href,
+    )
+  })
+}
+
+/** Change avatar from a Task's menu: the same settings, opened on the face picker. */
+export function openBotFaceInApp(teamId: string, botId: string): Promise<boolean> {
+  askBotFace(botId)
+
+  return openBotSettingsInApp(teamId, botId)
 }
 
 /**
