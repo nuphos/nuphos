@@ -130,14 +130,12 @@ class TeamMembersStore(
         }
     }
 
-    private var leaveJob: Job? = null
-
     fun leave() {
         if (!canLeave) return
         if (state.busy != null || !sourceCurrent()) return
         val ticket = ++generation
         state = state.copy(busy = LEAVE, refreshing = false, error = null, notice = null)
-        leaveJob = leaveScope.launch {
+        leaveScope.launch {
             try {
                 api.leave()
                 onLeft()
