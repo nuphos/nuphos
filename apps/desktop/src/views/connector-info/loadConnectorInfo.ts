@@ -1,5 +1,6 @@
 import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
+import { fetchMcpServers } from '../../lib/query/mcp-servers.ts'
 import {
   githubInstallationSettingsUrl,
   githubRepoAccessLabel,
@@ -199,7 +200,7 @@ async function listConnectorIds(
   if (provider === 'canva')
     return (await api.atlasListCanvaIntegrations(teamId)).map((item) => item.id)
   if (provider === 'plaud') return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
-  if (provider === 'mcp') return (await api.atlasListMcpServers(teamId)).map((item) => item.id)
+  if (provider === 'mcp') return (await fetchMcpServers(teamId)).map((item) => item.id)
   if (provider === 'instabox') return (await api.instaboxAccounts(teamId)).map((item) => item.id)
   if (provider === 'posthog')
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)

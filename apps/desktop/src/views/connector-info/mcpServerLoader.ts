@@ -1,8 +1,8 @@
-import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
+import { fetchMcpServers } from '../../lib/query/mcp-servers.ts'
 
 export async function loadMcpServerInfo(teamId: string, connectorId: string) {
-  const item = (await api.atlasListMcpServers(teamId)).find((i) => i.id === connectorId)
+  const item = (await fetchMcpServers(teamId)).find((i) => i.id === connectorId)
 
   if (!item) return null
 

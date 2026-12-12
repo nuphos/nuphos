@@ -13,6 +13,9 @@ export const mcpServersQuery = (teamId: string) =>
     staleTime: 0,
   })
 
+/** Through the cache, so a page that loaded the list and its Edit action read the same servers. */
+export const fetchMcpServers = (teamId: string) => queryClient.fetchQuery(mcpServersQuery(teamId))
+
 /** After a write: the list, and the conversation connector menu that offers each server. */
 export function refreshMcpServers(teamId: string) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.mcpServers(teamId) })
