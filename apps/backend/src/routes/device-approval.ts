@@ -3,7 +3,7 @@ import { getCookie } from 'hono/cookie'
 
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
-import { authenticateToken } from '@/lib/identity/auth'
+import { authenticateSession } from '@/lib/identity/auth'
 import { decideDeviceLogin, findPendingDeviceLogin } from '@/lib/identity/device-login'
 import { deviceGuessQuota, redisQuota } from '@/lib/identity/device-login-quota'
 import { providerSettings, SOCIAL_PROVIDERS } from '@/lib/identity/social'
@@ -35,7 +35,7 @@ export function providerName(provider: SocialProvider) {
 async function signedInUser(c: Context) {
   const token = getCookie(c, '__Host-nuphos-social')
 
-  return token ? ((await authenticateToken(token))?.user ?? null) : null
+  return token ? ((await authenticateSession(token))?.user ?? null) : null
 }
 
 async function signInLinks(next: string, switching = false) {

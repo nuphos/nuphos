@@ -10,16 +10,20 @@ import {
   updateDeletionRequest,
 } from './account-deletion'
 import { AI_CONSENT_VERSION, readAIConsent, saveAIConsent } from './ai-consent'
+import { revokeAllCliTokens } from './cli-tokens'
 import { setPasswordWithEmailCode, signInWithPassword } from './password'
 import {
   createUserSession,
   listUserSessions,
+  revokeAllUserSessions,
   revokeOtherUserSessions,
   revokeUserSession,
 } from './sessions'
 import { mapUser } from './shared'
 import { signNuphosToken } from './token'
 
+import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { errorHandler } from '@/lib/errors'
 import { sha256Hex } from '@/lib/journal/hashing'
 import { clientIp } from '@/lib/request-origin'
@@ -435,6 +439,22 @@ test('a session authenticates until it is revoked, and only it carries a session
   expect(await realIdentity.authenticateToken(token)).toBeNull()
 })
 
+test('checking a session without using it leaves its idle window alone', async () => {
+  const token = await createUserSession(String(USER))
+  const session = docs('user_sessions')[0]!
+  const lastUsedAt = new Date(Date.now() - 10 * 60_000)
+
+  session.lastUsedAt = lastUsedAt
+  const { expiresAt } = session
+
+  expect(await realIdentity.authenticateToken(token, false)).not.toBeNull()
+  const stamps = () => [session.lastUsedAt.getTime(), session.expiresAt.getTime()]
+
+  expect(stamps()).toEqual([lastUsedAt.getTime(), expiresAt.getTime()])
+  expect(await realIdentity.authenticateToken(token)).not.toBeNull()
+  expect(stamps()).not.toEqual([lastUsedAt.getTime(), expiresAt.getTime()])
+})
+
 test('a session remembers where it came from, and signing out the others keeps this one', async () => {
   const here = await createUserSession(String(USER), {
     ip: '203.0.113.9',
@@ -456,6 +476,26 @@ test('a session remembers where it came from, and signing out the others keeps t
   expect(await revokeOtherUserSessions(String(USER), current)).toBe(1)
   expect(docs('user_sessions')).toHaveLength(1)
   expect(await realIdentity.authenticateToken(here)).not.toBeNull()
+})
+
+test('ending a session or a CLI token asks the computers it may have connected to check again', async () => {
+  const heard: string[] = []
+  const stop = await tunnelBus().subscribe(holderChannel(String(USER), 'd1'), (raw) => {
+    heard.push(raw)
+  })
+
+  docs('agent_devices').push({ userId: String(USER), deviceId: 'd1' })
+  try {
+    const token = await createUserSession(String(USER))
+    const session = (await realIdentity.authenticateToken(token))!.sessionId!
+
+    await revokeUserSession(String(USER), session)
+    await revokeAllUserSessions(String(USER))
+    await revokeAllCliTokens(String(USER))
+    expect(heard).toEqual(Array(3).fill(JSON.stringify({ t: 'recheck' })))
+  } finally {
+    stop()
+  }
 })
 
 test('an expired session is refused', async () => {

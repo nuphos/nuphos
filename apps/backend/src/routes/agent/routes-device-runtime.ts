@@ -28,7 +28,7 @@ import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
-import { agent } from './router'
+import { agent, stillSignedIn } from './router'
 
 import type { LocalRuntimeActivityPage } from '@/lib/agent/devices/local-runtime/activity'
 import type { RuntimeTunnel, TunnelHolderDeps } from '@/lib/agent/devices/local-runtime/holder'
@@ -50,6 +50,8 @@ export type DeviceRuntimeRouteDependencies = {
   ) => Promise<LocalRuntimeActivityPage>
   conversationTitlesFor: (sessionIds: string[]) => Promise<Map<string, string>>
   getTeamMembers: (teamId: string) => Promise<NuphosTeamMember[]>
+  /** Whether the Authorization a tunnel opened with still signs in; checked while it is open. */
+  signedIn?: (authorization: string | undefined) => Promise<boolean>
 }
 
 const reportDeps = {
@@ -72,7 +74,7 @@ export async function recordStatusReport(
   void deps.settleResets(userId, deviceId, status).catch(() => undefined)
 }
 
-function defaultDependencies(): DeviceRuntimeRouteDependencies {
+export function defaultDependencies(): DeviceRuntimeRouteDependencies {
   return {
     getAgentDevice,
     holder: {
@@ -97,6 +99,7 @@ function defaultDependencies(): DeviceRuntimeRouteDependencies {
     listActivity: listLocalRuntimeActivity,
     conversationTitlesFor,
     getTeamMembers: (teamId) => getTeamMembers(teamId),
+    signedIn: stillSignedIn,
   }
 }
 
@@ -195,7 +198,9 @@ export function createDeviceRuntimeRoutes(
       throw new AppError(409, 'device_held', 'Another connection holds this computer')
 
     const from = requestOrigin(c)
+    const authorization = c.req.header('Authorization')
     const { recordAgents } = deps.holder
+    const { signedIn } = deps
     // Bounded: it is the caller's own text, kept only to tell one app version from another.
     const client = c.req.header('x-atlas-client')?.trim().slice(0, 80)
 
@@ -210,6 +215,8 @@ export function createDeviceRuntimeRoutes(
           ...(recordAgents
             ? { recordAgents: (owner, id, status) => recordAgents(owner, id, status, from) }
             : {}),
+          // Checked again on sign-out and every few minutes; a revoked one closes the tunnel.
+          ...(signedIn ? { signedIn: () => signedIn(authorization) } : {}),
         },
         client,
       ),

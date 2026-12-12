@@ -29,10 +29,14 @@ export async function setupIdentityIndexes(): Promise<void> {
 /**
  * A sign-in session (`nus_…`), or a short-lived JWT the backend minted for an
  * agent run. Only a session carries `sessionId`; only a JWT is an agent run,
- * which `requireAuth` keeps off routes that mint credentials.
+ * which `requireAuth` keeps off routes that mint credentials. `touch: false` checks
+ * a session without counting it as use.
  */
-export async function authenticateToken(token: string): Promise<AuthenticatedIdentity | null> {
-  const session = isSessionToken(token) ? await findLiveSession(token) : null
+export async function authenticateToken(
+  token: string,
+  touch = true,
+): Promise<AuthenticatedIdentity | null> {
+  const session = isSessionToken(token) ? await findLiveSession(token, touch) : null
   const claims = session ? null : verifyNuphosToken(token)
   const credential = session
     ? { userId: session.userId, issuedAt: session.createdAt }
@@ -50,6 +54,17 @@ export async function authenticateToken(token: string): Promise<AuthenticatedIde
     ...(session ? { sessionId: session._id.toHexString() } : {}),
     ...(claims ? { agentRun: true } : {}),
   }
+}
+
+/**
+ * A sign-in session only, never an agent run: what a browser cookie carries.
+ * Every cookie-authenticated page uses this, so a run's JWT set as a cookie
+ * reaches nothing a sign-in reaches there.
+ */
+export async function authenticateSession(token: string): Promise<AuthenticatedIdentity | null> {
+  const identity = isSessionToken(token) ? await authenticateToken(token) : null
+
+  return identity?.sessionId ? identity : null
 }
 
 /**

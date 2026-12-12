@@ -20,11 +20,12 @@ const OWNER = '111111111111111111111111'
 const TEAMMATE = '222222222222222222222222'
 let viewer = OWNER
 let member = true
+let agentRun = false
 let memory = portabilityDb()
 let conversation: AgentConversation
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: viewer } }),
+  authenticateToken: async () => ({ user: { id: viewer }, ...(agentRun ? { agentRun } : {}) }),
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
 })
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
@@ -51,6 +52,7 @@ beforeEach(() => {
   told.length = 0
   viewer = OWNER
   member = true
+  agentRun = false
   memory = portabilityDb()
   conversation = {
     sessionId: 'session',
@@ -203,6 +205,14 @@ test('viewers and former team members cannot resolve a question', async () => {
   member = false
   expect((await resolve()).status).toBe(404)
   expect(statusOf('question-1')).toBe('open')
+})
+
+test('a task acting for the person can neither answer nor resolve their question', async () => {
+  agentRun = true
+  expect((await resolve()).status).toBe(403)
+  expect((await post('question-1/answer', { choices: ['Left'] })).status).toBe(403)
+  expect(statusOf('question-1')).toBe('open')
+  expect(told).toHaveLength(0)
 })
 
 test('a different team scope cannot resolve this question', async () => {

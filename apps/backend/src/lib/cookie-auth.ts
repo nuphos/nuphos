@@ -3,7 +3,7 @@
 // different names (and occasionally wrapped in JSON), so we probe a bounded
 // list of candidates rather than one canonical cookie.
 
-import { authenticateToken } from '@/lib/identity'
+import { authenticateSession } from '@/lib/identity'
 
 import type { NuphosUser } from '@/lib/identity'
 
@@ -65,7 +65,7 @@ export async function authenticateUserFromCookies(
   extraNames: string[] = [],
 ): Promise<NuphosUser | null> {
   for (const token of collectCookieTokenCandidates(cookieHeader, extraNames)) {
-    const result = await authenticateToken(token)
+    const result = await authenticateSession(token)
 
     if (result) return result.user
   }

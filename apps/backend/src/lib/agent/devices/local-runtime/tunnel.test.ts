@@ -7,6 +7,7 @@ import {
   attachRuntimeTunnel,
   closeTunnelsForRestart,
   connectedComputerCount,
+  TUNNEL_CLOSE_REVOKED,
   TUNNEL_CLOSE_SUPERSEDED,
 } from './holder'
 import { createMemoryPresenceStore } from './presence'
@@ -69,6 +70,7 @@ async function connectDesktop(
     /** Answers every ping, as an awake computer does. */
     pong?: boolean
     steady?: () => void
+    signedIn?: () => Promise<boolean>
   } = {},
 ): Promise<Desktop> {
   const desktop = { frames: [] as BackendFrame[] } as Desktop
@@ -97,6 +99,7 @@ async function connectDesktop(
       ...(options.idleTimeoutMs ? { idleTimeoutMs: options.idleTimeoutMs } : {}),
       ...(options.recordAgents ? { recordAgents: options.recordAgents } : {}),
       ...(options.steady ? { connectionSteady: options.steady } : {}),
+      ...(options.signedIn ? { signedIn: options.signedIn } : {}),
     },
   )
   desktop.send = (frame) => {
@@ -176,6 +179,50 @@ describe('local runtime tunnel', () => {
     await eventually(() => alice.events.some((event) => event.type === 'open'))
     await eventually(() => gone.events.some((event) => event.type === 'close'))
     expect(gone.events.map((event) => event.type)).toEqual(['close'])
+  })
+
+  test('a tunnel closes once what it signed in with has ended, and not before', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    let live = true
+    let checks = 0
+    const desktop = await connectDesktop(bus, presence, new Set(['t1']), {
+      heartbeatMs: 10,
+      signedIn: async () => {
+        checks++
+
+        return live
+      },
+    })
+    const recheck = () =>
+      bus.publish(holderChannel(owner.userId, owner.deviceId), JSON.stringify({ t: 'recheck' }))
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(checks).toBe(0) // Heartbeats right after opening do not look it up again.
+    await recheck()
+    await eventually(() => checks === 1)
+    expect(desktop.closed).toBeUndefined()
+    live = false
+    await recheck()
+    await eventually(() => desktop.closed !== undefined)
+    expect(desktop.closed?.code).toBe(TUNNEL_CLOSE_REVOKED)
+  })
+
+  test('a sign-in lookup that fails leaves the tunnel open', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    let checks = 0
+    const desktop = await connectDesktop(bus, presence, new Set(['t1']), {
+      signedIn: async () => {
+        checks++
+        throw new Error('database unavailable')
+      },
+    })
+
+    await bus.publish(holderChannel(owner.userId, owner.deviceId), JSON.stringify({ t: 'recheck' }))
+    await eventually(() => checks === 1)
+    await tick()
+    expect(desktop.closed).toBeUndefined()
   })
 
   test('revoking one person closes only their streams; the tunnel and others stay', async () => {

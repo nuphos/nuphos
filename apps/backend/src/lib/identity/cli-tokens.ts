@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { recheckTunnels } from '@/lib/agent/devices/local-runtime/recheck'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserForCredential } from '@/lib/identity'
@@ -131,8 +132,10 @@ export async function mintCliToken(input: {
   return { token, principal: toPrincipal(doc) }
 }
 
+/** `touch: false` checks a token without counting it as use, so a personal token's expiry stays put. */
 export async function authenticateCliToken(
   token: string,
+  touch = true,
 ): Promise<{ user: NuphosUser; cliToken: CliTokenPrincipal } | null> {
   const doc = await cliTokens().findOne({ secretHash: hashToken(token) })
   const now = new Date()
@@ -143,7 +146,10 @@ export async function authenticateCliToken(
 
   if (!user) return null
 
-  if (!doc.lastUsedAt || now.getTime() - doc.lastUsedAt.getTime() >= LAST_USED_RESOLUTION_MS) {
+  if (
+    touch &&
+    (!doc.lastUsedAt || now.getTime() - doc.lastUsedAt.getTime() >= LAST_USED_RESOLUTION_MS)
+  ) {
     // Best effort: a missed write only makes "last used" a minute staler.
     void cliTokens()
       .updateOne(
@@ -176,7 +182,7 @@ export async function revokeCliToken(userId: string, id: string): Promise<boolea
   if (!ObjectId.isValid(id)) return false
   const { deletedCount } = await cliTokens().deleteOne({ _id: new ObjectId(id), userId })
 
-  if (deletedCount === 1) await deleteUserAvatars(id)
+  if (deletedCount === 1) await Promise.all([deleteUserAvatars(id), recheckTunnels(userId)])
 
   return deletedCount === 1
 }
@@ -191,7 +197,10 @@ export async function revokeAllCliTokens(userId: string): Promise<void> {
     .toArray()
 
   await cliTokens().deleteMany({ userId })
-  await Promise.all(docs.map((doc) => deleteUserAvatars(doc._id.toHexString())))
+  await Promise.all([
+    ...docs.map((doc) => deleteUserAvatars(doc._id.toHexString())),
+    recheckTunnels(userId),
+  ])
 }
 
 /**
