@@ -17,9 +17,10 @@ import type { LocalAgentProvider } from './agent-cli.ts'
  * Hands the Claude Code adapter the setup token chosen for it from what is shared with this
  * computer, read afresh for each session, so unsharing it stops new ones. The vault key stays with this
  * host; the adapter reaches this one item only, over a socket in a 0700 directory (on
- * Windows a pipe with a random name), and only with the key in its environment.
+ * Windows a pipe with a random name), and only with the key in its environment. `close` ends the socket and the connections it has open.
  */
-export function serveVaultToken(read: () => Promise<string | null>): Record<string, string> {
+export function serveVaultToken(read: () => Promise<string | null>) {
+  const connections = new Set<net.Socket>()
   const key = randomBytes(32).toString('hex')
   const dir =
     process.platform === 'win32' ? null : mkdtempSync(path.join(os.tmpdir(), 'nuphos-vault-'))
@@ -27,6 +28,8 @@ export function serveVaultToken(read: () => Promise<string | null>): Record<stri
     ? path.join(dir, 'token.sock')
     : `\\\\.\\pipe\\nuphos-vault-${randomBytes(16).toString('hex')}`
   const server = net.createServer((socket) => {
+    connections.add(socket)
+    socket.on('close', () => connections.delete(socket))
     socket.on('error', () => socket.destroy())
     socket.setTimeout(10_000, () => socket.destroy())
     socket.once('data', (chunk: Buffer) => {
@@ -46,9 +49,19 @@ export function serveVaultToken(read: () => Promise<string | null>): Record<stri
   })
   server.listen(pipe)
   server.unref()
-  if (dir) process.once('exit', () => rmSync(dir, { recursive: true, force: true }))
+  const remove = () => dir && rmSync(dir, { recursive: true, force: true })
 
-  return { NUPHOS_VAULT_SOCKET: pipe, NUPHOS_VAULT_KEY: key }
+  process.once('exit', remove)
+
+  return {
+    env: { NUPHOS_VAULT_SOCKET: pipe, NUPHOS_VAULT_KEY: key },
+    close: () => {
+      server.close()
+      for (const socket of connections) socket.destroy()
+      process.off('exit', remove)
+      remove()
+    },
+  }
 }
 
 /** A Vault item shared with this computer, by its owner's id and its name. */
@@ -114,14 +127,20 @@ export function withVaultToken(
 
     return chosen ? readClaudeToken(vault, chosen) : Promise.resolve(null)
   }
-  let socket: Record<string, string> | undefined
   // Only Claude Code with a token is told of one: a socket in its environment means a token, and
-  // the computer's other agents never see it.
-  const withToken = (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
-    if (provider !== 'claude-code' || !ref()) return env
-    socket ??= serveVaultToken(read)
+  // the computer's other agents never see it. Each start gets a socket of its own, which answers
+  // only while the account it was opened for is signed in, a read under way included, and
+  // closes when it ends.
+  const serve = (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
+    const userId = user()
 
-    return { ...env, ...socket }
+    if (provider !== 'claude-code' || !ref()) return { env }
+    const current = () => user() === userId
+    const socket = serveVaultToken(() =>
+      current() ? read().then((token) => (current() ? token : null)) : Promise.resolve(null),
+    )
+
+    return { env: { ...env, ...socket.env }, close: socket.close }
   }
 
   return {
@@ -133,21 +152,39 @@ export function withVaultToken(
 
       return token ? readClaudeTokenUsage(token) : undefined
     },
-    // Signed in while the chosen token is shared with this computer; the adapter reads it too.
+    // Signed in while the chosen token is shared with this computer; the probe gets a socket that
+    // closes once it is done.
     probeCli: async (provider, env, home) => {
-      const cli = await deps.probeCli(provider, withToken(provider, env), home)
+      const served = serve(provider, env)
+      const cli = await deps.probeCli(provider, served.env, home).finally(() => served.close?.())
       const chosen = provider === 'claude-code' && cli.installed ? ref() : undefined
 
       return chosen ? { ...cli, loggedIn: await claudeSignedIn(vault, chosen) } : cli
     },
     createProcess: () => {
       const process = deps.createProcess()
+      let close: (() => void) | undefined
+
+      process.onExit(() => close?.())
 
       return {
         ...process,
-        start: (options) =>
-          process.start({ ...options, env: withToken(options.provider, options.env) }),
-        stop: () => process.stop(),
+        start: (options) => {
+          close?.()
+          const served = serve(options.provider, options.env)
+
+          close = served.close
+
+          return process.start({ ...options, env: served.env }).catch((error: unknown) => {
+            served.close?.()
+            throw error
+          })
+        },
+        stop: () => {
+          close?.()
+
+          return process.stop()
+        },
         onExit: (listener) => process.onExit(listener),
       }
     },

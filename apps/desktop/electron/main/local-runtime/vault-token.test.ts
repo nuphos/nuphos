@@ -36,7 +36,7 @@ function nuphosVaultToken(env: Record<string, string>): Promise<string | null> {
 test('the adapter gets the token as the host reads it now, and only with the key', async () => {
   let shared: string | null = 'sk-ant-oat01-fictional-host'
   let reads = 0
-  const env = serveVaultToken(() => {
+  const { env } = serveVaultToken(() => {
     reads += 1
 
     return Promise.resolve(shared)
@@ -48,7 +48,7 @@ test('the adapter gets the token as the host reads it now, and only with the key
   assert.equal(await nuphosVaultToken(env), null)
   assert.equal(reads, 2)
   // A read that fails is no token; a wrong key never reaches the vault.
-  const failing = serveVaultToken(() => Promise.reject(new Error('not shared')))
+  const failing = serveVaultToken(() => Promise.reject(new Error('not shared'))).env
 
   assert.equal(await nuphosVaultToken(failing), null)
   assert.equal(await nuphosVaultToken({ ...env, NUPHOS_VAULT_KEY: 'x'.repeat(64) }), null)
@@ -172,7 +172,12 @@ test('only Claude Code starts with the token its directory names, while it is sh
     ...present,
     loggedIn: true,
   })
-  assert.equal(probed['claude-code']?.NUPHOS_VAULT_SOCKET, env.NUPHOS_VAULT_SOCKET)
+  // The probe is told of a socket of its own, closed once it is done.
+  const probe = probed['claude-code'] as Record<string, string>
+
+  assert.equal(typeof probe.NUPHOS_VAULT_SOCKET, 'string')
+  assert.notEqual(probe.NUPHOS_VAULT_KEY, env.NUPHOS_VAULT_KEY)
+  assert.equal(await nuphosVaultToken(probe), null)
   assert.deepEqual(await deps.probeCli('codex', {}, undefined), present)
   assert.deepEqual(probed.codex, {})
   // Unshared or revoked: not signed in.
@@ -297,4 +302,141 @@ test('a Vault token reports usage from its own windows, other cases keep the def
     globalThis.fetch = realFetch
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+/** Claude Code agents of `deps`, as the controller starts them, with what each was handed. */
+function agentsOf(root: string, user: () => string | null) {
+  type Started = { env: Record<string, string>; exit: () => void; stop: () => Promise<void> }
+  const agents: Started[] = []
+  let fail = false
+  let hold: Promise<void> | undefined
+  const deps = withVaultToken(
+    {
+      dataDir: () => root,
+      probeCli: () => Promise.resolve({ installed: true, loggedIn: false, path: '/bin/claude' }),
+      createProcess: () => {
+        const listeners = new Set<(code: number | null) => void>()
+
+        return {
+          start: (options: { env: Record<string, string> }) => {
+            const agent = agents.at(-1)
+
+            if (agent) agent.env = options.env
+
+            return fail ? Promise.reject(new Error('did not come up')) : Promise.resolve({})
+          },
+          stop: () => Promise.resolve(),
+          onExit: (listener: (code: number | null) => void) => {
+            listeners.add(listener)
+
+            return () => listeners.delete(listener)
+          },
+          exit: () => {
+            for (const listener of listeners) listener(1)
+          },
+        }
+      },
+      vault: {
+        list: () => Promise.resolve({ vaults: [], items: [] }),
+        read: async ({ item }: { item: string }) => {
+          await hold
+
+          return `sk-ant-oat01-${item}`
+        },
+      },
+    } as unknown as LocalRuntimeControllerDeps,
+    user,
+  )
+
+  return {
+    start: async () => {
+      const process = deps.createProcess() as ReturnType<typeof deps.createProcess> & {
+        exit: () => void
+      }
+      const agent: Started = { env: {}, exit: () => process.exit(), stop: () => process.stop() }
+
+      agents.push(agent)
+      await process
+        .start({ provider: 'claude-code', env: { PATH: '/bin' } } as never)
+        .catch(() => {})
+
+      return agent
+    },
+    failing: (value: boolean) => {
+      fail = value
+    },
+    holding: (value: Promise<void> | undefined) => {
+      hold = value
+    },
+  }
+}
+
+test('a token key reads only for the account it was handed out for', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-vault-account-'))
+  let userId: string | null = 'u1'
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeVaultRef(path.join(root, 'users', 'u1'), { owner: 'alice', item: 'first' })
+  writeVaultRef(path.join(root, 'users', 'u2'), { owner: 'bob', item: 'second' })
+  const agents = agentsOf(root, () => userId)
+  const first = await agents.start()
+
+  assert.equal(await nuphosVaultToken(first.env), 'sk-ant-oat01-first')
+  // Another account signs in: the first key reads nothing, not the second account's token, and
+  // the switch stops the agent.
+  userId = 'u2'
+  assert.equal(await nuphosVaultToken(first.env), null)
+  await first.stop()
+  const second = await agents.start()
+
+  assert.notEqual(second.env.NUPHOS_VAULT_KEY, first.env.NUPHOS_VAULT_KEY)
+  assert.equal(await nuphosVaultToken(second.env), 'sk-ant-oat01-second')
+  // Signed back in as the first account: neither earlier key reads anything.
+  userId = 'u1'
+  assert.equal(await nuphosVaultToken(second.env), null)
+  await second.stop()
+  assert.equal(await nuphosVaultToken(first.env), null)
+  const again = await agents.start()
+
+  assert.equal(await nuphosVaultToken(again.env), 'sk-ant-oat01-first')
+  // A read under way when the account signs out sends nothing.
+  let release = () => {}
+
+  agents.holding(
+    new Promise((resolve) => {
+      release = resolve
+    }),
+  )
+  const pending = nuphosVaultToken(again.env)
+
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  userId = null
+  release()
+  assert.equal(await pending, null)
+})
+
+test("an agent's key closes when it stops, exits or fails to start, and only its own", async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-vault-exit-'))
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeVaultRef(path.join(root, 'users', 'u1'), { owner: 'alice', item: 'claude' })
+  const agents = agentsOf(root, () => 'u1')
+  const first = await agents.start()
+  const second = await agents.start()
+
+  assert.notEqual(second.env.NUPHOS_VAULT_KEY, first.env.NUPHOS_VAULT_KEY)
+  assert.notEqual(second.env.NUPHOS_VAULT_SOCKET, first.env.NUPHOS_VAULT_SOCKET)
+  assert.equal(await nuphosVaultToken(first.env), 'sk-ant-oat01-claude')
+  // It exits on its own: its key reads nothing, the other agent's still does.
+  first.exit()
+  assert.equal(await nuphosVaultToken(first.env), null)
+  assert.equal(await nuphosVaultToken(second.env), 'sk-ant-oat01-claude')
+  await second.stop()
+  assert.equal(await nuphosVaultToken(second.env), null)
+  // A start that fails closes the socket it was handed.
+  agents.failing(true)
+  const failed = await agents.start()
+
+  assert.equal(typeof failed.env.NUPHOS_VAULT_SOCKET, 'string')
+  assert.equal(await nuphosVaultToken(failed.env), null)
 })
