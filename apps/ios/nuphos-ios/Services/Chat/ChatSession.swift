@@ -33,7 +33,7 @@ final class ChatSession {
     var canArchive: Bool { loaded && archives }
     /// Renaming, model settings and feedback stay with the owner.
     var ownsChat: Bool { loaded && isOwner && !readOnly }
-    private(set) var readOnly = false
+    private(set) var readOnly = false { didSet { updateReactionViewer() } }
     private(set) var loaded = false
     /// On screen is the read this device kept, until a read of the server's lands: `load()`'s,
     /// or the idle poll's when that one is slow or failed. Nothing can be sent until then,
@@ -73,8 +73,6 @@ final class ChatSession {
     private(set) var timelineEvents: [AgentConversationDetail.TimelineEvent] = []
     /// What each answered question still waits for, by request id, already phrased by the backend.
     private(set) var waitingAnswers: [String: String] = [:]
-    /// The session is a chat, found on loading it from a link.
-    private(set) var isChannel = false
     private(set) var isBot = false
     /// Offered Share: a Task a person opened, as the server decides it.
     private(set) var shareable = false
@@ -191,6 +189,13 @@ final class ChatSession {
     var sendQueues: Bool { isNativeRuntime && !isNew && !allows("send") && !canReply && !canSteer && runtimeMayAcceptLater }
     /// This person's messages waiting in the session queue, in the order they run.
     private(set) var serverQueued: [AgentChatAPI.QueuedMessage] = []
+    /// Bumped when this chat takes a message off the queue, and again when the
+    /// take-back answers: a queue read that started before either answers from
+    /// before the change and is dropped.
+    @ObservationIgnored private var queueRevision = 0
+    /// Take-backs whose DELETE has not answered: the server may not have
+    /// applied them yet, so a queue read that answers meanwhile is dropped.
+    @ObservationIgnored private var takeBacksInFlight = 0
     /// The agent's usage limit holding the queue, as the last read of it said.
     private(set) var queueHold: AgentChatAPI.QueueHold?
     /// Queued messages being steered into the running turn.
@@ -244,9 +249,9 @@ final class ChatSession {
 
     var isNew: Bool { messages.isEmpty && loaded }
 
-    /// Re-reads the files the agent sent. The list is owner-only, as on the desktop.
+    /// Re-reads the files the agent sent. Anyone who can read the conversation can list them.
     func refreshDownloads() async {
-        guard isOwner, messages.contains(where: { $0.role == .assistant }) else { return }
+        guard messages.contains(where: { $0.role == .assistant }) else { return }
         struct List: Decodable { let groups: [TransferDownloadGroup] }
         guard let list: List = try? await WorkspaceAPI.request(transferPath + "/downloads", token: token) else { return }
         downloads = list.groups.filter { $0.expiresAt > .now && !$0.readyFiles.isEmpty }
@@ -353,6 +358,7 @@ final class ChatSession {
         observations = RuntimeObservations.forAccount(token)
         self.teamId = teamId
         self.sessionId = sessionId
+        reactions = MessageReactions(token: token, teamId: teamId, sessionId: sessionId)
         self.title = title
         self.agentRuntime = agentRuntime
         self.runtimeLabel = runtimeLabel
@@ -388,6 +394,9 @@ final class ChatSession {
         messages = seeded
         loaded = true
     }
+
+    /// Lets a test show the stream error line without running a turn.
+    func seedErrorForTesting(_ text: String?) { error = text }
     #endif
 
     // MARK: - Loading
@@ -449,8 +458,6 @@ final class ChatSession {
     /// What a read says about the conversation, short of acting on it: the read
     /// itself and the last one kept on this device both show it so.
     private func adopt(_ detail: AgentConversationDetail) {
-        // A link can name a chat; the app shows it as one, not as an agent.
-        isChannel = detail.isChannel
         isBot = detail.avatar != nil && !detail.isChannel
         shareable = detail.shareable ?? !isBot
         baseIndex = detail.messagesFirstIndex ?? 0
@@ -579,7 +586,14 @@ final class ChatSession {
     }
 
     /// The signed-in person's id: whose prompts a failed turn's Retry may resend.
-    var userId: String?
+    var userId: String? { didSet { updateReactionViewer() } }
+    /// The messages' reactions as shown, with the viewer's own changes while they save.
+    let reactions: MessageReactions
+
+    /// Anyone who may send here may react; a read-only viewer only sees the reactions.
+    private func updateReactionViewer() {
+        reactions.viewer = readOnly ? nil : userId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
+    }
 
     /// The latest failed turn's line and the prompt Retry resends, while it can be sent.
     var failedTurn: (rowId: String, prompt: String)? {
@@ -620,8 +634,10 @@ final class ChatSession {
     /// Reads the session queue: drops what the server ran or another device
     /// took back, and shows what still waits after a relaunch.
     func refreshQueue() async {
-        guard isNativeRuntime, !isNew,
-              let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard isNativeRuntime, !isNew else { return }
+        let revision = queueRevision
+        guard let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId),
+              revision == queueRevision, takeBacksInFlight == 0 else { return }
         let mine = queue.messages.filter(\.mine)
         if mine != serverQueued { serverQueued = mine }
         if queue.held != queueHold { queueHold = queue.held }
@@ -632,6 +648,13 @@ final class ChatSession {
     @discardableResult
     func unqueue(_ id: String) async -> Bool {
         guard let index = serverQueued.firstIndex(where: { $0.id == id }) else { return false }
+        queueRevision += 1
+        takeBacksInFlight += 1
+        // A read that started while the DELETE was on its way is dropped too.
+        defer {
+            takeBacksInFlight -= 1
+            queueRevision += 1
+        }
         let item = serverQueued.remove(at: index)
         do {
             try await AgentChatAPI.unqueue(token: token, teamId: teamId, sessionId: sessionId, messageId: id)
@@ -639,7 +662,9 @@ final class ChatSession {
         } catch AgentChatAPI.Conflict.other(_, _, let status) where status == 404 {
             return false
         } catch {
-            serverQueued.insert(item, at: min(index, serverQueued.count))
+            if !serverQueued.contains(where: { $0.id == item.id }) {
+                serverQueued.insert(item, at: min(index, serverQueued.count))
+            }
             self.error = "Couldn't take the message back. \(error.localizedDescription)"
             return false
         }
@@ -654,6 +679,7 @@ final class ChatSession {
         let assistantId = messages.last?.id
         do {
             let messageId = try await AgentChatAPI.steer(token: token, teamId: teamId, sessionId: sessionId, text: item.text, queuedId: id)
+            queueRevision += 1
             serverQueued.removeAll { $0.id == id }
             Analytics.shared.track("agent_message_sent", teamID: teamId, properties: ["mode": "steer"])
             if currentStreamId == streamId, messages.last?.id == assistantId {
@@ -786,9 +812,23 @@ final class ChatSession {
         try await AgentChatAPI.access(method, path, body: body, token: token, teamId: teamId, sessionId: sessionId)
     }
 
-    /// Asks whoever can sign this conversation's agent in; answers with whom it asked.
-    func askSignIn(runtimeId: String) async throws -> String {
-        try await AgentChatAPI.runtimeSignInAsk(token: token, teamId: teamId, runtimeId: runtimeId, sessionId: sessionId)
+    /// The answer to the last sign-in ask, shown under the line that offered it.
+    struct SignInAsk: Equatable {
+        let runtimeId: String
+        let status: String
+        let asked: Bool
+    }
+
+    private(set) var signInAsk: SignInAsk?
+
+    /// Asks whoever can sign this conversation's agent in, and says whom it asked.
+    func askSignIn(runtimeId: String) async {
+        do {
+            let name = try await AgentChatAPI.runtimeSignInAsk(token: token, teamId: teamId, runtimeId: runtimeId, sessionId: sessionId)
+            signInAsk = SignInAsk(runtimeId: runtimeId, status: String(localized: "Asked \(name). You can send once they sign it in."), asked: true)
+        } catch {
+            signInAsk = SignInAsk(runtimeId: runtimeId, status: error.localizedDescription, asked: false)
+        }
     }
 
     func teamMembers() async throws -> [TeamMember] {
@@ -820,7 +860,7 @@ final class ChatSession {
 
     /// Who is signed in, shown on what they send until the server's own
     /// sender metadata for the message arrives.
-    var me: ChatMessage.Sender?
+    var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
     private(set) var sentHere: Set<String> = []
 
     private func dispatch(_ message: ChatMessage, title text: String, submission: ComposerSubmission? = nil) async {
@@ -1157,6 +1197,7 @@ final class ChatSession {
                 m.createdAt = server.createdAt ?? local.createdAt
                 m.feedback = server.feedback ?? local.feedback
                 m.metadata = server.metadata
+                m.reactions = server.reactions
                 return m
             }
         } else {
@@ -1306,7 +1347,9 @@ final class ChatSession {
                     if type == "error" {
                         let code = frame["errorCode"]?.stringValue
                         if code == "stream_unresumable" { endedStreamId = options.streamId }
-                        if code == "stream_unresumable", sawTurnComplete { continue }
+                        // The stream is gone, not failed: the server holds what the run did, so the turn ends
+                        // quietly and the transcript is read, as for a run that completed.
+                        if code == "stream_unresumable", sawTurnComplete || isNativeRuntime { continue }
                         lastErrorText = frame["errorText"]?.stringValue ?? "The agent hit an error."
                         // A signed-out or out-of-usage agent runtime is not transient:
                         // every fresh retry re-hits the same refusal, so fail with the
@@ -1401,6 +1444,10 @@ final class ChatSession {
                     rejectUnadmittedSubmission(options.submission)
                     await adoptServerTranscript()
                     return .failed("This task changed elsewhere and was reloaded. Retry to send your message.")
+                // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                case .streamNotResumable where isNativeRuntime:
+                    endedStreamId = options.streamId
+                    return .completed(sawTurnComplete: true, paused: nil)
                 default:
                     if case .streamNotResumable = conflict { endedStreamId = options.streamId }
                     // Only a send the server refused, never one it queued or already runs.
@@ -1764,14 +1811,17 @@ final class ChatSession {
 }
 
 /// A conversation's last message and its index: equal means nothing was
-/// appended or rewritten at the end since the last read.
+/// appended or rewritten at the end since the last read. A reaction on an
+/// earlier message changes only when the transcript was last updated.
 private struct ServerTail: Equatable {
     let index: Int
     let message: ChatMessage
+    let updatedAt: String?
 
     init?(_ detail: AgentConversationDetail) {
         guard let last = detail.messages.last else { return nil }
         index = (detail.messagesFirstIndex ?? 0) + detail.messages.count - 1
         message = last
+        updatedAt = detail.transcriptUpdatedAt
     }
 }

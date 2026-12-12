@@ -50,6 +50,11 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
         return refs.map(\.id)
     }
 
+    /// `personalCredentials` by the names the Connectors page shows ("Gmail and Google Drive"); an id it does not list stays as is.
+    var personalCredentialNames: String? {
+        personalCredentials.map { $0.map { OnboardingConnectors.tool($0)?.title ?? $0 }.joined(separator: " and ") }
+    }
+
     /// The one-tap answers, possibly none, beside Dismiss; nil for a form, a secret or a connection,
     /// each answered in its own way. Every other open question is answered here, never elsewhere.
     var options: [String]? {
@@ -143,7 +148,7 @@ enum BotQuestions {
 
     /// The Inbox's questions at `now`: those not snoozed past it; with `snoozed`, only those, soonest back first.
     static func inbox(_ list: [BotQuestion], now: Date, snoozed: Bool = false) -> [BotQuestion] {
-        let picked = list.filter { ($0.snoozedDate.map { $0 > now } ?? false) == snoozed }
+        let picked = list.filter { $0.request.isSnoozed(at: now) == snoozed }
         return snoozed ? picked.sorted { $0.snoozedDate! < $1.snoozedDate! } : picked
     }
 
@@ -171,9 +176,9 @@ extension BotQuestion {
     var askedDate: Date? { Self.date(request.askedAt) }
 
     /// When its owner snoozed it until, if they did.
-    var snoozedDate: Date? { Self.date(request.snoozedUntil) }
+    var snoozedDate: Date? { request.snoozedDate }
 
-    private static func date(_ raw: String?) -> Date? {
+    fileprivate static func date(_ raw: String?) -> Date? {
         guard let raw else { return nil }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -184,6 +189,14 @@ extension BotQuestion {
     func link(team: String) -> URL {
         URL(string: "https://nuphos.ai/teams/\(team)/agent/\(sessionId)")!
     }
+}
+
+extension AgentConversation.InputRequest {
+    /// When its owner snoozed it until, if they did.
+    var snoozedDate: Date? { BotQuestion.date(snoozedUntil) }
+
+    /// Its owner set it aside until a time still to come: out of the Inbox, and waiting on nobody, till then.
+    func isSnoozed(at now: Date) -> Bool { snoozedDate.map { $0 > now } ?? false }
 }
 
 /// A card's answers so far, per question: its picked options, whether "Other" is picked, and its

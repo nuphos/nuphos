@@ -99,7 +99,7 @@ function ArchivePopover({ listProps, row, archive }: ArchiveProps) {
             align="start"
             anchor={row}
             collisionPadding={0}
-            className="z-[1000]"
+            className="z-floating"
           >
             <Popover.Popup
               ref={observeHeight}

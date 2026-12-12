@@ -75,7 +75,7 @@ struct MobileOnboardingEntry: View {
         guard let token = session.token, let account else { return .home }
         async let teams = try? NuphosAPI.teams(token: token, timeout: 10)
         async let invitations = try? NuphosAPI.pendingInvitations(token: token, timeout: 10)
-        let decision = MobileOnboardingGate.decide(teams: await teams, pendingInvitations: await invitations)
+        let decision = MobileOnboardingGate.decide(teams: await teams, pendingInvitations: await invitations?.count)
         guard !Task.isCancelled, session.token == token else { return .home }
         switch decision {
         case .onboard:

@@ -46,7 +46,7 @@ const instance = {
   status: 'active',
 } as RuntimeInstance
 
-/** The row's text and its bar's fill. */
+/** The row's text and each bar's fill. */
 async function render(element: ReturnType<typeof createElement>) {
   const container = dom.document.createElement('div')
 
@@ -58,8 +58,9 @@ async function render(element: ReturnType<typeof createElement>) {
 
     return {
       text: container.textContent ?? '',
-      fill: (container.querySelector('[role="progressbar"] > *') as unknown as HTMLElement | null)
-        ?.style.width,
+      fills: [...container.querySelectorAll('[role="progressbar"] > *')].map(
+        (bar) => (bar as unknown as HTMLElement).style.width,
+      ),
     }
   } finally {
     await act(() => root.unmount())
@@ -79,12 +80,23 @@ const row = (q: RuntimeQuota, peak?: ReturnType<typeof hours>) =>
     }),
   )
 
-test('the row shows the busiest window used now and no hours at a limit', async () => {
-  const { text, fill } = await row(quota, hours([20, 40, 87]))
+test('the row lists what is left of every window, as runtime details does', async () => {
+  const { text, fills } = await row(quota, hours([20, 40, 87]))
 
-  assert.equal(fill, '87%')
-  assert.match(text, /87%/u)
+  assert.deepEqual(fills, ['64%', '13%'])
+  assert.match(text, /5-hour64%.*Weekly13%/u)
+  assert.doesNotMatch(text, /87%/u)
   assert.match(text, /–$/u)
+})
+
+test('each window says when it resets', async () => {
+  const soon = new Date(Date.now() + 3 * 3_600_000 + 30 * 60_000).toISOString()
+  const { text } = await row({
+    ...quota,
+    windows: [{ id: 'five_hour', label: '5-hour', usedPercent: 35.4, resetsAt: soon }],
+  })
+
+  assert.match(text, /5-hour64%.*resets in 3h 30m/u)
 })
 
 test('a window just short of its limit is not shown as used up', async () => {
@@ -94,18 +106,18 @@ test('a window just short of its limit is not shown as used up', async () => {
   }
   const { text } = await row(nearly)
 
-  assert.match(text, /99%/u)
+  assert.match(text, /Weekly0%/u)
   assert.doesNotMatch(text, /Limit/u)
 })
 
-test('a used-up window reads Limit, and hours at a limit add up', async () => {
+test('a used-up window reads Limit over an empty bar, and hours at a limit add up', async () => {
   const usedUp = {
     ...quota,
     windows: [{ id: 'seven_day', label: 'Weekly', usedPercent: 100, resetsAt: null }],
   }
-  const { text, fill } = await row(usedUp, hours([60, 100, 100, 80, 100]))
+  const { text, fills } = await row(usedUp, hours([60, 100, 100, 80, 100]))
 
-  assert.equal(fill, '100%')
+  assert.deepEqual(fills, ['0%'])
   assert.match(text, /Limit/u)
   assert.match(text, /3 h$/u)
 })

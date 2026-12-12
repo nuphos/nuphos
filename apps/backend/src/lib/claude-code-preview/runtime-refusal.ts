@@ -110,7 +110,11 @@ export const resentAfter = (
  * the session queue: that the message waits there, not that it was refused.
  */
 export const queuedRefusal = (error: unknown, requeued: boolean) =>
-  requeued ? new AppError(409, 'message_queued', 'Your message waits for the turn ahead') : error
+  requeued
+    ? new AppError(409, 'message_queued', 'Your message waits for the turn ahead', undefined, {
+        cause: error,
+      })
+    : error
 
 /**
  * A failed turn on a computer below the support floor says so: the error is the one thing every

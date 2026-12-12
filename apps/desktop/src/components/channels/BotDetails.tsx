@@ -26,10 +26,12 @@ import { Tooltip } from '../ui/tooltip'
 import { BotAccessSection } from './BotAccessSection'
 import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
+import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
 import { ChatHeaderIcon } from './channelParts'
+import { GroupPhotoButton } from './GroupPhotoButton'
 
-import type { ChannelAgent, ChannelFace } from '../../api'
+import type { AgentConversation, ChannelAgent, ChannelFace } from '../../api'
 import type { RuntimeExecution } from '../../lib/runtimeExecution'
 import type { CredentialSelectorControl } from '../agent/panel/credentialSections'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
@@ -99,7 +101,16 @@ export function ChannelHeading({
 }: {
   teamId: string
   /** Undefined while the chat loads. */
-  chat: { sessionId: string; isOwner?: boolean; faces?: ChannelFace[]; group?: true } | undefined
+  chat:
+    | {
+        sessionId: string
+        isOwner?: boolean
+        faces?: ChannelFace[]
+        group?: true
+        groupPhoto?: string
+        external?: AgentConversation['external']
+      }
+    | undefined
   title: string
   visible: boolean
 }) {
@@ -109,7 +120,16 @@ export function ChannelHeading({
 
   return (
     <>
-      <ChatHeaderIcon faces={chat?.faces} title={title} loading={!chat} />
+      {chat?.isOwner && !chat.external ? (
+        <GroupPhotoButton key={chat.sessionId} teamId={teamId} chat={chat} title={title} />
+      ) : (
+        <ChatHeaderIcon
+          faces={chat?.faces}
+          groupPhoto={chat?.groupPhoto}
+          title={title}
+          loading={!chat}
+        />
+      )}
       <span className="flex min-w-0 text-main">
         <EditableConversationTitle
           sessionId={chat?.sessionId ?? null}
@@ -138,9 +158,15 @@ export function BotDetailsPanel({
   onEditTrigger,
   credentials,
   runtime,
+  asked,
+  readable = true,
 }: {
   teamId: string
   bot: string
+  /** Changes each time a post names this Bot: the details open once the width is measured. */
+  asked?: object
+  /** False where the server hides the Bot's own settings from the viewer: a group chat's other members. */
+  readable?: boolean
   title: string
   agents: ChannelAgent[]
   loading: boolean
@@ -159,7 +185,7 @@ export function BotDetailsPanel({
 }) {
   const frameRef = useRef<HTMLSpanElement>(null)
   const narrow = useNoRoomBeside(frameRef, useChatSummaryDocked(usePaneId()))
-  const bypassControl = useBypassControl(bot)
+  const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
   // The sidebar's row of the Bot stands in until the chat loads.
   const listed = useAgentSessions(teamId).data?.find((row) => row.sessionId === bot)
@@ -170,9 +196,22 @@ export function BotDetailsPanel({
 
   const open = useBotDetailsOpen(bot)
 
+  const handled = useRef<object | undefined>(undefined)
+  const settling = useRef(false)
+
   useLayoutEffect(() => {
-    if (narrow !== undefined) setBotDetailsNarrow(bot, narrow)
-  }, [bot, narrow])
+    if (narrow === undefined) return
+    setBotDetailsNarrow(bot, narrow)
+    // The first width may be stale; the measure that follows it in the same frame corrects it.
+    if (asked && (handled.current !== asked || settling.current)) {
+      handled.current = asked
+      settling.current = true
+      setBotDetailsOpen(bot, true)
+      requestAnimationFrame(() => {
+        settling.current = false
+      })
+    }
+  }, [bot, narrow, asked])
   useEffect(() => () => setBotDetailsNarrow(bot, false), [bot])
 
   return (
@@ -222,12 +261,14 @@ export function BotDetailsPanel({
               onEditTrigger={onEditTrigger}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
+            <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />
             <BotRuntimeSection
               teamId={teamId}
               bot={bot}
               runtime={runtime}
               listed={listed}
               owned={owned}
+              readable={readable}
             />
           </>
         }

@@ -95,6 +95,8 @@ function deviceView(doc: VaultDeviceDoc) {
     name: doc.name,
     publicKey: doc.publicKey,
     state: doc.state,
+    // Desktop's link on its owner's own device is not a computer that reads on their behalf.
+    computer: !!doc.computer && !doc.desktop,
     createdAt: doc.createdAt.toISOString(),
     ...(doc.enrolledAt ? { enrolledAt: doc.enrolledAt.toISOString() } : {}),
   }

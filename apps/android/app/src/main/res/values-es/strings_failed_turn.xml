@@ -6,4 +6,6 @@
     <string name="failed_turn_retry">Reintentar</string>
     <string name="failed_turn_copy">Copiar</string>
     <string name="failed_turn_copied">Copiado</string>
+    <string name="failed_message_not_sent">No enviado</string>
+    <string name="failed_message_edit">Editar</string>
 </resources>

@@ -26,8 +26,17 @@ if (JSON.stringify(args) !== JSON.stringify(['acp', '--login'])) process.exit(2)
 if (process.env.NUPHOS_TOKEN) process.exit(3)
 process.stderr.write('Open this link in a browser to log in with Google:\\n\\n  ${AUTHORIZE}\\n\\nThen paste the authorization code:\\n')
 require('node:readline').createInterface({ input: process.stdin }).on('line', (code) => {
-  if (code === 'denied') { console.error('secret-provider-output'); process.exit(1) }
+  if (code === 'denied') {
+    console.error('couldn\\'t log in: token exchange failed: oauth2: "invalid_grant" "Bad Request"')
+    process.exit(1)
+  }
+  if (code === 'leaky') {
+    console.error('\\x1b[31mError: invalid callback https://antigravity.google/oauth-callback?code=4/0Abc for 4/0AVGzR1Bx7yZaQ3kLmN0pQrStUvWxYz012345\\x1b[0m')
+    process.exit(1)
+  }
+  if (code === 'silent') process.exit(1)
   fs.writeFileSync(process.env.HOME + '/cli-owned-login', code)
+  fs.writeFileSync(process.env.HOME + '/token-storage', process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE ?? '')
   process.exit(0)
 })
 `
@@ -62,6 +71,7 @@ test('the official CLI receives the code and owns the sign-in; no credential lea
         NUPHOS_AGENT_HOME: home,
         PATH: process.env.PATH,
         NUPHOS_TOKEN: 'must-not-reach-cli',
+        AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
       },
       input,
       emit: (frame) => {
@@ -71,12 +81,20 @@ test('the official CLI receives the code and owns the sign-in; no credential lea
     })
     assert.deepEqual(frames, [{ type: 'authorize', url: AUTHORIZE }, { type: 'authenticated' }])
     assert.equal(await readFile(join(home, 'cli-owned-login'), 'utf8'), '4/test-code')
+    // The token goes to a file in this home, not the OS keyring every home shares.
+    assert.equal(await readFile(join(home, 'token-storage'), 'utf8'), '1')
   })
 })
 
 test('denied and cancelled sign-ins never report authenticated', async () => {
   await withCli(async ({ home, executable }) => {
-    for (const cancel of [false, true]) {
+    // What the CLI said last, without an address or a token; nothing when it said nothing or was stopped.
+    for (const [code, detail] of [
+      ['denied', 'couldn\'t log in: token exchange failed: oauth2: "invalid_grant" "Bad Request"'],
+      ['leaky', 'Error: invalid callback [address] for [redacted]'],
+      ['silent', undefined],
+      [null, undefined],
+    ]) {
       const input = new PassThrough()
       const controller = new AbortController()
       const frames = []
@@ -88,11 +106,15 @@ test('denied and cancelled sign-ins never report authenticated', async () => {
           signal: controller.signal,
           emit: (frame) => {
             frames.push(frame)
-            if (cancel) controller.abort()
-            else input.write('denied\n')
+            if (code) input.write(`${code}\n`)
+            else controller.abort()
           },
         }),
-        /did not complete/,
+        (error) => {
+          assert.match(error.message, /did not complete/)
+          assert.equal(error.detail, detail, code)
+          return true
+        },
       )
       assert.deepEqual(
         frames.map((frame) => frame.type),

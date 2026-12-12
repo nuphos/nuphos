@@ -270,8 +270,6 @@ export const k8sAppApi = {
     subscribeDeepLink('deep-link:app-open', cb),
   onBotTemplateDeepLink: (cb: (payload: unknown) => void) =>
     subscribeDeepLink('deep-link:bot-template', cb),
-  onConnectAgentDeepLink: (cb: (payload: unknown) => void) =>
-    subscribeDeepLink('deep-link:connect-agent', cb),
   onConnectorStaleDeepLink: (cb: (payload: unknown) => void) =>
     subscribeDeepLink('deep-link:connector-stale', cb),
   onWebUrlDeepLink: (cb: (payload: unknown) => void) => subscribeDeepLink('deep-link:web-url', cb),

@@ -112,6 +112,22 @@ describe('Supabase disconnect', () => {
     expect(s.stored).toHaveLength(1)
     expect(s.deleted).toEqual([])
   })
+  test('a reconnect that lands before the pull keeps the new binding and its connection', async () => {
+    const disconnect = await bound()
+
+    s.beforePull = async () => {
+      s.beforePull = undefined
+      await persistSupabaseBinding(
+        TEAM,
+        { ...draft, composioAccountId: 'ca_reconnected' },
+        createBinderOnlyAccess(MEMBER),
+      )
+      s.deleted = []
+    }
+    expect((await disconnect()).status).toBe(409)
+    expect(s.stored.map((b) => b.composioAccountId)).toEqual(['ca_reconnected'])
+    expect(s.deleted).toEqual([])
+  })
   test('a Composio failure after the binding is gone still disconnects', async () => {
     const disconnect = await bound()
 

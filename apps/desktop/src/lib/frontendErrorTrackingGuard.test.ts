@@ -21,16 +21,6 @@ function sourceFiles(path: string): string[] {
   })
 }
 
-test('the shared frontend error funnel emits a PostHog exception', () => {
-  const analytics = source('lib/analytics.ts')
-  const start = analytics.indexOf('export function trackError(')
-  const end = analytics.indexOf('\nexport function trackPageview(', start)
-  const body = analytics.slice(start, end)
-
-  assert.ok(start >= 0 && end > start, 'trackError implementation was not found')
-  assert.match(body, /posthog\.captureException\(/)
-})
-
 test('the exported renderer API is instrumented for rejections and stalls', () => {
   const api = source('api.ts')
 
@@ -46,7 +36,7 @@ test('the exported renderer API is instrumented for rejections and stalls', () =
   assert.ok(stall.indexOf(skip) < stall.indexOf('reportFrontendError('))
 })
 
-test('global UI failure surfaces use the shared exception funnel', () => {
+test('global UI failure surfaces use the shared error funnel', () => {
   assert.match(source('components/ui/toast.ts'), /trackError\(/)
 
   const boundary = source('components/AppErrorBoundary.tsx')
@@ -75,18 +65,18 @@ test('every agentStart surface reports a rejected start', () => {
   }
 })
 
-test('agent stream failure events reach the shared exception funnel', () => {
+test('agent stream failure events reach the shared error funnel', () => {
   const streamEvents = source('components/agent/panel/agentEventsApply.ts')
 
   assert.match(
     streamEvents,
     /if \(evType === 'error'\)[\s\S]*?trackError\(\{[\s\S]*?phase: 'ipc_error'/,
-    'IPC-level agent stream errors can reach the error UI without entering PostHog Error Tracking',
+    'IPC-level agent stream errors can reach the error UI without being reported',
   )
   assert.match(
     streamEvents,
     /if \(sse\.type === 'error'\)[\s\S]*?trackError\(\{[\s\S]*?phase: 'sse_error_frame'/,
-    'SSE agent error frames can reach the error UI without entering PostHog Error Tracking',
+    'SSE agent error frames can reach the error UI without being reported',
   )
 })
 

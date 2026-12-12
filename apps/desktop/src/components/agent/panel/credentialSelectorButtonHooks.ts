@@ -38,6 +38,7 @@ import {
   buildFigmaCredentialSections,
   buildSupabaseCredentialSections,
   buildVercelCredentialSections,
+  buildCanvaCredentialSections,
   buildNotionCredentialSections,
   buildSonarqubeCredentialSections,
   buildUpstashCredentialSections,
@@ -174,6 +175,10 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     () => buildVercelCredentialSections(options.vercelIntegrations),
     [options.vercelIntegrations],
   )
+  const canvaSections = useMemo(
+    () => buildCanvaCredentialSections(options.canvaIntegrations),
+    [options.canvaIntegrations],
+  )
   const upstashSections = useMemo(
     () => buildUpstashCredentialSections(options.upstashAccounts),
     [options.upstashAccounts],
@@ -224,6 +229,7 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     figmaSections,
     supabaseSections,
     vercelSections,
+    canvaSections,
     upstashSections,
     cloudflareSections,
     instaboxSections,

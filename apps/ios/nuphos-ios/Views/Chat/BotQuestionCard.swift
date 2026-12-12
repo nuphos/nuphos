@@ -79,9 +79,19 @@ struct BotQuestionCard: View {
                 QuestionSource(question: question, prominent: true, identifier: "botQuestion.source", open: onOpen)
                     .padding(.bottom, 6)
             }
-            QuestionTitle(text: question.request.question, size: 17, identifier: "botQuestion.title")
+            Text(question.request.question)
+                .font(.system(size: 17, weight: .semibold))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.heading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("botQuestion.title")
             if let body = question.ownBody {
                 questionBody(body).padding(.top, 4)
+            }
+            if let files = question.request.files, !files.isEmpty {
+                TransferCard(groupIds: files, fromUser: false, resolve: questions.transferGroup)
+                    .padding(.top, 12)
             }
             if let desktop = question.request.desktop {
                 ComputerPreview(teamId: teamId, sessionId: question.sessionId, desktop: desktop) {
@@ -123,7 +133,8 @@ struct BotQuestionCard: View {
         let long = BotQuestion.isLongBody(text)
         let collapsed = long && !expanded
         VStack(alignment: .leading, spacing: 0) {
-            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) })
+            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) },
+                              resolveTransfer: questions.transferGroup)
                 .frame(maxHeight: collapsed ? 84 : nil, alignment: .top)
                 .clipped()
                 .mask(LinearGradient(
@@ -331,6 +342,8 @@ struct QuestionPillLabel: View {
 /// Its views left to right, wrapping onto the next line when the width runs out.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// Each line sits against the trailing edge, as under your own post.
+    var trailing = false
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
         var rows: [[(index: Int, size: CGSize)]] = [[]]
@@ -358,7 +371,8 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for row in rows(bounds.width, subviews) {
-            var x = bounds.minX
+            let used = row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(row.count - 1, 0))
+            var x = trailing ? bounds.maxX - used : bounds.minX
             let height = row.map(\.size.height).max() ?? 0
             for item in row {
                 subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))

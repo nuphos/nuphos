@@ -106,6 +106,19 @@ class ServerQueueStoreTest {
         assertEquals(0, writes)
     }
 
+    @Test fun aMessageShowsAsSteeringOnlyWhileItIsSent() = runTest {
+        val held = CompletableDeferred<Unit>()
+        val queue = store(steer = { held.await() })
+        queue.refresh()
+        val steering = async { queue.sendIntoTurn(own.id) }; testScheduler.runCurrent()
+        assertEquals(setOf(own.id), queue.steering)
+        held.complete(Unit); steering.await()
+        assertTrue(queue.steering.isEmpty()); assertTrue(queue.items.isEmpty())
+        // Taking a message back is not steering it.
+        val taken = store(); taken.refresh(); taken.take(own.id)
+        assertTrue(taken.steering.isEmpty())
+    }
+
     @Test fun steeringFailureRetainsRowAndCanReconcileWithServer() = runTest {
         var exists = true
         val queue = store(read = { if (exists) listOf(own) else emptyList() }, steer = { throw IllegalStateException("uncertain") })

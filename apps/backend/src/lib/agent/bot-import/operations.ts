@@ -29,12 +29,9 @@ import type { CreatedTrigger } from '@/lib/agent/message-created-triggers'
 export async function checkImportDestination(owner: ImportOwner) {
   const runtime = await requireRuntimeInstance(owner.teamId, owner.runtimeId, owner.userId)
 
-  if (
-    runtime.status !== 'active' ||
-    runtime.provider !== owner.agentRuntime ||
-    runtime.notReady ||
-    (runtime.local && !runtime.local.online)
-  )
+  // A Bot is only recorded against its runtime, so one that is paused or offline takes it too;
+  // its workspace files need the runtime up, which the preview checks when there are any.
+  if (runtime.status !== 'active' || runtime.provider !== owner.agentRuntime)
     throw new AppError(
       409,
       'import_destination_unavailable',

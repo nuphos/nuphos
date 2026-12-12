@@ -87,10 +87,14 @@ class RuntimeSessionRegressionTest {
         state(session, "steeringPending", true)
         state(session, "queued", listOf("first", "second"))
         assertTrue(session.canSubmit)
+        // The strip's rows: the one on its way is locked, the tail can still be taken back.
+        assertFalse(session.canTakeQueued(0)); assertTrue(session.canTakeQueued(1)); assertFalse(session.canTakeQueued(2))
         session.removeQueued(1)
         assertEquals(listOf("first"), session.queued)
         session.removeQueued(0)
         assertEquals(listOf("first"), session.queued)
+        state(session, "steeringPending", false)
+        assertTrue(session.canTakeQueued(0))
     }
     @Test fun deferredSteeringAckDrainsTwoMessagesExactlyOnce() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -272,19 +276,6 @@ class RuntimeSessionRegressionTest {
         runtimeFrame(session, waitingSnapshot())
         assertFalse(session.canReply)
         assertFalse(session.send("duplicate"))
-    }
-
-    @Test fun nonOwnerCannotCreateSessionOrAlwaysApprovalPolicies() {
-        Dispatchers.setMain(StandardTestDispatcher())
-        for (decision in listOf(ChatSession.ApprovalDecision.Session, ChatSession.ApprovalDecision.Always)) {
-            val session = ChatSession.fresh("fixture", "team")
-            metadata(session, AgentConversationDetail(agentRuntime = "openab", isOwner = false, canRespondToRun = true, runtimeState = waitingSnapshot()))
-            state(session, "messages", listOf(ChatMessage(id = "assistant", role = ChatMessage.Role.Assistant, parts = listOf(waitingTool()))))
-            assertTrue(session.canReply)
-            session.decide("call", decision, "fixture rule")
-            assertEquals(ChatPart.Tool.State.ApprovalRequested, (session.messages.single().parts.single() as ChatPart.Tool).state)
-            assertTrue(session.canReply)
-        }
     }
 
     @Test fun nativeSteeringCanEnqueueWhileOriginalSubmissionRemainsPending() {

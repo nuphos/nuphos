@@ -9,6 +9,7 @@ import type {
   AppOpenDeepLinkPayload,
   LocalAgentSessionInfo,
   LocalSessionSource,
+  WindowMacPermissionsApi,
   LocalSkillImportOutcome,
   LocalSetupResult,
   LocalSetupStatus,
@@ -28,7 +29,6 @@ import type {
 import type { Diagram, DiagramSummary } from '../architecture/schema.ts'
 import type { DashboardViewRange } from '../dashboards/schema'
 import type { Design, DesignOp, DesignPage, DesignSummary } from '../design/schema.ts'
-import type { ConnectAgentLink } from '../lib/connectAgentLink.ts'
 import type {
   AccountSummary,
   AtlasTeam,
@@ -49,7 +49,7 @@ import type { SocialOption } from '../types/app-misc.ts'
 /** Whether the OS opens Nuphos at login (macOS and Windows releases only). */
 export type LoginItemState = { supported: boolean; openAtLogin: boolean }
 
-export type WindowAppApi = {
+export type WindowAppApi = WindowMacPermissionsApi & {
   claimFirstLaunchIntro?(): Promise<boolean>
   authUpdateProfile(input: { name: string; username: string; avatarURL: string }): Promise<UserInfo>
   /** The AI data sharing notice this build shows, and whether the account agreed to it. */
@@ -131,7 +131,6 @@ export type WindowAppApi = {
   onAgentChatDeepLink(cb: (payload: AgentChatDeepLinkPayload) => void): () => void
   onAppOpenDeepLink(cb: (payload: AppOpenDeepLinkPayload) => void): () => void
   onBotTemplateDeepLink(cb: (payload: { id: string; version: string }) => void): () => void
-  onConnectAgentDeepLink(cb: (payload: ConnectAgentLink) => void): () => void
   onConnectorStaleDeepLink(cb: (payload: { name: string }) => void): () => void
   onWebUrlDeepLink(cb: (url: string) => void): () => void
   onPersonalCredentialDeepLink(cb: (payload: PersonalCredentialDeepLinkPayload) => void): () => void
@@ -164,6 +163,7 @@ export type WindowAppApi = {
   designsStamp(teamId: string, designId: string): Promise<{ updatedAt: string }>
   designsGet(teamId: string, designId: string): Promise<Design>
   designsCreate(teamId: string, input: { name?: string; pages?: DesignPage[] }): Promise<Design>
+  boardsCreate(teamId: string, input: { title: string; html: string }): Promise<{ id: string }>
   designsReplace(
     teamId: string,
     designId: string,

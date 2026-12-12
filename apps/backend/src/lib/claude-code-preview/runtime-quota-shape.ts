@@ -21,8 +21,6 @@ export type RuntimeQuota = {
   fetchedAt: string
   available: boolean
   reason?: string
-  /** The agent could not be reached to ask; the Agents page shows it offline. */
-  offline?: true
   plan?: string
   windows: RuntimeQuotaWindow[]
   /** A used-up window does not stop the agent: the account pays with credits. */
@@ -114,10 +112,22 @@ export function unavailable(
   }
 }
 
-/** Whether an agent's usage is used up, and when the latest used-up window resets. */
-export function usedUp(quota: RuntimeQuota | undefined): { resetsAt?: string } | undefined {
+/** Whether an agent's usage is used up, and when the latest used-up window resets.
+ *  Antigravity keeps one quota per model family, so a `model` of a known family is run out
+ *  only by its own windows (the `3p-` ones are Claude and GPT's, the rest Gemini's).
+ *  A model of no known family counts every window. */
+export function usedUp(
+  quota: RuntimeQuota | undefined,
+  model = '',
+): { resetsAt?: string } | undefined {
   if (quota?.onCredits) return undefined
-  const spent = (quota?.windows ?? []).filter((window) => window.usedPercent >= 100)
+  const gemini = /gemini/iu.test(model)
+  const thirdParty = /claude|gpt/iu.test(model)
+  const own = (window: RuntimeQuotaWindow) =>
+    quota?.provider !== 'antigravity' ||
+    gemini === thirdParty ||
+    window.id.startsWith('3p-') === thirdParty
+  const spent = (quota?.windows ?? []).filter((window) => window.usedPercent >= 100 && own(window))
 
   if (spent.length === 0) return undefined
   const latest = Math.max(

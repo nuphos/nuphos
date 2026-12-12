@@ -22,6 +22,8 @@ let cleared = 0
 let carried: PendingUserMessage[] = []
 /** Set to stop that run before its prompt is sent, as the real prompt reports it. */
 let stopBeforeSend: ReturnType<typeof createAgentRun> | null = null
+/** Set to lose the connection before the turn ran any tool. */
+let beforeAnyTool = false
 
 useRedis({ redisEnabled: () => false, withRedis: async () => null })
 /** Messages a requeue took back out of the transcript. */
@@ -60,6 +62,7 @@ useClaudeCodePreviewRuntime({
 
       return { stopReason: 'cancelled', unsent: true }
     }
+    if (beforeAnyTool) throw cause instanceof Error ? cause : new Error(cause)
     args.onTextDelta('Saved the first change.')
     args.onAgentUpdate?.({
       kind: 'tool',
@@ -170,7 +173,8 @@ test('a lost runtime connection hands the turn to the reattached session instead
   cause = new OpenAbConnectionLostError(offline, true)
   const run = createAgentRun('user-failure', 'session-failure', 'run-connection-lost')
 
-  await runClaudeCodePreviewChatTurn(turnArgs(run))
+  // It ran a tool, which a second run of the turn would run again (#6001).
+  expect(await runClaudeCodePreviewChatTurn(turnArgs(run))).toBe('connection-lost-after-tools')
 
   const parts = persisted.at(-1)!.messages.at(-1)!.parts
 
@@ -185,6 +189,18 @@ test('a lost runtime connection hands the turn to the reattached session instead
   expect(run.frames.join('')).not.toContain('turn-interrupted')
   expect(run.frames.join('')).toContain('atlas-turn-complete')
   expect(run.done).toBe(true)
+})
+
+test('a connection lost before the turn ran any tool is a plain connection loss', async () => {
+  cause = new OpenAbConnectionLostError(offline, true)
+  beforeAnyTool = true
+  try {
+    const run = createAgentRun('user-failure', 'session-failure', 'run-lost-before-tools')
+
+    expect(await runClaudeCodePreviewChatTurn(turnArgs(run))).toBe('connection-lost')
+  } finally {
+    beforeAnyTool = false
+  }
 })
 
 test('a typed backend deadline reaches persisted interruption diagnostics', async () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -9,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -209,6 +210,28 @@ test('an API key reaches Hermes on stdin, never on its command line', async () =
   assert.deepEqual(frames.at(-1), { type: 'authenticated' })
 })
 
+test('each provider in the list says whether it takes an API key, an account or either', async () => {
+  const frames = await signIn(['lmstudio', 'sk-secret', 'qwen3-coder'], fakeHermes())
+  assert.deepEqual(frames[0].options, [
+    { value: 'nous', label: 'Nous Portal', hint: 'Account' },
+    { value: 'anthropic', label: 'Anthropic', hint: 'API key or Account' },
+    { value: 'openrouter', label: 'OpenRouter', hint: 'API key or Account' },
+    { value: 'lmstudio', label: 'LM Studio', hint: 'API key' },
+  ])
+})
+
+test('on Windows, the list says only what can be used there', async () => {
+  const hermes = fakeHermes({
+    paste: true,
+    anthropic: 'Open this link:\n  https://claude.ai/oauth/authorize?x=1\n\nAuthorization code: ',
+  })
+  const frames = await signIn(['anthropic', 'pasted-code'], hermes, true)
+  assert.deepEqual(frames[0].options, [
+    { value: 'nous', label: 'Nous Portal', hint: 'Account' },
+    { value: 'anthropic', label: 'Anthropic', hint: 'Account' },
+  ])
+})
+
 test('a Claude subscription says what it needs, and its code is pasted back', async () => {
   const hermes = fakeHermes({
     paste: true,
@@ -393,3 +416,53 @@ test('a Hermes that stops reading before the key is reported, not lost in the pi
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test(
+  'a sign-in stopped the way OpenAB stops it leaves no Hermes behind',
+  { skip: process.platform === 'win32' && 'no process groups on Windows' },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'hermes-cancel-'))
+    const executable = join(root, 'hermes')
+    const pidFile = join(root, 'cli.pid')
+    let cli
+
+    try {
+      writeFileSync(executable, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 30\n`, {
+        mode: 0o755,
+      })
+      // OpenAB starts the command in a session, and so a group, of its own and, on cancel, a
+      // superseding sign-in or a lost connection, SIGKILLs that group, so no handler runs.
+      const child = spawn(
+        process.execPath,
+        [fileURLToPath(new URL('../image/hermes-login.mjs', import.meta.url))],
+        {
+          env: { PATH: process.env.PATH, HOME: root, NUPHOS_AGENT_EXECUTABLE: executable },
+          stdio: ['pipe', 'pipe', 'inherit'],
+          detached: true,
+        },
+      )
+
+      for (let wait = 0; wait < 100 && !cli; wait++) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        cli = Number(await readFile(pidFile, 'utf8').catch(() => '')) || undefined
+      }
+      assert.ok(cli && alive(cli), 'the CLI never started')
+      process.kill(-child.pid, 'SIGKILL')
+      for (let wait = 0; wait < 40 && alive(cli); wait++)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.ok(!alive(cli), 'the CLI outlived its sign-in')
+    } finally {
+      if (cli && alive(cli)) process.kill(cli, 'SIGKILL')
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)

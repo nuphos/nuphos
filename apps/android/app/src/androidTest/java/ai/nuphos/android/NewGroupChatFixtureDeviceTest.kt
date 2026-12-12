@@ -96,7 +96,6 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes/quota" -> ok(request, """{"quotas":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/favorites" -> ok(request, """{"entries":[],"revision":0}""")
                     request.method == "GET" && path == "/teams/${a.id}/connectors" -> ok(request, "{}")
-                    request.method == "GET" && path == "/teams/${a.id}/monitoring/overview" -> ok(request, "{}")
                     request.method == "GET" && path == "/agent/devices" -> ok(request, """{"devices":[]}""")
                     request.method == "GET" && path == "/agent/plans" -> ok(request, """{"plans":[],"hasMore":false}""")
                     request.method == "GET" && path == "/agent/plan-approval-policy" -> ok(request, "{}")
@@ -191,7 +190,10 @@ class NewGroupChatFixtureDeviceTest {
     /** The sheet's own row, not the Bots list behind it. */
     private fun inSheet(value: String) = compose.onNode(hasText(value) and hasAnyAncestor(hasTestTag("new-group-sheet")))
     private fun allInSheet(value: String) = compose.onAllNodes(hasText(value) and hasAnyAncestor(hasTestTag("new-group-sheet")))
-    /** Picks a row, scrolled into view first: the keyboard leaves room for only a few. */
+    /**
+     * Picks a row, scrolled into view first: the keyboard leaves room for only a few.
+     * Pick before typing a name: a row scrolled to while the keyboard is still opening is gone before the click (#6177).
+     */
     private fun pick(value: String) {
         compose.onNodeWithTag("new-group-list").performScrollToNode(hasText(value))
         inSheet(value).performClick()
@@ -254,11 +256,11 @@ class NewGroupChatFixtureDeviceTest {
         allInSheet("Ex Teammate").assertCountEquals(0)
         allInSheet("Shared Helper").assertCountEquals(0) // Only the owner may add a Bot.
         shot("sheet-empty")
-        compose.onNodeWithTag("new-group-name").performTextInput("  Launch room ")
         pick("Atlas")
         pick("Lena Park")
         pick("Omar Diaz")
         pick("Omar Diaz") // Unpicked again.
+        field("new-group-name").performTextInput("  Launch room ")
         field("new-group-search").performTextInput("omar")
         allInSheet("Lena Park").assertCountEquals(0)
         compose.onNodeWithTag("new-group-list").performScrollToNode(hasText("Omar Diaz"))
@@ -285,8 +287,8 @@ class NewGroupChatFixtureDeviceTest {
         createFailures = 1
         render()
         openSheet()
-        compose.onNodeWithTag("new-group-name").performTextInput("Launch room")
         pick("Lena Park")
+        field("new-group-name").performTextInput("Launch room")
         compose.onNodeWithTag("new-group-create").performClick()
         reach("No failure was shown") { compose.onAllNodesWithText(text(R.string.chats_new_group_failed_title)) }
         compose.onNodeWithText("Chat limit reached", substring = true).assertIsDisplayed()

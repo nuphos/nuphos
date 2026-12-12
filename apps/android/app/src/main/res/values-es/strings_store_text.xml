@@ -13,6 +13,7 @@
     <string name="storetext_connectors_auth_other_team">La autorización pertenece a otro equipo o ya no está permitida.</string>
     <string name="storetext_connectors_auth_missing">La autorización volvió, pero falta el conector esperado. Actualiza y revisa los conectores.</string>
     <string name="storetext_connectors_auth_unconfirmed">No se pudo confirmar la autorización. Actualiza y revisa los conectores antes de volver a empezar.</string>
+    <string name="storetext_personal_credential_no_code">El proveedor no devolvió ningún código de confirmación. Inténtalo de nuevo.</string>
     <string name="storetext_connectors_linked_slack">Canales de Slack vinculados</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="one">%1$d canal vinculado</item>
@@ -26,7 +27,6 @@
     <string name="storetext_runtime_selected">Entorno de ejecución seleccionado para nuevas tareas. El registro no confirma que el proveedor esté listo.</string>
     <string name="storetext_runtime_signin_maybe_started">Es posible que el inicio de sesión ya haya empezado. Consulta su estado guardado antes de reiniciarlo.</string>
     <string name="storetext_runtime_signin_other_saved">Hay otro inicio de sesión guardado. Este intento no puede enviarlo ni cancelarlo.</string>
-    <string name="storetext_runtime_signin_connected">Inicio de sesión del proveedor conectado. Actualizando el registro guardado del entorno de ejecución; aún no se ha confirmado que esté listo.</string>
     <string name="storetext_runtime_signin_invalid_answer">Introduce una respuesta válida para el paso actual del inicio de sesión.</string>
     <string name="storetext_runtime_signin_other_ignored">Se ignoró la respuesta de otro inicio de sesión.</string>
     <string name="storetext_runtime_signin_cancelled">Inicio de sesión cancelado. El entorno de ejecución registrado sigue guardado.</string>
@@ -53,8 +53,6 @@
     <string name="storetext_signin_active_now">Activo ahora</string>
     <string name="storetext_signin_last_active_just_now">Última actividad: ahora mismo</string>
     <string name="storetext_signin_last_active">Última actividad: hace %1$s</string>
-    <string name="storetext_monitoring_status_unknown">desconocido</string>
-    <string name="storetext_monitoring_provider_failed">No se pudo cargar este proveedor. Actualiza para volver a intentarlo.</string>
     <string name="storetext_credentials_unavailable">No disponible</string>
     <string name="storetext_credentials_load_failed">No se pudo cargar IAM. Vuelve a intentarlo.</string>
     <string name="storetext_permission_auto_subtitle">Los comandos riesgosos piden tu aprobación</string>

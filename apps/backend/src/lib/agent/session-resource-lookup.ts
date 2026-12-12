@@ -10,8 +10,9 @@ import { withLinearAccessToken } from '@/lib/byos/linear-tokens'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
+import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
 
-import { agentConversations, credentialSource } from './db'
+import { agentConversations } from './db'
 import { resolveGithubIssue } from './github-issue-lookup'
 import { readPull } from './github-pull-health'
 import { mergedAtOf } from './merged-at'
@@ -30,7 +31,7 @@ export async function resourceCredentialAllowed(
 ) {
   if (!conversation.teamId || !(await getTeamMembership(conversation.userId, conversation.teamId)))
     return false
-  const { credentialAccess: access } = await credentialSource(conversation)
+  const access = await effectiveCredentialAccess(conversation)
   const selected = {
     github: access?.githubInstallationIds,
     gitlab: access?.gitlabBindingIds,

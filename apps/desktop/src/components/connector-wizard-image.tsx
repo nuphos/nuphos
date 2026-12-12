@@ -86,7 +86,7 @@ export function WizardExampleImage({
             aria-label={alt}
             onClick={closeLightbox}
             className={clsx(
-              'titlebar-no-drag fixed inset-0 z-[100] flex cursor-zoom-out items-center justify-center bg-black/80 p-10 transition-opacity duration-150 ease-out motion-reduce:transition-none',
+              'titlebar-no-drag fixed inset-0 z-lightbox flex cursor-zoom-out items-center justify-center bg-black/80 p-10 transition-opacity duration-150 ease-out motion-reduce:transition-none',
               phase === 'open' ? 'opacity-100' : 'opacity-0',
             )}
           >

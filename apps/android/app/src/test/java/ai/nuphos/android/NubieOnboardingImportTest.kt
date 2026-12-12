@@ -2,6 +2,7 @@ package ai.nuphos.android
 
 import ai.nuphos.android.data.NubieOnboardingImport
 import ai.nuphos.android.data.OnboardingLanguage
+import ai.nuphos.android.model.OnboardingConnectors
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -55,25 +56,29 @@ class NubieOnboardingImportTest {
         assertTrue(instructions.contains("Connector interests: none selected."))
     }
 
+    private fun tools(vararg keys: String) = OnboardingConnectors.connectable(keys.toList())
+
     @Test fun picksShapeTheInvitation() {
-        val linear = bot(NubieOnboardingImport.bundle(template, "en", listOf("linear" to "Linear")))
+        val linear = bot(NubieOnboardingImport.bundle(template, "en", tools("linear")))
         assertTrue(linear["greeting"]!!.jsonPrimitive.content.endsWith(
             "You picked Linear. Tap Connect Linear below to try using your trial credit to see what’s on your to-do list."))
-        val two = bot(NubieOnboardingImport.bundle(template, "ja", listOf("linear" to "Linear", "github" to "GitHub")))
+        // One pick that is not Linear gets its own task too (#5757).
+        val sentry = bot(NubieOnboardingImport.bundle(template, "en", tools("sentry")))
+        assertTrue(sentry["greeting"]!!.jsonPrimitive.content.endsWith(
+            "You picked Sentry. Tap Connect Sentry below to try using your trial credit to see which errors happened recently."))
+        val two = bot(NubieOnboardingImport.bundle(template, "ja", tools("github", "linear")))
         assertTrue(two["greeting"]!!.jsonPrimitive.content.endsWith(
-            "You picked Linear, GitHub. Pick a tool below to connect it and try a small task with your trial credit."))
-        assertTrue(two["instructions"]!!.jsonPrimitive.content.startsWith("The user selected Japanese during onboarding."))
-        assertTrue(two["instructions"]!!.jsonPrimitive.content.contains("Connector interests: Linear (linear), GitHub (github)."))
-        val hant = bot(NubieOnboardingImport.bundle(template, "zh-Hant", listOf("linear" to "Linear", "github" to "GitHub")))
-        assertTrue(hant["greeting"]!!.jsonPrimitive.content.endsWith("你剛才選了Linear、GitHub。選下方想連接的工具，就能用試用額度跑一個小任務。"))
+            "You picked Linear and GitHub. Tap any Connect button below and we can try a small task with your trial credit, like having me see what’s on your to-do list."))
+        val instructions = two["instructions"]!!.jsonPrimitive.content
+        assertTrue(instructions.startsWith("The user selected Japanese during onboarding."))
+        assertTrue(instructions.contains("Android onboarding:"))
+        assertTrue(instructions.contains("Connector interests: Linear (linear), GitHub (github)."))
+        assertTrue(instructions.contains("Small read-only first tasks for what they picked: Linear: list up to three of their open issues; " +
+            "GitHub: list up to three recent pull requests or issues that need their attention."))
+        val hant = bot(NubieOnboardingImport.bundle(template, "zh-Hant", tools("linear", "github", "sentry")))
+        assertTrue(hant["greeting"]!!.jsonPrimitive.content.endsWith(
+            "你剛才選了 Linear、GitHub 和 Sentry。點下方任一個「連接」按鈕，就能用試用額度一起跑一個小任務，例如看看手上有哪些待辦。"))
         assertTrue(hant["instructions"]!!.jsonPrimitive.content.startsWith("使用者在 onboarding 選擇了繁體中文（台灣）。"))
-    }
-
-    @Test fun onlyConnectorsAPhoneCanSignInToAreKept() {
-        val kept = NubieOnboardingImport.connectable(listOf("gmail" to "Gmail", "linear" to "Linear", "github" to "GitHub", "slack" to "Slack", "sentry" to "Sentry"))
-        assertTrue(kept.contains("linear" to "Linear"))
-        assertTrue(kept.contains("github" to "GitHub"))
-        assertTrue(kept.none { it.first == "gmail" || it.first == "slack" })
     }
 
     @Test fun theAppLanguageMapsToTheOnboardingCodes() {
@@ -82,6 +87,7 @@ class NubieOnboardingImportTest {
         assertEquals("zh-Hans", OnboardingLanguage.code(Locale.forLanguageTag("zh-CN")))
         assertEquals("id", OnboardingLanguage.code(Locale("in", "ID")))
         assertEquals("ja", OnboardingLanguage.code(Locale.JAPAN))
+        assertEquals("fr", OnboardingLanguage.code(Locale.CANADA_FRENCH))
         assertEquals("en", OnboardingLanguage.code(Locale.GERMANY))
         assertEquals("Chinese, Traditional", OnboardingLanguage.englishName("zh-Hant"))
     }

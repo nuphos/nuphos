@@ -6,8 +6,7 @@ import { join, resolve } from 'node:path'
 
 import { client, joinAsAdmin, must } from './binding-access-scenarios.ts'
 import { artifacts, home, until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
-import { fixtureBundle } from './tunnel-scenarios.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -130,10 +129,7 @@ export const installScenarios: Scenario[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1280, height: 880 })
       await openComputers(page)
-      await page
-        .getByRole('button', { name: /^New runtime on / })
-        .first()
-        .click()
+      await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
       await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
       await shot(page, 'local-1-new-runtime')
       await page.getByRole('button', { name: 'Continue' }).click()
@@ -252,6 +248,37 @@ export const installScenarios: Scenario[] = [
         if (raw > 0) throw new Error(`The chat shows the raw error ${String(raw)} times`)
       } finally {
         writeFileSync(cli, fixture, { mode: 0o755 })
+      }
+    },
+  },
+  {
+    // The install sheet names where Antigravity comes from, and a failed install offers its command.
+    name: 'adding Antigravity to a computer without it names its download source, and a failed install offers the manual command',
+    run: async (page, stack) => {
+      const label = 'E2E agy mini'
+      const computer = await startSecondComputer(stack, label)
+
+      try {
+        await openComputers(page)
+        await page.getByRole('button', { name: `New runtime on ${label}` }).click()
+        // Antigravity asks for its name like any runtime: Continue adds it, which starts its install.
+        await page.getByRole('menuitem', { name: 'Antigravity', exact: true }).click()
+        await page.getByRole('button', { name: 'Continue' }).click()
+        await page.getByText('Installing Antigravity', { exact: true }).waitFor({ timeout: 60_000 })
+        await page.getByText('antigravity.google', { exact: true }).waitFor({ timeout: 10_000 })
+        await shot(page, 'agy-1-installing')
+        await page
+          .getByText('curl -fsSL https://antigravity.google/cli/install.sh | bash')
+          .waitFor({ timeout: 60_000 })
+        await page.getByRole('button', { name: 'Copy install command' }).waitFor()
+        await shot(page, 'agy-2-failed')
+        // Leave the sheet, or its backdrop covers the next scenario's first click.
+        await page.keyboard.press('Escape')
+        await page
+          .getByRole('button', { name: 'Copy install command' })
+          .waitFor({ state: 'hidden' })
+      } finally {
+        await computer.stop()
       }
     },
   },

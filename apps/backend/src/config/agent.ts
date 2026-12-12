@@ -16,6 +16,8 @@ function reattachDelays(): number[] {
     : SESSION_REATTACH_DELAYS_MS
 }
 
+const TUNNEL_TIMER_BOUNDS = { min: 500, max: 60_000 }
+
 export function agentConfig() {
   // Set by deploy/compose, `bun run dev` and the e2e stack. Never applies to production backends.
   const localStack = process.env.NODE_ENV !== 'production' && bool('NUPHOS_LOCAL_STACK', false)
@@ -58,6 +60,18 @@ export function agentConfig() {
         })
       : TURN_OFFLINE_GRACE_MS,
     sessionReattachDelaysMs: localStack ? reattachDelays() : SESSION_REATTACH_DELAYS_MS,
+    // How often the backend pings a computer's runtime tunnel, and the silence that ends it
+    // (5 s and 15 s by default). Only a local stack may shorten them. Each ping tells the
+    // Desktop how often it comes, and the Desktop gives up after 2.4 of them (12 s by default),
+    // so keep the silence here longer than that. Unset, the tunnel keeps its own defaults.
+    tunnelHeartbeatMs:
+      localStack && optional('NUPHOS_TUNNEL_HEARTBEAT_MS')
+        ? boundedInt('NUPHOS_TUNNEL_HEARTBEAT_MS', 0, TUNNEL_TIMER_BOUNDS)
+        : undefined,
+    tunnelIdleTimeoutMs:
+      localStack && optional('NUPHOS_TUNNEL_IDLE_TIMEOUT_MS')
+        ? boundedInt('NUPHOS_TUNNEL_IDLE_TIMEOUT_MS', 0, TUNNEL_TIMER_BOUNDS)
+        : undefined,
     ragApiKey: optional('RAG_API_KEY'),
     tavilyApiKey: optional('TAVILY_API_KEY'),
     firecrawlApiKey: optional('FIRECRAWL_API_KEY'),

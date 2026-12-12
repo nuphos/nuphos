@@ -11,7 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.semantics.*
 import androidx.compose.material3.*
@@ -68,8 +70,9 @@ fun RuntimesPage() {
                 while (isActive && current()) { observations.refresh(); delay(15_000) }
             }
         }
+        val thisPhone = rememberThisPhone(observations::refresh)
         if (current()) {
-        RuntimeInventory(observations,
+        RuntimeInventory(observations, thisPhone = thisPhone,
             onRuntime = { setup.clearSignInFocus(); runtimeId = it; managing = true }, onAdd = { adding = it }, onConnect = { guide = true }, resume = { BoxResumeButton(it, observations::refresh) },
             onDesktop = { desktopRuntimeId = it },
             deleteBox = { device ->
@@ -120,8 +123,8 @@ fun RuntimesPage() {
             else if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
                 quotas = observations.quotas, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = observations.devices)
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
-                // A computer the viewer only uses: its owner signs it in.
-                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.access == "use" } == true)
+                // A listed computer the viewer does not manage: its owner signs it in.
+                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.canManage == false } == true)
         }
         }
     }
@@ -132,6 +135,7 @@ fun RuntimesPage() {
 fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (RuntimeGroup) -> Unit = {}, onConnect: (() -> Unit)? = null, resume: (@Composable (RuntimeDevice) -> Unit)? = null,
     deleteBox: (suspend (RuntimeDevice) -> Unit)? = null,
     onDesktop: ((String) -> Unit)? = null,
+    thisPhone: ThisPhone? = null,
 ) {
     val deleteScope = rememberCoroutineScope()
     var confirmingBox by remember { mutableStateOf<RuntimeDevice?>(null) }
@@ -201,7 +205,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                     TextButton(onClick = store::refresh, enabled = !store.loading) { Text(stringResource(R.string.try_again)) }
                 }
             }
-            if (store.runtimes.isEmpty() && store.devices.isEmpty()) item {
+            if (store.runtimes.isEmpty() && store.devices.isEmpty() && thisPhone == null) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Outlined.Cloud, null)
@@ -209,10 +213,18 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                     Text(stringResource(R.string.agent_no_runtimes_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            items(runtimeGroups(store.runtimes, store.devices, includeEmptyDevices = true), key = { it.key }) { group ->
+            val phoneTitle = android.os.Build.MODEL
+            val groups = runtimeGroups(store.runtimes, store.devices, includeEmptyDevices = true)
+                .let { if (thisPhone != null) withThisPhone(it, thisPhone.deviceId, phoneTitle) else it }
+            items(groups, key = { it.key }) { group ->
+                val phone = thisPhone?.takeIf { isThisPhone(group, it.deviceId) }
                 Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
                     Column {
-                        RuntimeInventoryHost(group)
+                        // This phone's runtimes, and their sign-in, wait until it is online, as on iOS: until then they could not answer.
+                        val waiting = phone != null && !phone.online
+                        RuntimeInventoryHost(group, phone = phone != null, showCount = !waiting)
+                        // This phone's own controls sit with its runtime rows, not in a card of their own.
+                        phone?.controls?.invoke()
                         val desktopId = group.device?.takeIf { it.online }?.desktopRuntimeId
                         if (desktopId != null && onDesktop != null) {
                             TextButton(onClick = { onDesktop(desktopId) }, modifier = Modifier.padding(start = 60.dp)) {
@@ -222,7 +234,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             }
                         }
                         group.device?.let { device -> resume?.let { Column(Modifier.padding(start = 60.dp, end = 20.dp, bottom = 8.dp)) { it(device) } } }
-                        group.runtimes.forEach { runtime ->
+                        if (!waiting) group.runtimes.forEach { runtime ->
                             HorizontalDivider(Modifier.padding(start = 60.dp, end = 20.dp), thickness = (1f / androidx.compose.ui.platform.LocalDensity.current.density).dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Surface(onClick = { onRuntime(runtime.id) }, color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.fillMaxWidth().testTag("runtime-row-${runtime.id}")) {
@@ -240,19 +252,22 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                                             runtime.deleting -> Text(stringResource(R.string.agent_deleting), style = MaterialTheme.typography.bodySmall)
                                             runtime.status != "active" -> Text(stringResource(R.string.agent_disabled), style = MaterialTheme.typography.bodySmall)
                                             runtime.local?.online == false || group.device?.online == false -> Text(stringResource(offlineWords(group.device)), style = MaterialTheme.typography.bodySmall)
+                                            runtime.signedIn == false || store.quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        RuntimeInventoryQuota(store.quotas[runtime.id], runtime.signedIn == false)
+                                        RuntimeInventoryQuota(store.quotas[runtime.id])
                                     }
                                     Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.KeyboardArrowRight, null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
-                        if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) },
+                        if (waiting) Unit
+                        else if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) },
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
-                        } else if (group.runtimes.isEmpty() && group.device?.box == null) Text(
-                            if (group.device?.access == "use") stringResource(R.string.new_runtime_ask_owner)
+                        } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(
+                            if (group.device?.canManage == false) stringResource(R.string.new_runtime_ask_owner)
                             else stringResource(R.string.new_runtime_install, group.title),
                             modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val device = group.device
@@ -283,10 +298,10 @@ internal fun offlineWords(device: ai.nuphos.android.data.RuntimeDevice?): Int = 
 }
 
 @Composable
-private fun RuntimeInventoryHost(group: RuntimeGroup) {
+private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            Icon(if (group.key == "cloud") Icons.Outlined.Cloud else if (group.device?.box != null || group.key.startsWith("runtime:"))
+            Icon(if (phone) Icons.Outlined.PhoneAndroid else if (group.key == "cloud") Icons.Outlined.Cloud else if (group.device?.box != null || group.key.startsWith("runtime:"))
                 androidx.compose.material.icons.Icons.Outlined.Inventory2 else Icons.Outlined.Computer, null, Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,7 +311,8 @@ private fun RuntimeInventoryHost(group: RuntimeGroup) {
                 "paused" -> R.string.box_state_paused; "error" -> R.string.box_state_error; else -> null
             }
             boxState?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
-            Text(pluralStringResource(R.plurals.agent_runtime_count, group.runtimes.size, group.runtimes.size),
+            // The count matches the rows below it, so it is left out while this phone's rows are hidden.
+            if (showCount) Text(pluralStringResource(R.plurals.agent_runtime_count, group.runtimes.size, group.runtimes.size),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             group.device?.takeIf { it.online && it.metricsStatus == "live" && it.cpuPercent != null && it.memory != null && it.disk != null }?.let { device ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -328,19 +344,29 @@ private fun InventoryMeter(title: String, percent: Double, modifier: Modifier) {
 }
 
 @Composable
-private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?, needsSignIn: Boolean) {
+private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
     val tightest = quota?.takeIf { it.available }?.windows?.maxByOrNull { it.usedPercent }
     if (tightest != null) {
         val left = tightest.leftPercent
-        val tint = if (left == 0) MaterialTheme.colorScheme.error else if (left <= 20) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.onSurface
+        val tint = if (tightest.isExhausted) MaterialTheme.colorScheme.error else if (left <= 20) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.onSurface
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp), itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.width(44.dp)) { ContinuousUsageBar(left / 100f, color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant) }
-            Text(listOfNotNull(if (left == 0) stringResource(R.string.agent_limit_reached) else stringResource(R.string.agent_percent_left, left.toString()),
+            Text(listOfNotNull(if (tightest.isExhausted) stringResource(R.string.agent_limit_reached) else stringResource(R.string.agent_percent_left, left.toString()),
                 resetsInText(ResetsIn.of(tightest.resetsAt))).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = if (left <= 20) tint else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    } else if (needsSignIn || quota?.needsSignIn == true) Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall,
-        color = androidx.compose.ui.graphics.Color(0xFFAF601A))
+    } else if (quota?.needsSignIn == true) RuntimeSignInRequired()
+}
+
+/** The warning under "Signed out" when the runtime's quota says it needs a sign-in, as iOS's QuotaLine draws it. */
+@Composable
+private fun RuntimeSignInRequired() {
+    val warning = androidx.compose.ui.graphics.Color(0xFFAF601A)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(14.dp), tint = warning)
+        Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = warning)
+    }
 }
 internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.RuntimeIdentity.name(provider)
 

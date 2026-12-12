@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { Window } from 'happy-dom'
+
 import { ARTIFACT_FRAME_SANDBOX } from './artifactSandbox.ts'
 import { FILE_PREVIEW_CSP, FILE_PREVIEW_SANDBOX, filePreviewSrcDoc } from './filePreviewSandbox.ts'
 
@@ -55,11 +57,20 @@ test('a fragment is given a document with the policy in its head', () => {
   const doc = filePreviewSrcDoc('<h1>Report</h1><script>alert(1)</script>')
 
   assert.match(headOf(doc), /Content-Security-Policy/)
-  assert.match(doc, /<body><h1>Report<\/h1>/)
+  assert.match(doc, /<\/head><h1>Report<\/h1>/)
 })
 
 test('the file preview adds no script of its own', () => {
   const doc = filePreviewSrcDoc('<p>hi</p>')
 
   assert.doesNotMatch(doc, /<script/i)
+})
+
+test('a page whose own tags carry a ">" in a quoted value keeps our head first', () => {
+  for (const page of ["<html a='>'><body>x", "<html><head a='>'></head><body>x"]) {
+    const document = new Window().document
+
+    document.write(filePreviewSrcDoc(page, noHints))
+    assert.ok(document.head.querySelector('meta[http-equiv="Content-Security-Policy"]'), page)
+  }
 })

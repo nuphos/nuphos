@@ -57,6 +57,7 @@ const {
   awaitPreviewDecision,
   findPreviewWaitByRef,
   listPendingPreviewWaits,
+  previewToolCall,
   registerPreviewWait,
   resetLocalPreviewWaits,
   resolvePreviewDecision,
@@ -325,4 +326,14 @@ test('runtime restart removes the pending request even if Redis retains its rout
   runtimeRequests.restart()
   expect(await findPreviewWaitByRef('permission-grant', 'p')).toBeNull()
   expect(await listPendingPreviewWaits('u', 's')).toEqual([])
+})
+
+test('a call keeps its input whole and cuts one over 8000 characters', () => {
+  const input = { command: 'ls' }
+  const cut = previewToolCall('Bash', { command: 'x'.repeat(9000) }).input as string
+
+  expect(previewToolCall('Bash', input)).toEqual({ title: 'Bash', input })
+  expect(previewToolCall('Bash', undefined)).toEqual({ title: 'Bash' })
+  expect(cut).toHaveLength(8001)
+  expect(cut.endsWith('…')).toBe(true)
 })

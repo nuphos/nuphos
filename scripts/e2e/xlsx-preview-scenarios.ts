@@ -63,7 +63,7 @@ export const xlsxPreviewScenarios: Scenario[] = [
 
       assert.deepEqual(new Uint8Array(await stored.arrayBuffer()), bytes)
       await page.reload()
-      await page.getByRole('tab', { name: 'Tasks', exact: true }).click()
+      await page.getByRole('tab', { name: /^Tasks/ }).click()
       await page.getByText(title, { exact: true }).first().click()
       await page.getByRole('button', { name: 'Preview sample.xlsx', exact: true }).waitFor()
       await page.evaluate(() => {

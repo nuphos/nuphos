@@ -17,7 +17,10 @@ final class Analytics {
 /// A conversation that still names a run whose stream is over. Resuming it
 /// answers as the session id says: the stream is gone, it is no longer
 /// resumable (409), or it just ends; `unavailable` first fails with a 500 that
-/// says nothing about the run, then is gone. Counts each conversation's resumes.
+/// says nothing about the run, then is gone; `dropped` first streams a reply and
+/// a tool call that never gets its result, then ends without a done frame, and
+/// the next resume is gone (`dropped`) or not resumable (`dropped-409`) while the
+/// server holds the finished reply. Counts each conversation's resumes.
 private final class Backend: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var resumes: [String: Int] = [:]
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -29,7 +32,21 @@ private final class Backend: URLProtocol, @unchecked Sendable {
             let id = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["id"] as? String ?? ""
             DispatchQueue.main.sync { Self.resumes[id, default: 0] += 1 }
             switch id {
-            case "not-resumable":
+            case "dropped" where Backend.resumes[id] == 1, "dropped-409" where Backend.resumes[id] == 1:
+                answer(url, 200, """
+                data: {"type":"start","messageId":"live"}
+
+                data: {"type":"start-step"}
+
+                data: {"type":"text-start","id":"t"}
+
+                data: {"type":"text-delta","id":"t","delta":"Working on it"}
+
+                data: {"type":"tool-input-available","toolCallId":"c1","toolName":"Bash","input":{"command":"sleep 1"},"emittedAt":1000}
+
+
+                """, "text/event-stream")
+            case "not-resumable", "dropped-409":
                 answer(url, 409, #"{"error":{"code":"stream_not_resumable","message":"The agent stream is no longer resumable"}}"#, "application/json")
             case "unavailable" where Backend.resumes[id] == 1:
                 // A failure that says nothing about the run: it may still be live.
@@ -49,11 +66,15 @@ private final class Backend: URLProtocol, @unchecked Sendable {
         }
         let parts = url.pathComponents
         if request.httpMethod == "GET", parts.count >= 2, parts[parts.count - 2] == "conversations", let id = parts.last {
+            // `dropped` chats still run until their second resume; every other chat is over from the start.
+            let dropped = id.hasPrefix("dropped")
+            let live = dropped && Backend.resumes[id, default: 0] < 2
+            let run = dropped && !live ? "" : #""activeRun":{"streamId":"run-over"},"#
+            let reply = live ? "" : #",{"id":"a1","role":"assistant","parts":[{"type":"text","text":"Stored reply"}]}"#
             answer(url, 200, """
             {"sessionId":"\(id)","teamId":"team","title":"\(id)","isOwner":true,"readOnly":false,"messagesFirstIndex":0,
-             "agentRuntime":"codex","activeRun":{"streamId":"run-over"},
-             "messages":[{"id":"u1","role":"user","parts":[{"type":"text","text":"Question"}]},
-                         {"id":"a1","role":"assistant","parts":[{"type":"text","text":"Stored reply"}]}]}
+             "agentRuntime":"codex",\(run)
+             "messages":[{"id":"u1","role":"user","parts":[{"type":"text","text":"Question"}]}\(reply)]}
             """, "application/json")
             return
         }
@@ -115,6 +136,16 @@ enum EndedRunTests {
             check(Backend.resumes[id] == 1, "\(id): the run over was resumed \(Backend.resumes[id] ?? 0) times")
             check(!session.transportStreaming, "\(id): the chat still shows the run over as live")
             check(session.messages.last?.text == "Stored reply", "\(id): the stored transcript is not shown")
+        }
+
+        // A stream that drops after live frames and is then gone leaves the reply the server
+        // stored, not the half the phone saw, and no tool still counting.
+        for id in ["dropped", "dropped-409"] {
+            let dropped = ChatSession(token: "test-token", teamId: "team", sessionId: id)
+            await dropped.load()
+            try? await Task.sleep(for: .seconds(4))
+            check(dropped.messages.last?.text == "Stored reply", "\(id): shows \"\(dropped.messages.last?.text ?? "")\" instead of the stored reply")
+            check(dropped.error == nil, "\(id): shows \"\(dropped.error ?? "")\" for a run that finished")
         }
 
         // A failed attach is not an ended run: the idle poll attaches again, once.

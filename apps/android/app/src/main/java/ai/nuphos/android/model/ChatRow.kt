@@ -9,11 +9,17 @@ sealed class ChatRow {
     abstract val id: String
 
     data class Timestamp(override val id: String, val date: Instant) : ChatRow()
-    data class User(override val id: String, val messageId: String, val text: String, val images: List<String>, val uploads: List<TransferUpload> = emptyList(), val sender: MessageAttribution? = null) : ChatRow()
+    data class User(override val id: String, val messageId: String, val text: String, val images: List<String>, val uploads: List<TransferUpload> = emptyList(), val sender: MessageAttribution? = null,
+        /** The viewer may react to it: a long press offers that. */
+        val reactable: Boolean = false,
+        /** Each image's file name where the message gave one, at the same index as [images]. */
+        val imageNames: List<String?> = emptyList()) : ChatRow()
     data class Event(override val id: String, val content: User) : ChatRow()
     /** A question someone answered, in place of the notice that told the agent. */
     data class Answered(override val id: String, val question: AnsweredQuestion) : ChatRow()
-    data class AssistantText(override val id: String, val messageId: String, val text: String, val streaming: Boolean) : ChatRow()
+    data class AssistantText(override val id: String, val messageId: String, val text: String, val streaming: Boolean,
+        /** The viewer may react to its message: a long press offers that. */
+        val reactable: Boolean = false) : ChatRow()
     data class Reasoning(override val id: String, val part: ChatPart.Reasoning) : ChatRow()
     data class Tool(override val id: String, val messageId: String, val part: ChatPart.Tool, val canDecide: Boolean) : ChatRow()
     data class ToolRun(override val id: String, val rows: List<ChatRow>, val live: Boolean) : ChatRow()
@@ -22,6 +28,8 @@ sealed class ChatRow {
         val title: String
             get() = duration?.takeIf { it >= 1 }?.let { Words(R.string.chat_work_duration, formatWorkDuration(it.toInt())) } ?: Words(R.string.chat_work)
     }
+    /** The emoji on a finished message, below it; [mine] is a message sent from this side, shown at the end. */
+    data class Reactions(override val id: String, val messageId: String, val reactions: List<MessageReaction>, val mine: Boolean) : ChatRow()
     data class Downloads(override val id: String, val group: ai.nuphos.android.data.TransferDownloadGroup) : ChatRow()
     data class Memory(override val id: String, val created: Int, val updated: Int) : ChatRow()
     data class MemoryRecall(override val id: String, val entries: List<MemoryEntry>, val fetched: Int) : ChatRow()
@@ -29,6 +37,10 @@ sealed class ChatRow {
         override val id = "activity"
     }
     data class Hint(override val id: String, val text: String, val isError: Boolean) : ChatRow()
+    /** A message the server never took: it stays in the transcript with the reason, to Retry or Edit. */
+    data class Failed(val text: String, val reason: String?) : ChatRow() {
+        override val id = "failed-submission"
+    }
     data object Bottom : ChatRow() {
         override val id = "bottom"
     }
@@ -93,6 +105,9 @@ sealed class ChatRow {
             localSender = session::localSender,
             presence = presence,
             sendQueued = session.serverQueue.items.isNotEmpty(),
+            failed = session.rejectedSubmission?.let { it.text.trim().ifEmpty { Words(R.string.convtext_photo_title) } },
+            reactable = session.canReact,
+            shownReactions = { session.reactionDrafts.shown(it.id, it.reactions) },
         )
 
         internal fun rows(
@@ -113,6 +128,12 @@ sealed class ChatRow {
             presence: ComputerPresence = ComputerPresence.Online,
             /** A send waits in the server queue: its computer is already being woken or waited for. */
             sendQueued: Boolean = false,
+            /** The text of a message the server rejected; [error] is its reason. */
+            failed: String? = null,
+            /** The viewer may add a reaction: a finished message offers it on a long press. */
+            reactable: Boolean = false,
+            /** A message's reactions with the viewer's changes the server has not caught up with yet. */
+            shownReactions: (ChatMessage) -> List<MessageReaction> = { it.reactions },
         ): List<ChatRow> {
             val rows = mutableListOf<ChatRow>()
             // Only a citation a row actually shows hides the card: a part still streaming stays Markdown.
@@ -133,6 +154,10 @@ sealed class ChatRow {
                 val sender = MessageAttribution.parse(part.data["metadata"])
                 if (id != null && sender != null) steeringSenders.putIfAbsent(id, sender)
             }
+            fun reactionRow(message: ChatMessage, mine: Boolean) {
+                // The row keeps the server's copy: it lays the viewer's pending change over it itself.
+                if (shownReactions(message).isNotEmpty()) rows += Reactions("reactions.${message.id}", message.id, message.reactions, mine)
+            }
             for ((index, message) in messages.withIndex()) {
                 if (index > 0 || !hasEarlier) rows += eventRows(index)
                 val previous = messages.getOrNull(index - 1)?.createdAt
@@ -144,9 +169,10 @@ sealed class ChatRow {
                         }
                         val display = TransferUpload.display(message.parts)
                         val text = display.text
-                        val images = if (display.uploads.isNotEmpty()) emptyList() else message.parts.mapNotNull { part ->
-                            (part as? ChatPart.File)?.takeIf { it.mediaType.startsWith("image/") }?.url
+                        val pictures = if (display.uploads.isNotEmpty()) emptyList() else message.parts.mapNotNull { part ->
+                            (part as? ChatPart.File)?.takeIf { it.mediaType.startsWith("image/") }
                         }
+                        val images = pictures.map { it.url }
                         val answered = if (sender?.id == AnsweredQuestion.SENDER && sender.isEvent) AnsweredQuestion.all(message, text, messages) else null
                         if (answered != null) {
                             // Its answer has not reached the agent yet: the last line says what it waits for.
@@ -155,14 +181,21 @@ sealed class ChatRow {
                                 Answered("answered.${message.id}.$at", if (at == answered.lastIndex) question.copy(waiting = note) else question)
                             }
                         } else if (text.isNotEmpty() || images.isNotEmpty() || display.uploads.isNotEmpty()) {
-                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender)
+                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender, reactable && sender?.isEvent != true, pictures.map { it.filename })
                             rows += if (sender?.isEvent == true) Event("event.${message.id}", user) else user
+                            if (sender?.isEvent != true) reactionRow(message, mine = true)
                         }
                     }
                     ChatMessage.Role.Assistant -> {
                         val isLive = isStreaming && index == messages.lastIndex
+                        // A turn still open, running or waiting for an approval, has no finished message: no reactions show or are offered yet.
+                        val open = index == messages.lastIndex && (runtimeTurnActive ||
+                            message.parts.any { it is ChatPart.Tool && it.state == ChatPart.Tool.State.ApprovalRequested })
+                        val offers = reactable && !isLive && !open
                         rows += assistantRows(message, isLive, lastApprovalCallId, steeringIds, steeringSenders, groups)
+                            .map { if (offers && it is AssistantText) it.copy(reactable = true) else it }
                         rows += anchoredDownloads[message.id].orEmpty().map { Downloads("downloads.${it.groupId}", it) }
+                        if (!isLive && !open && message.hasRenderableContent) reactionRow(message, mine = false)
                         if (message.stoppedByUser == true && !isLive && message.parts.none { interruption(it)?.reason == "cancelled" }) {
                             val calls = message.parts.count { it is ChatPart.Tool }
                             val text = if (calls == 0) Words(R.string.convtext_stopped_by_you) else Words.plural(R.plurals.convtext_stopped_by_you_calls, calls, calls)
@@ -179,7 +212,8 @@ sealed class ChatRow {
             if (cancelRequested) rows += Hint("cancel-requested", Words(R.string.convtext_cancellation_requested), false)
             val latestFailure = messages.lastOrNull()?.takeIf { it.role == ChatMessage.Role.Assistant }
                 ?.parts?.asReversed()?.firstNotNullOfOrNull(::interruption)
-            val shownError = error?.takeIf { text -> !stoppedByUser &&
+            if (failed != null) rows += Failed(failed, error?.takeIf { !stoppedByUser })
+            val shownError = error?.takeIf { text -> failed == null && !stoppedByUser &&
                 !(latestFailure?.reason != "cancelled" && latestFailure?.message == text) }
             if (shownError != null) rows += Hint("error", shownError, true)
             else if (!isStreaming && !runtimeTurnActive && !sendQueued) when (presence) {
@@ -264,60 +298,81 @@ sealed class ChatRow {
                     else -> Unit
                 }
             }
-            if (live) {
-                while (body.lastOrNull() is Reasoning) body.removeAt(body.lastIndex)
-                return toolRuns(body, live = true)
-            }
+            if (live) while (body.lastOrNull() is Reasoning) body.removeAt(body.lastIndex)
+            val segmented = toolRuns(body, live)
             // Receipts preserve the interleaving of the user's steering and the agent's work.
-            if (body.any { it is User || it is Event }) return toolRuns(body, live = false)
-            val lastText = body.indexOfLast { it is AssistantText }
-            if (lastText < 0) return toolRuns(body, live = false)
+            if (live || segmented.any { it is User || it is Event }) return segmented
+            val end = foldEnd(segmented, message.stoppedByUser == true) ?: return segmented
             fun foldable(row: ChatRow) = when (row) {
-                is Reasoning -> true
+                is Reasoning, is AssistantText -> true
                 is Tool -> row.part.kind != ChatPart.Tool.Kind.Plan && row.part.kind != ChatPart.Tool.Kind.Question &&
                     row.part.state != ChatPart.Tool.State.ApprovalRequested && ThreadReference.from(row.part) == null &&
                     ToolCard.from(row.part) == null
+                is ToolRun -> row.rows.none { it is Tool && it.part.state == ChatPart.Tool.State.ApprovalRequested }
                 else -> false
             }
-            if (body.any { it is Tool && (it.part.state == ChatPart.Tool.State.ApprovalRequested ||
-                    it.part.state == ChatPart.Tool.State.OutputError) }) return toolRuns(body, live = false)
-            val intermediate = body.take(lastText).filter(::foldable)
-            if (intermediate.size < 2) return toolRuns(body, live = false)
-            val folded = mutableListOf<ChatRow>()
-            val group = mutableListOf<ChatRow>()
-            body.forEachIndexed { i, row ->
-                if (i < lastText && foldable(row)) {
-                    group += row
-                    return@forEachIndexed
-                }
-                if (group.isNotEmpty()) {
-                    folded += Work("work.${message.id}.${group.first().id}", group.toList(), workDuration(message))
-                    group.clear()
-                }
-                folded += row
-            }
-            return toolRuns(folded, live = false)
+            val intermediate = segmented.take(end).filter(::foldable)
+            if (intermediate.sumOf(::workSteps) < 2) return segmented
+            // One fold per turn, as on iOS: rows that stay visible are lifted out below it.
+            val start = segmented.indexOfFirst(::foldable)
+            val work = Work("work.${message.id}.${segmented[start].id}", intermediate, workDuration(message))
+            return segmented.take(start) + work + segmented.subList(start, end).filterNot(::foldable) + segmented.drop(end)
         }
 
+        /**
+         * Where the fold ends: a finished turn folds up to its answer; a turn cut short folds up to
+         * the notice, keeping any answer text just before it in the open. iOS `ChatRow.foldEnd`.
+         */
+        private fun foldEnd(body: List<ChatRow>, stopped: Boolean): Int? {
+            val notice = body.indexOfLast { it is Hint }
+            if (notice >= 0) {
+                var split = notice
+                while (split > 0 && body[split - 1] is AssistantText) split--
+                return split
+            }
+            if (stopped) return body.size
+            return body.indexOfLast { it is AssistantText }.takeIf { it >= 0 }
+        }
+
+        /** How many steps a folded row stands for; narration is not a step. */
+        internal fun workSteps(row: ChatRow): Int = when (row) {
+            is ToolRun -> row.rows.count { it is Tool }
+            is AssistantText -> 0
+            else -> 1
+        }
+
+        /** iOS `ToolLineRow.label`: whitespace collapsed to single spaces, cut at 95 characters. */
+        fun toolLineLabel(label: String): String {
+            val raw = label.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            return if (raw.length > 95) raw.take(95) + "…" else raw
+        }
+
+        /** iOS `ToolRuns.isPlainTool`: the calls that render as one line in a run. */
+        internal fun isPlainTool(part: ChatPart.Tool) = part.kind != ChatPart.Tool.Kind.Plan &&
+            part.kind != ChatPart.Tool.Kind.Question && part.kind != ChatPart.Tool.Kind.Chart &&
+            part.toolName != "render_artifact" && !isHidden(part) && ThreadReference.from(part) == null
+
+        /**
+         * The desktop's `segmentParts`: plain tool calls, and the thinking between them, form one run,
+         * even a single call; narration and cards end it. A run is live while its latest call runs.
+         */
         internal fun toolRuns(rows: List<ChatRow>, live: Boolean): List<ChatRow> {
-            fun ordinary(row: ChatRow) = row is Tool && row.part.kind != ChatPart.Tool.Kind.Plan &&
-                row.part.kind != ChatPart.Tool.Kind.Question && ThreadReference.from(row.part) == null && ToolCard.from(row.part) == null
+            fun plain(row: ChatRow) = row is Tool && isPlainTool(row.part)
             val result = mutableListOf<ChatRow>()
             var index = 0
             while (index < rows.size) {
-                if (!ordinary(rows[index])) { result += rows[index++]; continue }
+                if (!plain(rows[index])) { result += rows[index++]; continue }
                 var end = index + 1
                 var lastTool = index
-                var calls = 1
-                while (end < rows.size && (ordinary(rows[end]) || rows[end] is Reasoning)) {
-                    if (ordinary(rows[end])) { lastTool = end; calls++ }
+                while (end < rows.size && (plain(rows[end]) || rows[end] is Reasoning)) {
+                    if (plain(rows[end])) lastTool = end
                     end++
                 }
-                if (calls > 1) {
-                    // Keep the first call's key when a live sequence grows into a run.
-                    result += ToolRun(rows[index].id, rows.subList(index, lastTool + 1).toList(), live)
-                    index = lastTool + 1
-                } else result += rows[index++]
+                val first = rows[index] as Tool
+                val latest = rows[lastTool] as Tool
+                result += ToolRun("run.${first.messageId}.${first.part.toolCallId}", rows.subList(index, lastTool + 1).toList(),
+                    live && !latest.part.isFinished)
+                index = lastTool + 1
             }
             return result
         }

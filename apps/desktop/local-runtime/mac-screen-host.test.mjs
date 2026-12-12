@@ -5,7 +5,7 @@
 // Encoder on this Mac and reads the SPS it writes for a keyframe.
 
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -192,5 +192,43 @@ test(
     ]) {
       assert.equal(findDisplay(1000, 0, hangAt), expected)
     }
+  },
+)
+
+/** What the host's permission checks, as they ship, say on a Mac that has granted only `granted`. */
+function permissionFailure(granted) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+  const program = path.join(dir, 'main.swift')
+
+  writeFileSync(
+    program,
+    [
+      'import Foundation',
+      source.slice(source.indexOf('func fail('), source.indexOf('let arguments')),
+      'let ownPermissions = false',
+      `func CGPreflightScreenCaptureAccess() -> Bool { ${String(granted.includes('screen'))} }`,
+      '@discardableResult func CGRequestScreenCaptureAccess() -> Bool { false }',
+      'let kAXTrustedCheckOptionPrompt = Unmanaged.passUnretained("AXTrustedCheckOptionPrompt" as CFString)',
+      `func AXIsProcessTrustedWithOptions(_ options: CFDictionary?) -> Bool { ${String(granted.includes('input'))} }`,
+      source.slice(source.indexOf('let permissionHolder'), source.indexOf('// MARK: - Socket')),
+    ].join('\n'),
+  )
+  execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'check'), program], { stdio: 'inherit' })
+
+  return spawnSync(path.join(dir, 'check'), { encoding: 'utf8' }).stderr.trim()
+}
+
+test(
+  'the screen host says where on this Mac to allow each permission it lacks',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    assert.equal(
+      permissionFailure([]),
+      'mac-screen-host: Screen Recording is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.',
+    )
+    assert.equal(
+      permissionFailure(['screen']),
+      'mac-screen-host: Accessibility is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Accessibility.',
+    )
   },
 )

@@ -151,8 +151,7 @@ function update(doc: Doc, query: Doc, mutation: Doc) {
       value && typeof value === 'object' && '$in' in value
         ? value.$in.includes(entry)
         : value && typeof value === 'object'
-          ? Boolean(entry) &&
-            Object.entries(value).every(([field, wanted]) => (entry as Doc)[field] === wanted)
+          ? Boolean(entry) && matches(entry as Doc, value)
           : entry === value
 
     doc[key] = (doc[key] ?? []).filter((entry: unknown) => !drop(entry))
@@ -195,7 +194,16 @@ export function portabilityDb() {
 
           return cursor
         },
-        sort: () => cursor,
+        // Only a descending sort reorders; the rest keep insertion order.
+        sort: (spec?: Record<string, number>) => {
+          const [key, direction] = Object.entries(spec ?? {})[0] ?? []
+          const unsorted = docs
+
+          if (key && direction === -1)
+            docs = () => unsorted().toSorted((a, b) => (b[key] as number) - (a[key] as number))
+
+          return cursor
+        },
         limit: (count: number) => {
           const unlimited = docs
 

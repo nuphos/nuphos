@@ -242,11 +242,12 @@ export const channelScenarios: Scenario[] = [
         const bot = await page
           .getByRole('complementary', { name: 'Bot details' })
           .getByRole('progressbar', { name: 'Usage remaining' })
+          .first()
           .waitFor({ timeout: 30_000 })
           .then(() => true)
           .catch(() => false)
 
-        await pickRuntime(page, fixture, /^E2E fixture agent.*Claude Code/)
+        await pickRuntime(page, fixture, /^Claude Code/)
         await newTask(page)
         await pickRuntime(page, computer, /^Claude Code/)
         const task = await shootRuntimeLine(page, 'task')
@@ -254,7 +255,7 @@ export const channelScenarios: Scenario[] = [
         // #3732: the chip names when its tightest window, the 5-hour one, resets.
         await shootChipResets(page)
 
-        await pickRuntime(page, fixture, /^E2E fixture agent.*Claude Code/)
+        await pickRuntime(page, fixture, /^Claude Code/)
         if (!bot || !task) throw new Error(`Usage bar: Bot ${String(bot)}, Task ${String(task)}`)
         await shootUsageResets(page, computer)
       } finally {

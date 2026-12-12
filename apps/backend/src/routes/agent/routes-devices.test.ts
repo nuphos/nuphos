@@ -789,6 +789,25 @@ describe('agent device routes', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ error: { code: 'box_busy' } })
   })
+  test('any administrator of the team deletes its Box, but not another team’s', async () => {
+    devices[key('host-owner', 'b1')] = boxDevice('host-owner', 'b1', {
+      userIds: [],
+      managerIds: [],
+    })
+    const app = buildApp(fakeBox([]))
+
+    role = 'EDITOR'
+    expect(
+      (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
+    ).toBe(404)
+    role = 'ADMINISTRATOR'
+    expect(
+      (await app.request('/agent/devices/b1/box?teamId=team-2', { method: 'DELETE' })).status,
+    ).toBe(404)
+    expect(
+      (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
+    ).toBe(200)
+  })
   test('Box routes deny someone with use only, removed members and cross-team calls before provider dispatch', async () => {
     const calls: string[] = []
     const target = boxDevice('host-owner', 'b1', { userIds: ['user-1'], managerIds: [] })
@@ -805,10 +824,12 @@ describe('agent device routes', () => {
 
         expect(result.status).toBe(404)
       }
-      expect(
-        (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
-      ).toBe(404)
     }
+    // Removed members cannot delete it either.
+    role = null
+    expect(
+      (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
+    ).toBe(404)
     // A manager may pause it, but deleting it is its owner's.
     role = 'EDITOR'
     target.access[0]!.managerIds = ['user-1']

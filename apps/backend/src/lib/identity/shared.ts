@@ -63,6 +63,8 @@ export type NuphosTeamDoc = {
   boxVcpuLimit?: number
   /** Held while a Box starts in this team, so two starts cannot both pass its limit. */
   boxStartLease?: { token: string; until: Date }
+  /** The latest free Boxes the cleanup deleted (#6122), so a Task on one can say why it is gone. */
+  freeBoxesDeleted?: { deviceId: string; at: Date }[]
   createdAt: Date
   updatedAt: Date
   deletedAt?: Date
@@ -100,6 +102,10 @@ export function mapTeam(team: NuphosTeamDoc): NuphosTeam {
     bindingShareDefault: team.bindingShareDefault === 'team' ? 'team' : 'private',
     createdAt: team.createdAt.toISOString(),
     billing: summarizeBilling(),
+    freeBoxesDeleted: team.freeBoxesDeleted?.map(({ deviceId, at }) => ({
+      deviceId,
+      at: at.toISOString(),
+    })),
   }
 }
 

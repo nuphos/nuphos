@@ -4,10 +4,11 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
-import { mostConstrainedWindow, quotaNote, quotaWindowLine } from '../../lib/runtimeQuota'
+import { quotaLeftPercent, quotaNote, quotaWindowTone } from '../../lib/runtimeQuota'
 
 import { agentDisplayName, agentOffline, agentRunsOn } from './agentPresentation'
-import { STATUS_DOT } from './runtimePresentation'
+import { QUOTA_LABEL_CLASS, STATUS_DOT } from './runtimePresentation'
+import { QuotaBar, ResetsIn } from './RuntimeUsageBar'
 import { useRuntimeVaultToken } from './vaultTokens'
 import { atLimitHours } from './weeklyPace'
 
@@ -17,7 +18,7 @@ import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 /** Shared by the header and every row so the columns line up. The 7-day strip needs the
  *  width a wide page has; narrower, the name and its computer stack so neither is cut. */
 export const AGENT_USAGE_COLUMNS =
-  'grid-cols-[minmax(0,1fr)_120px_40px] gap-4 @3xl:grid-cols-[minmax(0,1fr)_170px_minmax(140px,200px)_40px]'
+  'grid-cols-[minmax(0,1fr)_200px_40px] gap-4 @3xl:grid-cols-[minmax(0,1fr)_300px_minmax(120px,180px)_40px]'
 
 /** The used-up orange is a token the theme leaves alone. */
 const LIMIT_FILL = 'rgba(var(--color-status-attention), 0.7)'
@@ -38,11 +39,11 @@ function limitRuns(peak: readonly MetricPoint[]): { left: number; width: number 
   return runs
 }
 
-/** The busiest plan window as a bar, red and marked Limit once used up; every window on hover. */
-function PlanUsed({ quota, vault }: { quota: RuntimeQuota | undefined; vault: boolean }) {
-  const worst = mostConstrainedWindow(quota)
-
-  if (!worst) {
+/** Every plan window on its own line, as runtime details lists them: what is left, how it
+ *  is coloured, and when it resets. A used-up window reads Limit over an empty bar. Narrow,
+ *  the bars go first. */
+function PlanLeft({ quota, vault }: { quota: RuntimeQuota | undefined; vault: boolean }) {
+  if (!quota?.available || quota.windows.length === 0) {
     // Claude reports no usage for a Vault token; the column is too narrow for why.
     const unreported = vault && quota !== undefined
     const note = unreported ? t('Not reported') : quotaNote(quota)
@@ -53,44 +54,37 @@ function PlanUsed({ quota, vault }: { quota: RuntimeQuota | undefined; vault: bo
       : note
 
     return (
-      <span title={title ?? undefined} className="truncate text-[11px] text-tertiary">
+      <span title={title ?? undefined} className="truncate text-[11px] leading-5 text-tertiary">
         {note ?? '—'}
       </span>
     )
   }
-  // Rounded down, so only a used-up window reads Limit.
-  const atLimit = worst.usedPercent >= 100
-  const used = atLimit ? 100 : Math.floor(worst.usedPercent)
-  const now = new Date()
 
   return (
-    <span
-      title={
-        quota?.available ? quota.windows.map((w) => quotaWindowLine(w, now)).join('\n') : undefined
-      }
-      className="flex items-center gap-2 text-[11px]"
-    >
-      <span
-        role="progressbar"
-        aria-label={t('Plan used now')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={used}
-        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-sunken"
-      >
-        <span
-          className={clsx('block h-full rounded-full', atLimit ? 'bg-error' : 'bg-data-1')}
-          style={{ width: `${String(used)}%` }}
-        />
-      </span>
-      <span
-        className={clsx(
-          'w-9 shrink-0 text-right tabular-nums',
-          atLimit ? 'text-error' : 'text-main',
-        )}
-      >
-        {atLimit ? t('Limit') : `${String(used)}%`}
-      </span>
+    <span className="flex min-w-0 flex-col gap-1 text-[11px]">
+      {quota.windows.map((window) => {
+        const tone = quotaWindowTone(window)
+
+        return (
+          <span key={window.id} className="flex min-h-5 min-w-0 items-center gap-2">
+            <span className="w-12 shrink-0 truncate text-tertiary">{window.label}</span>
+            <QuotaBar
+              window={window}
+              label={t('{name} remaining', { name: window.label })}
+              className="hidden h-1.5 min-w-0 flex-1 @3xl:block"
+            />
+            <span
+              className={clsx(
+                'w-9 shrink-0 text-right tabular-nums',
+                tone === 'ok' ? 'text-main' : QUOTA_LABEL_CLASS[tone],
+              )}
+            >
+              {tone === 'exhausted' ? t('Limit') : `${String(quotaLeftPercent(window))}%`}
+            </span>
+            <ResetsIn resetsAt={window.resetsAt} />
+          </span>
+        )
+      })}
     </span>
   )
 }
@@ -137,7 +131,7 @@ export function AgentUsageRow({
       type="button"
       onClick={() => onSelect(instance.id)}
       className={clsx(
-        `t-agents-row grid w-full cursor-pointer ${AGENT_USAGE_COLUMNS} items-center rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus`,
+        `t-agents-row grid w-full cursor-pointer ${AGENT_USAGE_COLUMNS} items-start rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus`,
         selected ? 'bg-action-primary/[0.07]' : 'hover:bg-state-hover',
       )}
     >
@@ -178,8 +172,8 @@ export function AgentUsageRow({
           </span>
         </span>
       </span>
-      <PlanUsed quota={quota} vault={vault !== null} />
-      <span className="relative hidden h-2 overflow-hidden rounded-sm bg-surface-sunken @3xl:block">
+      <PlanLeft quota={quota} vault={vault !== null} />
+      <span className="relative mt-1.5 hidden h-2 overflow-hidden rounded-sm bg-surface-sunken @3xl:block">
         {peak &&
           limitRuns(peak).map((run) => (
             <span
@@ -195,7 +189,7 @@ export function AgentUsageRow({
       </span>
       <span
         className={clsx(
-          'text-right text-[11px] tabular-nums',
+          'text-right text-[11px] leading-5 tabular-nums',
           hours > 0 ? 'text-error' : 'text-tertiary',
         )}
       >

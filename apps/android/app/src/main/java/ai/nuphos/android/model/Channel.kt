@@ -77,6 +77,8 @@ data class ChannelPost(
     val isRecord: Boolean = false,
     /** The question card a person answered from the Inbox with this post (`answeredIn: "inbox"`), as on iOS. */
     val inboxRequest: String? = null,
+    /** The emoji people and agents reacted with, grouped by emoji in the order they were first used. */
+    val reactions: List<MessageReaction> = emptyList(),
 ) {
     fun isMine(viewerId: String?): Boolean = !isAgent && viewerId != null && senderId == viewerId
 
@@ -95,7 +97,7 @@ data class ChannelPost(
             val type = sender["type"]?.stringValue ?: return null
             val record = type == "system" && sender["id"]?.stringValue in RECORDS
             if (type != "user" && type != "agent" && !record) return null
-            val senderId = (metadata["sourceSessionId"]?.stringValue ?: sender["id"]?.stringValue)
+            val senderId = sender["id"]?.stringValue
                 ?.takeIf { it.isNotEmpty() } ?: return null
             val name = sender["displayName"]?.stringValue?.takeIf { it.isNotBlank() } ?: return null
             val display = TransferUpload.display(message.parts)
@@ -113,7 +115,8 @@ data class ChannelPost(
             return ChannelPost(message.id, senderId, type == "agent", name,
                 SenderAvatar.trusted(sender["avatarURL"]?.stringValue), text, display.uploads, downloads, sentAt, replyTo = replyTo, runtime = sender["agentRuntime"]?.stringValue,
                 isRecord = record,
-                inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() })
+                inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() },
+                reactions = message.reactions)
         }
 
         /** The posts still on their way: the chat has not returned them yet. */
@@ -121,6 +124,11 @@ data class ChannelPost(
             val ids = stored.map { it.id }.toSet()
             return sending.filter { it.id !in ids }
         }
+
+        /** The longest pause, in seconds, between two of one sender's posts in the same run. */
+        const val RUN_SECONDS = 5 * 60L
+
+        private fun paused(before: Instant?, at: Instant?) = before != null && at != null && at.epochSecond - before.epochSecond > RUN_SECONDS
 
         /** Posts, the loop guard's lines and the typing bubble, in the order they happened. */
         fun items(posts: List<ChannelPost>, events: List<AgentConversationDetail.TimelineEvent>,
@@ -141,7 +149,9 @@ data class ChannelPost(
                     rows += Timed(at, rows.size, ChannelItem.Record("record.${post.id}", post.text))
                     return@forEachIndexed
                 }
-                val first = timed || index == 0 || posts[index - 1].senderId != post.senderId
+                // One sender's posts at most 5 minutes apart share a run; a longer pause starts the next one.
+                val before = posts.getOrNull(index - 1)
+                val first = timed || before == null || before.senderId != post.senderId || paused(before.sentAt, post.sentAt)
                 rows += Timed(at, rows.size, ChannelItem.Post(post, first))
                 // "Answered in Inbox" goes under the last post of one card's answers, as on Desktop and iOS.
                 post.inboxRequest?.let { request ->

@@ -7,7 +7,12 @@ import { queryKeys } from '../../lib/query/keys.ts'
 
 import type { QueryClient } from '@tanstack/react-query'
 
-type Change = { teamId: string; sessionId: string | null; connected?: boolean }
+type Change = {
+  teamId: string
+  sessionId: string | null
+  connected?: boolean
+  groupPhotoChanged?: boolean
+}
 
 // Teams whose push stream is up. Any other team's chats poll: before the first connect, while
 // it is down (an error, a proxy that blocks it), or on a backend without it (#3914).
@@ -33,7 +38,10 @@ type Cached = { agents?: { sessionId: string }[] } | undefined
  * its name and face (renaming a Bot renames its chat). The stream coming up or going down reads
  * every chat of the team again, which also starts or stops its poll.
  */
-export function applyChange(client: QueryClient, { teamId, sessionId, connected: up }: Change) {
+export function applyChange(
+  client: QueryClient,
+  { teamId, sessionId, connected: up, groupPhotoChanged }: Change,
+) {
   if (up !== undefined) {
     // Told again what it already knows (every view that asks to follow hears it): nothing to read.
     if (up === connected.has(teamId)) return
@@ -41,6 +49,10 @@ export function applyChange(client: QueryClient, { teamId, sessionId, connected:
     else connected.delete(teamId)
     for (const changed of watchers) changed()
   }
+  // Older rows beyond the first page also need to catch up after a photo change.
+  if (groupPhotoChanged)
+    void client.invalidateQueries({ queryKey: queryKeys.agentSessions(teamId) })
+
   // That chat is known to be behind, so it reads it all without asking first (loadChannel).
   if (sessionId)
     client.setQueryData<{ revision: string }>(

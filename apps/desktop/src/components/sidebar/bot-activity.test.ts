@@ -95,3 +95,16 @@ test('a Bot in setup shows its work while a turn runs, and its setup only at res
   assert.deepEqual(activityOf(run('bot', idle, setup), [kid]), { kind: 'working', run: kid })
   assert.equal(activityOf(run('bot', idle, setup), []).kind, 'onboarding')
 })
+
+const snoozed = (snoozedUntil: string) => ({
+  inputRequests: asking.inputRequests.map((q) => ({ ...q, snoozedUntil })),
+})
+
+test('a question snoozed to a time still to come is not asking until then', () => {
+  assert.equal(activityOf(run('bot', idle, snoozed('2999-01-01T09:00:00Z')), []).kind, 'idle')
+  assert.equal(
+    activityOf(run('bot', idle), [run('kid', turn(), snoozed('2999-01-01T09:00:00Z'))]).kind,
+    'working',
+  )
+  assert.equal(activityOf(run('bot', idle, snoozed('2026-01-01T09:00:00Z')), []).kind, 'asking')
+})

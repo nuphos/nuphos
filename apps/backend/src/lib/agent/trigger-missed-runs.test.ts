@@ -340,6 +340,20 @@ describe('a fire its offline computer dropped', () => {
     })
   })
 
+  // A restart cut the fire off after it ran a tool: it ran, so the owner is not told it did not.
+  test('cut off after a tool tells its owner it ran and was cut off', async () => {
+    const { deps, state, notify } = fakeDeps(trigger({ lastFiredAt: DUE }))
+
+    await recordDroppedFire(TRIGGER_ID, DUE, deps, 'cut-off-after-tools')
+    expect(state.row.missedRunAt).toEqual(DUE)
+    expect(notify).toHaveBeenCalledWith(['owner'], {
+      sessionId: 'session-1',
+      teamId: 'team-1',
+      title: 'Trigger run cut off',
+      body: 'Morning digest started at 2026-11-13 09:00 (UTC) and a restart cut it off after it ran tools. Check what it did before running it again.',
+    })
+  })
+
   test('alerts once however long the computer stays offline', async () => {
     const { deps, state, notify } = fakeDeps(trigger())
 

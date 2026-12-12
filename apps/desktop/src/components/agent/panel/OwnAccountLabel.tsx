@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { isGoogle } from '../../../types'
+import { isTeamScoped } from '../../../types'
 import { nameOf } from '../../../views/settings/personalCredentials'
 
 import { ownAccountRow } from './ownAccountRow'
@@ -18,7 +18,7 @@ export function OwnAccountLabel({
   provider: PersonalCredentialProvider
   accounts: { login: string }[]
 }) {
-  const prefix = isGoogle(provider) ? `${nameOf(provider)} · ` : ''
+  const prefix = isTeamScoped(provider) ? `${nameOf(provider)} · ` : ''
   const you = (login: string) => `${prefix}${t('You ({login}) · Personal', { login })}`
   const row = ownAccountRow(
     accounts.map((account) => account.login),

@@ -121,6 +121,7 @@ export async function getVaultItemForComputer(userId: string, computer: Computer
   })
   const doc = device && (await items().findOne({ userId, name, 'keys.deviceId': device._id }))
 
+  // The Desktop host tells this 404 from a failed read by the words "not shared with this computer".
   if (!device || !doc)
     throw new AppError(404, 'not_found', 'Item not found, or not shared with this computer')
 

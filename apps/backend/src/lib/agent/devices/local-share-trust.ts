@@ -113,6 +113,10 @@ export async function dropMemberShareTrusts(teamId: string, userId: string): Pro
  * computer is going: a machine that registers again under the same id is a
  * stranger to everyone who trusted the one that left.
  */
-export async function dropDeviceShareTrusts(ownerId: string, deviceId: string): Promise<void> {
-  await shareTrusts().deleteMany({ ownerId, deviceId })
+export async function dropDeviceShareTrusts(
+  ownerId: string,
+  deviceId: string,
+  teamId?: string,
+): Promise<void> {
+  await shareTrusts().deleteMany({ ownerId, deviceId, ...(teamId ? { teamId } : {}) })
 }

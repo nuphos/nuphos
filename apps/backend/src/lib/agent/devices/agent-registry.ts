@@ -14,6 +14,9 @@ export type RegisteredAgent = {
   label?: string
   /** What the computer last reported; kept while it is offline. */
   signedIn: boolean | null
+  /** Joined from its host's inventory before it was ever seen signed in, so it has never signed
+   *  out; it goes the first time it is. Absent for every agent before it, all seen signed in. */
+  neverSignedIn?: true
 }
 
 /**
@@ -77,6 +80,8 @@ export type DeviceAgentRecords = {
   removedAgents?: PendingRemoval[]
   /** Agents to sign out once it can; unlike a removal, the agent stays listed meanwhile. */
   pendingResets?: PendingReset[]
+  /** Its host has reported an inventory (#6501); absent for a host from before it. */
+  listsAgents?: true
 }
 
 /** Whether a report's agent is one that was removed while its computer was offline. */
@@ -91,17 +96,19 @@ export function isPendingRemoval(
   )
 }
 
-/**
- * Whether a computer's record still has this agent. An added agent leaves it when it is
- * removed, so no report will bring that one back; a computer's default agent never does.
- */
+/** Whether a computer's record still has this agent. One leaves it when it is removed, so no
+ *  report will bring it back. A host from before its inventory registers only what it saw
+ *  signed in, so each agent of its own is kept. */
 export function keepsAgent(
-  agent: Pick<RegisteredAgent, 'instanceId'>,
-  { agents = [], addedAgents = [] }: DeviceAgentRecords,
+  agent: Pick<RegisteredAgent, 'provider' | 'instanceId'>,
+  { agents = [], addedAgents = [], listsAgents }: DeviceAgentRecords,
 ): boolean {
+  const key = registryKey(agent)
+
   return (
-    !agent.instanceId ||
-    [...agents, ...addedAgents].some((entry) => entry.instanceId === agent.instanceId)
+    (!agent.instanceId && !listsAgents) ||
+    agents.some((entry) => registryKey(entry) === key) ||
+    addedAgents.some((entry) => entry.instanceId === key)
   )
 }
 
@@ -149,29 +156,52 @@ export function reportedAgentsKey(status: LocalRuntimeStatus): string {
 }
 
 /** The agents a registry write signs out: signed out after it, but not before it. A report
- *  that could not tell (null) sits between, so true, null, false still counts once. */
+ *  that could not tell (null) sits between, so true, null, false still counts once; an agent
+ *  never seen signed in has nothing to sign out of. */
 export function signedOutAgents(
   before: RegisteredAgent[],
   after: RegisteredAgent[],
 ): RegisteredAgent[] {
-  const signedIn = new Set(before.filter((agent) => agent.signedIn !== false).map(registryKey))
+  const signedIn = new Set(
+    before.filter((agent) => agent.signedIn !== false && !agent.neverSignedIn).map(registryKey),
+  )
 
   return after.filter((agent) => agent.signedIn === false && signedIn.has(registryKey(agent)))
 }
 
+/** Notes an agent that joins before it is seen signed in, until it is. */
+function withSignIn(known: RegisteredAgent | undefined, agent: RegisteredAgent): RegisteredAgent {
+  if (agent.signedIn === true) {
+    const { neverSignedIn: _seen, ...rest } = agent
+
+    return rest
+  }
+
+  return known ? agent : { ...agent, neverSignedIn: true }
+}
+
 /** Registered agents get the latest report, but keep their name; an agent seen signed in
- *  for the first time joins. Nothing leaves here. Returns null when nothing changed. */
+ *  for the first time joins, and so does any agent of its own a host with an inventory lists.
+ *  Nothing leaves here. Returns null when nothing changed. */
 export function mergeAgentRegistry(
   registered: RegisteredAgent[],
   reported: RegisteredAgent[],
+  status?: LocalRuntimeStatus,
 ): RegisteredAgent[] | null {
-  const merged = new Map(registered.map((agent) => [registryKey(agent), agent]))
+  const inventory = status?.agentInventory
+  const listsOwn = (agent: RegisteredAgent) =>
+    !agent.instanceId && inventory?.includes(agent.provider)
+  // A host with an inventory names every agent of its own it lists, so one it leaves out is gone.
+  const listed = registered.filter((agent) => agent.instanceId || !inventory || listsOwn(agent))
+  const merged = new Map(listed.map((agent) => [registryKey(agent), agent]))
 
   for (const agent of reported) {
     const key = registryKey(agent)
     const known = merged.get(key)
 
-    if (known || agent.signedIn === true) merged.set(key, withReport(known, agent))
+    // Kept signed in or not, so offline it waits for its computer rather than reading as removed.
+    if (known || listsOwn(agent) || agent.signedIn === true)
+      merged.set(key, withSignIn(known, withReport(known, agent)))
   }
   const next = [...merged.values()]
 

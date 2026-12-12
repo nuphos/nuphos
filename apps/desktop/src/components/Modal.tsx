@@ -8,8 +8,10 @@ import { cssDurationMs } from '../lib/motion'
 
 import { useModalFocus } from './modalFocus'
 import { ModalScrollFade } from './modalScroll'
+import { useModalEscape } from './useModalEscape'
 import { useModalScroll } from './useModalScroll'
 
+import type { Layer } from '../lib/layers'
 import type { ReactNode } from 'react'
 
 type Props = {
@@ -59,7 +61,18 @@ type Props = {
   scrollResetKey?: string
   /** Keep the title for screen readers only, when the body already shows it as a heading. */
   titleHidden?: boolean
+  /**
+   * The z-index layer (lib/layers.ts). Dialogs share `modal`, where the one
+   * opened last is on top. Only the step-up prompt, which an action inside any
+   * dialog can ask for, goes above them all on `stepUp`.
+   */
+  layer?: ModalLayer
 }
+
+type ModalLayer = Extract<Layer, 'modal' | 'stepUp'>
+
+// Literal class names, so Tailwind generates them.
+const LAYER_CLASS: Record<ModalLayer, string> = { modal: 'z-modal', stepUp: 'z-step-up' }
 
 export function Modal({
   open,
@@ -73,7 +86,7 @@ export function Modal({
   surface = 'dark',
   fillHeight = false,
   headerCompact = false,
-  headerDivider = true,
+  headerDivider = false,
   headerLeading,
   headerActions,
   closeOnBackdrop = true,
@@ -81,6 +94,7 @@ export function Modal({
   headerInset = 'default',
   titleHidden = false,
   scrollResetKey,
+  layer = 'modal',
 }: Props) {
   const isLight = surface === 'light'
   const isPrompt = appearance === 'prompt'
@@ -118,35 +132,21 @@ export function Modal({
       }
     }
     // The panel's `.t-modal` close transition runs on --modal-close-dur.
-    const timer = setTimeout(() => setMounted(false), cssDurationMs('--modal-close-dur', 150))
+    const timer = setTimeout(() => setMounted(false), cssDurationMs('--modal-close-dur', 160))
 
     return () => clearTimeout(timer)
   }, [open])
 
-  useEffect(() => {
-    if (!open || !onClose) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      // A modal opened over this one (a bind dialog, a confirm over Connectors) takes Escape for
-      // itself; only the topmost layer closes. Toasts are non-modal alert dialogs and don't count.
-      const dialogs = document.querySelectorAll(
-        '[role="dialog"][aria-modal="true"], [role="alertdialog"]:not([aria-modal="false"])',
-      )
-      const topmost = dialogs.item(dialogs.length - 1) as Element | null
-
-      if (topmost && panelRef.current && topmost !== panelRef.current) return
-      onClose?.()
-    }
-    document.addEventListener('keydown', onKey)
-
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose, panelRef])
+  useModalEscape(open, onClose, panelRef)
 
   if (!mounted) return null
 
   return createPortal(
     <div
-      className="titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center"
+      className={clsx(
+        'titlebar-no-drag fixed inset-0 flex items-center justify-center',
+        LAYER_CLASS[layer],
+      )}
       // Electron drag regions punch through normal z-index. Keep the whole
       // portal explicitly no-drag so a tall modal never lands its close button
       // over the app titlebar's drag hit-area.
@@ -168,7 +168,7 @@ export function Modal({
         className={clsx(
           'titlebar-no-drag absolute inset-0 transition-opacity ease-[var(--modal-ease)] motion-reduce:transition-none',
           shown ? 'duration-[var(--modal-open-dur)]' : 'duration-[var(--modal-close-dur)]',
-          isLight ? 'bg-black/30' : 'bg-black/50',
+          'bg-[var(--modal-scrim)]',
           shown ? 'opacity-100' : 'opacity-0',
         )}
       />
@@ -185,9 +185,7 @@ export function Modal({
           fillHeight ? 'h-[80vh]' : 'max-h-[80vh]',
           't-modal',
           shown ? 'is-open' : !open && 'is-closing',
-          isLight
-            ? 'border-[rgb(208,206,212)] bg-white shadow-black/20'
-            : 'border-line-control bg-surface-sheet shadow-black/50',
+          'border-line-control bg-surface-sheet shadow-[var(--surface-shadow-raised)]',
         )}
       >
         <div
@@ -204,11 +202,7 @@ export function Modal({
               : headerCompact
                 ? 'px-4 py-2.5 pr-12'
                 : 'px-5 py-4 pr-14',
-            headerDivider === true &&
-              !isPrompt && [
-                'border-b',
-                isLight ? 'border-[rgb(208,206,212)]' : 'border-line-control',
-              ],
+            headerDivider === true && !isPrompt && ['border-b', 'border-line-control'],
           )}
         >
           {headerDivider === 'scroll' && bodyScrolled && <ModalScrollFade isLight={isLight} />}
@@ -224,7 +218,7 @@ export function Modal({
                   : headerCompact
                     ? 'text-[12.5px] font-medium'
                     : 'text-[14px] font-semibold',
-                isLight ? 'text-[rgb(15,14,17)]' : headerCompact ? 'text-secondary' : 'text-main',
+                headerCompact ? 'text-secondary' : 'text-main',
               )}
             >
               {title}
@@ -233,7 +227,7 @@ export function Modal({
               <div
                 className={clsx(
                   isPrompt ? 'mt-1.5 text-sm leading-5' : 'mt-1 text-[12.5px] leading-5',
-                  isLight ? 'text-[rgb(101,97,107)]' : 'text-secondary',
+                  'text-secondary',
                 )}
               >
                 {description}
@@ -263,9 +257,7 @@ export function Modal({
               onClick={onClose}
               className={clsx(
                 'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors',
-                isLight
-                  ? 'text-[rgb(126,122,133)] hover:bg-[rgb(245,244,245)] hover:text-[rgb(15,14,17)]'
-                  : 'text-tertiary hover:bg-state-hover hover:text-main',
+                'text-tertiary hover:bg-state-hover hover:text-main',
               )}
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -286,8 +278,7 @@ export function Modal({
           <div
             className={clsx(
               // shrink-0 pins the footer below the scrollable body.
-              'relative z-20 shrink-0 border-t',
-              isLight ? 'border-[rgb(208,206,212)]' : 'border-line-control',
+              'relative z-20 shrink-0',
             )}
           >
             {footer}

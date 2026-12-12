@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">De %1$s</string>
     <string name="chats_question_credentials_and">%1$s y %2$s</string>
     <string name="chats_question_use_own">Usar tus propias credenciales de %1$s</string>
     <string name="chats_question_choose_credentials">Elegir credenciales</string>
@@ -16,26 +15,26 @@
         <item quantity="one">Responde %1$d más</item>
         <item quantity="other">Responde %1$d más</item>
     </plurals>
-    <string name="chats_question_heading_approval">Se necesita aprobación</string>
-    <string name="chats_question_heading_preference">Tu elección</string>
-    <string name="chats_question_heading_credential">Se necesita una credencial</string>
-    <string name="chats_question_heading_integration">Se necesita una integración</string>
-    <string name="chats_question_heading_tradeoff">Sopesa las opciones</string>
-    <string name="chats_question_heading_decision">Se necesita una decisión</string>
     <string name="chats_file_save_failed">No se pudo guardar el archivo. Inténtalo de nuevo.</string>
     <string name="chats_retry_attachments">Reintentar adjuntos</string>
     <string name="chats_file_open">Abrir %1$s</string>
     <string name="chats_file_save">Guardar %1$s</string>
     <string name="chats_ok">Aceptar</string>
-    <string name="chats_search_bots">Buscar bots</string>
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Nuevo bot</string>
-    <string name="chats_first_bot_title">Empieza con tu primer Bot</string>
-    <string name="chats_first_bot_body">Una cara conocida para el trabajo continuo. Elige un nombre e invita a tu equipo.</string>
-    <string name="chats_archive_bot">Archivar bot</string>
+    <string name="chats_loading">Cargando chats…</string>
+    <string name="chats_empty_title">Todavía no hay Bots</string>
+    <string name="chats_empty_body">Un Bot es un compañero de equipo con el que chateas y al que le encargas trabajo. Toca + para crear el primero.</string>
     <string name="chats_more_actions">Más acciones</string>
     <string name="chats_is_typing">%1$s está escribiendo</string>
+    <string name="chats_is_thinking">%1$s está pensando</string>
+    <string name="chats_working_two">%1$s y %2$s están trabajando…</string>
+    <plurals name="chats_working_others">
+        <item quantity="one">%1$s, %2$s y %3$d más están trabajando…</item>
+        <item quantity="many">%1$s, %2$s y %3$d más están trabajando…</item>
+        <item quantity="other">%1$s, %2$s y %3$d más están trabajando…</item>
+    </plurals>
     <string name="chats_unread_posts">mensajes no leídos</string>
     <string name="chats_opening">abriendo</string>
     <string name="chats_untitled_chat">Chat sin título</string>
@@ -44,6 +43,7 @@
     <string name="chats_new_bot_name_too_long">Usa 120 caracteres o menos.</string>
     <string name="chats_new_bot_full_access">Un bot nuevo empieza con acceso total, así que puede actuar sin preguntar antes.</string>
     <string name="chats_back">Atrás</string>
+    <string name="chats_bot_inbox_entry">Bandeja de entrada, %1$d pendientes</string>
     <string name="chats_desktop">Escritorio</string>
     <string name="chats_empty_chat_body">Todos aquí ven cada mensaje y deciden por sí mismos si responder, como en cualquier chat grupal.</string>
     <string name="chats_scroll_to_latest">Ir al mensaje más reciente</string>
@@ -77,10 +77,8 @@
     <string name="chats_members_add_bot">Añadir Bot</string>
     <string name="chats_members_your_bots">Tus Bots</string>
     <string name="chats_members_add_bot_note">Al añadir tu Bot, todos aquí pueden hablar con él. Lo que necesite aprobación te sigue esperando en su propio chat.</string>
-    <string name="chats_members_no_bots">Todos tus Bots ya están aquí.</string>
     <string name="chats_members_owner_only">Solo el propietario puede añadir personas.</string>
     <string name="chats_members_you">%1$s (tú)</string>
-    <string name="chats_members_more">Más opciones para %1$s</string>
     <string name="chats_members_add">Añadir a %1$s</string>
     <string name="chats_members_leave">Salir del chat</string>
     <string name="chats_members_leave_title">¿Salir de “%1$s”?</string>
@@ -105,4 +103,14 @@
     <string name="chats_new_group_failed_title">No se pudo crear el chat grupal</string>
     <string name="chats_new_group_failed_body">%1$s No se creó nada; tu nombre y tus selecciones se conservan para que puedas intentarlo de nuevo.</string>
     <string name="chats_new_group_partial">No se pudo añadir a algunas personas o bots. Añádelos desde Miembros.</string>
+    <string name="chats_load_failed_title">No se pudo cargar este chat</string>
+    <string name="chats_empty_history">Ver mensajes anteriores con %1$s</string>
+    <string name="chats_wake_starting">Iniciando la computadora…</string>
+    <string name="chats_wake_paused">En pausa</string>
+    <string name="chats_wake_failed">No se pudo activar la computadora.</string>
+    <string name="chat_integration_pick_hint">Elige una cuenta conectada para que esta tarea la use.</string>
+    <string name="chat_integration_owner_hint">El propietario de la tarea puede elegir las credenciales de esta tarea.</string>
+    <string name="chat_integration_connect_hint_admin">¿La cuenta aún no está conectada? Añádela en Conectores, vuelve aquí y elígela.</string>
+    <string name="chat_integration_connect_hint_member">¿La cuenta aún no está conectada? Pide a un administrador del equipo que la añada en Conectores, vuelve aquí y elígela.</string>
+    <string name="chats_working_open">Abrir la tarea</string>
 </resources>

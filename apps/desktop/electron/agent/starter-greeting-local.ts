@@ -92,4 +92,14 @@ export const LOCAL_WORDS: Record<string, LocalWords> = {
     picked: (names) =>
       `Has elegido ${names}. Elige abajo una herramienta para conectarla y probamos juntos una tarea pequeña.`,
   },
+  fr: {
+    introduction: (runtime) =>
+      `Bienvenue ! Je suis votre premier Bot. Je travaille dans ${runtime} sur cet ordinateur, connecté avec votre propre compte : confiez-moi une petite tâche pour voir ce qu’un Bot sait faire.`,
+    usage: (runtime) =>
+      `Ce que je fais utilise votre propre forfait ${runtime}, comme lorsque vous l’utilisez vous-même. Cet ordinateur doit rester allumé et connecté à Internet pour que je puisse répondre.`,
+    one: (name) =>
+      `Vous avez choisi ${name}. Cliquez sur Connecter ${name} ci-dessous et essayons ensemble une petite tâche.`,
+    picked: (names) =>
+      `Vous avez choisi ${names}. Choisissez un outil ci-dessous pour le connecter et essayons ensemble une petite tâche.`,
+  },
 }

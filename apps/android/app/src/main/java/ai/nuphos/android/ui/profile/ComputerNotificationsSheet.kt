@@ -48,15 +48,11 @@ internal fun ComputerNotificationsSheet(token: String, teamId: String, onDismiss
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    PushedPage(stringResource(R.string.account_computer_alerts), onDismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.account_computer_alerts), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.computer_notifications_intro_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.computer_notifications_intro))
             when {

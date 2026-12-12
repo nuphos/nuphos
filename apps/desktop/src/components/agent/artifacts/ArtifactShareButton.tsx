@@ -40,7 +40,7 @@ export function ArtifactShareButton({
       </Popover.Trigger>
       <Popover.Portal>
         <TitlebarDragSuspender />
-        <Popover.Positioner align="end" sideOffset={6} collisionPadding={12} className="z-[1000]">
+        <Popover.Positioner align="end" sideOffset={6} collisionPadding={12} className="z-floating">
           <Popover.Popup
             className={(popup) =>
               clsx(

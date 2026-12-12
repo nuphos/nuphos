@@ -27,6 +27,7 @@ export type AgentCredentialSelection = {
   figmaIntegrationIds?: string[]
   supabaseIntegrationIds?: string[]
   vercelIntegrationIds?: string[]
+  canvaIntegrationIds?: string[]
   plaudAccountIds?: string[]
   githubInstallationIds?: string[]
   gitlabBindingIds?: string[]
@@ -153,6 +154,7 @@ export type AgentCredentialOptions = {
   figmaIntegrations?: { integrationId: string; label: string; handle: string }[]
   supabaseIntegrations?: { integrationId: string; label: string; handle: string }[]
   vercelIntegrations?: { integrationId: string; label: string; handle: string }[]
+  canvaIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string
     label: string

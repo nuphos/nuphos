@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">Dari %1$s</string>
     <string name="chats_question_credentials_and">%1$s dan %2$s</string>
     <string name="chats_question_use_own">Gunakan %1$s milik Anda</string>
     <string name="chats_question_choose_credentials">Pilih kredensial</string>
@@ -15,26 +14,24 @@
     <plurals name="chats_question_answer_more">
         <item quantity="other">Jawab %1$d lagi</item>
     </plurals>
-    <string name="chats_question_heading_approval">Perlu persetujuan</string>
-    <string name="chats_question_heading_preference">Pilihan Anda</string>
-    <string name="chats_question_heading_credential">Perlu kredensial</string>
-    <string name="chats_question_heading_integration">Perlu integrasi</string>
-    <string name="chats_question_heading_tradeoff">Pertimbangkan untung-ruginya</string>
-    <string name="chats_question_heading_decision">Perlu keputusan</string>
     <string name="chats_file_save_failed">Tidak dapat menyimpan file. Coba lagi.</string>
     <string name="chats_retry_attachments">Coba lagi lampiran</string>
     <string name="chats_file_open">Buka %1$s</string>
     <string name="chats_file_save">Simpan %1$s</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">Cari Bot</string>
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Bot baru</string>
-    <string name="chats_first_bot_title">Mulai dengan Bot pertama Anda</string>
-    <string name="chats_first_bot_body">Rekan yang akrab untuk pekerjaan berkelanjutan. Beri nama dan ajak tim Anda bergabung.</string>
-    <string name="chats_archive_bot">Arsipkan Bot</string>
+    <string name="chats_loading">Memuat obrolan…</string>
+    <string name="chats_empty_title">Belum ada Bot</string>
+    <string name="chats_empty_body">Bot adalah rekan tim yang bisa Anda ajak mengobrol dan serahi pekerjaan. Ketuk + untuk membuat yang pertama.</string>
     <string name="chats_more_actions">Tindakan lainnya</string>
     <string name="chats_is_typing">%1$s sedang mengetik</string>
+    <string name="chats_is_thinking">%1$s sedang berpikir</string>
+    <string name="chats_working_two">%1$s dan %2$s sedang bekerja…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s, %2$s, dan %3$d lainnya sedang bekerja…</item>
+    </plurals>
     <string name="chats_unread_posts">ada pesan belum dibaca</string>
     <string name="chats_opening">sedang dibuka</string>
     <string name="chats_untitled_chat">Obrolan tanpa judul</string>
@@ -43,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">Gunakan maksimal 120 karakter.</string>
     <string name="chats_new_bot_full_access">Bot baru dimulai dengan akses penuh, sehingga dapat bertindak tanpa bertanya terlebih dahulu.</string>
     <string name="chats_back">Kembali</string>
+    <string name="chats_bot_inbox_entry">Kotak Masuk, %1$d tertunda</string>
     <string name="chats_desktop">Desktop</string>
     <string name="chats_empty_chat_body">Semua orang di sini melihat setiap pesan dan memutuskan sendiri apakah akan membalas, seperti di obrolan grup pada umumnya.</string>
     <string name="chats_scroll_to_latest">Gulir ke pesan terbaru</string>
@@ -76,10 +74,8 @@
     <string name="chats_members_add_bot">Tambah Bot</string>
     <string name="chats_members_your_bots">Bot Anda</string>
     <string name="chats_members_add_bot_note">Menambahkan Bot Anda membuat semua orang di sini bisa berbicara dengannya. Apa pun yang perlu persetujuan tetap menunggu Anda di chatnya sendiri.</string>
-    <string name="chats_members_no_bots">Semua Bot Anda sudah ada di sini.</string>
     <string name="chats_members_owner_only">Hanya pemilik yang dapat menambahkan orang.</string>
     <string name="chats_members_you">%1$s (Anda)</string>
-    <string name="chats_members_more">Opsi lain untuk %1$s</string>
     <string name="chats_members_add">Tambahkan %1$s</string>
     <string name="chats_members_leave">Keluar dari chat</string>
     <string name="chats_members_leave_title">Keluar dari “%1$s”?</string>
@@ -104,4 +100,14 @@
     <string name="chats_new_group_failed_title">Tidak dapat membuat obrolan grup</string>
     <string name="chats_new_group_failed_body">%1$s Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi.</string>
     <string name="chats_new_group_partial">Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota.</string>
+    <string name="chats_load_failed_title">Tidak dapat memuat obrolan ini</string>
+    <string name="chats_empty_history">Lihat pesan sebelumnya dengan %1$s</string>
+    <string name="chats_wake_starting">Memulai komputer…</string>
+    <string name="chats_wake_paused">Dijeda</string>
+    <string name="chats_wake_failed">Tidak dapat membangunkan komputer.</string>
+    <string name="chat_integration_pick_hint">Pilih akun yang terhubung agar tugas ini dapat menggunakannya.</string>
+    <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
+    <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
+    <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
+    <string name="chats_working_open">Buka tugas</string>
 </resources>

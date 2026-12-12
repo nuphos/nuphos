@@ -18,6 +18,7 @@ mock.module('../../api.ts', () => ({
   },
 }))
 
+mock.module('./useTeamDirectory', () => ({ useTeamDirectory: () => {} }))
 mock.module('../ui/toast', () => ({ toast: { apiError: () => {} } }))
 
 const dom = new Window()

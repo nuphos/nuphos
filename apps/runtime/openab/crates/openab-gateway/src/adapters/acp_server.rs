@@ -2387,6 +2387,7 @@ async fn handle_acp_connection(
                     | "_openab/session/steer"
                     | "_openab/session/state"
                     | "_openab/runtime/state"
+                    | "_openab/runtime/reclaim_idle"
                     | "_openab/runtime/login"
                     | "_openab/runtime/login/cancel"
                     | "_openab/runtime/login/input"
@@ -2779,6 +2780,25 @@ async fn handle_acp_connection(
                     )
                 } else {
                     JsonRpcResponse::error(id, -32601, "Runtime inventory unavailable")
+                };
+                let _ = out_tx.send(serde_json::to_string(&response).unwrap());
+            }
+            "_openab/runtime/reclaim_idle" => {
+                let response = if !runtime_control {
+                    JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                } else if !initialized {
+                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                } else if let Some(reclaim) = &state.acp_reclaim_idle {
+                    let min_idle_secs = req
+                        .params
+                        .as_ref()
+                        .and_then(|p| p.get("minIdleSecs"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(60);
+                    let reclaimed = reclaim(min_idle_secs).await;
+                    JsonRpcResponse::success(id, json!({ "reclaimed": reclaimed }))
+                } else {
+                    JsonRpcResponse::error(id, -32601, "Runtime reclaim unavailable")
                 };
                 let _ = out_tx.send(serde_json::to_string(&response).unwrap());
             }
@@ -8624,6 +8644,7 @@ mod acp_ws_integration {
             Box::pin(async { json!({"epoch":"provider","state":"active","operation":"prompt"}) })
         }));
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let app = axum::Router::new()
             .route("/acp", axum::routing::get(ws_upgrade))
             .with_state(Arc::new(state));
@@ -8649,6 +8670,7 @@ mod acp_ws_integration {
             let resolve = json!({"sessionId":session,"operation":"resolve","userId":"victim","waitId":"w","decision":{"approved":true}});
             for (method, params) in [
                 ("_openab/runtime/state", json!({})),
+                ("_openab/runtime/reclaim_idle", json!({})),
                 ("_openab/session/state", json!({"sessionId":session})),
                 ("_openab/session/requests", register),
                 ("_openab/session/requests", resolve),
@@ -8698,6 +8720,7 @@ mod acp_ws_integration {
             console: None,
         });
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let suspends = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counter = suspends.clone();
         state.acp_runtime_suspend = Some(Arc::new(move || {
@@ -8833,6 +8856,7 @@ mod acp_ws_integration {
             console: None,
         });
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let app = axum::Router::new()
             .route("/acp", axum::routing::get(ws_upgrade))
             .with_state(Arc::new(state));

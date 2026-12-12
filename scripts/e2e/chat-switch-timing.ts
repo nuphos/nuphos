@@ -31,11 +31,46 @@ export async function watchSwitch(page: Page, row: Locator, texts: Texts, timeou
   await row.waitFor()
   const watching = page.evaluate(watch, { ...texts, timeoutMs })
 
+  await page.evaluate(recordFocusMoves)
+
   // The watcher arms on the next frame; the click must come after it.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
   await row.click()
 
   return watching
+}
+
+// Every focus move from here on, the pointer events around it, and who called `focus()`, for a
+// missed composer focus (#4394, #5692). Runs in the window, so it must be self-contained.
+function recordFocusMoves() {
+  type Log = { e2eFocusMoves?: string[]; e2eFocusStart?: number }
+  const win = window as unknown as Log
+  const first = win.e2eFocusStart === undefined
+
+  // Each switch starts a fresh log; the hooks go in once per document.
+  win.e2eFocusMoves = []
+  win.e2eFocusStart = performance.now()
+  if (!first) return
+
+  const note = (text: string) => {
+    const moves = win.e2eFocusMoves ?? []
+
+    if (moves.length < 30)
+      moves.push(`+${String(Math.round(performance.now() - (win.e2eFocusStart ?? 0)))}ms ${text}`)
+  }
+  const tag = (element: unknown) =>
+    (element as HTMLElement).outerHTML?.slice(0, 120) ?? String(element)
+  const focus = HTMLElement.prototype.focus
+
+  HTMLElement.prototype.focus = function (this: HTMLElement, ...args) {
+    const by = new Error('focus').stack?.split('\n').slice(2, 6).join(' < ') ?? ''
+
+    note(`focus() on ${tag(this)} by ${by}`)
+
+    return focus.apply(this, args)
+  }
+  for (const type of ['pointerdown', 'mousedown', 'click', 'focusin', 'focusout'])
+    addEventListener(type, (event) => note(`${type} ${tag(event.target)}`), { capture: true })
 }
 
 // Runs in the window, so it must be self-contained.

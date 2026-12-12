@@ -31,7 +31,7 @@ export type CreateTriggerInput = {
   /** Webhook flood guard: min seconds between runs (default from config; 0 disables). */
   minIntervalSeconds?: number
   payloadFilters?: unknown
-  /** Composio only: `{ event, credentialId, config? }`. */
+  /** Composio only: `{ event, credentialId?, config? }`; an omitted `credentialId` picks the only connected account. */
   composio?: unknown
 }
 

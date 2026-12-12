@@ -83,12 +83,8 @@ export {
   syncConversationTranscript,
 } from './db/transcript'
 export { getConversations } from './db/conversations-list'
-export {
-  archiveConversationAs,
-  restoreArchivedConversation,
-  setConversationArchived,
-  setMemberArchived,
-} from './db/archive'
+export { restoreArchivedConversation, setConversationArchived } from './db/archive'
+export { archiveConversationAs, setMemberArchived } from './db/member-archive'
 export { setConversationWatched } from './db/watch'
 
 export type { AdminFilterOp, StatWindows } from './db/admin'
@@ -101,6 +97,7 @@ export type {
   AgentEventDoc,
   AgentMessage,
   AgentMessageFeedback,
+  AgentMessageReaction,
   BackgroundWorkLoss,
 } from './db/shared'
 export type {

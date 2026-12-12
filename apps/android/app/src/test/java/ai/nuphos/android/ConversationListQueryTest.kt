@@ -7,12 +7,12 @@ import org.junit.Test
 /** The Agents list matches iOS: own chats, recent activity first, archived excluded. */
 class ConversationListQueryTest {
     @Test fun agentsListUsesTheFixedIosSelectors() {
-        val query = NuphosApi.conversationQuery("team", cursor = "opaque-server-cursor", search = "needle").toMap()
+        val query = NuphosApi.conversationQuery("team", cursor = "opaque-server-cursor").toMap()
         assertEquals("activity", query["sort"])
         assertEquals("mine", query["scope"])
         assertEquals("exclude", query["archived"])
         assertEquals("opaque-server-cursor", query["cursor"])
-        assertEquals("needle", query["search"])
+        assertNull(query["search"])
     }
 
     /** The Archived list, as iOS #4993: only archived rows, the most recently archived first, 30 a page. */

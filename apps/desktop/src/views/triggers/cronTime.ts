@@ -48,11 +48,16 @@ export function utcOffsetLabel(instant: Date, timeZone: string): string {
   return (name ?? 'GMT').replace(/^GMT/, 'UTC').replace(/^UTC[+-]0(?::00)?$/, 'UTC')
 }
 
-/** "Asia/Taipei, UTC+8" — the zone the calendar grid is drawn in. */
+/** The place a zone id names, the way a person says it: "America/New_York" → "New York". */
+function zonePlace(timeZone: string): string {
+  return (timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ')
+}
+
+/** "Taipei, UTC+8" — the zone a list of times is read in, named once above it. */
 export function zoneLabel(timeZone: string, instant: Date): string {
   const offset = utcOffsetLabel(instant, timeZone)
 
-  return timeZone === 'UTC' ? offset : `${timeZone}, ${offset}`
+  return timeZone === 'UTC' ? offset : `${zonePlace(timeZone)}, ${offset}`
 }
 
 /**

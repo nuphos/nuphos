@@ -1,8 +1,10 @@
 // A Task linked to a pull request wakes once when CI for the head settles, not once per
 // check suite (#4748), on a real backend, Redis queue and OpenAB runtime. GitHub is a stub.
+// Once its runtime is gone, the next event unlinks the PR instead of failing every time.
 import { createHmac, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
+import { backendLines, backendLog } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, freePorts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
@@ -11,7 +13,7 @@ const { MongoClient, ObjectId } = (await import(
   resolve(import.meta.dirname, '../../apps/backend/node_modules/mongodb')
 )) as typeof import('mongodb')
 const SECRET = randomUUID()
-const head = 'c'.repeat(40)
+let head = 'c'.repeat(40)
 const run = (id: number, name: string, status: string) => ({
   id,
   name,
@@ -168,6 +170,34 @@ try {
     'the wake says CI for the head passed',
     woken[0]?.includes('GitHub CI finished on ccccccc: passed.') ?? false,
   )
+
+  // The Task's computer is gone; a push then settles CI on a new head.
+  const conversation = await db.collection('agent_conversations').findOne({ sessionId: id })
+
+  await db
+    .collection('agent_conversations')
+    .updateOne(
+      { sessionId: id },
+      { $set: { runtimeId: `local_${String(conversation?.userId)}_gone-computer` } },
+    )
+  const from = backendLines()
+
+  // A new push runs new check runs: a wake is named by the runs it settles on.
+  head = 'd'.repeat(40)
+  checkRuns = [run(3, 'Backend', 'completed'), run(4, 'Desktop', 'completed')]
+  await suiteDone(randomUUID())
+  const linked = async () =>
+    (await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources
+
+  await until('the PR to be unlinked', async () => (await linked())?.length === 0)
+  await until('the unlink to be logged', async () =>
+    backendLog(from).join('\n').includes('"event":"agent.resource.unlinked_runtime_gone"'),
+  )
+  const log = backendLog(from).join('\n')
+
+  check('a gone runtime unlinks the PR', (await linked())?.length === 0)
+  check('and says so at warn', log.includes('"event":"agent.resource.unlinked_runtime_gone"'))
+  check('without a failed job', !log.includes('agent.trigger_scheduler.job_failed'))
   await mongo.close()
 } catch (error) {
   console.error(error)

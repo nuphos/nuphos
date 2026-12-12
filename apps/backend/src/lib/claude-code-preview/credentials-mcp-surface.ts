@@ -1,6 +1,6 @@
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
-import { listSelectedCredentials, listSessionCredentials } from './credential-listing'
+import { listSessionCredentials } from './credential-listing'
 
 import type { AgentRef } from '@/lib/agents/identity'
 import type { McpSurface, ToolHandler } from '@/lib/mcp/protocol'
@@ -87,14 +87,17 @@ export function credentialsMcpTools(
       if (!provider || !id) return toolError('`provider` and `id` are required.')
       // Re-list on every fetch so a mid-conversation deselection revokes access
       // immediately, and so the vending path can never be caller-constructed.
-      const entries = await listSelectedCredentials(agent, teamId)
-      const entry = entries.find((item) => item.provider === provider && item.id === id)
+      const { selected, unselected } = await listSessionCredentials(agent, teamId)
+      const entry = selected.find((item) => item.provider === provider && item.id === id)
 
       if (!entry) {
+        const known = unselected.find((item) => item.provider === provider && item.id === id)
+
         return toolError(
           `No selected credential matches provider=${provider} id=${id}. ` +
-            'Call list_credentials for the current selection; one listed under ' +
-            '`notSelected` must be ticked by the user first.',
+            (known?.hint ??
+              'Call list_credentials for the current selection; one listed under ' +
+                '`notSelected` must be ticked by the user first.'),
         )
       }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { addedTests, compare, results, summary } from './compare-ios-ui-results.mjs'
+import { addedTests, compare, definedTests, results, summary } from './compare-ios-ui-results.mjs'
 
 const run = (cases) => ({
   testNodes: [
@@ -87,6 +87,20 @@ test('a run that stopped partway fails on the tests it never ran', () => {
   const branch = results(run({ 'A/testOne()': 'Passed' }))
 
   assert.deepEqual(compare(branch, main).newFailures, ['A/testTwo() (did not run)'])
+})
+
+test("a checkout behind main is not charged for main's tests it does not define", () => {
+  const main = results(run({ 'A/testOne()': 'Passed', 'A/testNewOnMain()': 'Passed' }))
+  const branch = results(run({ 'A/testOne()': 'Passed' }))
+
+  assert.deepEqual(compare(branch, main, new Set(), new Set(['testOne'])).newFailures, [])
+})
+
+test('definedTests reads the test functions a source defines', () => {
+  const source =
+    'final class A: XCTestCase {\n  @MainActor func testOne() {}\n  func helper() {}\n}'
+
+  assert.deepEqual(definedTests(source), new Set(['testOne']))
 })
 
 test('a renamed test, with the same count as main, is not missing', () => {

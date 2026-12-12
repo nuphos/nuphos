@@ -1,7 +1,9 @@
 // An agent signed in: every conversation that asked for it runs what waited.
 import { agentConversations } from '@/lib/agent/db/shared'
+import { forgetAuthRefusal } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { logError, logEvent } from '@/lib/observability'
 
+import { wakeMissedPosts } from './channel-missed-posts'
 import { sessionReleased } from './session-released'
 import { deliverWaitingAnswersOn } from './deliver-waiting-answers'
 
@@ -44,6 +46,8 @@ export async function settleSignInRequests(
   try {
     let settled = 0
 
+    await forgetAuthRefusal(teamId, runtimeId)
+
     for (const { userId, sessionId } of await deps.asking(teamId, runtimeId)) {
       if (!(await deps.clear(sessionId, runtimeId))) continue
       deps.released(userId, sessionId)
@@ -51,6 +55,8 @@ export async function settleSignInRequests(
     }
     // Answers that waited for this agent's sign-in go to it now.
     void deliverWaitingAnswersOn({ teamId, runtimeId })
+    // Its Bots missed posts while signed out; wake them now, not on the next reconnect.
+    void wakeMissedPosts({ teamId, runtimeId })
     if (settled)
       logEvent('info', 'agent.sign_in_request.settled', {
         team_id: teamId,

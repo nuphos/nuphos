@@ -112,7 +112,7 @@ export async function signIn(stack: Stack, email: string): Promise<Client> {
   return client(stack.apiUrl, (verified.body as { token: string }).token)
 }
 
-async function turnOnMfa(as: Client): Promise<Authenticator> {
+export async function turnOnMfa(as: Client): Promise<Authenticator> {
   const setup = await as('POST', '/auth/mfa/totp/setup')
 
   must(

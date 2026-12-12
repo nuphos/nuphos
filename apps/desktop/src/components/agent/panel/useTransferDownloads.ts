@@ -82,7 +82,7 @@ export function useTransferDownloads(
     }
     // Re-read when a turn settles: that is when new files have landed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamId, tab.sessionId, executing, tab.foreign, tab.messages.length])
+  }, [teamId, tab.sessionId, executing, tab.messages.length])
 
   return useMemo(
     () =>

@@ -112,7 +112,6 @@ export function BoxRow({
   const addAgent = (provider: LocalAgentProvider) => {
     const action = newAgentAction(agents, provider)
 
-    if (!action) return
     if ('signIn' in action) return setSigningIn(action.signIn)
     setAdding(provider)
   }
@@ -143,6 +142,7 @@ export function BoxRow({
           away={away}
           dim={dim}
           busy={busy}
+          here={thisComputer}
           onSelect={onSelect}
           onAdd={addAgent}
           canAdd={canAddAgent(state, manage)}

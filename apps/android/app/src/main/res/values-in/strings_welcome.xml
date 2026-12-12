@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_tagline">Bawa langganan AI Anda ke satu meja,\ndan bekerja bersama Bot Anda.</string>
+    <string name="welcome_sign_in">Masuk atau buat akun</string>
+    <string name="welcome_own_server">Gunakan server sendiri</string>
+    <string name="welcome_art">Ilustrasi Bot duduk di sepanjang meja panjang</string>
+    <string name="welcome_language">Bahasa</string>
+</resources>

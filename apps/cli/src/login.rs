@@ -142,12 +142,15 @@ pub async fn logout() -> Result<()> {
         bail!("this run uses a desktop account (--account); run `nuphos logout` without it to sign the CLI out");
     }
     let session = config::read_session();
+    let api_url = config::api_url();
+    config::write_session(&Session::default())
+        .context("could not save the local sign-out; no server revocation was attempted")?;
     if let (Some(token), Some(id)) = (session.token.as_deref(), own_device_token(&session)) {
-        let api = Api::new(config::api_url(), token.to_string());
+        let api = Api::new(api_url, token.to_string());
         // Best effort: signing out must not depend on reaching the server.
         let _ = tokio::time::timeout(Duration::from_secs(5), api.revoke_cli_token(&id)).await;
     }
-    config::write_session(&Session::default())
+    Ok(())
 }
 
 /// The id of this computer's own device sign-in, if that is what it holds.

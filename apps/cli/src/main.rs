@@ -12,6 +12,8 @@ mod render;
 mod secret;
 mod service;
 mod shared;
+#[cfg(test)]
+mod tls;
 mod transcript;
 mod triggers;
 mod update;
@@ -106,7 +108,7 @@ enum Command {
         /// Create a Bot named NAME.
         #[arg(long, requires = "name")]
         create: bool,
-        /// Mint a token a script can read and post with as Bot NAME, in its channels only. Shown once.
+        /// Mint a token a script can use as Bot NAME: it reads and posts in its channels and drives its Tasks over MCP, until the Bot is archived. Shown once.
         #[arg(long, requires = "name", conflicts_with = "create")]
         token: bool,
         /// The new Bot's face, such as 01-vermeer-girl (the desktop's Bot picker shows them).
@@ -604,12 +606,13 @@ async fn read_avatar(source: &str) -> Result<Vec<u8>> {
 /// state. Only a missing session waits, for the browser sign-in.
 async fn tui(start: app::Start, team: Option<String>) -> Result<i32> {
     let api_url = config::api_url();
-    let token = match config::read_session().token {
-        Some(token) => token,
-        None => login::login(&api_url, false).await?.token.unwrap_or_default(),
-    };
+    let mut session = config::read_session();
+    if session.token.is_none() {
+        session = login::login(&api_url, false).await?;
+    }
+    let token = session.token.clone().unwrap_or_default();
     let app = app::App::new(Api::new(api_url, token), config::read_prefs());
-    if let Some((team_id, session_id)) = app.run(start, team).await? {
+    if let Some((team_id, session_id)) = app.run(start, team, session).await? {
         let web = std::env::var("NUPHOS_WEB_URL").unwrap_or_else(|_| "https://nuphos.ai".into());
         let path = render::clean(&format!("/teams/{team_id}/agent/{session_id}"));
         println!("Task: {}{path}", web.trim_end_matches('/'));
@@ -630,7 +633,11 @@ async fn sign_in(interactive: bool) -> Result<(Api, Value, Vec<Value>)> {
         match tokio::try_join!(api.me(), api.teams()) {
             Ok((me, teams)) => return Ok((api, me, teams)),
             // Expired or signed out elsewhere.
-            Err(e) if e.is_rejected_token() => config::forget_rejected(&session)?,
+            Err(e) if e.is_rejected_token() => {
+                if !config::forget_rejected(&session)? {
+                    bail!("your sign-in changed while this command ran; run it again");
+                }
+            }
             Err(e) => return Err(e.into()),
         }
     }

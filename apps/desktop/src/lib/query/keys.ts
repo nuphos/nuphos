@@ -4,6 +4,14 @@ export const queryKeys = {
   /** The public Bot template catalog: the same for every team. */
   botTemplates: () => ['bot-templates'] as const,
   team: (teamId: string) => ['team', teamId] as const,
+  /** The people and Bots a chat can bring in. Under the team, so a Bot made public refreshes it. */
+  teamDirectory: (teamId: string) => [...queryKeys.team(teamId), 'directory'] as const,
+  /** The chats teammates brought one of the viewer's Bots into without them. */
+  botGuestChats: (teamId: string, botId: string) =>
+    [...queryKeys.team(teamId), 'bot-guest-chats', botId] as const,
+  /** Under `botGuestChats`, so refreshing the list refreshes what was read from its chats. */
+  botGuestChat: (teamId: string, botId: string, chatId: string) =>
+    [...queryKeys.botGuestChats(teamId, botId), chatId] as const,
   teamMembers: (teamId: string) => [...queryKeys.team(teamId), 'members'] as const,
   /** Under `teamMembers`, so refreshing the members refreshes this too. */
   teamMembersWithRemoved: (teamId: string) =>

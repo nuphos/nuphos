@@ -216,7 +216,8 @@ async function stillOwned(session: TeamSession, transport: TeamPreviewClient): P
 }
 
 /** Retries wait for an offline computer, so an outage of any length spends
- *  no attempts and the session comes back when the computer does. */
+ *  no attempts and the session comes back when the computer does. False: someone
+ *  else holds the session now. Rejects once every retry failed against the runtime. */
 export async function reattachAfterTransportLoss(
   session: TeamSession,
   transport: TeamPreviewClient,
@@ -283,6 +284,8 @@ export async function reattachAfterTransportLoss(
         attempts: failure.attempts,
       })
       await markBackgroundWorkLost(session, 'unreachable')
+      // Unlike being superseded, giving up loses the turn: a lost-turn check says so.
+      throw failure.error
     }
 
     return false

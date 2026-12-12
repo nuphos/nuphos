@@ -49,3 +49,10 @@ test('a new timeline line refreshes the chat even before its first message', () 
 
   assert.notEqual(channelRevision(invited), channelRevision(probe))
 })
+
+test('uploading or removing a group photo changes the revision', () => {
+  const photo = channelRevision({ ...probe, groupPhoto: 'UklGRg==' })
+
+  assert.notEqual(photo, channelRevision(probe))
+  assert.equal(channelRevision({ ...probe, groupPhoto: undefined }), channelRevision(probe))
+})

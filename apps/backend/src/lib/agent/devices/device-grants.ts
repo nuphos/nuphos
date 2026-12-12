@@ -226,26 +226,11 @@ export async function dropFromTeamGrants(
   )
 }
 
-/** An owner who left the team: their own computers stop being granted in it. */
-export async function dropOwnerTeamGrants(
-  teamId: string,
-  ownerId: string,
-  by: DeviceAccessChanger,
-): Promise<void> {
-  await auditEach(
-    teamId,
-    by,
-    { userId: ownerId, box: { $exists: false }, 'access.teamId': teamId },
-    { $pull: { access: { teamId } } },
-    () => null,
-  )
-}
-
 /**
  * Updates every computer the filter matches, one at a time so each audit names the grant it
  * replaced. The update must stop the computer matching; one that comes back anyway ends the loop.
  */
-async function auditEach(
+export async function auditEach(
   teamId: string,
   by: DeviceAccessChanger,
   filter: Filter<AgentDevice>,

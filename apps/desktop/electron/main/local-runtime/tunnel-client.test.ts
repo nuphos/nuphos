@@ -5,7 +5,7 @@ import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
 
 import { askInTurn } from './runtime-turn.ts'
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
-import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS } from './tunnel-client.ts'
+import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-client.ts'
 
 type Listener = (event: { data?: unknown; code?: number }) => void
 
@@ -738,3 +738,32 @@ for (const [purpose, capability] of [
     assert.equal(stream.closed, true)
   })
 }
+
+test('a backend that pings faster gets proportionally less silence, never more', () => {
+  assert.equal(tunnelIdleTimeout(undefined), 12_000)
+  assert.equal(tunnelIdleTimeout(5_000), 12_000)
+  assert.equal(tunnelIdleTimeout(2_000), 4_800)
+  assert.equal(tunnelIdleTimeout(100), 500)
+  assert.equal(tunnelIdleTimeout(60_000), 12_000)
+  assert.equal(tunnelIdleTimeout(0), 12_000)
+  assert.equal(tunnelIdleTimeout('2000'), 12_000)
+})
+
+test('the idle timeout follows the heartbeat each ping announces', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const { backend, backends, client } = setup()
+
+  backend().emit('open')
+  backend().emit('message', { data: JSON.stringify({ t: 'ping', every: 2_000 }) })
+  t.mock.timers.tick(4_799)
+  assert.equal(backends.length, 1)
+  t.mock.timers.tick(1)
+  t.mock.timers.tick(500)
+  assert.equal(backends.length, 2)
+  // A backend that does not say keeps the default.
+  backends[1]?.emit('open')
+  backends[1]?.emit('message', { data: JSON.stringify({ t: 'ping' }) })
+  t.mock.timers.tick(TUNNEL_IDLE_TIMEOUT_MS - 1)
+  assert.equal(backends.length, 2)
+  client.stop()
+})

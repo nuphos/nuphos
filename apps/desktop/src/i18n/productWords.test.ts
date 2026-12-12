@@ -61,6 +61,7 @@ const CLOUD_COMPUTER = [
   /(?:computadora|ordenador|máquina)\w* (?:Linux )?en la nube/iu,
   /komputer cloud|(?:mesin|komputer) (?:Linux )?di cloud/iu,
   /คอมพิวเตอร์คลาวด์|บนคลาวด์ที่มี/u,
+  /(?:ordinateur|machine)s? (?:\p{L}+ )?(?:cloud|dans le cloud)/iu,
 ]
 const saysCloudComputer = (text: string) => CLOUD_COMPUTER.some((pattern) => pattern.test(text))
 

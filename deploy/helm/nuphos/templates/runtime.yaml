@@ -1,20 +1,5 @@
 {{- if .Values.runtime.enabled }}
 {{- $name := printf "%s-runtime" (include "nuphos.fullname" .) }}
-apiVersion: v1
-kind: Service
-metadata:
-  name: {{ $name }}
-  labels:
-    {{- include "nuphos.labels" . | nindent 4 }}
-    {{- include "nuphos.selectorLabels" (list . "runtime") | nindent 4 }}
-spec:
-  selector:
-    {{- include "nuphos.selectorLabels" (list . "runtime") | nindent 4 }}
-  ports:
-    - name: http
-      port: 8080
-      targetPort: http
----
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -48,25 +33,16 @@ spec:
           env:
             - name: OPENAB_STREAM_EDIT_INTERVAL_MS
               value: '300'
-            - name: OPENAB_ACP_AUTH_KEY
+            # The runtime joins the team as a computer; it listens on no port.
+            - name: NUPHOS_API_URL
+              value: http://{{ include "nuphos.fullname" . }}-backend:3000
+            # Unset until the operator creates the token (see NOTES.txt).
+            - name: NUPHOS_JOIN_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: {{ include "nuphos.secretName" . }}
-                  key: RUNTIME_AUTH_KEY
-          ports:
-            - name: http
-              containerPort: 8080
-          readinessProbe:
-            httpGet:
-              path: /
-              port: http
-            periodSeconds: 10
-            timeoutSeconds: 5
-          livenessProbe:
-            tcpSocket:
-              port: http
-            initialDelaySeconds: 60
-            periodSeconds: 20
+                  key: RUNTIME_JOIN_TOKEN
+                  optional: true
           resources:
             {{- toYaml .Values.runtime.resources | nindent 12 }}
           volumeMounts:

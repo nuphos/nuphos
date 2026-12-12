@@ -88,7 +88,7 @@ export function patchDesktopAdapter(source, provider) {
       'async handleElicitation(params) {\n    try {',
       'async handleElicitation(params) {\n    try {\n      await nuphosAuthorizeComputerUse(params, this.cancellationSignal);',
     )
-    // The same per-session desktop as Claude's, at each of Codex's three session handoffs.
+    // The same `nuphos-desktop` server as Claude's, at each of Codex's three session handoffs.
     const handoffs = patched.match(CODEX_HANDOFF)?.length ?? 0
 
     if (handoffs !== 3) throw new Error('Desktop adapter patch anchor moved: Codex MCP servers')

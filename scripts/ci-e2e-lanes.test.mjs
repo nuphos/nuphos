@@ -81,8 +81,9 @@ test('ok needs e2e in a merge group but not on a pull request', () => {
     ok,
     /^ {10}QUEUE: \$\{\{ github\.event_name == 'merge_group' && 'true' \|\| 'false' \}\}$/mu,
   )
-  assert.deepEqual(JSON.parse(value('QUEUE_REQUIRED')), ['e2e'])
+  assert.deepEqual(JSON.parse(value('QUEUE_REQUIRED')), ['e2e', 'ios-ui-gate'])
   assert.ok(!JSON.parse(value('REQUIRED')).includes('e2e'))
+  assert.ok(!JSON.parse(value('REQUIRED')).includes('ios-ui-gate'))
 
   const filter = script.match(/'\n([\s\S]+)'$/u)[1]
   const bad = (queue, e2e) => {
@@ -92,7 +93,11 @@ test('ok needs e2e in a merge group but not on a pull request', () => {
       queue: String(queue),
       queued: value('QUEUE_REQUIRED'),
     }
-    const needs = { format: { result: 'success' }, e2e: { result: e2e } }
+    const needs = {
+      format: { result: 'success' },
+      e2e: { result: e2e },
+      'ios-ui-gate': { result: 'success' },
+    }
 
     return execFileSync(
       'jq',

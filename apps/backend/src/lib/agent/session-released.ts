@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto'
+
+import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
+import { getConversationBySessionId } from './db'
 import { enqueuePendingUserMessage } from './pending-messages'
 import {
   hasQueuedTranscriptMessage,
@@ -38,7 +42,7 @@ function start(userId: string, sessionId: string, released = false): void {
   if (!run || isShuttingDown()) return
   void (async () => {
     if (await hasQueuedTranscriptMessage(userId, sessionId)) await run(userId, sessionId, released)
-  })().catch((error: unknown) => {
+  })().catch(async (error: unknown) => {
     const fields = { user_id: userId, session_id: sessionId }
 
     // Expected, and already reported to whoever sent the messages (runTurn).
@@ -47,7 +51,17 @@ function start(userId: string, sessionId: string, released = false): void {
     // A move holds the session and refuses it for now; its own release starts the queue there.
     else if (error instanceof AppError && error.code === 'runtime_not_accepting_message')
       logEvent('info', 'agent.pending_messages.queued_turn_moving', fields)
-    else logError('agent.pending_messages.queued_turn_failed', error, fields)
+    else {
+      // Best effort: a failed lookup must not hide the failure being logged.
+      const team = await getConversationBySessionId(sessionId).catch(() => null)
+
+      logError(
+        'agent.pending_messages.queued_turn_failed',
+        error,
+        { ...fields, team_id: team?.teamId },
+        isUpstreamRateLimit(error) ? 'warn' : 'error',
+      )
+    }
   })
 }
 
@@ -117,6 +131,12 @@ export async function requeueTurnQueue(
       ? new Date(reset).toISOString()
       : (waited && new Date(now + REFUSED_WAIT_MS).toISOString()) || undefined
 
+  // A refused turn already closed its stream with `queued` + `atlas-stream-done`,
+  // and clients ignore any activeRun whose streamId already ended. Rotate the
+  // queued item's streamId in place so queue routes, the reorder guard, activeRun,
+  // and the retry run all share one fresh stream id.
+  const chat = queued.chat ? { ...queued.chat, streamId: randomUUID() } : undefined
+
   // A waiting head is the backstop's to start, or a release's.
   if (!retryAfter) retryQueuedTurn(userId, sessionId)
   // Counted, each one runs on the retry even if the refused turn's copy is still stored (turn-history).
@@ -126,6 +146,7 @@ export async function requeueTurnQueue(
     [
       {
         ...queued,
+        ...(chat ? { chat } : {}),
         attempts,
         retryAfter,
         refusedAt: retryAfter && new Date(now).toISOString(),

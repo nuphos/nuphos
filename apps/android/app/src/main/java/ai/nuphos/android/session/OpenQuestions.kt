@@ -136,17 +136,22 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
 
     /**
      * Answers a question naming the member's own credentials: adds them to the asking conversation's stored
-     * selection, nothing else. [connected] is the member's own, null when they could not be read; either way
-     * short of all of them is said on the card.
+     * selection, nothing else. [connected] is the member's own, null when they could not be read, which is
+     * said on the card. One not connected yet is signed in to first with [signIn], as iOS: closed, the card
+     * stays to try again; failed, it says why.
      */
-    suspend fun useOwn(ids: List<String>, question: BotQuestion, connected: Set<String>?) {
+    suspend fun useOwn(ids: List<String>, question: BotQuestion, connected: Set<String>?, signIn: suspend (String) -> PersonalSignIn) {
         if (connected == null) {
             failures = failures + (question.id to "Couldn't load your credentials. Try again.")
             return
         }
-        if (!connected.containsAll(ids)) {
-            failures = failures + (question.id to "Connect it in Connectors on Nuphos Desktop first.")
-            return
+        failures = failures - question.id
+        for (provider in ids - connected) {
+            when (val result = signIn(provider)) {
+                PersonalSignIn.Saved -> Unit
+                PersonalSignIn.Cancelled -> return
+                is PersonalSignIn.Failed -> { failures = failures + (question.id to result.message); return }
+            }
         }
         val stored = storedSelection(question) ?: return
         val own = stored.ids["personalCredentialIds"].orEmpty() + ids

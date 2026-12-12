@@ -26,6 +26,8 @@ const forgetSignInHere = (provider: CliLoginProvider) =>
 export function localLogins(deps: {
   changed: () => void
   refresh: (provider: CliLoginProvider) => Promise<LocalRuntimeState>
+  /** Lists the agent, signed in here, from now on: also one removed before. */
+  adopt: (provider: CliLoginProvider) => Promise<unknown>
   userId: () => string | null
   userEnv: () => Promise<NodeJS.ProcessEnv>
   userDir: (userId: string) => string
@@ -43,7 +45,10 @@ export function localLogins(deps: {
 
           return cli?.installed === true && cli.loggedIn === true
         },
-        signedIn: () => forgetSignInHere(provider),
+        signedIn: () =>
+          Promise.all([deps.adopt(provider).catch(() => {}), forgetSignInHere(provider)]).then(
+            () => {},
+          ),
         // Codex's own sign-in replaces its key; Claude's leaves one in its settings.
         ...(provider === 'claude-code'
           ? {

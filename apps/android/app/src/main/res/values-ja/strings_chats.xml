@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">%1$s から</string>
     <string name="chats_question_credentials_and">%1$s と %2$s</string>
     <string name="chats_question_use_own">自分の %1$s を使用</string>
     <string name="chats_question_choose_credentials">認証情報を選択</string>
@@ -15,26 +14,24 @@
     <plurals name="chats_question_answer_more">
         <item quantity="other">あと %1$d 問に回答</item>
     </plurals>
-    <string name="chats_question_heading_approval">承認が必要</string>
-    <string name="chats_question_heading_preference">選択してください</string>
-    <string name="chats_question_heading_credential">認証情報が必要</string>
-    <string name="chats_question_heading_integration">連携が必要</string>
-    <string name="chats_question_heading_tradeoff">トレードオフの検討</string>
-    <string name="chats_question_heading_decision">判断が必要</string>
     <string name="chats_file_save_failed">ファイルを保存できませんでした。もう一度お試しください。</string>
     <string name="chats_retry_attachments">添付ファイルを再試行</string>
     <string name="chats_file_open">%1$s を開く</string>
     <string name="chats_file_save">%1$s を保存</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">ボットを検索</string>
     <string name="chats_bots">ボット</string>
     <string name="chats_bot">ボット</string>
     <string name="chats_new_bot">新しいボット</string>
-    <string name="chats_first_bot_title">最初の Bot から始めましょう</string>
-    <string name="chats_first_bot_body">日々の仕事を一緒に進める仲間を。名前を付けて、チームを招待しましょう。</string>
-    <string name="chats_archive_bot">ボットをアーカイブ</string>
+    <string name="chats_loading">チャットを読み込み中…</string>
+    <string name="chats_empty_title">Bot はまだありません</string>
+    <string name="chats_empty_body">ボットは、チャットして仕事を任せられるチームメイトです。+ をタップして最初のボットを作成しましょう。</string>
     <string name="chats_more_actions">その他の操作</string>
     <string name="chats_is_typing">%1$s が入力中</string>
+    <string name="chats_is_thinking">%1$s が考え中</string>
+    <string name="chats_working_two">%1$s と %2$s が作業中…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s、%2$s ほか %3$d 名が作業中…</item>
+    </plurals>
     <string name="chats_unread_posts">未読メッセージあり</string>
     <string name="chats_opening">開いています</string>
     <string name="chats_untitled_chat">無題のチャット</string>
@@ -43,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">120 文字以内で入力してください。</string>
     <string name="chats_new_bot_full_access">新しいボットはフルアクセスで始まるため、事前に確認せずに操作できます。</string>
     <string name="chats_back">戻る</string>
+    <string name="chats_bot_inbox_entry">受信トレイ、保留中 %1$d 件</string>
     <string name="chats_desktop">デスクトップ</string>
     <string name="chats_empty_chat_body">ここにいる全員がすべてのメッセージを見て、返信するかどうかを自分で決めます。グループチャットと同じです。</string>
     <string name="chats_scroll_to_latest">最新のメッセージへスクロール</string>
@@ -76,10 +74,8 @@
     <string name="chats_members_add_bot">ボットを追加</string>
     <string name="chats_members_your_bots">あなたのボット</string>
     <string name="chats_members_add_bot_note">ボットを追加すると、ここにいる全員がそのボットと話せます。承認が必要なものは、引き続きボット自身のチャットであなたを待ちます。</string>
-    <string name="chats_members_no_bots">あなたのボットはすべて追加済みです。</string>
     <string name="chats_members_owner_only">ユーザーを追加できるのはオーナーだけです。</string>
     <string name="chats_members_you">%1$s（あなた）</string>
-    <string name="chats_members_more">%1$s のその他のオプション</string>
     <string name="chats_members_add">%1$s を追加</string>
     <string name="chats_members_leave">チャットから退出</string>
     <string name="chats_members_leave_title">「%1$s」から退出しますか？</string>
@@ -104,4 +100,14 @@
     <string name="chats_new_group_failed_title">グループチャットを作成できませんでした</string>
     <string name="chats_new_group_failed_body">%1$s 何も作成されていません。名前と選択内容は残っているので、もう一度お試しください。</string>
     <string name="chats_new_group_partial">一部の人またはボットを追加できませんでした。「メンバー」から追加してください。</string>
+    <string name="chats_load_failed_title">このチャットを読み込めませんでした</string>
+    <string name="chats_empty_history">%1$s との以前の会話を見る</string>
+    <string name="chats_wake_starting">コンピューターを起動しています…</string>
+    <string name="chats_wake_paused">一時停止中</string>
+    <string name="chats_wake_failed">コンピューターをスリープ解除できませんでした。</string>
+    <string name="chat_integration_pick_hint">接続済みのアカウントを選ぶと、このタスクで使えるようになります。</string>
+    <string name="chat_integration_owner_hint">このタスクの認証情報は、タスクの所有者が選べます。</string>
+    <string name="chat_integration_connect_hint_admin">アカウントがまだ接続されていませんか？コネクタで追加してから、ここに戻って選んでください。</string>
+    <string name="chat_integration_connect_hint_member">アカウントがまだ接続されていませんか？チームの管理者にコネクタで追加してもらい、ここに戻って選んでください。</string>
+    <string name="chats_working_open">タスクを開く</string>
 </resources>

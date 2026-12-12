@@ -1,13 +1,9 @@
 import { authRefusedRuntimes } from '@/lib/claude-code-preview/runtime-auth-refusal'
-import {
-  listRuntimeInstances,
-  listRuntimeQuotas,
-  withRuntimeReadiness,
-} from '@/lib/claude-code-preview/runtime-catalog'
+import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
-import { pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
+import { choiceList, pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 
 import { getConversationBySessionId } from './db'
@@ -32,7 +28,7 @@ export function unavailableReason(
   if (instance.local?.shared)
     return "A teammate's computer: its owner can see the work, so only you can move a conversation there, from the Desktop."
   if (instance.local?.signedIn === false)
-    return `Signed out: sign in to ${runtimeLabel(instance.provider)} on that computer first.`
+    return `Signed out: sign in to ${runtimeLabel(instance.provider)} from the Runtimes page first.`
 
   return authRefused
     ? `Sign-in refused: ${runtimeLabel(instance.provider)} refused this agent's sign-in on its last turn. Sign it in again first.`
@@ -72,17 +68,10 @@ export async function threadRuntimes(
   actor: { teamId: string; userId: string },
   currentRuntimeId: string | undefined,
 ) {
-  const instances = await withRuntimeReadiness(
-    actor.teamId,
-    await listRuntimeInstances(actor.teamId, actor.userId),
-  )
+  const instances = await listRuntimeInstances(actor.teamId, actor.userId)
   const [quotas, models, refused] = await Promise.all([
-    listRuntimeQuotas(actor.teamId, instances),
-    Promise.all(
-      instances.map(async (instance) =>
-        instance.notReady ? null : offeredModels(actor, instance.id),
-      ),
-    ),
+    listRuntimeQuotas(instances),
+    Promise.all(instances.map((instance) => offeredModels(actor, instance.id))),
     authRefusedRuntimes(actor.teamId),
   ])
 
@@ -96,7 +85,7 @@ export async function threadRuntimes(
         provider: instance.provider,
         kind: instance.kind,
         status: instance.status,
-        ready: !instance.notReady && !unavailable,
+        ready: !unavailable,
         ...(unavailable ? { unavailable } : {}),
         current: instance.id === currentRuntimeId,
         quota: quotas[i],
@@ -177,7 +166,7 @@ export async function setThreadModel(
 
       throw new Error(
         `${configId} "${value}" is not offered by the thread's agent. Choose one of: ${
-          choices.map((choice) => choice.value).join(', ') || 'none'
+          choiceList(choices) || 'none'
         }.`,
         { cause: error },
       )

@@ -44,7 +44,11 @@ struct AgentDetailView: View {
                                 // above one another line up and never move as the text ticks.
                                 ZStack(alignment: .trailing) {
                                     Text("\(100)% left").hidden()
-                                    Text("\(window.leftPercent)% left").foregroundStyle(window.labelTint ?? .secondary)
+                                    if quota.windows.contains(where: \.isExhausted) { Text("Limit reached").hidden() }
+                                    Group {
+                                        if window.isExhausted { Text("Limit reached") } else { Text("\(window.leftPercent)% left") }
+                                    }
+                                    .foregroundStyle(window.labelTint ?? .secondary)
                                 }
                                 .monospacedDigit()
                                 if quota.windows.contains(where: { RuntimeQuota.resetsIn($0.resetsAt) != nil }) {

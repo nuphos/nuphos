@@ -24,10 +24,10 @@ import type { FileTransferGroup } from '../../../types'
 import type { LucideIcon } from 'lucide-react'
 
 // One file: type tile, name, "PDF · 237.9 KB", and its actions. Rows in a group
-// get icon-only buttons so a long list doesn't repeat "Download". An HTML or
-// Markdown file opens beside the chat when its row is clicked: the tile and
-// name are one button whose hit area spans the row, and Download sits above it,
-// so no control is nested in another.
+// get icon-only buttons so a long list doesn't repeat "Download". An HTML,
+// Markdown or XLSX file opens beside the chat when its row is clicked: the tile
+// and name are one button whose hit area spans the row, and Download sits above
+// it, so no control is nested in another.
 const PREFETCH_ON_SHOW_BYTES = 256 * 1024
 
 export function FileRow({

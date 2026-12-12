@@ -17,6 +17,21 @@ import type { DeviceRuntimeSocketDeps } from '@/lib/agent/devices/local-runtime/
  */
 export const INLINE_SECRET_MIN_DESKTOP = '0.95.0'
 
+/** What the user reads when a computer could not place their files. Retrying the same
+ *  files fails the same way, so the message says what to change instead. */
+export function attachmentFailure(reason?: string): AppError {
+  return new AppError(
+    422,
+    'attachment_failed',
+    `Could not prepare the attached files: ${
+      reason ??
+      'the computer closed the transfer without saying why (an older Nuphos Desktop may not be able to report one)'
+    }. If sending again fails the same way, remove the attachment and send the message without it${
+      reason ? '' : ', or update Nuphos Desktop'
+    }.`,
+  )
+}
+
 /** `nuphos-desktop/0.94.0` → `0.94.0`. A CLI host, a dev build or an unparseable
  *  value is unknown, and an unknown host keeps the behaviour it had before. */
 function desktopVersion(client: string | undefined): string | undefined {
@@ -67,8 +82,7 @@ export async function localAttachments(
       settled = true
       clearTimeout(timer)
       socket.close()
-      if (output === undefined || output.length > 64 * 1024)
-        reject(new Error('Could not prepare attachments on the runtime. Retry this message.'))
+      if (output === undefined || output.length > 64 * 1024) reject(attachmentFailure())
       else resolve(output)
     }
     const timer = setTimeout(() => {

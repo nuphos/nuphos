@@ -46,7 +46,13 @@ const SEAT_BEAT = 250
  * runtimes go at once, so the Box never flies over them, and it lands beside this computer in
  * the middle of the space the list held. Next then moves on.
  */
-export function RuntimesPage({ onNext }: { onNext: () => void }) {
+export function RuntimesPage({
+  boxAvailable,
+  onNext,
+}: {
+  boxAvailable: boolean
+  onNext: () => void
+}) {
   const reduce = useReducedMotion() ?? false
   const state = useLocalRuntimeState()
   const scanned = useScannedRuntimes(Boolean(state?.detectionDisabled))
@@ -55,7 +61,8 @@ export function RuntimesPage({ onNext }: { onNext: () => void }) {
   const nextRef = useRef<HTMLButtonElement>(null)
   const [offer, setOffer] = useState(false)
   // Where the dialog showed the Box, once claimed: the page's Box starts its flight there.
-  const [claimed, setClaimed] = useState<DOMRect | null>(null)
+  const [claim, setClaimed] = useState<DOMRect | null>(null)
+  const claimed = boxAvailable ? claim : null
   const [landed, setLanded] = useState(false)
   // A beat after both machines stand still side by side, Frida shows up between them.
   const [seated, setSeated] = useState(false)
@@ -82,7 +89,7 @@ export function RuntimesPage({ onNext }: { onNext: () => void }) {
       dot={1}
       title={
         <Crossfade
-          swapped={landed}
+          swapped={boxAvailable && landed}
           from={t('Your Bots work with runtimes')}
           to={t('Your Bots have their own computers')}
           onDone={() => setIntroduced(true)}
@@ -90,13 +97,16 @@ export function RuntimesPage({ onNext }: { onNext: () => void }) {
       }
       subtitle={
         <Crossfade
-          swapped={landed}
+          swapped={boxAvailable && landed}
           from={t(
             'A runtime is the AI tool a Bot works with, like Claude Code or Codex. Here’s what this computer has.',
           )}
-          to={t(
-            'A free computer from us, or your own Mac or PC. The free one keeps working when your laptop is closed.',
-          )}
+          to={
+            boxAvailable &&
+            t(
+              'A free computer from us, or your own Mac or PC. The free one keeps working when your laptop is closed.',
+            )
+          }
         />
       }
       revealed={revealed && (!claimed || (introduced && demoDone))}
@@ -106,7 +116,7 @@ export function RuntimesPage({ onNext }: { onNext: () => void }) {
           <Button
             ref={nextRef}
             onClick={() => {
-              if (claimed) {
+              if (!boxAvailable || claimed) {
                 onNext()
               } else {
                 setAdding(false)
@@ -116,14 +126,16 @@ export function RuntimesPage({ onNext }: { onNext: () => void }) {
           >
             {t('Next')}
           </Button>
-          <BoxGiftModal
-            open={offer}
-            onClaim={(from) => {
-              setDrop(((listRef.current?.offsetHeight ?? 0) + LIST_GAP) / 2)
-              setClaimed(from)
-              setOffer(false)
-            }}
-          />
+          {boxAvailable && (
+            <BoxGiftModal
+              open={offer}
+              onClaim={(from) => {
+                setDrop(((listRef.current?.offsetHeight ?? 0) + LIST_GAP) / 2)
+                setClaimed(from)
+                setOffer(false)
+              }}
+            />
+          )}
         </>
       }
       art={
@@ -162,7 +174,7 @@ export function RuntimesPage({ onNext }: { onNext: () => void }) {
                 }}
               />
             )}
-            {seated && (
+            {boxAvailable && seated && (
               <BotSwitch
                 here={isMac ? t('This Mac') : t('This computer')}
                 runtimes={botRuntimes(installedRuntimes(statuses))}

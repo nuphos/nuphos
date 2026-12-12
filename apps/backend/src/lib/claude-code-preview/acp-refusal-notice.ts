@@ -67,13 +67,13 @@ const DETAIL_NOTICE = /(?:^|\n)Internal error\n> (?:Error running remote compact
 /**
  * The SDK's `USAGE_LIMIT_ERROR_PREFIXES`, Claude Code's `<model> requires usage credits.`, Codex's
  * (curly apostrophe), Anthropic's hold, OpenCode's free tier (1.x as the runtime relays it, 2.x
- * in its own error).
+ * in its own error), and a spent OpenRouter key (`Key limit exceeded (total limit)`).
  */
 const CLAUDE_USAGE_LIMIT =
-  /^(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?Free usage limit reached\b)/u
-/** A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and 401s. */
+  /^(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?(?:Free usage limit reached|Key limit exceeded)\b)/u
+/** A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and 401s, a provider key disabled or revoked (403). */
 const CLAUDE_AUTH_FAILED =
-  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b)/u
+  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b)/u
 const isProductStateNotice = (n: string) => CLAUDE_USAGE_LIMIT.test(n) || CLAUDE_AUTH_FAILED.test(n)
 
 /** The agent's own reason: after `Internal error: `, or a usage/sign-in notice on a `> ` line. */
@@ -124,4 +124,33 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   const detail = reason ? ` (${reason})` : ''
 
   return `This agent’s provider account has no usage left${detail}. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.`
+}
+
+/**
+ * The provider throttled or could not serve the request: HTTP 429, a rate limit, or an overload
+ * (Anthropic's `overloaded_error`, 529). It clears on its own, so it is not a fault of ours. Only
+ * errors from outside the backend count. Agent turn sites apply it; `logError` does not, so
+ * other integrations' throttles keep their severity.
+ */
+const PROVIDER_THROTTLED = [
+  /\b(?:status|HTTP|API Error:?)\s*(?:429|529)\b/iu,
+  /\b429 Too Many Requests\b/iu,
+  /\brate[_ -]?limit(?:ed|_error| exceeded| reached)?\b/iu,
+  /\boverloaded_error\b/iu,
+]
+
+export function isUpstreamRateLimit(error: unknown): boolean {
+  let cause: unknown = error
+
+  while (cause instanceof Error) {
+    const { message } = cause
+
+    // The backend's own errors and other SDKs' (Slack, Mongo, Node) carry a string `code`; the
+    // runtime's JSON-RPC error has a numeric one. Only the latter relays the model provider.
+    if ('code' in cause && typeof cause.code === 'string') return false
+    if (PROVIDER_THROTTLED.some((pattern) => pattern.test(message))) return true
+    cause = cause.cause
+  }
+
+  return false
 }

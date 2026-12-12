@@ -1,0 +1,14 @@
+{
+  "name": "nuphos-android-phone-runtime",
+  "private": true,
+  "type": "module",
+  "description": "The runtime the Android app runs on the phone: Codex behind openab, connected to Nuphos through the desktop runtime tunnel.",
+  "scripts": {
+    "build": "bun build phone.ts --target=node --format=cjs --outfile=dist/phone.cjs",
+    "bundle": "node bundle.mjs",
+    "test": "node --test --experimental-strip-types test/*.test.ts"
+  },
+  "dependencies": {
+    "ws": "8.21.0"
+  }
+}

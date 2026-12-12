@@ -1,5 +1,6 @@
 import { AppError } from '@/lib/errors'
 
+import { claimSkillNames } from '../github/claims'
 import { normalizeSkillScope } from '../scope'
 
 import { deleteSkillByName } from './delete'
@@ -35,23 +36,30 @@ export async function promoteSkill(
     throw new AppError(404, 'skill_not_found', `Skill not found: ${skillName}`)
   }
   const to = normalizeSkillScope(toScope)
-
-  if ((await listSkillPackageObjects(s3, to, skillName)).length > 0) {
-    throw new AppError(409, 'skill_exists', `A skill named ${skillName} already exists there`)
-  }
-  const writes = await Promise.all(
-    objects.map(async (object) => ({
-      key: scopeRelativeKey(from, object.key),
-      body: await s3.getObjectBody(object.key),
-    })),
-  )
   // Each half is its own mutation in the history, under an id derived from the request's.
   const step = (suffix: string): SkillMutationContext => ({
     ...context,
     mutationId: context.mutationId ? `${context.mutationId}:${suffix}` : undefined,
   })
-  const saved = await putSkillObjects(to, writes, step('promote'))
+  // The name claim a GitHub install takes, so the two cannot both write one package.
+  const release = await claimSkillNames(to, [skillName], () => step('promote').mutationId)
+  let saved: SkillObject[]
 
+  try {
+    if ((await listSkillPackageObjects(s3, to, skillName)).length > 0) {
+      throw new AppError(409, 'skill_exists', `A skill named ${skillName} already exists there`)
+    }
+    const writes = await Promise.all(
+      objects.map(async (object) => ({
+        key: scopeRelativeKey(from, object.key),
+        body: await s3.getObjectBody(object.key),
+      })),
+    )
+
+    saved = await putSkillObjects(to, writes, step('promote'))
+  } finally {
+    await release()
+  }
   await deleteSkillByName(from, skillName, step('promote-cleanup'))
 
   return saved

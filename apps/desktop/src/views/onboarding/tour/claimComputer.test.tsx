@@ -12,6 +12,8 @@ let boxes: () => AgentDevice[] = () => []
 let runtimes: () => RuntimeInstance[] = () => []
 let failList: () => boolean = () => false
 let polls = 0
+let local: unknown = null
+const adopted: string[] = []
 
 mock.module('../../../api', () => ({
   api: {
@@ -25,10 +27,14 @@ mock.module('../../../api', () => ({
       return { devices: boxes() }
     },
     atlasListRuntimeInstances: async () => runtimes(),
+    localRuntimeGetState: async () => local,
+    localRuntimeAdopt: async (provider: string) => {
+      adopted.push(provider)
+    },
   },
 }))
 
-const { ClaimFailure, waitForOpenCode } = await import('./claimComputer')
+const { ClaimFailure, starterRuntime, waitForOpenCode } = await import('./claimComputer')
 
 // A clock that each poll's sleep moves on, so minutes of waiting take no time.
 let now = 0
@@ -130,4 +136,27 @@ test('leaving the page stops the wait', async () => {
     (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
   )
   assert.ok(now < 300 * SECOND)
+})
+
+test('the first Bot imports a signed-in CLI this computer does not list yet (#6501)', async () => {
+  const cli = { installed: true, path: '/usr/local/bin/claude', loggedIn: true }
+  const claude = {
+    id: 'claude-code@mac',
+    provider: 'claude-code',
+    status: 'active',
+    local: { deviceId: 'mac', online: true, signedIn: true },
+  } as unknown as RuntimeInstance
+
+  local = { deviceId: 'mac', agents: { 'claude-code': { adopted: false, cli } } }
+  runtimes = () => (adopted.length ? [claude] : [])
+  assert.deepEqual(await starterRuntime(TEAM, never), {
+    runtimeId: 'claude-code@mac',
+    agentRuntime: 'claude-code',
+  })
+  assert.deepEqual(adopted, ['claude-code'])
+
+  // One it lists already is only waited for.
+  local = { deviceId: 'mac', agents: { 'claude-code': { adopted: true, cli } } }
+  await starterRuntime(TEAM, never)
+  assert.deepEqual(adopted, ['claude-code'])
 })

@@ -2,7 +2,9 @@
 // creates: <runtime HOME>/.nuphos/session-homes/<sha256(sessionId)> for the
 // owner and <sha256(sessionId)>.<sha256(actor)> for each teammate, unless a
 // process still runs with that HOME or inside it (a turn that just started, or
-// a shell left running). The next session start recreates a home.
+// a shell left running). The next session start recreates a home. An archived
+// generation (an epoch is given) is one the Task has moved off for good, so the
+// processes it left (a dev server, an agent's children) are ended instead.
 // A fixed program: only the session id travels, as JSON, never into code or a
 // shell. Desktop and the CLI bundle this file as every computer's own job.
 const fs = await import('node:fs/promises')
@@ -81,7 +83,7 @@ const userProcesses = async () => {
 // from lsof, as the runtime's idle sweep (apps/runtime/image/session-home.mjs) reads
 // them. A job runs with an empty environment, so both are named by path. Nothing
 // listed keeps the home.
-const darwinInUse = async (dir, byHome) => {
+const darwinUsers = async (dir, byHome) => {
   const { execFile } = await import('node:child_process')
   const run = (command, args) =>
     new Promise((resolve) =>
@@ -90,24 +92,31 @@ const darwinInUse = async (dir, byHome) => {
       ),
     )
   const uid = String(process.getuid())
-  const env = await run('/bin/ps', ['-E', '-ww', '-o', 'command=', '-U', uid])
-  const cwd = await run('/usr/sbin/lsof', ['-a', '-u', uid, '-d', 'cwd', '-Fn'])
+  const env = await run('/bin/ps', ['-E', '-ww', '-o', 'pid=,command=', '-U', uid])
+  const cwd = await run('/usr/sbin/lsof', ['-a', '-u', uid, '-d', 'cwd', '-Fpn'])
   if (env === null || cwd === null) {
     unreadable = 'ps or lsof'
-    return true
+    return null
   }
   const dirs = [dir, await fs.realpath(dir).catch(() => dir)]
-  const cwds = cwd
-    .split('\n')
-    .filter((line) => line.startsWith('n'))
-    .map((line) => line.slice(1))
-  return (
-    env.includes('HOME=' + byHome) ||
-    cwds.some((at) => dirs.some((d) => at === d || at.startsWith(d + '/')))
-  )
+  const pids = new Set()
+  for (const line of env.split('\n')) {
+    const [, pid, rest] = /^\s*(\d+) (.*)$/.exec(line) ?? []
+    if (pid && (' ' + rest + ' ').includes(' HOME=' + byHome + ' ')) pids.add(pid)
+  }
+  let pid
+  for (const line of cwd.split('\n')) {
+    if (line.startsWith('p')) pid = line.slice(1)
+    const at = line.startsWith('n') && line.slice(1)
+    if (at && dirs.some((d) => at === d || at.startsWith(d + '/'))) pids.add(pid)
+  }
+  pids.delete(String(process.pid))
+  return [...pids]
 }
-const inUse = async (dir, byHome) => {
-  if (process.platform === 'darwin') return darwinInUse(dir, byHome)
+// The processes that use a home, or null when one that might cannot be read.
+const users = async (dir, byHome) => {
+  if (process.platform === 'darwin') return darwinUsers(dir, byHome)
+  const pids = []
   for (const [pid, inTree] of await userProcesses()) {
     // No working directory: the process has exited, possibly an unreaped
     // zombie whose environ is unreadable. An unreadable process in the
@@ -127,12 +136,26 @@ const inUse = async (dir, byHome) => {
       if (!stat || stat.slice(stat.lastIndexOf(')') + 2).split(' ')[6] & 4) continue
       const comm = await fs.readFile('/proc/' + pid + '/comm', 'utf8').catch(() => '?')
       unreadable = pid + ' ' + comm.trim()
-      return true
+      return null
     }
     if (env.split('\0').includes('HOME=' + byHome) || cwd === dir || cwd.startsWith(dir + '/'))
-      return true
+      pids.push(pid)
   }
-  return false
+  return pids
+}
+const inUse = async (dir, byHome) => (await users(dir, byHome))?.length !== 0
+// An archived generation's processes are ended; one that cannot be read keeps it. That is any
+// process in it, in the runtime's tree or not (a shell left there too): the directory is going.
+// Pids are signalled right after the scan, and only this user's can be.
+const endUsers = async (dir, byHome) => {
+  const pids = await users(dir, byHome)
+  for (const pid of pids ?? []) {
+    try {
+      process.kill(Number(pid), 'SIGKILL')
+    } catch {}
+  }
+  if (pids?.length) await new Promise((resolve) => setTimeout(resolve, 200))
+  return inUse(dir, byHome)
 }
 const matches = (await fs.readdir(homes).catch(() => []))
   .map((name) => ours.exec(name))
@@ -148,7 +171,7 @@ for (const [name, home, , leftover, ms] of matches) {
 }
 const reclaim = async (home) => {
   if (!(await fs.lstat(home).catch(() => null))) return 'absent'
-  if (await inUse(home, home)) return 'in_use'
+  if (await (epoch === undefined ? inUse : endUsers)(home, home)) return 'in_use'
   // Set aside first: a session that starts now gets a fresh home, and one that
   // started during the scan is caught by the second scan and keeps this one.
   const aside = home + '.reclaim-' + Date.now() + '-' + randomUUID()

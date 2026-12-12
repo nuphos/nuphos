@@ -101,6 +101,7 @@ export async function focused(page: Page, name: string) {
           `composer visible ${String(element.checkVisibility())}`,
           `pane active ${pane?.getAttribute('data-pane-active') ?? 'none'}`,
           `window focused ${String(document.hasFocus())}`,
+          `focus moves since the open: ${(window as unknown as { e2eFocusMoves?: string[] }).e2eFocusMoves?.join(' | ') ?? 'not watched'}`,
         ].join(', ')
       })
       .catch((reason: unknown) => `focus unknown (${String(reason)})`)

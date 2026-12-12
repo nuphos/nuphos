@@ -11,7 +11,7 @@ import java.util.UUID
 
 /** Only catalog identity and admission fields are retained, never connection defaults. */
 data class AgentRuntime(val id: String, val provider: String, val label: String, val status: String, val kind: String, val deleting: Boolean = false, val signedIn: Boolean? = null, val local: RuntimeHost? = null) {
-    val selectable get() = id.matches(Regex("[A-Za-z0-9_-]{1,200}")) && provider in setOf("claude-code", "codex", "grok", "antigravity", "opencode", "hermes", "dsh", "pi", "cursor", "codebuddy") &&
+    val selectable get() = id.matches(Regex("[A-Za-z0-9_-]{1,200}")) && provider in setOf("claude-code", "codex", "grok", "antigravity", "opencode", "hermes", "dsh", "pi", "cursor", "codebuddy", "minimax", "custom") &&
         signedIn != false && status == "active" && kind in setOf("managed", "external", "development", "local") && !deleting
 }
 
@@ -43,8 +43,9 @@ fun runtimeHttpsUrl(value: String): Boolean = runCatching {
     val uri = java.net.URI(value)
     uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null
 }.getOrDefault(false)
-// Mirrors the backend's AUTHORIZATION_CODE: Claude's `code#state`, Google's bare `4/…` code, or the loopback address.
-fun validRuntimeCode(value: String) = value.matches(Regex("^(?:[A-Za-z0-9_.~-]{1,2048}#[A-Za-z0-9_.~-]{1,512}|4/[A-Za-z0-9_-]{1,2048}|http://(?:127\\.0\\.0\\.1|localhost):\\d{1,5}/\\?[A-Za-z0-9_.~%&=/+:-]{1,4096})$"))
+// Mirrors the backend's AUTHORIZATION_CODE and ANTIGRAVITY_CALLBACK: Claude's `code#state`, Google's bare `4/…` code, or the loopback or callback address.
+// The callback address stays within the runtime's 4096-character line: 42 for the prefix, 4054 for the query.
+fun validRuntimeCode(value: String) = value.matches(Regex("^(?:[A-Za-z0-9_.~-]{1,2048}#[A-Za-z0-9_.~-]{1,512}|4/[A-Za-z0-9_-]{1,2048}|http://(?:127\\.0\\.0\\.1|localhost):\\d{1,5}/\\?[A-Za-z0-9_.~%&=/+:-]{1,4096}|https://antigravity\\.google/oauth-callback\\?[A-Za-z0-9_.~%&=/+:-]{1,4054})$"))
 class RuntimeLoginAbsent : Exception("No sign-in is in progress for this account.")
 class RuntimeHttpFailure(val status: Int, val errorCode: String?, val serverMessage: String? = null) : Exception(serverMessage ?: "Runtime request was rejected ($status).")
 
@@ -54,8 +55,8 @@ interface RuntimeManagementTransport {
     suspend fun remove(runtimeId: String): Boolean
 }
 
-/** [instanceId] is null for the computer's own Antigravity: the backend installs it rather than adding a runtime. */
-data class CreatedRuntime(val instanceId: String?, val runtimeId: String, val label: String)
+/** [instanceId] is what leaving the new runtime's sign-in removes; every provider, Antigravity included, answers one. */
+data class CreatedRuntime(val instanceId: String, val runtimeId: String, val label: String)
 interface RuntimeCreationTransport {
     suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime
     suspend fun discard(deviceId: String, instanceId: String)
@@ -67,6 +68,8 @@ interface RuntimeTransport {
     suspend fun login(runtimeId: String): RuntimeLogin
     suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin
     suspend fun cancel(runtimeId: String, attemptId: String)
+    /** Whether the runtime's agent answers. With [wake], a paused Box is resumed so that it can. */
+    suspend fun online(runtimeId: String, wake: Boolean = true): Boolean = true
 }
 class AgentRuntimeApi internal constructor(private val token: String, teamId: String, private val client: OkHttpClient) : RuntimeTransport, RuntimeManagementTransport, RuntimeCreationTransport {
     constructor(token: String, teamId: String) : this(token, teamId, Http.client)
@@ -84,10 +87,9 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
             put("teamId", path.split("/")[1]); put("provider", provider); put("instanceId", instanceId); put("label", label.trim())
         }.toString(), 201)
         fun field(key: String) = (result[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw NuphosApi.Failure.InvalidResponse
-        // Antigravity answers no instance: the backend installs the computer's own rather than adding one.
-        val returned = if (provider == "antigravity" && result["instanceId"] == null) null else field("instanceId")
+        val returned = field("instanceId")
         val runtime = field("runtimeId")
-        if (returned != null && returned != instanceId || !runtime.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse
+        if (returned != instanceId || !runtime.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse
         return CreatedRuntime(returned, runtime, field("label"))
     }
     override suspend fun discard(deviceId: String, instanceId: String) {
@@ -128,6 +130,9 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     }
     private fun runtimePath(id: String): String { require(id.matches(Regex("[A-Za-z0-9_-]{1,200}"))); return "$path/$id" }
     private fun loginPath(id: String): String { require(id.matches(Regex("[A-Za-z0-9_-]{1,200}"))); return "$path/$id/login" }
+    override suspend fun online(runtimeId: String, wake: Boolean): Boolean =
+        execute("${runtimePath(runtimeId)}/status${if (wake) "?wake=1" else ""}", "GET", expected = 200)["online"]
+            ?.let { it as? JsonPrimitive }?.booleanOrNull ?: throw NuphosApi.Failure.InvalidResponse
     override suspend fun start(runtimeId: String) = decodeLogin(execute(loginPath(runtimeId), "POST", "", 202))
     override suspend fun login(runtimeId: String) = decodeLogin(execute(loginPath(runtimeId), "GET", expected = 200))
     override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin {

@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb } from '@/lib/db'
 
-import { setMemberArchived } from './archive'
+import { setMemberArchived } from './member-archive'
 import { getConversations } from './conversations-list'
 import { setupAgentIndexes } from './events'
 import { agentConversations } from './shared'

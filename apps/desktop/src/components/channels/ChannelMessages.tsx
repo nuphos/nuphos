@@ -1,8 +1,9 @@
-import { CornerUpLeft, Pause } from 'lucide-react'
+import { Pause } from 'lucide-react'
 import { Fragment, useCallback, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { t } from '../../i18n'
+import { copyTransferImage } from '../agent/panel/copyTransferImage'
 import { useAgentLinks } from '../agent/panel/useAgentLinks'
 import { renderAtlasMentionLink, renderMemberMentionLink } from '../agent/panel/messageInlineLinks'
 import { AGENT_MENTION } from '../agent/panel/messageMentionText'
@@ -10,11 +11,12 @@ import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { CONVERSATION_TAIL_LIMIT } from '../agent/panel/taskTranscript'
 import { ContextMenu } from '../ContextMenu'
 
-import { endsInboxAnswer, replyTo } from './channelReply'
+import { endsInboxAnswer, replyTo, textOf } from './channelReply'
 import { ChannelMessage } from './ChannelPost'
 import { sentSinceOpening, startsTimeGap, timeGapLabel } from './chatTime'
 import { Typing } from './ChannelTyping'
 import { useOpenAtPost, usePostJump } from './postJump'
+import { postMenuItems } from './postMenu'
 
 import type {
   AgentMessageReply,
@@ -22,13 +24,14 @@ import type {
   AgentTimelineEvent,
   ChannelAgent,
 } from '../../api'
+import type { PostMenu } from './postMenu'
 import type { ReactNode } from 'react'
 
 /** Who posted: the sender's id, so consecutive posts from one sender form a run. */
 function senderOf(message: AgentPersistedMessage): string | undefined {
   const metadata = parseMessageMetadata(message.metadata)
 
-  return metadata ? (metadata.sourceSessionId ?? metadata.sender.id) : undefined
+  return metadata?.sender.id
 }
 
 /** A line from the chat itself: its loop guard paused agents. */
@@ -54,6 +57,28 @@ export type TimelineRow = { at: number; key: string; node: ReactNode }
 const stamp = (value: string | undefined) => Date.parse(value ?? '') || 0
 const postedAt = (message: AgentPersistedMessage) =>
   stamp(parseMessageMetadata(message.metadata)?.sentAt ?? message.createdAt)
+
+/** Copying the image under the pointer, when the right-click landed on a chat image. */
+function copyImageAction(
+  target: EventTarget,
+  teamId: string,
+  channelId: string,
+): (() => void) | undefined {
+  if (!(target instanceof Element)) return
+  const thumbnail = target.closest<HTMLElement>('[data-transfer-file-id]')
+
+  if (!thumbnail) return
+  const {
+    transferGroupId: groupId,
+    transferFileId: fileId,
+    transferContentType: contentType,
+  } = thumbnail.dataset
+
+  if (!groupId || !fileId) return
+  const fileName = thumbnail.querySelector('img')?.alt ?? ''
+
+  return () => void copyTransferImage({ teamId, channelId, groupId, fileId, fileName, contentType })
+}
 
 /**
  * Where the drawn posts start. Opening draws the latest only, as a Task does: drawing every post
@@ -85,7 +110,7 @@ export function ChannelMessages({
   agents,
   viewerId,
   teamId,
-  onOpenSession,
+  onOpenBot,
   onOpenNuphosLink,
   channelId,
   onReply,
@@ -96,7 +121,7 @@ export function ChannelMessages({
   agents: ChannelAgent[]
   viewerId: string
   teamId: string
-  onOpenSession: (sessionId: string) => void
+  onOpenBot: (botId: string) => void
   onOpenNuphosLink?: (href: string, beside?: boolean) => boolean
   channelId: string
   /** Replies to a post; absent where the viewer cannot post. */
@@ -125,11 +150,11 @@ export function ChannelMessages({
     ),
   }
   // What was here on opening stays put; only posts that arrive later spring in.
-  const owned = new Set(
-    agents.filter((agent) => agent.ownerId === viewerId).map((agent) => agent.sessionId),
-  )
   const [openedAt] = useState(Date.now)
-  const [menu, setMenu] = useState<{ reply: AgentMessageReply; x: number; y: number } | null>(null)
+  // A post's right-click menu: what it can copy, and the reply it would start.
+  const [menu, setMenu] = useState<(PostMenu & { x: number; y: number }) | null>(null)
+  // A post of files alone, in a chat the viewer cannot reply in, has nothing to offer.
+  const menuItems = menu ? postMenuItems(menu, onReply) : []
   const { from, showEarlier } = useRecentPosts(messages, channelId)
   // Posts and timeline lines in the order they happened.
   const rows: TimelineRow[] = [
@@ -154,20 +179,24 @@ export function ChannelMessages({
               at={at}
               first={gap || i === 0 || senderOf(messages[i - 1]!) !== senderOf(message)}
               fresh={sentSinceOpening(at, openedAt)}
-              ownAgent={owned.has(senderOf(message) ?? '')}
               viewerId={viewerId}
               teamId={teamId}
               links={links}
-              onOpenSession={onOpenSession}
+              onOpenBot={onOpenBot}
               answeredInInbox={endsInboxAnswer(messages, i)}
-              onMenu={
-                onReply &&
-                ((event) => {
-                  const reply = replyTo(message)
+              onMenu={(event, selection) => {
+                const reply = onReply && replyTo(message)
+                const copyImage = copyImageAction(event.target, teamId, channelId)
 
-                  if (reply) setMenu({ reply, x: event.clientX, y: event.clientY })
+                setMenu({
+                  x: event.clientX,
+                  y: event.clientY,
+                  selection,
+                  text: textOf(message),
+                  ...(reply ? { reply } : {}),
+                  ...(copyImage ? { copyImage } : {}),
                 })
-              }
+              }}
               onReply={
                 onReply &&
                 (() => {
@@ -206,20 +235,8 @@ export function ChannelMessages({
         <Fragment key={row.key}>{row.node}</Fragment>
       ))}
       <Typing agents={agents} channelId={channelId} />
-      {menu && onReply && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[
-            {
-              key: 'reply',
-              label: t('Reply'),
-              icon: CornerUpLeft,
-              onSelect: () => onReply(menu.reply),
-            },
-          ]}
-        />
+      {menuItems.length > 0 && menu && (
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={menuItems} />
       )}
     </div>
   )

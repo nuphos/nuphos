@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
@@ -28,6 +29,7 @@ import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.BotShareShortcuts
 import ai.nuphos.android.session.ComposerDrafts
+import ai.nuphos.android.session.ConversationLink
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chat.ChatComposer
@@ -195,8 +197,6 @@ class BotShareFixtureDeviceTest {
         // The chat's composer takes the share in, above anything already typed there, as on iOS.
         compose.waitUntil(8_000) { store.channelSession("chat-scout")?.let { it.shared == null && it.unsent == null } == true &&
             compose.onAllNodes(hasSetTextAction() and hasText(expected)).fetchSemanticsNodes().isNotEmpty() }
-        val retained = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.composer_rejected_retained)
-        compose.onNodeWithText(retained).assertDoesNotExist()
         shot(shotName ?: if (dark) "04-bot-chat-prefilled-dark" else "03-bot-chat-prefilled-light")
         assertEquals("The Bot's existing 1:1 chat opens; nothing is created or posted", emptyList<String>(), writes.toList())
     }
@@ -279,6 +279,17 @@ class BotShareFixtureDeviceTest {
         compose.waitUntil(8_000) { botShortcuts() == listOf(BotShareShortcuts.id("bot-scout")) }
         BotShareShortcuts.reconcile(app, emptySet())
         assertEquals(emptyList<String>(), botShortcuts())
+    }
+
+    @Test fun aBotsShortcutOpensItsChatOnASelfHostedServer() {
+        render(share = null)
+        BackendOrigin.select("https://nuphos.example.test:8443")
+        try {
+            push("bot-scout")
+            val shortcut = ShortcutManagerCompat.getShortcuts(app, ShortcutManagerCompat.FLAG_MATCH_DYNAMIC)
+                .first { it.id == BotShareShortcuts.id("bot-scout") }
+            assertEquals(ConversationLink(team.id, "chat-bot-scout"), ConversationLink.parseIncoming(shortcut.intent.data.toString()))
+        } finally { BackendOrigin.select(BackendOrigin.DEFAULT) }
     }
 
     private companion object {

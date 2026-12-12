@@ -139,9 +139,19 @@ class ChannelTranscriptFixtureDeviceTest {
         // Your own posts carry no name and no avatar.
         compose.onNodeWithText("Bruce Wayne").assertDoesNotExist()
         // Others: a 20 dp avatar left of the name, once per run, the bubble from the same leading edge.
+        // Clark, Diana and Release ops each start one run. The list composes only what fits on the
+        // screen, so each run is scrolled into view and checked on its own.
+        listOf("Clark Kent", "Diana Prince", "Release ops").forEach { name ->
+            compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText(name))
+            val label = compose.onAllNodesWithText(name, useUnmergedTree = true).fetchSemanticsNodes()
+            assertEquals("$name starts one run", 1, label.size)
+            val row = label.single().boundsInRoot
+            val beside = compose.onAllNodesWithTag("channel-avatar", useUnmergedTree = true).fetchSemanticsNodes()
+                .count { kotlin.math.abs(it.boundsInRoot.center.y - row.center.y) < row.height }
+            assertEquals("$name has one avatar beside the name", 1, beside)
+        }
         compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText("Back from lunch. Any update on the build?"))
         val avatars = compose.onAllNodesWithTag("channel-avatar", useUnmergedTree = true).fetchSemanticsNodes()
-        assertEquals("Clark, Diana and Release ops each start one run", 3, avatars.size)
         val density = compose.density
         avatars.forEach { assertEquals(20f, with(density) { it.size.width.toDp().value }, 1f) }
         val diana = compose.onNodeWithText("Diana Prince", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -197,7 +207,7 @@ class ChannelTranscriptFixtureDeviceTest {
         runBlocking { session.refresh(force = true) }
         val agents = androidx.compose.runtime.mutableStateOf(emptyList<ChannelAgent>())
         show { ChannelTranscript(session, ChannelPost.items(session.posts, session.events, agents.value), viewerId = "me", onLink = {}) }
-        val dots = hasContentDescription("Release ops is typing")
+        val dots = hasContentDescription("Release ops is thinking")
         compose.onNodeWithText("Post 30").assertIsDisplayed()
         compose.onNodeWithContentDescription("Scroll to latest").assertDoesNotExist()
         compose.onNode(dots).assertDoesNotExist()
@@ -231,5 +241,49 @@ class ChannelTranscriptFixtureDeviceTest {
         compose.runOnIdle { agents.value = emptyList() }
         compose.waitForIdle()
         assertEquals(reading.top, compose.onNodeWithText("Post 1").fetchSemanticsNode().boundsInRoot.top, 1f)
+    }
+
+    /**
+     * A Bot's 1:1 chat (iOS ChannelView.swift:446-452, 505, 713-731): no name above the Bot's own posts, 2 between
+     * the bubbles of one sender's run and 16 where the sender changes, and a quoted post as a block of at most 240.
+     */
+    @Test fun aBotsChatNamesNobodyAndSpacesRowsAsIos() {
+        val session = ChannelSession("team", "chat-bot", "Release ops", Transport()).apply { botId = "agent-ops" }
+        val posts = listOf(
+            message("b1", "agent-ops", "Release ops", "2026-11-03T09:00:00Z", "Build 412 is ready.", agent = true),
+            message("b2", "agent-ops", "Release ops", "2026-11-03T09:00:30Z", "Want me to submit it?", agent = true),
+            message("b3", "me", "Bruce Wayne", "2026-11-03T09:01:00Z", "Yes, submit it")
+                .copy(replyTo = ai.nuphos.android.model.ChannelReply("b2", "Release ops", "Want me to submit it?")),
+        )
+        show { ChannelTranscript(session, ChannelPost.items(posts, emptyList(), emptyList()), viewerId = "me", onLink = {}) }
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("channel-sender", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Bot", useUnmergedTree = true).assertCountEquals(0)
+        val density = compose.density
+        val bubbles = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
+        assertEquals(3, bubbles.size)
+        val gaps = bubbles.zipWithNext().map { (above, below) -> with(density) { (below.top - above.bottom).toDp().value } }
+        assertEquals("2 where the Bot's bubbles meet", 2f, gaps[0], 1f)
+        assertEquals("16 where the sender changes in a Bot's chat", 16f, gaps[1], 1f)
+        val quote = compose.onNodeWithTag("channel-reply-quote", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("quote=$quote bubble=${bubbles[2]}", quote.top >= bubbles[2].top && quote.bottom <= bubbles[2].bottom)
+        assertTrue("quote at most 240 wide", with(density) { quote.width.toDp().value } <= 240.5f)
+    }
+
+    /** A group chat on a phone keeps 16 where the sender changes, and 2 where one sender's bubbles meet. */
+    @Test fun aGroupChatSpacesSendersSixteenApartAndARunTwoApart() {
+        val session = ChannelSession("team", "chat-group", "release-planning", Transport())
+        val posts = listOf(
+            message("g1", "diana", "Diana Prince", "2026-11-03T12:10:00Z", "Back from lunch."),
+            message("g2", "diana", "Diana Prince", "2026-11-03T12:11:00Z", "Any update on the build?"),
+            message("g3", "me", "Bruce Wayne", "2026-11-03T12:12:00Z", "Still processing."),
+        )
+        show { ChannelTranscript(session, ChannelPost.items(posts, emptyList(), emptyList()), viewerId = "me", onLink = {}) }
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("channel-sender", useUnmergedTree = true).assertCountEquals(1)
+        val bubbles = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
+        assertEquals(3, bubbles.size)
+        assertEquals("2 where Diana's bubbles meet", 2f, with(compose.density) { (bubbles[1].top - bubbles[0].bottom).toDp().value }, 1f)
+        assertEquals("16 where the sender changes", 16f, with(compose.density) { (bubbles[2].top - bubbles[1].bottom).toDp().value }, 1f)
     }
 }

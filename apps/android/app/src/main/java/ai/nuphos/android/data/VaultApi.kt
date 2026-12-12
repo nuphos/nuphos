@@ -1,0 +1,103 @@
+package ai.nuphos.android.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URLEncoder
+
+@Serializable
+/** [computer] is whether a computer holds the key; null from a backend that does not say yet. */
+data class VaultDevice(val id: String, val name: String, val publicKey: String, val state: String, val computer: Boolean? = null) {
+    val enrolled get() = state == "enrolled"
+}
+
+@Serializable
+data class VaultItemSummary(val name: String, val updatedAt: String, val deviceIds: List<String> = emptyList())
+
+@Serializable
+data class VaultKey(val deviceId: String, val wrapped: String)
+
+@Serializable
+data class VaultItem(val ciphertext: String, val keys: List<VaultKey>, val updatedAt: String)
+
+@Serializable
+private data class Devices(val devices: List<VaultDevice>)
+
+@Serializable
+private data class Device(val device: VaultDevice)
+
+@Serializable
+private data class Items(val items: List<VaultItemSummary>)
+
+@Serializable
+private data class ItemEnvelope(val item: VaultItem)
+
+/**
+ * The signed-in user's Vault routes (`apps/backend/src/routes/vault.ts`). The backend stores only
+ * ciphertext, wrapped item keys and device public keys; nothing here sees a plaintext value.
+ */
+class VaultApi internal constructor(private val token: String, private val client: OkHttpClient) {
+    constructor(token: String) : this(token, Http.client)
+
+    private val origin = BackendOrigin.forToken(token)
+
+    suspend fun devices() = call<Devices>("GET", "devices").devices
+
+    suspend fun addDevice(name: String, publicKey: String) =
+        call<Device>("POST", "devices", buildJsonObject { put("name", name); put("publicKey", publicKey) }).device
+
+    suspend fun approve(id: String) { call<Unit>("POST", "devices/${segment(id)}/approve") }
+
+    suspend fun removeDevice(id: String) { call<Unit>("DELETE", "devices/${segment(id)}") }
+
+    suspend fun items() = call<Items>("GET", "items").items
+
+    suspend fun item(name: String) = call<ItemEnvelope>("GET", "items/${segment(name)}").item
+
+    /** [seen] is the item's `updatedAt` as last read, null for a new one: a changed item is refused. */
+    suspend fun put(name: String, ciphertext: String, keys: List<VaultKey>, seen: String?) {
+        val body = buildJsonObject {
+            put("ciphertext", ciphertext)
+            putJsonArray("keys") { keys.forEach { add(buildJsonObject { put("deviceId", it.deviceId); put("wrapped", it.wrapped) }) } }
+            put("updatedAt", seen)
+        }
+        call<Unit>("PUT", "items/${segment(name)}", body)
+    }
+
+    suspend fun delete(name: String) { call<Unit>("DELETE", "items/${segment(name)}") }
+
+    private fun segment(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    private suspend inline fun <reified T> call(method: String, path: String, body: JsonObject? = null): T =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder().url("$origin/vault/$path")
+                .header("Accept", "application/json")
+                .header("x-atlas-client", Http.clientHeader())
+                .header("Authorization", "Bearer $token")
+                .method(method, if (method == "GET" || method == "DELETE") null
+                    else (body?.toString() ?: "{}").toRequestBody(Http.jsonMedia))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val text = response.body.string()
+                if (response.code == 401) throw NuphosApi.Failure.Unauthorized
+                if (!response.isSuccessful) {
+                    val error = runCatching { Http.json.parseToJsonElement(text).jsonObject["error"]?.jsonObject }.getOrNull()
+                    throw NuphosApi.Failure.Http(response.code,
+                        error?.get("message")?.jsonPrimitive?.contentOrNull, error?.get("code")?.jsonPrimitive?.contentOrNull)
+                }
+                if (T::class == Unit::class) return@use Unit as T
+                try { Http.json.decodeFromString<T>(text) } catch (_: Exception) { throw NuphosApi.Failure.InvalidResponse }
+            }
+        }
+}

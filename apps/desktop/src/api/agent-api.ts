@@ -131,6 +131,8 @@ export const agentApi = {
     teamId?: string,
     background?: string,
   ) => window.api.agentSetConversationAvatar(sessionId, avatar, teamId, background),
+  agentSetGroupPhoto: (sessionId: string, image: Uint8Array | null, teamId: string) =>
+    window.api.agentSetGroupPhoto(sessionId, image, teamId),
   agentUploadConversationAvatar: (sessionId: string, image: Uint8Array, teamId?: string) =>
     window.api.agentUploadConversationAvatar(sessionId, image, teamId),
   agentSetBotInstructions: (sessionId: string, instructions: string, teamId?: string) =>
@@ -162,6 +164,8 @@ export const agentApi = {
     window.api.agentListQueue(sessionId, teamId),
   agentUnqueueMessage: (sessionId: string, messageId: string, teamId?: string) =>
     window.api.agentUnqueueMessage(sessionId, messageId, teamId),
+  agentReorderQueue: (sessionId: string, ids: string[], teamId?: string) =>
+    window.api.agentReorderQueue(sessionId, ids, teamId),
   agentSlackPickup: (sessionId: string, teamId?: string) =>
     window.api.agentSlackPickup(sessionId, teamId),
   agentGetConversation: async (
@@ -207,6 +211,8 @@ export const agentApi = {
     messages: AgentPersistedMessage[]
     baseIndex?: number
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }) => {
     await window.api.agentSyncConversationTranscript(args)
     if (args.import && args.teamId)
@@ -221,6 +227,13 @@ export const agentApi = {
     comment?: string
     teamId?: string
   }) => window.api.agentSendMessageFeedback(args),
+  agentSetMessageReaction: (args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }) => window.api.agentSetMessageReaction(args),
   agentListMemories: (
     cursor?: string,
     limit?: number,

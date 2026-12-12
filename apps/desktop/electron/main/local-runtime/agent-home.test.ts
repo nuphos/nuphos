@@ -22,6 +22,7 @@ import {
   prepareCodexHome,
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
+import { prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(
@@ -293,4 +294,15 @@ test('a free Box’s OpenCode signed out of its gifted OpenRouter key falls back
     { model: gift, small_model: gift, provider: {} },
   )
   for (const json of kept) assert.deepEqual(prepared(json), json)
+})
+
+test('an Antigravity home is its own, with no link to the account’s login Keychain', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'shim-home-'))
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+
+  const home = prepareShimHome('antigravity', dir)
+
+  assert.ok(home)
+  assert.equal(existsSync(path.join(home, 'Library')), false)
 })

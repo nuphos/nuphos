@@ -12,6 +12,7 @@ import {
   STREAM_DONE_NEEDLE,
   TAIL_BLOCK_MS,
 } from './shared'
+import { isQueuedStream } from './queued-orphan'
 import { runStoreErrorFrame, traceRunStoreError, traceRunStoreEvent } from './trace'
 
 import type { ParsedEntry } from './shared'
@@ -46,7 +47,7 @@ export type StreamResumeContext = {
 // and waiting cannot bring it back (#3713).
 export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise<void> {
   const { key, oKey, startIndex, startedAt, trace, state, emit, close } = ctx
-  const attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
+  let attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
   let entries: ParsedEntry[] = []
   let owner: string | null = null
   let orphanProbes = 0
@@ -74,7 +75,11 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
         })
         break
       }
-      if (startIndex === 0 && state.ownerSeenAt === 0) orphanProbes += 1
+      // A queued send is no orphan: it waits for the run ahead of it.
+      if (await isQueuedStream(trace)) {
+        orphanProbes = 0
+        attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
+      } else if (startIndex === 0 && state.ownerSeenAt === 0) orphanProbes += 1
       traceRunStoreEvent('warn', 'agent.run.redis_resume.stream_missing_waiting', trace, {
         redis_stream_key: key,
         redis_owner_key: oKey,

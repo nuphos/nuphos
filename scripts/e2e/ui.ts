@@ -7,7 +7,7 @@ import type { Locator, Page } from 'playwright-core'
 
 export type Scenario = {
   name: string
-  /** `desktop` is given by the main suite (run.ts) alone. */
+  /** `desktop` is given by the main scenarios (chain.ts) alone. */
   run: (page: Page, stack: Stack, desktop?: Desktop) => Promise<void>
   /** A backend failure this scenario alone is known to cause. */
   expected?: RegExp
@@ -27,7 +27,7 @@ export async function send(page: Page, text: string) {
 /** Moves the open conversation to `label`'s Claude Code runtime. */
 export async function pickAgent(page: Page, label: string, provider = 'Claude Code') {
   await page.getByRole('button', { name: /^Runtime:/ }).click()
-  await pickInRow(page, label, new RegExp(`^${label}.*${provider}`))
+  await pickInRow(page, label, new RegExp(`^${provider}`))
 }
 
 /** Hovers a computer's row, then takes the runtime by key without pressing its action chips. */
@@ -49,6 +49,10 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
   // The menu opens upward, so a computer that joins while it is open slides another row under
   // the pointer and opens that row's submenu instead: hover again until the menu takes the key.
   await until(`${row}'s runtime to take the key`, async () => {
+    // A submenu the pointer opened shields the rest of the menu from the pointer, and hover()
+    // waits for the row rather than moving the pointer. Moving onto the row anyway closes that
+    // submenu and lifts the shield, while the pointer stays on the menu (#5902).
+    await trigger.hover({ force: true })
     await trigger.hover()
     await runtime.press('Enter', { timeout: 2_000 })
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
@@ -74,12 +78,34 @@ export function botDetailsToggle(page: Page) {
   return page.getByRole('button', { name: 'Bot details', exact: true })
 }
 
-/** Opens or closes the Bot chat's details, whichever they are now. */
+/** Opens or closes the Bot chat's details. They can change between the look and the press: a
+ *  floating panel closes once the pointer leaves it, a post naming the Bot opens it (#6675). */
 export async function setBotDetails(page: Page, open: boolean) {
   const toggle = botDetailsToggle(page)
 
-  if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
-  await page.locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`).waitFor()
+  await until(`Bot details to be ${open ? 'open' : 'closed'}`, async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
+    await page
+      .locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`)
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
+}
+
+/** Opens the composer's model chip. The menu opens a frame after the press, and a press while
+ *  the last one still animates out is lost, so wait for it and press again if it stays shut (#6656). */
+export async function openModelChip(page: Page) {
+  const chip = page.locator('[data-model-chip]:visible').last()
+
+  await until('the model menu to open', async () => {
+    if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click()
+    await page
+      .locator('[data-model-chip][aria-expanded="true"]:visible')
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
 }
 
 /** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */

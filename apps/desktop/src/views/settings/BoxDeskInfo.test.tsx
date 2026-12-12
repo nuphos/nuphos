@@ -20,6 +20,8 @@ mock.module('../../components/ui/menu', () => ({
   MenuGroupLabel: () => null,
 }))
 
+mock.module('../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => null }))
+
 // Loaded before the window exists, as the app's language is picked from it at import.
 const { DeskAgents } = await import('./BoxDeskInfo')
 const dom = new Window()
@@ -66,6 +68,7 @@ async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask
         away: false,
         dim: false,
         busy: false,
+        here: false,
         onSelect: (id: string) => selected.push(id),
         onAdd: () => {},
         canAdd,

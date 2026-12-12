@@ -48,6 +48,7 @@ const baseTab = (overrides: Partial<Tab> = {}): Tab => ({
     figmaIntegrationIds: [],
     supabaseIntegrationIds: [],
     vercelIntegrationIds: [],
+    canvaIntegrationIds: [],
     upstashAccountIds: [],
     cloudflareAccountIds: [],
   },

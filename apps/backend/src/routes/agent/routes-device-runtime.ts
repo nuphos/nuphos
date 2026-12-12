@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { upgradeWebSocket } from 'hono/bun'
 import { z } from 'zod'
 
+import { config } from '@/config'
 import { conversationTitlesFor } from '@/lib/agent/devices/audit'
 import {
   decodeActivityCursor,
@@ -78,17 +79,19 @@ function defaultDependencies(): DeviceRuntimeRouteDependencies {
       bus: tunnelBus(),
       presence: runtimePresenceStore(),
       isMember: isActiveTeamMember,
+      heartbeatMs: config.agent.tunnelHeartbeatMs,
+      idleTimeoutMs: config.agent.tunnelIdleTimeoutMs,
       recordAgents: (userId, deviceId, status, from) =>
         recordStatusReport(userId, deviceId, status, from),
       connectionChanged: (userId, deviceId, online) => {
         void noteBoxPresence(userId, deviceId, getAgentDevice)
         void presenceChanged(userId, deviceId, online).catch(() => undefined)
-        // A computer reconnected: every agent on it can run again.
-        if (online) {
-          void deliverWaitingAnswersOn(onDevice(userId, deviceId))
-          void wakeMissedPosts(onDevice(userId, deviceId))
-        } else void noteBoxEviction(userId, deviceId, getAgentDevice)
+        if (online) void deliverWaitingAnswersOn(onDevice(userId, deviceId))
+        else void noteBoxEviction(userId, deviceId, getAgentDevice)
       },
+      // The computer stayed connected: every agent on it can run again. Not on connect, since a
+      // sleeping computer's dark wake drops again before its agents could answer.
+      connectionSteady: (userId, deviceId) => void wakeMissedPosts(onDevice(userId, deviceId)),
       recordMetrics: recordDeviceMetricSample,
     },
     listActivity: listLocalRuntimeActivity,
@@ -191,7 +194,7 @@ export function createDeviceRuntimeRoutes(
     if (c.req.query('reclaim') === '1' && (await deps.holder.presence.get(userId, deviceId)))
       throw new AppError(409, 'device_held', 'Another connection holds this computer')
 
-    const from = requestOrigin((name) => c.req.header(name))
+    const from = requestOrigin(c)
     const { recordAgents } = deps.holder
     // Bounded: it is the caller's own text, kept only to tell one app version from another.
     const client = c.req.header('x-atlas-client')?.trim().slice(0, 80)

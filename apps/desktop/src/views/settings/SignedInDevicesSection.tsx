@@ -27,7 +27,8 @@ export function SignedInDevicesSection({ onSignOut }: { onSignOut: () => void })
   const listed = useSignInSessionsQuery()
   const [confirming, setConfirming] = useState<SignInSession | 'others' | null>(null)
   const code = listed.error ? parseAtlasError(listed.error).code : undefined
-  // A sign-in from before sessions works, but has no session to manage from.
+  // A credential with no sign-in session to manage from (`session_required`).
+  // Sign-ins from before sessions are refused outright now (401).
   const signInAgain = code === 'session_required'
   // A backend from before sessions has no such route.
   const unavailable = code === 'route_not_found'

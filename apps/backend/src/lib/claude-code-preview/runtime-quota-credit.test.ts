@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { clearBoxCreditCache, FREE_CREDIT_WINDOW, withBoxCredit } from './runtime-quota-credit'
 import { unavailable } from './runtime-quota-shape'
@@ -44,6 +44,9 @@ function deps(read: BoxCreditDeps['read'], now = { at: Date.parse(FETCHED) }) {
   }
 }
 
+const quiet = () => null
+const eventOf = (line: unknown) => (JSON.parse(String(line)) as { event: string }).event
+
 beforeEach(() => clearBoxCreditCache())
 
 test('a Box’s OpenCode reports its free credit as a window in dollars that never resets', async () => {
@@ -82,6 +85,35 @@ test('other agents, added OpenCodes, keyless Boxes and unreadable keys keep thei
 
   expect(await withBoxCredit(quotas, all, d)).toEqual(quotas)
   expect(reads).toEqual(['hash-f1'])
+})
+
+test('a usage read that times out is logged at warn, any other failure at error', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(quiet)
+  const error = spyOn(console, 'error').mockImplementation(quiet)
+  const timedOut = box('t1')
+  const refused = box('f1')
+
+  try {
+    await withBoxCredit(
+      [noUsage(timedOut)],
+      [timedOut],
+      deps(() => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))).deps,
+    )
+    await withBoxCredit(
+      [noUsage(refused)],
+      [refused],
+      deps(() => Promise.reject(new Error('OpenRouter refused the key lookup with 500'))).deps,
+    )
+    expect(warn.mock.calls.map(([line]) => eventOf(line))).toEqual([
+      'agent.box.openrouter_usage_failed',
+    ])
+    expect(error.mock.calls.map(([line]) => eventOf(line))).toEqual([
+      'agent.box.openrouter_usage_failed',
+    ])
+  } finally {
+    warn.mockRestore()
+    error.mockRestore()
+  }
 })
 
 test('a key is asked about at most once a minute', async () => {

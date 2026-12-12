@@ -204,13 +204,12 @@ export async function listTransferGroups(
   direction: FileTransferDirection,
   limit = 50,
 ): Promise<TransferGroupView[]> {
-  const filter: Record<string, unknown> = {
-    teamId: scope.teamId,
-    userId: scope.userId,
-    direction,
-  }
+  // A conversation's groups are its own, whoever pushed them (a plan-approval
+  // turn pushes with the approver's token); without one the list is the caller's.
+  const filter: Record<string, unknown> = scope.sessionId
+    ? { teamId: scope.teamId, sessionId: scope.sessionId, direction }
+    : { teamId: scope.teamId, userId: scope.userId, direction }
 
-  if (scope.sessionId) filter.sessionId = scope.sessionId
   const groups = await fileTransferGroups()
     .find(filter)
     .sort({ createdAt: -1 })
@@ -242,9 +241,8 @@ export async function listTransferGroups(
 // Download groups a conversation pushed after `since`, with presigned GET
 // URLs already minted for their ready files. Used to mirror agent-produced
 // files into chat surfaces (e.g. Slack thread attachments) right after a turn
-// finishes. Unlike listTransferGroups this is not scoped to one userId: a
-// synthetic turn (plan approval) pushes with the approver's token, not the
-// session owner's.
+// finishes. A synthetic turn (plan approval) pushes with the approver's token,
+// not the session owner's.
 export async function listSessionDownloadsSince(args: {
   teamId: ObjectId
   sessionId: string

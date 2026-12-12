@@ -7,8 +7,9 @@ import type { ComponentProps } from 'react'
 type Logo = ComponentProps<typeof CloudLogo>['provider']
 
 /**
- * The tools the tour offers, as iOS does: connectors bound by signing in to the
- * provider, in the Connectors page's categories and order, personal first.
+ * The tools the tour offers: connectors bound by signing in to the provider
+ * (iOS lists only the ones a phone can connect), in the Connectors page's
+ * categories and order, personal first.
  */
 export const TOOL_GROUPS = [
   {

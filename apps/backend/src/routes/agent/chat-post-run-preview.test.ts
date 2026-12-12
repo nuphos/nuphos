@@ -279,6 +279,8 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
         event: 'agent.chat.request.queued',
         error_status: 409,
         provider_error_code: 'message_queued',
+        cause_code: 'runtime_not_accepting_message',
+        cause_message: 'Responding…',
       }),
     )
     // The client still hears the same answer.

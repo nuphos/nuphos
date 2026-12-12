@@ -107,6 +107,7 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.FreeComputerClaim
 import ai.nuphos.android.session.MobileOnboardingSwitch
+import ai.nuphos.android.session.TourToolPicks
 import ai.nuphos.android.ui.components.BotFace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -185,6 +186,8 @@ internal fun ClaimPage(
     var runtime by remember { mutableStateOf<AgentRuntime?>(null) }
     var animationDone by remember { mutableStateOf(false) }
     var claimError by remember { mutableStateOf<String?>(null) }
+    // The computer is still starting a minute in: Continue goes into the app while it keeps starting.
+    var slow by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     var slapped by remember { mutableStateOf(true) }
@@ -258,7 +261,7 @@ internal fun ClaimPage(
         scope.launch {
             try {
                 val template = withContext(Dispatchers.IO) { context.assets.open("NubieOnboarding.json").bufferedReader().use { it.readText() } }
-                val target = NubieOnboardingImport.run(token, team, runtimeNow, title, avatar, language, template, pickedTools(toolPicks))
+                val target = NubieOnboardingImport.run(token, team, runtimeNow, title, avatar, language, template, TourToolPicks.keys(toolPicks))
                 onOpenBot(target)
             } catch (e: CancellationException) {
                 throw e
@@ -270,12 +273,20 @@ internal fun ClaimPage(
         }
     }
 
+    // Skip never creates a workspace or a Bot.
+    fun leave() {
+        jobs[0]?.cancel()
+        skip()
+    }
+
     fun primaryAction() {
         when {
             created -> onFinish()
             naming -> createBot()
             claimed -> {
                 if (claimError != null) return
+                // Still starting: into the app, and the computer keeps starting there.
+                if (slow && !ready) { leave(); return }
                 jobs[1]?.cancel()
                 val spring = m(TourMotion.Spring(0.55, 0.82))
                 stickerMotion = spring; namingMotion = spring; phase = spring
@@ -312,18 +323,23 @@ internal fun ClaimPage(
         }
     }
 
-    // Skip never creates a workspace or a Bot.
-    fun leave() {
-        jobs[0]?.cancel()
-        skip()
-    }
-
     LaunchedEffect(Unit) {
         play(animate, listOf(
             TourStep(0.2, TourMotion.Spring(0.6, 0.75)) { shown = true },
             TourStep(0.5, null) {},
         ), motion = { shownMotion = it; phase = it }) { offered = true }
         if (claimedAtStart) primaryAction()
+    }
+
+    // A Box can stay listed as starting for good, which never fails the claim: a minute in,
+    // Continue goes into the app instead of leaving the page waiting on it.
+    LaunchedEffect(starting) {
+        if (!starting || token == null) return@LaunchedEffect
+        delay(FreeComputerClaim.SLOW_AFTER_MS)
+        if (ready || claimError != null) return@LaunchedEffect
+        // iOS's `.animation(_:value: slow)`.
+        phase = m(TourMotion.easeInOut(0.3))
+        slow = true
     }
 
     LaunchedEffect(starting && !ready && claimError == null) {
@@ -359,11 +375,12 @@ internal fun ClaimPage(
         created -> R.string.onboarding_claim_detail_created
         naming -> R.string.onboarding_claim_detail_naming
         ready -> R.string.onboarding_claim_detail_ready
+        slow && claimError == null -> R.string.onboarding_claim_detail_slow
         starting -> R.string.onboarding_claim_detail_starting
         claimed -> R.string.onboarding_claim_detail_claimed
         else -> R.string.onboarding_claim_detail_offer
     })
-    val revealed = if (claimed) ready || claimError != null else offered
+    val revealed = if (claimed) ready || claimError != null || slow else offered
     val actionError = createError ?: claimError?.takeIf { !starting && !ready }
 
     val nameField = @Composable { modifier: Modifier ->
@@ -473,7 +490,8 @@ internal fun ClaimPage(
     val status = @Composable {
         val failed = claimError != null && !ready
         val color = if (failed) TourColors.attention else TourColors.muted
-        Crossfade(Triple(claimError?.takeIf { !ready }, ready, minOf(checked, 2)), animationSpec = phase.spec(), label = "claim-status") { (error, isReady, step) ->
+        // The check shown, or -1 once the start is slow.
+        Crossfade(Triple(claimError?.takeIf { !ready }, ready, if (slow) -1 else minOf(checked, 2)), animationSpec = phase.spec(), label = "claim-status") { (error, isReady, step) ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
                 when {
@@ -484,8 +502,8 @@ internal fun ClaimPage(
                     }
                     else -> {
                         CircularProgressIndicator(color = color, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                        Text(stringResource(listOf(R.string.onboarding_claim_check_allocating, R.string.onboarding_claim_check_installing,
-                            R.string.onboarding_claim_check_connecting)[step]), color = color, fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(stringResource(if (step < 0) R.string.onboarding_claim_slow else listOf(R.string.onboarding_claim_check_allocating,
+                            R.string.onboarding_claim_check_installing, R.string.onboarding_claim_check_connecting)[step]), color = color, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 }
             }

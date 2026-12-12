@@ -1,5 +1,5 @@
 // `bun run e2e:entry-points`: every way into the product from #4205, each on its
-// own. Unlike `run.ts`, one failure does not end the run: a removed way in should
+// own. Unlike a chain, one failure does not end the run: a removed way in should
 // name itself in the report, and so should the four that are still there.
 import { startDesktop } from './desktop.ts'
 import { entryPointScenarios, LONG_TASK, MORE_TASK } from './entry-point-scenarios.ts'

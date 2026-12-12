@@ -22,11 +22,26 @@ const nodeIds = z
   .regex(/^[A-Za-z0-9:;-]+(?:,[A-Za-z0-9:;-]+)*$/u)
 const depth = z.number().int().min(1).max(10)
 const version = z.string().max(64)
+// A comment id as Figma returns it. The format is opaque, so only a
+// conservative shape is accepted.
+const commentId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u)
+// Figma documents no length limit for a comment. This is a sanity bound, so a
+// runaway generation cannot post a megabyte into someone else's file.
+const message = z.string().min(1).max(10_000)
+// Where the pin lands. Figma also takes region variants; only the two point
+// shapes are forwarded, which is all that anchoring a comment to a frame needs.
+const clientMeta = z.union([
+  z.object({ x: z.number(), y: z.number() }).strict(),
+  z
+    .object({
+      node_id: z.string().regex(/^[A-Za-z0-9:;-]{1,100}$/u),
+      node_offset: z.object({ x: z.number(), y: z.number() }).strict(),
+    })
+    .strict(),
+])
 
-// Read-only by construction: only these tools are forwarded. Every write tool
-// in the toolkit (comments, reactions, webhooks, dev resources, variables) and
-// the image download tool, which writes files on Composio's side, are refused.
-const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
+// Only these tools are forwarded; the toolkit's other tools are refused.
+const READ_TOOL_SCHEMAS = {
   FIGMA_GET_CURRENT_USER: z.object({}).strict(),
   FIGMA_GET_FILE_METADATA: z.object({ file_key: fileKey }).strict(),
   FIGMA_GET_FILE_JSON: z
@@ -59,7 +74,48 @@ const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
     .strict(),
 }
 
+// The only writes forwarded: a file's comment thread, which Figma lets any plan
+// use and keeps out of the design itself. The toolkit's other write tools stay
+// refused — variables (Enterprise-only, and one call can drop a whole
+// collection), webhooks (the endpoint URL would be the agent's to choose, which
+// makes it an exfiltration channel) and dev resources. Figma's REST API cannot
+// edit canvas content at all, so no allow-list here could reach a frame or a
+// text layer; that needs Figma's own MCP server in a client it allows.
+const WRITE_TOOL_SCHEMAS = {
+  FIGMA_ADD_A_COMMENT_TO_A_FILE: z
+    .object({
+      file_key: fileKey,
+      message,
+      // A root comment to reply to. Figma refuses a reply to a reply.
+      comment_id: commentId.optional(),
+      client_meta: clientMeta.optional(),
+    })
+    .strict(),
+  // Figma allows this only for a comment the connection's own account wrote.
+  FIGMA_DELETE_A_COMMENT: z.object({ file_key: fileKey, comment_id: commentId }).strict(),
+  // Adding a reaction takes an emoji-mart shortcode (`:heart:`, `:+1::skin-tone-2:`)…
+  FIGMA_ADD_A_REACTION_TO_A_COMMENT: z
+    .object({
+      file_key: fileKey,
+      comment_id: commentId,
+      emoji: z.string().regex(/^(?::[a-z0-9_+-]{1,40}:){1,3}$/u),
+    })
+    .strict(),
+  // …while removing one takes the literal character Figma stored, so the two
+  // cannot share a schema.
+  FIGMA_DELETE_A_REACTION: z
+    .object({ file_key: fileKey, comment_id: commentId, emoji: z.string().min(1).max(16) })
+    .strict(),
+}
+
+const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
+  ...READ_TOOL_SCHEMAS,
+  ...WRITE_TOOL_SCHEMAS,
+}
+
 export const FIGMA_TOOLS = new Set(Object.keys(TOOL_SCHEMAS))
+/** Forwarded tools that change something in Figma: a failure may still have landed. */
+export const FIGMA_WRITE_TOOLS = new Set(Object.keys(WRITE_TOOL_SCHEMAS))
 
 export function figmaToolArguments(tool: string, args: Record<string, unknown>) {
   const parsed = TOOL_SCHEMAS[tool]?.safeParse(args)
@@ -190,7 +246,11 @@ export async function executeFigmaTool(
       502,
       'figma_tool_failed',
       // The upstream error text can echo request URLs, so only Composio's log id goes out.
-      `Figma denied or could not complete this read (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
+      // A failed comment or reaction may still have landed in the file, so the
+      // write tools say outright that this is not an error to retry on its own.
+      `Figma denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).${
+        FIGMA_WRITE_TOOLS.has(tool) ? ' Do not automatically retry a write.' : ''
+      }`,
     )
 
   return { successful: true, data: result.data }

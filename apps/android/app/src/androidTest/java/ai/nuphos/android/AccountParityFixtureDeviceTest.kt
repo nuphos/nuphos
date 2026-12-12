@@ -49,6 +49,8 @@ class AccountParityFixtureDeviceTest {
     private var savedToken: String? = null
     private var savedAccounts = emptyList<ai.nuphos.android.data.SavedAccount>()
     private var preferences: Map<String, *> = emptyMap<String, Any>()
+    private var launchConsent: Map<String, *> = emptyMap<String, Any>()
+    private fun launchConsentPreferences() = app.getSharedPreferences("nuphos.launch-consent", Context.MODE_PRIVATE)
     @Volatile private var rejectRestoredToken = false
     @Volatile private var consentReadMode = "valid"
     @Volatile private var rejectConsentWrite = false
@@ -79,6 +81,14 @@ class AccountParityFixtureDeviceTest {
             savedToken = app.tokenStore.read()
             savedAccounts = app.tokenStore.accounts
             preferences = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).all.toMap()
+            launchConsent = launchConsentPreferences().all.toMap()
+            // Start as a fresh install, whatever an earlier test or run left: a saved fixture account with a
+            // remembered launch consent makes the restore open Home and read teams before agreement, and a
+            // remembered workspace or chats change what Home loads. after() puts the device's own values back.
+            app.tokenStore.accounts = emptyList()
+            launchConsentPreferences().edit().clear().commit()
+            app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit()
+                .remove("nuphos.workspace.lastTeamId").remove("nuphos.home.hasChats").commit()
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 for (name in listOf("state", "generation", "consentVersion", "consentBusy", "consentError", "profileError", "savedAccounts", "addingFrom")) {
                     authSnapshot["$name\$delegate"] = authState(name).value
@@ -174,6 +184,8 @@ class AccountParityFixtureDeviceTest {
                     request.method == "GET" && path.endsWith("/file-transfers/downloads") -> """{"groups":[]}"""
                     request.method == "GET" && path == "/agent/conversations" -> """{"conversations":[]}"""
                     request.method == "GET" && path == "/agent/plans" -> """{"plans":[]}"""
+                    // The onboarding check Home makes for a teamless account, when a run leaves its entry on.
+                    request.method == "GET" && path == "/invitations" -> """{"invitations":[]}"""
                     else -> { unexpected += read; status = 599; "{}" }
                 }
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status)
@@ -201,6 +213,10 @@ class AccountParityFixtureDeviceTest {
             }
             if (savedToken == null) app.tokenStore.clear() else app.tokenStore.write(requireNotNull(savedToken))
             app.tokenStore.accounts = savedAccounts
+            launchConsentPreferences().edit().apply {
+                clear()
+                launchConsent.forEach { (key, value) -> putString(key, value as String) }
+            }.commit()
             originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
             assertTrue("Installed token changed (values withheld)", savedToken == app.tokenStore.read())
             // Loading the fixture's team and chats makes the app remember both.
@@ -255,16 +271,22 @@ class AccountParityFixtureDeviceTest {
         screenshot("consent")
         assertEquals("Home loaded teams before explicit agreement", 0, count("GET", "/teams"))
         tap("Not now — manage my account")
-        awaitText("Edit profile")
+        awaitText("Signed-in devices")
     }
     /**
-     * Leaves Account with its own Done button. A system Back goes to whichever window the system has focused,
+     * Leaves Account with its own close button. A system Back goes to whichever window the system has focused,
      * which trails the app by a few frames after a sheet opens or closes, so it can miss the Account sheet.
      */
-    private fun closeAccount() = tapAction("Done")
-    private fun deletion() { account(); tap("Account deletion request"); awaitText("Request permanent deletion") }
+    private fun closeAccount() = compose.onNodeWithContentDescription(app.getString(R.string.profile_close_account)).performClick()
+    /** As iOS, Edit profile lives in the active account's options menu. */
+    private fun editProfile() {
+        tapByDescription(app.getString(R.string.profile_accounts_options, "account-fixture@example.invalid"))
+        tapAction("Edit profile")
+    }
+    private fun deletion() { account(); tap("Delete account"); awaitText("Request permanent deletion") }
     /** The profile sheet's top bar doesn't scroll, so its actions are tapped where they are. */
     private fun tapAction(text: String) = compose.onNodeWithText(text).performClick()
+    private fun tapByDescription(description: String) = compose.onNodeWithContentDescription(description).performScrollTo().performClick()
     /**
      * Sets a sheet field's text without focusing it, so no keyboard opens. An open keyboard resizes the sheet
      * between a scroll and the tap that follows, and takes the next Back press for itself.
@@ -282,17 +304,16 @@ class AccountParityFixtureDeviceTest {
     private fun verifyUnauthenticatedRestoreClearsDrafts(rejectToken: Boolean) {
         awaitText("Before you use AI agents")
         compose.waitUntil(8_000) { !app.authSession.consentBusy }
-        val persistence = ai.nuphos.android.data.ComposerDraftPreferences(app)
-        val retired = ai.nuphos.android.session.ComposerDrafts(persistence)
-        retired.bind("retired-fixture", "aaaaaaaaaaaaaaaaaaaaaaaa", ai.nuphos.android.session.ComposerDrafts.Destination.NewChat)!!.write("orphaned private draft")
-        val prefs = app.getSharedPreferences("nuphos.composer-drafts", Context.MODE_PRIVATE)
-        assertTrue(prefs.all.isNotEmpty())
         if (rejectToken) rejectRestoredToken = true else app.tokenStore.clear()
         val restored = AuthSession(app, app.tokenStore).also { extraAuthSessions += it }
+        val orphan = restored.composerDrafts.bind("retired-fixture", "aaaaaaaaaaaaaaaaaaaaaaaa", ai.nuphos.android.session.ComposerDrafts.Destination.NewChat)!!
+        assertTrue(orphan.write("orphaned private draft"))
         compose.runOnIdle { restored.restore() }
         compose.waitUntil(8_000) { restored.state is AuthSession.State.SignedOut }
         assertNull(app.tokenStore.read())
-        assertTrue("No persisted draft may survive a missing or rejected login", prefs.all.isEmpty())
+        assertEquals("No draft may survive a missing or rejected login", "", orphan.text)
+        assertFalse(orphan.write("late private text"))
+        assertTrue("Drafts are never written to disk", app.getSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES, Context.MODE_PRIVATE).all.isEmpty())
     }
 
     @Test fun restoredAcceptedConsentNeverShowsTheNoticeWhileRemoteReadIsPending() {
@@ -318,8 +339,8 @@ class AccountParityFixtureDeviceTest {
         draftTeam = true
         awaitText(app.getString(R.string.profile_consent_title))
         tap(app.getString(R.string.profile_consent_agree))
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-open").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        compose.onNodeWithTag("new-task-open").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
         val text = "  activity draft\n  "
         compose.onNodeWithContentDescription(app.getString(R.string.composer_ask_nuphos)).performTextReplacement(text)
         val auth = app.authSession
@@ -364,7 +385,12 @@ class AccountParityFixtureDeviceTest {
         awaitText("Draft chat one")
         // The new-chat composer stays composed at zero size behind an open chat.
         val laidOut = SemanticsMatcher("has a size") { it.size.width > 0 && it.size.height > 0 }
-        fun input() = compose.onNode(hasContentDescription(app.getString(R.string.composer_ask_nuphos)) and laidOut)
+        // A chat's composer stays disabled until that chat has loaded.
+        val ready = hasContentDescription(app.getString(R.string.composer_ask_nuphos)) and laidOut and isEnabled()
+        fun input(): SemanticsNodeInteraction {
+            compose.waitUntil(8_000) { compose.onAllNodes(ready).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            return compose.onNode(ready)
+        }
         fun backToHistory() {
             compose.onNodeWithContentDescription(app.getString(R.string.chat_back)).performClick()
             compose.waitUntil(8_000) { compose.onAllNodesWithText("Draft chat one", useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
@@ -372,24 +398,23 @@ class AccountParityFixtureDeviceTest {
         fun openChat(title: String) {
             if (compose.onAllNodesWithTag("new-task-cancel").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("new-task-cancel").performClick()
             // On the small API 33 screen, expanded text and the IME can cover a row.
-            val collapse = compose.onAllNodesWithContentDescription(app.getString(R.string.composer_collapse))
-            if (collapse.fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) collapse.onFirst().performClick()
+            compose.runOnIdle { compose.activity.currentFocus?.clearFocus() }
             compose.runOnIdle { compose.activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime()) }
             compose.waitUntil(8_000) { compose.onAllNodesWithText(title, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().performClick()
             compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(app.getString(R.string.chat_back)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         }
         try {
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             input().performTextReplacement(" new first team ")
             openChat("Draft chat one")
-            compose.waitUntil(8_000) { count("GET", "/agent/conversations/draft-one") > 0 }
             input().performTextReplacement("  A\n ")
             backToHistory()
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             input().assertTextEquals(" new first team ")
             openChat("Draft chat two")
-            compose.waitUntil(8_000) { count("GET", "/agent/conversations/draft-two") > 0 }
             input().assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
             input().performTextReplacement(" B ")
             backToHistory()
@@ -403,16 +428,19 @@ class AccountParityFixtureDeviceTest {
             // selection hook with an authorized fixture team, then verify real composer UI.
             compose.runOnIdle { agent.select(agent.teams.single { it.id == "bbbbbbbbbbbbbbbbbbbbbbbb" }) }
             compose.waitUntil(8_000) { agent.selectedTeam?.id == "bbbbbbbbbbbbbbbbbbbbbbbb" && agent.phase == ai.nuphos.android.session.AgentStore.Phase.Loaded }
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             input().assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
             input().performTextReplacement(" other team ")
             compose.runOnIdle { agent.select(agent.teams.single { it.id == "aaaaaaaaaaaaaaaaaaaaaaaa" }) }
             awaitText("Draft chat one")
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             input().assertTextEquals(" new first team ")
             compose.runOnIdle { agent.select(agent.teams.single { it.id == "bbbbbbbbbbbbbbbbbbbbbbbb" }) }
             compose.waitUntil(8_000) { agent.selectedTeam?.id == "bbbbbbbbbbbbbbbbbbbbbbbb" && agent.phase == ai.nuphos.android.session.AgentStore.Phase.Loaded }
-            compose.onNodeWithTag("new-task-open").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNodeWithTag("home-create").performClick()
             input().assertTextEquals(" other team ")
         } finally {
             // Restore only the preference this fixture's explicit selection wrote.
@@ -492,19 +520,19 @@ class AccountParityFixtureDeviceTest {
 
     @Test fun declinedAccountAllowsProfileCancelAndConflictThenExplicitAgreeAndWithdraw() {
         account()
-        tap("Edit profile")
+        editProfile()
         screenshot("edit-profile")
         enter("Name", "Cancelled fixture name")
         tapAction("Cancel")
         assertEquals("Cancel sent a profile mutation", 0, count("PATCH", "/auth/me"))
-        tap("Edit profile")
+        editProfile()
         enter("Username", "occupied_fixture")
         tapAction("Save")
         awaitText("That username is already in use. Choose another one.")
         compose.onNodeWithText("occupied_fixture").assertExists()
         assertEquals("Conflict changed authenticated user", "account_fixture", app.authSession.user?.username)
         tapAction("Cancel")
-        tap("Edit profile")
+        editProfile()
         enter("Name", "Updated fixture name")
         tapAction("Save")
         compose.waitUntil(8_000) { app.authSession.user?.name == "Updated fixture name" }
@@ -513,7 +541,7 @@ class AccountParityFixtureDeviceTest {
         assertEquals("Profile save initialized teams before agreement", 0, count("GET", "/teams"))
         assertEquals("Expected one conflict and one successful profile save", 2, count("PATCH", "/auth/me"))
         closeAccount()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Edit profile").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Signed-in devices").fetchSemanticsNodes().isEmpty() }
         awaitText("Agree and continue")
         tap("Agree and continue")
         compose.waitUntil(8_000) { count("GET", "/teams") > 0 }
@@ -549,7 +577,7 @@ class AccountParityFixtureDeviceTest {
         awaitText("Before you use AI agents")
         assertEquals("Recreation submitted a password draft", 0, submits())
         tap("Not now — manage my account")
-        tap("Account deletion request")
+        tap("Delete account")
         awaitText("Request permanent deletion")
         compose.waitUntil(8_000) { compose.onAllNodes(hasText("Send verification code") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         tap("Confirm with my password")
@@ -569,7 +597,7 @@ class AccountParityFixtureDeviceTest {
         compose.activityRule.scenario.recreate()
         awaitText("Before you use AI agents")
         tap("Not now — manage my account")
-        tap("Account deletion request")
+        tap("Delete account")
         awaitText("Request received")
         assertEquals("Recreation resubmitted deletion", 1, submits())
         assertNotNull("A saved request signed the user out", app.authSession.user)
@@ -657,10 +685,10 @@ class AccountParityFixtureDeviceTest {
         compose.onNodeWithText("Agree and continue").assertDoesNotExist()
         assertEquals("Failed consent read initialized teams", 0, count("GET", "/teams"))
         tap("Manage my account")
-        awaitText("Edit profile")
+        awaitText("Signed-in devices")
         assertNotNull("Consent error removed authenticated account access", app.authSession.user)
         closeAccount()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Edit profile").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Signed-in devices").fetchSemanticsNodes().isEmpty() }
         consentReadMode = "unsupported"
         tap("Retry loading consent")
         awaitText("This privacy notice has changed. Please update Nuphos before using AI.")

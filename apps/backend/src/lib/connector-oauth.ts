@@ -66,6 +66,7 @@ export const HIGH_PRIVILEGE_PROVIDERS: ReadonlySet<string> = new Set([
   'figma',
   'supabase',
   'vercel',
+  'canva',
 ])
 
 const READY_TTL_MS = 10 * 60_000

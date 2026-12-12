@@ -33,6 +33,7 @@ export const CONNECTOR_COLLECTIONS = new Set([
   'figma-integrations',
   'supabase-integrations',
   'vercel-integrations',
+  'canva-integrations',
   'slack-installations',
   'lark-installations',
 ])

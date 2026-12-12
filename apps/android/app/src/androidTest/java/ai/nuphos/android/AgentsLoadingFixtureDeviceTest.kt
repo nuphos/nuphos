@@ -196,7 +196,7 @@ class AgentsLoadingFixtureDeviceTest {
                 NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     if (showHistory) NavHost(nav, startDestination = "history") {
-                        composable("history") { AgentPage(false, {}, nav) }
+                        composable("history") { AgentPage(nav) }
                         composable("conversation/{sessionId}") { back ->
                             ConversationScreen(back.arguments!!.getString("sessionId")!!, false, { nav.popBackStack() }, nav)
                         }
@@ -249,18 +249,4 @@ class AgentsLoadingFixtureDeviceTest {
         compose.onNodeWithText("History fixture").assertDoesNotExist()
         compose.onNodeWithText("Team B history").assertIsDisplayed()
     }
-    @Test fun queryChangeRejectsHeldHistoryAndFailedQueryDoesNotLeakCache() {
-        render(); loaded(); holdNextList = true
-        compose.runOnIdle { store.refresh() }
-        compose.waitUntil(5_000) { listHeld.count == 0L }
-        failList = true
-        compose.runOnIdle { store.updateSearch("different"); assertTrue(store.conversations.isEmpty()) }
-        waitText("Couldn't load tasks")
-        listRelease.countDown()
-        compose.onNodeWithText("History fixture").assertDoesNotExist()
-        compose.onNodeWithText("No matches").assertDoesNotExist()
-    }
-
-
-
 }

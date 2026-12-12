@@ -18,6 +18,8 @@ import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
+import { resourceInstructions } from './resource-instructions'
+import { MAX_REMINDERS, remindUnanswered } from './channel-unanswered'
 import { runTurn, startConversationTurn } from './conversation-turn'
 import { inviteToConversation, resolveMentions } from './mentions'
 import { firstLine } from './channel-newest-post'
@@ -49,7 +51,29 @@ const TEAM = 'team'
 let memory = portabilityDb()
 let wakes: Parameters<TurnRunner['claimAgentRunOrEnqueue']>[0][] = []
 
-useDb({ db: (() => memory) as unknown as typeof dbActual.db })
+// Fails the lookup for a Bot's post in a channel, which tells whether a cut-off turn answered there.
+let replyLookupFails = false
+
+useDb({
+  db: (() => ({
+    ...memory,
+    collection: (name: string) => {
+      const collection = memory.collection(name)
+
+      if (name !== 'agent_messages') return collection
+
+      return {
+        ...collection,
+        findOne: async (...args: Parameters<typeof collection.findOne>) => {
+          if (replyLookupFails && 'metadata.sender.id' in args[0])
+            throw new Error('Reply lookup unavailable')
+
+          return collection.findOne(...args)
+        },
+      }
+    },
+  })) as unknown as typeof dbActual.db,
+})
 // The in-memory store has no bulkWrite, so the append writes each row itself.
 const installAgentDb = useAgentDb({
   appendConversationMessages: async ({ sessionId, userId, messages }) => {
@@ -195,6 +219,7 @@ const wokenSessions = () => wakes.map((wake) => wake.sessionId).sort((a, b) => a
 
 beforeEach(async () => {
   memory = portabilityDb()
+  replyLookupFails = false
   wakes = []
   posts = 0
   running = new Map()
@@ -214,7 +239,12 @@ beforeEach(async () => {
       return { mode: 'queued' }
     },
   })
-  await seed('channel', { kind: 'channel', agentSessionIds: ['agent-a', 'agent-b'] })
+  // Its owner's, as a Bot's 1:1 chat is when only agent-a is left in it.
+  await seed('channel', {
+    userId: 'agent-a-owner',
+    kind: 'channel',
+    agentSessionIds: ['agent-a', 'agent-b'],
+  })
   await seed('agent-a')
   await seed('agent-b')
 })
@@ -342,6 +372,43 @@ describe('waking a channel’s agents', () => {
     expect(wokenSessions()).toEqual(['agent-a'])
   })
 
+  test('a teammate’s direct chat wakes their Bot only while it is public (#5683)', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { userId: 'mate', agentSessionIds: ['agent-a'], guestAgentIds: ['agent-a'] } },
+    )
+    await say('hello')
+    expect(wokenSessions()).toEqual([])
+    await agentConversations().updateOne({ sessionId: 'agent-a' }, { $set: { public: true } })
+    await say('again')
+    expect(wokenSessions()).toEqual(['agent-a'])
+  })
+
+  test('a chat its owner is not in wakes a private Bot no more, though others join (#5683)', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { userId: 'mate', guestAgentIds: ['agent-a', 'agent-b'] } },
+    )
+    await agentConversations().updateOne({ sessionId: 'agent-b' }, { $set: { public: true } })
+    await say('hello')
+    expect(wokenSessions()).toEqual(['agent-b'])
+  })
+
+  test('a private Bot still answers where its owner was invited', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      {
+        $set: {
+          userId: 'mate',
+          guestAgentIds: ['agent-a', 'agent-b'],
+          participantIds: ['agent-a-owner', 'agent-b-owner'],
+        },
+      },
+    )
+    await say('hello')
+    expect(wokenSessions().sort((a, b) => a.localeCompare(b))).toEqual(['agent-a', 'agent-b'])
+  })
+
   test('an agent’s post wakes the others, not itself', async () => {
     await say('done', agentSpeaker('agent-a'), 'agent-a')
     expect(wokenSessions()).toEqual(['agent-b'])
@@ -444,25 +511,78 @@ describe('waking a channel’s agents', () => {
     expect(requeued.renderedText).toContain('second')
   })
 
-  test('posts with files are delivered as words, and channel_read still places the files', async () => {
-    const upload = { type: 'transfer-upload', groupId: 'g1', status: 'ready', files: [] }
-
-    await say('before the picture')
-    await postChannelMessage(await channel(), {
-      id: 'pic',
+  const upload = { type: 'transfer-upload', groupId: 'g1', status: 'ready', files: [] }
+  const postPicture = async (id = 'pic') =>
+    postChannelMessage(await channel(), {
+      id,
       text: 'the picture',
       metadata: person,
       files: [upload],
     })
+
+  test('a post with files is read once shown, and channel_read can still place its files', async () => {
+    await say('before the picture')
+    await postPicture()
+    await say('after the picture')
     const { messages, markRead } = await deliver('agent-b', [firstNotice()])
 
     expect(messages[0]!.renderedText).toContain('the picture')
-    expect(messages[0]!.renderedText).toContain('Call channel_read to get the files')
+    expect(messages[0]!.renderedText).toContain('after the picture')
+    expect(messages[0]!.renderedText).toContain('call channel_read with before')
     await markRead()
-    // The cursor stops before the post with files, so channel_read returns it with them.
+    // Nothing is held back: the cursor is past the picture, and what is left to read is empty.
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
+    ).toEqual([])
+    // Its files are placed by naming the post, as history does.
+    expect(
+      (
+        await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner', false, {
+          before: 2,
+          limit: 1,
+        })
+      ).messages,
     ).toMatchObject([{ uploads: ['g1'] }])
+  })
+
+  test('a post with files at the head of the page does not freeze the cursor (#6460)', async () => {
+    await postPicture()
+    await say('newer')
+    const first = await deliver('agent-b', [firstNotice()])
+
+    await first.markRead()
+    await say('newest')
+    const second = await deliver('agent-b', [firstNotice()])
+
+    expect(second.messages[0]!.renderedText).not.toContain('the picture')
+    expect(second.messages[0]!.renderedText).toContain('newest')
+  })
+
+  test('a post with files alone on the page is read once shown', async () => {
+    await postPicture()
+    const { messages, markRead } = await deliver('agent-b', [firstNotice()])
+
+    expect(messages[0]!.renderedText).toContain('the picture')
+    await markRead()
+    expect((await deliver('agent-b', [firstNotice()])).messages).toEqual([])
+  })
+
+  test('channel_read names each post for message_react, and shows no reactions or rating', async () => {
+    await postChannelMessage(await channel(), { id: 'post-1', text: 'ship it?', metadata: person })
+    await agentMessages().updateOne(
+      { messageId: 'post-1' },
+      {
+        $set: {
+          reactions: [{ emoji: '👍', by: { type: 'user', id: 'x', name: 'X' }, at: new Date() }],
+          feedback: { rating: 'up', userId: 'x', updatedAt: new Date() },
+        },
+      },
+    )
+    const [read] = (await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')).messages
+
+    expect(read).toMatchObject({ messageId: 'post-1' })
+    expect(read).not.toHaveProperty('reactions')
+    expect(read).not.toHaveProperty('feedback')
   })
 
   test('a resent message is neither stored, announced nor unread again', async () => {
@@ -536,18 +656,14 @@ describe('a person’s post a turn ended without answering', () => {
       { $set: { agentSessionIds: ['agent-a'] } },
     )
 
-  test('wakes the Bot once more to answer in its chat, and only once', async () => {
+  test('wakes the Bot again to answer in its chat', async () => {
     await oneToOne()
     await say('Is the deploy done?')
     await settle()
-    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns.map((turn) => turn.sessionId)).toEqual(Array(1 + MAX_REMINDERS).fill('agent-a'))
     expect(turns[1]!.text).toStartWith(unansweredNotice({ sessionId: 'channel' }))
     // The post it left unanswered is shown again.
     expect(turns[1]!.text).toContain('Is the deploy done?')
-    // A new post is a new question: it may be reminded of that one too.
-    await say('Hello?')
-    await settle()
-    expect(turns).toHaveLength(4)
   })
 
   test('a turn an answer to its question card woke is reminded too', async () => {
@@ -579,7 +695,7 @@ describe('a person’s post a turn ended without answering', () => {
 
     await run
     await settle()
-    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns.map((turn) => turn.sessionId)).toEqual(Array(1 + MAX_REMINDERS).fill('agent-a'))
     expect(turns[1]!.text).toStartWith(unansweredNotice({ sessionId: 'channel' }))
     expect(turns[1]!.text).toContain('Owner: us-east')
   })
@@ -592,22 +708,89 @@ describe('a person’s post a turn ended without answering', () => {
     expect(turns).toHaveLength(1)
   })
 
-  test('in a group, only its lead is woken again', async () => {
+  test('a group without a lead wakes every Bot that stayed silent again', async () => {
     await say('Anyone?')
     await settle()
+    // Each Bot: its wake, then its reminders (#6346).
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1 + MAX_REMINDERS)
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b')).toHaveLength(1 + MAX_REMINDERS)
+  })
+
+  test('a Bot that stays silent through a reminder is reminded again, up to a cap', async () => {
+    await oneToOne()
+    await say('Is the deploy done?')
+    await settle()
+    expect(turns).toHaveLength(1 + MAX_REMINDERS)
+    expect(
+      turns
+        .slice(1)
+        .every((turn) => turn.text.startsWith(unansweredNotice({ sessionId: 'channel' }))),
+    ).toBe(true)
+    // A new post starts the count again.
+    await say('Hello?')
+    await settle()
+    expect(turns).toHaveLength(2 * (1 + MAX_REMINDERS))
+  })
+
+  test('a reminder reaches the Bot as a Nuphos notice', async () => {
+    await oneToOne()
+    const senders: (string | undefined)[] = []
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ messages }) => {
+        senders.push(parseMessageMetadata(messages.at(-1)?.metadata)?.sender.id)
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+    await say('Is the deploy done?')
+    await settle()
+    expect(senders[1]).toBe('nuphos:channel-reminder:channel')
+    expect(resourceInstructions(senders[1]!)).toStartWith('Nuphos notice')
+  })
+
+  test('a Bot that answers its reminder is not reminded again', async () => {
+    await oneToOne()
+    // Silent on its wake, answering from its first reminder on.
+    let wakes = 0
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId, messages }) => {
+        const part = messages.at(-1)?.parts[0]
+
+        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+        if (++wakes === 2) await postAsAgent('channel', { sessionId, title: 't' }, 'Done.')
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+    await say('Is the deploy done?')
+    await settle()
     expect(turns).toHaveLength(2)
+  })
+
+  test('in a group without a lead, the rest stop once one Bot answers', async () => {
+    answering.add('agent-a')
+    await say('Anyone?')
+    await settle()
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1)
+    // agent-b's reminder finds the newest post is agent-a's answer.
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b').length).toBeLessThan(
+      1 + MAX_REMINDERS,
+    )
+  })
+
+  test('in a group with a lead, only its lead is woken again', async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },
       { $set: { leadAgentSessionId: 'agent-b' } },
     )
-    await say('Lead?')
+    await say('Anyone?')
     await settle()
-    expect(
-      turns
-        .slice(2)
-        .map((turn) => turn.sessionId)
-        .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(['agent-a', 'agent-b', 'agent-b'])
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1)
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b')).toHaveLength(1 + MAX_REMINDERS)
   })
 })
 
@@ -966,6 +1149,18 @@ describe('reading a channel', () => {
     })
   })
 
+  test("the wake notice shows a post a Task wrote in its Bot's name as the Bot's", async () => {
+    await say('done', { ...agentSpeaker('agent-a'), sourceSessionId: 'task-a' })
+    const notice = wakes.find((wake) => wake.sessionId === 'agent-b')!.message as never as {
+      id: string
+      metadata: MessageMetadata
+      renderedText: string
+    }
+    const [message] = (await withChannelPosts('agent-b', 'agent-b-owner', [notice])).messages
+
+    expect(message!.metadata.channelPost?.sender).toMatchObject({ type: 'agent', id: 'agent-a' })
+  })
+
   test("a post's preview is its first line as plain text", () => {
     expect(firstLine('```ts\nconst a = 1\n```')).toBe('const a = 1')
     expect(firstLine('## See [the run](https://x.y) > now')).toBe('See the run > now')
@@ -1051,6 +1246,26 @@ describe('reading a channel', () => {
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(2)
   })
 
+  test('a refused wake turn is queued again when looking for its answer fails', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { agentSessionIds: ['agent-a'], 'agentReadIndex.agent-a': -1 } },
+    )
+    await say('needs a reply')
+    const pending = await listPendingUserMessages('agent-a-owner', 'agent-a')
+
+    await wakeTurn(async () => {
+      replyLookupFails = true
+      throw new AppError(409, 'runtime_not_accepting_message', 'Busy.')
+    })
+
+    expect(pending).toHaveLength(1)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual(
+      pending.map((m) => m.id),
+    )
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+  })
+
   test("an agent's own posts are not unread, so they never push others' off the page", async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },
@@ -1066,6 +1281,18 @@ describe('reading a channel', () => {
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
     ).toHaveLength(50)
+  })
+
+  test('a Bot reads what its Task posted in its name, not its own posts', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { 'agentReadIndex.agent-a': -1 } },
+    )
+    await say('from itself', agentSpeaker('agent-a'))
+    await say('from its Task', { ...agentSpeaker('agent-a'), sourceSessionId: 'task-a' })
+    const page = await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')
+
+    expect(indexes(page)).toEqual([1])
   })
 
   test('says when there is more to read', async () => {
@@ -1163,7 +1390,7 @@ test("a Slack channel's hidden record tells no one in Nuphos, not even who conne
 describe('an agent speaks in a channel only with channel_post', () => {
   const agentPosts = async () =>
     (
-      await agentMessages().find({ sessionId: 'channel', userId: 'channel-owner' }).toArray()
+      await agentMessages().find({ sessionId: 'channel', userId: 'agent-a-owner' }).toArray()
     ).filter(
       (message) => (message.metadata as MessageMetadata | undefined)?.sender.type === 'agent',
     )
@@ -1464,6 +1691,19 @@ describe('a channel wake cut off by a runtime restart', () => {
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
   })
 
+  test('is asked again when looking for the Bot’s answer fails', async () => {
+    await say('anyone there?')
+    const pending = await listPendingUserMessages('agent-a-owner', 'agent-a')
+
+    replyLookupFails = true
+    await cutOff(pending)
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual(
+      pending.map((m) => m.id),
+    )
+  })
+
   test('a Trigger fire in the same turn is queued again when the Bot answered the channel', async () => {
     const triggerId = new ObjectId()
 
@@ -1544,5 +1784,150 @@ describe('a channel wake whose turn ran out of usage', () => {
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
     expect(await failures()).toHaveLength(1)
+  })
+})
+
+describe('an agent message a turn ended without answering (#5833)', () => {
+  let turns: { sessionId: string; text: string }[] = []
+  // What the agent's turn records after the message: a reply, or only its own text.
+  let reply: unknown[] = [{ type: 'text', text: 'Rejected.' }]
+
+  beforeEach(async () => {
+    await seed('lead')
+    turns = []
+    reply = [{ type: 'text', text: 'Rejected.' }]
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId, messages }) => {
+        const last = messages.at(-1)!
+        const part = last.parts[0]
+        const agent = (await agentConversations().findOne({ sessionId }))!
+        const stored = await agentMessages().countDocuments({ sessionId })
+
+        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+        for (const [offset, message] of [
+          { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
+          { id: `${last.id}-reply`, role: 'assistant', parts: reply },
+        ].entries())
+          await agentMessages().insertOne({
+            sessionId,
+            userId: agent.userId,
+            index: stored + offset,
+            messageId: message.id,
+            role: message.role,
+            parts: message.parts,
+            metadata: message.metadata,
+            createdAt: new Date(),
+          } as never)
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+  })
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+  async function delegate(id = 'delegation') {
+    const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+    const { run } = await startConversationTurn(
+      {
+        userId: agent.userId,
+        teamId: TEAM,
+        targetSessionId: 'agent-a',
+        messageId: id,
+        locale: 'en-US',
+      },
+      agent,
+      'Review ORB-001 and sign off or reject.',
+      'agent.thread',
+      agentSpeaker('lead'),
+    )
+
+    await run
+    await settle()
+  }
+
+  test('wakes it once more to send the result to the agent that asked', async () => {
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns[1]!.text).toContain('threadId lead')
+    expect(turns[1]!.text).toContain('send_message_to_thread')
+  })
+
+  test('a turn that sent the result is not woken again', async () => {
+    reply = [
+      { type: 'tool-send_message_to_thread', input: { threadId: 'lead', prompt: 'Rejected.' } },
+    ]
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('a turn that reported with report_task is not woken again', async () => {
+    reply = [{ type: 'dynamic-tool', toolName: 'mcp__nuphos-tools__report_task', input: {} }]
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('the agent that asked first is not woken to answer the report it gets back', async () => {
+    await agentMessages().insertOne({
+      sessionId: 'lead',
+      userId: 'lead-owner',
+      index: 0,
+      messageId: 'asked',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Review ORB-001.' }],
+      metadata: agentSpeaker('agent-a'),
+      createdAt: new Date(Date.now() - 60_000),
+    } as never)
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('several messages from one sender in a batch start one reminder', async () => {
+    const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+    const batch = ['one', 'two'].map((id) => ({
+      id,
+      source: 'agent.thread' as const,
+      metadata: agentSpeaker('lead'),
+    }))
+
+    for (const [index, m] of batch.entries())
+      await agentMessages().insertOne({
+        sessionId: 'agent-a',
+        userId: agent.userId,
+        index,
+        messageId: m.id,
+        role: 'user',
+        parts: [],
+        metadata: m.metadata,
+        createdAt: new Date(),
+      } as never)
+    await remindUnanswered(agent, batch as never, 'stop', async (...args) =>
+      startConversationTurn(...args),
+    )
+    await settle()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('an archived sender is not woken for', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'lead' },
+      { $set: { archivedAt: new Date() } },
+    )
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('a message from a Task of its own needs no answer', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'lead' },
+      { $set: { parentSessionId: 'agent-a' } },
+    )
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('a Task’s report to its parent needs no answer', async () => {
+    await delegate('task-report-1')
+    expect(turns).toHaveLength(1)
   })
 })

@@ -29,6 +29,37 @@ struct RuntimeObservation: Equatable, Sendable {
     func typing(in channelId: String) -> Bool {
         turnActive && snapshot["channelIds"]?.arrayValue?.contains { $0.stringValue == channelId } == true
     }
+    /// A turn held on a question, a tool approval or any other request runs no
+    /// step: the card it put in the chat is what answers it (Desktop's `Typing`).
+    var holdsRequest: Bool { snapshot["requests"]?.arrayValue?.isEmpty == false }
+    /// What a chat's line can say the agent is doing in its own words, as
+    /// Desktop's `stepOf` ranks it: the words on the call it is running, then a
+    /// command or a tool's own name (which the line never says, so nil), then
+    /// its plan entry. Nil when it said nothing.
+    var ownWords: String? {
+        let running: Set<String> = ["running", "in_progress", "pending"]
+        let tools = Array((snapshot["tools"]?.arrayValue ?? []).reversed())
+        func isRunning(_ tool: JSONValue) -> Bool { running.contains(tool["status"]?.stringValue ?? "") }
+        func has(_ value: JSONValue?) -> Bool { !(value?.stringValue ?? "").isEmpty }
+        if let said = tools.first(where: { isRunning($0) && has($0["description"]) }) {
+            return Self.oneLine(said["description"]?.stringValue ?? "")
+        }
+        // A command says what runs, not why; a tool's name is no sentence either.
+        let shell = tools.contains { $0["terminal"]?["status"]?.stringValue == "running" && has($0["terminal"]?["command"]) }
+        if shell || tools.contains(where: { isRunning($0) && has($0["title"]) }) { return nil }
+        if phase == "plan", has(snapshot["label"]) { return Self.oneLine(snapshot["label"]?.stringValue ?? "") }
+        return nil
+    }
+    /// Desktop's `heldWords`: the words its running step put on itself, or the
+    /// last words while a step describes none, so one line stands through the
+    /// work. A closed line forgets, so the next turn never opens on the last one's words.
+    static func heldWords(previous: String, _ observation: RuntimeObservation?, open: Bool) -> String {
+        guard open else { return "" }
+        return observation?.ownWords ?? previous
+    }
+    private static func oneLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
     /// The turn ended while runtime-owned background tools or tasks keep running.
     var backgroundRunning: Bool {
         !turnActive && snapshot["schemaVersion"]?.numberValue == 2 && phase == "background_tools"

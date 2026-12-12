@@ -1,6 +1,12 @@
 package ai.nuphos.android
 
 import androidx.compose.runtime.MutableState
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import ai.nuphos.android.model.ChatRow
+import ai.nuphos.android.ui.chat.FailedSubmission
+import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.nuphos.android.data.AgentChatApi
 import ai.nuphos.android.data.Http
@@ -24,6 +30,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Each error `POST /agent/chat` answers with, in the shape the backend's error handler sends. */
 @RunWith(AndroidJUnit4::class)
 class ChatConflictCodesDeviceTest {
+    @get:org.junit.Rule val compose = createComposeRule()
     private val token = "synthetic-conflict"
     private val originals = mutableMapOf<String, OkHttpClient>()
     private var savedAccess: Any? = null
@@ -234,6 +241,85 @@ class ChatConflictCodesDeviceTest {
         assertEquals(1, session.messages.count { it.text == "Next" })
         assertEquals(1, session.messages.count { it.text == "Reply" })
         assertNull(session.error)
+    }
+
+    private fun waitForTurn(session: ChatSession, posts: Int) {
+        val until = System.currentTimeMillis() + 15_000
+        while ((posted.size < posts || session.isStreaming) && System.currentTimeMillis() < until) Thread.sleep(50)
+        assertFalse(session.isStreaming)
+        Thread.sleep(600)
+    }
+    /** Retry sends the rejected message again with the id it had, and the rejection is gone. */
+    @Test fun retryingARejectedMessageSendsItOnceWithTheSameId() {
+        answers += 409 to error("conversation_busy", "busy")
+        val session = send()
+        assertTrue(session.canRetryRejected)
+        runBlocking(Dispatchers.Main) { session.retryRejected() }
+        waitForTurn(session, 2)
+        assertEquals(2, posted.size)
+        assertEquals(userIds(posted[0]).last(), userIds(posted[1]).last())
+        assertNull(session.rejectedSubmission)
+        assertNull(session.error)
+        assertEquals(1, session.messages.count { it.text == "Next" })
+    }
+    /** Sending something else would drop the rejected message, so the composer waits for Retry or Edit. */
+    @Test fun aNewMessageWaitsWhileARejectedOneIsShown() {
+        answers += 409 to error("conversation_busy", "busy")
+        val session = send()
+        runBlocking(Dispatchers.Main) {
+            assertFalse(session.canSubmit)
+            assertFalse(session.send("Another"))
+        }
+        assertEquals(1, posted.size)
+        assertEquals("Next", session.rejectedSubmission?.text)
+    }
+    /** Edit hands the message back and takes its reason with it. */
+    @Test fun editingARejectedMessageClearsItsReason() {
+        answers += 409 to error("conversation_busy", "busy")
+        val session = send()
+        assertNotNull(session.error)
+        val draft = runBlocking(Dispatchers.Main) { session.editRejected() }
+        assertEquals("Next", draft?.text)
+        assertNull(session.rejectedSubmission)
+        assertNull(session.error)
+        assertTrue(session.canSubmit)
+    }
+
+    /** The bubble's buttons act on the real session: Retry resends the same message, Edit hands it back. */
+    @Test fun theBubbleButtonsDriveTheRealSession() {
+        answers += 409 to error("conversation_busy", "busy")
+        val session = send()
+        compose.setContent {
+            NuphosTheme {
+                Surface {
+                    val failed = ChatRow.rows(session).filterIsInstance<ChatRow.Failed>().firstOrNull()
+                    if (failed != null) FailedSubmission(failed, session.canRetryRejected, session::retryRejected, { session.editRejected() })
+                }
+            }
+        }
+        compose.onNodeWithText("Next").assertIsDisplayed()
+        compose.onAllNodesWithText("This task is busy with another reply.").assertCountEquals(1)
+        compose.onNodeWithTag("failed-submission-retry").performClick()
+        waitForTurn(session, 2)
+        assertEquals(userIds(posted[0]).last(), userIds(posted[1]).last())
+        compose.onNodeWithTag("failed-submission").assertDoesNotExist()
+        assertEquals(1, session.messages.count { it.text == "Next" })
+    }
+    @Test fun editingFromTheBubbleLeavesNoReasonBehind() {
+        answers += 409 to error("conversation_busy", "busy")
+        val session = send()
+        compose.setContent {
+            NuphosTheme {
+                Surface {
+                    val failed = ChatRow.rows(session).filterIsInstance<ChatRow.Failed>().firstOrNull()
+                    if (failed != null) FailedSubmission(failed, session.canRetryRejected, session::retryRejected, { session.editRejected() })
+                }
+            }
+        }
+        compose.onNodeWithTag("failed-submission-edit").performClick()
+        compose.onNodeWithTag("failed-submission").assertDoesNotExist()
+        assertNull(session.error)
+        assertNull(session.rejectedSubmission)
     }
 
     @Test fun aStartingRuntimeIsWaitedForWithTheSameMessage() {

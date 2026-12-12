@@ -327,6 +327,29 @@ class MobileOnboardingReleaseDeviceTest {
         assertTrue("skip after a failed Box reached the Bot import: $requests", requests.none { "bot-imports" in it || "agent/conversations" in it })
     }
 
+    @Test fun aBoxStillStartingAMinuteInOffersContinueAndCreatesNoBot() {
+        boxState = "creating"
+        val (user, token) = signedIn("new")
+        show(user, token)
+        assertTrue("a new account landed on Home instead of the onboarding tour: $requests", waitFor(never = ::homeShown, shown = ::tourShown))
+        walkToClaim()
+        // The page's minute runs on the test clock from the tap.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.mainClock.advanceTimeBy(55_000)
+        assertEquals("Continue or Skip was offered before the minute was up", 0, count("onboarding.next") + count("onboarding.claim.skip"))
+        compose.mainClock.advanceTimeBy(10_000)
+        assertTrue("a Box still starting a minute in offered no Continue: $requests", enabledButton(app.getString(R.string.onboarding_continue)))
+        assertTrue("a Box still starting a minute in was not called slow",
+            compose.onAllNodes(hasText("Taking longer than usual")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the Box was never polled: $requests", "GET agent/devices" in requests)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(20_000) { homeShown() }
+        assertFalse(botShown())
+        assertTrue("Continue while the Box was starting reached the Bot import: $requests", requests.none { "bot-imports" in it || "agent/conversations" in it })
+    }
+
     @Test fun anImportThatFailsShowsWhyAndCreateCanBeRetried() = importFailsThenRetries(
         """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"failed","error":"The fixture refused this import."}]}""")
 

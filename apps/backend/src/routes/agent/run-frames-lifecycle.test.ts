@@ -1,18 +1,10 @@
 import '@/routes/agent'
 
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 
-import { usePosthog } from '@/lib/test/doubles/posthog'
 import { useRedis } from '@/lib/test/doubles/redis'
 
-const phases: unknown[] = []
-
 useRedis({ redisEnabled: () => false, withRedis: () => Promise.resolve(null) })
-usePosthog({
-  capture: (_event, options) => {
-    phases.push(options?.properties?.phase)
-  },
-})
 
 const { appendAgentRunDone, appendAgentRunTurnComplete, finishAgentRun } =
   await import('./run-frames')
@@ -22,13 +14,20 @@ const { createAgentRun } = await import('./run-registry')
 // Each terminal frame used to add another, twice per run, with nothing the others lack.
 test('a run that ends reports its end once', () => {
   const run = createAgentRun('user-a', 'session-a', 'stream-a')
+  const events: unknown[] = []
+  const log = spyOn(console, 'log').mockImplementation((line: unknown) => {
+    events.push((JSON.parse(String(line)) as { event?: unknown }).event)
+  })
 
-  phases.length = 0
-  appendAgentRunTurnComplete(run)
-  appendAgentRunDone(run)
-  finishAgentRun(run)
+  try {
+    appendAgentRunTurnComplete(run)
+    appendAgentRunDone(run)
+    finishAgentRun(run)
+  } finally {
+    log.mockRestore()
+  }
 
-  expect(phases.filter((phase) => String(phase).startsWith('agent.chat.run.'))).toEqual([
+  expect(events.filter((event) => String(event).startsWith('agent.chat.run.'))).toEqual([
     'agent.chat.run.finished',
   ])
 })

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide chevron-left (ISC, derived from Feather, MIT), as the iOS asset lucide-chevron-left: 16 point, stroke 1.8. See dock_lucide_x.xml for the full notices. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="16dp" android:height="16dp" android:viewportWidth="24" android:viewportHeight="24"><path android:pathData="m15 18-6-6 6-6" android:fillColor="@android:color/transparent" android:strokeColor="#000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/></vector>

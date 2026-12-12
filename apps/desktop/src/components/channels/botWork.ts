@@ -1,4 +1,4 @@
-import { attentionInputRequests } from '../../lib/agentInputRequests.ts'
+import { waitingInputRequests } from '../../lib/agentInputRequests.ts'
 import { runtimeTypingIn, runtimeTurnActive } from '../../lib/runtimeExecution.ts'
 import { subAgentState } from '../../lib/subAgentState.ts'
 import { activityOf } from '../sidebar/bot-activity.ts'
@@ -86,7 +86,7 @@ export function botWorkOf(bot: Run | undefined, kids: Run[], channelId: string):
   }))
   const open = [
     ...approvals,
-    ...[...(bot ? [bot] : []), ...kids].flatMap((run) => attentionInputRequests(run.conversation)),
+    ...[...(bot ? [bot] : []), ...kids].flatMap((run) => waitingInputRequests(run.conversation)),
   ].sort((a, b) => a.askedAt.localeCompare(b.askedAt))
   const oldest = open.at(0)
 

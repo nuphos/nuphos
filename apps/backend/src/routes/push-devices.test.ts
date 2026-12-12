@@ -45,6 +45,7 @@ app.route(
     async (userId, teamId, sessionId) => {
       if (userId !== 'user-1' || teamId !== 'team-1') return null
       if (sessionId === 'readable') return { title: 'Fix login' }
+      if (sessionId === 'bot') return { title: 'Triage', bot: true }
 
       return sessionId === 'untitled' ? {} : null
     },
@@ -183,6 +184,11 @@ describe('Live Activity registration', () => {
   test('a readable conversation without a title still gets a row', async () => {
     expect((await putActivity({ sessionId: 'untitled' })).status).toBe(200)
     expect(activities.map((a) => a.row)).toEqual([{ teamId: 'team-1', title: '' }])
+  })
+
+  test('accepts a Bot without putting it on the card', async () => {
+    expect((await putActivity({ sessionId: 'bot' })).status).toBe(200)
+    expect(activities).toEqual([])
   })
 
   test('refuses a conversation the user cannot read', async () => {

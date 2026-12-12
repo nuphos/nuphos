@@ -1,4 +1,3 @@
-import AVFoundation
 import QuickLook
 import SwiftUI
 
@@ -141,7 +140,9 @@ struct TransferCard: View {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             Group {
                 if file.isVideo {
-                    VideoFrame(url: url)
+                    // A video this device just sent draws from its copy at once; others decode from the link.
+                    let copy = TransferFiles.path(file)
+                    VideoFrame(url: FileManager.default.fileExists(atPath: copy.path) ? copy : url)
                 } else {
                     CopiedImage(file: file) { image in
                         image.resizable().scaledToFill()
@@ -161,11 +162,7 @@ struct TransferCard: View {
                 if opening == file.id {
                     ProgressView()
                 } else if file.isVideo {
-                    LucideIcon("play")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
-                        .background(.black.opacity(0.6), in: Circle())
+                    PlayGlyph()
                 }
             }
         } else {
@@ -265,27 +262,5 @@ private struct CopiedImage<Content: View, Placeholder: View>: View {
             if let image = phase.image { content(image) } else { placeholder() }
         }
         .task(id: file.id) { copy = try? await TransferFiles.localCopies(of: [file], tapped: file) { [file] }[file.id] }
-    }
-}
-
-/// A video's first frame, read from the stream without downloading the file.
-/// Black until it decodes, or if it can't.
-private struct VideoFrame: View {
-    let url: URL
-    @State private var frame: CGImage?
-
-    var body: some View {
-        ZStack {
-            Color.black
-            if let frame { Image(decorative: frame, scale: 1).resizable().scaledToFill() }
-        }
-        // Its link is renewed before it runs out; a frame already read stays.
-        .task(id: url) {
-            guard frame == nil else { return }
-            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 252, height: 252)
-            frame = try? await generator.image(at: .zero).image
-        }
     }
 }

@@ -103,7 +103,7 @@ enum OnboardingConnectorsTests {
            let strings = json["strings"] as? [String: Any] {
             for tool in OnboardingConnectors.tools {
                 let entry = (strings[tool.tryPrompt.key] as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
-                for locale in ["zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es"] {
+                for locale in ["zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es", "fr"] {
                     check(entry[locale] != nil, "\(tool.key)'s try prompt has \(locale)")
                 }
             }

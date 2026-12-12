@@ -15,9 +15,10 @@ import { BANNER, bannerCopy } from './agentBannerVariants'
 import { agentProblem } from './agentRowFix'
 import { CreditMeter } from './CreditMeter'
 import { dismissCredit } from './creditSnooze'
+import { useDeletedFreeBox } from './deletedFreeBox'
 import { dismissDisk } from './diskSnooze'
 import { ConversationActivityBadges } from './historyRows'
-import { runtimeGone, selectedAgentReachability } from './runtimeControlSignOut'
+import { deletedFreeBoxText, runtimeGone, selectedAgentReachability } from './runtimeControlSignOut'
 import { useAskedName } from './signInAsks'
 import { slackThreadFallbackUrl } from './slackThreadUrl'
 import { useClearCachesFix } from './useClearCachesFix'
@@ -160,6 +161,8 @@ export function AgentStatusBanner({
   // open for, not the one the conversation just moved to.
   const [said, setSaid] = useState({ kind: active, control })
   const { kind: shown, control: spoken } = said
+  const boxDeleted = useDeletedFreeBox(spoken.teamId, spoken.value?.id, shown === 'gone')
+  const deleted = shown === 'gone' && boxDeleted
   const selected = spoken.options?.find((instance) => instance.id === spoken.value?.id)
   // The same fix the picker offers for this agent, so the two never disagree.
   const { fixes, dialogs } = usePickerFixes({
@@ -179,7 +182,8 @@ export function AgentStatusBanner({
 
   if (active && (active !== shown || control !== spoken)) setSaid({ kind: active, control })
   if (notice && JSON.stringify(notice) !== JSON.stringify(noticed)) setNoticed(notice)
-  const variant = shown ? BANNER[shown] : null
+  // A Box the cleanup deleted is not a fault, so it is not shown as an error.
+  const variant = shown ? BANNER[deleted ? 'paused' : shown] : null
   let copy: BannerCopy = { text: '', action: null }
 
   if (shown && isNotice(shown))
@@ -198,6 +202,7 @@ export function AgentStatusBanner({
       { ...fixes, ...(askedName && { askedName }) },
       onSwitchAgent,
     )
+  if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
   if (shown === 'offline' && !unreachableOf(spoken) && spoken.offlineAgent)
     copy = {
       text: t('{name}’s computer is offline.', { name: spoken.offlineAgent }),

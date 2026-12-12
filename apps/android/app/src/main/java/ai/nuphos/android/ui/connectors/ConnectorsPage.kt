@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -34,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.nuphos.android.model.*
 import ai.nuphos.android.session.ConnectorsStore
+import ai.nuphos.android.session.PersonalSignIn
+import ai.nuphos.android.session.rememberPersonalSignInBrowser
 import ai.nuphos.android.ui.LocalConnectorsStore
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
@@ -44,7 +47,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun ConnectorsPage() {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val store = LocalConnectorsStore.current
+    val store = checkNotNull(LocalConnectorsStore.current) { "ConnectorsStore not provided" }
     val context = LocalContext.current
     val browserFailed = stringResource(R.string.connectors_browser_failed)
     val logoLoader = rememberConnectorImageLoader()
@@ -52,7 +55,11 @@ fun ConnectorsPage() {
     var catalog by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var form by remember { mutableStateOf<ConnectorProvider?>(null) }
-    LaunchedEffect(store.team?.id) { catalog = false; form = null; query = "" }
+    // A personal sign-in's failure; a team connector's stays in the store's actionError.
+    var personalError by remember { mutableStateOf<String?>(null) }
+    var disconnecting by remember { mutableStateOf<PersonalCredential?>(null) }
+    val openBrowser = rememberPersonalSignInBrowser(store)
+    LaunchedEffect(store.team?.id) { catalog = false; form = null; query = ""; personalError = null; disconnecting = null; store.refreshPersonal() }
     BackHandler(store.pending != null) { scope.launch { store.cancel() } }
     fun openCatalog() { if (store.canAdd) { query = ""; catalog = true } }
     fun add(provider: ConnectorProvider) {
@@ -66,15 +73,28 @@ fun ConnectorsPage() {
             }
         }
     }
+    /** Signs in to the member's own [provider], as Desktop's My connections: any member may. */
+    fun connectPersonal(provider: String) {
+        val teamId = store.team?.id ?: return
+        if (store.connectingPersonal != null || store.disconnectingPersonal != null) return
+        personalError = null
+        scope.launch {
+            when (val result = store.connectPersonal(provider, teamId, openBrowser)) {
+                PersonalSignIn.Saved -> store.refreshPersonal()
+                is PersonalSignIn.Failed -> personalError = result.message
+                PersonalSignIn.Cancelled -> Unit
+            }
+        }
+    }
     PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isNotEmpty(),
-        onRefresh = { if (store.team != null && !store.busy) scope.launch { store.refresh() } },
+        onRefresh = { if (store.team != null && !store.busy) scope.launch { launch { store.refreshPersonal() }; store.refresh() } },
         modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.fillMaxSize().testTag("connector-inventory-list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
             item {
                 if (store.team == null) Text(stringResource(R.string.connectors_select_team))
                 store.notice?.let { Text(it, Modifier.padding(vertical = 8.dp)) }
-                store.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
+                (personalError ?: store.actionError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
                 store.pending?.let { pending ->
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                         Column(Modifier.padding(16.dp)) {
@@ -85,16 +105,35 @@ fun ConnectorsPage() {
                     }
                 }
                 if (store.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            val team = store.team
+            if (team != null && store.personalAvailable) {
+                item(key = "personal:title") {
+                    ConnectorSectionTitle(stringResource(R.string.connectors_personal_title))
+                    Text(stringResource(R.string.connectors_personal_intro), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                        fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                itemsIndexed(PersonalConnectors.all, key = { _, entry -> "personal:${entry.provider}" }) { index, entry ->
+                    PersonalConnectorRow(entry, PersonalConnectors.accounts(store.personalCredentials, entry.provider, team.id),
+                        needsGoogleClient = PersonalConnectors.isGoogle(entry.provider) && store.googleClientMissing,
+                        connecting = store.connectingPersonal == entry.provider,
+                        enabled = store.connectingPersonal == null && store.disconnectingPersonal == null,
+                        shape = connectorRowShape(index, PersonalConnectors.all.size), last = index == PersonalConnectors.all.lastIndex,
+                        logoLoader = logoLoader, onConnect = { connectPersonal(entry.provider) }, onDisconnect = { disconnecting = it })
+                }
+            }
+            if (team != null) item(key = "shared:title") {
+                ConnectorSectionTitle(stringResource(R.string.connectors_shared_title))
                 if (store.phase == ConnectorsStore.Phase.Failed) {
                     Text(store.loadError ?: stringResource(R.string.connectors_load_failed), color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = { scope.launch { store.refresh() } }) { Text(stringResource(R.string.connectors_retry)) }
                 }
             }
             if (store.phase == ConnectorsStore.Phase.Loading && store.inventory.rows.isEmpty()) item {
-                Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxWidth().height(if (store.personalAvailable) 120.dp else 320.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
             if (store.phase == ConnectorsStore.Phase.Loaded && store.inventory.rows.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 72.dp),
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (store.personalAvailable) 32.dp else 72.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Icon(Icons.Outlined.Link, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.connectors_empty_title), style = MaterialTheme.typography.titleLarge)
@@ -144,8 +183,25 @@ fun ConnectorsPage() {
                     }
                 }
             }
+            // A member cannot add a team connector; say who can rather than leave the section without a way forward.
+            if (store.inventory.rows.isNotEmpty() && store.team?.isAdministrator != true) item {
+                Text(stringResource(R.string.connectors_empty_body_member), Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                    fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+    disconnecting?.let { account ->
+        val name = PersonalConnectors.named(account.provider)?.title ?: account.provider
+        AlertDialog(onDismissRequest = { disconnecting = null },
+            title = { Text(stringResource(R.string.connectors_personal_disconnect_title, name)) },
+            text = { Text(stringResource(PersonalConnectors.disconnectDescription(account.provider), account.login)) },
+            confirmButton = {
+                TextButton(onClick = { disconnecting = null; personalError = null; scope.launch { store.disconnectPersonal(account) } },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("personal-disconnect-confirm")) { Text(stringResource(R.string.connectors_personal_disconnect)) }
+            },
+            dismissButton = { TextButton(onClick = { disconnecting = null }) { Text(stringResource(R.string.cancel)) } })
     }
     if (catalog) {
         ModalBottomSheet(onDismissRequest = { catalog = false }, containerColor = MaterialTheme.colorScheme.background,
@@ -205,6 +261,66 @@ private fun errorText(error: ConnectorError, field: ConnectorField) = when (erro
     ConnectorError.Invalid -> stringResource(R.string.connectors_error_invalid, stringResource(field.title))
     ConnectorError.NeedApiToken -> stringResource(R.string.connectors_error_need_api_token)
     ConnectorError.NeedTokenOrLogin -> stringResource(R.string.connectors_error_need_token_or_login)
+}
+
+@Composable
+private fun ConnectorSectionTitle(text: String) {
+    Text(text, Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium)
+}
+
+/**
+ * One service under My connections, as Desktop's `PersonalAccountManager`: Connect when no account
+ * applies in this team, otherwise each account with its own Disconnect, Reconnect for one the
+ * provider refused, and Connect another account for GitHub and Linear.
+ */
+@Composable
+private fun PersonalConnectorRow(entry: PersonalConnectors.Entry, accounts: List<PersonalCredential>, needsGoogleClient: Boolean,
+                                 connecting: Boolean, enabled: Boolean, shape: androidx.compose.ui.graphics.Shape, last: Boolean,
+                                 logoLoader: coil3.ImageLoader, onConnect: () -> Unit, onDisconnect: (PersonalCredential) -> Unit) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(color = MaterialTheme.colorScheme.surface, shape = shape, modifier = Modifier.fillMaxWidth().testTag("personal-${entry.provider}")) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp).heightIn(min = 36.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ConnectorLogo(entry.provider, logoLoader)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(entry.title, fontSize = 15.sp, lineHeight = 20.sp)
+                    if (accounts.isEmpty()) {
+                        Text(stringResource(entry.summary), fontSize = 12.sp, lineHeight = 16.sp, color = secondary)
+                        // Only when no account applies yet, as Desktop: one already connected keeps working.
+                        if (needsGoogleClient) Text(stringResource(R.string.connectors_personal_google_client), fontSize = 12.sp, lineHeight = 16.sp, color = secondary)
+                    }
+                }
+                when {
+                    connecting -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                    accounts.isEmpty() -> TextButton(onClick = onConnect, enabled = enabled && !needsGoogleClient,
+                        modifier = Modifier.testTag("personal-connect-${entry.provider}")) { Text(stringResource(R.string.connectors_connect)) }
+                }
+            }
+            accounts.forEach { account ->
+                Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(buildString {
+                        append(if (account.reconnectRequired) account.login else stringResource(R.string.connectors_personal_connected_as, account.login))
+                        account.workspaceName?.let { append(" · ").append(it) }
+                    }, Modifier.weight(1f), fontSize = 12.sp, lineHeight = 16.sp, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (account.reconnectRequired) Text(" · " + stringResource(R.string.connectors_personal_reconnect_required),
+                        fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.error, maxLines = 1)
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (account.reconnectRequired) TextButton(onClick = onConnect, enabled = enabled) { Text(stringResource(R.string.connectors_personal_reconnect)) }
+                    TextButton(onClick = { onDisconnect(account) }, enabled = enabled,
+                        modifier = Modifier.testTag("personal-disconnect-${account.id}")) { Text(stringResource(R.string.connectors_personal_disconnect)) }
+                }
+            }
+            if (accounts.isNotEmpty() && entry.provider in PersonalConnectors.multiAccount && !connecting)
+                TextButton(onClick = onConnect, enabled = enabled, modifier = Modifier.padding(start = 40.dp)) {
+                    Text(stringResource(R.string.connectors_personal_connect_another))
+                }
+            if (accounts.isNotEmpty()) Spacer(Modifier.height(6.dp))
+            if (!last) HorizontalDivider(Modifier.padding(start = 48.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        }
+    }
 }
 
 @Composable

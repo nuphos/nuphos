@@ -21,17 +21,26 @@ let moved: ArchiveUnit = { sessionIds: [] }
 const calls: [string, boolean][] = []
 const actors: ArchiveActor[] = []
 let agentRun = false
+let agentToken = false
 const memberCalls: [string, string, boolean][] = []
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: caller }, ...(agentRun ? { agentRun } : {}) }),
+  authenticateToken: async () => ({
+    user: { id: caller },
+    ...(agentRun ? { agentRun } : {}),
+    ...(agentToken ? { cliToken: { kind: 'agent', id: 'agent-token' } } : {}),
+  }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
 })
 const cleaned: string[][] = []
+const stopped: string[][] = []
 
 useArchiveCleanup({
   cleanUpArchived: async (sessionIds) => {
     cleaned.push(sessionIds)
+  },
+  stopArchivedTurns: async (sessionIds) => {
+    stopped.push(sessionIds)
   },
 })
 useAgentDb({
@@ -64,6 +73,8 @@ beforeEach(() => {
   cleaned.length = 0
   actors.length = 0
   agentRun = false
+  agentToken = false
+  stopped.length = 0
 })
 const archive = (sessionId: string, archived: unknown) =>
   app.request(`/agent/conversations/${sessionId}/archive?teamId=${teamId}`, {
@@ -139,4 +150,31 @@ test('records who archived and restored it: the owner, or an agent run with thei
     { source: 'user', userId: caller },
     { source: 'agent_run', userId: caller },
   ])
+})
+
+test("stops the turns of a person's archive, with what was archived along with it", async () => {
+  moved = { sessionIds: ['s1', 's1-thread'] }
+  await archive('s1', true)
+
+  expect(stopped).toEqual([['s1', 's1-thread']])
+})
+
+test('leaves a turn running when an agent run archives, or restoring', async () => {
+  moved = { sessionIds: ['s1'] }
+  agentRun = true
+  await archive('s1', true)
+  agentRun = false
+  await archive('s1', false)
+
+  expect(stopped).toEqual([])
+  expect(cleaned).toEqual([['s1']])
+})
+
+test('leaves a turn running when an agent CLI token archives', async () => {
+  moved = { sessionIds: ['s1'] }
+  agentToken = true
+  await archive('s1', true)
+
+  expect(stopped).toEqual([])
+  expect(cleaned).toEqual([['s1']])
 })

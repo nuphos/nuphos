@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="new_runtime_title">Nouveau runtime</string>
+    <string name="new_runtime_sign_in">Se connecter à %1$s</string>
+    <string name="new_runtime_preview">%1$s · Aperçu</string>
+    <string name="new_runtime_on_computer">Sur %1$s. Vous le connecterez ensuite.</string>
+    <string name="new_runtime_name">Nom de l’environnement d’exécution</string>
+    <string name="new_runtime_name_taken">Un autre environnement d’exécution de cet ordinateur porte déjà ce nom.</string>
+    <string name="new_runtime_name_help">Nom de cet environnement d’exécution sur l’ordinateur et lors du choix d’un environnement d’exécution pour un agent.</string>
+    <string name="new_runtime_ask_owner">Aucun environnement d’exécution. Demandez à son propriétaire d’en ajouter un.</string>
+    <string name="new_runtime_install">Aucun environnement d’exécution. Installez Claude Code ou Codex sur %1$s et connectez-vous.</string>
+    <string name="new_runtime_request_failed">Impossible de confirmer la demande d’environnement d’exécution. Réessayez.</string>
+</resources>

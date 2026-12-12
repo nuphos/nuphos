@@ -8,7 +8,7 @@ import { t } from '../i18n'
 
 import { ChannelMentions } from './inbox/ChannelMentions'
 import { DecisionCard } from './inbox/DecisionCard'
-import { openQuestion, shownQuestions } from './inbox/inboxItems'
+import { isToolApprovalRow, openQuestion, shownQuestions } from './inbox/inboxItems'
 import {
   selectInboxQuestion,
   useDismissAllAsking,
@@ -19,6 +19,7 @@ import { openListed } from './inbox/openListed'
 import { useChannelMentions } from './inbox/useChannelMentions'
 import { snoozeQuestion } from './inbox/dismissQuestion'
 import { replyInInbox } from './inbox/useInbox'
+import { ToolApprovalCard } from './inbox/ToolApprovalCard'
 import { useInboxQuestions } from './inbox/useInboxQuestions'
 
 import type { InboxQuestion } from './inbox/inboxItems'
@@ -123,7 +124,15 @@ export function InboxView({ teamId, refreshKey, onCount, onLoading, onOpenConver
           )}
         />
       )}
-      {open && (
+      {open && isToolApprovalRow(open) && (
+        <ToolApprovalCard
+          key={open.request.id}
+          teamId={teamId}
+          row={open}
+          onOpenSource={(source) => openListed(teamId, source, onOpenConversation)}
+        />
+      )}
+      {open && !isToolApprovalRow(open) && (
         <DecisionCard
           key={open.request.id}
           teamId={teamId}

@@ -22,7 +22,9 @@ import { BotDetailsPanel } from './BotDetails'
 import { ChannelEmptyState } from './ChannelEmptyState'
 import { ChannelMessages } from './ChannelMessages'
 import { ReplyingBanner } from './channelParts'
+import { consumeChannelSeed, useChannelSeed } from './channelSeed'
 import { ChannelTitlebar } from './ChannelTitlebar'
+import { GroupBotDetails } from './GroupBotDetails'
 import { OnboardingConnectorActions } from './OnboardingConnectorActions'
 import { sendingPost, stillSending } from './sendingPosts'
 import { toolApprovalRows } from './toolApprovalRows'
@@ -32,6 +34,7 @@ import { useBotComposerControls } from './useBotComposerControls'
 import { useBotDesktops } from './useBotDesktops'
 import { useBotTaskEntry } from './useBotTaskEntry'
 import { useChannel } from './useChannel'
+import { useNamedBot } from './useNamedBot'
 import { useStickToBottom } from './useStickToBottom'
 
 import type { AgentMessageReply, AgentPersistedMessage } from '../../api'
@@ -80,15 +83,18 @@ export function ChannelPane({
   const dropRef = useRef<((dt: DataTransfer) => void) | null>(null)
   const title = chat ? chat.title || t('New Group Chat') : ''
   const bot = botOfChannel(chat)
+  const [named, openBot] = useNamedBot(bot)
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const preparingFirstReply = runtimeTurnActive(botState)
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
   const lent = { manage: onOpenAgentSettings, agents }
   const controls = useBotComposerControls(teamId, bot, botOwned, user, refresh, lent)
   // An agent's visualizations and follow-up chips seed this chat's composer.
+  // So does a page that opens this chat to ask something, such as a dashboard panel.
+  const asked = useChannelSeed(channelId)
   const prompt = useLocalPromptSeed(
-    restore,
-    () => setRestore(null),
+    restore ?? asked,
+    () => (restore ? setRestore(null) : consumeChannelSeed(channelId)),
     Boolean(detail && !detail.readOnly),
   )
   const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
@@ -100,7 +106,14 @@ export function ChannelPane({
   if (pending !== sending) setSending(pending)
   const messages = [...stored, ...pending]
   const stickToBottom = useStickToBottom(scrollRef, composer)
-  const questions = useBotChatQuestions(teamId, bot, botOwned, onOpenSession, !messages.length)
+  const questions = useBotChatQuestions(
+    teamId,
+    bot,
+    botOwned,
+    detail?.questionsBotId ?? bot,
+    onOpenSession,
+    !messages.length,
+  )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
   const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
@@ -203,7 +216,7 @@ export function ChannelPane({
                     agents={agents}
                     viewerId={user.id}
                     teamId={teamId}
-                    onOpenSession={onOpenSession}
+                    onOpenBot={openBot}
                     onOpenNuphosLink={onOpenNuphosLink}
                     channelId={channelId}
                     extraRows={[...questions.rows, ...approvals, ...cards]}
@@ -248,7 +261,7 @@ export function ChannelPane({
                 mentionScope={{
                   teamId,
                   sessionId: channelId,
-                  only: { agentIds: agents.map((agent) => agent.sessionId), selfId: user.id },
+                  only: { agents, selfId: user.id },
                 }}
                 placeholder={t('Message {name}', { name: title })}
                 runtimeControl={controls.runtimeControl}
@@ -272,6 +285,12 @@ export function ChannelPane({
             onEditTrigger={(text) => setRestore({ text, nonce: Date.now() })}
             credentials={questions.credentials}
             runtime={controls.runtime}
+          />
+        )}
+        {!bot && (
+          <GroupBotDetails
+            {...{ teamId, user, agents, refresh, named, onOpenSession, onOpenTask }}
+            onOpenLink={onOpenNuphosLink}
           />
         )}
       </HeaderEdge>

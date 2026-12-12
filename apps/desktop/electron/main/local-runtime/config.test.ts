@@ -14,7 +14,15 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { agentEnv, agentLoginEnv, deriveControlKey, openabConfigToml, openabEnv } from './config.ts'
+import { codexModeEnv } from './codex-mode.ts'
+import {
+  agentCliEnv,
+  agentEnv,
+  agentLoginEnv,
+  deriveControlKey,
+  openabConfigToml,
+  openabEnv,
+} from './config.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
 
@@ -299,6 +307,15 @@ test('Codex keeps an isolated home, never the owner’s CODEX_HOME', () => {
   assert.equal(env.CLAUDE_CONFIG_DIR, undefined)
 })
 
+test('only Codex on Android starts in full-access mode, because a phone cannot sandbox it', () => {
+  assert.deepEqual(codexModeEnv('codex', 'android'), { INITIAL_AGENT_MODE: 'agent-full-access' })
+  for (const platform of ['darwin', 'linux', 'win32'] as const)
+    assert.deepEqual(codexModeEnv('codex', platform), {})
+  assert.deepEqual(codexModeEnv('claude-code', 'android'), {})
+  if (process.platform !== 'android')
+    assert.equal(agentEnv({ ...launch, provider: 'codex' }).INITIAL_AGENT_MODE, undefined)
+})
+
 test('an explicit default Keychain override wins over a custom terminal config', () => {
   const env = agentEnv({
     ...launch,
@@ -397,3 +414,11 @@ test(
     }
   },
 )
+
+test('Antigravity keeps its token in its own home, not the OS keyring every home shares', () => {
+  const env = (provider: 'antigravity' | 'grok') =>
+    agentCliEnv({ provider, cliPath: '/bin/agy', agentHome: '/home/a', env: {} })
+
+  assert.equal(env('antigravity').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
+  assert.equal(env('grok').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
+})

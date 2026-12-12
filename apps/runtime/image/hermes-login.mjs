@@ -65,23 +65,17 @@ const hermesEnv = (extra = {}) => ({
 })
 
 /**
- * Runs a Hermes command. `detached` starts it without a terminal, so the prompts that
- * would read one read stdin; `kill` reaches the whole group it starts. Windows has no
- * process groups, and a detached child there gets a console window of its own.
+ * Runs a Hermes command. OpenAB starts the sign-in in a session of its own, so Hermes has no
+ * terminal and the prompts that would read one read stdin; it stays in the group OpenAB
+ * kills on cancel.
  */
 export function runHermes(command, args, { env = hermesEnv(), onOutput } = {}) {
   const child = spawn(command, args, {
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
-    detached: !WINDOWS,
     windowsHide: true,
   })
-  const kill = () => {
-    try {
-      if (WINDOWS) child.kill()
-      else process.kill(-child.pid, 'SIGKILL')
-    } catch {}
-  }
+  const kill = () => child.kill('SIGKILL')
   process.once('exit', kill)
   // A Hermes that refuses can exit before it reads the key; `done` says why, not the pipe.
   child.stdin.on('error', () => {})
@@ -111,11 +105,21 @@ export function runHermes(command, args, { env = hermesEnv(), onOutput } = {}) {
   return { write: (text) => child.stdin.write(text), end: () => child.stdin.end(), done }
 }
 
-export function providerOptions(providers) {
+/** Each provider by name, with how it signs in: the methods `methodsOf` gives it. */
+export function providerOptions(providers, methodsOf) {
   const rank = (id) => (FEATURED.includes(id) ? FEATURED.indexOf(id) : FEATURED.length)
   return [...providers]
     .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
-    .map(({ id, name }) => ({ value: id, label: name }))
+    .map((provider) => {
+      const methods = methodsOf(provider).map(({ value }) => value)
+      return {
+        value: provider.id,
+        label: provider.name,
+        hint: [methods.includes('api-key') && 'API key', methods.includes('oauth') && 'Account']
+          .filter(Boolean)
+          .join(' or '),
+      }
+    })
 }
 
 /**
@@ -182,7 +186,7 @@ export async function runHermesLogin({
     ]
       .join(' ')
       .replace(/\.$/u, ''),
-    providerOptions(offered),
+    providerOptions(offered, methodsOf),
   )
   const provider = offered.find((entry) => entry.id === id)
   const methods = methodsOf(provider)

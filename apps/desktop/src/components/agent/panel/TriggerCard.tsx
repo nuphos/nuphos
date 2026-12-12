@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { api } from '../../../api'
 import { t } from '../../../i18n'
-import { viewerTimeZone } from '../../../views/triggers/cronTime'
+import { sourceScheduleRule, viewerSchedule } from '../../../views/triggers/scheduleDisplay'
 import { ConfirmDialog } from '../../ConfirmDialog'
 import { Switch } from '../../ui/Switch'
 import { toast } from '../../ui/toast'
@@ -13,7 +13,6 @@ import { SessionLinkLabel } from '../SessionLinkLabel'
 
 import { NextRuns } from './TriggerCardBody'
 import { triggerCardInfo } from './triggerCards'
-import { triggerSchedule } from './triggerSchedule'
 import { useTrigger } from './useTrigger'
 
 import type { OpenLink } from './LocalUrlChip'
@@ -103,8 +102,11 @@ export function TriggerCard({
               {info.action === 'created' ? t('Created') : t('Updated')}
             </span>
           </div>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-secondary">
-            {triggerSchedule(trigger, viewerTimeZone())}
+          <p
+            className="mt-0.5 text-[12.5px] leading-snug text-secondary"
+            title={sourceScheduleRule(trigger)}
+          >
+            {viewerSchedule(trigger)}
           </p>
         </div>
         <Switch

@@ -370,22 +370,18 @@ test("an instance's state carries its own workspace, never the default agent's",
   )
 })
 
-test('AGY cannot create an instance that would reuse the OS keyring identity', async (t) => {
-  const { instances, inventory } = setup(t)
+test('two Antigravity instances each get their own home for their own account', async (t) => {
+  const { instances, dirOf } = setup(t)
 
   await instances.load('alice')
-  await assert.rejects(
-    instances.request(
-      {
-        method: 'create',
-        instanceId: randomUUID(),
-        provider: 'antigravity',
-        label: 'Second account',
-      },
+  const ids = [randomUUID(), randomUUID()]
+
+  for (const instanceId of ids)
+    await instances.request(
+      { method: 'create', instanceId, provider: 'antigravity', label: 'Account' },
       'alice',
-    ),
-    /shared OS sign-in/,
-  )
-  assert.deepEqual(inventory(), [])
+    )
+  assert.equal(instances.states(false).length, 2)
+  assert.notEqual(dirOf(ids[0]), dirOf(ids[1]))
   await instances.shutdown()
 })

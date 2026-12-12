@@ -35,9 +35,6 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     removeInstance: async (target, agent) => {
       calls.push({ target, removed: agent })
     },
-    installDefault: async (target, provider) => {
-      calls.push({ target, installed: provider })
-    },
     vaultTokens: async (_target, agent) => ({
       ...(agent && { current: { owner: 'owner', item: 'claude' } }),
       vaults: ['owner'],
@@ -46,8 +43,8 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     useVaultToken: async (target, instanceId, token) => {
       calls.push({ target, instanceId, token })
     },
-    forgetAgent: async (userId, deviceId, agent, options) => {
-      calls.push({ forgot: [userId, deviceId, agent, ...(options ? [options] : [])] })
+    forgetAgent: async (userId, deviceId, agent) => {
+      calls.push({ forgot: [userId, deviceId, agent] })
     },
     renameAgent: async (userId, deviceId, key, label) => {
       calls.push({ renamed: [userId, deviceId, key, label] })
@@ -133,28 +130,22 @@ test('create dispatches exact retry id and provider and returns a usable runtime
   ])
 })
 
-// Antigravity signs in with the computer's one OS sign-in, so there is no second one to add:
-// adding it installs the computer's own when it is missing, and signs that one in.
-test("adding Antigravity installs the computer's own and answers its default runtime", async () => {
+test('adding Antigravity creates an agent of its own, like any other provider', async () => {
   const { create, calls } = app()
-  const response = await create({ provider: 'antigravity', label: 'Ignored', instanceId: id })
+  const response = await create({
+    provider: 'antigravity',
+    label: 'Second account',
+    instanceId: id,
+  })
 
   expect(response.status).toBe(201)
-  expect(await response.json()).toEqual({
+  expect(await response.json()).toMatchObject({
     provider: 'antigravity',
-    label: 'Antigravity',
-    runtimeId: 'local_owner_box_antigravity',
+    label: 'Second account',
+    runtimeId: `local_owner_box_antigravity_${id}`,
   })
-  expect(calls).toEqual([
-    {
-      target: {
-        userId: 'owner',
-        actorId: 'owner',
-        deviceId: 'box',
-        teamId: '69e989027ab63e8d6a0ffcb6',
-      },
-      installed: 'antigravity',
-    },
+  expect(calls).toMatchObject([
+    { instance: { instanceId: id, provider: 'antigravity', label: 'Second account' } },
   ])
 })
 
@@ -246,7 +237,7 @@ test('remove is managed, reaches the transport owner, and refuses an unknown age
   expect(calls).toHaveLength(2)
 })
 
-test("a Box removes its default agent; a person's computer only forgets its own", async () => {
+test("a computer's own agent is removed by its host, or kept hidden till it can be", async () => {
   const box = { ...device, box: {} as never }
   const onBox = app({ requireAccess: async () => box })
 
@@ -255,13 +246,28 @@ test("a Box removes its default agent; a person's computer only forgets its own"
     { removed: { provider: 'codex' } },
     { forgot: ['owner', 'box', { provider: 'codex' }] },
   ])
-  const computer = app()
+  // A person's computer that keeps a list of its agents removes one for good (#6501).
+  const computer = app({
+    getPresence: async () => ({
+      conn: 'c1',
+      seenAt: Date.now(),
+      status: { agents: {}, agentInstances: true, agentInventory: [] },
+    }),
+  })
 
-  // Its CLI login is the person's: the computer is never asked to remove it, and who signed
-  // it in is kept, while a Box's removal deletes its accounts and drops that record.
   expect((await computer.remove('claude-code')).status).toBe(204)
-  expect(computer.calls).toEqual([
-    { forgot: ['owner', 'box', { provider: 'claude-code' }, { forgetOnly: true }] },
+  expect(computer.calls).toMatchObject([
+    { removed: { provider: 'claude-code' } },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+  ])
+  // One from before would list it again: it stays hidden until it updates and removes it.
+  const older = app()
+
+  expect((await older.remove('claude-code')).status).toBe(204)
+  expect(older.calls).toEqual([
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { provider: 'claude-code' } })] },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+    { settle: ['owner', 'box'] },
   ])
 })
 
@@ -354,13 +360,15 @@ test('removing anyway while the computer is online removes the agent from it now
   ])
 })
 
-test("an offline person's computer's default agent is only forgotten, never queued", async () => {
+test("an offline person's computer's own agent is removed now and deleted by it later", async () => {
   const { remove, calls } = app({ getPresence: async () => null })
-  const response = await remove('claude-code', '&force=true')
+  const response = await remove('claude-code')
 
   expect(response.status).toBe(204)
   expect(calls).toEqual([
-    { forgot: ['owner', 'box', { provider: 'claude-code' }, { forgetOnly: true }] },
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { provider: 'claude-code' } })] },
+    { forgot: ['owner', 'box', { provider: 'claude-code' }] },
+    { settle: ['owner', 'box'] },
   ])
 })
 
@@ -420,19 +428,28 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.147.0').create({ provider: 'codebuddy' })).status).toBe(201)
   expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
-  // Installing Antigravity came after these.
-  const agy = await host('nuphos-desktop/0.149.0').create({ provider: 'antigravity' })
+  // MiniMax Code came after the releases below.
+  const minimax = await host('nuphos-desktop/0.158.0').create({ provider: 'minimax' })
+
+  expect(minimax.status).toBe(409)
+  expect((await host('nuphos-cli/0.37.3').create({ provider: 'minimax' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.158.1').create({ provider: 'minimax' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.37.4').create({ provider: 'minimax' })).status).toBe(201)
+  // The custom agent is set on the computer by its owner, so no one can add it from here.
+  expect((await host('nuphos-desktop/0.200.0').create({ provider: 'custom' })).status).toBe(400)
+  // Antigravity's several accounts came after these: an older host refuses every create.
+  const agy = await host('nuphos-desktop/0.157.0').create({ provider: 'antigravity' })
 
   expect(agy.status).toBe(409)
   expect(await agy.json()).toEqual({
     error:
       'Nuphos on this computer is too old to add Antigravity. Update it there, then try again.',
   })
-  expect((await host('nuphos-cli/0.35.0').create({ provider: 'antigravity' })).status).toBe(409)
-  expect((await host('nuphos-desktop/0.150.0').create({ provider: 'antigravity' })).status).toBe(
+  expect((await host('nuphos-cli/0.37.2').create({ provider: 'antigravity' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.157.1').create({ provider: 'antigravity' })).status).toBe(
     201,
   )
-  expect((await host('nuphos-cli/0.36.0').create({ provider: 'antigravity' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.37.3').create({ provider: 'antigravity' })).status).toBe(201)
 })
 
 test('the computer lists its Vault tokens, and its agents sign in with one by reference', async () => {

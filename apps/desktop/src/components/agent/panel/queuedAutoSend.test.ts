@@ -6,6 +6,7 @@ import {
   canStopTurn,
   dispatchedDraft,
   forgetTakenBack,
+  movedUp,
   rememberDispatchedDraft,
   rememberSideSend,
   rememberTakenBack,
@@ -288,4 +289,13 @@ test('a queue read already in flight does not bring back a message taken back', 
   } finally {
     forgetTakenBack('next')
   }
+})
+
+test('a message moved up swaps places with the one ahead; the first stays first', () => {
+  const queued = ['a', 'b', 'c'].map((id) => ({ id, text: id, filePaths: [] }))
+  const ids = (t: Tab) => t.queued?.map((item) => item.id)
+
+  assert.deepEqual(ids(movedUp(tab({ queued }), 'c')), ['a', 'c', 'b'])
+  assert.deepEqual(ids(movedUp(tab({ queued }), 'a')), ['a', 'b', 'c'])
+  assert.deepEqual(ids(movedUp(tab({ queued }), 'gone')), ['a', 'b', 'c'])
 })

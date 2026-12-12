@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -46,7 +48,7 @@ import ai.nuphos.android.R
 
 /** Saved accounts with switching and per-account sign-out; shared by Account and sign-in. */
 @Composable
-fun SavedAccountsList(auth: AuthSession, allowAdding: Boolean, onSwitch: () -> Unit = {}) {
+fun SavedAccountsList(auth: AuthSession, allowAdding: Boolean, onSwitch: () -> Unit = {}, onEditProfile: (() -> Unit)? = null) {
     var removing by remember { mutableStateOf<SavedAccount?>(null) }
     val busy = auth.state is AuthSession.State.SigningIn
     val accounts = auth.savedAccounts
@@ -55,6 +57,7 @@ fun SavedAccountsList(auth: AuthSession, allowAdding: Boolean, onSwitch: () -> U
             val active = auth.state is AuthSession.State.SignedIn && account.token != null && account.token == auth.token
             AccountRow(account, if (active) auth.user else null, busy,
                 onSelect = { if (!active) { onSwitch(); auth.selectAccount(account.id) } },
+                onEditProfile = onEditProfile,
                 onSignOut = { removing = account })
             if (index < accounts.lastIndex || allowAdding) Divider()
         }
@@ -86,7 +89,7 @@ fun SavedAccountsList(auth: AuthSession, allowAdding: Boolean, onSwitch: () -> U
 }
 
 @Composable
-private fun AccountRow(account: SavedAccount, activeUser: ai.nuphos.android.model.NuphosUser?, busy: Boolean, onSelect: () -> Unit, onSignOut: () -> Unit) {
+private fun AccountRow(account: SavedAccount, activeUser: ai.nuphos.android.model.NuphosUser?, busy: Boolean, onSelect: () -> Unit, onEditProfile: (() -> Unit)?, onSignOut: () -> Unit) {
     val user = activeUser ?: account.user
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -113,7 +116,12 @@ private fun AccountRow(account: SavedAccount, activeUser: ai.nuphos.android.mode
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                // As iOS: Edit profile belongs to the active account's menu only.
+                if (activeUser != null && onEditProfile != null) DropdownMenuItem(text = { Text(stringResource(R.string.profile_edit_title)) },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                    onClick = { menu = false; onEditProfile() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     onClick = { menu = false; onSignOut() })
             }
         }

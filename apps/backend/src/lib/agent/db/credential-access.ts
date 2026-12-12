@@ -32,6 +32,7 @@ export type AgentCredentialAccess = {
   figmaIntegrationIds?: string[]
   supabaseIntegrationIds?: string[]
   vercelIntegrationIds?: string[]
+  canvaIntegrationIds?: string[]
   plaudAccountIds?: string[]
   // Optional for docs written before these left self-discovery for selection.
   githubInstallationIds?: string[]

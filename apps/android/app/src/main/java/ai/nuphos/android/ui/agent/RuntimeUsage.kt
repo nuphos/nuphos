@@ -152,7 +152,12 @@ fun RuntimeUsage(quota: RuntimeQuota?, compact: Boolean = false) {
                     }
                 }
                 val percent = left.toString()
-                Text(if (compact) stringResource(R.string.agent_percent_left, percent) else stringResource(R.string.agent_window_percent_left, window.label, percent),
+                Text(when {
+                    window.isExhausted && compact -> stringResource(R.string.agent_limit_reached)
+                    window.isExhausted -> stringResource(R.string.agent_window_limit_reached, window.label)
+                    compact -> stringResource(R.string.agent_percent_left, percent)
+                    else -> stringResource(R.string.agent_window_percent_left, window.label, percent)
+                },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

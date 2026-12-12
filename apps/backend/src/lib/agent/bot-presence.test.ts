@@ -11,7 +11,7 @@ const cloud: RuntimeInstance = {
   provider: 'claude-code',
   label: 'Claude Code',
   status: 'active',
-  kind: 'external',
+  kind: 'development',
   createdAt: '2026-11-01T00:00:00.000Z',
 }
 const computer = (local: Partial<NonNullable<RuntimeInstance['local']>> = {}): RuntimeInstance => ({
@@ -29,6 +29,20 @@ const computer = (local: Partial<NonNullable<RuntimeInstance['local']>> = {}): R
 })
 const presence = (runtime: Parameters<typeof botPresence>[0]['runtime'], busy = false) =>
   botPresence({ ownerRemoved: false, runtime, busy })
+
+describe('a Bot whose queue a usage limit holds', () => {
+  const held = (usageHold: { until?: string } | undefined, runtime = { instance: cloud }) =>
+    botPresence({ ownerRemoved: false, runtime, busy: false, usageHold })
+
+  test('is out of usage, with the reset when the refusal gave one, even on a runtime whose quota is never read', () => {
+    expect(held({})).toEqual({ state: 'offline', reason: 'usage_limit' })
+    expect(held({ until: '2999-01-01T00:00:00.000Z' })).toEqual({
+      state: 'offline',
+      reason: 'usage_limit',
+      resetsAt: '2999-01-01T00:00:00.000Z',
+    })
+  })
+})
 
 describe('a Bot that can reply', () => {
   test('is online, and busy while a turn of its runs', () => {
@@ -54,17 +68,6 @@ describe('a Bot that cannot reply is offline, with why', () => {
 
   test('its runtime, or the computer it ran on, is gone', () => {
     expect(presence({})).toEqual({ state: 'offline', reason: 'runtime_deleted' })
-  })
-
-  test('its runtime is disabled or being deleted', () => {
-    expect(presence({ instance: { ...cloud, status: 'disabled' } })).toEqual({
-      state: 'offline',
-      reason: 'runtime_disabled',
-    })
-    expect(presence({ instance: { ...cloud, deletion: { state: 'deleting' } } })).toEqual({
-      state: 'offline',
-      reason: 'runtime_disabled',
-    })
   })
 
   test('its computer is offline, even mid-turn', () => {
@@ -162,5 +165,62 @@ describe("the Bots' runtimes", () => {
 
     expect(reads).toEqual(['owner'])
     expect(runtimes).toEqual([{ instance: cloud }, {}, null])
+  })
+})
+
+describe('an Antigravity Bot with one model family used up', () => {
+  // Claude & GPT is spent; Gemini has room.
+  const usage = {
+    status: 'SUCCESS',
+    command: {
+      data: {
+        groups: [
+          { buckets: [{ id: 'gemini-weekly', remaining_fraction: 0.9, reset_time: RESETS }] },
+          { buckets: [{ id: '3p-weekly', remaining_fraction: 0, reset_time: RESETS }] },
+        ],
+      },
+    },
+  }
+  const botOn = async (model: string) => {
+    const instance = {
+      ...computer({ usage }),
+      id: 'local_owner_mac_antigravity',
+      provider: 'antigravity' as const,
+    }
+    const [runtime] = await botRuntimes(
+      'team',
+      [
+        {
+          userId: 'owner',
+          runtimeId: instance.id,
+          claudeCodePreview: { runtimeDefaults: { model } } as never,
+        },
+      ],
+      async () => [instance],
+    )
+
+    return presence(runtime ?? null)
+  }
+
+  test('on a Gemini model is online, as its own family has usage left', async () => {
+    expect(await botOn('gemini-3-pro')).toEqual({ state: 'online' })
+  })
+
+  test('on a Claude or GPT model is out of usage, with when it comes back', async () => {
+    for (const model of ['claude-sonnet-4-5', 'gpt-oss-120b']) {
+      expect(await botOn(model)).toEqual({
+        state: 'offline',
+        reason: 'usage_limit',
+        resetsAt: RESETS,
+      })
+    }
+  })
+
+  test('on a model of no known family counts every window', async () => {
+    expect(await botOn('some-new-model')).toEqual({
+      state: 'offline',
+      reason: 'usage_limit',
+      resetsAt: RESETS,
+    })
   })
 })

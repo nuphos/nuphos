@@ -25,6 +25,8 @@ data class ChatMessage(
     val turnOrigin: String? = null,
     val stoppedByUser: Boolean? = null,
     val feedback: String? = null,
+    /** The emoji people and agents reacted with. The server keeps them; they're never sent back with the transcript. */
+    val reactions: List<MessageReaction> = emptyList(),
     /** Holds the place of a message that couldn't be read. It's never shown or sent, and never comes from the wire. */
     val isUnreadable: Boolean = false,
 ) {
@@ -51,7 +53,7 @@ data class ChatMessage(
             }
         }
 
-    val forWire: ChatMessage get() = copy(parts = wireParts)
+    val forWire: ChatMessage get() = copy(parts = wireParts, reactions = emptyList())
 
     val hasRenderableContent: Boolean
         get() = parts.any { part ->
@@ -111,6 +113,7 @@ object ChatMessageSerializer : KSerializer<ChatMessage> {
         value.turnOrigin?.let { o["turnOrigin"] = JsonValue.Str(it) }
         value.stoppedByUser?.let { o["stoppedByUser"] = JsonValue.Bool(it) }
         value.feedback?.let { o["feedback"] = JsonValue.Str(it) }
+        if (value.reactions.isNotEmpty()) o["reactions"] = JsonValue.Arr(value.reactions.map { it.json })
         encoder.encodeSerializableValue(JsonValue.serializer(), JsonValue.Obj(o))
     }
 
@@ -128,6 +131,7 @@ object ChatMessageSerializer : KSerializer<ChatMessage> {
             turnOrigin = json["turnOrigin"]?.stringValue,
             stoppedByUser = json["stoppedByUser"]?.boolValue,
             feedback = json["feedback"]?.stringValue,
+            reactions = MessageReaction.list(json["reactions"]),
         )
     }
 }
@@ -236,6 +240,14 @@ sealed class ChatPart {
                 !input?.get("question")?.stringValue.isNullOrBlank() &&
                 !(state == State.OutputError && errorText != Words(R.string.convtext_tool_interrupted))
 
+        /** An integration question, whatever the runtime names the call. */
+        val isIntegrationRequest: Boolean
+            get() = input?.get("category")?.stringValue == "integration" && !input["question"]?.stringValue.isNullOrBlank()
+
+        /** The providers an integration question names; none for one naming only the member's own accounts. */
+        val integrationProviders: List<String>
+            get() = input?.get("providers")?.arrayValue.orEmpty().mapNotNull { it.stringValue }
+
         /** The request id the decision's result names; the call id otherwise. */
         val decisionRequestId: String get() = output?.get("requestId")?.stringValue ?: toolCallId
 
@@ -260,7 +272,7 @@ sealed class ChatPart {
                 if (input["pattern"]?.stringValue != null) return Kind.Search
                 if (input["url"]?.stringValue != null) return Kind.Fetch
                 if (input["todos"]?.arrayValue != null) return Kind.Todos
-                if (input["questions"]?.arrayValue != null || lower == "request_user_decision") return Kind.Question
+                if (input["questions"]?.arrayValue != null || lower == "request_user_decision" || isIntegrationRequest) return Kind.Question
                 if (input["plan"]?.stringValue != null) return Kind.Plan
                 if (input["prompt"]?.stringValue != null && input["description"]?.stringValue != null) return Kind.Task
                 if (input["query"]?.stringValue != null) return Kind.Search

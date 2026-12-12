@@ -7,7 +7,7 @@ enum OnboardingLanguage {
     static let options = [
         ("en", "English"), ("zh-Hant", "繁體中文"), ("zh-Hans", "简体中文"),
         ("ja", "日本語"), ("ko", "한국어"), ("th", "ไทย"),
-        ("id", "Bahasa Indonesia"), ("es", "Español"),
+        ("id", "Bahasa Indonesia"), ("es", "Español"), ("fr", "Français"),
     ]
 
     static func effectiveCode(_ selection: String) -> String {

@@ -14,8 +14,12 @@ final class ChannelSession {
     private(set) var title: String
     /// The chat's icon: the members other than the viewer that it shows.
     var faces: [ChatFace] = []
+    /// The group's own photo, which its icon shows in place of the faces.
+    var groupPhoto: String?
     /// The Bot this is the 1:1 chat of; nil in a group chat, even one with only a Bot in it.
     var botId: String?
+    /// The Bot whose questions this chat shows: the backend's choice, named chat or not.
+    private(set) var questionsBotId: String?
     private(set) var stored: [ChannelPost] = []
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
@@ -51,11 +55,13 @@ final class ChannelSession {
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
     /// The signed-in person: whose posts sit on the right.
-    var viewerId: String?
-    var me: ChatMessage.Sender?
+    var viewerId: String? { didSet { updateReactionViewer() } }
+    var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
+    /// The posts' reactions as shown, with the viewer's own changes while they save.
+    let reactions: MessageReactions
 
     private let token: String
-    private var revision: AgentConversationDetail.ChannelRevision?
+    private(set) var revision: AgentConversationDetail.ChannelRevision?
     /// A resend of the same post reuses its id, so a post that did land is not doubled.
     private var retry: (key: String, id: String)?
 
@@ -65,6 +71,7 @@ final class ChannelSession {
         self.channelId = channelId
         self.title = title
         questions = OpenQuestions(token: token, teamId: teamId)
+        reactions = MessageReactions(token: token, teamId: teamId, sessionId: channelId)
         // The chat opens on its last read, as a messaging app does; `refresh` reads it again.
         if let detail = NuphosAPI.cachedConversationDetail(token: token, sessionId: channelId) {
             let agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
@@ -148,9 +155,14 @@ final class ChannelSession {
         }
     }
 
+    private var readsStarted = 0
+    private var lastApplied = 0
+
     /// Who is here, then the probe and the full read when the chat changed; `force` reads
     /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
     func refresh(force: Bool = false, probe: Bool = true) async {
+        readsStarted += 1
+        let ticket = readsStarted
         do {
             // Who is here is read every time: a computer coming back changes their
             // presence but not the chat, so the probe would never see it.
@@ -163,7 +175,14 @@ final class ChannelSession {
             }
             if changed {
                 let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
-                apply(read, agents: try await listed)
+                // A post this device sent replaces its sending row with its files read, so they
+                // never drop out and come back; the rest show first and read theirs after.
+                await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
+                let people = try await listed
+                // A read that started before the one on screen is older, however late it lands.
+                guard ticket > lastApplied else { return }
+                lastApplied = ticket
+                apply(read, agents: people)
                 reads += 1
             } else {
                 let people = try await listed
@@ -186,12 +205,20 @@ final class ChannelSession {
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
         for agent in listed { BotFaces.shared.learn(agent.sessionId, avatar: agent.avatar, background: agent.avatarBackground) }
         readOnly = detail.readOnly ?? false
+        updateReactionViewer()
         if let title = detail.title, !title.isEmpty { self.title = title }
         faces = detail.faces
+        groupPhoto = detail.groupPhoto
         botId = detail.botId
+        questionsBotId = detail.questionsBotId ?? detail.botId
         revision = detail.channelRevision
         loadError = nil
         loaded = true
+    }
+
+    /// Anyone who may post here may react; a read-only viewer only sees the reactions.
+    private func updateReactionViewer() {
+        reactions.viewer = readOnly ? nil : viewerId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
     }
 
     private func resolveFiles(of posts: [ChannelPost]) async {
@@ -210,6 +237,22 @@ final class ChannelSession {
             }
             // Any other failed read stays out, so the next refresh, or the card itself, tries again.
             for await (id, ready) in group { if let ready { files[id] = ready } }
+        }
+        // The files this device just sent stay on it as their copies, so their cards draw
+        // from the device rather than waiting on a link. A group keeps the order they went up in.
+        for post in posts {
+            guard let upload = sendingUploads[post.id] else { continue }
+            let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
+            for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
+                let local = TransferFiles.path(file)
+                guard !FileManager.default.fileExists(atPath: local.path) else { continue }
+                try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+                switch attachment.kind {
+                case .image(let data): try? data.write(to: local)
+                // A link, not a copy: a long video costs nothing before the post shows.
+                case .file(let url): try? FileManager.default.linkItem(at: url, to: local)
+                }
+            }
         }
     }
 
@@ -233,9 +276,10 @@ final class ChannelSession {
 
     // MARK: - Questions
 
-    /// A Bot's chat reads the pending listing, as the desktop's does; any other chat has none.
+    /// The chat the backend asks a Bot's questions in reads the pending listing, as the desktop's does;
+    /// any other chat has none.
     func refreshQuestions() async {
-        guard let bot = botId else { return }
+        guard let bot = questionsBotId else { return }
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
     }
 

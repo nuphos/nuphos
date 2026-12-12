@@ -259,6 +259,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     // Adding it again offers the same key: still one device.
     expect(await addVaultDevice(user, 'box', KEY, box)).toMatchObject({ id: added.id })
     expect(await listVaultDevices(user)).toHaveLength(2)
+    // Only a device that joined from a computer says so; a phone or browser does not.
+    expect(laptop.computer).toBe(false)
+    expect(added.computer).toBe(true)
     await put(user, 'token', 'c1', keysFor(laptop.id))
     expect(await fails(getVaultItemForComputer(user, box, 'token'))).toMatchObject({ status: 404 })
 
@@ -342,6 +345,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     const desktop = await addVaultDevice(bob, 'Mac (Desktop)', KEY)
 
     await linkVaultDevice(bob, desktop.id, mac.deviceId)
+    // The owner's own Desktop is not a computer to share with: phones still wrap keys for it.
+    expect((await listVaultDevices(bob))[0]).toMatchObject({ id: desktop.id, computer: false })
     await put(bob, 'token', 'bob', keysFor(desktop.id))
     // Alice adds Bob's computer: what Bob approved for it is the key she gets.
     const laptop = await addVaultDevice(alice, 'laptop', KEY)

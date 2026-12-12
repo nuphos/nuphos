@@ -137,6 +137,14 @@ object AgentChatApi {
     }
 
     /**
+     * `PUT` adds and `DELETE` removes the viewer's [emoji] on a message:
+     * `/agent/conversations/:id/messages/:messageId/reactions/:emoji`. The emoji is one path segment.
+     */
+    suspend fun setReaction(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Boolean) {
+        send(if (add) "PUT" else "DELETE", "agent/conversations/$sessionId/messages/$messageId/reactions/$emoji", token, listOf("teamId" to teamId))
+    }
+
+    /**
      * `POST /agent/conversations/:id/secrets`: the value goes to a file on the
      * agent's runtime, and only its path comes back.
      */
@@ -176,19 +184,6 @@ object AgentChatApi {
     }
 
     internal fun snoozeBody(until: Instant?) = JsonValue.obj("until" to (until?.let { JsonValue.Str(it.toString()) } ?: JsonValue.Null))
-
-    suspend fun approveForSession(token: String, sessionId: String, command: String) {
-        send("POST", "agent/auto-mode/session-approvals", token, body = JsonValue.obj(
-            "sessionId" to JsonValue.Str(sessionId),
-            "command" to JsonValue.Str(command),
-        ))
-    }
-
-    suspend fun createPolicyRule(token: String, description: String) {
-        send("POST", "agent/auto-mode/policy/rules", token, body = JsonValue.obj(
-            "description" to JsonValue.Str(description.take(200)),
-        ))
-    }
 
     suspend fun activatePolicyRule(token: String, ruleId: String) {
         send("POST", "agent/auto-mode/policy/rules/$ruleId/activate", token)
@@ -261,7 +256,7 @@ object AgentChatApi {
         }
     }
 
-    /** Said on a phone, where the desktop's Runtimes page is not; the same words as iOS. */
+    /** Said on a phone, which has a Runtimes page of its own; the same words as iOS. */
     private val RUNTIME_BLOCKED = mapOf(
         "runtime_login_required" to R.string.convtext_runtime_signed_out,
         "runtime_disabled" to R.string.convtext_runtime_disabled,
@@ -270,15 +265,33 @@ object AgentChatApi {
     )
 
     /**
-     * Who signs this agent in when the viewer can't, as the backend decides: a
-     * computer's agent (`local_<owner>_…`) its owner, a team's agent an
-     * administrator. Null when the viewer can sign it in themselves.
+     * Whether [row] offers to ask whoever can sign the agent in: the signed-out error line, or the
+     * message that error refused, which shows in place of the line (#6055).
      */
-    fun signInAsk(runtimeId: String?, viewerId: String?, isAdministrator: Boolean): String? {
-        if (runtimeId == null || viewerId == null) return null
-        if (runtimeId.startsWith("local_")) return if (runtimeId.startsWith("local_${viewerId}_")) null else Words(R.string.convtext_ask_owner)
+    fun asksSignIn(row: ai.nuphos.android.model.ChatRow, signedOut: Boolean): Boolean =
+        signedOut && (row is ai.nuphos.android.model.ChatRow.Failed || (row is ai.nuphos.android.model.ChatRow.Hint && row.isError))
+
+    /**
+     * Who signs this agent in when the viewer can't, as the backend decides: a
+     * computer's agent those who manage that computer, a team's agent an
+     * administrator. Null when the viewer can sign it in themselves. The computer is
+     * read as the Runtimes page reads it, from [devices] (null until read): one not
+     * listed yet, the viewer does not manage.
+     */
+    fun signInAsk(runtimeId: String?, runtimes: List<AgentRuntime>?, devices: List<RuntimeDevice>?, isAdministrator: Boolean): String? {
+        if (runtimeId == null) return null
+        if (runtimeId.startsWith("local_")) {
+            val deviceId = runtimes?.firstOrNull { it.id == runtimeId }?.local?.deviceId
+            val manages = devices?.firstOrNull { it.id == deviceId }?.canManage == true
+            return if (manages) null else Words(R.string.convtext_ask_owner)
+        }
         return if (isAdministrator) null else Words(R.string.convtext_ask_admin)
     }
+
+    /** What [row] asks, when it is the refused message or the error line and the agent is signed out (#6055). */
+    fun signInAsk(row: ai.nuphos.android.model.ChatRow, signedOut: Boolean, runtimeId: String?, runtimes: List<AgentRuntime>?,
+                  devices: List<RuntimeDevice>?, isAdministrator: Boolean): String? =
+        if (asksSignIn(row, signedOut)) signInAsk(runtimeId, runtimes, devices, isAdministrator) else null
 
     /**
      * `POST /teams/:id/agent-runtimes/:runtimeId/sign-in-requests`: asks whoever can

@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">来自 %1$s</string>
     <string name="chats_question_credentials_and">%1$s 和 %2$s</string>
     <string name="chats_question_use_own">使用你自己的 %1$s</string>
     <string name="chats_question_choose_credentials">选择凭据</string>
@@ -15,26 +14,24 @@
     <plurals name="chats_question_answer_more">
         <item quantity="other">还需回答 %1$d 题</item>
     </plurals>
-    <string name="chats_question_heading_approval">需要批准</string>
-    <string name="chats_question_heading_preference">请你选择</string>
-    <string name="chats_question_heading_credential">需要凭据</string>
-    <string name="chats_question_heading_integration">需要集成</string>
-    <string name="chats_question_heading_tradeoff">权衡取舍</string>
-    <string name="chats_question_heading_decision">需要决策</string>
     <string name="chats_file_save_failed">无法保存文件，请重试。</string>
     <string name="chats_retry_attachments">重试附件</string>
     <string name="chats_file_open">打开 %1$s</string>
     <string name="chats_file_save">保存 %1$s</string>
     <string name="chats_ok">确定</string>
-    <string name="chats_search_bots">搜索 Bot</string>
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">新 Bot</string>
-    <string name="chats_first_bot_title">从第一个 Bot 开始</string>
-    <string name="chats_first_bot_body">一个熟悉的面孔，陪你处理长期的工作。取个名字，邀请团队一起加入。</string>
-    <string name="chats_archive_bot">归档 Bot</string>
+    <string name="chats_loading">正在加载对话…</string>
+    <string name="chats_empty_title">还没有 Bot</string>
+    <string name="chats_empty_body">Bot 是可以聊天、交办工作的队友。点按 + 建立你的第一个 Bot。</string>
     <string name="chats_more_actions">更多操作</string>
     <string name="chats_is_typing">%1$s 正在输入</string>
+    <string name="chats_is_thinking">%1$s 正在思考</string>
+    <string name="chats_working_two">%1$s 和 %2$s 正在处理…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s、%2$s 和另外 %3$d 人正在处理…</item>
+    </plurals>
     <string name="chats_unread_posts">有未读消息</string>
     <string name="chats_opening">正在打开</string>
     <string name="chats_untitled_chat">未命名对话</string>
@@ -43,6 +40,7 @@
     <string name="chats_new_bot_name_too_long">请使用不超过 120 个字符。</string>
     <string name="chats_new_bot_full_access">新 Bot 一开始就拥有完全访问权限，因此可以不先询问就直接行动。</string>
     <string name="chats_back">后退</string>
+    <string name="chats_bot_inbox_entry">收件箱，%1$d 项待处理</string>
     <string name="chats_desktop">桌面</string>
     <string name="chats_empty_chat_body">这里的每个人都会看到每条消息，并自己决定要不要回复，就像普通的群聊。</string>
     <string name="chats_scroll_to_latest">滚动到最新消息</string>
@@ -76,10 +74,8 @@
     <string name="chats_members_add_bot">添加 Bot</string>
     <string name="chats_members_your_bots">你的 Bot</string>
     <string name="chats_members_add_bot_note">添加你的 Bot 后，这里的每个人都能和它对话。需要批准的事项仍会在它自己的聊天中等你处理。</string>
-    <string name="chats_members_no_bots">你的 Bot 都已在这里。</string>
     <string name="chats_members_owner_only">只有所有者可以添加人员。</string>
     <string name="chats_members_you">%1$s（你）</string>
-    <string name="chats_members_more">%1$s 的更多选项</string>
     <string name="chats_members_add">添加 %1$s</string>
     <string name="chats_members_leave">退出聊天</string>
     <string name="chats_members_leave_title">要退出“%1$s”吗？</string>
@@ -104,4 +100,14 @@
     <string name="chats_new_group_failed_title">无法创建群聊</string>
     <string name="chats_new_group_failed_body">%1$s 没有创建任何内容；你的名称和选择都已保留，可以再试一次。</string>
     <string name="chats_new_group_partial">部分人员或 Bot 未能添加。请在“成员”中添加。</string>
+    <string name="chats_load_failed_title">无法加载这个对话</string>
+    <string name="chats_empty_history">查看之前与 %1$s 的对话</string>
+    <string name="chats_wake_starting">正在启动电脑…</string>
+    <string name="chats_wake_paused">已暂停</string>
+    <string name="chats_wake_failed">无法唤醒电脑。</string>
+    <string name="chat_integration_pick_hint">选择一个已连接的账号，让这个任务可以使用它。</string>
+    <string name="chat_integration_owner_hint">任务所有者可以为此任务选择凭据。</string>
+    <string name="chat_integration_connect_hint_admin">账号还没连接？请先在连接器中添加，再回到这里选择。</string>
+    <string name="chat_integration_connect_hint_member">账号还没连接？请让团队管理员在连接器中添加，再回到这里选择。</string>
+    <string name="chats_working_open">打开任务</string>
 </resources>

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, test } from 'bun:test'
 
 import { claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
+import { AppError } from '@/lib/errors'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
@@ -10,7 +11,6 @@ import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -28,6 +28,7 @@ let busy = false
 let stopped: string[] = []
 let onStop: (() => void) | null = null
 let target: RuntimeInstance
+let targetGone = false
 let conversation: AgentConversation
 const allModels = ['old-agent-model', 'chosen-model', 'latest-model']
 let destinationModels: string[] | null = allModels
@@ -105,14 +106,21 @@ installQueuedTurnStarter(async (userId, sessionId) => {
 // The starter is module state: left installed, it would claim and release a later
 // suite's real queue, and each release would start it again.
 afterAll(() => installQueuedTurnStarter(null))
-useRuntimeCatalog({
-  requireRuntimeInstance: async () => target,
-  developmentRuntimeEndpoint: () => {},
+const developmentRuntimeEndpoint = () => ({
+  runtimeId: 'new',
+  url: 'wss://new/acp',
+  authKey: 'private',
 })
-useRuntimeRegistry({
-  resolveTeamRuntimeEndpoints: async () => [
-    { runtimeId: 'new', url: 'wss://new/acp', authKey: 'private' },
-  ],
+
+const requireTarget = async () => {
+  if (targetGone) throw new AppError(404, 'runtime_not_found', 'The agent is gone')
+
+  return target
+}
+
+useRuntimeCatalog({
+  requireRuntimeInstance: requireTarget,
+  developmentRuntimeEndpoint,
 })
 beforeEach(() => {
   memory = portabilityDb()
@@ -124,12 +132,13 @@ beforeEach(() => {
   writesFail = false
   destinationModels = allModels
   destinationDefaults = { modelId: 'default' }
+  targetGone = false
   target = {
     id: 'new',
     provider: 'claude-code',
     label: 'New runtime',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
     createdAt: '',
   }
   conversation = {
@@ -248,10 +257,10 @@ test('a message queued behind a turn a failed move stopped runs as soon as the m
   busy = true
   // The destination goes away once the turn is stopped, so the move fails after it.
   onStop = () => {
-    target.status = 'disabled'
+    targetGone = true
   }
   await expect(moveConversationRuntime({ ...conversation }, 'new', 'owner')).rejects.toMatchObject({
-    code: 'runtime_unavailable',
+    code: 'runtime_not_found',
   })
   expect(await claimed).toBe('claimed')
   expect(conversation.runtimeId).toBe('old')
@@ -259,7 +268,7 @@ test('a message queued behind a turn a failed move stopped runs as soon as the m
 test('a failed move that cannot unlock still lets the session go', async () => {
   busy = true
   onStop = () => {
-    target.status = 'disabled'
+    targetGone = true
     writesFail = true
   }
   await expect(moveConversationRuntime({ ...conversation }, 'new', 'owner')).rejects.toThrow(
@@ -297,13 +306,13 @@ test('a group chat runs on no agent, so it is never moved onto one', async () =>
   expect(conversation.runtimeId).toBe('old')
   expect(conversation.runtimeOperation).toBeUndefined()
 })
-test('readers and disabled destinations are rejected', async () => {
+test('readers and missing destinations are rejected', async () => {
   await expect(moveConversationRuntime(conversation, 'new', 'reader')).rejects.toMatchObject({
     status: 403,
   })
-  target.status = 'disabled'
+  targetGone = true
   await expect(moveConversationRuntime(conversation, 'new', 'owner')).rejects.toMatchObject({
-    code: 'runtime_unavailable',
+    code: 'runtime_not_found',
   })
   expect(conversation.runtimeId).toBe('old')
 })
@@ -352,8 +361,8 @@ useModels({
 })
 useConversationChatRoute({ resolveConversationChatRuntime: async () => ({}) })
 const runtimeCatalogOverride = useRuntimeCatalog({
-  requireRuntimeInstance: async () => target,
-  developmentRuntimeEndpoint: () => {},
+  requireRuntimeInstance: requireTarget,
+  developmentRuntimeEndpoint,
 })
 
 for (const automatic of [false, true]) {
@@ -366,8 +375,8 @@ for (const automatic of [false, true]) {
     ]
     if (automatic) {
       runtimeCatalogOverride({
-        requireRuntimeInstance: async () => target,
-        developmentRuntimeEndpoint: () => {},
+        requireRuntimeInstance: requireTarget,
+        developmentRuntimeEndpoint,
         listRuntimeInstances: async () => [{ ...target, id: 'old' }, target],
         listRuntimeQuotas: async () => [
           { runtimeId: 'old', available: true, windows: [{ usedPercent: 95, resetsAt: null }] },

@@ -1,11 +1,14 @@
 import clsx from 'clsx'
 import { motion, useReducedMotion } from 'framer-motion'
 
+import { isMac } from '../../../lib/platform'
+
 import './TourLayout.css'
 
 import type { ReactNode } from 'react'
 
-export const TOUR_PAGES = 4
+/** The intro pages before the first Bot; a Mac adds the one for its remote-control grants. */
+const TOUR_PAGES = isMac ? 5 : 4
 
 /** Title and subtitle, the page's art, its dots, then its buttons — one centered column. */
 export function TourLayout({
@@ -20,7 +23,7 @@ export function TourLayout({
   title: ReactNode
   subtitle: ReactNode
   art: ReactNode
-  /** Which of the four intro pages this is; the claim page has no dots. */
+  /** Which of the intro pages this is; the claim page has no dots. */
   dot?: number
   revealed: boolean
   /** A line above the buttons: an error or a hint. */

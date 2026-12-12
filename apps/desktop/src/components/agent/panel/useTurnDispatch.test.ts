@@ -65,7 +65,13 @@ before(async () => {
     },
   })
   mock.module('./useQueueActions.ts', {
-    namedExports: { useQueueActions: () => ({ steerQueued: () => {}, removeQueued: () => {} }) },
+    namedExports: {
+      useQueueActions: () => ({
+        steerQueued: () => {},
+        removeQueued: () => {},
+        moveQueuedUp: () => {},
+      }),
+    },
   })
   // The real one opens the conversation and reports whether it took the draft.
   mock.module('./startChat.ts', {

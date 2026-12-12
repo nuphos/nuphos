@@ -37,6 +37,9 @@ const machines = instaboxMachines
 /** A scenario's part in each exec: it sees the command, and returns how long its answer is held. */
 export const instaboxExec: { onRun?: (cmd: string, envs: Record<string, string>) => number } = {}
 
+/** Whether instabox refuses every kill, as with an expired team key (#3733); else it kills. */
+export const instaboxKill = { refuse: true }
+
 /** Starts it on a free port; the backend's environment to reach it. */
 export async function startInstaboxStub(): Promise<Record<string, string>> {
   const server = createServer((request, response) => {
@@ -87,9 +90,14 @@ export async function startInstaboxStub(): Promise<Record<string, string>> {
 
       return
     }
-    // A team key that has expired: instabox refuses to kill the machine (#3733).
-    if (request.method === 'DELETE' && machine)
-      return send(401, { error: { code: 'expired_key', message: 'API key expired' } })
+    if (request.method === 'DELETE' && machine) {
+      // A team key that has expired: instabox refuses to kill the machine (#3733).
+      if (instaboxKill.refuse)
+        return send(401, { error: { code: 'expired_key', message: 'API key expired' } })
+      machines.delete(machine.id)
+
+      return send(202, { id: `op_kill_${machine.id}`, state: 'succeeded', machineId: machine.id })
+    }
     // The machine's own work (its idle pause, its install) never finishes.
     if (request.method !== 'GET') return
     if (path === '/v1/templates') return send(200, { templates: [{ id: 'agent-browser' }] })

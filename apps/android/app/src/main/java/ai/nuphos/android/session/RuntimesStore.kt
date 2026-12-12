@@ -91,8 +91,9 @@ fun inventoryDestination(runtime: AgentRuntime, administrator: Boolean, devices:
     if (runtime.kind == "managed" && administrator) return InventoryDestination.CloudDetails
     if (runtime.deleting || runtime.status != "active") return InventoryDestination.Unavailable
     if (runtime.local != null) {
+        // Those who manage a computer sign in its runtime from here, Box or not, as on Desktop and iOS (#5877).
         val host = devices.firstOrNull { it.id == runtime.local.deviceId }
-        return if (host?.box != null && host.access in setOf("owner", "manage") && host.online && host.box.state == "running") InventoryDestination.ProviderSignIn else InventoryDestination.HostInstructions
+        return if (host?.canAddRuntime == true) InventoryDestination.ProviderSignIn else InventoryDestination.HostInstructions
     }
     return if (administrator && runtime.kind in setOf("external", "development")) InventoryDestination.ProviderSignIn else InventoryDestination.AdministratorInstructions
 }

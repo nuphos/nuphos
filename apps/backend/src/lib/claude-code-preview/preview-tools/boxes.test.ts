@@ -7,6 +7,7 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDevicePresence } from '@/lib/test/doubles/agent-devices-presence'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
+import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useModels } from '@/lib/test/doubles/models'
 
 import { boxToolModule } from './boxes'
@@ -21,6 +22,7 @@ const accountId = new ObjectId().toHexString()
 let accounts: { id: ObjectId; label: string }[] = []
 let role: 'ADMINISTRATOR' | 'MEMBER' = 'ADMINISTRATOR'
 let selection: string[] | undefined
+let selectAll = false
 const calls: unknown[][] = []
 const box = (deviceId: string, account?: string) =>
   ({
@@ -48,7 +50,11 @@ useAgentDb({
       Promise.resolve(
         selection === undefined
           ? null
-          : { sessionId: 'session', teamId, credentialAccess: { instaboxAccountIds: selection } },
+          : {
+              sessionId: 'session',
+              teamId,
+              credentialAccess: { instaboxAccountIds: selection, allCredentials: selectAll },
+            },
       ),
     updateOne: (filter: unknown, update: unknown) => {
       calls.push(['select', filter, update])
@@ -57,6 +63,13 @@ useAgentDb({
     },
   })) as never,
 })
+// Every other kind of credential is offered as none.
+const offered = () =>
+  new Proxy({ instaboxAccounts: [{ accountId }] } as Record<string, unknown>, {
+    get: (target, key: string) => target[key] ?? [],
+  })
+
+useCredentialOptions({ getAgentCredentialOptions: async () => offered() as never })
 useAgentDeviceStore({
   getAgentDevice: (_u: string, id: string) =>
     Promise.resolve(devices.find((d) => d.deviceId === id) ?? null),
@@ -104,6 +117,7 @@ beforeEach(() => {
   accounts = [{ id: new ObjectId(accountId), label: 'Team account' }]
   role = 'ADMINISTRATOR'
   selection = undefined
+  selectAll = false
   Object.assign(deviceAccessDeps, {
     role: () => Promise.resolve(role),
     findGranted: () => Promise.resolve([]),
@@ -123,6 +137,17 @@ test('lists only Boxes on the team’s instabox accounts', async () => {
   expect(result.structuredContent).toMatchObject({
     accounts: [{ id: accountId, label: 'Team account' }],
     boxes: [{ deviceId: 'team-box', instaboxAccountId: accountId, state: 'running' }],
+  })
+})
+
+test('an All selection stored before the account was connected still reaches it', async () => {
+  selection = []
+  selectAll = true
+  const result = await handlers().list_boxes!({ label: 'List' })
+
+  expect(result.structuredContent).toMatchObject({
+    accounts: [{ id: accountId, label: 'Team account' }],
+    boxes: [{ deviceId: 'team-box' }],
   })
 })
 

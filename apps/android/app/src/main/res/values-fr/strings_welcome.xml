@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_tagline">Réunissez vos abonnements IA autour d’une même table et travaillez avec vos Bots.</string>
+    <string name="welcome_sign_in">Connectez-vous ou créez un compte</string>
+    <string name="welcome_own_server">Utiliser votre propre serveur</string>
+    <string name="welcome_art">Illustration de Bots assis le long d’une grande table</string>
+    <string name="welcome_language">Langue</string>
+</resources>

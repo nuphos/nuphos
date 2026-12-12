@@ -4,6 +4,7 @@ import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { createLocalTunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel, streamChannel } from '@/lib/agent/devices/local-runtime/protocol'
+import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
@@ -186,6 +187,26 @@ test('connecting opens a desktop the host dropped while nobody watched, as openi
     runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, open),
   ).rejects.toThrow('not found')
   expect(opened).toHaveLength(2)
+})
+
+test('a host that refuses to open on connecting says why instead of answering not found', async () => {
+  const refuse = async () => {
+    throw new AppError(409, 'agent_instance_failed', 'Screen Recording is not allowed yet')
+  }
+
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, desktops: [] },
+    seenAt: Date.now(),
+  })
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+  ).rejects.toMatchObject({ status: 409, message: 'Screen Recording is not allowed yet' })
+  // A desktop the host still lists connects though the reopen failed.
+  await presence.put('owner', 'box', { conn: 'conn', status, seenAt: Date.now() })
+  expect(
+    await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+  ).toMatchObject({ sessionId: 'chat', display: 2 })
 })
 
 test('a computer’s own desktop opens from its runtime, for its owner alone', async () => {

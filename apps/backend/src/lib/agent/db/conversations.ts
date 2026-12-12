@@ -58,6 +58,7 @@ export async function upsertConversationShell(
       ? {
           avatar: data.bot.avatar,
           ...(data.bot.background ? { avatarBackground: data.bot.background } : {}),
+          ...(data.bot.public ? { public: true } : {}),
           titleManuallySet: true,
           timelineEvents: [data.bot.change],
         }

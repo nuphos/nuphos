@@ -1,3 +1,4 @@
+import { MODEL_ID_HINT } from './model-id-hint'
 import { MCP_SERVER_NAME } from './protocol-rpc'
 import { CONTROL_TOOL_DEFINITIONS } from './protocol-tools-control'
 import { CREDENTIAL_TOOLS } from './protocol-tools-credentials'
@@ -64,7 +65,7 @@ export const TOOL_DEFINITIONS = [
           description:
             'The model a NEW session starts on; needs runtime_id. A model the agent does ' +
             "not offer is refused with its choices. Omitted with runtime_id: the agent's own default. " +
-            'For an existing session use nuphos_update_session.',
+            `For an existing session use nuphos_update_session. ${MODEL_ID_HINT}`,
         },
         effort: {
           type: 'string',
@@ -120,7 +121,7 @@ export const TOOL_DEFINITIONS = [
     name: 'nuphos_check',
     description:
       'See where a session stands. status is "running" (with in_progress, what ' +
-      'the turn has done so far), "waiting_for_input" (it stopped on the questions ' +
+      'the turn has done so far; held when it waits out a usage limit), "waiting_for_input" (it stopped on the questions ' +
       'or tool calls awaiting your approval, category tool_authorization, in ' +
       'requests; answer one with nuphos_ask request_id), "completed" (with the ' +
       'answer) or "failed". Use this after nuphos_ask times out, to follow a ' +
@@ -209,7 +210,7 @@ export const TOOL_DEFINITIONS = [
       type: 'object',
       properties: {
         session_id: { type: 'string', description: 'The session to change.' },
-        model: { type: 'string', description: 'Model id, as its agent lists it.' },
+        model: { type: 'string', description: MODEL_ID_HINT },
         effort: { type: 'string', description: 'Reasoning effort, e.g. high.' },
         full_access: {
           type: 'boolean',

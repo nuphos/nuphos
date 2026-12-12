@@ -1,45 +1,37 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">Only the owner can change model settings.</string>
     <string name="app_name" translatable="false">Nuphos</string>
     <string name="welcome_body">Sign in or create an account.</string>
     <string name="sign_in">Sign in</string>
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign out</string>
-    <string name="sign_out_confirm">Sign out of Nuphos?</string>
     <string name="account">Account</string>
+    <string name="profile_close_account">Close account</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
     <string name="try_again">Try again</string>
-    <string name="search_chats">Search tasks</string>
     <string name="search_plans">Search plans</string>
     <string name="filter_chats">Filter tasks</string>
     <string name="filter_plans">Filter plans</string>
-    <string name="my_chats">My tasks</string>
     <string name="team_chats">Team tasks</string>
     <string name="show_dismissed">Show dismissed</string>
     <string name="ask_nuphos">Ask Nuphos anything…</string>
     <string name="queue_message">Queue a message…</string>
     <string name="send">Send</string>
     <string name="stop">Stop</string>
-    <string name="coming_soon">Coming soon to the Nuphos app.</string>
     <string name="no_chats">No tasks yet</string>
-    <string name="no_chats_body">Start a task from the bar below.</string>
-    <string name="no_matches">No matches</string>
+    <string name="no_chats_body">Tasks you start show up here. Tap + to start one.</string>
     <string name="couldnt_load_chats">Couldn\'t load tasks</string>
     <string name="couldnt_load_plans">Couldn\'t load plans</string>
     <string name="couldnt_load_teams">Couldn\'t load teams</string>
     <string name="loading_chats">Loading tasks…</string>
     <string name="page_agent">Tasks</string>
-    <string name="page_monitoring">Monitoring</string>
     <string name="page_triggers">Triggers</string>
     <string name="switch_page">Switch page</string>
     <string name="approve">Approve</string>
     <string name="approve_once">Approve once</string>
-    <string name="for_session">For this task</string>
-    <string name="always_allow">Always allow…</string>
     <string name="deny">Deny</string>
     <string name="iam" translatable="false">IAM</string>
     <string name="auto_mode">Auto Mode</string>
-    <string name="bypass_permissions">Bypass Permissions</string>
+    <string name="bypass_permissions">Full Access</string>
     <string name="shell_desktop_trackpad">Drag to move the pointer. Tap to click, two fingers to scroll.</string>
 </resources>

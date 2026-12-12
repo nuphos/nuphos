@@ -3,11 +3,8 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { useDb } from '@/lib/test/doubles/db'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
-import {
-  archiveConversationAs,
-  restoreArchivedConversation,
-  setConversationArchived,
-} from './archive'
+import { restoreArchivedConversation, setConversationArchived } from './archive'
+import { archiveConversationAs } from './member-archive'
 
 import type * as dbActual from '@/lib/db'
 
@@ -254,6 +251,24 @@ describe('a Bot is archived and restored as one thing with its chat', () => {
     expect(['bot', 'bot-chat'].map(archived)).toEqual([true, true])
     // A group chat is not the Bot: it stays, as do chats with several agents.
     expect(['group', 'two-agents'].map(archived)).toEqual([false, false])
+  })
+
+  test("a chat named before the group mark is still the Bot's own chat", async () => {
+    // Its stored name, no mark and no guest: the shape of an older Bot chat with history.
+    conversations.docs.push({
+      sessionId: 'old-chat',
+      userId: 'u',
+      teamId: 't',
+      kind: 'channel',
+      title: 'Nuphos FDE',
+      messageCount: 302,
+      agentSessionIds: ['bot'],
+    })
+
+    expect(await setConversationArchived('bot', true, by)).toEqual({
+      sessionIds: ['bot', 'bot-chat', 'old-chat'],
+      botSessionId: 'bot',
+    })
   })
 
   test('archiving its only chat archives the Bot', async () => {

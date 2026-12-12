@@ -22,6 +22,7 @@ export function renderTeamHomePage(ctx: ScopeRenderContext) {
           onCount={ctx.onCount}
           onLoading={ctx.onLoading}
           onOpenAgentChat={ctx.onOpenAgentChat}
+          onOpenConversation={ctx.onOpenConversation}
           openDashboardId={ctx.nuphosDashboard?.dashboardId ?? null}
           viewRange={ctx.nuphosDashboard?.viewRange}
           onDashboardOpened={ctx.setNuphosDashboard}

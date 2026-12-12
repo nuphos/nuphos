@@ -5,13 +5,13 @@ import type {
   AgentFocusSessionPayload,
   AppOpenDeepLinkPayload,
   LocalSessionSource,
+  MacPermission,
   PastedAttachmentPayload,
 } from './app-types.ts'
 import type { SkillScope } from './plan-types.ts'
 import type { Diagram } from '../architecture/schema.ts'
 import type { DashboardViewRange } from '../dashboards/schema'
 import type { DesignOp, DesignPage } from '../design/schema.ts'
-import type { ConnectAgentLink } from '../lib/connectAgentLink.ts'
 import type {
   ChangelogState,
   PersonalCredentialDeepLinkPayload,
@@ -27,6 +27,8 @@ export const appApi = {
   authSetAIConsent: (accepted: boolean) => window.api.authSetAIConsent(accepted),
   appRequestNotifications: () => window.api.appRequestNotifications(),
   appOpenNotificationSettings: () => window.api.appOpenNotificationSettings(),
+  appMacPermissions: () => window.api.appMacPermissions(),
+  appAskMacPermission: (permission: MacPermission) => window.api.appAskMacPermission(permission),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
     window.api.atlasStartPersonalCredential(provider, teamId),
@@ -93,8 +95,6 @@ export const appApi = {
     window.api.onAppOpenDeepLink(cb),
   onBotTemplateDeepLink: (cb: (payload: { id: string; version: string }) => void) =>
     window.api.onBotTemplateDeepLink(cb),
-  onConnectAgentDeepLink: (cb: (payload: ConnectAgentLink) => void) =>
-    window.api.onConnectAgentDeepLink(cb),
   onConnectorStaleDeepLink: (cb: (payload: { name: string }) => void) =>
     window.api.onConnectorStaleDeepLink(cb),
   onWebUrlDeepLink: (cb: (url: string) => void) => window.api.onWebUrlDeepLink(cb),
@@ -135,6 +135,8 @@ export const appApi = {
   designsGet: (teamId: string, designId: string) => window.api.designsGet(teamId, designId),
   designsCreate: (teamId: string, input: { name?: string; pages?: DesignPage[] }) =>
     window.api.designsCreate(teamId, input),
+  boardsCreate: (teamId: string, input: { title: string; html: string }) =>
+    window.api.boardsCreate(teamId, input),
   designsReplace: (
     teamId: string,
     designId: string,

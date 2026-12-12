@@ -1,24 +1,23 @@
 import clsx from 'clsx'
-import { AlarmClock, Inbox } from 'lucide-react'
-import { Fragment } from 'react'
+import { Inbox } from 'lucide-react'
 
-import { locale, t } from '../../i18n'
-import { showBotTrigger } from '../../lib/botDetailsPanel'
+import { t } from '../../i18n'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { AgentAvatar } from '../agent/AgentAvatar'
 import { MessageResponse } from '../agent/MessageResponse'
 import { linkMentions } from '../agent/panel/messageMentionText'
 import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { ReplyQuote } from '../agent/panel/ReplyQuote'
-import { fill } from '../agent/panel/timelineFill'
-import { Rule } from '../agent/panel/timelineParts'
 import { hasVisualizeFence } from '../agent/visualize/visualizeSandbox'
 import { Avatar } from '../Avatar'
+import { AddReactionButton, ReactionChips } from '../reactions/MessageReactions'
+import { useReactionTarget } from '../reactions/useReactionTarget'
 
 import { ChannelFiles } from './ChannelFiles'
 import { isChannelRecord, speaksInChannel } from './channelSpeakers'
 import { textOf } from './channelReply'
 import { exactTime } from './chatTime'
+import { CreatedTriggersLine } from './CreatedTriggersLine'
 import { DecisionRecord } from './DecisionRecord'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
@@ -37,18 +36,17 @@ export type Links = {
 
 /**
  * One post: yours on the right in a bubble a shade apart, everyone else's on
- * the left in one filled bubble, agent or person alike. The first post of a run carries the avatar and name; an agent's open its session.
+ * the left in one filled bubble, agent or person alike. The first post of a run carries the avatar and name; an agent's open its Bot details.
  */
 export function ChannelMessage({
   message,
   at,
   first,
   fresh,
-  ownAgent,
   viewerId,
   teamId,
   links,
-  onOpenSession,
+  onOpenBot,
   onMenu,
   onReply,
   answeredInInbox,
@@ -59,20 +57,21 @@ export function ChannelMessage({
   first: boolean
   /** Arrived while the channel was open: it springs in. */
   fresh: boolean
-  /** The viewer's own agent: its face and name open its session. */
-  ownAgent: boolean
   viewerId: string
   teamId: string
   /** The same link handling as a conversation's messages: Nuphos links open in the app. */
   links: Links
-  onOpenSession: (sessionId: string) => void
-  /** Right-click: the post's menu, unless text is selected to copy. */
-  onMenu?: (event: ReactMouseEvent) => void
+  /** An agent's face and name open its Bot details. */
+  onOpenBot: (botId: string) => void
+  /** Right-click: the post's menu, with the text selected in it, if any, to copy. */
+  onMenu?: (event: ReactMouseEvent, selection: string) => void
   /** Replies to the post from the button beside it on hover; absent where the viewer cannot. */
   onReply?: () => void
   /** The last post of an answer given in the Inbox: it says so beneath. */
   answeredInInbox?: boolean
 }) {
+  // Whoever may reply may react, to any post.
+  const reactTo = useReactionTarget(teamId, links.channelId, Boolean(onReply))
   const metadata = parseMessageMetadata(message.metadata)
   const text = textOf(message)
   const posted = channelFiles(message)
@@ -82,8 +81,8 @@ export function ChannelMessage({
   // A channel shows people and agents only; any other sender is not a post.
   if (!metadata || !speaksInChannel(metadata.sender) || (!text && !posted.any)) return null
   const { sender } = metadata
-  const agentId = sender.type === 'agent' ? (metadata.sourceSessionId ?? sender.id) : null
-  const open = agentId && ownAgent ? () => onOpenSession(agentId) : null
+  const agentId = sender.type === 'agent' ? sender.id : null
+  const open = agentId ? () => onOpenBot(sender.id) : null
   // A live visualization takes the column's full width, as wide as the longest
   // text bubble, instead of shrinking the bubble to its words.
   const wide = Boolean(agentId) && hasVisualizeFence(text)
@@ -117,13 +116,22 @@ export function ChannelMessage({
       {t('Answered in Inbox')}
     </span>
   )
+  const chips = <ReactionChips target={reactTo} message={message} align={mine ? 'end' : 'start'} />
+  // Beside the reply button on hover, a step further out.
+  const react = (side?: 'left' | 'right') =>
+    reactTo && (
+      <AddReactionButton target={reactTo} message={message} className={reactButton(side)} />
+    )
+  // The buttons beside a bubble sit in this room, so none sticks out of the transcript.
+  const room = <div className={clsx('shrink-0', reactTo ? 'w-16' : 'w-7')} />
   const post = {
     'data-post-id': message.id,
     title: exactTime(at),
+    // Desktop has no native menu to copy a selection from, so the post's menu offers it (#5107).
     onContextMenu: (event: ReactMouseEvent) => {
-      if (!onMenu || !window.getSelection()?.isCollapsed) return
+      if (!onMenu || !event.currentTarget.contains(event.target as Node)) return
       event.preventDefault()
-      onMenu(event)
+      onMenu(event, selectedIn(event.currentTarget))
     },
   }
 
@@ -131,7 +139,8 @@ export function ChannelMessage({
     return (
       <div className="group/post flex w-full items-start justify-end gap-2.5 [container-type:inline-size]">
         {/* With text the button rides the bubble; this keeps its room in the row. */}
-        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
+        {!text && react()}
+        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
         <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
           {!text && quote}
           {files}
@@ -148,8 +157,10 @@ export function ChannelMessage({
                 {body}
               </div>
               {onReply && <ReplyButton onReply={onReply} side="left" />}
+              {react('left')}
             </div>
           )}
+          {chips}
           {answered}
         </div>
         <div className="w-[33px] shrink-0">
@@ -179,7 +190,7 @@ export function ChannelMessage({
         <div className="w-[33px] shrink-0">
           {first &&
             (agentId ? (
-              // Your own agent's face and name open its session.
+              // An agent's face and name open its Bot details.
               open ? (
                 <button type="button" tabIndex={-1} onClick={open} className="rounded-full">
                   <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
@@ -208,7 +219,7 @@ export function ChannelMessage({
               {open ? (
                 <button
                   type="button"
-                  title={t('Open session')}
+                  title={t('Bot details')}
                   onClick={open}
                   className="truncate font-medium text-secondary hover:underline"
                 >
@@ -234,60 +245,42 @@ export function ChannelMessage({
                 {body}
               </div>
               {onReply && <ReplyButton onReply={onReply} side="right" />}
+              {react('right')}
             </div>
           )}
           {shown({ ...posted, uploads: [] })}
+          {chips}
           {answered}
         </div>
-        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
+        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
+        {!text && react()}
       </div>
       {triggers}
     </>
   )
 }
 
-/**
- * "Release Notes created ⏰ weekly-draft · Off until you turn them on": the Triggers a Bot
- * was set up with, as a line between posts. A name opens Bot details at that Trigger.
- */
-function CreatedTriggersLine({
-  bot,
-  name,
-  triggers,
-}: {
-  bot: string
-  name: string
-  triggers: { id: string; name: string }[]
-}) {
-  const names = triggers.map((trigger) => (
-    <button
-      key={trigger.id}
-      type="button"
-      onClick={() => showBotTrigger(bot, trigger.id)}
-      className="inline-flex min-w-0 items-center gap-1 rounded font-medium text-secondary hover:text-main hover:underline"
-    >
-      <AlarmClock size={12} aria-hidden className="shrink-0" />
-      <span className="truncate">{trigger.name}</span>
-    </button>
-  ))
-  const listed = new Intl.ListFormat(locale, { type: 'conjunction' })
-    .formatToParts(names.map((_, index) => String(index)))
-    .map((part, index) => (
-      <Fragment key={index}>
-        {part.type === 'element' ? names[Number(part.value)] : part.value}
-      </Fragment>
-    ))
-
-  return (
-    <div className="flex justify-center py-1" data-created-triggers="">
-      <Rule>
-        {fill(t('{bot} created {triggers}'), {
-          bot: <span className="font-medium text-secondary">{name}</span>,
-          triggers: listed,
-        })}
-        <span aria-hidden>·</span>
-        <span className="truncate">{t('Off until you turn them on')}</span>
-      </Rule>
-    </div>
+const reactButton = (side?: 'left' | 'right') =>
+  clsx(
+    'size-7 rounded-full opacity-0 focus-visible:opacity-100 group-hover/post:opacity-100',
+    side ? 'absolute top-1/2 -translate-y-1/2' : 'self-center',
+    side === 'right' && 'left-full ml-[46px]',
+    side === 'left' && 'right-full mr-[46px]',
   )
+
+/** The selected text, when part of the selection is inside `post`; one that only touches it is not. */
+function selectedIn(post: Element): string {
+  const selection = window.getSelection()
+
+  if (!selection || selection.isCollapsed) return ''
+  const selected = selection.getRangeAt(0)
+  const inPost = document.createRange()
+
+  inPost.selectNodeContents(post)
+  if (selected.compareBoundaryPoints(Range.START_TO_START, inPost) > 0)
+    inPost.setStart(selected.startContainer, selected.startOffset)
+  if (selected.compareBoundaryPoints(Range.END_TO_END, inPost) < 0)
+    inPost.setEnd(selected.endContainer, selected.endOffset)
+
+  return inPost.toString().trim() ? selection.toString() : ''
 }

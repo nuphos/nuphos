@@ -11,6 +11,9 @@ export const appConfigApi = {
   claimFirstLaunchIntro: (): Promise<boolean> => ipcRenderer.invoke('app:claimFirstLaunchIntro'),
   appRequestNotifications: () => ipcRenderer.invoke('app:requestNotifications'),
   appOpenNotificationSettings: () => ipcRenderer.invoke('app:openNotificationSettings'),
+  appMacPermissions: () => ipcRenderer.invoke('app:macPermissions'),
+  appAskMacPermission: (permission: string) =>
+    ipcRenderer.invoke('app:askMacPermission', permission),
   authAIConsent: () => ipcRenderer.invoke('auth:aiConsent'),
   authSetAIConsent: (accepted: boolean) => ipcRenderer.invoke('auth:setAIConsent', accepted),
   // "Send crash reports and usage data" (main process owns the setting).

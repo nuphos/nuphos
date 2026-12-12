@@ -239,3 +239,33 @@ test("a tool call the Bot's turn waits on asks its owner, by the tool's title", 
     kids: [],
   })
 })
+
+test('the pill keeps saying setup while it runs, so a stalled setup can be opened', () => {
+  for (const botOnboarding of ['pending', 'active'])
+    assert.equal(botWorkOf(run('bot', idle, { botOnboarding }), [], 'c')?.kind, 'onboarding')
+})
+
+const snoozed = (snoozedUntil: string) => ({
+  inputRequests: [
+    {
+      id: 'q',
+      category: 'x',
+      question: 'Which region?',
+      status: 'open',
+      askedAt: '2026-11-13T00:00:00Z',
+      snoozedUntil,
+    },
+  ],
+})
+
+test('a question snoozed to a time still to come leaves the pill until then', () => {
+  assert.equal(botWorkOf(run('bot', idle, snoozed('2999-01-01T09:00:00Z')), [], 'c'), null)
+  assert.equal(
+    botWorkOf(run('bot', idle), [run('kid', idle, snoozed('2999-01-01T09:00:00Z'))], 'c'),
+    null,
+  )
+  assert.equal(
+    botWorkOf(run('bot', idle, snoozed('2026-01-01T09:00:00Z')), [], 'c')?.kind,
+    'asking',
+  )
+})

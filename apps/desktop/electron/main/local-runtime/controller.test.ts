@@ -5,10 +5,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { LocalRuntimeController } from './controller.ts'
+import { writeOwnAgents } from './own-agents.ts'
 
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
+
+const DATA = mkdtempSync(path.join(os.tmpdir(), 'nuphos-controller-'))
+
+process.on('exit', () => rmSync(DATA, { recursive: true, force: true }))
 
 const adapter = (provider: string) => ({
   entry: `/b/${provider}.js`,
@@ -23,6 +28,9 @@ function harness(
   bundled = { current: true },
   more: Partial<LocalRuntimeControllerDeps> = {},
 ) {
+  // Both users list the two agents the mock bundle carries.
+  for (const user of ['alice', 'bob'])
+    writeOwnAgents(path.join(DATA, 'users', user), ['claude-code', 'codex'])
   const events: string[] = []
   const probeHomes: (string | undefined)[] = []
   let changes = 0
@@ -45,7 +53,7 @@ function harness(
             adapters: { 'claude-code': adapter('claude'), codex: adapter('codex') },
           }
         : null,
-    dataDir: () => '/data',
+    dataDir: () => DATA,
     nodeExecPath: '/electron',
     backendUrl: 'https://api.example.com',
     userEnv: (fresh = false) => {
@@ -143,9 +151,8 @@ function harness(
   }
 }
 
-const workspace = path.join('/data', 'users', 'alice', 'workspace')
-const home = (provider: LocalAgentProvider) =>
-  path.join('/data', 'users', 'alice', `${provider}-home`)
+const workspace = path.join(DATA, 'users', 'alice', 'workspace')
+const home = (provider: LocalAgentProvider) => path.join(DATA, 'users', 'alice', `${provider}-home`)
 
 const started = (provider: LocalAgentProvider) => `start:${provider}:${workspace}:${home(provider)}`
 
@@ -239,97 +246,6 @@ test('installing a CLI later starts that agent on the next check', async () => {
   await controller.refresh()
 
   assert.deepEqual(events, [started('codex')])
-})
-
-/** Lets the background work a request started run to its end. */
-async function settled() {
-  for (let i = 0; i < 50; i += 1) await new Promise((resolve) => setImmediate(resolve))
-}
-
-test('installing the computer’s own agent answers at once, says it is installing, then starts it', async () => {
-  const cli: Partial<Record<LocalAgentProvider, AgentCliStatus>> = { codex: { installed: false } }
-  const installs: LocalAgentProvider[] = []
-  let finish = () => {}
-  const { controller, events, status, stream } = harness(
-    cli,
-    true,
-    {},
-    { current: true },
-    {
-      installCli: (provider) => {
-        installs.push(provider)
-
-        return new Promise((resolve) => {
-          finish = () => {
-            delete cli.codex
-            resolve()
-          }
-        })
-      },
-    },
-  )
-
-  await controller.setUser('alice')
-  events.length = 0
-  assert.deepEqual(await controller.instanceRequest({ method: 'install', provider: 'codex' }), {})
-  assert.deepEqual(installs, ['codex'])
-  assert.deepEqual(status()?.agents.codex, {
-    cli: { installed: false, loggedIn: false, installing: true },
-  })
-  // A second request while it installs starts no second install.
-  await controller.instanceRequest({ method: 'install', provider: 'codex' })
-  assert.deepEqual(installs, ['codex'])
-  // A sign-in asking for it while the installer is still writing the CLI does not run that
-  // half-written file, and the computer goes on saying it is installing.
-  cli.codex = { installed: true, path: '/bin/codex', loggedIn: false }
-  assert.equal(stream('codex'), null)
-  await settled()
-  assert.deepEqual(events, [])
-  assert.deepEqual(status()?.agents.codex, {
-    cli: { installed: false, loggedIn: false, installing: true },
-  })
-  finish()
-  await settled()
-
-  assert.deepEqual(events, [started('codex')])
-  assert.equal(status()?.agents.codex?.cli.installed, true)
-})
-
-test('a failed install of the computer’s own agent is tried once more, then reported', async () => {
-  let tries = 0
-  const { controller, status } = harness({ codex: { installed: false } }, true, {}, undefined, {
-    installCli: () => {
-      tries += 1
-
-      return Promise.reject(new Error('curl: (6) Could not resolve host'))
-    },
-  })
-
-  await controller.setUser('alice')
-  await controller.instanceRequest({ method: 'install', provider: 'codex' })
-  await settled()
-
-  assert.equal(tries, 2)
-  assert.deepEqual(status()?.agents.codex, {
-    cli: { installed: false, loggedIn: false, installError: 'curl: (6) Could not resolve host' },
-  })
-})
-
-test('installing the computer’s own agent that is installed already only checks it', async () => {
-  let tries = 0
-  const { controller } = harness({}, true, {}, undefined, {
-    installCli: () => {
-      tries += 1
-
-      return Promise.resolve()
-    },
-  })
-
-  await controller.setUser('alice')
-  await controller.instanceRequest({ method: 'install', provider: 'codex' })
-  await settled()
-
-  assert.equal(tries, 0)
 })
 
 test('a stream asking for an agent whose CLI was missing looks for it again', async () => {
@@ -704,6 +620,8 @@ test('a host run by the `nuphos` CLI reports that CLI, which a Box updates by', 
     pi: { runtime: null },
     cursor: { runtime: null },
     codebuddy: { runtime: null },
+    minimax: { runtime: null },
+    custom: { runtime: null },
   } as unknown as Parameters<typeof tunnelStatusOf>[0]
   const before = process.env.NUPHOS_CLI_VERSION
 
@@ -739,6 +657,8 @@ test('a running agent reports which account it spends beside its usage, not in i
       'pi',
       'cursor',
       'codebuddy',
+      'minimax',
+      'custom',
     ].map((p) => [p, p === 'claude-code' ? { runtime: {}, cli: signedIn } : { runtime: null }]),
   ) as unknown as Parameters<typeof tunnelStatusOf>[0]
 

@@ -224,13 +224,13 @@ export function RuntimeFilesView({
             <EmptyState
               icon={FileQuestion}
               title={t('Too large to open')}
-              description={t('Files can open media up to 100 MB.')}
+              description={t('Files can open media up to 100 MiB.')}
             />
           ) : tooLarge ? (
             <EmptyState
               icon={FileQuestion}
               title={t('Too large to preview')}
-              description={t('Files over 512 KiB can be downloaded instead.')}
+              description={t('Files over 750 KiB can be downloaded instead.')}
               primaryAction={{
                 label: downloading ? t('Downloading…') : t('Download'),
                 icon: Download,

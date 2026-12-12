@@ -67,3 +67,15 @@ test('a team polls until its stream is up, and again while it is down', () => {
   assert.equal(pushed('never'), false, 'a team whose stream never came up polls')
   client.clear()
 })
+
+test('a photo change refreshes even an old sidebar row, without relisting on every post', () => {
+  const client = createQueryClient()
+  const key = queryKeys.agentSessions('t')
+
+  client.setQueryData(key, [])
+  applyChange(client, { teamId: 't', sessionId: 'old-chat' })
+  assert.equal(client.getQueryState(key)?.isInvalidated, false)
+  applyChange(client, { teamId: 't', sessionId: 'old-chat', groupPhotoChanged: true })
+  assert.equal(client.getQueryState(key)?.isInvalidated, true)
+  client.clear()
+})

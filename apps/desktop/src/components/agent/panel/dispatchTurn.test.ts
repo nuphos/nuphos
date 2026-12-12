@@ -59,7 +59,7 @@ before(async () => {
       rememberDispatchedDraft: () => {},
       rememberSideSend: () => {},
       showQueued: (tab: unknown) => tab,
-      withoutQueued: (tab: unknown) => tab,
+      failQueued: (tab: unknown) => tab,
     },
   })
   mock.module('./stall.ts', {

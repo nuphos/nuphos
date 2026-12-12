@@ -2,7 +2,6 @@ package ai.nuphos.android.session
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.app.Person
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -38,17 +37,20 @@ object BotShareShortcuts {
 
     /**
      * The Bot to open for a shortcut, only when it is one of the viewer's Bots in the current
-     * workspace. A Task, a chat, an unknown or another workspace's id opens New task instead, as on iOS.
+     * workspace. A Task, a chat, an unknown or another workspace's id opens New task instead; iOS has no New task path and only shares to Bots.
      */
     fun bot(botId: String?, bots: List<AgentConversation>): AgentConversation? =
         botId?.let { id -> bots.firstOrNull { it.sessionId == id && it.isBot } }
+
+    /** The link a shortcut opens: the app's own chat link for the selected server, as its link parser reads it. */
+    fun chatLink(teamId: String, chatId: String): String = ConversationLink(teamId, chatId).url
 
     /**
      * Suggests [bot] in the share sheet; [allowed] is checked again once its face is drawn. Tapping the
      * shortcut itself opens [chatId], the Bot's 1:1 chat in [teamId].
      */
     fun push(context: Context, bot: AgentConversation, teamId: String, chatId: String, scope: CoroutineScope, allowed: () -> Boolean) {
-        val chat = "https://nuphos.ai/teams/${Uri.encode(teamId)}/agent/${Uri.encode(chatId)}".toUri()
+        val chat = chatLink(teamId, chatId).toUri()
         val name = bot.displayTitle
         scope.launch(Dispatchers.Main.immediate) {
             val face = withContext(Dispatchers.Default) {

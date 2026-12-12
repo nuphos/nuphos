@@ -29,6 +29,22 @@ final class ConversationTriggersUITests: XCTestCase {
         shoot("trigger-edit-4095-ios")
     }
 
+    func testAnEmailTriggerShowsItsEventInsteadOfNoUpcomingRuns() {
+        let app = openTriggers()
+        // An email or calendar Trigger runs when its event arrives, so it never has a next run.
+        let row = app.buttons["trigger-row-inbox"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("When a new email arrives"), row.label)
+        XCTAssertFalse(row.label.contains("No upcoming runs"), row.label)
+        shoot("trigger-email-5721-ios")
+
+        row.tap()
+        XCTAssertTrue(app.staticTexts["trigger-instruction"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["When a new email arrives"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["No upcoming runs"].firstMatch.exists, "The details still say No upcoming runs")
+        shoot("trigger-email-details-5721-ios")
+    }
+
     private func openTriggers() -> XCUIApplication {
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()

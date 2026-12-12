@@ -1,20 +1,33 @@
 import Foundation
 
-/// The desktop's `formatHistoryTime`: `now`, `N min`, `N hr(s)`, `N day(s)`,
-/// `N mo(s)`, `N yr(s)`.
+/// How long ago a date was, in the app's language: `just now`, then the largest
+/// whole unit from minutes to years (`5 min`, `2 hr`, `3 days` in English).
 enum HistoryTime {
-    static func format(_ date: Date, now: Date = .now) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
-        let minutes = Int(seconds / 60)
-        if minutes < 1 { return "now" }
-        if minutes < 60 { return "\(minutes) min" }
-        let hours = minutes / 60
-        if hours < 24 { return plural(hours, "hr") }
-        let days = hours / 24
-        if days < 30 { return plural(days, "day") }
-        let months = days / 30
-        if months < 12 { return plural(months, "mo") }
-        return plural(months / 12, "yr")
+    /// The language the rest of the screen is shown in, as `String(localized:)` picks it.
+    static var appLanguage: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+
+    static func format(_ date: Date, now: Date = .now, locale: Locale = appLanguage) -> String {
+        var calendar = Calendar.current
+        calendar.locale = locale
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .short
+        formatter.allowedUnits = [.year, .month, .day, .hour, .minute]
+        for unit: Calendar.Component in [.year, .month, .day, .hour, .minute] {
+            let count = calendar.dateComponents([unit], from: date, to: max(date, now)).value(for: unit) ?? 0
+            if count > 0 {
+                var one = DateComponents()
+                one.setValue(count, for: unit)
+                return formatter.string(from: one) ?? "\(count)"
+            }
+        }
+        return String(localized: "just now")
+    }
+
+    /// `format` as a sentence: `just now`, or `2 hr ago`.
+    static func ago(_ date: Date, now: Date = .now, locale: Locale = appLanguage) -> String {
+        let time = format(date, now: now, locale: locale)
+        return now.timeIntervalSince(date) < 60 ? time : String(localized: "\(time) ago")
     }
 
     /// A list row's stamp, as Messages dates a chat: the time today, then Yesterday,
@@ -27,9 +40,5 @@ enum HistoryTime {
         case ..<7: return date.formatted(.dateTime.weekday(.wide))
         default: return date.formatted(.dateTime.month(.defaultDigits).day().year(.twoDigits))
         }
-    }
-
-    private static func plural(_ n: Int, _ unit: String) -> String {
-        "\(n) \(unit)\(n == 1 ? "" : "s")"
     }
 }

@@ -22,6 +22,7 @@ private val logos = mapOf(
         "tencent" to ("logo-tencent-light.svg" to "logo-tencent-light.svg"),
         "aliyun" to ("logo-aliyun-light.svg" to "logo-aliyun-light.svg"),
         "volcengine" to ("logo-volcengine-light.svg" to "logo-volcengine-light.svg"),
+        "huawei" to ("logo-huawei-light.svg" to "logo-huawei-light.svg"),
         "zeabur" to ("logo-zeabur-light.svg" to "logo-zeabur-dark.svg"),
         "betterstack" to ("logo-betterstack-light.svg" to "logo-betterstack-light.svg"),
         "grafana" to ("logo-grafana-light.svg" to "logo-grafana-light.svg"),
@@ -33,6 +34,13 @@ private val logos = mapOf(
         "github" to ("logo-github-light.svg" to "logo-github-dark.svg"),
         "gitlab" to ("logo-gitlab-light.svg" to "logo-gitlab-light.svg"),
         "linear" to ("logo-linear-light.svg" to "logo-linear-light.svg"),
+        "gmail" to ("logo-gmail-light.svg" to "logo-gmail-light.svg"),
+        "google-drive" to ("logo-google-drive-light.svg" to "logo-google-drive-light.svg"),
+        "google-calendar" to ("logo-google-calendar-light.svg" to "logo-google-calendar-light.svg"),
+        "outlook" to ("logo-outlook-light.svg" to "logo-outlook-light.svg"),
+        "outlook-calendar" to ("logo-outlook-light.svg" to "logo-outlook-light.svg"),
+        "onedrive" to ("logo-onedrive-light.svg" to "logo-onedrive-light.svg"),
+        "microsoft-teams" to ("logo-microsoft-teams-light.svg" to "logo-microsoft-teams-light.svg"),
         "jira" to ("logo-jira-light.svg" to "logo-jira-light.svg"),
         "asana" to ("logo-asana-light.svg" to "logo-asana-light.svg"),
         "notion" to ("logo-notion-light.svg" to "logo-notion-dark.svg"),
@@ -40,6 +48,7 @@ private val logos = mapOf(
         "figma" to ("logo-figma-light.svg" to "logo-figma-light.svg"),
         "supabase" to ("logo-supabase-light.svg" to "logo-supabase-light.svg"),
         "vercel" to ("logo-vercel-light.svg" to "logo-vercel-dark.svg"),
+        "canva" to ("logo-canva-light.svg" to "logo-canva-dark.svg"),
         "upstash" to ("logo-upstash-light.svg" to "logo-upstash-light.svg"),
         "resend" to ("logo-resend-light.svg" to "logo-resend-light.svg"),
         "posthog" to ("logo-posthog-light.svg" to "logo-posthog-light.svg"),
@@ -60,5 +69,6 @@ fun ConnectorLogo(provider: String, loader: ImageLoader) {
     val files = logos[provider]
     if (files == null) Text(provider.take(2).uppercase())
     else AsyncImage(model = "file:///android_asset/connector-logos/${if (MaterialTheme.colorScheme.background.luminance() < 0.5f) files.second else files.first}",
-        imageLoader = loader, contentDescription = ai.nuphos.android.model.ConnectorCatalog.named(provider)?.title ?: provider, modifier = Modifier.size(20.dp))
+        imageLoader = loader, contentDescription = ai.nuphos.android.model.ConnectorCatalog.named(provider)?.title
+            ?: ai.nuphos.android.model.PersonalConnectors.named(provider)?.title ?: provider, modifier = Modifier.size(20.dp))
 }

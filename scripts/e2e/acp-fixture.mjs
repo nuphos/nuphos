@@ -12,7 +12,7 @@ import { askSteps, credentialsSelected } from './fixture-ask.mjs'
 import { answerChannel } from './fixture-channel.mjs'
 import { scriptedPlan, scriptedUpdates } from './fixture-commands.mjs'
 import { fileLink } from './fixture-file-link.mjs'
-import { answerPermission, askPermission } from './fixture-permission.mjs'
+import { answerPermission, askPermission, titledCall } from './fixture-permission.mjs'
 import { hop, inherit, startThread } from './fixture-hop.mjs'
 import {
   call,
@@ -68,7 +68,8 @@ const CHILD = 'Child task'
 /** Starts a sub-agent on an agent other than this one, in fast mode when asked. */
 async function delegate(sessionId, fast) {
   const listed = await call(sessionId, 'list_agent_runtimes', { label: 'List the agents' })
-  const other = listed.result?.structuredContent?.runtimes?.find((runtime) => !runtime.current)
+  const all = listed.result?.structuredContent?.runtimes
+  const other = all?.find((runtime) => runtime.label?.endsWith(' in E2E second agent'))
   const start = (prompt, speed) =>
     call(sessionId, 'create_thread', {
       label: 'Delegate to another agent',
@@ -87,7 +88,6 @@ async function delegate(sessionId, fast) {
   // A speed the agent does not offer is refused, and the refusal names the ones it does.
   if (fast) log({ sessionId, event: 'refused', detail: detail(await start(CHILD, 'warp')) })
 }
-
 const permission = (...args) => askPermission({ send, log }, ...args)
 
 // Sessions whose answer the first agent refuses as out of usage (#3055).
@@ -157,9 +157,8 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
     })
   }
   // The thread's own prompt can carry its parent's words; only the parent starts one.
-  if (text.includes('E2E_THREAD') && !text.includes('E2E_PERMISSION')) {
+  if (text.includes('E2E_THREAD') && !text.includes('E2E_PERMISSION'))
     thread = await startThread({ call, log, sessionId, marker })
-  }
   if (text.includes('E2E_POKE')) {
     await call(sessionId, 'send_message_to_thread', {
       label: 'Message the thread',
@@ -167,7 +166,8 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
       prompt: 'Run it again E2E_PERMISSION E2E_DELIVERY:thread-again',
     })
   }
-  if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
+  if (text.includes('E2E_PERMISSION'))
+    await permission(sessionId, marker, text.includes('_TITLED') ? titledCall : undefined)
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
   visualize({ send, sessionId, text })

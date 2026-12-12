@@ -23,6 +23,11 @@ export const AGENT_INSTALL: Partial<
     install: 'curl -fsSL https://x.ai/cli/install.sh | bash',
     windows: 'irm https://x.ai/cli/install.ps1 | iex',
   },
+  antigravity: {
+    maker: 'antigravity.google',
+    install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    windows: 'irm https://antigravity.google/cli/install.ps1 | iex',
+  },
   hermes: {
     maker: 'nousresearch.com',
     install:
@@ -32,5 +37,6 @@ export const AGENT_INSTALL: Partial<
   opencode: { maker: 'npmjs.com', install: 'npm install -g opencode-ai' },
   pi: { maker: 'npmjs.com', install: 'npm install -g @earendil-works/pi-coding-agent' },
   codebuddy: { maker: 'npmjs.com', install: 'npm install -g @tencent-ai/codebuddy-code' },
+  minimax: { maker: 'npmjs.com', install: 'npm install -g @minimax-ai/code' },
   dsh: { maker: 'npmjs.com', install: 'npm install -g @deepseek-ai/dsh@latest' },
 }

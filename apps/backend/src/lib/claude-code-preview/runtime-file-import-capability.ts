@@ -4,7 +4,6 @@ import { AppError } from '@/lib/errors'
 
 import { controlRegistry } from './agent-chat-registry'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 export async function assertRuntimeFileImportSupported(
   teamId: string,
@@ -21,7 +20,7 @@ export async function assertRuntimeFileImportSupported(
       throw new AppError(
         409,
         'file_import_unsupported',
-        'Update the destination Desktop before importing workspace files, or export without files',
+        'Importing workspace files needs your computer running and up to date. Start it and choose the ZIP again, or export without files',
       )
 
     return
@@ -29,15 +28,13 @@ export async function assertRuntimeFileImportSupported(
   const endpoint =
     instance.kind === 'development'
       ? developmentRuntimeEndpoint(instance.provider, 'control')
-      : (await resolveTeamRuntimeEndpoints(teamId, instance.provider, 'control')).find(
-          (item) => item.runtimeId === runtimeId,
-        )
+      : undefined
 
   if (endpoint) await controlRegistry.acquire(teamId, endpoint)
   if (!endpoint || !controlRegistry.runtimeJobs(teamId, endpoint).includes('panel'))
     throw new AppError(
       409,
       'file_import_unsupported',
-      'The destination agent does not support workspace file imports. Choose another agent or export without files.',
+      'This workspace agent cannot take workspace files. Export without files.',
     )
 }

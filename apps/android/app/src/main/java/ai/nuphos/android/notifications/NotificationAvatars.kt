@@ -26,7 +26,7 @@ import coil3.toBitmap
 /**
  * Renders a notification sender's image as iOS does: a Bot's face on its picked tint, with its
  * runtime's mark on a small disc; a Task's runtime mark alone on a plain disc. Blocking: call it
- * off the main thread.
+ * off the main thread. Without [badge] a face carries no mark, as on the Bot widgets.
  */
 internal object NotificationAvatars {
     private const val SIZE = 192
@@ -40,7 +40,7 @@ internal object NotificationAvatars {
             .components { add(SvgDecoder.Factory()) }.build().also { loader = it }
     }
 
-    fun bitmap(context: Context, sender: NotificationSender): Bitmap? = runCatching {
+    fun bitmap(context: Context, sender: NotificationSender, badge: Boolean = true): Bitmap? = runCatching {
         // iOS systemBackground and label: the mark follows the theme, Claude keeps its own color.
         val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val plate = if (dark) Color.BLACK else Color.WHITE
@@ -61,7 +61,7 @@ internal object NotificationAvatars {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
         canvas.drawCircle(SIZE / 2f, SIZE / 2f, SIZE / 2f, paint)
         val disc = RectF(74 * SCALE, 74 * SCALE, 106 * SCALE, 106 * SCALE)
-        mark(26 * SCALE)?.let { logo ->
+        if (badge) mark(26 * SCALE)?.let { logo ->
             fill(canvas, disc, plate)
             draw(canvas, logo, RectF(disc).apply { inset(3 * SCALE, 3 * SCALE) }, ink)
         }

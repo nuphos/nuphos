@@ -1,6 +1,30 @@
 package ai.nuphos.android.ui
 
 import ai.nuphos.android.data.StepUp
+import ai.nuphos.android.R
+import ai.nuphos.android.ui.login.LoginMetrics
+import ai.nuphos.android.ui.login.LoginText
+import ai.nuphos.android.ui.login.loginPalette
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,8 +83,11 @@ fun MfaCodeForm(
             finally { busy = false }
         }
     }
+    val palette = loginPalette()
+    // As iOS `MfaCodeEntry`: a filled field with centred monospaced digits, a capsule button, plain links.
+    val codeStyle = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
+        BasicTextField(
             value = code,
             onValueChange = { next ->
                 error = null
@@ -70,36 +96,60 @@ fun MfaCodeForm(
                 code = value
                 if (completed) send(value)
             },
-            placeholder = { Text(if (recovery) "xxxx-xxxx-xxxx-xxxx" else "000000") },
             singleLine = true,
-            isError = error != null,
-            supportingText = error?.let { message -> @Composable { Text(message) } },
+            textStyle = codeStyle.copy(color = palette.label),
+            cursorBrush = SolidColor(palette.label),
             keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword),
-            textStyle = MaterialTheme.typography.titleLarge,
             modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("mfa.code"),
-        )
-        Button(onClick = { send(code) }, enabled = complete && !busy, modifier = Modifier.fillMaxWidth()) {
-            if (busy) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 8.dp))
-            Text(if (busy) "Verifying…" else submitLabel)
-        }
-        if (passkey != null) {
-            TextButton(enabled = !busy, onClick = {
-                busy = true
-                scope.launch {
-                    try { passkey() }
-                    catch (e: CancellationException) { throw e }
-                    // Dismissing the system sheet is not an error worth showing.
-                    catch (_: GetCredentialCancellationException) {}
-                    catch (e: Exception) { error = e.message }
-                    finally { busy = false }
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth().heightIn(min = LoginMetrics.FieldMinHeight)
+                    .background(palette.surface, LoginMetrics.FieldShape).padding(horizontal = LoginMetrics.FieldPadding),
+                    contentAlignment = Alignment.Center) {
+                    if (code.isEmpty()) Text(if (recovery) "xxxx-xxxx-xxxx-xxxx" else "000000", style = codeStyle,
+                        color = palette.placeholder, modifier = Modifier.clearAndSetSemantics {})
+                    inner()
                 }
-            }) { Text("Use a passkey") }
+            },
+        )
+        error?.let { Text(it, style = LoginText.Footnote, color = palette.red, modifier = Modifier.testTag("mfa.error")) }
+        Button(onClick = { send(code) }, enabled = complete && !busy, shape = CircleShape, colors = palette.filledButton(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = MfaButtonHeight)) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(if (busy) stringResource(R.string.shell_verifying) else submitLabel, style = LoginText.BodyMedium)
         }
-        TextButton(onClick = { recovery = !recovery; code = ""; error = null }) {
-            Text(if (recovery) "Use your authenticator app" else "Use a recovery code")
+        if (passkey != null) MfaLink(stringResource(R.string.shell_use_passkey), enabled = !busy) {
+            busy = true
+            scope.launch {
+                try { passkey() }
+                catch (e: CancellationException) { throw e }
+                // Dismissing the system sheet is not an error worth showing.
+                catch (_: GetCredentialCancellationException) {}
+                catch (e: Exception) { error = e.message }
+                finally { busy = false }
+            }
+        }
+        MfaLink(stringResource(if (recovery) R.string.shell_use_authenticator else R.string.shell_use_recovery_code), enabled = true) {
+            recovery = !recovery; code = ""; error = null
+            runCatching { focus.requestFocus() }
         }
     }
     DisposableEffect(Unit) { runCatching { focus.requestFocus() }; onDispose {} }
+}
+
+/** iOS `.controlSize(.large)` on a capsule `borderedProminent` button. */
+private val MfaButtonHeight = 50.dp
+
+/** iOS's plain subheadline link: body ink, at the leading edge, in a 44 point row. */
+@Composable
+private fun MfaLink(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = LoginMetrics.TouchTarget).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart) {
+        Text(text, style = LoginText.Subheadline, color = loginPalette().body.copy(alpha = if (enabled) 1f else 0.4f))
+    }
 }
 
 /** A dialog that asks for a code before an action: settings, and every step-up. */

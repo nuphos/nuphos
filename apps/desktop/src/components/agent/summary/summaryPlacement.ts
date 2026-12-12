@@ -281,7 +281,7 @@ export function panelClass(floating: boolean, motion: Motion, reply: boolean) {
     return clsx('flex flex-shrink-0 flex-col', content, motion && `t-summary-${motion}`)
 
   return clsx(
-    't-dropdown fixed z-[1000] flex max-w-[calc(100vw-1rem)] flex-col rounded-lg border border-line-control/60 bg-main text-main shadow-[0_10px_28px_-6px_rgba(0,0,0,0.6)]',
+    't-dropdown fixed z-floating flex max-w-[calc(100vw-1rem)] flex-col rounded-lg border border-line-control/60 bg-main text-main shadow-[0_10px_28px_-6px_rgba(0,0,0,0.6)]',
     content,
     motion !== 'out' && 'is-open',
   )

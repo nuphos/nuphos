@@ -18,6 +18,7 @@ import { acceptAgentRun } from '@/routes/agent/turn-start-frame'
 
 import { startConversationTurn } from './conversation-turn'
 import { systemSender } from './message-metadata'
+import { reorderPendingUserMessages } from './pending-reorder'
 import { startQueuedTurn } from './queued-turn'
 import {
   buildPendingUserMessage,
@@ -1034,6 +1035,51 @@ test.skipIf(!realRedis)(
       expect(await client.ttl(key)).toBe(-1)
     } finally {
       installQueuedTurnStarter(startQueuedTurn)
+      fakeRedis = null
+      config.redis.enabled = enabled
+      await client.del(key)
+      await client.srem(QUEUED_SESSIONS_KEY, `${OWNER}:${session}`)
+    }
+  },
+)
+
+test.skipIf(!realRedis)(
+  'with Redis, a reorder swaps places in one step, and a take racing it loses nothing',
+  async () => {
+    const client = realRedis!
+    const session = 'redis-reorder'
+    const key = `atlas:agentrun-pending:${OWNER}:${session}`
+    const stored = async () =>
+      (await listPendingUserMessages(OWNER, session)).map((m) => m.renderedText)
+    const enabled = config.redis.enabled
+
+    fakeRedis = client
+    config.redis.enabled = true
+    try {
+      const [a1, b, a2, a3] = [human('a1'), human('b', 'teammate'), human('a2'), human('a3')]
+
+      for (const message of [a1, b, a2, a3])
+        await enqueuePendingUserMessage(OWNER, session, message)
+      expect(await reorderPendingUserMessages(OWNER, session, [a3.id, a1.id])).toBe(true)
+      expect(await stored()).toEqual(['a3', 'b', 'a2', 'a1'])
+      // Repeated or missing ids change nothing.
+      expect(await reorderPendingUserMessages(OWNER, session, [a1.id, a1.id])).toBe(false)
+      expect(await reorderPendingUserMessages(OWNER, session, ['gone', a1.id])).toBe(false)
+      expect(await stored()).toEqual(['a3', 'b', 'a2', 'a1'])
+
+      // A take and a reorder at once: each message is either taken or still waits, once.
+      const [taken] = await Promise.all([
+        takePendingUserMessages(OWNER, session, [a3]),
+        reorderPendingUserMessages(OWNER, session, [a1.id, a2.id, a3.id]),
+      ])
+
+      expect(taken.map((m) => m.id)).toEqual([a3.id])
+      expect((await stored()).sort((a, b) => a.localeCompare(b))).toEqual(['a1', 'a2', 'b'])
+      // A launched head is taken by its own value after a reorder moved it.
+      expect(await reorderPendingUserMessages(OWNER, session, [a2.id, a1.id])).toBe(true)
+      await takeLaunched(OWNER, session, a1)
+      expect((await stored()).sort((a, b) => a.localeCompare(b))).toEqual(['a2', 'b'])
+    } finally {
       fakeRedis = null
       config.redis.enabled = enabled
       await client.del(key)

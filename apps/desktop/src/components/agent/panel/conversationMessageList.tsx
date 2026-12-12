@@ -3,6 +3,7 @@ import { Fragment, useMemo } from 'react'
 
 import { t } from '../../../i18n'
 import { runtimeAllows, runtimeIsExecuting } from '../../../lib/runtimeExecution'
+import { useReactionTarget } from '../../reactions/useReactionTarget'
 import { useReportVisibleError } from '../../VisibleErrorReporter'
 import {
   useOpenRequestedArtifact,
@@ -74,6 +75,8 @@ function MessageList({
   usePublishSessionArtifacts(tab.sessionId, tab.messages)
   useOpenRequestedArtifact(tab.sessionId, teamId, onOpenNuphosLink)
   const downloadsByMessage = useTransferDownloads(tab, teamId, hasEarlier)
+  // Whoever may reply may react, to any message (the rating stays the owner's).
+  const reactTo = useReactionTarget(teamId, tab.sessionId, !tab.readOnly)
   const messages = useMemo(() => collapseRepeatedFailures(tab.messages), [tab.messages])
   const timeline = placeTimelineEvents(messages, tab.timelineEvents, hasEarlier)
   // Events newer than the moment this session was opened animate in; the ones
@@ -130,6 +133,7 @@ function MessageList({
         // team views get copy + time but no vote buttons.
         onMessageFeedback={tab.readOnly || tab.foreign ? undefined : onMessageFeedback}
         onRequestFeedbackComment={onRequestFeedbackComment}
+        reactTo={isStreamingMessage ? undefined : reactTo}
       />
     </div>
   )
@@ -194,6 +198,7 @@ function MessageList({
                   teamId={teamId}
                   onOpenNuphosLink={onOpenNuphosLink}
                   onEdit={onEditMessage?.allowed(m) ? onEditMessage.edit : undefined}
+                  reactTo={reactTo}
                 />
               </div>
             ) : (

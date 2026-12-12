@@ -145,6 +145,23 @@ impl SessionState {
             }
         });
     }
+    /// Pressure eviction requires positive evidence that all work has finished.
+    pub(super) fn idle_for_reclaim(&self) -> bool {
+        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        state["state"] == "idle"
+            && state["providerState"] == "idle"
+            && state["operation"] == "none"
+            && state["tools"].as_object().is_some_and(|t| t.is_empty())
+            && state["asyncTasks"].as_object().is_some_and(|tasks| {
+                tasks.values().all(|task| {
+                    matches!(
+                        task["state"].as_str(),
+                        Some("completed" | "failed" | "cancelled" | "stopped")
+                    )
+                })
+            })
+    }
+
     pub fn snapshot(&self) -> Value {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }

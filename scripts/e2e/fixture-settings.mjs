@@ -132,6 +132,8 @@ export function turnFacts(text) {
     language: promptLanguage(text),
     history,
     pending: /^Pending: .*(?:\n(?:- |… ).*)*/m.exec(text)?.[0],
+    // Nuphos tells the agent when a person answers its question.
+    answered: /^Your question \(requestId \S+\) was answered\./m.test(text) || undefined,
   }
 }
 

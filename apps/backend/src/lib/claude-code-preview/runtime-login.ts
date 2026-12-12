@@ -5,7 +5,6 @@ import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
 import { AppError } from '@/lib/errors'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
-import { forgetAuthRefusal } from './runtime-auth-refusal'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { controlLoginTransport } from './runtime-login-control'
 import { noteSignIn, resetBeforeSignIn } from './runtime-login-signer'
@@ -70,14 +69,12 @@ export async function requireLoginInstance(
   }
   const instance = await requireRuntimeInstance(teamId, runtimeId, userId)
 
-  if (instance.kind !== 'external' && instance.kind !== 'local')
+  if (instance.kind !== 'local')
     throw new AppError(
       400,
       'runtime_login_unavailable',
       'Sign in on the host that manages this agent',
     )
-  if (instance.status !== 'active')
-    throw new AppError(409, 'runtime_disabled', 'Enable this agent before signing in')
 }
 
 /** Tells a computer's host its agent signed in; an older host refuses this for its own agent. */
@@ -202,10 +199,7 @@ export async function performRuntimeLogin<Target>(
     )
 
     // Whoever asked for this sign-in gets their held message run.
-    if (connected.matchedCount && !signedOut) {
-      await forgetAuthRefusal(doc.teamId, doc.runtimeId)
-      await settleSignInRequests(doc.teamId, doc.runtimeId)
-    }
+    if (connected.matchedCount && !signedOut) await settleSignInRequests(doc.teamId, doc.runtimeId)
   } catch (error) {
     await runtimeLogins().updateOne(
       { ...filter, state: { $in: ['starting', 'awaiting_authorization'] } },

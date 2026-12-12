@@ -53,6 +53,12 @@ class AuthSession(
     var token: String? = null
         private set
 
+    /** Fixture builds only (benchmarks): signed in with a synthetic token and no backend round trip. */
+    internal fun adoptSynthetic(token: String, user: NuphosUser) {
+        this.token = token
+        state = State.SignedIn(user)
+    }
+
     var serverOrigin: String by mutableStateOf(BackendOrigin.current)
         private set
 
@@ -168,7 +174,7 @@ class AuthSession(
     var mfaChallenge: String? by mutableStateOf(null)
         private set
     val aiAllowed: Boolean get() = token?.let { AiAccess.allows(it) } == true
-    val composerDrafts = ComposerDrafts(ai.nuphos.android.data.ComposerDraftPreferences(app))
+    val composerDrafts = ComposerDrafts()
     val runtimeSelections = RuntimeSelections()
     var workspaceWriteReview = WorkspaceWriteReview()
         private set

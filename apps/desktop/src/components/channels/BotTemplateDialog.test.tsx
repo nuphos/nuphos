@@ -8,19 +8,19 @@ import { act, createElement } from 'react'
 import type { ReactNode } from 'react'
 
 type Step = () => Promise<unknown>
-type Target = { runtimeId: string }
+type Target = { teamId: string; runtimeId?: string }
 
 // Each call to the import API takes the next scripted answer.
 let chooses: Step[] = []
 let applies: Step[] = []
 // What the backend recorded: the items of the last apply that returned.
 let recorded = [{ kind: 'bot', state: 'pending' }]
-const chosen: { runtimeId: string; copyId: string }[] = []
+const chosen: { target: Target; copyId: string }[] = []
 
-const runtime = (id: string) => ({ id, provider: 'claude', label: id, status: 'active' })
 const preview = (items: { kind: string; state: string; error?: string }[]) => ({
   id: 'preview',
   running: false,
+  target: { runtimeId: 'placed', agentRuntime: 'claude' },
   manifest: { bots: [{ key: 'bot' }] },
   items,
 })
@@ -36,7 +36,7 @@ const next = (steps: Step[]) => {
 mock.module('../../api', () => ({
   api: {
     agentChooseBotImport: (target: Target, copyId: string) => {
-      chosen.push({ runtimeId: target.runtimeId, copyId })
+      chosen.push({ target, copyId })
 
       return next(chooses)
     },
@@ -50,43 +50,9 @@ mock.module('../../api', () => ({
     agentSetConversationAvatar: () => Promise.resolve(),
   },
 }))
-mock.module('../agent/panel/useNewConversationRuntime', () => ({
-  useNewConversationRuntime: () => ({
-    newConversationRuntime: runtime('first'),
-    runtimeInstances: [runtime('first'), runtime('second')],
-    runtimeQuotas: new Map(),
-    runtimeInstancesLoading: false,
-    runtimeInstancesError: null,
-  }),
-}))
-// The composer's list, reduced to what the dialog hands it: one button per runtime.
-mock.module('../agent/panel/RuntimeSelector', () => ({
-  RuntimeSelector: ({
-    options,
-    selectDisabled,
-    onSelect,
-  }: {
-    options: { id: string }[]
-    selectDisabled?: boolean
-    onSelect: (id: string) => void
-  }) =>
-    createElement(
-      'div',
-      null,
-      options.map((option) =>
-        createElement(
-          'button',
-          {
-            key: option.id,
-            type: 'button',
-            'data-runtime': option.id,
-            disabled: selectDisabled,
-            onClick: () => onSelect(option.id),
-          },
-          option.id,
-        ),
-      ),
-    ),
+// Where the Bot runs is not what these tests are about.
+mock.module('./BotImportRuntime', () => ({
+  useBotRuntimeCard: () => ({ blocked: false, card: null }),
 }))
 mock.module('./botTemplates', () => ({
   useBotTemplates: () => ({
@@ -182,47 +148,56 @@ const button = (label: string) =>
     (one) => one.textContent === label,
   ) as HTMLButtonElement
 const add = (label = 'Add Bot') => act(async () => button(label).click())
-const pick = (id: string) =>
-  act(async () => (container.querySelector(`[data-runtime="${id}"]`) as HTMLElement).click())
-const locked = () =>
-  (container.querySelector('[data-runtime="second"]') as HTMLButtonElement).disabled
 
-test('a first try refused before any preview unlocks the runtime for a fresh attempt', async () => {
+test('a first try refused before any preview starts afresh, asking for no runtime', async () => {
   chooses = [refused, () => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }]))]
   applies = [() => Promise.reject(new Error('stop here'))]
 
   await add()
-  assert.equal(locked(), false)
-  await pick('second')
-  await add()
-  assert.equal(chosen[1]!.runtimeId, 'second')
+  await add('Retry')
+  assert.deepEqual(chosen[0]!.target, { teamId: 'team' })
+  assert.deepEqual(chosen[1]!.target, { teamId: 'team' })
   assert.notEqual(chosen[1]!.copyId, chosen[0]!.copyId)
 })
 
-test('a try that fails after applying keeps the runtime and its copy for the retry', async () => {
-  chooses = [() => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }]))]
-  applies = [() => Promise.resolve(preview([{ kind: 'bot', state: 'failed', error: 'no skills' }]))]
+test('a try that fails after applying retries its copy on the runtime the server placed it on', async () => {
+  chooses = [
+    () => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }])),
+    () => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }])),
+  ]
+  applies = [
+    () => Promise.resolve(preview([{ kind: 'bot', state: 'failed', error: 'no skills' }])),
+    () => Promise.reject(new Error('stop here')),
+  ]
 
   await add()
-  assert.equal(locked(), true)
   assert.ok(container.textContent?.includes('no skills'))
+  await add('Retry')
+  assert.equal(chosen[1]!.copyId, chosen[0]!.copyId)
+  assert.deepEqual(chosen[1]!.target, {
+    teamId: 'team',
+    runtimeId: 'placed',
+    agentRuntime: 'claude',
+  })
 })
 
-test('a retry refused before its preview stays on the runtime an earlier try applied to', async () => {
-  chooses = [() => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }])), refused]
+test('a retry refused before its preview stays on the copy an earlier try applied', async () => {
+  chooses = [() => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }])), refused, refused]
   applies = [() => Promise.resolve(preview([{ kind: 'bot', state: 'failed', error: 'no skills' }]))]
 
   await add()
   await add('Retry')
+  await add('Retry')
   assert.equal(chosen[1]!.copyId, chosen[0]!.copyId)
-  assert.equal(locked(), true)
+  assert.equal(chosen[2]!.copyId, chosen[0]!.copyId)
 })
 
-test('an apply that dies before recording its Bot stays on the runtime', async () => {
+test('an apply that dies before recording its Bot retries the same copy', async () => {
   // The stored item can still read pending while the Bot exists.
-  chooses = [() => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }]))]
+  chooses = [() => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }])), refused]
   applies = [() => Promise.reject(new Error('connection lost'))]
 
   await add()
-  assert.equal(locked(), true)
+  await add('Retry')
+  assert.equal(chosen[1]!.copyId, chosen[0]!.copyId)
 })

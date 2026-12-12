@@ -1,7 +1,9 @@
 package ai.nuphos.android
 
 import android.graphics.Bitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -61,20 +63,22 @@ class ChannelUploadProgressFixtureDeviceTest {
 
     @Test fun aSendingPostSaysHowFarItsFilesHaveUploaded() {
         sendThePoster("channel-upload-progress")
-        compose.onNodeWithText("Uploading 1.2 MB of 5 MB", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Uploading 1.2 MB of 5 MB", useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithTag("channel-sending-thumbnail", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("launch-poster.png", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("channel-upload-progress", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun aPostWhoseFilesAreUpSaysItIsSending() {
         filesUp = true
         sendThePoster("channel-upload-sending")
-        compose.onNodeWithText("Sending…", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sending…", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("channel-upload-progress", useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun sendThePoster(shot: String) {
         val session = ChannelSession("team", "chat-upload", "Release ops", Transport())
-        val photo = ComposerAttachment(name = "launch-poster.png", kind = ComposerAttachment.Kind.Image(ByteArray(16)))
+        val photo = ComposerAttachment(name = "launch-poster.png", kind = ComposerAttachment.Kind.Image(poster()))
         val agents = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", InstrumentationRegistry.getInstrumentation().targetContext)
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
@@ -95,5 +99,16 @@ class ChannelUploadProgressFixtureDeviceTest {
             inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         compose.onNodeWithText("Here is the launch poster", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** A synthetic poster: a warm gradient with a dark band, drawn here rather than read from anywhere. */
+    private fun poster(): ByteArray {
+        val bitmap = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawPaint(android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 320f, 320f, 0xFFE8A87C.toInt(), 0xFFC38D9E.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        canvas.drawRect(0f, 200f, 320f, 260f, android.graphics.Paint().apply { color = 0xFF2B2A28.toInt() })
+        return java.io.ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 }

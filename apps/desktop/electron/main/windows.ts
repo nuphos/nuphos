@@ -12,6 +12,7 @@ import { guardFrames } from './frame-guards'
 import { openExternal } from './open-external'
 import { initSidebarGestures } from './sidebar-gestures'
 import { sidebarShortcutAction } from './sidebar-shortcuts'
+import { closeLastWindowToTray } from './tray'
 import {
   isAppQuitting,
   lastClosedWindow,
@@ -22,7 +23,7 @@ import {
 import { MIN_WINDOW_SIZE } from './window-session-core'
 import { windowShortcut } from './window-shortcuts'
 import { titleBarOverlayFor } from './window-titlebar'
-import { trafficLightPositionFor, zoom, zoomStepForKey } from './zoom'
+import { trafficLightPositionFor, zoomForKey, zoomStepForKey } from './zoom'
 
 import type { SavedWindow } from './window-session-core'
 import type { AppShortcutAction as AppShortcut } from '../../src/api/window-shell'
@@ -188,13 +189,7 @@ export function createWindow(
     if (isDev) console.log('[nuphos-dev] electron window opened')
   })
   win.on('focus', () => rememberAppWindowFocus(win))
-  // A Mac app outlives its last window, so closing that one hides it: the agents' browser tabs in
-  // its dock, and their sign-ins, live on, and clicking the app in the Dock shows it again.
-  win.on('close', (event) => {
-    if (process.platform !== 'darwin' || isAppQuitting() || appWindows.size > 1) return
-    event.preventDefault()
-    win.hide()
-  })
+  closeLastWindowToTray(win, () => !isAppQuitting() && appWindows.size < 2, showMainWindow)
   win.on('closed', () => forgetAppWindow(win))
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -243,9 +238,10 @@ export function createWindow(
     if (!commandOrControl || input.alt) return
     const zoomStep = modOnly ? zoomStepForKey(key) : null
 
+    // Prevented here, so neither the page nor the View menu's accelerators see it too.
     if (zoomStep) {
       event.preventDefault()
-      zoom(win.webContents, zoomStep)
+      zoomForKey(win.webContents, zoomStep)
 
       return
     }

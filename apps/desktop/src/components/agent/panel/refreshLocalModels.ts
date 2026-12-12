@@ -8,7 +8,7 @@ export const REPORT_SETTLE_MS = 1_500
  * again, then reads the picker again once a new list could have reached the
  * backend. A model the provider added since the agent started shows at once
  * rather than at the next periodic read, and so does the first list of an agent
- * whose earlier read failed — which is what "try again in a moment" asks for.
+ * whose earlier read failed — which is what the picker's "waiting" hint stands for.
  * Only a failed ask reads nothing again: a build without a local runtime has no
  * computer to ask.
  */

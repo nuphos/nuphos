@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { startFirstTeamBox } from '@/lib/agent/devices/box-first-team'
+import { reissueFreeBox, startFirstTeamBox } from '@/lib/agent/devices/box-first-team'
 import { hasPublicEmailDomain } from '@/lib/email-domains'
 import { AppError } from '@/lib/errors'
 import {
@@ -24,6 +24,9 @@ export function registerTeamsRootRoutes(teamsRoutes: Hono<{ Variables: AuthVaria
     const userId = c.get('userId')
     const teams = await getMyTeams(userId)
     const viewerEmailDomainPublic = hasPublicEmailDomain(c.get('userEmail'))
+
+    // Every app lists teams when it opens; a user with no computer left gets the free Box again (#6123).
+    void reissueFreeBox(userId, teams)
 
     return c.json({
       teams: teams.map((t) => ({ ...t, isOwner: t.ownerID === userId, viewerEmailDomainPublic })),

@@ -6,18 +6,23 @@ import type { PersonalCredential } from '../../types'
 // The login is styled, so split one sentence around it.
 const CONNECTED_AS = t('Connected as {login}').split('{login}')
 
-/** The accounts connected for one provider, each with a Disconnect of its own. */
+/**
+ * The accounts connected for one provider, each with a Disconnect of its own. One the provider
+ * refused says so and offers Reconnect, which signs in again over the same account.
+ */
 export function PersonalAccountLines({
   accounts,
   busy,
   canAddMore,
   onDisconnect,
+  onReconnect,
   onConnectAnother,
 }: {
   accounts: PersonalCredential[]
   busy: boolean
   canAddMore: boolean
   onDisconnect: (account: PersonalCredential) => void
+  onReconnect: (account: PersonalCredential) => void
   onConnectAnother: () => void
 }) {
   return (
@@ -29,11 +34,31 @@ export function PersonalAccountLines({
               className="min-w-0 flex-1 truncate text-[12.5px] text-secondary"
               title={account.login}
             >
-              {CONNECTED_AS[0]}
-              <span className="font-medium text-main">{account.login}</span>
-              {CONNECTED_AS[1]}
+              {account.status === 'reconnect_required' ? (
+                <span className="font-medium text-main">{account.login}</span>
+              ) : (
+                <>
+                  {CONNECTED_AS[0]}
+                  <span className="font-medium text-main">{account.login}</span>
+                  {CONNECTED_AS[1]}
+                </>
+              )}
               {account.workspaceName && ` · ${account.workspaceName}`}
+              {account.status === 'reconnect_required' && (
+                <span className="text-warning"> · {t('Reconnect required')}</span>
+              )}
             </p>
+            {account.status === 'reconnect_required' && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                aria-label={t('Reconnect {name}', { name: account.login })}
+                onClick={() => onReconnect(account)}
+              >
+                {t('Reconnect')}
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"

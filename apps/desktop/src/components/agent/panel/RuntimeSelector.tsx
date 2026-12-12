@@ -163,7 +163,7 @@ export function RuntimeSelector({
           {label}
         </span>
       )}
-      {value?.id && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
+      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
       {dot && (
         <span
           role="img"

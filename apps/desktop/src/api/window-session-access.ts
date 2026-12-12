@@ -50,6 +50,11 @@ export type WindowSessionAccessApi = {
     teamId?: string,
     background?: string,
   ): Promise<{ avatar: string | null; background?: string }>
+  agentSetGroupPhoto(
+    sessionId: string,
+    image: Uint8Array | null,
+    teamId: string,
+  ): Promise<{ groupPhoto: string | null }>
   agentUploadConversationAvatar(
     sessionId: string,
     image: Uint8Array,

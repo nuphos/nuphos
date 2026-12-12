@@ -57,3 +57,13 @@ export async function uploadConversationAvatar(
     { retry: false },
   )
 }
+
+export function setGroupPhoto(
+  sessionId: string,
+  image: Uint8Array | null,
+  teamId: string,
+): Promise<{ groupPhoto: string | null }> {
+  const path = `/agent/conversations/${encodeURIComponent(sessionId)}/group-photo${teamQuery(teamId)}`
+
+  return image ? call('PUT', path, image, { retry: false }) : call('DELETE', path)
+}

@@ -36,6 +36,7 @@ import { invitationsRoutes } from '@/routes/invitations'
 import { inviteLandingRoutes } from '@/routes/invite-landing'
 import { jiraAppRoutes } from '@/routes/jira-app'
 import { larkRoutes } from '@/routes/lark'
+import { whatsappRoutes } from '@/routes/whatsapp'
 import { linearAppRoutes } from '@/routes/linear-app'
 import { meetingsRoutes } from '@/routes/meetings'
 import { mcp } from '@/routes/mcp'
@@ -52,6 +53,7 @@ import { trelloAppRoutes } from '@/routes/trello-app'
 import { figmaAppRoutes } from '@/routes/figma-app'
 import { supabaseAppRoutes } from '@/routes/supabase-app'
 import { vercelAppRoutes } from '@/routes/vercel-app'
+import { canvaAppRoutes } from '@/routes/canva-app'
 import { vaultRoutes } from '@/routes/vault'
 import { webhooksRoutes } from '@/routes/webhooks'
 import { internalWellKnownRoutes, wellKnownRoutes } from '@/routes/well-known'
@@ -143,6 +145,7 @@ app.route('/trello-app', trelloAppRoutes)
 app.route('/figma-app', figmaAppRoutes)
 app.route('/supabase-app', supabaseAppRoutes)
 app.route('/vercel-app', vercelAppRoutes)
+app.route('/canva-app', canvaAppRoutes)
 app.route('/plaud-app', plaudAppRoutes)
 app.route('/posthog-app', posthogAppRoutes)
 app.route('/sentry-app', sentryAppRoutes)
@@ -151,6 +154,7 @@ app.route('/discord-app', discordAppRoutes)
 app.route('/discord', discordRoutes)
 app.route('/slack', slackRoutes)
 app.route('/lark', larkRoutes)
+app.route('/whatsapp', whatsappRoutes)
 app.route('/admin', adminRoutes)
 
 app.notFound(notFoundHandler)

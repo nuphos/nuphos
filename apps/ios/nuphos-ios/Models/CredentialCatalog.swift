@@ -1,7 +1,9 @@
 import Foundation
 
-enum CredentialScope {
+enum CredentialScope: Identifiable {
     case credentials, devices
+
+    var id: Self { self }
 
     func includes(_ selectionKey: String) -> Bool {
         (selectionKey == "deviceIds") == (self == .devices)
@@ -52,6 +54,7 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "tencentAccounts", selectionKey: "tencentAccountIds", title: "Tencent Cloud", logo: "logo-tencent", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleArn"]),
         .init(optionsKey: "aliyunAccounts", selectionKey: "aliyunAccountIds", title: "Alibaba Cloud", logo: "logo-aliyun", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleArn"]),
         .init(optionsKey: "volcengineAccounts", selectionKey: "volcengineAccountIds", title: "Volcengine", logo: "logo-volcengine", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleTrn"]),
+        .init(optionsKey: "huaweiAccounts", selectionKey: "huaweiAccountIds", title: "Huawei Cloud", logo: "logo-huawei", idKey: "accountId", labelKeys: ["label"], detailKeys: ["domainId"]),
         .init(optionsKey: "zeaburProviders", selectionKey: "zeaburIds", title: "Zeabur", logo: "logo-zeabur", idKey: "zeaburId", labelKeys: ["name"], detailKeys: ["kind"]),
         .init(optionsKey: "onpremClusters", selectionKey: "onpremClusterIds", title: "Clusters", logo: "logo-kubernetes", idKey: "clusterId", labelKeys: ["label"], detailKeys: ["contextName"]),
         .init(optionsKey: "tailscaleClients", selectionKey: "tailscaleClientIds", title: "Tailscale", logo: "logo-tailscale", idKey: "clientId", labelKeys: ["label"], detailKeys: ["oauthClientId"]),
@@ -65,6 +68,7 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "figmaIntegrations", selectionKey: "figmaIntegrationIds", title: "Figma", logo: "logo-figma", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "supabaseIntegrations", selectionKey: "supabaseIntegrationIds", title: "Supabase", logo: "logo-supabase", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "vercelIntegrations", selectionKey: "vercelIntegrationIds", title: "Vercel", logo: "logo-vercel", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
+        .init(optionsKey: "canvaIntegrations", selectionKey: "canvaIntegrationIds", title: "Canva", logo: "logo-canva", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["handle"]),
         .init(optionsKey: "asanaAccounts", selectionKey: "asanaAccountIds", title: "Asana", logo: "logo-asana", idKey: "accountId", labelKeys: ["label"], detailKeys: ["accountEmail"]),
         .init(optionsKey: "plaudAccounts", selectionKey: "plaudAccountIds", title: "Plaud", logo: "logo-plaud", idKey: "bindingId", labelKeys: ["label"], detailKeys: []),
         .init(optionsKey: "vantaIntegrations", selectionKey: "vantaIntegrationIds", title: "Vanta", logo: "logo-vanta", idKey: "integrationId", labelKeys: ["label"], detailKeys: []),
@@ -117,7 +121,7 @@ struct CredentialCatalog: Equatable, Sendable {
         "jira": "jiraSiteIds", "asana": "asanaAccountIds", "sentry": "sentryAccountIds",
         "posthog": "posthogIntegrationIds", "plaud": "plaudAccountIds", "grafana": "grafanaInstanceIds",
         "sonarqube": "sonarqubeIntegrationIds", "notion": "notionIntegrationIds", "upstash": "upstashAccountIds",
-        "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "figma": "figmaIntegrationIds", "supabase": "supabaseIntegrationIds", "vercel": "vercelIntegrationIds", "cloudflare": "cloudflareAccountIds",
+        "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "figma": "figmaIntegrationIds", "supabase": "supabaseIntegrationIds", "vercel": "vercelIntegrationIds", "canva": "canvaIntegrationIds", "cloudflare": "cloudflareAccountIds",
         "betterstack": "betterStackIntegrationIds", "uptime-kuma": "uptimeKumaInstanceIds",
         "tailscale": "tailscaleClientIds", "zeabur": "zeaburIds", "vanta": "vantaIntegrationIds",
         "secureframe": "secureframeIntegrationIds", "aws": "awsRoleIds", "gcp": "gcpServiceAccountIds",
@@ -222,6 +226,15 @@ struct CredentialSelection: Equatable, Sendable {
         allDevices = true
     }
 
+    func isAll(in scope: CredentialScope) -> Bool { scope == .devices ? allDevices : allCredentials }
+
+    /// The All switch, as the desktop's `setAll`: every usable row of the scope is ticked either
+    /// way, and on also covers ones added later; off leaves the ticks as they are.
+    mutating func setAll(_ on: Bool, in catalog: CredentialCatalog, scope: CredentialScope) {
+        selectAll(in: catalog)
+        if scope == .devices { allDevices = on } else { allCredentials = on }
+    }
+
     func containsAll(in catalog: CredentialCatalog) -> Bool {
         let usable = catalog.allItems.filter(\.selectable)
         return !usable.isEmpty && usable.allSatisfy(contains)
@@ -272,14 +285,17 @@ struct CredentialSelection: Equatable, Sendable {
         "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
     ]
 
-    /// What a stored selection reaches: each of those kinds it left unset ticked in full, so the
-    /// picker shows what the agent can use and an edit there stores it as a list (#4034).
+    /// What a stored selection reaches: each of those kinds it left unset ticked in full, and every
+    /// usable row of a scope whose All is on, so the picker shows what the agent can use and an
+    /// edit there stores it as a list (#4034).
     func reaching(_ catalog: CredentialCatalog?) -> CredentialSelection {
-        guard let stored, let catalog else { return self }
+        guard let catalog else { return self }
         var copy = self
-        for item in catalog.allItems
-        where Self.teamWideWhenUnset.contains(item.provider.selectionKey) && !stored.contains(item.provider.selectionKey) {
-            copy.ids[item.provider.selectionKey, default: []].insert(item.id)
+        for item in catalog.allItems {
+            let key = item.provider.selectionKey
+            let unset = Self.teamWideWhenUnset.contains(key) && !(stored?.contains(key) ?? true)
+            let all = isAll(in: key == "deviceIds" ? .devices : .credentials) && item.selectable
+            if unset || all { copy.ids[key, default: []].insert(item.id) }
         }
         return copy
     }
@@ -343,8 +359,8 @@ enum PermissionMode: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .auto: "Auto Mode"
-        case .bypass: "Full Access"
+        case .auto: String(localized: "Auto Mode")
+        case .bypass: String(localized: "Full Access")
         }
     }
 

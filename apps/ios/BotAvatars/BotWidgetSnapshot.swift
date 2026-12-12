@@ -4,8 +4,8 @@ import WidgetKit
 #endif
 
 /// What the Bot widgets show (#5803). The app writes it to the App Group, a push
-/// patches the one Bot it is about, and the widget only reads it: the widget never
-/// calls the API and never holds a token. No file means signed out.
+/// patches the one Bot it is about, and a widget reload lists the Bots itself with the
+/// shared sign-in and shows that instead (`BotWidgetFeed`, #6057), never writing the file. No file means signed out.
 struct BotWidgetSnapshot: Codable, Equatable {
     /// Most important first: a question waits on the viewer, then a turn runs, then a reply is unread.
     enum State: String, Codable, Comparable {
@@ -95,6 +95,9 @@ struct BotWidgetSnapshot: Codable, Equatable {
         coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
         reload()
     }
+
+    /// A chat's newest message as the Bot's bubble shows it: the viewer's own is not the Bot speaking.
+    static func post(_ text: String, mine: Bool?) -> String? { mine == true ? nil : plain(text) }
 
     /// Markdown reduced to its first paragraph of plain text.
     static func plain(_ markdown: String) -> String {

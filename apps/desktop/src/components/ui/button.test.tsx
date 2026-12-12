@@ -49,3 +49,59 @@ test('the composer status banner action uses the xs size, not sm with overrides'
   assert.match(action, /size="xs"/)
   assert.doesNotMatch(action, /className="[^"]*\b(h-|px-|text-\[)/)
 })
+
+// #5571: a caller's size override beats the size's own class, whether it shrinks or grows it.
+const overrides = [
+  {
+    size: 'sm',
+    className: 'h-7 rounded-md px-2.5 text-[11px]',
+    gone: ['h-8', 'rounded-lg', 'text-[13px]'],
+  },
+  { size: 'sm', className: 'h-7 px-2', gone: ['h-8', 'px-2.5'] },
+  {
+    size: 'md',
+    className: 'h-auto rounded px-1.5 text-[10px]',
+    gone: ['h-9', 'rounded-[10px]', 'px-3', 'text-[14px]'],
+  },
+  { size: 'sm', className: 'rounded-full px-0', gone: ['rounded-lg', 'px-2.5'] },
+  { size: 'sm', className: 'h-10 px-4', gone: ['h-8', 'px-2.5'] },
+] as const
+
+for (const { size, className, gone } of overrides)
+  test(`a ${size} Button with "${className}" keeps the override and drops the size's own`, async () => {
+    const container = dom.document.createElement('div')
+
+    dom.document.body.append(container)
+    const root = createRoot(container as unknown as HTMLElement)
+
+    await act(() => root.render(createElement(Button, { size, className }, 'Open')))
+    const classes = new Set(container.querySelector('button')?.className.split(/\s+/))
+
+    for (const wanted of className.split(' ')) assert.ok(classes.has(wanted), wanted)
+    for (const unwanted of gone) assert.ok(!classes.has(unwanted), unwanted)
+
+    await act(() => root.unmount())
+  })
+
+test('merging leaves the variant colors and the base classes alone', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(createElement(Button, { variant: 'primary', className: 'text-[11px]' }, 'Go')),
+  )
+  const classes = new Set(container.querySelector('button')?.className.split(/\s+/))
+
+  for (const kept of [
+    'bg-action-primary',
+    'text-inverse',
+    'inline-flex',
+    'font-medium',
+    'text-[11px]',
+  ])
+    assert.ok(classes.has(kept), kept)
+
+  await act(() => root.unmount())
+})

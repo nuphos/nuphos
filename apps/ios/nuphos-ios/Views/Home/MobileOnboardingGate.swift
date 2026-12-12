@@ -4,9 +4,9 @@ import Foundation
 /// its free computer) before Home: an account in no workspace, with no pending invitation.
 ///
 /// This follows Desktop (`useWorkspaceTeamsSync`) with one difference. Desktop onboards invited
-/// teamless accounts too and lists their invitations inside its onboarding. iOS has no screen to
-/// answer an invitation during the tour, so an invited account goes Home, where it can join the
-/// workspace it was invited to. Like Desktop, invitations that could not be read count as none, so a
+/// teamless accounts too and lists their invitations inside its onboarding. iOS answers an
+/// invitation on Home (`TeamInvitationsBanner`, and the team setup sheet), not during the tour, so an
+/// invited account goes Home, where it can join the workspace it was invited to. Like Desktop, invitations that could not be read count as none, so a
 /// flaky endpoint never keeps a new user out. Teams that could not be read go Home, unsettled.
 /// Foundation and the models only, so `tests/run.sh` checks it without the app.
 enum MobileOnboardingGate {

@@ -298,6 +298,37 @@ test('a pasted sign-in result is a Claude code, a Google code or a loopback call
     expect(AUTHORIZATION_CODE.test(bad)).toBe(false)
 })
 
+test('an Antigravity sign-in takes the address of the page Google lands on, on that host only', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  // agy asks for "the authorization code, or the full URL of the page you land on".
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+
+  for (const ok of [
+    'https://antigravity.google/oauth-callback?code=4/0Ab-c_d&scope=https://www.googleapis.com/auth/cloud-platform&state=s',
+    'https://antigravity.google/oauth-callback?state=s&code=4%2F0Ab',
+  ])
+    expect(acceptsAnswer(doc, ok)).toBe(true)
+  for (const bad of [
+    'https://antigravity.google.evil/oauth-callback?code=4/0Ab',
+    'https://antigravity.google@evil.example/oauth-callback?code=4/0Ab',
+    'https://antigravity.google:8443/oauth-callback?code=4/0Ab',
+    'http://antigravity.google/oauth-callback?code=4/0Ab',
+    'https://antigravity.google/other?code=4/0Ab',
+    'https://antigravity.google/oauth-callback?code=4/0Ab c',
+    'https://antigravity.google/oauth-callback',
+  ])
+    expect(acceptsAnswer(doc, bad)).toBe(false)
+})
+
+test('an Antigravity callback address fits the 4096-character line the runtime reads', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+  const callback = 'https://antigravity.google/oauth-callback?'
+
+  expect(acceptsAnswer(doc, callback + 'c'.repeat(4096 - callback.length))).toBe(true)
+  expect(acceptsAnswer(doc, callback + 'c'.repeat(4097 - callback.length))).toBe(false)
+})
+
 test('a stepped sign-in takes one answer per step, each checked against that step', async () => {
   const { acceptsAnswer } = await import('./runtime-login-step')
   const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
@@ -542,6 +573,10 @@ test("a computer's agent is reset before it signs in; an older host signs in as 
       by: { actorId: 'lead', teamId: 'team' },
     },
   ])
+  // Antigravity's file token is reset like any other default agent.
+  await start(done.reset, 'local_host_box_antigravity')
+  expect(done.asked.at(-1)?.agent).toEqual({ provider: 'antigravity' })
+  done.asked.pop()
   // Queued for a host too old to reset now: it signs in over what it holds.
   await start(resetter({ state: 'queued', why: 'unsupported' }).reset)
   // A team's own agent has no computer to reset.
@@ -557,14 +592,6 @@ test("a person's own computer's default agent signs in without a reset; its adde
   // Its host never resets the person's own CLI login, and would refuse, failing the sign-in.
   await resetBeforeSignIn('team', 'local_host_mac_opencode', 'lead', done.reset, notABox)
   await resetBeforeSignIn('team', 'local_host_mac_grok', 'lead', done.reset, notABox)
-  // Nor a Box's Antigravity, whose sign-in is the OS keyring.
-  await resetBeforeSignIn(
-    'team',
-    'local_host_box_antigravity',
-    'lead',
-    done.reset,
-    async () => true,
-  )
   expect(done.asked).toEqual([])
   await resetBeforeSignIn(
     'team',

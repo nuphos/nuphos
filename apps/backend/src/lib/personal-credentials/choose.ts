@@ -11,7 +11,10 @@ export const accountRequired = (docs: PersonalCredential[]) =>
     { accounts: docs.map((doc) => ({ id: doc._id.toHexString(), login: doc.login })) },
   )
 
-/** The account `connectionId` names, or the one allowed account. Several and none named is a 409. */
+/**
+ * The account `connectionId` names, or the one allowed account; an account that needs reconnecting
+ * is only chosen by name. Several and none named is a 409.
+ */
 export function chooseCredential(
   docs: PersonalCredential[],
   connectionId?: string,
@@ -29,7 +32,9 @@ export function chooseCredential(
 
     return named
   }
-  if (docs.length > 1) throw accountRequired(docs)
+  const live = docs.filter((doc) => !doc.reconnectRequiredAt)
 
-  return docs[0] ?? null
+  if (live.length > 1) throw accountRequired(live)
+
+  return live[0] ?? null
 }

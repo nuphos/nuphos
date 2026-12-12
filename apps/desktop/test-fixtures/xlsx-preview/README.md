@@ -40,7 +40,7 @@ standard isolated MongoDB, S3-compatible storage, backend, OpenAB and Electron
 stack. It creates a fictional assistant output through the real transcript and
 file-transfer APIs, uploads the XLSX bytes, finalizes the transfer, verifies the
 stored bytes, and opens the attachment in the dock before switching worksheets.
-The same scenario runs in `scripts/e2e/run.ts` in CI. It does not automate the
+The same scenario runs in CI as part of `scripts/e2e/chains/1.ts`. It does not automate the
 native save dialog. The component fixture above remains a separate test.
 
 The viewer intentionally has no permanent explanatory banner. The read-only

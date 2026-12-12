@@ -286,6 +286,7 @@ test('"+" on Bots creates a Bot with a name and its derived face, before any mes
       // All, as a new chat starts.
       credentialAccess: expect.objectContaining({ allCredentials: true, allDevices: true }),
       bot: {
+        // Private: a client that never asks for public makes no public Bot (#5683).
         avatar: body.avatar,
         change: {
           kind: 'bot_changed',
@@ -417,6 +418,7 @@ test('ordinary onboarding learns purpose and persists it', async () => {
 
   expect(response.status).toBe(201)
   expect(shells[0]?.instructions).toContain('one focused question')
+  expect(shells[0]?.instructions).toContain('never as a question at the end of a chat post')
   expect(shells[0]?.instructions).toContain('update_self')
 })
 

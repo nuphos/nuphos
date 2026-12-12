@@ -66,9 +66,10 @@ device with local exec allowed — and opens no debugging port.
 ### Box desktops
 
 On a Linux Box every conversation gets a `nuphos-desktop` MCP server
-(`local-runtime/desktop-session.mjs`). It claims a display from the pool on its
-first tool call, not when the session starts. Agents open apps from the XFCE
-panel's launchers; their desktop guidance is in the backend runtime prompt, so a
+(`local-runtime/desktop-session.mjs`). They all share the Box's one desktop,
+which the first tool call brings up if it is not running yet, not when a session
+starts. Agents open apps from the XFCE panel's launchers; their desktop guidance
+is in the backend runtime prompt, so a
 Box's `AGENTS.md` needs none. A Box starts from instabox's `agent-browser`
 template, and its install adds grok and the newest CLI, which fetches the
 newest runtime bundle, so nothing is built or kept by hand.

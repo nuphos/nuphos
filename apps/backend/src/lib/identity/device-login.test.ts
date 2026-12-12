@@ -382,7 +382,6 @@ describe('what each token kind may call', () => {
       ['POST', `/teams/${TEAM}/agent-runtimes`],
       ['POST', `/teams/${TEAM}/agent-runtimes/external`],
       ['POST', `/teams/${TEAM}/agent-runtimes/pair`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/probe-provider`],
       ['PATCH', `/teams/${TEAM}/agent-runtimes/r1`],
       ['DELETE', `/teams/${TEAM}/agent-runtimes/r1`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/update`],

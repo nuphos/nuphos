@@ -12,6 +12,8 @@ import { mapUser, users } from '@/lib/identity/shared'
 import { sha256Hex } from '@/lib/journal/hashing'
 import { clientIp } from '@/lib/request-origin'
 
+import type { Context } from 'hono'
+
 const attempts = () =>
   db().collection<{ _id: string; count: number; expiresAt: Date }>('password_login_attempts')
 const WINDOW_MS = 15 * 60 * 1000
@@ -91,20 +93,15 @@ async function admit(email: string, ip: string | undefined) {
   }
 }
 
-/** The HTTP entry point: take the body and headers straight off the request. */
-export async function signInFromRequest(req: Request) {
-  const input = await req.json().catch(() => null)
+/** The HTTP entry point: take the body and the client IP straight off the request. */
+export async function signInFromRequest(c: Context) {
+  const input: unknown = await c.req.json().catch(() => null)
 
-  return signInWithPassword(input, req.headers)
+  return signInWithPassword(input, clientIp(c))
 }
 
-export async function signInWithPassword(input: unknown, headers?: Headers) {
+export async function signInWithPassword(input: unknown, ip?: string) {
   const { email, password } = credentials(input)
-
-  const ip = clientIp(
-    headers?.get('CF-Connecting-IP') ?? undefined,
-    headers?.get('X-Forwarded-For') ?? undefined,
-  )
 
   await admit(email, ip)
   const user = await users().findOne({ email, deletedAt: { $exists: false } })

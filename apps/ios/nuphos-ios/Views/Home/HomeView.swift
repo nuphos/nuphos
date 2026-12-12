@@ -247,12 +247,6 @@ struct HomeView: View {
                 } else if let openChat, let chatSession = openChat.session {
                     ConversationView(session: chatSession, initialPrompt: openChat.prompt, onArchived: { self.openChat = nil })
                         .id(openChat.id)
-                        // A link to a chat opens as a session until its kind is known.
-                        .onChange(of: chatSession.isChannel) { _, isChannel in
-                            guard isChannel, let store else { return }
-                            self.openChat = AgentPage.OpenChat(channel: store.channel(
-                                sessionId: chatSession.sessionId, title: chatSession.title, teamId: chatSession.teamId))
-                        }
                         // Wide layouts expose the same task-creation sheet.
                         .toolbar { newAgentItem }
                 } else if page == .inbox, let inbox, let question = inbox.list.first(where: { $0.id == inbox.selected }) {
@@ -564,11 +558,10 @@ struct HomeView: View {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
                 withCoverHeader(homeList(.chats))
             }
-            .badge(store?.pageCounts[.chats] ?? 0)
             Tab("Tasks", image: "home-tab-tasks", value: HomePage.agent) {
                 withCoverHeader(homeList(.agent))
             }
-            .badge(store?.pageCounts[.agent] ?? 0)
+            .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
                 withCoverHeader(InboxPage(inbox: inbox, wide: sizeClass == .regular))
             }

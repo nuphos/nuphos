@@ -49,7 +49,7 @@ struct ConversationTriggers: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(trigger.name).foregroundStyle(Theme.heading)
                                 Text(trigger.schedule).font(.caption).foregroundStyle(Theme.body)
-                                Text(nextRunLabel(trigger)).font(.caption).foregroundStyle(Theme.body)
+                                if let next = nextRunLabel(trigger) { Text(next).font(.caption).foregroundStyle(Theme.body) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -80,10 +80,13 @@ struct ConversationTriggers: View {
         }
     }
 
-    private func nextRunLabel(_ trigger: ConversationTrigger) -> String {
+    /// When the Trigger runs next; none for an email or calendar Trigger, whose schedule line already names the event it waits for.
+    private func nextRunLabel(_ trigger: ConversationTrigger) -> String? {
         if !trigger.enabled { return String(localized: "Paused") }
         if let date = trigger.nextRun { return String(localized: "Next: \(date.formatted(date: .abbreviated, time: .shortened))") }
-        return trigger.triggerType == "webhook" ? String(localized: "Waiting for webhook") : String(localized: "No upcoming runs")
+        if trigger.triggerType == "webhook" { return String(localized: "Waiting for webhook") }
+        if trigger.triggerType == "composio" { return nil }
+        return String(localized: "No upcoming runs")
     }
 
     private func details(_ trigger: ConversationTrigger) -> some View {
@@ -94,7 +97,7 @@ struct ConversationTriggers: View {
             }
             Section {
                 Text(trigger.schedule)
-                Text(nextRunLabel(trigger)).foregroundStyle(Theme.muted)
+                if let next = nextRunLabel(trigger) { Text(next).foregroundStyle(Theme.muted) }
             }
             Section {
                 if let onEdit {

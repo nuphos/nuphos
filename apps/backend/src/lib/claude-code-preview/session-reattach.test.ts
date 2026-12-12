@@ -13,6 +13,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { drainAgentProducers } from '@/lib/agent/producer-drain'
+import { runtimeRestarted } from '@/lib/agent/undelivered-send'
 import * as lifecycle from '@/lib/lifecycle'
 import { replicaId } from '@/lib/redis'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -425,8 +426,33 @@ test('a runtime that stays unreachable is reported as lost contact, not certain 
   // that watched this is not the one the next prompt lands on.
   acquire = spyOn(registry, 'acquire').mockRejectedValue(new Error('Failed to connect'))
 
-  expect(await reattachAfterTransportLoss(session, session.client, [0, 0], instant)).toBe(false)
+  await expect(
+    reattachAfterTransportLoss(session, session.client, [0, 0], instant),
+  ).rejects.toThrow('Failed to connect')
   expect(workLost).toBe('unreachable')
+})
+
+// A child Task whose runtime never got back on stopped in silence: the lost-turn
+// check read the give-up as "superseded", so its delegating parent never heard.
+test('a turn whose reattach gives up counts as cut off', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+
+  acquire = spyOn(registry, 'acquire').mockRejectedValue(new Error('Failed to connect'))
+  session.reattached = reattachAfterTransportLoss(session, session.client, [0, 0], instant)
+
+  try {
+    expect(await runtimeRestarted({ teamId: 'team', targetSessionId: 'conv' })).toBe(true)
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test('a turn whose session another holder took is not counted as cut off', async () => {
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
+  attachment = { openabSessionId: 'sess-2', runtimeUrl: endpoint.url }
+  session.reattached = reattachAfterTransportLoss(session, session.client, [0], instant)
+
+  expect(await runtimeRestarted({ teamId: 'team', targetSessionId: 'conv' })).toBe(false)
 })
 
 test('a blip the next attempt recovers from reports nothing', async () => {
@@ -466,9 +492,9 @@ test('an offline computer logs no error per retry, and one warning when reattach
   }
 
   try {
-    expect(await reattachAfterTransportLoss(session, session.client, [0, 0, 0], instant)).toBe(
-      false,
-    )
+    await expect(
+      reattachAfterTransportLoss(session, session.client, [0, 0, 0], instant),
+    ).rejects.toThrow('offline')
     expect(acquire).toHaveBeenCalledTimes(3)
     expect(error).not.toHaveBeenCalled()
     // Which computer it was, so a log tells an offline one from a wrong presence.

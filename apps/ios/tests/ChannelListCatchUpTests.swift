@@ -14,13 +14,14 @@ final class Analytics {
 @Observable final class AuthSession { var user: NuphosUser? }
 
 /// One workspace with one chat, whose posts are `Self.posts`, listed with that many messages.
-/// Counts the chat's reads, each answered after `Self.delay` seconds. It has no change stream;
-/// everything else is a 404.
+/// Counts the chat's reads, each answered after `Self.delay` seconds, or failed while `Self.failing`.
+/// It has no change stream; everything else is a 404.
 private final class Backend: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _posts: [String] = []
     nonisolated(unsafe) private static var _reads = 0
     nonisolated(unsafe) private static var _delay = 0.0
+    nonisolated(unsafe) private static var _failing = false
     static var posts: [String] {
         get { lock.withLock { _posts } }
         set { lock.withLock { _posts = newValue } }
@@ -29,6 +30,11 @@ private final class Backend: URLProtocol, @unchecked Sendable {
     static var delay: Double {
         get { lock.withLock { _delay } }
         set { lock.withLock { _delay = newValue } }
+    }
+
+    static var failing: Bool {
+        get { lock.withLock { _failing } }
+        set { lock.withLock { _failing = newValue } }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -60,7 +66,7 @@ private final class Backend: URLProtocol, @unchecked Sendable {
                     + #""metadata":{"version":1,"sender":{"type":"user","id":"them","displayName":"Diana Prince"},"#
                     + #""sentAt":"2026-11-03T09:45:00.000Z"},"createdAt":"2026-11-03T09:45:00.000Z"}"#
             }
-            code = 200
+            code = Self.failing ? 503 : 200
             reply = #"{"kind":"channel","messageCount":\#(posts.count),"timelineEvents":[],"waitingAnswers":[],"faces":[],"#
                 + #""messages":[\#(messages.joined(separator: ","))]}"#
         }
@@ -136,6 +142,19 @@ enum ChannelListCatchUpTests {
         Backend.posts = ["1", "2", "3", "4", "5"]
         await store.loadChannels()
         await eventually("A change after the read landed was not read") { chat.posts.count == 5 }
+
+        // The read for the list's next post fails (offline, or the app left the foreground).
+        // The chat is still behind its preview, so the list's next read, unchanged, reads it again.
+        Backend.failing = true
+        let failed = Backend.reads
+        Backend.posts = ["1", "2", "3", "4", "5", "6"]
+        await store.loadChannels()
+        await eventually("The chat was not read for the list's new post") { Backend.reads > failed }
+        try? await Task.sleep(for: .milliseconds(200))
+        check(chat.posts.count == 5, "A failed read changed the chat")
+        Backend.failing = false
+        await store.loadChannels()
+        await eventually("A chat behind its preview was left there after a failed read", within: 2) { chat.posts.count == 6 }
         print("Channel list catch-up passed")
     }
 }

@@ -13,13 +13,15 @@ enum LaunchCache {
     }
 
     /// The home lists for the team they were showing: the Agent page's first
-    /// page, and the chats and Bots when they had loaded.
+    /// page, the chats and Bots when they had loaded, and the pinned chats and
+    /// Bots in shelf order when the favorites had been read.
     struct Agents: Codable {
         let team: Team
         let conversations: [AgentConversation]
         var accountKey: String? = nil
         var channels: [AgentConversation]? = nil
         var bots: [AgentConversation]? = nil
+        var pins: [String]? = nil
     }
 
     static func accountKey(_ token: String) -> String {

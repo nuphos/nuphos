@@ -82,7 +82,7 @@ export const botImportModeScenarios: Scenario[] = [
       const listed = await api('GET', `/teams/${stack.teamId}/agent-runtimes`)
       const runtimeId = (
         listed.body as { runtimes: { id: string; label: string }[] }
-      ).runtimes.find((runtime) => runtime.label === 'E2E fixture agent')?.id
+      ).runtimes.find((runtime) => runtime.label.endsWith(' in E2E fixture agent'))?.id
 
       must(typeof runtimeId === 'string', `the fixture agent to import into, got ${listed.status}`)
       const target = `teamId=${stack.teamId}&runtimeId=${runtimeId}&agentRuntime=claude-code`

@@ -66,6 +66,16 @@ final class InboxUITests: XCTestCase {
         XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
     }
 
+    /// #5969: a named chat the backend asks a Bot's questions in shows them, as its push says.
+    func testANamedBotChatShowsTheBotsQuestion() throws {
+        let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)], named: true)
+        shot("named-bot-chat")
+        app.buttons["Ship it"].firstMatch.tap()
+        let body = try answerBody(session: "bot-release", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+    }
+
     /// The body of the answer the app sent for a question, once it has gone.
     private func answerBody(session: String, request: String) throws -> [String: Any] {
         try sentBody("POST /agent/conversations/\(session)/decisions/\(request)/answer")
@@ -135,6 +145,63 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.staticTexts["Check the staging cluster"].waitForExistence(timeout: 10)
                       || app.staticTexts["Check the staging cluster"].waitForExistence(timeout: 1),
                       "The asking conversation did not open")
+    }
+
+    /// A file the body cites (`![…](https://nuphos.ai/_reply-images/<groupId>)`) shows as the
+    /// group's files, read with the viewer's access, not as an image link nothing can load.
+    func testAQuestionBodyShowsTheFilesItCites() throws {
+        let group = "0123456789abcdef01234567"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        var cited = deploy
+        var request = (cited["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["body"] = "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/\(group))"
+        cited["inputRequests"] = [request]
+        try listQuestions([cited])
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+
+        XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The cited image never showed")
+        XCTAssertFalse(app.buttons["https://nuphos.ai/_reply-images/\(group)"].exists, "The citation showed as a link")
+        shot("inbox-cited-file")
+    }
+
+    /// Files the agent attaches to a question (`files`) show under its body, in light and dark,
+    /// and a video among them plays in the viewer, as in a chat.
+    func testAQuestionShowsTheFilesAttachedToIt() throws {
+        let group = "0123456789abcdef89abcdef"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"],
+                      ["id": "f-clip", "fileName": "clip.mp4", "contentType": "video/mp4", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/clip.mp4"]],
+        ]]
+        var attached = deploy
+        var request = (attached["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["files"] = [group]
+        attached["inputRequests"] = [request]
+        try listQuestions([attached])
+        defer { XCUIDevice.shared.appearance = .light }
+        for style in ["Light", "Dark"] {
+            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+            app = launch(page: "inbox")
+            openQuestion("Roll out 1.4 to production?")
+            XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The attached image never showed")
+            XCTAssertTrue(app.buttons["Open clip.mp4"].exists, "The attached video never showed")
+            shot("inbox-question-files-\(style.lowercased())")
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+        app.buttons["Open clip.mp4"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 10), "The video did not open in the viewer")
+        XCTAssertTrue(app.descendants(matching: .any)["clip.mp4"].exists, "The viewer did not show the video")
+        shot("inbox-question-video")
     }
 
     /// Snooze sets a question aside until one of its times: it leaves the list for the Snoozed section,
@@ -507,10 +574,14 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Opens the release chat as a Bot's 1:1, where the Bot's questions and those under it show.
-    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = []) throws {
+    /// `named`: its owner named it, so it is a group to every client, yet the backend still asks the Bot's questions there.
+    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = [],
+                             named: Bool = false) throws {
         var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
         var body = try XCTUnwrap(detail["body"] as? [String: Any])
         body["faces"] = [["id": "bot-release", "name": "Release Lead", "agent": ["avatar": "05"]]]
+        body["questionsBotId"] = "bot-release"
+        if named { body["group"] = true }
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         try listQuestions(listing)
@@ -555,6 +626,29 @@ final class InboxUITests: XCTestCase {
         openQuestion("Connect your own GitHub so I can push as you.")
         XCTAssertTrue(app.buttons["Use your own GitHub"].waitForExistence(timeout: 5),
                       "The own-GitHub question does not offer the member's credential")
+    }
+
+    /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
+    /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
+    func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
+        var gmail = deploy
+        gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
+                                   "question": "Connect your Gmail so I can summarize your mail.",
+                                   "credentials": [["provider": "personal", "id": "gmail"]],
+                                   "askedAt": "2026-11-03T09:41:00Z", "status": "open"]]
+        try listQuestions([gmail])
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Connect your Gmail so I can summarize your mail.")
+        let own = app.buttons["Use your own Gmail"]
+        XCTAssertTrue(own.waitForExistence(timeout: 10), "The own-Gmail question does not offer the member's credential")
+        own.tap()
+
+        XCTAssertNotNil(try sentBody("POST /personal-credentials/gmail/start")["teamId"], "The card does not start the Gmail sign-in")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nuphos Desktop")).firstMatch
+            .waitForExistence(timeout: 3), "The card still sends the member to the desktop")
     }
 
     /// An integration question's picker lists only the providers it asks for. Done says why when the
@@ -902,35 +996,57 @@ final class InboxUITests: XCTestCase {
         "options": ["I'm done", "Skip"], "askedAt": "2026-11-03T09:40:00Z", "status": "open",
         "desktop": ["deviceId": "box-demo", "display": 2, "title": "Northwind Box"]]
 
-    /// Its row by its words, whatever it is to accessibility: wide, a row is a button.
-    /// A question asked before the one-line limit is its card's one line, cut with an ellipsis,
-    /// until a tap shows it in full.
-    func testALongQuestionIsOneLineUntilTapped() throws {
-        let question = "Delete the staging cluster now? It has been idle for thirty days, costs about forty dollars a day, and nobody has deployed to it since the migration."
+    /// The question is its card's title in full: a long one wraps onto as many lines as it needs,
+    /// with nothing cut, and a short one keeps its single line.
+    static let longQuestion = "要不要現在刪掉 Acme Inc. 的 staging 叢集？它已經閒置三十天，每天大約花費四十美元，遷移完成後就沒有人再部署過，資料庫備份上週也確認可以還原，刪除後如果需要，可以在半小時內用現有設定重建一套相同的環境，要現在刪除嗎？"
+
+    func testALongTitleWrapsInFull() throws {
+        let short = "Roll out 1.4 to production?"
         try listQuestions([InboxUITests.row(
             "agent-ops", "Release ops",
-            ["id": "q-deploy", "category": "approval", "question": question, "body": "Idle since the migration.",
-             "options": ["Delete", "Keep"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
-        app = launch(page: "agent")
+            ["id": "q-long", "category": "approval", "question": Self.longQuestion, "body": "Idle since the migration.",
+             "options": ["Delete", "Keep"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"]),
+            InboxUITests.row(
+            "agent-release", "Release notes",
+            ["id": "q-short", "category": "approval", "question": short, "body": "CI passed on `main`.",
+             "options": ["Ship it", "Wait for QA"], "askedAt": "2026-11-03T09:30:00Z", "status": "open"])])
+        app = launch(page: "agent", extra: ["-AppleInterfaceStyle", "Light"])
         let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
         XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
         inboxTab.tap()
-        let row = listed(question)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "The question is not listed")
-        shot("long-question-list")
-        row.tap()
 
+        let row = listed(Self.longQuestion)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The long question is not listed")
+        row.tap()
         let title = app.staticTexts["inbox.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "The question did not open")
-        let line = title.frame.height
-        XCTAssertLessThan(line, 40, "The question wraps over several lines")
-        XCTAssertTrue(app.descendants(matching: .any)["inbox.body"].exists, "No body under the question")
-        shot("long-question-cut")
+        shot("long-title")
+        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        XCTAssertGreaterThan(title.frame.height, 100, "The long question is cut instead of wrapping")
+        XCTAssertGreaterThan(app.descendants(matching: .any)["inbox.body"].frame.minY, title.frame.maxY - 1, "The body is not under the title")
 
-        title.tap()
-        let opened = expectation(for: NSPredicate { _, _ in title.frame.height > line * 2 }, evaluatedWith: nil)
-        wait(for: [opened], timeout: 3)
-        shot("long-question-open")
+        app.navigationBars.buttons.firstMatch.tap()
+        let shortRow = listed(short)
+        XCTAssertTrue(shortRow.waitForExistence(timeout: 5), "The short question is not listed")
+        shortRow.tap()
+        let shortTitle = app.staticTexts["inbox.title"]
+        XCTAssertTrue(shortTitle.waitForExistence(timeout: 5), "The short question did not open")
+        shot("short-title")
+        XCTAssertLessThan(shortTitle.frame.height, 40, "The short question does not keep its one line")
+    }
+
+    /// In a Bot's chat the card's title wraps in full too.
+    func testABotChatCardTitleWrapsInFull() throws {
+        var task = deploy
+        task["parentSessionId"] = "bot-release"
+        var request = (task["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["question"] = Self.longQuestion
+        task["inputRequests"] = [request]
+        try openBotChat(listing: [task], asking: Self.longQuestion, extra: ["-AppleInterfaceStyle", "Light"])
+        shot("bot-chat-long-title")
+        let title = app.staticTexts["botQuestion.title"]
+        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        XCTAssertGreaterThan(title.frame.height, 80, "The long question is cut instead of wrapping")
     }
 
     /// An option says what it says: one too long for a line wraps onto as many as it needs,
@@ -995,6 +1111,35 @@ final class InboxUITests: XCTestCase {
         shot("labelled-images")
         let url = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "wide.png")).firstMatch
         XCTAssertFalse(url.exists, "The body shows the images' URLs as text")
+    }
+
+    /// Agents write `<img>` tags and put images in a table; each shows as an image, not as its
+    /// source or URL.
+    func testHtmlAndTableImagesShowTheImages() throws {
+        // Preview mode blocks every other host, so the fixture serves the image.
+        let image = "https://api.preview.invalid/media/wide.png"
+        let png = try Data(contentsOf: live.deletingLastPathComponent().appending(path: "media/wide.png"))
+        responses["GET /media/wide.png"] = ["status": 200, "bodyBase64": png.base64EncodedString(), "headers": ["Content-Type": "image/png"]]
+        let body = "Tag:\n\n<img src=\"\(image)\" width=\"260\">\n\n| Design | Build |\n|---|---|\n| ![](\(image)) | <img src=\"\(image)\" width=\"120\"> |\n\nEnd."
+        try listQuestions([InboxUITests.row(
+            "agent-design", "Review the members sheet",
+            ["id": "q-shots", "category": "approval", "question": "Does the members sheet match the design?",
+             "body": body, "options": ["Looks good", "Needs changes"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
+        app = launch(page: "agent")
+        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
+        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
+        inboxTab.tap()
+        openQuestion("Does the members sheet match the design?")
+        XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
+
+        // Only a loaded image is a button that opens the viewer.
+        let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
+        XCTAssertTrue(images.element(boundBy: 2).waitForExistence(timeout: 15), "The three images did not load")
+        shot("html-and-table-images")
+        for source in ["wide.png", "<img"] {
+            let text = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", source)).firstMatch
+            XCTAssertFalse(text.exists, "The body shows “\(source)” as text")
+        }
     }
 
     private func listed(_ question: String) -> XCUIElement {

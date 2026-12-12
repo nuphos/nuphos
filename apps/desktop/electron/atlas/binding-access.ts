@@ -9,6 +9,7 @@ const COLLECTIONS = new Set([
   'figma-integrations',
   'supabase-integrations',
   'vercel-integrations',
+  'canva-integrations',
   'github-installations',
   'gitlab-bindings',
   'grafana-instances',
