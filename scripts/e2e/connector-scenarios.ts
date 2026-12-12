@@ -117,11 +117,12 @@ export const connectorScenarios: Scenario[] = [
       const response = await fetch(`${stack.apiUrl}/cloudflare-app/setup?${query.toString()}`)
 
       if (!response.ok) throw new Error(`The callback answered ${String(response.status)}`)
-      await page
-        .getByRole('region', { name: 'Notifications' })
-        .getByText(/not allowed to request scope 'dns-firewall\.read'/)
-        .waitFor()
+      const toasts = page.getByRole('region', { name: 'Notifications' })
+
+      await toasts.getByText(/not allowed to request scope 'dns-firewall\.read'/).waitFor()
       await page.screenshot({ path: `${artifacts}/cloudflare-rejected.png` })
+      // Error toasts stay until dismissed; this one would cover the next scenario's dialogs.
+      await toasts.getByLabel('Dismiss', { exact: true }).click()
       await page.keyboard.press('Escape')
       await page.getByRole('dialog', { name: 'Connect Cloudflare' }).waitFor({ state: 'detached' })
       // Leave Connectors closed for the next scenario.
