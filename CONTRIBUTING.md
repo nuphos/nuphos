@@ -137,7 +137,7 @@ whoever is bisecting this in a year.
 ## Dependencies
 
 Every project commits its lockfile and CI installs from it (`--frozen-lockfile`,
-`--locked`), so a dependency changes only in a reviewed commit.
+`--locked`), so a dependency changes through a pull request.
 
 A new release is not used until it is seven days old. Most compromised packages
 are found and pulled within days of publication, and the delay keeps them out of
@@ -177,14 +177,22 @@ reason in the pull request.
 The iOS app's Swift packages (`apps/ios`) are updated in Xcode; pick a release
 at least seven days old.
 
+### Routine updates
+
+Renovate checks for updates from 03:00 to 07:00 in Taipei. It waits seven
+days after publication and groups minor and patch updates by ecosystem,
+with desktop in a separate group. These groups and GitHub Actions digest
+updates use auto-merge subject to the required checks and review rules.
+Select major upgrades in the Dependency Dashboard to open a PR for review.
+The runtime workflows still own the Claude Agent SDK and Codex CLI.
+
 ### Security updates
 
-Dependabot security updates are the only automated dependency updater. When an
-advisory affects a locked dependency, Dependabot opens a pull request with the
+When an advisory affects a locked dependency, Dependabot opens a pull request with the
 patched version. `.github/dependabot.yml` only declares the Bun projects, which
 Dependabot would otherwise treat as npm, and sets `open-pull-requests-limit: 0`
 so it opens no routine version updates. Security updates still cover every
-project with a supported lockfile; routine version updates are made by hand.
+project with a supported lockfile.
 
 Dependabot cannot update a dependency that a parent package pins below the
 patched version, or a crate in a Cargo workspace member; its run then fails
