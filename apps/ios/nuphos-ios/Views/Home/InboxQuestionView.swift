@@ -56,9 +56,13 @@ struct InboxQuestionView: View {
                         .padding(.top, 10)
                 }
                 if let body = question.ownBody {
-                    AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: open(link:))
+                    AssistantMarkdown(text: body, theme: Self.bodyTheme, onLink: open(link:), resolveTransfer: inbox.transferGroup)
                         .padding(.top, 18)
                         .accessibilityIdentifier("inbox.body")
+                }
+                if let files = question.request.files, !files.isEmpty {
+                    TransferCard(groupIds: files, fromUser: false, resolve: inbox.transferGroup)
+                        .padding(.top, 18)
                 }
                 if let desktop = question.request.desktop {
                     ComputerPreview(teamId: inbox.teamId, sessionId: question.sessionId, desktop: desktop) {

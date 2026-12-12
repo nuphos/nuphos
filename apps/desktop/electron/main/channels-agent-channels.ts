@@ -34,6 +34,13 @@ export const agentChannelChannels = {
     agent.createChannel(teamId, group, title),
   'agent:createBot': (_e: unknown, teamId: string, bot?: agent.NewBot) =>
     agent.createBot(teamId, bot),
+  'agent:getTeamDirectory': (_e: unknown, teamId: string) => agent.getTeamDirectory(teamId),
+  'agent:setBotPublic': (_e: unknown, sessionId: string, teamId: string, isPublic: boolean) =>
+    agent.setBotPublic(sessionId, teamId, isPublic),
+  'agent:listBotGuestChats': (_e: unknown, botId: string, teamId: string) =>
+    agent.listBotGuestChats(botId, teamId),
+  'agent:readBotGuestChat': (_e: unknown, botId: string, chatId: string, teamId: string) =>
+    agent.readBotGuestChat(botId, chatId, teamId),
   'agent:startBotOnboarding': (_e: unknown, sessionId: string, teamId: string, channelId: string) =>
     agent.startBotOnboarding(sessionId, teamId, channelId),
   'agent:makeBot': (_e: unknown, sessionId: string, teamId: string) =>

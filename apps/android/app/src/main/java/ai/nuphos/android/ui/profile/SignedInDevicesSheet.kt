@@ -2,6 +2,7 @@ package ai.nuphos.android.ui.profile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -187,7 +188,7 @@ private fun DeviceRow(session: SignInSession, now: Instant, enabled: Boolean, on
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (session.current == true) {
-                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
                         Text(
                             stringResource(R.string.profile_devices_this_device),
                             Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

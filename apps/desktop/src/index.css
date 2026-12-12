@@ -40,7 +40,10 @@
     --tabs-pill-bg: rgba(var(--color-line-control), 0.48);
   }
 
-  html {
+  /* `.theme-dark` keeps a subtree dark in either theme, like the image viewer's
+     bar: it takes the dark token values (tailwind.config.js) and these. */
+  html,
+  .theme-dark {
     color-scheme: dark;
     /* Legacy names, now aliases of the semantic tokens in packages/design-tokens
        (#1632). Text secondary/tertiary are defined there under the same names. */
@@ -87,6 +90,8 @@
     --surface-hairline-strong: rgba(255, 255, 255, 0.16);
     --surface-inner-highlight: rgba(255, 255, 255, 0.045);
     --modal-scrim: rgb(0 0 0 / 0.5);
+    /* Behind the image viewer, under its blur. */
+    --viewer-scrim: rgb(0 0 0 / 0.32);
     --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px -14px rgba(0, 0, 0, 0.65);
     --surface-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.32), 0 16px 40px -16px rgba(0, 0, 0, 0.75);
     /* Cast leftwards onto whatever is sliding under a pinned column — the only
@@ -174,6 +179,7 @@
     --surface-hairline-strong: rgba(0, 0, 0, 0.14);
     --surface-inner-highlight: rgba(255, 255, 255, 0.9);
     --modal-scrim: rgb(0 0 0 / 0.3);
+    --viewer-scrim: rgb(0 0 0 / 0.12);
     --surface-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 28px -12px rgba(16, 24, 40, 0.14);
     --table-sticky-shade: linear-gradient(
       to right,
@@ -1246,12 +1252,13 @@
   html.light .sidebar-surface {
     background-color: rgba(var(--color-appBg), 0.65);
   }
-  /* Docked in light mode, the partial alpha lets the window's vibrancy through.
-     Floating over the content while collapsed there is no vibrancy behind it —
-     only the page, which then ghosts through the panel. Keep that state opaque. */
+  /* Collapsed, the panel peeks as a card under the titlebar. Raised, edged and
+     shadowed, so it stands off the content in both themes; opaque, since there
+     is no vibrancy behind it, only the page, which would ghost through. */
   .sidebar-surface.is-floating,
   html.light .sidebar-surface.is-floating {
-    background-color: rgb(var(--color-appBg));
+    background-color: rgb(var(--color-surface-raised));
+    @apply overflow-hidden rounded-xl border border-line-control shadow-2xl shadow-black/50;
   }
 
   /*

@@ -3,8 +3,9 @@
 
 import path from 'node:path'
 
+import { executable } from './agent-cli-apps.ts'
 import { userDir } from './controller-types.ts'
-import { readCustomAgent, saveCustomAgent } from './custom-agent.ts'
+import { parseCustomAgent, readCustomAgent, saveCustomAgent } from './custom-agent.ts'
 import {
   checkCustomProvider,
   customProviderLaunch,
@@ -58,13 +59,23 @@ export function localProviders(
         instanceProviders,
       }
     },
-    /** Saves the custom agent, or with null removes it, then restarts it. */
+    /**
+     * Saves the custom agent and lists it, or with null removes it and its runtime. A program
+     * this computer cannot run is not saved.
+     */
     async setAgent(value: unknown): Promise<void> {
       const { userId } = controller().state()
 
       if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
+      const command = value === null ? null : parseCustomAgent(value).command
+
+      if (command && !executable(command))
+        return notSaved(new Error(`This computer can’t run ${command}.`))
       saveCustomAgent(ownDir(userId), value)
-      await controller().refresh(true, ['custom'])
+      await controller().instanceRequest({
+        method: command ? 'adopt' : 'remove',
+        provider: 'custom',
+      })
     },
     /** Saves a provider, or with null removes it, then restarts the agent it is for. */
     async set(provider: unknown, value: unknown, instanceId?: unknown): Promise<void> {

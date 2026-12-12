@@ -175,7 +175,9 @@ export const channelAwayScenarios: Scenario[] = [
         return response.json() as Promise<{ runtimes: { id: string; label: string }[] }>
       }
       const { runtimes } = await api('GET', `/teams/${stack.teamId}/agent-runtimes`)
-      const runtime = (label: string) => runtimes.find((entry) => entry.label === label)?.id ?? ''
+      const runtime = (label: string) =>
+        runtimes.find((entry) => entry.label === label || entry.label.endsWith(` in ${label}`))
+          ?.id ?? ''
       // As the app's Switch runtime does.
       const move = (label: string) =>
         api('POST', `/agent/conversations/${botId}/runtime`, {

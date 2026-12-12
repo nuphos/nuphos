@@ -33,8 +33,19 @@ mock.module('../../api', () => ({
   },
 }))
 mock.module('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me' }) }))
+mock.module('../agent/useTeamDirectory', () => ({ useTeamDirectory: () => [] }))
 mock.module('../agent/channelPeople', () => ({
   addableAgents: () => [{ id: 'support-bot', name: 'Support Lead', email: '', agent: {} }],
+  teammateBots: () => [
+    { id: 'sre-bot', name: 'SRE Bot · Yuanlin', email: 'yuanlin@example.com', agent: {} },
+  ],
+}))
+mock.module('../channels/botChannel', () => ({
+  openChatWithBot: (...args: unknown[]) => {
+    calls.push(['dm', ...args])
+
+    return Promise.resolve('bot-dm')
+  },
 }))
 mock.module('../channels/channelKind', () => ({ markChannel: () => null }))
 mock.module('../ui/toast', () => ({ toast: { apiError: () => null } }))
@@ -179,6 +190,53 @@ test('Cancel creates nothing', async () => {
     assert.deepEqual(calls, [])
     assert.equal(ui.closed(), 1)
     assert.deepEqual(ui.opened, [])
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('one teammate Bot and nothing else opens a 1:1 chat with it, telling the owner can read it', async () => {
+  calls.length = 0
+  const ui = await mount()
+
+  try {
+    assert.equal(ui.has('p'), false)
+    await ui.click('[data-pick="sre-bot"]')
+    assert.equal(ui.has('p'), true)
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(calls, [['dm', 'team', 'sre-bot']])
+    assert.deepEqual(ui.opened, ['bot-dm'])
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('your own Bot opens a 1:1 chat without the owner notice', async () => {
+  calls.length = 0
+  const ui = await mount()
+
+  try {
+    await ui.click('[data-pick="support-bot"]')
+    assert.equal(ui.has('p'), false)
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(calls, [['dm', 'team', 'support-bot']])
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('a name, or a second pick, keeps it a group chat', async () => {
+  calls.length = 0
+  const ui = await mount()
+
+  try {
+    await ui.type('Launch')
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(calls, [
+      ['create', 'team', true, 'Launch'],
+      ['agent', 'made-group', 'team', 'sre-bot'],
+    ])
   } finally {
     await ui.unmount()
   }

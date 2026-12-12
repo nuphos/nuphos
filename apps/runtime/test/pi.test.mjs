@@ -406,7 +406,7 @@ function accountPi(home) {
 }
 
 /** Runs the sign-in a computer runs, answering each frame with `answer(frame)`. */
-async function signInOnComputer(home, pi, answer, extraEnv = {}) {
+async function signInOnComputer(home, pi, answer, extraEnv = {}, stopAfterMs) {
   const child = spawn(
     process.execPath,
     [fileURLToPath(new URL('../image/pi-login.mjs', import.meta.url))],
@@ -433,7 +433,10 @@ async function signInOnComputer(home, pi, answer, extraEnv = {}) {
       if (reply !== undefined) child.stdin.write(`${reply}\n`)
     }
   })
+  // A sign-in that never ends by itself is stopped, as the backend stops one it gave up on.
+  const stop = stopAfterMs && setTimeout(() => child.kill('SIGTERM'), stopAfterMs)
   const code = await new Promise((resolve) => child.once('exit', resolve))
+  clearTimeout(stop)
   return { code, frames }
 }
 
@@ -495,6 +498,26 @@ test('an account sign-in that does not finish leaves the login as it was', async
     assert.equal(code, 1)
     assert.deepEqual(frames.at(-1), { type: 'error', reason: 'failed' })
     assert.deepEqual(readJson(join(dir, 'auth.json')), LOGIN)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a sign-in nobody finishes ends with the reason `timeout`, not `failed`', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
+  try {
+    // Nothing answers the provider choice, so only the timer can end the sign-in.
+    const { code, frames } = await signInOnComputer(
+      home,
+      accountPi(home),
+      () => undefined,
+      {
+        NUPHOS_PI_LOGIN_TIMEOUT_MS: '300',
+      },
+      3000,
+    )
+    assert.equal(code, 1)
+    assert.deepEqual(frames.at(-1), { type: 'error', reason: 'timeout' })
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

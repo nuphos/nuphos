@@ -1,4 +1,5 @@
 import { NAMES } from '@/lib/personal-credentials/exchange'
+import { isMicrosoftProvider } from '@/lib/personal-credentials/microsoft'
 
 import type { PersonalCredentialProvider } from '@/models/personal-credentials'
 
@@ -61,6 +62,10 @@ function personalSetupHint(provider: PersonalCredentialProvider): string {
   if (provider === 'github') return setupHint('github', 'personal')
   if (provider === 'linear') {
     return setupHint('linear', 'personal', { after: 'source ~/.linear/nuphos.env' })
+  }
+
+  if (isMicrosoftProvider(provider)) {
+    return "Use the microsoft-365 skill: there is no token, so run tools with `bash skills/microsoft-365/scripts/composio.sh $TEAM <TOOL> '<arguments JSON>'`; see skills/microsoft-365/SKILL.md."
   }
 
   return setupHint('google-workspace', provider, { after: `source ~/.google/${provider}.env` })

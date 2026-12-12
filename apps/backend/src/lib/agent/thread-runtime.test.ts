@@ -16,7 +16,7 @@ const local = (signedIn: boolean | null, shared?: true) => ({
 
 test('a signed-out agent on a computer is not ready, as its turns would be refused', () => {
   expect(unavailableReason(local(false))).toBe(
-    'Signed out: sign in to Codex on that computer first.',
+    'Signed out: sign in to Codex from the Runtimes page first.',
   )
 })
 

@@ -64,6 +64,27 @@ test("a conversation's one open request is its one question", () => {
   )
 })
 
+test('a snoozed request keeps when it comes back, so its card in the chat can say so', () => {
+  const snoozedUntil = '2026-12-10T01:00:00.000Z'
+
+  assert.deepEqual(
+    conversationQuestions({
+      inputRequests: [
+        {
+          id: 'q1',
+          question: 'Red or blue?',
+          options: ['red', 'blue'],
+          category: 'preference',
+          askedAt: '2026-10-28T00:00:00Z',
+          status: 'open',
+          snoozedUntil,
+        },
+      ],
+    }),
+    [{ ...older, snoozedUntil }],
+  )
+})
+
 test('a credential question is a secret, answered in its card', () => {
   const inputRequests = [
     {

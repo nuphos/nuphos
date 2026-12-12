@@ -3,6 +3,7 @@ import { users } from '@/lib/identity/shared'
 import { teamMcpServers } from '@/lib/mcp/team-servers'
 import { sealerOf } from '@/lib/personal-credentials/seal'
 import { teamWebhooks } from '@/lib/webhooks/store'
+import { whatsappAgents } from '@/lib/whatsapp/store'
 import { personalCredentials, teamByosBindings } from '@/models'
 
 import type { EncryptedSecret, SealerName } from '@/lib/byos/secrets'
@@ -173,6 +174,11 @@ export async function rewrapByokSecrets(options: {
     team_webhooks: await rewrapCollection(
       teamWebhooks() as unknown as Collection,
       sealerForFields('webhooks', ['headers']),
+      options.dryRun,
+    ),
+    whatsapp_agents: await rewrapCollection(
+      whatsappAgents() as unknown as Collection,
+      sealerForFields('whatsapp', ['token']),
       options.dryRun,
     ),
   }

@@ -165,7 +165,8 @@ export const botUnreadScenarios: Scenario[] = [
   },
   {
     // A pinned Bot waiting on a question said the person's own newest message in its bubble.
-    name: "a waiting pinned Bot never says the person's own newest message",
+    // The question is the Inbox's: once its chat is read, the face says nothing though it still waits.
+    name: "a waiting pinned Bot says only its unread reply, never the person's own message",
     run: async (page, stack) => {
       const bots = page.getByRole('tabpanel', { name: 'Bots' })
       const pins = page.locator('[data-bot-pin-zone]')
@@ -211,8 +212,15 @@ export const botUnreadScenarios: Scenario[] = [
       rmSync(release, { force: true })
       await pins.getByText('POSTED E2E_DELIVERY:hold-pin-own').waitFor()
       await shot(page, 'pin-waiting-bot-reply-light')
-      // Answered, unpinned, and back in the Bot's chat for the scenarios after this one.
+      // Read, with its question still open: the bubble goes, as for any read chat.
       await face.click()
+      await transcriptPost(page, 'POSTED E2E_DELIVERY:hold-pin-own').waitFor()
+      await until(
+        'the bubble to clear once read, its question still open',
+        async () => (await pins.getByText('POSTED E2E_DELIVERY:hold-pin-own').count()) === 0,
+      )
+      await shot(page, 'pin-waiting-read-light')
+      // Answered, unpinned, and back in the Bot's chat for the scenarios after this one.
       await page.getByRole('button', { name: 'E2E_DELIVERY:answered' }).last().click()
       await until(
         'the answer to reach the Bot',

@@ -14,6 +14,7 @@ export type ReplyQuestion = {
   options?: string[]
   multiSelect?: boolean
   questions?: AgentInputRequest['questions']
+  files?: string[]
   secret?: true
   secretName?: string
   /** The details a secure card asks for together, and the site they are entered on. */
@@ -25,6 +26,8 @@ export type ReplyQuestion = {
   credentials?: AgentInputRequest['credentials']
   /** The desktop a `computer` request hands over. */
   desktop?: AgentInputRequest['desktop']
+  /** When its owner snoozed it out of their Inbox until. */
+  snoozedUntil?: string
 }
 
 /** A question card as the transcript shows it. */
@@ -46,6 +49,7 @@ export function requestQuestion({
   options,
   multiSelect,
   questions,
+  files,
   category,
   secretName,
   fields,
@@ -53,6 +57,7 @@ export function requestQuestion({
   providers,
   credentials,
   desktop,
+  snoozedUntil,
 }: Pick<
   AgentInputRequest,
   | 'id'
@@ -61,6 +66,7 @@ export function requestQuestion({
   | 'options'
   | 'multiSelect'
   | 'questions'
+  | 'files'
   | 'category'
   | 'secretName'
   | 'fields'
@@ -68,6 +74,7 @@ export function requestQuestion({
   | 'providers'
   | 'credentials'
   | 'desktop'
+  | 'snoozedUntil'
 >): ReplyQuestion {
   return {
     id,
@@ -76,12 +83,14 @@ export function requestQuestion({
     ...(options && { options }),
     ...(multiSelect && { multiSelect }),
     ...(questions?.length && { questions }),
+    ...(files?.length && { files }),
     ...(category === 'credential' && { secret: true as const }),
     ...(secretName && { secretName }),
     ...(secretName && fields?.length && site && { fields, site }),
     ...(category === 'integration' && providers?.length && { providers }),
     ...(category === 'integration' && credentials?.length && { credentials }),
     ...(category === 'computer' && desktop && { desktop }),
+    ...(snoozedUntil && { snoozedUntil }),
   }
 }
 

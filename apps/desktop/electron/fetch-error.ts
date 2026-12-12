@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import { captureMain } from './analytics.ts'
 import { AccountChangedError } from './auth-session.ts'
 
 type ErrorLike = {
@@ -113,15 +112,9 @@ export function backendFailure(error: unknown, route: string, requestId: string)
   if (error instanceof Error && error.name === 'AbortError') return error
   if (error instanceof AccountChangedError) return error
   const detail = describeFetchError(error)
+  const why = reason((error as ErrorLike | undefined)?.cause) ?? reason(error) ?? 'unknown error'
 
   console.warn(`[backend] ${route} failed request_id=${requestId}: ${detail}`)
-  captureMain('backend_request_failed', {
-    request_id: requestId,
-    route,
-    error: detail,
-    $process_person_profile: false,
-  })
-  const why = reason((error as ErrorLike | undefined)?.cause) ?? reason(error) ?? 'unknown error'
 
   return new Error(`Nuphos backend request failed: ${why} (trace ${requestId.slice(0, 8)}…)`, {
     cause: error,

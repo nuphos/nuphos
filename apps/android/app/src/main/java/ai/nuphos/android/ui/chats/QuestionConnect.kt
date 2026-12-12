@@ -6,25 +6,16 @@ import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.session.PersonalSignIn
+import ai.nuphos.android.session.rememberPersonalSignInBrowser
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalConnectorsStore
 import ai.nuphos.android.ui.chat.CredentialPickerSheet
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /**
@@ -39,8 +30,7 @@ fun rememberQuestionConnect(open: OpenQuestions?, allowed: () -> Boolean): (BotQ
     val scope = rememberCoroutineScope()
     val store = LocalAgentStore.current
     val connectors = LocalConnectorsStore.current
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val openBrowser = rememberPersonalSignInBrowser(connectors)
     // The question whose conversation's credentials are being chosen, with its selection as edited in the picker.
     var connecting by remember { mutableStateOf<BotQuestion?>(null) }
     var selection by remember { mutableStateOf(CredentialSelection()) }
@@ -56,15 +46,7 @@ fun rememberQuestionConnect(open: OpenQuestions?, allowed: () -> Boolean): (BotQ
     suspend fun signIn(provider: String): PersonalSignIn {
         val teamId = open?.workspaceId ?: connectors?.team?.id
         if (connectors == null || teamId == null) return PersonalSignIn.Failed(Words(R.string.storetext_connectors_start_failed))
-        val result = connectors.connectPersonal(provider, teamId) { url ->
-            CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
-            // Back in front, or the return already ended it: a pause as brief as the return's may not be seen.
-            merge(flow {
-                lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
-                lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-                emit(true)
-            }, snapshotFlow { connectors.personalPending == null }.filter { it }).first()
-        }
+        val result = connectors.connectPersonal(provider, teamId, openBrowser)
         // Reloaded so the next question finds it.
         if (result == PersonalSignIn.Saved) store.loadCredentialOptions(force = true)
         return result

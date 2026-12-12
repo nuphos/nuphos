@@ -4,6 +4,7 @@ import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
+import type { LocalRuntimeState } from '../../api'
 import type { ReactNode } from 'react'
 
 // Run with: cd apps/desktop && bun test src/views/settings/BoxAgentSetup.test.tsx
@@ -21,6 +22,10 @@ mock.module('../../components/Modal', () => ({
 mock.module('../../hooks/useThisComputer', () => ({
   useThisComputer: () => ({ userId: 'u1', deviceId: 'd1' }),
 }))
+
+let local: LocalRuntimeState | null = null
+
+mock.module('../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => local }))
 
 // A native select stands in for the app's, which happy-dom cannot open.
 mock.module('../../components/ui/select', () => ({
@@ -55,13 +60,16 @@ for (const key of Object.getOwnPropertyNames(dom))
 browser.Event = dom.Event
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
-const calls: { saved: unknown[][]; removed: string[]; logins: number; created: unknown[][] } = {
-  saved: [],
-  removed: [],
+const calls = {
+  saved: [] as unknown[][],
+  removed: [] as string[],
   logins: 0,
-  created: [],
+  created: [] as unknown[][],
+  adopted: [] as string[],
+  cancelled: 0,
 }
 let saveError: Error | null = null
+let loginState = 'connected'
 
 Object.assign(dom, {
   api: {
@@ -77,16 +85,19 @@ Object.assign(dom, {
     boxCreateAgent: async (...args: unknown[]) => {
       calls.created.push(args)
 
-      // The computer's own Antigravity is no added runtime, so the backend answers no instance.
-      return args[2] === 'antigravity'
-        ? { runtimeId: 'local_u1_d1_antigravity', provider: 'antigravity', label: 'Antigravity' }
-        : { runtimeId: 'rt1', instanceId: 'i1', provider: 'cursor', label: 'Cursor' }
+      return { runtimeId: 'rt1', instanceId: 'i1', provider: args[2], label: 'Cursor' }
     },
     // OpenCode's free models, or a runtime already signed in, finish with no prompt.
     atlasStartRuntimeLogin: async () => {
       calls.logins += 1
 
-      return { attemptId: 'a', state: 'connected' }
+      return { attemptId: 'a', state: loginState, authorizationUrl: 'https://auth.example.com/' }
+    },
+    atlasCancelRuntimeLogin: async () => {
+      calls.cancelled += 1
+    },
+    localRuntimeAdopt: async (provider: string) => {
+      calls.adopted.push(provider)
     },
   },
 })
@@ -269,15 +280,18 @@ test('a Codex or Claude Code here saves its own provider too; Azure is not one o
   container.remove()
 })
 
-test('Antigravity has no name to choose: the computer installs its own and signs it in at once', async () => {
+test('a new Antigravity asks for its name like any runtime, and leaving its sign-in removes it', async () => {
   const container = dom.document.createElement('div') as unknown as HTMLElement
   const root = createRoot(container)
   const done: (string | null)[] = []
+  // One Antigravity is signed in already: the second gets a name of its own.
+  const signedIn = { provider: 'antigravity', kind: 'local', local: { agentLabel: 'Antigravity' } }
 
   dom.document.body.append(container as never)
   calls.created = []
   calls.removed = []
-  calls.logins = 0
+  calls.cancelled = 0
+  loginState = 'awaiting_authorization'
   try {
     await act(async () => {
       root.render(
@@ -285,26 +299,125 @@ test('Antigravity has no name to choose: the computer installs its own and signs
           teamId: 't1',
           device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio' },
           provider: 'antigravity',
-          agents: [],
+          agents: [signedIn],
           onDone: (runtimeId: string | null) => done.push(runtimeId),
         } as unknown as Parameters<typeof BoxAgentSetup>[0]),
       )
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
 
-    assert.deepEqual(calls.created, [['d1', 't1', 'antigravity', undefined]])
-    assert.equal(container.querySelector('form'), null, 'Antigravity asks for a name it ignores')
-    assert.equal(calls.logins, 1)
-    assert.match(container.textContent ?? '', /Antigravity is ready on Atlas Studio/)
-    const button = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Done')
+    assert.deepEqual(calls.created, [], 'nothing is added before the name is chosen')
+    const field = container.querySelector('input[aria-label="Runtime name"]') as HTMLInputElement
 
-    assert.ok(button)
-    await act(() => button.click())
-    assert.deepEqual(done, ['local_u1_d1_antigravity'])
-    // It is the computer's own: there is no added runtime to remove.
-    assert.deepEqual(calls.removed, [])
+    assert.ok(field, 'Antigravity asks for a name')
+    assert.equal(field.value, 'Antigravity 2')
+    const form = container.querySelector('form')
+
+    assert.ok(form)
+    await act(async () => {
+      form.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    assert.deepEqual(calls.created, [['d1', 't1', 'antigravity', 'Antigravity 2']])
+
+    const cancel = [...container.querySelectorAll('button')].find((b) =>
+      ['Cancel sign-in', 'Close'].includes(b.textContent ?? ''),
+    )
+
+    assert.ok(cancel)
+    await act(async () => {
+      cancel.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    assert.deepEqual(calls.removed, ['i1'], 'the unfinished Antigravity is not left behind')
+    assert.deepEqual(done, [null])
   } finally {
+    loginState = 'connected'
     await act(() => root.unmount())
     container.remove()
+  }
+})
+
+test("a new Codex here may take this computer's own sign-in, which lists that agent again instead (#6501)", async () => {
+  const cli = { installed: true, loggedIn: true }
+  const own = "Use this computer's sign-in"
+  /** Adds a Codex up to its sign-in, and the methods it offers there. */
+  const signIn = async (adopted: boolean, ownerUserId = 'u1') => {
+    const container = dom.document.createElement('div') as unknown as HTMLElement
+    const root = createRoot(container)
+    const done: (string | null)[] = []
+
+    dom.document.body.append(container as never)
+    local = { agents: { codex: { adopted, cli } } } as unknown as LocalRuntimeState
+    await act(() =>
+      root.render(
+        createElement(BoxAgentSetup, {
+          teamId: 't1',
+          device: { deviceId: 'd1', ownerUserId, label: 'Atlas Studio' },
+          provider: 'codex',
+          agents: [],
+          onDone: (runtimeId: string | null) => done.push(runtimeId),
+        } as unknown as Parameters<typeof BoxAgentSetup>[0]),
+      ),
+    )
+    await act(async () => {
+      container
+        .querySelector('form')!
+        .dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    // The started step keeps its check a moment before the sign-in shows.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 700)))
+    const button = (name: string) =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith(name))
+    const close = async () => {
+      await act(() => root.unmount())
+      container.remove()
+    }
+
+    return { container, done, button, close }
+  }
+
+  loginState = 'awaiting_authorization'
+  calls.removed = []
+  calls.adopted = []
+  calls.cancelled = 0
+  try {
+    for (const [adopted, owner, why] of [
+      [true, 'u1', 'an agent already uses the sign-in'],
+      [false, 'u2', 'another computer’s sign-in'],
+    ] as const) {
+      const view = await signIn(adopted, owner)
+
+      assert.match(view.container.textContent ?? '', /Select login method:/)
+      assert.equal(view.button(own), undefined, why)
+      await view.close()
+    }
+
+    const view = await signIn(false)
+
+    try {
+      const methods = [...view.container.querySelectorAll('button')].map((b) => b.textContent)
+
+      assert.ok(
+        methods.some((text) => text?.startsWith('ChatGPT account')),
+        'beside the others',
+      )
+      await act(async () => {
+        view.button(own)!.click()
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      })
+      assert.deepEqual(calls.adopted, ['codex'])
+      assert.equal(calls.cancelled, 1, 'the new runtime’s sign-in is cancelled')
+      assert.deepEqual(calls.removed, ['i1'], 'the new runtime is not left behind')
+      assert.match(view.container.textContent ?? '', /Codex is ready on Atlas Studio/)
+      await act(() => view.button('Done')!.click())
+      assert.deepEqual(view.done, [null])
+    } finally {
+      await view.close()
+    }
+  } finally {
+    loginState = 'connected'
+    local = null
   }
 })

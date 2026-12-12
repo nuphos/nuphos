@@ -3,7 +3,7 @@
 // sink still mirrors the run, and the outcome keeps the classic shape.
 import '@/routes/agent'
 
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 
 import { OpenAbConnectError } from '@/lib/claude-code-preview/openab-acp-connect'
 import { AppError } from '@/lib/errors'
@@ -21,7 +21,6 @@ import type { UIMessage } from 'ai'
 
 const ENDPOINT = { url: 'ws://openab-team-t1.openab-runtimes.svc:8080/acp', authKey: 'k' }
 const seen = { previewArgs: [] as Record<string, unknown>[], sinkFrames: [] as string[], done: 0 }
-const captured: { event: string; properties?: Record<string, unknown> }[] = []
 const capturedExceptions: { error: unknown; source: string }[] = []
 let previewError: Error | null = null
 
@@ -77,16 +76,35 @@ useClaudeCodePreviewRuntime({
     Promise.resolve({ runtime: 'claude-code', endpoint: ENDPOINT }),
 })
 usePosthog({
-  capture: (event, options) => {
-    captured.push({
-      event,
-      properties: options?.properties,
-    })
-  },
   captureException: (error, options) => {
     capturedExceptions.push({ error, source: options.source })
   },
 })
+
+/** The events a turn logged at warn or error, with their level. */
+async function loggedFailures(run: () => Promise<unknown>): Promise<Record<string, unknown>[]> {
+  const lines: unknown[] = []
+  const keep = (line: unknown) => {
+    lines.push(line)
+  }
+  const warn = spyOn(console, 'warn').mockImplementation(keep)
+  const error = spyOn(console, 'error').mockImplementation(keep)
+
+  try {
+    await run()
+  } finally {
+    warn.mockRestore()
+    error.mockRestore()
+  }
+
+  return lines.flatMap((line) => {
+    try {
+      return [JSON.parse(String(line)) as Record<string, unknown>]
+    } catch {
+      return []
+    }
+  })
+}
 
 const { appendAgentRunFrame } = await import('./run-frames')
 
@@ -327,39 +345,40 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     expect(credentialUpdates).toEqual([])
   })
 
-  test('records a terminal preview failure in PostHog lifecycle and error tracking', async () => {
-    captured.length = 0
+  test('logs a terminal preview failure as an error and reports it to error tracking', async () => {
     capturedExceptions.length = 0
     previewError = new Error('Timed out waiting for agent backend')
     const messages = [
       { id: 'm2', role: 'user', parts: [{ type: 'text', text: 'cost' }] },
     ] as UIMessage[]
 
-    try {
-      await expect(
-        runAgentForTrigger({
-          userId: 'actor-1',
-          nuphosToken: 'tok',
-          teamId: 'team-1',
-          sessionId: 'conv-failure',
-          messages,
-          firstMessage: 'cost',
-          source: 'slack.agent',
-        }),
-      ).rejects.toThrow('Timed out waiting for agent backend')
-    } finally {
-      previewError = null
-    }
+    const logged = await loggedFailures(async () => {
+      try {
+        await expect(
+          runAgentForTrigger({
+            userId: 'actor-1',
+            nuphosToken: 'tok',
+            teamId: 'team-1',
+            sessionId: 'conv-failure',
+            messages,
+            firstMessage: 'cost',
+            source: 'slack.agent',
+          }),
+        ).rejects.toThrow('Timed out waiting for agent backend')
+      } finally {
+        previewError = null
+      }
+    })
 
-    expect(captured).toContainEqual({
-      event: 'agent_lifecycle',
-      properties: expect.objectContaining({
-        phase: 'agent.trigger.request.error',
+    expect(logged).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        event: 'agent.trigger.request.error',
         session_id: 'conv-failure',
         route: 'slack.agent',
         error_message: 'Timed out waiting for agent backend',
       }),
-    })
+    )
     expect(capturedExceptions).toContainEqual({
       error: expect.any(Error),
       source: 'agent.trigger.request',
@@ -376,37 +395,37 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
       () => new OpenAbConnectError('OpenAB ACP connection timed out'),
     ],
   ])('%s, on a turn the queue retries, is a warning, not an error', async (_case, failure) => {
-    captured.length = 0
     capturedExceptions.length = 0
     seen.sinkFrames.length = 0
     const error = failure()
 
     previewError = error
 
-    try {
-      await expect(
-        runAgentForTrigger({
-          userId: 'actor-1',
-          nuphosToken: 'tok',
-          teamId: 'team-1',
-          sessionId: 'conv-busy',
-          messages: [
-            { id: 'm3', role: 'user', parts: [{ type: 'text', text: 'cron' }] },
-          ] as UIMessage[],
-          firstMessage: 'cron',
-          source: 'agent.resource',
-          clientResendsRefusal: true,
-        }),
-      ).rejects.toThrow(error.message)
-    } finally {
-      previewError = null
-    }
+    const logged = await loggedFailures(async () => {
+      try {
+        await expect(
+          runAgentForTrigger({
+            userId: 'actor-1',
+            nuphosToken: 'tok',
+            teamId: 'team-1',
+            sessionId: 'conv-busy',
+            messages: [
+              { id: 'm3', role: 'user', parts: [{ type: 'text', text: 'cron' }] },
+            ] as UIMessage[],
+            firstMessage: 'cron',
+            source: 'agent.resource',
+            clientResendsRefusal: true,
+          }),
+        ).rejects.toThrow(error.message)
+      } finally {
+        previewError = null
+      }
+    })
 
-    const phases = captured.map((entry) => entry.properties?.phase)
-
-    expect(phases).toContain('agent.turn.requeued')
-    expect(phases).not.toContain('agent.trigger.request.error')
-    expect(phases).not.toContain('agent.chat.run.error_frame_appended')
+    expect(logged).toContainEqual(
+      expect.objectContaining({ level: 'warn', event: 'agent.turn.requeued' }),
+    )
+    expect(logged.filter((line) => line.level === 'error')).toEqual([])
     expect(capturedExceptions).toEqual([])
   })
 })

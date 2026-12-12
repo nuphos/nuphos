@@ -13,6 +13,8 @@ import * as executionState from '../session-execution-state'
 
 import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
+import * as decisions from './decisions'
+import { endsOnAsk } from './owner-question'
 
 import type { PreviewToolContext } from '../preview-tool-context'
 import type { AgentConversation } from '@/lib/agent/db'
@@ -39,11 +41,13 @@ useIdentity({
 })
 // The chats whose posts started or steered the running turn; null when the store cannot say.
 let runChannels: string[] | null = []
+// When the running turn started, as the run store keeps it; null when it cannot say.
+let runStartedAt: string | null = null
 
 useAgentRunStore({
   getActiveAgentRunForSession: async () =>
     runChannels
-      ? { streamId: 'stream', startedAt: null, actorUserId: null, runtimeOwned: false }
+      ? { streamId: 'stream', startedAt: runStartedAt, actorUserId: null, runtimeOwned: false }
       : null,
   knownRunChannels: async () => runChannels,
   readRunChannels: async () => runChannels ?? [],
@@ -83,6 +87,7 @@ beforeEach(async () => {
   ownerOnTeam = true
   appended = []
   runChannels = []
+  runStartedAt = null
   installTurnRunner({
     claimAgentRunOrEnqueue: async () => ({ mode: 'queued' }),
   })
@@ -719,4 +724,188 @@ test('a read leaves nothing to read again, but history re-reads earlier posts wi
   expect((await read({ before: 2, limit: 1 })).structuredContent.more).toBe(true)
   expect((await read({ before: 1, limit: 1 })).structuredContent.more).toBe(false)
   expect(await indexes()).toEqual([])
+})
+
+// #6575: a question for the owner at the end of a post never reaches their Inbox.
+const OWNER_CHAT = '00000000-0000-4000-8000-000000000004'
+const post = async (sessionId: string, channelId: string, text: string) =>
+  (
+    (await tools(sessionId).channel_post?.({ label: 'x', channelId, text })) as {
+      structuredContent: { posted: boolean; hint?: string }
+    }
+  ).structuredContent
+
+test('a post that asks or offers something ends on an ask, a statement does not', () => {
+  for (const text of [
+    'The fix is ready. Want me to open an issue for it too?',
+    'Done. Should I also run the tests',
+    'If you want, I can open a PR for it.',
+    'I can open a PR if you want.',
+    'Let me know if I should deploy it.',
+    'I found the cause. Shall I fix it? 🙂',
+    '修好了，要不要我順便開 issue？',
+    '需要我先跑一次測試嗎',
+    '如果需要，我可以再開一個 PR。',
+    '要我先回滾嗎？',
+    '需要的話我再開一個 PR。',
+    '部署完成，需要的話我可以再幫你開 issue。',
+  ])
+    expect([text, endsOnAsk(text)]).toEqual([text, true])
+  for (const text of [
+    'The refund account is empty.',
+    'Is it deployed? Yes, v1.2.3 is live.',
+    'I checked whether the job finished: it did.',
+    '這是你需要我整理的報告。',
+    '部署完成，已確認是否有錯誤：沒有。',
+    'Deployed v1.2.3.',
+    'If you would like the details, they are in the PR.',
+    '如果需要細節，都在 PR 裡。',
+  ])
+    expect([text, endsOnAsk(text)]).toEqual([text, false])
+})
+
+test('a question at the end of a post in the owner’s 1:1 chat gets a hint to open a card', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+
+  const result = await post('agent-a', OWNER_CHAT, 'Fixed. Want me to open an issue for it too?')
+
+  // The post always goes out: the hint never holds it back.
+  expect(appended).toHaveLength(1)
+  expect(result).toMatchObject({ posted: true })
+  expect(result.hint).toContain('request_user_decision')
+})
+
+test('a Task asking in its Bot’s chat with the owner gets the hint too', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed('task-a', { parentSessionId: 'agent-a' })
+
+  expect((await post('task-a', OWNER_CHAT, '要不要我先開 issue？')).hint).toBeDefined()
+})
+
+test('no hint for a statement, a group chat, a teammate’s chat or a card asked this turn', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed(ALICE_DM, { kind: 'channel', userId: 'alice', agentSessionIds: ['agent-a'] })
+
+  expect((await post('agent-a', OWNER_CHAT, 'The refund account is empty.')).hint).toBeUndefined()
+  // Two Bots: a question there is for the group.
+  expect((await post('agent-a', CHANNEL, 'Want me to take this one?')).hint).toBeUndefined()
+  // A teammate's chat: the question is theirs to answer.
+  expect((await post('agent-a', ALICE_DM, 'Want me to take this one?')).hint).toBeUndefined()
+
+  runStartedAt = String(Date.now() - 60_000)
+  await agentConversations().updateOne(
+    { sessionId: 'agent-a' },
+    {
+      $set: {
+        inputRequests: [
+          { id: 'q', question: 'Open an issue?', askedAt: new Date(), status: 'open' },
+        ] as never,
+      },
+    },
+  )
+  expect((await post('agent-a', OWNER_CHAT, 'Want me to open an issue?')).hint).toBeUndefined()
+  expect(appended).toHaveLength(4)
+})
+
+test('a card left open from an earlier turn does not stand for this turn’s question', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await agentConversations().updateOne(
+    { sessionId: 'agent-a' },
+    {
+      $set: {
+        inputRequests: [
+          {
+            id: 'old',
+            question: 'Pick a region?',
+            askedAt: new Date(Date.now() - 3_600_000),
+            status: 'open',
+          },
+        ] as never,
+      },
+    },
+  )
+  runStartedAt = String(Date.now() - 60_000)
+
+  expect((await post('agent-a', OWNER_CHAT, 'Want me to open an issue?')).hint).toBeDefined()
+  // When the run store cannot say when the turn started, any open card silences the hint.
+  runStartedAt = null
+  expect((await post('agent-a', OWNER_CHAT, 'Want me to open an issue?')).hint).toBeUndefined()
+})
+
+test('a post can carry its question as a card, opened in the same call', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const decision = {
+    category: 'preference',
+    question: 'Open an issue for it too?',
+    body: 'The fix is merged; an issue would track the follow-up.',
+    options: ['Open one', 'Skip'],
+  }
+  // The card is the conversation owner's, whoever's message the turn answers.
+  const ctx = {
+    userId: 'teammate',
+    conversationOwnerUserId: 'owner',
+    teamId: 'team',
+    sessionId: 'agent-a',
+    locale: 'en',
+  }
+  const result = (await channelToolModule()
+    .handlers(ctx as PreviewToolContext)
+    .channel_post?.({
+      // Longer than request_user_decision's label takes; the card goes by its question.
+      label: 'x'.repeat(200),
+      channelId: OWNER_CHAT,
+      text: 'Fixed. One question for you in the card below.',
+      decision,
+    })) as { structuredContent: { posted: boolean; hint?: string; decision: object } }
+
+  expect(appended).toHaveLength(1)
+  expect(result.structuredContent).toMatchObject({
+    posted: true,
+    decision: { status: 'awaiting_user_decision', question: decision.question },
+  })
+  expect(result.structuredContent.hint).toBeUndefined()
+  const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+  expect(self?.inputRequests).toMatchObject([{ question: decision.question, status: 'open' }])
+})
+
+test('a card a post cannot carry is refused before anything is posted', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+
+  for (const decision of [
+    { category: 'credential', question: 'Your API key?', body: 'For the deploy.' },
+    { category: 'preference', question: 'Open an issue?' },
+  ]) {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision,
+    })
+
+    expect(result).toMatchObject({ isError: true })
+  }
+  expect(appended).toHaveLength(0)
+})
+
+test('a card that fails after its post says so, and not to post again', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const module = spyOn(decisions, 'decisionToolModule').mockReturnValue({
+    definitions: [],
+    handlers: () => ({ request_user_decision: () => Promise.reject(new Error('store down')) }),
+  })
+  const result = (await tools('agent-a').channel_post?.({
+    label: 'x',
+    channelId: OWNER_CHAT,
+    text: 'One question for you in the card below.',
+    decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+  })) as { structuredContent: { posted: boolean; decision: { error: string; next: string } } }
+
+  expect(appended).toHaveLength(1)
+  expect(result.structuredContent).toMatchObject({
+    posted: true,
+    decision: { error: 'store down' },
+  })
+  expect(result.structuredContent.decision.next).toContain('do not post again')
+  module.mockRestore()
 })

@@ -26,6 +26,7 @@ import { Tooltip } from '../ui/tooltip'
 import { BotAccessSection } from './BotAccessSection'
 import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
+import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
 import { ChatHeaderIcon } from './channelParts'
 import { GroupPhotoButton } from './GroupPhotoButton'
@@ -260,6 +261,7 @@ export function BotDetailsPanel({
               onEditTrigger={onEditTrigger}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
+            <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />
             <BotRuntimeSection
               teamId={teamId}
               bot={bot}

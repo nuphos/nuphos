@@ -44,6 +44,7 @@ export async function probeExternalRuntimeProvider(
     if (adapterVersion?.startsWith('pi-acp@')) return 'pi'
     if (adapterVersion?.startsWith('cursor@')) return 'cursor'
     if (adapterVersion?.startsWith('codebuddy@')) return 'codebuddy'
+    if (adapterVersion?.startsWith('minimax@')) return 'minimax'
     if (adapterVersion?.startsWith('custom@')) return 'custom'
 
     return undefined

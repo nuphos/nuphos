@@ -8,7 +8,6 @@ import { OpenAbRpcError } from './openab-acp-errors'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { loginFrameReader } from './runtime-login-frames'
 import { runtimeLabel, runtimeProvider } from './runtime-provider'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 import type { RuntimeLoginFrame } from './runtime-login-step'
 import type { RuntimeLoginDoc } from './runtime-login-store'
@@ -29,9 +28,10 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   opencode: 'Sign-in did not complete. Start again and check the details you entered.',
   hermes: 'Sign-in did not complete. Start again and check the details you entered.',
   dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
-  pi: 'Sign-in did not complete. Start again and check the API key you entered.',
+  pi: 'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
   codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
+  minimax: 'Sign-in did not complete. Start again and approve the sign-in on the MiniMax page.',
   custom:
     'This runtime has no sign-in in Nuphos. It starts with an empty home folder, so pass any key it needs as an environment variable in the computer settings.',
 }
@@ -41,19 +41,13 @@ async function controlEndpoint(teamId: string, runtimeId: string, userId?: strin
   // being signed in, so being signed out (or not listed yet) is no reason to refuse.
   if (parseLocalRuntimeId(runtimeId) && userId)
     return resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'login')
-  const { provider } = await requireRuntimeInstance(teamId, runtimeId, userId)
-  const endpoint = (await resolveTeamRuntimeEndpoints(teamId, provider, 'control')).find(
-    (candidate) => candidate.runtimeId === runtimeId,
+  await requireRuntimeInstance(teamId, runtimeId, userId)
+
+  throw new AppError(
+    503,
+    'runtime_login_unavailable',
+    'Sign in on the computer that runs this agent.',
   )
-
-  if (!endpoint)
-    throw new AppError(
-      503,
-      'runtime_login_unavailable',
-      'This agent has no operator credential. Add one in its settings, then sign in.',
-    )
-
-  return endpoint
 }
 
 /**
@@ -254,7 +248,7 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy'].includes(provider),
+    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
   )
 }
 

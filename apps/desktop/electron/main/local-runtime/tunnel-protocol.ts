@@ -84,11 +84,15 @@ export type LocalRuntimeTunnelStatus = {
     vault?: true
   } & Partial<NonNullable<LocalRuntimeTunnelStatus['agents']['codex']>>)[]
   backendUrl?: string
+  /** The computer's own agents it lists, running or not, each removable for good (#6501). */
+  agentInventory?: LocalAgentProvider[]
   cliVersion?: string
   /** This Nuphos Desktop and the update it found; its owner restarts into it with `method: 'update'`. */
   app?: AppUpdateStatus
   /** Whether this computer installs updates by itself when idle; the card sets it with `method: 'autoInstall'`. */
   autoInstall?: boolean
+  /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean

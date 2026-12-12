@@ -73,3 +73,6 @@ desktop viewer, which cannot connect offline and shows its error with Close.
 with none, and a teammate's shared with you. The device list names a desktop for the
 first two only. `RuntimesDesktopUITests` expects the Desktop button on exactly those
 and opens the one with no runtime.
+
+`ThisIPhoneUITests` uses the same file, and a copy with no runtimes and no devices, to check
+the This iPhone rows with `-preview-this-iphone` and the page without them.

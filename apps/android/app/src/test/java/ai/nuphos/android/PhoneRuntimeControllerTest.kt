@@ -1,6 +1,7 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.phone.PhoneAccount
+import ai.nuphos.android.phone.PhoneCodexState
 import ai.nuphos.android.phone.PhoneRuntimeController
 import ai.nuphos.android.phone.PhoneRuntimeHost
 import ai.nuphos.android.phone.PhoneRuntimeProcess
@@ -47,6 +48,8 @@ class PhoneRuntimeControllerTest {
 
         fun connected(up: Boolean) = output.trySend("""{"state":"${if (up) "online" else "offline"}","connected":$up}""")
         fun exit() = output.close()
+        fun line(json: String) = output.trySend(json)
+        fun commands() = sent.map { Json.parseToJsonElement(it).jsonObject["cmd"]!!.jsonPrimitive.content }
     }
 
     private class FakeHost : PhoneRuntimeHost {
@@ -54,7 +57,7 @@ class PhoneRuntimeControllerTest {
         var failNext = false
         val launched = mutableListOf<FakeProcess>()
 
-        override fun launch(): PhoneRuntimeProcess {
+        override fun launch(account: PhoneAccount): PhoneRuntimeProcess {
             if (failNext) {
                 failNext = false
                 throw IOException("cannot start")
@@ -70,7 +73,7 @@ class PhoneRuntimeControllerTest {
     private val alice = PhoneAccount("https://nuphos.example", "alice", "token-a")
     private val bob = PhoneAccount("https://nuphos.example", "bob", "token-b")
 
-    private class Harness(test: TestScope) {
+    private class Harness(test: TestScope, background: Boolean) {
         val host = FakeHost()
         val store = MemoryStore()
         var account: PhoneAccount? = null
@@ -81,12 +84,18 @@ class PhoneRuntimeControllerTest {
             host = host,
             store = store,
             label = "Nuphos · Test",
+            client = "nuphos-android/1.0.0",
+            keepsRunningInBackground = background,
         ) { account }
         val state get() = controller.state.value
         val last get() = host.launched.last()
     }
 
-    private fun TestScope.harness(account: PhoneAccount? = null, visible: Boolean = true) = Harness(this).also {
+    private fun TestScope.harness(
+        account: PhoneAccount? = null,
+        visible: Boolean = true,
+        background: Boolean = false,
+    ) = Harness(this, background).also {
         it.account = account
         it.controller.foregroundChanged(visible)
         runCurrent()
@@ -103,6 +112,7 @@ class PhoneRuntimeControllerTest {
         assertEquals(alice.origin, start["base"]!!.jsonPrimitive.content)
         assertEquals(alice.token, start["token"]!!.jsonPrimitive.content)
         assertEquals("Nuphos · Test", start["label"]!!.jsonPrimitive.content)
+        assertEquals("nuphos-android/1.0.0", start["client"]!!.jsonPrimitive.content)
         h.last.connected(true)
         runCurrent()
         assertEquals(PhoneRuntimeState.Ready, h.state)
@@ -251,6 +261,160 @@ class PhoneRuntimeControllerTest {
     }
 
     @Test
+    fun aRuntimeThatKeepsExitingBeforeReportingStopsAsFailed() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        for (attempt in 0 until PhoneRuntimeController.MAX_START_FAILURES) {
+            h.last.exit()
+            runCurrent()
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS[attempt] + 1)
+            runCurrent()
+        }
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Failed), h.state)
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES, h.host.launched.size)
+        assertEquals(alice.key, h.store.enabledFor)
+
+        // It no longer restarts by itself, not even when the network returns.
+        h.controller.networkAvailable()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES, h.host.launched.size)
+
+        // Starting it again gets the full number of attempts.
+        h.controller.start()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+        h.last.exit()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+    }
+
+    @Test
+    fun reopeningNuphosAfterFailedGetsTheFullNumberOfAttempts() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        for (attempt in 0 until PhoneRuntimeController.MAX_START_FAILURES) {
+            h.last.exit()
+            runCurrent()
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS[attempt] + 1)
+            runCurrent()
+        }
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Failed), h.state)
+
+        h.controller.foregroundChanged(false)
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES + 1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+        h.last.exit()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+    }
+
+    @Test
+    fun aRuntimeThatCannotReachNuphosKeepsRetryingAndStartsWhenTheNetworkReturns() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        // Offline from the start: every run says it cannot reach Nuphos, then exits before reporting any state.
+        repeat(PhoneRuntimeController.MAX_START_FAILURES * 2) {
+            h.last.line("""{"unreachable":true}""")
+            h.last.exit()
+            runCurrent()
+            assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() + 1)
+            runCurrent()
+        }
+        val launches = h.host.launched.size
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES * 2 + 1, launches)
+
+        // The network returns during a backoff: it starts now, without waiting it out.
+        h.last.line("""{"unreachable":true}""")
+        h.last.exit()
+        runCurrent()
+        h.controller.networkAvailable()
+        runCurrent()
+        assertEquals(launches + 1, h.host.launched.size)
+        h.last.connected(true)
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+    }
+
+    @Test
+    fun withBackgroundModeARuntimeThatCannotReachNuphosKeepsItsServiceAndReconnects() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.last.connected(true)
+        runCurrent()
+        h.controller.foregroundChanged(false)
+        // The phone goes offline in the background and the runtime restarts while it is.
+        h.last.exit()
+        runCurrent()
+        repeat(PhoneRuntimeController.MAX_START_FAILURES * 2) {
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() + 1)
+            runCurrent()
+            h.last.line("""{"unreachable":true}""")
+            h.last.exit()
+            runCurrent()
+            assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+        }
+        val launches = h.host.launched.size
+        h.controller.networkAvailable()
+        runCurrent()
+        assertEquals(launches + 1, h.host.launched.size)
+        h.last.connected(true)
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+    }
+
+    @Test
+    fun anAuthStateUpdateKeepsAPendingRestartsBackoff() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        h.last.connected(true)
+        runCurrent()
+        h.last.exit()
+        runCurrent()
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS[0] + 1)
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+
+        // The next exit waits the second step, not the first again.
+        h.last.exit()
+        runCurrent()
+        h.controller.accountChanged()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS[0] + 1)
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS[1])
+        runCurrent()
+        assertEquals(3, h.host.launched.size)
+    }
+
+    @Test
+    fun exitsAfterTheRuntimeReportedItsStateKeepRetrying() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        repeat(PhoneRuntimeController.MAX_START_FAILURES * 2) {
+            h.last.connected(false)
+            h.last.exit()
+            runCurrent()
+            assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() + 1)
+            runCurrent()
+        }
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES * 2 + 1, h.host.launched.size)
+    }
+
+    @Test
     fun aDroppedConnectionReconnectsWhenTheNetworkReturns() = runTest {
         val h = harness(alice)
         h.controller.start()
@@ -307,5 +471,185 @@ class PhoneRuntimeControllerTest {
         assertEquals(2, h.host.launched.size)
         val start = Json.parseToJsonElement(h.last.sent.single()).jsonObject
         assertEquals("token-a2", start["token"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun withBackgroundModeLeavingTheScreenKeepsTheProcess() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.last.connected(true)
+        h.controller.foregroundChanged(false)
+        advanceTimeBy(PhoneRuntimeController.BACKGROUND_GRACE_MS * 2)
+        runCurrent()
+        assertFalse(h.last.stopped)
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+    }
+
+    @Test
+    fun withBackgroundModeAnExitRestartsInTheBackground() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.last.exit()
+        runCurrent()
+        // Leaving the screen while a restart is pending keeps its timer.
+        h.controller.foregroundChanged(false)
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS[0] + 1)
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+        h.last.connected(true)
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+    }
+
+    @Test
+    fun withBackgroundModeTheNetworkReturningReconnectsInTheBackground() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.controller.foregroundChanged(false)
+        h.last.exit()
+        runCurrent()
+        h.controller.networkAvailable()
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+    }
+
+    @Test
+    fun withBackgroundModeAUserStopStaysStopped() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.controller.foregroundChanged(false)
+        h.controller.stop()
+        runCurrent()
+        assertTrue(h.last.stopped)
+        h.controller.networkAvailable()
+        h.controller.foregroundChanged(true)
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.User), h.state)
+    }
+
+    private fun TestScope.readyWithCodex(signedIn: Boolean, background: Boolean = false): Harness {
+        val h = harness(alice, background = background)
+        h.controller.start()
+        runCurrent()
+        h.last.line("""{"state":true,"connected":true,"authenticated":$signedIn,"apiKey":false}""")
+        runCurrent()
+        return h
+    }
+
+    @Test
+    fun codexSignInStateFollowsTheRuntimesReports() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        assertFalse(h.controller.codex.value.known)
+        // Signing in happens on the runtime's sign-in sheet; the runtime reports the result.
+        h.last.line("""{"state":true,"connected":true,"authenticated":false,"apiKey":false}""")
+        runCurrent()
+        assertEquals(PhoneCodexState(known = true, signedIn = false), h.controller.codex.value)
+        h.last.line("""{"loginUrl":"https://auth.openai.com/codex/device","code":"ABCD-12345"}""")
+        runCurrent()
+        assertEquals(PhoneCodexState(known = true, signedIn = false), h.controller.codex.value)
+        h.last.line("""{"state":true,"connected":true,"authenticated":true,"apiKey":false}""")
+        runCurrent()
+        assertEquals(PhoneCodexState(known = true, signedIn = true), h.controller.codex.value)
+        assertEquals(listOf("start"), h.last.commands())
+    }
+
+    @Test
+    fun codexStateIsForgottenWhenTheRuntimeStops() = runTest {
+        val h = readyWithCodex(signedIn = true)
+        h.controller.stop()
+        runCurrent()
+        assertEquals(PhoneCodexState(), h.controller.codex.value)
+    }
+
+    @Test
+    fun anAccountThatLoadsLaterStartsTheRuntimeTheUserLeftEnabled() = runTest {
+        // Opening Nuphos from a cold start: the account loads after Nuphos came to the screen.
+        val h = harness(null, background = true)
+        h.store.enabledFor = alice.key
+        h.controller.foregroundChanged(true)
+        h.controller.accountChanged()
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        h.account = alice
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        h.account = bob
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.AccountChanged), h.state)
+        assertEquals(1, h.host.launched.size)
+    }
+
+    @Test
+    fun anAccountThatLoadsInTheBackgroundDoesNotStartTheRuntime() = runTest {
+        // A widget update or a push brought the process up with no activity, and the account loaded.
+        val h = harness(null, visible = false, background = true)
+        h.store.enabledFor = alice.key
+        h.account = alice
+        h.controller.accountChanged()
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Off), h.state)
+
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+    }
+
+    @Test
+    fun withBackgroundModeAProcessStartedInTheBackgroundDoesNotStartTheRuntime() = runTest {
+        // The user enabled it earlier; a widget update or a push now brings the process up with no activity.
+        val h = harness(alice, visible = false, background = true)
+        h.store.enabledFor = alice.key
+        h.controller.networkAvailable()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Off), h.state)
+
+        // Opening Nuphos starts it as usual.
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+    }
+
+    @Test
+    fun aRefusedForegroundServiceStopsTheRuntimeAndOpeningNuphosStartsItAgain() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.controller.foregroundServiceRefused()
+        runCurrent()
+        assertTrue(h.last.stopped)
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Background), h.state)
+        assertEquals(alice.key, h.store.enabledFor)
+
+        // Nothing restarts it from the background.
+        h.controller.foregroundChanged(false)
+        h.controller.networkAvailable()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
     }
 }

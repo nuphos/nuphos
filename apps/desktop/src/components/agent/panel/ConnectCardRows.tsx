@@ -16,6 +16,7 @@ type RowProvider = ConnectProvider | PersonalCredentialProvider
 const ACTION_LABEL: Partial<Record<ConnectRowStatus, string>> = {
   error: t('Try again'),
   available: t('Use in task'),
+  reconnect: t('Reconnect'),
 }
 
 function ProviderLogo({ provider }: { provider: RowProvider }) {

@@ -20,6 +20,7 @@ import type { ChatStreamCtx } from './chat-shared.ts'
 const NON_RETRYABLE_ERROR_CODES = new Set([
   'runtime_usage_exhausted',
   'runtime_disk_full',
+  'message_too_large',
   'stream_unresumable',
 ])
 

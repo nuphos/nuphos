@@ -378,17 +378,6 @@ fn candidate_awaiting_permission(
     })
 }
 
-fn host_memory_above_threshold(meminfo: &str, percent: u8) -> Option<bool> {
-    let kib = |key: &str| -> Option<u64> {
-        let field = meminfo.lines().find_map(|l| l.strip_prefix(key))?;
-        let (value, unit) = field.trim().split_once(' ')?;
-        (unit.trim() == "kB").then(|| value.parse().ok()).flatten()
-    };
-    let total = kib("MemTotal:")?;
-    let used = total.checked_sub(kib("MemAvailable:")?)?;
-    (total > 0).then(|| u128::from(used) * 100 > u128::from(total) * u128::from(percent))
-}
-
 /// Returns true when `candidate_last_active` is a better eviction target than `current_oldest`.
 fn better_candidate(current_oldest: Option<Instant>, candidate_last_active: Instant) -> bool {
     match current_oldest {
@@ -1893,11 +1882,9 @@ impl SessionPool {
         }
     }
 
-    /// Reclaim at most one resumable worker per pressure sample.
-    pub async fn reclaim_under_host_memory_pressure(&self, meminfo: &str, percent: u8) {
-        if host_memory_above_threshold(meminfo, percent) != Some(true) {
-            return;
-        }
+    /// Suspend the oldest idle, resumable worker idle at least `min_idle_secs` seconds.
+    pub async fn reclaim_idle_session(&self, min_idle_secs: u64) -> bool {
+        let min_idle = std::time::Duration::from_secs(min_idle_secs);
         let mut state = self.state.write().await;
         let mut oldest = None;
         for (key, handle) in &state.active {
@@ -1917,6 +1904,7 @@ impl SessionPool {
                 continue;
             };
             if !conn.supports_load_session
+                || conn.last_active.elapsed() < min_idle
                 || activity.in_flight()
                 || activity.prompt_permission_wait_age().is_some()
                 || activity.agent_permission_wait_age().is_some()
@@ -1934,7 +1922,9 @@ impl SessionPool {
                 }
             }
         }
-        let Some((key, sid, _)) = oldest else { return };
+        let Some((key, sid, _)) = oldest else {
+            return false;
+        };
         state.active.remove(&key);
         state.admission_permits.remove(&key);
         revoke_facade_token_for_key(&mut state, &key, self.session_registrar.as_ref());
@@ -1943,6 +1933,7 @@ impl SessionPool {
         drop(state);
         self.save_mapping(mapping).await;
         info!(thread_id = %crate::redact::redact_session_ids(&key), "suspended idle session under host memory pressure");
+        true
     }
 
     pub async fn cleanup_idle(&self, ttl_secs: u64) {
@@ -2173,7 +2164,7 @@ mod tests {
 
     use super::{
         better_candidate, candidate_awaiting_permission, candidate_in_flight, candidate_relaying,
-        classify_hung, classify_idle, env_changed, get_or_insert_gate, host_memory_above_threshold,
+        classify_hung, classify_idle, env_changed, get_or_insert_gate,
         mcp_declaration_changed, meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
         kill_pgid_after_grace, PoolState, AGENT_RELAY_GRACE_SECS,
     };
@@ -2682,17 +2673,6 @@ mod tests {
         let now = Instant::now();
         let cutoff = now - std::time::Duration::from_secs(60);
         assert!(classify_idle(now, false, cutoff, true));
-    }
-
-    #[test]
-    fn uses_available_memory_and_requires_strictly_above_threshold() {
-        for (available, expected) in [(19, true), (20, false), (21, false)] {
-            let mem = format!("MemTotal: 100 kB\nMemFree: 1 kB\nMemAvailable: {available} kB");
-            assert_eq!(host_memory_above_threshold(&mem, 80), Some(expected));
-        }
-        for bad in ["", "MemTotal: 1 kB", "MemTotal: 1 kB\nMemAvailable: 2 kB"] {
-            assert_eq!(host_memory_above_threshold(bad, 80), None);
-        }
     }
 
     #[test]

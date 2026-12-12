@@ -30,6 +30,7 @@ export const INSTALLABLE = [
   'dsh',
   'cursor',
   'codebuddy',
+  'minimax',
 ] as const
 
 type Installable = (typeof INSTALLABLE)[number]
@@ -42,6 +43,34 @@ const NPM_PACKAGE = {
   // Every release so far is a prerelease, which a bare name never matches.
   dsh: '@deepseek-ai/dsh@latest',
   codebuddy: '@tencent-ai/codebuddy-code',
+  minimax: '@minimax-ai/code',
+}
+
+/** The Node.js range `@minimax-ai/code` declares in its `engines`; npm only warns about a miss. */
+export function minimaxNodeSupported(version: string): boolean {
+  const [major, minor] = version.replace(/^v/u, '').split('.').map(Number)
+
+  return (major === 22 && minor >= 19) || (major >= 24 && major < 27)
+}
+
+/** Fails fast, with the reason, when the `node` that would run mcode is outside that range. */
+function checkMinimaxNode(env: NodeJS.ProcessEnv): Promise<void> {
+  const node = onPath('node', env)
+
+  if (!node) return Promise.resolve()
+
+  return new Promise((resolve, reject) => {
+    execFile(node, ['--version'], { env, timeout: 10_000, windowsHide: true }, (error, stdout) => {
+      const version = stdout.trim()
+
+      if (error || minimaxNodeSupported(version)) return resolve()
+      reject(
+        new Error(
+          `MiniMax Code needs Node.js 22.19 to 22.x or 24 and newer, but this computer has ${version}. Install a supported Node.js from https://nodejs.org, then try again.`,
+        ),
+      )
+    })
+  })
 }
 
 /**
@@ -159,6 +188,12 @@ export function installAgentCli(
       ),
     )
 
+  return (provider === 'minimax' ? checkMinimaxNode(env) : Promise.resolve()).then(() =>
+    run(command, env),
+  )
+}
+
+function run(command: Command, env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile(
       command.file,
@@ -167,7 +202,12 @@ export function installAgentCli(
       (error, stdout, stderr) => {
         forgetWindowsStorePackages()
         if (!error) return resolve()
-        const output = `${stderr}${stdout}`.trim().split(/\r?\n/u).slice(-3).join('\n')
+        // npm ends with an empty `npm error` and the path of its log: keep the lines before them.
+        const output = `${stderr}${stdout}`
+          .split(/\r?\n/u)
+          .filter((line) => line.trim() && !/^npm error\s*$|complete log of this run/u.test(line))
+          .slice(-3)
+          .join('\n')
 
         reject(new Error(output || error.message))
       },

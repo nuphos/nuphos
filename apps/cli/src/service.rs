@@ -21,10 +21,10 @@ const LABEL: &str = "ai.nuphos.agent";
 /// account's own home. PATH finds node, claude and codex.
 const FORWARD: [&str; 5] = ["HOME", "PATH", "NUPHOS_API_URL", "NUPHOS_DOWNLOAD_URL", "NUPHOS_AGENT_HOME"];
 
-/// The agents' own model provider, set where `nuphos agent` is run: the variables Claude Code
-/// and Codex read, which the host passes on to them. The same list as host-provider.ts in the
-/// desktop app; the service's files are 0600, as they may hold these keys.
-const PROVIDER: [&str; 24] = [
+/// The agents' own model provider, set where `nuphos agent` is run: the variables Claude Code,
+/// Codex and Antigravity read, which the host passes on to them. The same list as
+/// host-provider.ts in the desktop app; the service's files are 0600, as they may hold these keys.
+const PROVIDER: [&str; 30] = [
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_BASE_URL",
@@ -49,6 +49,12 @@ const PROVIDER: [&str; 24] = [
     "ANTHROPIC_FOUNDRY_BASE_URL",
     "OPENAI_BASE_URL",
     "OPENAI_API_KEY",
+    "AGY_ADC_AUTH",
+    "GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_CLOUD_QUOTA_PROJECT",
+    "GOOGLE_CLOUD_LOCATION",
+    "GEMINI_API_KEY",
+    "GOOGLE_GEMINI_BASE_URL",
 ];
 
 /// The service's environment: the installing shell's values of FORWARD and PROVIDER.

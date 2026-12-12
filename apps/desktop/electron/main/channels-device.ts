@@ -21,6 +21,7 @@ import {
   getLocalRuntimeState,
   openLocalRuntimeWorkspace,
   refreshLocalRuntime,
+  adoptLocalAgent,
   startLocalClaudeLogin,
   startLocalCodexLogin,
   submitLocalClaudeLoginCode,
@@ -99,6 +100,7 @@ export const deviceChannels = {
     await shell.openExternal(pathToFileURL(target).href)
   },
   'localRuntime:refresh': () => refreshLocalRuntime(),
+  'localRuntime:adopt': (_e: unknown, provider: unknown) => adoptLocalAgent(provider),
   // Read-only: which runtimes are on this computer, even where detection is off.
   'localRuntime:findInstalled': async () => findInstalledAgents(await userEnv()),
   // An opened model picker: true when a running agent's list changed.

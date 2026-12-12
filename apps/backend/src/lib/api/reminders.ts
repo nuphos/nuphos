@@ -14,8 +14,8 @@ export const reminderSchema = z.object({
   status: z
     .enum(['pending', 'dispatched', 'delivered', 'failed', 'unconfirmed', 'cancelled'])
     .describe(
-      '`delivered` only once a plain reminder is saved in the conversation, or a task is confirmed ' +
-        'done by its conversation. `dispatched`: a task was handed over and awaits that confirmation. ' +
+      '`delivered` only once a plain reminder is saved in the conversation, a task is confirmed ' +
+        'done by its conversation, or an alarm is handed to it. `dispatched`: a task was handed over and awaits that confirmation. ' +
         '`failed`: it could not be delivered or the Bot said it could not do the work. ' +
         '`unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried.',
     ),

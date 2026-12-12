@@ -5,7 +5,6 @@ import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import { normalizeGrokUsage } from './runtime-quota-grok'
 import { recordRuntimeQuotaSample } from './runtime-quota-history'
 import { isHostedLocalOnly, LOCAL_NORMALIZE } from './runtime-quota-local'
-import { probeRuntimeQuota } from './runtime-quota-probe'
 import { unavailable } from './runtime-quota-shape'
 import {
   normalizeClaudeUsage,
@@ -13,25 +12,12 @@ import {
   normalizePiUsage,
 } from './runtime-quota-subscription'
 import { normalizeOpenCodeGoUsage, normalizeHermesUsage } from './runtime-quota-windows'
-import { RuntimeCapabilityError } from './team-openab-runtime'
 
 import type { RuntimeInstance } from './runtime-instances'
-import type { RuntimeQuotaReading } from './runtime-quota-probe'
 import type { RuntimeQuota } from './runtime-quota-shape'
 
 export { normalizeClaudeUsage, normalizeCodexUsage, normalizePiUsage }
 export type { RuntimeQuota, RuntimeQuotaWindow } from './runtime-quota-shape'
-
-// Usage windows are five hours and a week wide, and the providers rate-limit
-// the endpoints that report them: Anthropic's answers 429 to a minute-paced
-// caller and keeps answering 429 while it is asked again. So anything the
-// provider itself answered — a usable reading or its own refusal — is held for
-// ten minutes, which is as fresh as these numbers ever need to be.
-const PROVIDER_HOLD_MS = 600_000
-// Everything else never reached the provider: an offline agent, an image
-// without the job, a lost connection. Asking again costs one local job, so an
-// agent that comes back shows its usage in seconds rather than minutes.
-const RETRY_HOLD_MS = 30_000
 
 const NORMALIZE = {
   antigravity: normalizeAntigravityUsage,
@@ -44,16 +30,8 @@ const NORMALIZE = {
   pi: normalizePiUsage,
 } as const
 
-export type RuntimeQuotaDeps = {
-  probe: typeof probeRuntimeQuota
-  record?: (quota: RuntimeQuota) => Promise<void>
-}
-const defaultDeps: RuntimeQuotaDeps = {
-  probe: probeRuntimeQuota,
-  record: recordRuntimeQuotaSample,
-}
-
-type Held = { quota: RuntimeQuota; holdMs: number }
+export type RuntimeQuotaDeps = { record?: (quota: RuntimeQuota) => Promise<void> }
+const defaultDeps: RuntimeQuotaDeps = { record: recordRuntimeQuotaSample }
 
 /** The history is a by-product of a reading; losing a row must not cost the answer. */
 const record = (quota: RuntimeQuota, deps: RuntimeQuotaDeps) =>
@@ -61,63 +39,9 @@ const record = (quota: RuntimeQuota, deps: RuntimeQuotaDeps) =>
     logError('agent.runtime_quota.record_failed', error, { runtime_id: quota.runtimeId })
   })
 
-async function fetchUncached(
-  teamId: string,
-  instance: RuntimeInstance,
-  deps: RuntimeQuotaDeps,
-): Promise<Held> {
-  const fetchedAt = new Date().toISOString()
-  const retry = (reason: string): Held => ({
-    quota: unavailable(instance, fetchedAt, reason),
-    holdMs: RETRY_HOLD_MS,
-  })
-  let reading: RuntimeQuotaReading
-
-  try {
-    reading = await deps.probe(teamId, instance)
-  } catch (error) {
-    // A capability error is our own sentence about an agent that needs
-    // updating, so it is worth showing. Other transport exceptions carry
-    // internal hosts and ports and are only safe to log.
-    if (error instanceof RuntimeCapabilityError) return retry(error.message)
-    logError('agent.runtime_quota.probe_failed', error, {
-      team_id: teamId,
-      runtime_id: instance.id,
-    })
-
-    return retry('Usage lookup failed')
-  }
-  if ('error' in reading) {
-    const held =
-      reading.asked === true
-        ? { quota: unavailable(instance, fetchedAt, reading.error), holdMs: PROVIDER_HOLD_MS }
-        : retry(reading.error)
-
-    return reading.offline ? { ...held, quota: { ...held.quota, offline: true } } : held
-  }
-  const quota = NORMALIZE[instance.provider as keyof typeof NORMALIZE](
-    instance,
-    reading.usage,
-    reading.readAt ?? fetchedAt,
-  )
-
-  record(quota, deps)
-
-  const { plan, accountKey } = reading
-
-  return {
-    quota: {
-      ...quota,
-      ...(plan && !quota.plan ? { plan } : {}),
-      ...(accountKey && { accountKey }),
-    },
-    holdMs: PROVIDER_HOLD_MS,
-  }
-}
-
 /** An agent on the owner's own computer reads its own account and reports the
  *  answer with its presence, so there is nothing for Nuphos to ask: normalize
- *  what arrived, the same way a probe's reading is normalized. */
+ *  what arrived. */
 function localQuota(instance: RuntimeInstance, deps: RuntimeQuotaDeps): RuntimeQuota {
   const usage = instance.local?.usage
 
@@ -126,7 +50,7 @@ function localQuota(instance: RuntimeInstance, deps: RuntimeQuotaDeps): RuntimeQ
       instance,
       new Date().toISOString(),
       instance.local?.signedIn === false
-        ? `Sign in to ${runtimeLabel(instance.provider)} on that computer`
+        ? `Sign in to ${runtimeLabel(instance.provider)} from the Runtimes page`
         : 'That computer has not reported usage yet',
     )
 
@@ -143,21 +67,12 @@ function localQuota(instance: RuntimeInstance, deps: RuntimeQuotaDeps): RuntimeQ
   return quota
 }
 
-const cache = new Map<string, { expires: number; result: Promise<RuntimeQuota> }>()
-
-/** `signIn` names the agent's latest completed sign-in. A new one changes what the
- *  agent can read, so it starts a fresh entry on every replica instead of serving a
- *  "Sign in required" held from before it. */
+/** Only an agent on a computer reports usage; it sends the reading with its presence. */
 export function fetchRuntimeQuota(
-  teamId: string,
   instance: RuntimeInstance,
-  now: () => number = Date.now,
   deps: RuntimeQuotaDeps = defaultDeps,
-  signIn = '',
 ): Promise<RuntimeQuota> {
-  // Answered from the instance alone, so there is nothing to ask and nothing to
-  // hold: an agent re-enabled a moment ago must not read as disabled for the
-  // length of a cache entry.
+  // Answered from the instance alone, so there is nothing to ask.
   // No quota to report: OpenCode has none of its own, and these are read only on a computer.
   if (!(instance.provider in NORMALIZE) || isHostedLocalOnly(instance))
     return Promise.resolve(
@@ -168,26 +83,8 @@ export function fetchRuntimeQuota(
       ),
     )
   if (instance.kind === 'local') return Promise.resolve(localQuota(instance, deps))
-  if (instance.status === 'disabled')
-    return Promise.resolve(unavailable(instance, new Date().toISOString(), 'Agent is disabled'))
-  const key = `${teamId}:${instance.id}:${signIn}`
-  const previous = cache.get(key)
 
-  if (previous && previous.expires > now()) return previous.result
-  for (const [id, entry] of cache) if (entry.expires <= now()) cache.delete(id)
-  const held = fetchUncached(teamId, instance, deps)
-  // The hold the reading earns is known only once it arrives, so the entry
-  // starts with the shorter one and the reading extends it.
-  const entry = { expires: now() + RETRY_HOLD_MS, result: held.then((h) => h.quota) }
-
-  cache.set(key, entry)
-  void held.then((h) => {
-    if (cache.get(key) === entry) entry.expires = now() + h.holdMs
-  })
-
-  return entry.result
-}
-
-export function clearRuntimeQuotaCache() {
-  cache.clear()
+  return Promise.resolve(
+    unavailable(instance, new Date().toISOString(), 'Usage is read from a computer'),
+  )
 }

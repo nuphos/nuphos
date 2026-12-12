@@ -1,4 +1,4 @@
-import { attentionInputRequests } from './agentInputRequests.ts'
+import { waitingInputRequests } from './agentInputRequests.ts'
 import { chatRowIndicator, isToolApproval } from './runtimeExecution.ts'
 
 import type { RuntimeExecution } from './runtimeExecution.ts'
@@ -21,7 +21,7 @@ export function subAgentState(
   conversation: Pick<AgentConversation, 'inputRequests' | 'botOnboarding'>,
   runtimeState: RuntimeExecution | undefined,
 ): SubAgentState {
-  if (attentionInputRequests(conversation).length > 0 || awaitsToolApproval(runtimeState))
+  if (waitingInputRequests(conversation).length > 0 || awaitsToolApproval(runtimeState))
     return 'waiting'
   const indicator = chatRowIndicator(runtimeState, false)
 

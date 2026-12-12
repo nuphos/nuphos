@@ -248,6 +248,11 @@ struct DesktopTests {
         #expect(RFBKeysym.character("中") == 0x0100_4E2D)
         #expect(RFBKeysym.character("\n") == RFBKeysym.return && RFBKeysym.character("\u{8}") == RFBKeysym.backspace)
         #expect(RFBKeysym.function(12) == 0xFFC9)
+        #expect(RFBClient.clipboard("hi") == [6, 0, 0, 0, 0, 0, 0, 2, 0x68, 0x69])
+        #expect(RFBClient.clipboard("中文😀") == nil, "Text with no Latin-1 would clear the remote clipboard")
+        #expect(RFBClient.clipboard(String(repeating: "a", count: 256 * 1024)) == nil, "The relay ends the stream past 256 KiB")
+        #expect(RFBClient.clipboard(String(repeating: "a", count: 256 * 1024 - 8))?.count == 256 * 1024)
+        #expect(RFBKeysym.shortcut(mac: true) == RFBKeysym.command && RFBKeysym.shortcut(mac: false) == RFBKeysym.control)
         #expect(RFBClient.pointer(buttons: 0xFF, x: -3, y: 9) == [5, 0x7F, 0, 0, 0, 9], "Bit 7 would make the relay read an extended pointer event")
     }
 }

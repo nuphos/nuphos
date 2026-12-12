@@ -185,11 +185,12 @@ stops it until the next sign-in, and removing the plist as well stops it for goo
 
 ### Your own model provider
 
-Claude Code and Codex can bill your own provider instead of a Claude or
-ChatGPT sign-in: Amazon Bedrock, Google Vertex AI, Microsoft Foundry, Azure
-OpenAI, or any Anthropic- or OpenAI-compatible gateway. Set the variables each
-CLI already reads where you run `nuphos agent`; it passes on only the ones in
-the list below, and only when set. The service keeps them with its other
+Claude Code, Codex and Antigravity can bill your own provider instead of a
+Claude, ChatGPT or Google sign-in: Amazon Bedrock, Google Vertex AI, Microsoft
+Foundry, Azure OpenAI, the Gemini API, or any Anthropic-, OpenAI- or
+Gemini-compatible gateway. Set the variables each CLI already reads where you
+run `nuphos agent`; it passes on only the ones in the list below, and only when
+set. The service keeps them with its other
 variables (`~/.config/nuphos/agent.env` or the LaunchAgent plist, both readable
 only by you), so run `nuphos agent` again from a shell with the new values to
 change or remove them. A container or a hand-written unit just sets them in the
@@ -202,11 +203,14 @@ environment of `nuphos agent`.
 | Claude Code | Microsoft Foundry                | `CLAUDE_CODE_USE_FOUNDRY=1`, `ANTHROPIC_FOUNDRY_RESOURCE` or `ANTHROPIC_FOUNDRY_BASE_URL`, `ANTHROPIC_FOUNDRY_API_KEY`                                                                          |
 | Claude Code | Gateway or API key               | `ANTHROPIC_BASE_URL`, and `ANTHROPIC_AUTH_TOKEN` (sent as a bearer token) or `ANTHROPIC_API_KEY`                                                                                                |
 | Codex       | Azure OpenAI, gateway or API key | `OPENAI_API_KEY`, and `OPENAI_BASE_URL` (for Azure OpenAI `https://<resource>.openai.azure.com/openai/v1`)                                                                                      |
+| Antigravity | Google Vertex AI                 | `AGY_ADC_AUTH=1`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, and `GOOGLE_APPLICATION_CREDENTIALS` (else gcloud's `application-default login` file); `GOOGLE_CLOUD_QUOTA_PROJECT`          |
+| Antigravity | Gemini API or gateway            | `GEMINI_API_KEY`, and `GOOGLE_GEMINI_BASE_URL` for a gateway serving the Gemini API                                                                                                             |
 
 Claude Code also takes `ANTHROPIC_MODEL` and `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL`
 for the model ids of your provider. Codex sends the model you pick in Nuphos, so
-name an Azure OpenAI deployment after the model (`gpt-5.5`). Every agent on the
-computer uses the provider, which counts as its sign-in: Nuphos lists the agent
+name an Azure OpenAI deployment after the model (`gpt-5.5`). Antigravity offers
+its own Gemini models, so a gateway must serve them under the same names. Every
+agent on the computer uses the provider, which counts as its sign-in: Nuphos lists the agent
 as signed in, shows no plan usage for it, and `nuphos agent` does not ask you to
 sign Claude Code in.
 On start `nuphos agent` prints which variables it passes, by name; no value is
@@ -330,15 +334,21 @@ Keychain authorization. This requires two signed releases and a macOS login sess
 a Linux CI run cannot establish that behavior. Raw binaries cannot carry a stapled
 notarization ticket; macOS retrieves the ticket online.
 
-### Reclaim idle Claude workers on Linux
+### Automatic memory protection
 
-Set `NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT` in the computer agent service environment
-to an integer from 1 to 99 (for example, `80`). Restart the service to apply it.
-Every five seconds each Claude runtime checks the host's available memory.
-Above the configured usage percentage it suspends at most its oldest idle,
-resumable worker. The next prompt loads the conversation again. The regular
-one-hour idle timeout still applies, and pressure reclamation is off by default.
+Every computer running local runtimes monitors host memory every five seconds by default
+(toggleable in **Computer settings** under **Protect against low memory**):
 
-The threshold uses Linux host-wide `MemAvailable`. A container or service with its
-own memory limit can exhaust that allowance before the host crosses the threshold.
-Use this setting for host pressure only.
+- **Above 80% host memory**: suspends idle, resumable runtime workers (idle at least 60 seconds)
+  across all providers until memory drops or no measurable memory is freed. Active turns,
+  permission waits, relays, and running tools remain untouched; suspended conversations resume
+  on the next message. The regular one-hour idle timeout still applies.
+- **Above 90% host memory**: if memory stays above 90%, stops non-core child and orphaned
+  processes spawned by runtimes largest RSS first (verifying PID identity before `SIGTERM` and
+  `SIGKILL`, and keeping `openab`, agent cores, adapters, and MCP servers online). If the
+  separate **Also stop all Docker containers above 90%** switch is enabled (on by default on
+  Nuphos Boxes, off by default on personal computers) and memory stays above 90%, runs
+  `docker stop --time 5` on every running Docker container on the computer.
+- **Above 95% host memory**: if memory still stays above 95%, sends `SIGTERM` (then `SIGKILL`
+  after a 5-second grace) to all `openab` runtimes so they save session state and restart clean
+  with exponential backoff.

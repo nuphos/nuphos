@@ -5,8 +5,8 @@ import { join } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
 import { artifacts, until } from './processes.ts'
-import { startSecondComputer } from './second-computer.ts'
-import { fixtureBundle, newTaskOn } from './tunnel-scenarios.ts'
+import { fixtureBundle, startSecondComputer } from './second-computer.ts'
+import { newTaskOn } from './tunnel-scenarios.ts'
 import { newTask, pickAgent, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'

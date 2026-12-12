@@ -62,4 +62,27 @@
     <string name="connectors_error_invalid">請輸入有效的 %1$s。</string>
     <string name="connectors_error_need_api_token">請至少提供一個 API 權杖。</string>
     <string name="connectors_error_need_token_or_login">請提供權杖，或同時提供使用者名稱與密碼。</string>
+    <string name="connectors_personal_title">我的連線</string>
+    <string name="connectors_shared_title">與團隊分享</string>
+    <string name="connectors_personal_intro">連接你自己的帳號，讓你的 Bot 與任務以你的身分操作。</string>
+    <string name="connectors_personal_summary_github">commit、PR 與留言都以你的身分發出。</string>
+    <string name="connectors_personal_summary_linear">Issue 與留言都以你的身分發出。</string>
+    <string name="connectors_personal_summary_gmail">讀取、草擬並寄送你的郵件。</string>
+    <string name="connectors_personal_summary_google_drive">搜尋、讀取並儲存你自己的檔案。</string>
+    <string name="connectors_personal_summary_google_calendar">查看你的行程並安排活動。</string>
+    <string name="connectors_personal_summary_outlook">讀取、草擬並寄出你的 Outlook 郵件。</string>
+    <string name="connectors_personal_summary_outlook_calendar">查看你的 Outlook 行程並安排活動。</string>
+    <string name="connectors_personal_summary_onedrive">尋找、讀取並儲存你自己的 OneDrive 檔案。</string>
+    <string name="connectors_personal_summary_microsoft_teams">讀取並發送你的聊天與頻道訊息。需使用工作或學校帳號。</string>
+    <string name="connectors_personal_connected_as">已以 %1$s 身分連接</string>
+    <string name="connectors_personal_reconnect_required">需要重新連接</string>
+    <string name="connectors_personal_reconnect">重新連接</string>
+    <string name="connectors_personal_disconnect">中斷連接</string>
+    <string name="connectors_personal_disconnect_title">中斷連接 %1$s</string>
+    <string name="connectors_personal_connect_another">再連接一個帳號</string>
+    <string name="connectors_personal_disconnect_failed">無法中斷連接 %1$s</string>
+    <string name="connectors_personal_google_client">需要先在團隊設定中加入 Google OAuth 用戶端。</string>
+    <string name="connectors_personal_disconnect_account">%1$s 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 %1$s 的 Bot 與任務可能需要改選其他帳號。</string>
+    <string name="connectors_personal_disconnect_google">你的 Bot 與任務將無法再存取。當 Gmail 與 Google 雲端硬碟都中斷連接後，Google 會撤銷授權。</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s 將被中斷連接。使用它的 Bot 與任務將無法再存取。</string>
 </resources>

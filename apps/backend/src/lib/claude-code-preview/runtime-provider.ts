@@ -10,14 +10,15 @@ export const OPENAB_PROVIDERS = [
   'pi',
   'cursor',
   'codebuddy',
+  'minimax',
   'custom',
 ] as const
 
 export type OpenAbProvider = (typeof OPENAB_PROVIDERS)[number]
 
-/** The agents a runtime image is published for: Pi, Cursor, CodeBuddy and the custom agent run only on a computer. */
+/** The agents a runtime image is published for: Pi, Cursor, CodeBuddy, MiniMax and the custom agent run only on a computer. */
 export const IMAGE_PROVIDERS = OPENAB_PROVIDERS.filter(
-  (provider) => !['pi', 'cursor', 'codebuddy', 'custom'].includes(provider),
+  (provider) => !['pi', 'cursor', 'codebuddy', 'minimax', 'custom'].includes(provider),
 )
 
 // `shim`: the agent speaks ACP itself and the image's ACP shim adds the Nuphos layer
@@ -41,6 +42,7 @@ const PROVIDERS: Record<
   pi: { label: 'Pi', errorPrefix: 'pi', short: 'pi', shim: true },
   cursor: { label: 'Cursor', errorPrefix: 'cursor', short: 'cursor', shim: true },
   codebuddy: { label: 'CodeBuddy', errorPrefix: 'codebuddy', short: 'codebuddy', shim: true },
+  minimax: { label: 'MiniMax Code', errorPrefix: 'minimax', short: 'minimax', shim: true },
   custom: { label: 'Custom ACP', errorPrefix: 'custom', short: 'custom', shim: true },
 }
 

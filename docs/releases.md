@@ -122,7 +122,9 @@ Environment secrets:
   certificates.
 - `APPLE_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile for
   `ai.nuphos.ios`. Its name must match `PROVISIONING_PROFILE_SPECIFIER` in the
-  project and `ExportOptions.plist`. If it lacks Push Notifications, the build ships without push
+  project and `ExportOptions.plist`. Enable App Groups with `group.ai.nuphos.ios`
+  on that App ID before generating the profile; the app's entitlements declare
+  it. If it lacks Push Notifications, the build ships without push
   and the run warns.
 - `APPLE_WIDGETS_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile
   for the widget extension (the Live Activity and the Home Screen and Lock
@@ -131,3 +133,15 @@ Environment secrets:
   Groups with that group on the `ai.nuphos.ios.widgets` App ID before
   generating the profile. Unlike push, the run does not work around a profile
   without it: the archive fails.
+- `APPLE_NOTIFICATIONS_APPSTORE_PROFILE_BASE64`, the App Store provisioning
+  profile for the notification service extension,
+  `ai.nuphos.ios.notifications`, named the same way. Enable App Groups with
+  `group.ai.nuphos.ios` on that App ID before generating the profile; the
+  extension's entitlements declare it. The workflow installs this profile
+  without checking that the secret is set.
+- `APPLE_SHARE_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile for
+  the Share Extension, `ai.nuphos.ios.share`, named the same way. Enable App
+  Groups with `group.ai.nuphos.ios` on that App ID before generating the
+  profile; the extension's entitlements declare it. The workflow installs this
+  profile only when the secret is set, so a build from before the Share
+  Extension existed still releases without it.

@@ -410,13 +410,14 @@ describe('scanner regressions', () => {
     ['JWT prefixes', 'eyJ-'],
     ['JWT prefixes before a dot', 'eyJaaaa-'],
     ['unclosed PEM headers', '-----BEGIN RSA PRIVATE KEY-----\n'],
-  ])('1 MB of %s scans in linear time', async (_name, unit) => {
-    const text = unit.repeat(Math.ceil(1_000_000 / unit.length))
-    const start = performance.now()
-
-    await redactSecrets(text)
-    expect(performance.now() - start).toBeLessThan(1_000)
-  })
+  ])(
+    '1 MB of %s scans in linear time',
+    async (_name, unit) => {
+      await redactSecrets(unit.repeat(Math.ceil(1_000_000 / unit.length)))
+    },
+    // Linear takes 0.1 s, about 2 s on a starved runner; a quadratic rescan takes 15 s or more.
+    5_000,
+  )
 
   test('compact JSON without newlines is chunked and stays fast', async () => {
     const passwords = Array.from({ length: 32_000 }, () => randomAlnum(14))

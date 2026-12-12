@@ -115,6 +115,11 @@ services:
       ATLAS_ADMIN_TEAM_ID: ${ATLAS_ADMIN_TEAM_ID:-}
       # Opt-in health reports to Nuphos; unset sends nothing (see README).
       NUPHOS_TELEMETRY_KEY: ${NUPHOS_TELEMETRY_KEY:-}
+      # Which hop of X-Forwarded-For is the client, counting from the right, so
+      # it is what the per-IP rate limits key on. `socket` reads the TCP peer and
+      # ignores forwarding headers, which is right until you put a proxy in front
+      # (see README, "Client IP").
+      CLIENT_IP_SOURCE: ${CLIENT_IP_SOURCE:-socket}
       ATLAS_REDIS_ENABLED: 'false'
       NUPHOS_BACKEND_URL: http://backend:3000
       NUPHOS_FILE_TRANSFER_S3_BUCKET: nuphos-file-transfers
@@ -142,7 +147,7 @@ services:
     restart: unless-stopped
 
   runtime:
-    image: ghcr.io/nuphos/runtime:${RUNTIME_TAG:-0.1.98-claude-code}
+    image: ghcr.io/nuphos/runtime:${RUNTIME_TAG:-0.1.104-claude-code}
     environment:
       OPENAB_STREAM_EDIT_INTERVAL_MS: '300'
       # The runtime joins the backend as a computer (see README). Until a token is

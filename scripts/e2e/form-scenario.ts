@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 
 import { agentEvents, agentLog } from './agent-log.ts'
+import { appDeviceId } from './backend-log.ts'
 import { freePorts, logPath, until } from './processes.ts'
 import { pickAgent } from './ui.ts'
 
@@ -93,7 +94,9 @@ export const formScenario = {
         180_000,
       )
       await page.getByRole('textbox', { name: 'Message' }).click()
-      await page.keyboard.type(`fill the form E2E_FORM:${site} E2E_DELIVERY:form`)
+      await page.keyboard.type(
+        `fill the form E2E_FORM:${site} E2E_DEVICE:${appDeviceId(stack)} E2E_DELIVERY:form`,
+      )
       await page.keyboard.press('Enter')
 
       // A chat opened before stays mounted but hidden (#4507), with its own copy of the card.

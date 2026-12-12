@@ -3,11 +3,8 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { useDb } from '@/lib/test/doubles/db'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
-import {
-  archiveConversationAs,
-  restoreArchivedConversation,
-  setConversationArchived,
-} from './archive'
+import { restoreArchivedConversation, setConversationArchived } from './archive'
+import { archiveConversationAs } from './member-archive'
 
 import type * as dbActual from '@/lib/db'
 

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +40,20 @@ import androidx.compose.ui.res.stringResource
  * The space under a row, by what the row is, as iOS `rowSpacing` (ConversationView.swift:524-534):
  * an answer closes a turn, so it gets the most room; an answered question sits close to what follows.
  */
-internal fun transcriptRowSpacing(row: ChatRow): Dp = when (row) {
+internal fun transcriptRowSpacing(row: ChatRow, next: ChatRow? = null): Dp = when {
+    // iOS draws a message's emoji inside the message's own row, 6 under it (`VStack(spacing: 6)`),
+    // and the message's spacing goes under the emoji instead.
+    next is ChatRow.Reactions && next.messageId == row.messageIdOrNull() -> 6.dp
+    else -> messageRowSpacing(row)
+}
+
+private fun ChatRow.messageIdOrNull(): String? = when (this) {
+    is ChatRow.User -> messageId
+    is ChatRow.AssistantText -> messageId
+    else -> null
+}
+
+private fun messageRowSpacing(row: ChatRow): Dp = when (row) {
     is ChatRow.AssistantText -> 28.dp
     is ChatRow.User, is ChatRow.Failed -> 22.dp
     is ChatRow.Timestamp -> 14.dp
@@ -48,6 +61,8 @@ internal fun transcriptRowSpacing(row: ChatRow): Dp = when (row) {
     is ChatRow.Memory, is ChatRow.MemoryRecall, is ChatRow.Downloads -> 14.dp
     is ChatRow.Activity, is ChatRow.Hint, is ChatRow.Event -> 18.dp
     is ChatRow.Answered -> 6.dp
+    // Under the emoji, the space its message would have had: a person's message 22, an answer 28.
+    is ChatRow.Reactions -> if (row.mine) 22.dp else 28.dp
     // Android's own 1 dp end marker: it adds nothing under the last row.
     ChatRow.Bottom -> 0.dp
 }
@@ -132,8 +147,8 @@ internal fun TranscriptList(
             // iOS `additionalInsets`: 12 above the first row and 12 under the last (TranscriptList.swift:95).
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp + bottomInset),
         ) {
-            items(rows, key = { it.id }) { row ->
-                Column(Modifier.padding(bottom = transcriptRowSpacing(row))) { content(row) }
+            itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
+                Column(Modifier.padding(bottom = transcriptRowSpacing(row, rows.getOrNull(index + 1)))) { content(row) }
             }
         }
         // iOS `latestButton` (TranscriptList.swift:189-203): a filled, neutral capsule with the Lucide arrow, 16 from the side and 12 up.

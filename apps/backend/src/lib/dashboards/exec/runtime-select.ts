@@ -5,7 +5,6 @@ import {
   listOwnLocalRuntimes,
   resolveLocalRuntimeEndpoint,
 } from '@/lib/claude-code-preview/local-runtime-catalog'
-import { resolveTeamRuntimeEndpoints } from '@/lib/claude-code-preview/runtime-registry'
 import { RuntimeCapabilityError } from '@/lib/claude-code-preview/team-openab-runtime'
 import { logEvent } from '@/lib/observability'
 
@@ -73,13 +72,7 @@ export async function boxEndpoints(
 }
 
 const defaultDeps: PanelRuntimeDeps = {
-  listEndpoints: async (teamId, userId) =>
-    (
-      await Promise.all([
-        resolveTeamRuntimeEndpoints(teamId, 'all', 'control'),
-        boxEndpoints(teamId, userId),
-      ])
-    ).flat(),
+  listEndpoints: boxEndpoints,
   acquire: async (teamId, endpoint) => {
     const client = await controlRegistry.acquire(teamId, endpoint)
 

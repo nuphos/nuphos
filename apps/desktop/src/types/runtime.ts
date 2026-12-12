@@ -10,6 +10,7 @@ export const AGENT_PROVIDERS = [
   'pi',
   'cursor',
   'codebuddy',
+  'minimax',
   'custom',
 ] as const
 
@@ -30,6 +31,7 @@ export const AGENT_PROVIDER: Record<
   pi: { label: 'Pi', account: 'a model provider', preview: true },
   cursor: { label: 'Cursor', account: 'Cursor', preview: true },
   codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
+  minimax: { label: 'MiniMax Code', account: 'MiniMax', preview: true },
   custom: { label: 'Custom ACP', account: 'its own tools', preview: true },
 }
 
@@ -72,8 +74,6 @@ export type LocalRuntimeSummary = {
   probeError?: string
   /** Who signed it in through Nuphos, and when, while it is signed in. */
   signedInBy?: { userId: string; at: string }
-  /** Seen signed in at least once; a host's default agent no one used, or a failed sign-in, has none. */
-  everSignedIn?: true
   /** Provider usage that computer reported; the backend normalizes it. */
   usage?: unknown
   /** When that computer read the usage above. */

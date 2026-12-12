@@ -1,1 +1,1 @@
-Fix: a question's title now shows in full instead of being cut to one line, the Bot details page matches Desktop, and adjacent pinned Bot bubbles stay above their own faces.
+Feature: Team invitations on Home are redesigned as cards you can accept or reject, and files an agent attaches to a question now show in your Inbox and in Bot question cards, with previews for images and videos.

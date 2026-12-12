@@ -70,6 +70,9 @@ export function BotChatQuestion({
     ? (_card: unknown, until: Date) =>
         void snoozeQuestion(teamId, request.sessionId, request.inputRequest.id, until)
     : undefined
+  const unsnooze = dismissible
+    ? () => void snoozeQuestion(teamId, request.sessionId, request.inputRequest.id, null)
+    : undefined
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -82,6 +85,7 @@ export function BotChatQuestion({
           answer: (answer, card) => onAnswer(answer, replyTo(card)),
           dismiss,
           snooze,
+          unsnooze,
           source,
           // Written on the asking agent's runtime, as its own secure card writes it.
           saveSecret: async (name, value) =>

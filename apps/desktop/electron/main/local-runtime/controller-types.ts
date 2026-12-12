@@ -5,11 +5,10 @@ import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstance } from './agent-instances.ts'
 import type { LocalAgentLogin } from './agent-login.ts'
-import type { LocalRuntimeBundle } from './config.ts'
+import type { LocalRuntimeBundle, LocalRuntimeLaunch } from './config.ts'
 import type { CustomAgent } from './custom-agent.ts'
 import type { CustomProvider, CustomProviderAgent, KeyStore } from './custom-provider.ts'
 import type { LocalModelCatalog } from './model-probe.ts'
-import type { OpenabProcessOptions, RunningRuntime } from './openab-process.ts'
 import type { SleepState } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 import type { LocalConnection } from './tunnel-streams.ts'
@@ -18,6 +17,8 @@ import type { ComputerVault } from './vault-token.ts'
 export type LocalAgentState = {
   /** This build ships the agent for this platform. */
   available: boolean
+  /** This computer lists it; one that is not is only read, for its own sign-in. */
+  adopted: boolean
   /** Its owner can use it from Nuphos right now. */
   online: boolean
   /** Why it cannot come online on its own; absent while it is on its way. */
@@ -50,6 +51,19 @@ export type LocalRuntimeViewState = LocalRuntimeState & {
   instanceProviders?: Record<string, CustomProvider>
   claudeLogin: ReturnType<LocalAgentLogin['state']>
   codexLogin: ReturnType<LocalAgentLogin['state']>
+}
+
+export type RunningRuntime = {
+  port: number
+  authKey: string
+  controlKey: string
+  pid?: number
+  scope?: string
+  provider?: LocalAgentProvider
+}
+
+export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & {
+  logDir: string
 }
 
 export type RuntimeProcess = {
@@ -197,6 +211,16 @@ export function prepareHomeFor(
     env,
   )
 }
+
+/** Deps that prepare an agent's home for the signed-in user, if any. */
+export const withAgentHome = (deps: LocalRuntimeControllerDeps, userId: () => string | null) => ({
+  ...deps,
+  agentHome: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
+    const id = userId()
+
+    return id ? prepareHomeFor(deps, provider, id, env) : undefined
+  },
+})
 
 export function scheduleAgentRestart(
   agent: Agent,

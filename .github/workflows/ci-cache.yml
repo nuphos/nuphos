@@ -2,8 +2,9 @@ name: CI cache
 
 # Fills the caches the CI jobs in ci.yml read, from main. A pull request can
 # restore a cache saved on main but not one saved by another pull request or by
-# the merge queue, and the CLI, openab, backend and runtime image jobs in ci.yml
-# do not run on push to main, so without this nothing a pull request can read is ever saved.
+# the merge queue, and the CLI, openab, backend, runtime image and Android jobs in
+# ci.yml do not run on push to main, so without this nothing a pull request or the
+# merge queue can read is ever saved.
 # Each job here runs the same compile steps as its ci.yml job, with the same
 # runner and toolchain, so the cache keys match; ci.yml only restores.
 on:
@@ -14,6 +15,7 @@ on:
       - apps/runtime/openab/**
       - apps/backend/**
       - apps/runtime/image/**
+      - apps/android/**
       - .github/workflows/ci-cache.yml
   # GitHub evicts a cache nobody has read for 7 days.
   schedule:
@@ -119,3 +121,26 @@ jobs:
             RUNTIME_PROVIDER=${{ matrix.provider }}
           cache-from: type=gha,scope=runtime-${{ matrix.provider }}
           cache-to: type=gha,mode=max,scope=runtime-${{ matrix.provider }}
+
+  # Gradle's dependency cache. Without it every merge queue run downloads them all again,
+  # and one rate-limited request to Maven Central fails the queue (#6615).
+  android:
+    name: Android dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Accept SDK licenses and install platform
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - name: Build what ci.yml compiles
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
