@@ -197,9 +197,10 @@ describe('local runtime tunnel', () => {
     const recheck = () =>
       bus.publish(holderChannel(owner.userId, owner.deviceId), JSON.stringify({ t: 'recheck' }))
 
-    await eventually(() => checks === 1) // The first heartbeat checks.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(checks).toBe(0) // Heartbeats right after opening do not look it up again.
     await recheck()
-    await eventually(() => checks === 2)
+    await eventually(() => checks === 1)
     expect(desktop.closed).toBeUndefined()
     live = false
     await recheck()

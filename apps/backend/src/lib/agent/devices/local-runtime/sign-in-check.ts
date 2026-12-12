@@ -3,11 +3,12 @@ const SIGN_IN_CHECK_MS = 5 * 60_000
 
 /**
  * Checks what a tunnel signed in with when asked (`check`) and every few
- * minutes (`due`, on each heartbeat; the first one checks), and calls `signedOut` once it has ended.
+ * minutes after it opened (`due`, on each heartbeat), and calls `signedOut` once it has ended.
  * A failed lookup is not a sign-out: the tunnel stays until a check says so.
  */
 export function signInCheck(signedIn: (() => Promise<boolean>) | undefined, signedOut: () => void) {
-  let checkedAt = 0
+  // Opening the tunnel just checked it.
+  let checkedAt = Date.now()
   const check = () => {
     checkedAt = Date.now()
     void signedIn?.().then(
