@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the controller owns every agent's lifecycle, its Vault token session included. */
 import { executable } from './agent-cli-apps.ts'
 import { cliPath, LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { discoverModels, rereadModels } from './agent-models.ts'
@@ -58,7 +59,11 @@ export class LocalRuntimeController {
     isolated = false,
   ) {
     this.providers = providers
-    this.deps = withVaultToken(deps, () => this.userId)
+    this.deps = withVaultToken(
+      deps,
+      () => this.userId,
+      () => this.revision,
+    )
     this.own = new OwnAgents(this.deps, this, isolated ? providers : undefined)
     if (!isolated)
       this.instances = new InstanceControllers(
