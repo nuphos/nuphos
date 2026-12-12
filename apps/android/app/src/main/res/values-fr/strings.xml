@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">Impossible de charger les équipes</string>
     <string name="loading_chats">Chargement des tâches…</string>
     <string name="page_agent">Tâches</string>
-    <string name="page_monitoring">Supervision</string>
     <string name="page_triggers">Déclencheurs</string>
     <string name="switch_page">Changer de page</string>
     <string name="approve">Approuver</string>

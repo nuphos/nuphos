@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">팀을 불러오지 못했습니다</string>
     <string name="loading_chats">작업을 불러오는 중…</string>
     <string name="page_agent">태스크</string>
-    <string name="page_monitoring">모니터링</string>
     <string name="page_triggers">트리거</string>
     <string name="switch_page">페이지 전환</string>
     <string name="approve">승인</string>

@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">無法載入團隊</string>
     <string name="loading_chats">正在載入任務…</string>
     <string name="page_agent">任務</string>
-    <string name="page_monitoring">監控</string>
     <string name="page_triggers">觸發條件</string>
     <string name="switch_page">切換頁面</string>
     <string name="approve">核准</string>

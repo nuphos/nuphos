@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">无法加载团队</string>
     <string name="loading_chats">正在加载任务…</string>
     <string name="page_agent">任务</string>
-    <string name="page_monitoring">监控</string>
     <string name="page_triggers">触发器</string>
     <string name="switch_page">切换页面</string>
     <string name="approve">批准</string>

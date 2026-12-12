@@ -52,8 +52,6 @@
     <string name="storetext_signin_active_now">目前使用中</string>
     <string name="storetext_signin_last_active_just_now">上次使用：剛剛</string>
     <string name="storetext_signin_last_active">上次使用：%1$s前</string>
-    <string name="storetext_monitoring_status_unknown">未知</string>
-    <string name="storetext_monitoring_provider_failed">無法載入此提供者。請重新整理後再試一次。</string>
     <string name="storetext_credentials_unavailable">無法使用</string>
     <string name="storetext_credentials_load_failed">無法載入 IAM，請再試一次。</string>
     <string name="storetext_permission_auto_subtitle">有風險的指令需經你核准</string>

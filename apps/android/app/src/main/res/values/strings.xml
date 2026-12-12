@@ -25,7 +25,6 @@
     <string name="couldnt_load_teams">Couldn\'t load teams</string>
     <string name="loading_chats">Loading tasks…</string>
     <string name="page_agent">Tasks</string>
-    <string name="page_monitoring">Monitoring</string>
     <string name="page_triggers">Triggers</string>
     <string name="switch_page">Switch page</string>
     <string name="approve">Approve</string>

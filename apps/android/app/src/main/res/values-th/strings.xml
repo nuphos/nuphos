@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">โหลดทีมไม่ได้</string>
     <string name="loading_chats">กำลังโหลดงาน…</string>
     <string name="page_agent">งาน</string>
-    <string name="page_monitoring">การตรวจสอบ</string>
     <string name="page_triggers">ทริกเกอร์</string>
     <string name="switch_page">สลับหน้า</string>
     <string name="approve">อนุมัติ</string>
