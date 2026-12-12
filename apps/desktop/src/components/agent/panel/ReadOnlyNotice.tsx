@@ -25,7 +25,6 @@ import { useClearCachesFix } from './useClearCachesFix'
 import { useComputerNotice } from './useComputerNotice'
 import { useOutdatedFix } from './useOutdatedFix'
 import { usePickerFixes } from './usePickerFixes'
-import { useShareApprovalWait } from './useShareApprovalWait'
 
 import type { BannerCopy } from './agentBannerCopy'
 import type { BannerKind, BlockedKind } from './agentBannerVariants'
@@ -143,16 +142,12 @@ export function AgentStatusBanner({
   /** Set for a new chat, a gone agent, or an offline computer the conversation may leave: the fix is picking another. */
   onSwitchAgent?: () => void
 }) {
-  // A teammate's computer that asks its owner first: this conversation waits, or was declined.
-  const shareApproval = useShareApprovalWait(control, control.sessionId)
   const unreachable = unreachableOf(control)
-  // Reachability comes first: an offline computer cannot run it even once approved.
   // Its agent is gone: nothing else about it matters until the conversation moves.
   const blocked: BlockedKind | null =
     (runtimeGone(control) ? 'gone' : null) ??
     unreachable ??
-    (control.offlineAgent ? 'offline' : null) ??
-    (shareApproval === 'pending' ? 'waiting' : shareApproval === 'denied' ? 'declined' : null)
+    (control.offlineAgent ? 'offline' : null)
   // An agent that can take the message, on a computer about to fail it: said, without blocking.
   const { notice, device, reload } = useComputerNotice({ ...control, model })
   const [noticed, setNoticed] = useState(notice)

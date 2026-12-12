@@ -10,7 +10,6 @@ import { setupForgottenDeviceIndexes } from '@/lib/agent/devices/forgotten-devic
 import { setupDeviceJoinTokenIndexes } from '@/lib/agent/devices/join-tokens'
 import { setupLocalRuntimeActivityIndexes } from '@/lib/agent/devices/local-runtime/activity'
 import { dropOrphanedShareState } from '@/lib/agent/devices/local-share-orphans'
-import { setupShareApprovalIndexes } from '@/lib/agent/devices/local-share-store'
 import { setupShareTrustIndexes } from '@/lib/agent/devices/local-share-trust'
 import { setupAgentDeviceIndexes } from '@/lib/agent/devices/store'
 import { runMemoryProviderSetup } from '@/lib/agent/memory-slots'
@@ -135,7 +134,6 @@ export async function setupIndexes(): Promise<void> {
     ['push-live-activities', setupLiveActivityIndexes],
     ['agent-devices', setupAgentDeviceIndexes],
     ['agent-devices-forgotten', setupForgottenDeviceIndexes],
-    ['agent-device-shares', setupShareApprovalIndexes],
     ['agent-device-access', setupDeviceGrantIndexes],
     ['agent-device-share-trusts', setupShareTrustIndexes],
     // Idempotent backfill, not an index: share rows left by a delete from before it

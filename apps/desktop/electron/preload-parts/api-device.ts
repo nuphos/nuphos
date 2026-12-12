@@ -145,16 +145,10 @@ export const deviceApi = {
     ipcRenderer.invoke('box:accessHistory', deviceId, teamId, before),
   localShareSet: (deviceId: string, teamId: string, input: unknown) =>
     ipcRenderer.invoke('localShare:set', deviceId, teamId, input),
-  localShareApprovals: (teamId: string) => ipcRenderer.invoke('localShare:approvals', teamId),
-  localShareStatus: (sessionId: string) => ipcRenderer.invoke('localShare:status', sessionId),
-  localShareDecide: (approvalId: string, approve: boolean, trust?: string) =>
-    ipcRenderer.invoke('localShare:decide', approvalId, approve, trust),
   localShareTrusts: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('localShare:trusts', deviceId, teamId),
   localShareUntrust: (deviceId: string, teamId: string, actorId: string) =>
     ipcRenderer.invoke('localShare:untrust', deviceId, teamId, actorId),
-  localShareNotify: (approvalId: string, teamId: string, title: string, body: string) =>
-    ipcRenderer.invoke('localShare:notify', approvalId, teamId, title, body),
   computerNotifyShared: (key: string, teamId: string, title: string, body: string) =>
     ipcRenderer.invoke('computers:notifyShared', key, teamId, title, body),
   runtimeSignInAsk: (teamId: string, runtimeId: string, sessionId: string) =>

@@ -2,11 +2,8 @@ import { call } from './client.ts'
 
 import type {
   LocalAgentShareState,
-  LocalShareApproval,
   LocalShareInput,
-  ShareApprovalStatus,
   LocalShareTrust,
-  ShareTrustDuration,
   SignInAsk,
 } from '../../src/api/device-types.ts'
 import type { AccessHistoryPage } from '../../src/api/device-access-types.ts'
@@ -26,38 +23,6 @@ export function setDeviceShare(
   input: LocalShareInput,
 ): Promise<LocalAgentShareState> {
   return call<LocalAgentShareState>('PUT', share(deviceId, teamId), input, { retry: false })
-}
-
-export async function listShareApprovals(teamId: string): Promise<LocalShareApproval[]> {
-  const { approvals } = await call<{ approvals: LocalShareApproval[] }>(
-    'GET',
-    `/agent/devices/share-approvals?teamId=${encodeURIComponent(teamId)}`,
-  )
-
-  return approvals
-}
-
-/** Whether this person's own conversation still waits for the owner of the computer it asked for. */
-export async function ownShareApprovalStatus(sessionId: string): Promise<ShareApprovalStatus> {
-  const { status } = await call<{ status: ShareApprovalStatus }>(
-    'GET',
-    `/agent/devices/share-approvals/mine?sessionId=${encodeURIComponent(sessionId)}`,
-  )
-
-  return status
-}
-
-export function decideShareApproval(
-  approvalId: string,
-  approve: boolean,
-  trust?: ShareTrustDuration,
-): Promise<{ id: string; status: string }> {
-  return call(
-    'POST',
-    `/agent/devices/share-approvals/${encodeURIComponent(approvalId)}`,
-    { approve, ...(trust ? { trust } : {}) },
-    { retry: false },
-  )
 }
 
 const trusts = (deviceId: string, teamId: string, actorId?: string) =>

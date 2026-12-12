@@ -8,7 +8,6 @@ import type {
   LocalRuntimeState,
   LocalShareInput,
   SleepPreferences,
-  ShareTrustDuration,
   VaultRef,
 } from './device-types.ts'
 
@@ -120,16 +119,10 @@ export const deviceApi = {
     window.api.deviceAccessHistory(deviceId, teamId, before),
   localShareSet: (deviceId: string, teamId: string, input: LocalShareInput) =>
     window.api.localShareSet(deviceId, teamId, input),
-  localShareApprovals: (teamId: string) => window.api.localShareApprovals(teamId),
-  localShareStatus: (sessionId: string) => window.api.localShareStatus(sessionId),
-  localShareDecide: (approvalId: string, approve: boolean, trust?: ShareTrustDuration) =>
-    window.api.localShareDecide(approvalId, approve, trust),
   localShareTrusts: (deviceId: string, teamId: string) =>
     window.api.localShareTrusts(deviceId, teamId),
   localShareUntrust: (deviceId: string, teamId: string, actorId: string) =>
     window.api.localShareUntrust(deviceId, teamId, actorId),
-  localShareNotify: (approvalId: string, teamId: string, title: string, body: string) =>
-    window.api.localShareNotify(approvalId, teamId, title, body),
   computerNotifyShared: (key: string, teamId: string, title: string, body: string) =>
     window.api.computerNotifyShared(key, teamId, title, body),
   runtimeSignInAsk: (teamId: string, runtimeId: string, sessionId: string) =>
