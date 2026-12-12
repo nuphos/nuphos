@@ -101,11 +101,11 @@ fun CredentialPickerSheet(
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("credential-picker-title")) },
                 navigationIcon = {
-                    if (!listHidden) {
+                    if (!listHidden && catalog != null && !catalog.isEmpty) {
                         if (compactActions) androidx.compose.material3.IconButton(onClick = bulkAction,
-                            enabled = catalog != null && !catalog.isEmpty, modifier = Modifier.testTag("computer-picker-bulk")) {
+                            modifier = Modifier.testTag("computer-picker-bulk")) {
                             Icon(if (allSelected) Icons.Outlined.ClearAll else Icons.Outlined.SelectAll, bulkLabel)
-                        } else TextButton(onClick = bulkAction, enabled = catalog != null && !catalog.isEmpty,
+                        } else TextButton(onClick = bulkAction,
                             modifier = Modifier.testTag("computer-picker-bulk")) { Text(bulkLabel, maxLines = 1) }
                     }
                 },
@@ -133,7 +133,7 @@ fun CredentialPickerSheet(
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     val hasAny = if (credentialsOnly) selection.allCredentials || selection.count(devices = false) > 0 else !selection.isEmpty
-                    if (hasAny) TextButton(onClick = {
+                    if (hasAny && catalog != null && !catalog.isEmpty) TextButton(onClick = {
                         onSelectionChange(when {
                             computersOnly -> selection.clearComputers()
                             credentialsOnly -> selection.copy(
