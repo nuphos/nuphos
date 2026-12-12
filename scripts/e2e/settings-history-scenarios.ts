@@ -2,7 +2,7 @@
 // and shows as one line among the messages.
 import { agentLog } from './agent-log.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, pickAgent, send } from './ui.ts'
+import { newTask, openModelChip, pickAgent, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -22,13 +22,6 @@ const PROMPT =
  *  page, hidden, with its own lines. */
 const line = (page: Page, text: RegExp) =>
   page.locator('div[title]').filter({ hasText: text, visible: true })
-
-async function openChip(page: Page) {
-  await page
-    .getByRole('button', { name: /^Model settings/ })
-    .last()
-    .click()
-}
 
 /** Both themes, at the window's width and at a narrow one. */
 async function capture(page: Page, name: string) {
@@ -97,11 +90,11 @@ export const settingsHistoryScenarios: Scenario[] = [
 
         // The person picks a model only this agent offers and the highest effort, in one go.
         // The chip opens on the model list, with effort pinned below it.
-        await openChip(page)
+        await openModelChip(page)
         await page.getByRole('menuitemcheckbox', { name: 'fixture-large', exact: true }).click()
         await page.keyboard.press('Escape')
         await page.getByRole('button', { name: /^Model settings: fixture-large/ }).waitFor()
-        await openChip(page)
+        await openModelChip(page)
         await page.getByRole('slider').press('End')
         await page.waitForTimeout(500)
         await page.keyboard.press('Escape')
@@ -109,7 +102,7 @@ export const settingsHistoryScenarios: Scenario[] = [
 
         await send(page, 'Next, fast mode E2E_DELIVERY:retune-fast')
         await page.getByText('ACK E2E_DELIVERY:retune-fast', { exact: true }).waitFor()
-        await openChip(page)
+        await openModelChip(page)
         // A new Task starts on the fast mode the latest Task left on, so it may already be on.
         const off = page.getByRole('button', { name: 'Turn off fast mode' })
 

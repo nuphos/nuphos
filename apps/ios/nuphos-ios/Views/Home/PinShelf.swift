@@ -67,7 +67,7 @@ struct PinShelf: View {
         let title = store.title(of: row)
         return VStack(spacing: 6) {
             if row.isChannel {
-                ChatIcon(faces: row.faces ?? [], title: title, size: 64)
+                ChatIcon(faces: row.faces ?? [], title: title, size: 64, groupPhoto: row.groupPhoto)
             } else {
                 AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
             }

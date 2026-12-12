@@ -108,9 +108,12 @@ class SessionFixtureDeviceTest {
         val session = session()
         compose.runOnIdle { Assert.assertTrue(session.send("Steer fixture")) }
         compose.waitUntil(10_000) { requests.any { it.url.encodedPath.endsWith("/steer") } && session.queued.isEmpty() }
-        Assert.assertEquals(1, requests.count { it.url.encodedPath.endsWith("/steer") })
-        Assert.assertEquals(1, session.messages.flatMap { it.parts }.filterIsInstance<ChatPart.Data>().count { it.name == "steering" })
-        Assert.assertTrue(bodies.isEmpty())
+        // #6714: the session empties the queue and then adds the receipt on the main thread; read both from there.
+        compose.runOnIdle {
+            Assert.assertEquals(1, requests.count { it.url.encodedPath.endsWith("/steer") })
+            Assert.assertEquals(1, session.messages.flatMap { it.parts }.filterIsInstance<ChatPart.Data>().count { it.name == "steering" })
+            Assert.assertTrue(bodies.isEmpty())
+        }
     }
     @Test fun nativeCancelAcknowledgementDoesNotClaimStopped() {
         actor = true

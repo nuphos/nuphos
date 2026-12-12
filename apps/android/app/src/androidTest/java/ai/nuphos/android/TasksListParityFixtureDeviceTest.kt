@@ -365,7 +365,7 @@ class TasksListParityFixtureDeviceTest {
         compose.onNodeWithTag("conversation-row:bot-grandchild-1").assertDoesNotExist()
 
         val title = compose.onNodeWithText("No tasks yet")
-        val body = compose.onNodeWithText("Tasks you start, and the ones your Bots start, show up here. Tap + to start one.")
+        val body = compose.onNodeWithText("Tasks you start show up here. Tap + to start one.")
         title.assertIsDisplayed()
         body.assertIsDisplayed()
         assertEquals(20.sp, title.textStyle().fontSize)

@@ -1,5 +1,6 @@
 // A model provider of the user's own (a gateway, a proxy, another vendor's compatible API) for
-// this computer's Claude Code, Codex and OpenCode, wired the way each CLI already supports one.
+// this computer's Claude Code, Codex, OpenCode and Antigravity, wired the way each CLI already
+// supports one.
 // The base URL and model ids are kept in a file; the key only in the OS credential store, and it
 // reaches the agent only through process environments, never a file Nuphos writes.
 
@@ -8,15 +9,17 @@ import path from 'node:path'
 
 import { atlasErrorInfo, buildAtlasError } from '../../atlas/error.ts'
 
+import { googleCloudEnv, parseGoogleCloud } from './custom-provider-antigravity.ts'
 import { CODEX_KEY_ENV, prepareCodexCatalog } from './custom-provider-codex.ts'
 import { checkWithKey } from './custom-provider-probe.ts'
 
+import type { GoogleCloud } from './custom-provider-antigravity.ts'
 import type { CustomProviderCheck } from './custom-provider-probe.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
-export type CustomProviderAgent = 'claude-code' | 'codex' | 'opencode'
+export type CustomProviderAgent = 'claude-code' | 'codex' | 'opencode' | 'antigravity'
 /** `azure`: an Azure OpenAI resource, at `https://<resource>.openai.azure.com`; not Claude Code's. */
-export type CustomProvider = { baseUrl: string; models: string[]; type?: 'azure' }
+export type CustomProvider = { baseUrl: string; models: string[]; type?: 'azure' } | GoogleCloud
 
 /** What a launch needs: the key in the CLI's own variable, and the models to report. */
 export type CustomProviderLaunch = { models: string[]; env: Record<string, string> }
@@ -35,11 +38,12 @@ export type KeyStore = {
 /** The credential store's service the keys are kept under, one item per account and agent. */
 export const PROVIDER_KEYCHAIN_SERVICE = 'ai.nuphos.desktop.provider'
 
-/** Claude Code's gateway token, and the variables Codex's and OpenCode's configs name. */
+/** Claude Code's gateway token, the variables Codex's and OpenCode's configs name, and agy's. */
 export const PROVIDER_KEY_ENV: Record<CustomProviderAgent, string> = {
   'claude-code': 'ANTHROPIC_AUTH_TOKEN',
   codex: CODEX_KEY_ENV,
   opencode: 'NUPHOS_OPENCODE_PROVIDER_KEY',
+  antigravity: 'GEMINI_API_KEY',
 }
 
 /** OpenCode's provider of OpenAI's shape, which prefixes its model ids; Azure's is `azure`. */
@@ -55,7 +59,7 @@ const AZURE = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.openai\.azure\.com$/iu
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 export const isAgent = (provider: unknown): provider is CustomProviderAgent =>
-  provider === 'claude-code' || provider === 'codex' || provider === 'opencode'
+  typeof provider === 'string' && Object.hasOwn(PROVIDER_KEY_ENV, provider)
 
 /**
  * The key's item, one per runtime, named after the directory the provider is saved in:
@@ -75,7 +79,9 @@ export function parseCustomProvider(
   provider?: CustomProviderAgent,
 ): CustomProvider {
   const { baseUrl, models, type } = (value ?? {}) as Record<string, unknown>
-  const azure = provider !== 'claude-code' && type === 'azure'
+
+  if (provider === 'antigravity' && type === 'google-cloud') return parseGoogleCloud(value)
+  const azure = (provider === 'codex' || provider === 'opencode') && type === 'azure'
   let url: URL
 
   try {
@@ -170,6 +176,8 @@ export async function checkCustomProvider(
 ): Promise<CustomProviderCheck> {
   if (!isAgent(provider)) throw new Error('Unknown runtime.')
   const parsed = parseCustomProvider(value, provider)
+
+  if (parsed.type === 'google-cloud') throw new Error('A Google Cloud project has no key to test.')
   const key = await keyFor(store, userDir, provider, value)
 
   if (!key && !keyOptional(provider, parsed)) throw new Error('Enter the API key.')
@@ -217,7 +225,10 @@ export async function saveCustomProvider(
       'Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.',
     )
 
-  if (key) {
+  if (parsed.type === 'google-cloud') {
+    googleCloudEnv(parsed) // Signed in to gcloud, or this says how.
+    await store.delete(providerAccount(userDir, provider)).catch(() => {}) // A Gemini API key's.
+  } else if (key) {
     try {
       await store.set(providerAccount(userDir, provider), key)
     } catch {
@@ -250,6 +261,7 @@ export async function customProviderLaunch(
   const saved = isAgent(provider) ? readCustomProviders(dir)[provider] : undefined
 
   if (!saved || !isAgent(provider)) return
+  if (saved.type === 'google-cloud') return { models: [], env: googleCloudEnv(saved) }
   const key = await store.get(providerAccount(dir, provider))
 
   if (!key && !keyOptional(provider, saved))
@@ -260,7 +272,10 @@ export async function customProviderLaunch(
     // OpenCode names a model by its provider too, as its config does (custom-provider-opencode.ts).
     models:
       provider === 'opencode' ? saved.models.map((id) => opencodeModel(saved, id)) : saved.models,
-    env: key ? { [PROVIDER_KEY_ENV[provider]]: key } : {},
+    env: {
+      ...(key ? { [PROVIDER_KEY_ENV[provider]]: key } : {}),
+      ...(provider === 'antigravity' ? { GOOGLE_GEMINI_BASE_URL: saved.baseUrl } : {}),
+    },
   }
 }
 

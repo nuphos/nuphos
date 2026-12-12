@@ -71,3 +71,14 @@ test('Canva appears in the Design catalog only', () => {
   )
   assert.equal(groups[0].title, 'Design')
 })
+
+test('a custom MCP server is added from the Custom catalog and found by search', () => {
+  const groups = CATALOG.filter((category) => category.items.some((item) => item.key === 'mcp'))
+
+  assert.deepEqual(
+    groups.map((category) => category.id),
+    ['custom'],
+  )
+  assert.equal(groups[0].items[0].name, 'Custom MCP server')
+  assert.match(groups[0].items[0].haystack, /model context protocol/)
+})

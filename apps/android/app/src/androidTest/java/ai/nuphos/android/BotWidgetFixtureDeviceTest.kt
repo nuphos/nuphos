@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ai.nuphos.android.data.JsonValue
+import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.widget.BotWidgetEntry
 import ai.nuphos.android.widget.BotWidgetFiles
 import ai.nuphos.android.widget.BotWidgetPicks
@@ -37,6 +40,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 
 /**
  * The home screen Bot widgets (#5803), hosted as a launcher hosts them: the real receivers, Glance
@@ -160,6 +164,30 @@ class BotWidgetFixtureDeviceTest {
 
         BotWidgets.received(context, team, scout.botId, "**Three** demos booked for Friday.")
         awaitText(small, "Three demos booked for Friday.")
+    }
+
+    /**
+     * The viewer wrote last in a Bot's chat: the Bot's bubble says how the Bot is, not the viewer's words,
+     * until the Bot replies (#6570).
+     */
+    @Test fun theViewersOwnMessageStaysOutOfTheBotsBubble() {
+        val bot = AgentConversation(docs.botId, title = docs.name, avatar = docs.avatar, avatarBackground = docs.avatarBackground)
+        fun publish(lastMessage: String) {
+            val chat = AgentConversation(docs.sessionId, teamId = team, kind = "channel", lastActiveAt = Instant.ofEpochMilli(now),
+                faces = listOf(ChatFace(docs.botId, docs.name, agent = ChatFace.Agent(docs.avatar!!))), unread = JsonValue.Bool(true),
+                lastMessage = JsonValue.parse(lastMessage))
+            BotWidgets.publish(context, BotWidgetSnapshot.bots(team, listOf(chat), listOf(bot), listOf(bot))) { true }
+        }
+        publish("""{"text":"Thanks, ship the release notes.","mine":true}""")
+        val small = place(BotWidgetReceiver::class.java, 170, 170)
+        show(listOf(small to (170 to 170)))
+        awaitText(small, context.getString(R.string.widget_new_post))
+        assertTrue("The Bot's bubble shows the viewer's message: ${small.texts()}", small.texts().none { it.contains("ship the release notes") })
+        screenshot("viewer-wrote-last")
+
+        publish("""{"text":"**Shipped.** The 0.26 release notes are live."}""")
+        awaitText(small, "Shipped. The 0.26 release notes are live.")
+        screenshot("bot-replied")
     }
 
     private fun place(receiver: Class<*>, width: Int, height: Int): AppWidgetHostView {

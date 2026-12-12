@@ -114,17 +114,12 @@ does not offer OIDC yet.
 
 ## Secrets
 
-The chart generates the JWT secret, Mongo password, storage secret key
-and runtime token encryption key on first install, keeps them on
-upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
+The chart generates the JWT secret, Mongo password and storage secret key
+on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`,
-`RUNTIME_TOKEN_ENCRYPTION_KEY` and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
-alphanumeric: it is placed in the connection URI as is.
-`RUNTIME_TOKEN_ENCRYPTION_KEY` is base64 of 32 random bytes
-(`openssl rand -base64 32`). It seals the runtime credentials the backend
-stores, so changing it disconnects every runtime. `extraObjects` renders any manifest with the release, such
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY` and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
+alphanumeric: it is placed in the connection URI as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
 variables and never calls a secrets manager itself.

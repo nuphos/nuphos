@@ -1,6 +1,8 @@
 import type { BoxStatus } from './box-types.ts'
+import type { CustomProviderAgent, CustomProviderSaved } from './custom-provider-types.ts'
 import type { CustomAgentInput, LocalAgentProvider } from './local-agent-providers.ts'
 export type { CustomAgentInput, LocalAgentProvider }
+export type * from './custom-provider-types.ts'
 
 export type DeviceIdentity = {
   deviceId: string
@@ -52,7 +54,7 @@ export type VaultTokens = {
 }
 
 export type DeviceAgentInstance = {
-  instanceId?: string // None for the computer's own Antigravity: installed, not added.
+  instanceId: string
   provider: LocalAgentProvider
   label: string
   runtimeId: string
@@ -125,24 +127,6 @@ export type LocalRuntimeState = {
   deviceId?: string
   machineDeviceIds?: string[]
 }
-
-/** The agents a custom provider can stand in for: the CLI sign-ins, and OpenCode per runtime. */
-export type CustomProviderAgent = CliLoginProvider | 'opencode'
-/** `azure`: an Azure OpenAI resource at `https://<resource>.openai.azure.com`; OpenCode only. */
-export type CustomProviderSaved = { baseUrl: string; models: string[]; type?: 'azure' }
-/** What Save and Test connection send; no key keeps the stored one. */
-export type CustomProviderInput = CustomProviderSaved & { apiKey?: string }
-
-/** One test request to a custom provider (custom-provider.ts in the main process). */
-export type CustomProviderCheck =
-  | { host: string; reached: false }
-  | {
-      host: string
-      reached: true
-      ms: number
-      failure?: { reason: 'key' | 'api'; request: string }
-      models?: { answered: number; total: number }
-    }
 
 /** `connecting`: the machine runs but its host has not joined yet. */
 export type BoxState = 'creating' | 'connecting' | 'running' | 'paused' | 'error'

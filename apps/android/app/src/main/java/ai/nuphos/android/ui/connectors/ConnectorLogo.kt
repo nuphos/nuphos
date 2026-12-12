@@ -34,6 +34,13 @@ private val logos = mapOf(
         "github" to ("logo-github-light.svg" to "logo-github-dark.svg"),
         "gitlab" to ("logo-gitlab-light.svg" to "logo-gitlab-light.svg"),
         "linear" to ("logo-linear-light.svg" to "logo-linear-light.svg"),
+        "gmail" to ("logo-gmail-light.svg" to "logo-gmail-light.svg"),
+        "google-drive" to ("logo-google-drive-light.svg" to "logo-google-drive-light.svg"),
+        "google-calendar" to ("logo-google-calendar-light.svg" to "logo-google-calendar-light.svg"),
+        "outlook" to ("logo-outlook-light.svg" to "logo-outlook-light.svg"),
+        "outlook-calendar" to ("logo-outlook-light.svg" to "logo-outlook-light.svg"),
+        "onedrive" to ("logo-onedrive-light.svg" to "logo-onedrive-light.svg"),
+        "microsoft-teams" to ("logo-microsoft-teams-light.svg" to "logo-microsoft-teams-light.svg"),
         "jira" to ("logo-jira-light.svg" to "logo-jira-light.svg"),
         "asana" to ("logo-asana-light.svg" to "logo-asana-light.svg"),
         "notion" to ("logo-notion-light.svg" to "logo-notion-dark.svg"),
@@ -62,5 +69,6 @@ fun ConnectorLogo(provider: String, loader: ImageLoader) {
     val files = logos[provider]
     if (files == null) Text(provider.take(2).uppercase())
     else AsyncImage(model = "file:///android_asset/connector-logos/${if (MaterialTheme.colorScheme.background.luminance() < 0.5f) files.second else files.first}",
-        imageLoader = loader, contentDescription = ai.nuphos.android.model.ConnectorCatalog.named(provider)?.title ?: provider, modifier = Modifier.size(20.dp))
+        imageLoader = loader, contentDescription = ai.nuphos.android.model.ConnectorCatalog.named(provider)?.title
+            ?: ai.nuphos.android.model.PersonalConnectors.named(provider)?.title ?: provider, modifier = Modifier.size(20.dp))
 }

@@ -4,6 +4,7 @@ import { agentProvider } from '../../types/runtime.ts'
 
 import type {
   AgentDevice,
+  CustomProviderAgent,
   DeviceAgentInstance,
   LocalAgentProvider,
   LocalRuntimeState,
@@ -149,19 +150,20 @@ export function localSignIn(
 }
 
 /** The agents a custom provider can stand in for the sign-in of. */
-export const isCustomProviderAgent = (
-  provider: string,
-): provider is 'claude-code' | 'codex' | 'opencode' =>
-  provider === 'claude-code' || provider === 'codex' || provider === 'opencode'
+export const isCustomProviderAgent = (provider: string): provider is CustomProviderAgent =>
+  provider === 'claude-code' ||
+  provider === 'codex' ||
+  provider === 'opencode' ||
+  provider === 'antigravity'
 
 /**
- * This Desktop's own Claude Code, Codex or OpenCode, an added one too: settings saved on this
- * computer for that runtime, such as its custom provider.
+ * This Desktop's own Claude Code, Codex, OpenCode or Antigravity, an added one too: settings
+ * saved on this computer for that runtime, such as its custom provider.
  */
 export function ownCliProvider(
   instance: RuntimeInstance,
   thisComputer: ThisComputer,
-): 'claude-code' | 'codex' | 'opencode' | undefined {
+): CustomProviderAgent | undefined {
   const local = instance.local
 
   if (!local || !isThisComputer(thisComputer, computerOf(local))) return
