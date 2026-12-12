@@ -145,6 +145,7 @@ describe('what a self-hosted session is handed', () => {
       const first = await previewSessionAccess('conv-1', 'team-1', 'user-1', 'user-1', {
         external: true,
       })
+
       await previewSessionAccess('conv-2', 'team-1', 'user-1', 'user-1', { external: true })
       await previewSessionAccess('conv-3', 'team-1', 'user-1')
 
