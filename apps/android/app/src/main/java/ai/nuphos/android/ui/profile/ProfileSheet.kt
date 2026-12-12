@@ -50,7 +50,7 @@ import ai.nuphos.android.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, onDismiss: () -> Unit) {
+fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val injectedVoice = ai.nuphos.android.voice.LocalVoiceServices.current
     val voiceServices = remember(context, injectedVoice) { injectedVoice ?: ai.nuphos.android.voice.deviceVoiceServices(context) }
@@ -61,6 +61,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
         ai.nuphos.android.data.BackendOrigin.supportsCloudPush()
     var showingConnectors by remember(auth.generation) { mutableStateOf(false) }
     var choosingWorkspace by remember(auth.generation) { mutableStateOf(false) }
+    var showingMembers by remember(auth.generation, teamId) { mutableStateOf(false) }
     var appIcon by remember(user.id) { mutableStateOf(false) }
     var edit by remember(user.id) { mutableStateOf(false) }
     var deletion by remember(user.id) { mutableStateOf(false) }
@@ -110,9 +111,15 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
                         })
                 }
             },
-            workspaceSettings = if (onWorkspace != null || workspacePicker != null) ({
-                ProfileAction(stringResource(R.string.profile_workspace), subtitle = workspaceName, disclosure = true,
-                    onClick = { if (workspacePicker != null) choosingWorkspace = true else onWorkspace?.invoke() })
+            workspaceSettings = if (onWorkspace != null || workspacePicker != null || membersPage != null) ({
+                if (onWorkspace != null || workspacePicker != null) {
+                    ProfileAction(stringResource(R.string.profile_workspace), subtitle = workspaceName, disclosure = true,
+                        onClick = { if (workspacePicker != null) choosingWorkspace = true else onWorkspace?.invoke() })
+                }
+                if (membersPage != null) {
+                    if (onWorkspace != null || workspacePicker != null) ProfileDivider(Modifier.testTag("profile-account-line-members"))
+                    ProfileAction(stringResource(R.string.members_entry), disclosure = true, onClick = { showingMembers = true })
+                }
             }) else null,
         )
     }
@@ -126,6 +133,11 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     if (choosingWorkspace && workspacePicker != null) {
         PushedPage(stringResource(R.string.profile_workspace), { choosingWorkspace = false }) {
             workspacePicker { choosingWorkspace = false }
+        }
+    }
+    if (showingMembers && membersPage != null) {
+        PushedPage(stringResource(R.string.members_title), { showingMembers = false }, titleTag = "members-title") {
+            membersPage { showingMembers = false; onDismiss() }
         }
     }
     if (computerNotifications && canSubscribe) {

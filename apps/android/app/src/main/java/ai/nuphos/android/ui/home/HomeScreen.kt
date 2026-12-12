@@ -735,6 +735,7 @@ fun HomeScreen(
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
     if (showProfile) {
+        val membersTeam = store.selectedTeam?.takeIf { auth.aiAllowed }
         ProfileSheet(
             user = user,
             onDismiss = { showProfile = false },
@@ -742,6 +743,9 @@ fun HomeScreen(
             workspaceName = store.selectedTeam?.name,
             teamId = store.selectedTeam?.id,
             workspacePicker = workspacePicker,
+            membersPage = membersTeam?.let { team ->
+                @Composable { onLeft: () -> Unit -> ai.nuphos.android.ui.members.TeamMembersHost(store, team, user, onLeft) }
+            },
         )
     }
 }

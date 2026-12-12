@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">Anggota tim</string>
+    <string name="members_entry">Anggota</string>
+    <string name="members_section_members">Anggota</string>
+    <string name="members_section_invitations">Undangan tertunda</string>
+    <string name="members_invite_title">Undang lewat email</string>
+    <string name="members_email">Alamat email</string>
+    <string name="members_role">Peran</string>
+    <string name="members_invite">Undang</string>
+    <string name="members_owner">Pemilik</string>
+    <string name="members_actions">Tindakan untuk %1$s</string>
+    <string name="members_resend">Kirim ulang</string>
+    <string name="members_cancel_invite">Batalkan undangan</string>
+    <string name="members_remove">Keluarkan dari tim</string>
+    <string name="members_remove_confirm">Keluarkan %1$s dari tim? Aksesnya langsung hilang.</string>
+    <string name="members_cancel_confirm">Batalkan undangan untuk %1$s?</string>
+    <string name="members_leave">Keluar dari tim</string>
+    <string name="members_leave_confirm">Keluar dari tim ini? Anda kehilangan akses sampai diundang lagi.</string>
+    <string name="members_invited">Undangan terkirim ke %1$s.</string>
+    <string name="members_invited_no_email">Undangan untuk %1$s dibuat, tetapi email tidak dapat dikirim.</string>
+    <string name="members_resent">Undangan dikirim ulang ke %1$s.</string>
+    <string name="members_resent_no_email">Undangan untuk %1$s masih berlaku, tetapi email tidak dapat dikirim.</string>
+    <string name="members_cancelled">Undangan untuk %1$s dibatalkan.</string>
+    <string name="members_role_changed">%1$s sekarang menjadi %2$s.</string>
+    <string name="members_removed">%1$s dikeluarkan dari tim.</string>
+    <string name="members_load_failed">Tidak dapat memuat anggota tim.</string>
+    <string name="members_err_invalid_email">Masukkan alamat email yang valid.</string>
+    <string name="members_err_invite">Tidak dapat mengirim undangan.</string>
+    <string name="members_err_member">Tidak dapat memperbarui anggota.</string>
+    <string name="members_err_leave">Tidak dapat keluar dari tim.</string>
+    <string name="members_err_owner_role">Peran pemilik tidak dapat diubah.</string>
+    <string name="members_err_self_role">Anda tidak dapat mengubah peran Anda sendiri.</string>
+    <string name="members_err_owner_remove">Pemilik tidak dapat dikeluarkan.</string>
+    <string name="members_err_self_remove">Anda tidak dapat mengeluarkan diri sendiri. Gunakan Keluar dari tim.</string>
+    <string name="members_err_last_admin">Tim membutuhkan setidaknya satu admin.</string>
+    <string name="members_err_owner_leave">Pemilik tidak dapat keluar. Alihkan atau hapus tim terlebih dahulu.</string>
+    <string name="members_err_last_admin_leave">Anda admin terakhir. Jadikan orang lain admin terlebih dahulu.</string>
+    <string name="members_err_member_gone">Anggota itu sudah tidak ada.</string>
+    <string name="members_err_invite_gone">Undangan itu sudah tidak ada.</string>
+    <string name="members_err_already_invited">Email itu sudah diundang.</string>
+    <string name="members_err_resend_too_soon">Undangan ini baru saja dikirim. Coba lagi dalam beberapa menit.</string>
+    <string name="members_err_forbidden">Hanya admin tim yang dapat melakukannya.</string>
+</resources>
