@@ -25,13 +25,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.ui.semantics.selected
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.BottomSheetDefaults
@@ -80,7 +76,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -121,8 +116,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.material3.Badge
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.rounded.Inbox
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalPlansStore
@@ -937,12 +930,6 @@ internal val HomePage.label: Int get() = when (this) {
     HomePage.Chats -> R.string.shell_page_bots
     HomePage.Agent -> R.string.page_agent
     HomePage.Inbox -> R.string.shell_page_inbox
-}
-
-private fun HomePage.icon(selected: Boolean): ImageVector = when (this) {
-    HomePage.Chats -> if (selected) Icons.Rounded.Forum else Icons.Outlined.Forum
-    HomePage.Agent -> if (selected) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome
-    HomePage.Inbox -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
 }
 
 @OptIn(androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
