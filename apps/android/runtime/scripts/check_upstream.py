@@ -25,6 +25,7 @@ RUNTIME = Path(__file__).resolve().parent.parent
 GITHUB = {
     "OPENAB_RUST": ("rust-lang/rust", "release", r"^(\d+\.\d+\.\d+)$"),
     "RIPGREP": ("BurntSushi/ripgrep", "release", r"^(\d+\.\d+\.\d+)$"),
+    "JQ": ("jqlang/jq", "release", r"^jq-(\d+\.\d+\.\d+)$"),
     "ZLIB": ("madler/zlib", "release", r"^v(\d+(?:\.\d+)+)$"),
     "OPENSSL": ("openssl/openssl", "release", r"^openssl-(\d+\.\d+\.\d+)$"),
     "NGHTTP2": ("nghttp2/nghttp2", "release", r"^v(\d+\.\d+\.\d+)$"),

@@ -22,6 +22,13 @@ data class RuntimeObservation(val snapshot: JsonValue, val observedAt: Double) {
         return snapshot["label"]?.stringValue
     }
     companion object {
+        /** A run's `startedAt`, as Desktop's `runStartedAt` reads it: always a string, an ISO time or the shared run store's epoch milliseconds. */
+        fun runStart(raw: String?): java.time.Instant? {
+            val text = raw?.trim().orEmpty()
+            val at = text.toLongOrNull()?.let(java.time.Instant::ofEpochMilli) ?: runCatching { java.time.Instant.parse(text) }.getOrNull()
+            return at?.takeIf { it.toEpochMilli() > 0 }
+        }
+
         /**
          * Desktop's `runtimeTypingIn`: the agent's turn answers this chat, because the chat's posts
          * started it or were steered into it. A snapshot that names no chats, as from an older

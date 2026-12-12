@@ -155,7 +155,7 @@ test('a host that keeps a list registers each agent of its own it lists, signed 
   // OpenCode is installed but not listed; an added agent still joins only once signed in.
   expect(mergeAgentRegistry([], reportedAgents(report), report)).toEqual([
     { provider: 'claude-code', signedIn: true },
-    { provider: 'codex', signedIn: false },
-    { provider: 'grok', signedIn: null },
+    { provider: 'codex', signedIn: false, neverSignedIn: true },
+    { provider: 'grok', signedIn: null, neverSignedIn: true },
   ])
 })

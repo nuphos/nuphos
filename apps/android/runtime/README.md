@@ -1,7 +1,8 @@
 # Android runtime executables
 
-The programs the phone runtime runs (Codex, Node.js, git, curl, BusyBox, ripgrep, openab), packaged
-into the APK's native library directory when the app is built with `-PnuphosRuntimeExecutables=true`.
+The programs the phone runtime runs (Codex, Node.js, npm, git, curl, BusyBox, ripgrep, jq,
+openab), packaged into the APK's native library directory when the app is built with
+`-PnuphosRuntimeExecutables=true`.
 The flag is off by default and works only for debug builds: it also turns the phone runtime on in
 that build, and a release build with it fails. Release builds never run the phone runtime. No binary is
 committed here.
@@ -20,7 +21,7 @@ committed here.
 Needs Docker able to run `linux/arm64` and `linux/amd64` containers, `curl` and `python3`.
 
 ```sh
-bash scripts/build-all.sh            # or a subset: busybox ripgrep ndk node
+bash scripts/build-all.sh            # or a subset: busybox ripgrep jq npm ndk node
 NUPHOS_RUNTIME_LOCAL_DIR=$PWD/.build/out/arm64-v8a ../gradlew -p .. :app:assembleDebug -PnuphosRuntimeExecutables=true
 ```
 

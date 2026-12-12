@@ -7,12 +7,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { archiveIdleConversations } from '@/lib/agent/conversation-auto-archive'
 import { closeDb, connectDb } from '@/lib/db'
 
-import {
-  archiveConversationAs,
-  restoreArchivedConversation,
-  setConversationArchived,
-} from './archive'
+import { restoreArchivedConversation, setConversationArchived } from './archive'
 import { leaveChats } from './bot-membership'
+import { archiveConversationAs } from './member-archive'
 import { agentConversations } from './shared'
 
 const teamId = randomUUID()

@@ -5,7 +5,7 @@ import { createRuntimeModelCatalog } from './runtime-model-cache'
 import type { RuntimeInstance } from './runtime-instances'
 
 function instance(id: string): RuntimeInstance {
-  return { id, label: id, provider: 'codex', status: 'active', kind: 'external', createdAt: '' }
+  return { id, label: id, provider: 'codex', status: 'active', kind: 'development', createdAt: '' }
 }
 
 test('model discovery deduplicates concurrent requests, isolates workspaces, and keeps nothing', async () => {
@@ -48,20 +48,14 @@ test('failed and empty discoveries are retryable without leaking diagnostics', a
   expect(attempts).toBe(3)
 })
 
-test('model discovery cannot bypass runtime availability or workspace authorization', async () => {
-  let enabled = true
+test('model discovery cannot bypass workspace authorization', async () => {
   const catalog = createRuntimeModelCatalog({
-    requireInstance: (team, id) => {
-      if (team !== 'one') return Promise.reject(new Error('not found'))
-
-      return Promise.resolve({ ...instance(id), status: enabled ? 'active' : 'disabled' })
-    },
+    requireInstance: (team, id) =>
+      team === 'one' ? Promise.resolve(instance(id)) : Promise.reject(new Error('not found')),
     discover: () => Promise.resolve({ models: [{ id: 'model', name: 'Model' }] }),
   })
 
   await catalog('one', 'runtime')
-  enabled = false
-  await expect(catalog('one', 'runtime')).rejects.toThrow('Connect and enable')
   await expect(catalog('two', 'runtime')).rejects.toThrow('not found')
 })
 

@@ -91,12 +91,20 @@ function ProviderRow({
         {saved ? (
           <>
             <div className="truncate" title={saved.baseUrl}>
-              {hostOf(saved.baseUrl)}
+              {saved.type === 'google-cloud'
+                ? `${t('Google Cloud')} · ${saved.project ?? ''} · ${saved.location ?? ''}`
+                : hostOf(saved.baseUrl)}
               {saved.models.length > 0 && <span> · {saved.models.join(', ')}</span>}
             </div>
             {agent.cli?.installed && agent.cli.customProvider && agent.cli.loggedIn !== true && (
               <div role="alert" className="text-error">
-                {t('Could not read the custom provider’s API key. Edit it to enter the key again.')}
+                {saved.type === 'google-cloud'
+                  ? t(
+                      'Not signed in to Google Cloud on this computer. Run gcloud auth application-default login.',
+                    )
+                  : t(
+                      'Could not read the custom provider’s API key. Edit it to enter the key again.',
+                    )}
               </div>
             )}
           </>

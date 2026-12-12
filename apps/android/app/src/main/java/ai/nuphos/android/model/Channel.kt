@@ -125,6 +125,11 @@ data class ChannelPost(
             return sending.filter { it.id !in ids }
         }
 
+        /** The longest pause, in seconds, between two of one sender's posts in the same run. */
+        const val RUN_SECONDS = 5 * 60L
+
+        private fun paused(before: Instant?, at: Instant?) = before != null && at != null && at.epochSecond - before.epochSecond > RUN_SECONDS
+
         /** Posts, the loop guard's lines and the typing bubble, in the order they happened. */
         fun items(posts: List<ChannelPost>, events: List<AgentConversationDetail.TimelineEvent>,
                   typing: List<ChannelAgent>, questions: List<BotQuestion> = emptyList(),
@@ -144,7 +149,9 @@ data class ChannelPost(
                     rows += Timed(at, rows.size, ChannelItem.Record("record.${post.id}", post.text))
                     return@forEachIndexed
                 }
-                val first = timed || index == 0 || posts[index - 1].senderId != post.senderId
+                // One sender's posts at most 5 minutes apart share a run; a longer pause starts the next one.
+                val before = posts.getOrNull(index - 1)
+                val first = timed || before == null || before.senderId != post.senderId || paused(before.sentAt, post.sentAt)
                 rows += Timed(at, rows.size, ChannelItem.Post(post, first))
                 // "Answered in Inbox" goes under the last post of one card's answers, as on Desktop and iOS.
                 post.inboxRequest?.let { request ->

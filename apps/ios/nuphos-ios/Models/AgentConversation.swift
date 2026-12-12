@@ -84,6 +84,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let askedAt: String?
         /// Markdown the agent wrote to decide from: context, findings, links, risks.
         var body: String? = nil
+        /// Transfer groups the agent attached to decide from, shown as file cards under the body.
+        var files: [String]? = nil
         /// The plan an approval decides: answered with its Approve or Reject, never in words.
         var planId: String? = nil
         /// An integration question's providers (any access answers it), or the exact credentials it names.
@@ -228,9 +230,16 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// A project row on Tasks, which stands for a folder rather than a conversation.
     var isProject: Bool { sessionId.hasPrefix(ConversationNesting.projectPrefix) }
 
-    /// An open question waits on the viewer.
-    var attentionInputRequests: [InputRequest] { (inputRequests ?? []).filter { !["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference" } }
-    var isWaiting: Bool { !attentionInputRequests.isEmpty }
+    /// An open question waits on the viewer, unless its owner snoozed it until a time still to come;
+    /// a Bot's own setup preferences don't count while it is being set up.
+    var isWaiting: Bool { waiting(at: .now) }
+
+    /// `isWaiting` at `now`: a snoozed question stays open where it was asked, but waits on nobody till its time.
+    func waiting(at now: Date) -> Bool {
+        (inputRequests ?? []).contains {
+            (!["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference") && !$0.isSnoozed(at: now)
+        }
+    }
 
     var ownsChat: Bool { isOwner == true && readOnly != true }
 

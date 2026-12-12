@@ -89,6 +89,10 @@ struct BotQuestionCard: View {
             if let body = question.ownBody {
                 questionBody(body).padding(.top, 4)
             }
+            if let files = question.request.files, !files.isEmpty {
+                TransferCard(groupIds: files, fromUser: false, resolve: questions.transferGroup)
+                    .padding(.top, 12)
+            }
             if let desktop = question.request.desktop {
                 ComputerPreview(teamId: teamId, sessionId: question.sessionId, desktop: desktop) {
                     onAnswer(DecisionAnswer(choices: [question.request.options?.first ?? "I'm done"]))

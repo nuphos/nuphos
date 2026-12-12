@@ -16,7 +16,6 @@
     <string name="queue_message">Poner un mensaje en cola…</string>
     <string name="send">Enviar</string>
     <string name="stop">Detener</string>
-    <string name="coming_soon">Próximamente en la app de Nuphos.</string>
     <string name="no_chats">Todavía no hay tareas</string>
     <string name="no_chats_body">Aquí aparecen las tareas que inicias. Toca + para iniciar una.</string>
     <string name="couldnt_load_chats">No se pudieron cargar las tareas</string>

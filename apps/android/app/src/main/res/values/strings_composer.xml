@@ -35,6 +35,7 @@
     <string name="composer_paste">Paste</string>
     <string name="composer_paste_failed">Could not paste this item. Try choosing it from Files.</string>
     <string name="composer_runtime_usage">Runtime usage</string>
+    <string name="composer_switch_runtime_label">Switch runtime, %1$s</string>
     <string name="composer_queue_message">Queue message</string>
     <string name="composer_send_to_current_reply">Send to the current reply</string>
     <string name="composer_remove">Remove</string>

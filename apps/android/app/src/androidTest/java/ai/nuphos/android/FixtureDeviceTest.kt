@@ -8,6 +8,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -273,11 +275,16 @@ class FixtureDeviceTest {
         render(listOf(ChatPart.Reasoning(text = "Fixture headline\nFIXTURE_REASONING_BODY", state = ChatPart.StreamState.Done),
             ChatPart.Text(text = "Fixture final")))
         if (compose.onAllNodesWithText("Worked").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Worked").performScrollTo().performClick()
-        // The thinking line shows its first line; the full text opens below it.
+        // The thinking is one compact line with its first line; the whole of it opens below and folds back.
+        val line = compose.onNodeWithTag("reasoning-tile").onChildAt(0).performScrollTo()
+        compose.onNodeWithText("Fixture headline").assertIsDisplayed()
         compose.onNodeWithText("FIXTURE_REASONING_BODY", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("reasoning-tile").onChildAt(0).performScrollTo().performClick()
+        val height = line.getUnclippedBoundsInRoot().height
+        Assert.assertTrue("The thinking line is $height", height >= 25.dp && height <= 30.dp)
+        line.assertTouchHeightIsEqualTo(48.dp)
+        line.performClick()
         compose.onNodeWithText("FIXTURE_REASONING_BODY", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("reasoning-tile").onChildAt(0).performClick()
+        line.performClick()
         compose.onNodeWithText("FIXTURE_REASONING_BODY", substring = true).assertDoesNotExist()
     }
     @Test fun deniedAndDeletedConversationStillOfferBack() {

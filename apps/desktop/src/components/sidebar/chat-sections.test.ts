@@ -197,15 +197,11 @@ test('delegated Tasks stay nested with their Bot instead of becoming Task roots'
   )
 })
 
-test('Bot-nested task copies stay under Bots without duplicating ordinary Tasks', () => {
+test("a Bot's Tasks stay under Bots without duplicating ordinary Tasks", () => {
   const sections = withChatSections([
     {
       title: 'Agents',
-      items: [
-        row('bot', { bot: true }),
-        row('child'),
-        { ...row('nested-child', { parentKey: 'bot' }), botNested: true },
-      ],
+      items: [row('bot', { bot: true }), row('child'), row('nested-child', { parentKey: 'bot' })],
     },
   ])
 
@@ -244,7 +240,7 @@ test('Bot descendants retain their hierarchy and are excluded from project Tasks
   )
 })
 
-test('a fallback Bot keeps its children and existing chat copies are not duplicated', () => {
+test('a fallback Bot keeps its children', () => {
   const fallback = withChatSections([
     { title: 'Agents', items: [row('bot', { bot: true }), row('child', { parentKey: 'bot' })] },
   ])
@@ -253,16 +249,31 @@ test('a fallback Bot keeps its children and existing chat copies are not duplica
     nestItems(fallback[0]!.items).map(({ depth }) => depth),
     [0, 1],
   )
-  const copy = { ...row('child', { parentKey: 'dm' }), botNested: true }
+})
+
+test("a Bot's chat lists each Task below it once, as one tree, with the Bot's dot alone", () => {
+  const unread = (item: Item): Item => ({ ...item, unread: true, dot: 'unread' })
+  const [bots] = withChatSections([
+    {
+      title: 'Agents',
+      items: [
+        row('dm', { channel: true, botChannelOf: 'ada' }),
+        row('agent-session:ada', { bot: true }),
+        unread(row('child', { parentKey: 'agent-session:ada' })),
+        unread(row('grandchild', { parentKey: 'child' })),
+        row('great-grandchild', { parentKey: 'grandchild' }),
+      ],
+    },
+  ])
 
   assert.deepEqual(
-    build([
-      row('dm', { channel: true, botChannelOf: 'ada' }),
-      row('agent-session:ada', { bot: true }),
-      row('child', { parentKey: 'agent-session:ada' }),
-      copy,
-    ]).Channels,
-    ['dm', 'child'],
+    nestItems(bots!.items).map(({ item, depth }) => [item.key, depth, item.dot ?? null]),
+    [
+      ['dm', 0, null],
+      ['child', 1, null],
+      ['grandchild', 2, null],
+      ['great-grandchild', 3, null],
+    ],
   )
 })
 

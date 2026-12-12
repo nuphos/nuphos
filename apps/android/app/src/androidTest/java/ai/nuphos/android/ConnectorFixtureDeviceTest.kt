@@ -47,21 +47,36 @@ class ConnectorFixtureDeviceTest {
     private val transport = ConnectorTransport { method, _, path, _, _ ->
         requests.add("$method:$path")
         if (fail) error("fixture unavailable")
+        if (path == "google-oauth-client") return@ConnectorTransport JsonValue.parse(googleClient)!!
         if (method == "POST") {
             saved = true
             JsonValue.obj("id" to JsonValue.Str("fixture-binding"))
         } else if (saved) JsonValue.parse("""{"notion":[{"id":"fixture-binding","label":"Fixture Notion"}]}""")!!
         else JsonValue.parse(response)!!
     }
+    private var googleClient = """{"clientId":null}"""
+    private val ownGmail = """{"id":"own-gmail","provider":"gmail","login":"ada@example.com","teamId":"fixture-team","status":"reconnect_required"}"""
+    private var ownAccounts = """{"credentials":[{"id":"own-github","provider":"github","login":"ada-fixture","teamId":null},$ownGmail]}"""
+    /** The member's own accounts; a disconnect removes the GitHub one, as the backend would. */
+    private val personal = PersonalCredentialTransport { method, path, _, query ->
+        requests.add("$method:$path${if (query.isEmpty()) "" else "?" + query.toSortedMap()}")
+        when (method) {
+            "GET" -> JsonValue.parse(ownAccounts)!!
+            "DELETE" -> { ownAccounts = """{"credentials":[$ownGmail]}"""; JsonValue.Null }
+            else -> error("unexpected $method $path")
+        }
+    }
     private lateinit var store: ConnectorsStore
     private var fixtureAutofillManager: AutofillManager? = null
-    private fun render(admin: Boolean = true, pending: ConnectorPending? = null, compact: Boolean = false, dark: Boolean = false, fontScale: Float = 1f) {
+    private fun render(admin: Boolean = true, pending: ConnectorPending? = null, compact: Boolean = false, dark: Boolean = false, fontScale: Float = 1f, own: Boolean = false) {
         val scale = if (compact && fontScale == 1f) 1.3f else fontScale
         compose.runOnIdle { compose.activity.resources.updateConfiguration(android.content.res.Configuration(originalConfiguration).apply { this.fontScale = scale }, compose.activity.resources.displayMetrics) }
-        store = ConnectorsStore(transport, object : ConnectorPendingStorage {
+        val storage = object : ConnectorPendingStorage {
             override fun read() = pending
             override fun write(pending: ConnectorPending?) {}
-        }, now = { 0 })
+        }
+        // Without [own] the transport reaches no `/personal-credentials`, so My connections stays hidden.
+        store = if (own) ConnectorsStore(transport, storage, now = { 0 }, personal = personal) else ConnectorsStore(transport, storage, now = { 0 })
         runBlocking { store.select(Team("fixture-team", role = if (admin) "ADMINISTRATOR" else "MEMBER")) }
         compose.setContent {
             val view = LocalView.current
@@ -259,6 +274,54 @@ class ConnectorFixtureDeviceTest {
         assertTrue(requests.all { it == "GET:connectors" })
     }
 
+    /** #6414: a member lists and disconnects their own account, and is told who adds team connectors. */
+    @Test fun memberDisconnectsOwnAccountButCannotAddTeamConnector() {
+        response = visualInventory
+        render(admin = false, own = true)
+        compose.waitUntil(5000) { store.personalCredentials != null }
+        compose.onNodeWithText("My connections").assertIsDisplayed()
+        compose.onNodeWithText("Connected as ada-fixture").assertIsDisplayed()
+        compose.onNodeWithTag("personal-disconnect-own-github").performClick()
+        compose.onNodeWithText("Disconnect GitHub").assertIsDisplayed()
+        captureDialog("my-connections-disconnect-light")
+        compose.onNodeWithTag("personal-disconnect-confirm").performClick()
+        compose.waitUntil(5000) { "DELETE:personal-credentials/github?{connectionId=own-github}" in requests }
+        compose.waitUntil(5000) { store.personalCredentials?.none { it.id == "own-github" } == true }
+        compose.onNodeWithTag("personal-connect-github").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("Shared with the team"))
+        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("A team administrator can connect cloud accounts and integrations."))
+        compose.onNodeWithTag("connector-catalog").assertDoesNotExist()
+    }
+    /** Desktop's rule: a Google account waits for the team's OAuth client; one already connected offers Reconnect. */
+    @Test fun googleWithoutTeamClientSaysWhyAndKeepsConnectedAccount() {
+        render(own = true)
+        compose.waitUntil(5000) { store.personalCredentials != null && store.googleClientMissing }
+        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("personal-connect-google-drive"))
+        compose.onNodeWithTag("personal-connect-google-drive").assertIsNotEnabled()
+        compose.onAllNodesWithText("Needs a Google OAuth client in Team settings.").onFirst().assertExists()
+        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasTestTag("personal-gmail"))
+        compose.onNodeWithText("Reconnect").assertIsEnabled()
+        compose.onNodeWithText(" · Reconnect required").assertExists()
+    }
+    @Test fun visualMyConnectionsAdminLight() { response=visualInventory; googleClient="""{"clientId":"fixture"}"""; render(own=true); awaitOwn(); capture("my-connections-admin-light"); captureShared("my-connections-admin-shared-light") }
+    @Test fun visualMyConnectionsAdminDark() { response=visualInventory; googleClient="""{"clientId":"fixture"}"""; render(own=true, dark=true); awaitOwn(); capture("my-connections-admin-dark"); captureShared("my-connections-admin-shared-dark") }
+    @Test fun visualMyConnectionsMemberLight() { response=visualInventory; render(admin=false, own=true); awaitOwn(); capture("my-connections-member-light"); captureShared("my-connections-member-shared-light") }
+    @Test fun visualMyConnectionsMemberDark() { response=visualInventory; render(admin=false, own=true, dark=true); awaitOwn(); capture("my-connections-member-dark"); captureShared("my-connections-member-shared-dark") }
+    @Test fun visualMyConnectionsMemberEmptyCompact() { render(admin=false, own=true, compact=true); awaitOwn(); capture("my-connections-member-compact"); captureShared("my-connections-member-empty-compact") }
+
+    private fun awaitOwn() { compose.waitUntil(5000) { store.personalCredentials != null && store.phase == ConnectorsStore.Phase.Loaded } }
+    private fun captureShared(name: String) {
+        compose.onNodeWithTag("connector-inventory-list").performScrollToNode(hasText("Shared with the team"))
+        compose.onNodeWithTag("connector-inventory-list").performTouchInput { swipeUp() }
+        capture(name)
+    }
+    private fun captureDialog(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("captureScreenshots") != "true") return
+        compose.waitForIdle()
+        val directory=File(compose.activity.getExternalFilesDir(null),"connector-parity-1149").apply { mkdirs() }
+        val bitmap=compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        File(directory,"$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
+    }
     private fun capture(name: String) {
         if (InstrumentationRegistry.getArguments().getString("captureScreenshots") != "true") return
         compose.mainClock.advanceTimeBy(600)

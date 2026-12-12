@@ -11,7 +11,6 @@ import { resolveDefaultModel } from './runtime-default-model'
 import { localRuntimeModels } from './local-runtime-report'
 import { createRuntimeModelCatalog } from './runtime-model-cache'
 import { RUNTIME_MODEL_PROBE } from './runtime-model-probe'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { parseSessionConfigOptions } from './session-config-options'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -46,12 +45,10 @@ const runtimeModelCatalogSchema = z.object({
 export type RuntimeModelCatalog = z.infer<typeof runtimeModelCatalogSchema>
 
 /** The control endpoint the agent answers on, or none while it is offline. */
-async function controlEndpoint(teamId: string, instance: RuntimeInstance) {
+function controlEndpoint(instance: RuntimeInstance) {
   return instance.kind === 'development'
     ? developmentRuntimeEndpoint(instance.provider, 'control')
-    : (await resolveTeamRuntimeEndpoints(teamId, instance.provider, 'control')).find(
-        (candidate) => candidate.runtimeId === instance.id,
-      )
+    : undefined
 }
 
 async function probeConnectedModels(
@@ -93,11 +90,8 @@ async function observedModels(
   instance: RuntimeInstance,
   selectedModel?: string,
 ): Promise<RuntimeModelCatalog> {
-  const endpoints = await resolveTeamRuntimeEndpoints(teamId, instance.provider)
   const development = developmentRuntimeEndpoint(instance.provider)
-
-  if (development) endpoints.push(development)
-  const endpoint = endpoints.find((candidate) => candidate.runtimeId === instance.id)
+  const endpoint = development?.runtimeId === instance.id ? development : undefined
 
   if (!endpoint) return { models: [] }
   const client = await OpenAbAcpClient.connect({ ...endpoint, callTimeoutMs: 5_000 })
@@ -144,7 +138,7 @@ export async function discoverModels(
   model?: string,
 ): Promise<RuntimeModelCatalog> {
   if (instance.kind === 'local') return localRuntimeModels(instance.id, model)
-  const endpoint = await controlEndpoint(teamId, instance)
+  const endpoint = controlEndpoint(instance)
 
   try {
     const catalog = await probeConnectedModels(teamId, instance, endpoint, model)

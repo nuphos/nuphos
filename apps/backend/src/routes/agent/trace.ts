@@ -1,4 +1,5 @@
 import { logSpanError, startTraceSpan } from '@/lib/agent/tracing'
+import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { isMessageQueued } from '@/lib/claude-code-preview/runtime-refusal'
 import { errorTelemetryProperties, logError, logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
@@ -118,7 +119,13 @@ export function traceAgentChatError(
 ): void {
   const errorProps = errorTelemetryProperties(error)
 
-  logError(event, error, agentTraceLogProperties(trace, extras))
+  // A provider throttling the agent's turn clears on its own: a warning, not a fault.
+  logError(
+    event,
+    error,
+    agentTraceLogProperties(trace, extras),
+    isUpstreamRateLimit(error) ? 'warn' : 'error',
+  )
   for (const span of traceSpans(trace)) {
     logSpanError(span, error)
     span.log({

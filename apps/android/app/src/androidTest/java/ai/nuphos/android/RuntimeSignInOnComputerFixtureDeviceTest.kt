@@ -78,12 +78,15 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                     {"id":"own-runtime","provider":"antigravity","label":"Antigravity in Synthetic Mac","status":"active","kind":"local",
                      "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":false}},
                     {"id":"teammate-runtime","provider":"claude-code","label":"Claude Code in Teammate Mac","status":"active","kind":"local",
-                     "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}}]}"""
+                     "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}},
+                    {"id":"unknown-runtime","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local",
+                     "local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":false}}]}"""
                 path.endsWith("/agent-runtimes/quota") -> 200 to quotas
-                // Neither computer is a Box: one the viewer owns, one a teammate lets them use.
+                // No computer is a Box: one the viewer owns, one a teammate lets them use, one whose access is not given.
                 path.endsWith("/agent/devices") -> 200 to """{"devices":[
                     {"deviceId":"own-mac","label":"Synthetic Mac","online":true,"access":"owner"},
-                    {"deviceId":"teammate-mac","label":"Teammate Mac","online":true,"access":"use"}]}"""
+                    {"deviceId":"teammate-mac","label":"Teammate Mac","online":true,"access":"use"},
+                    {"deviceId":"unknown-mac","label":"Unknown Mac","online":true}]}"""
                 path.endsWith("/ai-consent") -> 200 to """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> 200 to """{"id":"viewer","email":"viewer@example.com","name":"Preview User"}"""
                 else -> 200 to "{}"
@@ -181,6 +184,15 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(owner).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
         shot("teammate-computer-asks-owner")
+        assertEquals(0, starts.get())
+    }
+
+    /** A computer whose access is not given is not one the viewer manages, as RuntimeDevice.canManage reads it. */
+    @Test fun aComputerWithoutAccessAsksItsOwner() {
+        openRuntime("unknown-runtime")
+        val owner = compose.activity.getString(R.string.agent_ask_owner_sign_in)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(owner).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
         assertEquals(0, starts.get())
     }
 

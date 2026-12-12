@@ -15,6 +15,8 @@ enum BotWidgetFeedParityTests {
             #"{"sessionId":"mine","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Hi","mine":true}}"#,
             #"{"sessionId":"said","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Hi"}}"#,
             #"{"sessionId":"pref2","avatar":"a","inputRequests":[{"id":"q","question":"?","category":"preference"}]}"#,
+            #"{"sessionId":"later","avatar":"a","inputRequests":[{"id":"q","question":"?","category":"approval","snoozedUntil":"2999-01-01T00:00:00Z"}]}"#,
+            #"{"sessionId":"past","avatar":"a","inputRequests":[{"id":"q","question":"?","category":"approval","snoozedUntil":"2000-01-01T00:00:00Z"}]}"#,
         ]
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

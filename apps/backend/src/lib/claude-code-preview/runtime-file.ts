@@ -15,7 +15,6 @@ import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { parseRuntimeFile, parseRuntimeDirectory, parseRuntimeStat } from './runtime-file-codec'
 import { RUNTIME_FILE_OUTPUT_MAX, RUNTIME_FILE_PROGRAM } from './runtime-file-program'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 export { parseRuntimeFile, parseRuntimeDirectory } from './runtime-file-codec'
 export type { RuntimeDirectory } from './runtime-file-codec'
@@ -114,9 +113,7 @@ async function runtimeFileOperation(
       ? await resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'control')
       : instance.kind === 'development'
         ? developmentRuntimeEndpoint(instance.provider, 'control')
-        : (await resolveTeamRuntimeEndpoints(teamId, instance.provider, 'control')).find(
-            (item) => item.runtimeId === runtimeId,
-          )
+        : undefined
 
   if (!endpoint) throw unavailable()
   if (

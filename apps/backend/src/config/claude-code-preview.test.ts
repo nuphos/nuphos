@@ -5,13 +5,9 @@ import { claudeCodePreviewConfig } from './claude-code-preview'
 const keys = [
   'CODEX_RUNTIME_DEV_URL',
   'CODEX_RUNTIME_DEV_AUTH_KEY',
-  'OPENAB_RUNTIME_TOKEN_ENCRYPTION_KEY',
   'CLAUDE_CODE_RUNTIME_DEV_URL',
   'CLAUDE_CODE_RUNTIME_DEV_AUTH_KEY',
-  'CLAUDE_CODE_PREVIEW_TOKEN_ENCRYPTION_KEY',
   'NODE_ENV',
-  'NUPHOS_LOCAL_STACK',
-  'NUPHOS_JWT_SECRET',
 ] as const
 const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
 
@@ -27,16 +23,7 @@ afterEach(() => {
 describe('claudeCodePreviewConfig', () => {
   test('defaults with no development runtime override', () => {
     for (const key of keys) delete process.env[key]
-    expect(claudeCodePreviewConfig()).toEqual({
-      tokenEncryptionKey: undefined,
-      developmentRuntimeEndpoint: undefined,
-    })
-
-    process.env.CLAUDE_CODE_PREVIEW_TOKEN_ENCRYPTION_KEY = 'token-key'
-    expect(claudeCodePreviewConfig()).toEqual({
-      tokenEncryptionKey: 'token-key',
-      developmentRuntimeEndpoint: undefined,
-    })
+    expect(claudeCodePreviewConfig()).toEqual({ developmentRuntimeEndpoint: undefined })
   })
 
   test('reads the explicit development runtime endpoint outside production', () => {
@@ -56,34 +43,6 @@ describe('claudeCodePreviewConfig', () => {
     process.env.CLAUDE_CODE_RUNTIME_DEV_AUTH_KEY = 'production-must-ignore-this'
 
     expect(claudeCodePreviewConfig().developmentRuntimeEndpoint).toBeUndefined()
-  })
-})
-
-describe('local-stack token encryption key', () => {
-  function localStack(nodeEnv: string) {
-    for (const key of keys) delete process.env[key]
-    process.env.NODE_ENV = nodeEnv
-    process.env.NUPHOS_LOCAL_STACK = 'true'
-    process.env.NUPHOS_JWT_SECRET = 'local-jwt-secret'
-  }
-
-  test('a local stack derives a stable 32-byte key from its JWT secret', () => {
-    localStack('development')
-    const key = claudeCodePreviewConfig().tokenEncryptionKey
-
-    expect(Buffer.from(key ?? '', 'base64')).toHaveLength(32)
-    expect(claudeCodePreviewConfig().tokenEncryptionKey).toBe(key)
-  })
-
-  test('production never derives one', () => {
-    localStack('production')
-    expect(claudeCodePreviewConfig().tokenEncryptionKey).toBeUndefined()
-  })
-
-  test('an explicit key wins', () => {
-    localStack('development')
-    process.env.CLAUDE_CODE_PREVIEW_TOKEN_ENCRYPTION_KEY = 'explicit-key'
-    expect(claudeCodePreviewConfig().tokenEncryptionKey).toBe('explicit-key')
   })
 })
 

@@ -25,6 +25,12 @@ mock.module('../../components/agent/MessageResponse', () => ({
     createElement('div', { 'data-team-id': teamId }, children),
 }))
 
+// The files a question attaches, as the ids and team they are read with.
+mock.module('../../components/channels/ChannelFiles', () => ({
+  PushedFiles: ({ teamId, groupIds }: { teamId: string; groupIds: string[] }) =>
+    createElement('div', { 'data-files': groupIds.join(','), 'data-files-team': teamId }),
+}))
+
 const { DecisionCard } = await import('./DecisionCard')
 
 function setUpDom() {
@@ -131,5 +137,51 @@ test('the Inbox reads a question body with its team, so a file it cites can load
   )
 
   assert.equal(body?.getAttribute('data-team-id'), 'team')
+  await act(() => root.unmount())
+})
+
+test('the Inbox shows the files a question attaches, under its body', async () => {
+  const dom = setUpDom()
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(DecisionCard, {
+        teamId: 'team',
+        conversation,
+        bot: undefined,
+        request: {
+          id: 'call-3',
+          category: 'approval',
+          question: 'Ship the new header?',
+          body: 'The new header, as built.',
+          options: ['Ship it', 'Wait'],
+          files: ['0123456789abcdef01234567', '89abcdef0123456789abcdef'],
+          askedAt: '2026-11-30T09:00:00Z',
+          status: 'open',
+        },
+        keys: true,
+        onAnswer: () => {},
+        onSnooze: () => {},
+        onDismiss: () => {},
+        onOpenSource: () => {},
+      }),
+    ),
+  )
+  const files = container.querySelector('[data-files]')
+
+  assert.equal(
+    files?.getAttribute('data-files'),
+    '0123456789abcdef01234567,89abcdef0123456789abcdef',
+  )
+  assert.equal(files?.getAttribute('data-files-team'), 'team')
+  // After the body, before the options.
+  const ship = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Ship it')
+
+  assert.ok(ship && files?.compareDocumentPosition(ship) === dom.Node.DOCUMENT_POSITION_FOLLOWING)
   await act(() => root.unmount())
 })

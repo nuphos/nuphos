@@ -181,6 +181,7 @@ export function parseChoiceRequest(value: unknown): {
   options: string[]
   multiSelect?: boolean
   questions?: DecisionQuestion[]
+  files?: string[]
 } | null {
   if (
     !value ||
@@ -189,14 +190,10 @@ export function parseChoiceRequest(value: unknown): {
     parseSecretRequest(value)
   )
     return null
-  const { category, question, body, options, multiSelect, questions } = value as {
-    category?: unknown
-    question?: unknown
-    body?: unknown
-    options?: unknown
-    multiSelect?: unknown
-    questions?: unknown
-  }
+  const { category, question, body, options, multiSelect, questions, files } = value as Record<
+    string,
+    unknown
+  >
   const parsedQuestions = parseDecisionQuestions(questions)
 
   if (typeof question !== 'string' || !question.trim()) return null
@@ -210,6 +207,8 @@ export function parseChoiceRequest(value: unknown): {
       : [],
     ...(multiSelect === true ? { multiSelect: true } : {}),
     ...(parsedQuestions ? { questions: parsedQuestions } : {}),
+    // Checked by the server as finished transfer groups.
+    ...(Array.isArray(files) && files.length ? { files: files as string[] } : {}),
   }
 }
 

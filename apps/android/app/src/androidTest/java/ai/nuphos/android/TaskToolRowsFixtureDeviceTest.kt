@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -139,7 +141,7 @@ class TaskToolRowsFixtureDeviceTest {
         assertEquals(1, compose.onAllNodesWithTag("work-group").fetchSemanticsNodes().size)
         compose.onNodeWithText("Worked for 2m 37s").assertExists()
         compose.onNodeWithText("The lint step failed; checking its config.").assertDoesNotExist()
-        compose.onNodeWithText("Checking the failed CI run first").assertDoesNotExist()
+        compose.onNodeWithText("Checking the failed CI run first", substring = true).assertDoesNotExist()
 
         // The waiting run is open by itself: the latest call's label, the count, and only Approve once and Deny.
         compose.onNodeWithTag("tool-line:push").assertExists()
@@ -154,8 +156,9 @@ class TaskToolRowsFixtureDeviceTest {
         compose.onAllNodesWithText("6s").assertCountEquals(1)
         capture("task-tools-collapsed")
 
-        // Opening the fold shows the narration, the thinking with its first line, and each run.
-        compose.onNodeWithText("Worked for 2m 37s").performClick()
+        // Opening the fold shows the narration, the thinking with its first line, and each run. On a short
+        // screen the fold's header sits above the open run: bring it into view first.
+        compose.onNodeWithText("Worked for 2m 37s").performScrollTo().performClick()
         compose.onNodeWithText("The lint step failed; checking its config.").assertExists()
         compose.onNodeWithText("Checking the failed CI run first").assertExists()
         compose.onAllNodesWithText("· 1 call", substring = true).assertCountEquals(0)
@@ -164,6 +167,20 @@ class TaskToolRowsFixtureDeviceTest {
         compose.onAllNodesWithText("gh run view 4242 --log-failed").onFirst().performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-line:log").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodesWithText("4s").fetchSemanticsNodes().isNotEmpty())
+        // The thinking and the run's header share an x; the run's call hangs 18 dp further in. Each is a
+        // compact line that still takes a 48 dp touch, with the call's seconds right after its label.
+        val thought = compose.onAllNodesWithTag("reasoning-tile").onFirst().getUnclippedBoundsInRoot()
+        val header = compose.onAllNodesWithText("gh run view 4242 --log-failed").onFirst().getUnclippedBoundsInRoot()
+        val call = compose.onNodeWithTag("tool-line:log").getUnclippedBoundsInRoot()
+        assertEquals(thought.left.value, header.left.value, 0.5f)
+        assertEquals(18f, call.left.value - header.left.value, 0.5f)
+        assertTrue("A step row is ${call.height}", call.height >= 25.dp && call.height <= 30.dp)
+        assertTrue("A thinking row is ${thought.height}", thought.height >= 25.dp && thought.height <= 30.dp)
+        compose.onNodeWithTag("tool-line:log").assertTouchHeightIsEqualTo(48.dp)
+        val inCall = hasAnyAncestor(hasTestTag("tool-line:log"))
+        val label = compose.onNode(hasText("gh run view 4242 --log-failed") and inCall, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val time = compose.onNode(hasTestTag("elapsed-badge") and inCall, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("The time starts 6 dp after the label", 6f, time.left.value - label.right.value, 0.5f)
         capture("task-tools-expanded")
     }
 

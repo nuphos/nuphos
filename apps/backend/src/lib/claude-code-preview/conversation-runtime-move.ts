@@ -14,7 +14,6 @@ import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { runtimeModelCatalog } from './runtime-models'
 import { runtimeProvider } from './runtime-provider'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { reclaimSessionHome } from './runtime-session-home'
 import { offeredSessionConfig } from './session-config-catalog'
 import { storedPick } from './session-config-options'
@@ -23,6 +22,7 @@ import type { FailedPrompt } from './failed-turn-retry'
 import type { SettingsChangeBy } from '@/lib/agent/db/settings-history'
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { RuntimeFallbackReason } from '@/lib/agent/db/timeline-events'
+import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
 export async function moveConversationRuntime(
   conversation: AgentConversation,
@@ -41,15 +41,13 @@ export async function moveConversationRuntime(
   const sourceUrl = conversation.claudeCodePreview?.runtimeUrl
   const target = await requireRuntimeInstance(teamId, targetId, userId)
 
-  if (target.status !== 'active')
-    throw new AppError(409, 'runtime_unavailable', 'Choose an agent that is enabled.')
   // Only the conversation history moves: it reaches a freshly created inner
   // session as the plain-text preamble previewHistoryPreamble builds from the
   // stored transcript, so Claude Code ↔ Codex is just another move. Files stay
   // behind, since every conversation on a runtime shares its /workspace.
   if (conversation.runtimeId === target.id)
     return { runtimeId: target.id, runtimeLabel: target.label, agentRuntime: target.provider }
-  const endpoints = await resolveTeamRuntimeEndpoints(teamId, target.provider)
+  const endpoints: TeamRuntimeEndpoint[] = []
   const development = developmentRuntimeEndpoint(target.provider)
 
   if (development) endpoints.push(development)
@@ -93,14 +91,7 @@ export async function moveConversationRuntime(
         'conversation_busy',
         'The current response has not stopped yet. Try the move again.',
       )
-    const latestTarget = await requireRuntimeInstance(teamId, target.id, userId)
-
-    if (latestTarget.status !== 'active')
-      throw new AppError(
-        409,
-        'runtime_unavailable',
-        'The destination was disabled during the move. Choose another agent and retry.',
-      )
+    await requireRuntimeInstance(teamId, target.id, userId)
     const latest = await agentConversations().findOne({
       sessionId: conversation.sessionId,
       teamId,

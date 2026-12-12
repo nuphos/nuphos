@@ -26,6 +26,11 @@ enum BotWidgetFeedTests {
         precondition(result[0].lastMessage == "Done with it")
         precondition(result[1].sessionId == "ben" && result[1].state == .running)
         precondition(result[2].state == .waiting, "a question on a dispatched thread waits on the Bot")
+        // A question snoozed until a time still to come waits on nobody, as in the app (#6646); once its time passed it waits again.
+        let snoozed = rows(#"[{"sessionId":"thread-1","parentSessionId":"cy","inputRequests":[{"category":"approval","snoozedUntil":"2999-01-01T00:00:00Z"}]}]"#)
+        precondition(BotWidgetFeed.bots(team: "t", channels: channels, bots: bots, asking: snoozed)[2].state == .read)
+        let back = rows(#"[{"sessionId":"thread-1","parentSessionId":"cy","inputRequests":[{"category":"approval","snoozedUntil":"2000-01-01T00:00:00Z"}]}]"#)
+        precondition(BotWidgetFeed.bots(team: "t", channels: channels, bots: bots, asking: back)[2].state == .waiting)
 
         // A read receipt that caught up clears unread.
         let read = rows(#"[{"sessionId":"c","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"activitySeq":3,"readSeq":3}]"#)

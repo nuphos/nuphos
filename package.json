@@ -19,6 +19,7 @@
     "e2e:agent-reset": "bun scripts/e2e/run-agent-reset.ts",
     "e2e:replica-handoff": "bun scripts/e2e/run-replica-handoff.ts",
     "e2e:ci-wake": "bun scripts/e2e/run-ci-wake.ts",
+    "e2e:pr-autobind": "bun scripts/e2e/run-pr-autobind.ts",
     "e2e:answer-restart": "bun scripts/e2e/run-answer-restart.ts",
     "e2e:instruction-handoff": "bun scripts/e2e/run-instruction-handoff.ts",
     "e2e:printed-key": "bun scripts/e2e/run-printed-key.ts",

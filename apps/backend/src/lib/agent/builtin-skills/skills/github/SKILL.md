@@ -164,7 +164,7 @@ Use GitHub's `createCommitOnBranch` GraphQL mutation with the token from the set
 
 When a participant wants commits signed with their own key, or the change needs a local `git commit` / `git push` that must be Verified, use the `git-signing` skill instead.
 
-1. Run the selected installation's setup command with `--for-commit` appended. It prints the current authenticated Nuphos participant's `Co-authored-by` trailer. Refresh this on every committing turn; never infer the participant from the runtime/provider account, installation owner, or durable conversation owner. If the participant identity is unavailable, stop before committing.
+1. Run the selected installation's setup command with `--for-commit` appended. It prints the current authenticated Nuphos participant's `Co-authored-by` trailer. Add `--repo OWNER/REPO --branch BRANCH` to also get this session's sealed `Nuphos-Link` trailer for that branch. Put every printed trailer in the commit message, so the PR is linked to this session when it opens. Refresh this on every committing turn; never infer the participant from the runtime/provider account, installation owner, or durable conversation owner. If the participant identity is unavailable, stop before committing.
    If the repository uses the Developer Certificate of Origin (a `DCO` file at its root, a contributing guide that asks for `Signed-off-by`, or a DCO check on its PRs), also run `bash skills/github/scripts/commit-signoff.sh OWNER/REPO` against the repository the commit goes to (the fork, for a fork PR). It prints `Signed-off-by: NAME <EMAIL>` for the author GitHub records for the current identity; a DCO check compares that line with the author exactly, and no read-only API reports the commit email, so do not build the line yourself. It briefly creates and deletes a `nuphos/signoff-probe-*` branch. Run it again whenever the setup identity changes.
 2. Work from the target branch's current SHA. For a new PR, create a new branch at the base branch SHA using `gh api repos/OWNER/REPO/git/refs -f ref=refs/heads/BRANCH -f sha=BASE_SHA`.
 3. Prepare a JSON payload file for the mutation below. Include the complete new contents of each changed file as base64 in `fileChanges.additions`; include removed paths in `fileChanges.deletions`. Omit unchanged files. Add the participant and runtime trailers to `message.body`, after a blank line, followed by the `Signed-off-by` line when the repository uses the DCO.
@@ -241,6 +241,8 @@ the selected `installationId`, `repository` (`owner/repo`) and PR `number`.
 For Linear pass `provider: linear`, the selected binding's `workspaceId` and
 `issueId` (UUID or identifier). This is separate from Linear's Nuphos session
 attachment; retain that attachment too. Do not bind unrelated search results.
+
+A PR opened by the Nuphos App or by someone who can push is linked automatically when its head commit carries this session's sealed `Nuphos-Link` trailer for that branch; bind it yourself when it does not.
 
 Bound GitHub PR events durably wake this conversation with its existing permissions.
 A receipt means the binding exists, not that an event was delivered or that checks

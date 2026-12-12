@@ -54,19 +54,14 @@ export function withChatSections(
     agents.items.flatMap((item) => item.channelAgentIds ?? item.botChannelOf ?? []),
   )
   const sessionOf = (item: Item) => item.key.replace('agent-session:', '')
-  const copies = new Set(agents.items.filter((item) => item.botNested).map((item) => item.key))
-  const isChat = (item: Item) =>
-    item.channel || item.botNested || (item.bot && !chatted.has(sessionOf(item)))
-  // Read ancestry from the original rows, before Bot-chat copies reparent them.
-  const originals = new Map(
-    agents.items.filter((item) => !item.botNested).map((item) => [item.key, item]),
-  )
+  const isChat = (item: Item) => item.channel || (item.bot && !chatted.has(sessionOf(item)))
+  const byKey = new Map(agents.items.map((item) => [item.key, item]))
   const owners = new Map(
-    [...originals].map(([key, item]) => [
-      key,
+    agents.items.map((item) => [
+      item.key,
       nearestBot(
         item.parentKey,
-        (parent) => originals.get(parent),
+        (parent) => byKey.get(parent),
         (row) => Boolean(row.bot),
         (row) => row.parentKey,
       ),
@@ -80,22 +75,24 @@ export function withChatSections(
       if (!chatByBot.has(botId)) chatByBot.set(botId, item.key)
   }
   const chats = agents.items
-    .filter((item) => isChat(item) || (owners.get(item.key) && !copies.has(item.key)))
+    .filter((item) => isChat(item) || owners.get(item.key))
     .map((item) => {
       const owner = owners.get(item.key)
 
       return {
         ...item,
         description: undefined,
-        ...(owner &&
-          !item.botNested && {
-            botNested: true,
-            task: true,
-            // The Bot's own row is replaced by its chat; descendants keep their parents.
-            ...(item.parentKey === owner.key && {
-              parentKey: chatByBot.get(sessionOf(owner)) ?? item.parentKey,
-            }),
+        ...(owner && {
+          botNested: true,
+          task: true,
+          // The Bot's one dot is its own messages, folded or not: its Tasks carry no unread.
+          unread: false,
+          ...(item.dot === 'unread' && { dot: null }),
+          // The Bot's own row is replaced by its chat; descendants keep their parents.
+          ...(item.parentKey === owner.key && {
+            parentKey: chatByBot.get(sessionOf(owner)) ?? item.parentKey,
           }),
+        }),
         // Bots shows faces: a Bot not yet in its chat wears its own, as its chat will.
         ...(item.bot && {
           iconNode: item.face,
@@ -106,7 +103,7 @@ export function withChatSections(
   // A Task is one line: its runtime icon and title, no latest message.
   const tasks = projects(
     agents.items
-      .filter((item) => !item.channel && !item.bot && !item.botNested && !owners.get(item.key))
+      .filter((item) => !item.channel && !item.bot && !owners.get(item.key))
       .map(({ preview: _preview, time: _time, ...item }) => ({ ...item, task: true })),
   )
 

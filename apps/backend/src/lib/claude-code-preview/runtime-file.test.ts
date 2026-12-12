@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import * as transfers from '@/lib/file-transfer/service'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 
 import { controlRegistry } from './agent-chat-registry'
 import { readRuntimeFile, parseRuntimeFile, shareRuntimeFile } from './runtime-file'
@@ -18,11 +17,10 @@ useRuntimeCatalog({
     id: 'r',
     provider: 'codex',
     status: 'active',
-    kind: 'external',
+    kind: 'development',
   }),
-  developmentRuntimeEndpoint: () => {},
+  developmentRuntimeEndpoint: () => endpoint,
 })
-useRuntimeRegistry({ resolveTeamRuntimeEndpoints: async () => [endpoint] })
 let restore = () => {}
 
 afterEach(() => restore())
