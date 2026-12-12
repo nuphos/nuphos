@@ -78,7 +78,7 @@ export function ReactionChips({
                   target && void setReaction(target, messageId, reactions, group.emoji, !mine)
                 }
                 className={clsx(
-                  'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[12px] tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
+                  'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[12px] tabular-nums transition-colors outline-none focus-visible:ring-1 focus-visible:ring-line-focus',
                   mine
                     ? 'border-line-focus/70 bg-state-selected text-main'
                     : 'border-line-control/60 text-secondary',
@@ -134,7 +134,7 @@ export function AddReactionButton({
         title={t('Add reaction')}
         aria-label={t('Add reaction')}
         className={clsx(
-          'inline-flex shrink-0 items-center justify-center text-tertiary transition-colors outline-none hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus data-[popup-open]:bg-state-hover data-[popup-open]:text-main data-[popup-open]:opacity-100',
+          'inline-flex shrink-0 items-center justify-center text-tertiary transition-colors outline-none hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus data-[popup-open]:bg-state-hover data-[popup-open]:text-main data-[popup-open]:opacity-100',
           className,
         )}
       >

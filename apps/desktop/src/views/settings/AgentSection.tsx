@@ -168,7 +168,7 @@ export function AgentSection({
                   type="button"
                   aria-label={t('Close')}
                   onClick={close}
-                  className="titlebar-no-drag rounded-md p-1.5 text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus"
+                  className="titlebar-no-drag rounded-md p-1.5 text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus"
                 >
                   <X className="h-4 w-4" />
                 </button>

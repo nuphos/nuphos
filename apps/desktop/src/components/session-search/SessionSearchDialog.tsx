@@ -193,7 +193,7 @@ export function SessionSearchDialog({
                     aria-keyshortcuts="Tab"
                     onClick={() => switchMode(mode === 'people' ? 'sessions' : 'people')}
                     className={clsx(
-                      'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs focus-visible:outline focus-visible:outline-2',
+                      'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs focus-visible:outline focus-visible:outline-1',
                       mode === 'people'
                         ? 'bg-state-selected text-main'
                         : 'text-tertiary hover:bg-state-hover hover:text-main',

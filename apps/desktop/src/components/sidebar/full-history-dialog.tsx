@@ -149,7 +149,7 @@ export function FullHistoryDialog({
               <span className="flex-1" />
               <Dialog.Close
                 aria-label={t('Close history')}
-                className="flex items-center gap-2 rounded hover:text-main focus-visible:outline focus-visible:outline-2"
+                className="flex items-center gap-2 rounded hover:text-main focus-visible:outline focus-visible:outline-1"
               >
                 <span>{t('Close')}</span>
                 <Kbd combo="esc" />

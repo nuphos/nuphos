@@ -12,7 +12,7 @@ import { artifactFileName } from './artifactPayload'
 import type { ArtifactVersion } from './artifactPayload'
 
 const TRIGGER =
-  'titlebar-no-drag relative flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line-control px-2 text-[12px] font-medium text-secondary outline-none transition-colors hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus data-[popup-open]:bg-state-selected data-[popup-open]:text-main disabled:opacity-50'
+  'titlebar-no-drag relative flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line-control px-2 text-[12px] font-medium text-secondary outline-none transition-colors hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus data-[popup-open]:bg-state-selected data-[popup-open]:text-main disabled:opacity-50'
 
 /**
  * Share inside the team: a link that opens this version beside its chat for

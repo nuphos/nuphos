@@ -12,7 +12,7 @@ import type { OpenLink } from './LocalUrlChip'
 import type { LocalUrl } from './localUrls'
 
 const CARD =
-  'group/local block w-full max-w-[520px] overflow-hidden rounded-xl border border-line-control bg-main text-main no-underline transition-colors duration-150 hover:border-line-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none'
+  'group/local block w-full max-w-[520px] overflow-hidden rounded-xl border border-line-control bg-main text-main no-underline transition-colors duration-150 hover:border-line-control focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus motion-reduce:transition-none'
 
 /** A captured page above a quiet footer; unopened URLs keep just the footer. */
 export function LocalPreviewCard({

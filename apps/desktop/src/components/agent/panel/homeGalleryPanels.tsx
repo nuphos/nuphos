@@ -14,7 +14,7 @@ import type { NuphosDashboard } from '../../../dashboards/schema'
 type PanelOption = { id: string; title: string }
 
 const rowClass =
-  'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none transition-colors hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-line-focus'
+  'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none transition-colors hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-line-focus'
 
 function Skeleton() {
   return (

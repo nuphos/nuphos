@@ -90,7 +90,7 @@ function CheckRow({ check }: { check: GithubPRCheck }) {
 function ChecksRow({ checks, summary }: { checks: GithubPRCheck[]; summary: StatusSummary }) {
   return (
     <Collapsible.Root>
-      <Collapsible.Trigger className="group flex w-full items-start gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus">
+      <Collapsible.Trigger className="group flex w-full items-start gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus">
         <StatusRow summary={summary} />
         <ChevronRight
           className="mt-1.5 h-4 w-4 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-90"

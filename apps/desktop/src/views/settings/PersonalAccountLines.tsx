@@ -27,7 +27,7 @@ export function PersonalAccountLines({
 }) {
   return (
     <div className="t-collapse" data-open={accounts.length > 0}>
-      <div className="t-collapse-inner">
+      <div className="t-collapse-inner px-px pb-px">
         {accounts.map((account) => (
           <div key={account.id} className="mt-1.5 flex items-center gap-2">
             <p

@@ -12,7 +12,7 @@ import type { ToolPart } from './parts'
 import type { ReactNode } from 'react'
 
 export const disclosureControlClass =
-  '-mx-1.5 rounded-md px-1.5 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus'
+  '-mx-1.5 rounded-md px-1.5 py-0.5 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus'
 
 /**
  * Extended thinking: a shimmer line while the model is mid-

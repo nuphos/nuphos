@@ -71,7 +71,7 @@ export function RuntimeTiles({
           data-runtime-add=""
           className={clsx(
             TILE,
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
+            'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus',
             locked ? 'cursor-default opacity-50' : 'hover:bg-state-hover',
             adding && 'ring-1 ring-line-focus',
           )}

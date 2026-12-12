@@ -31,7 +31,7 @@ const STATUS: Record<ThreadStatus, { label: string; icon?: LucideIcon; tone: str
 const BADGE =
   'group/thread inline-flex max-w-full items-center gap-2 rounded-lg border border-line-control bg-state-selected px-2 py-1.5 text-[13px] text-main no-underline transition-colors duration-150 motion-reduce:transition-none'
 const LINKED =
-  'hover:border-line-control hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus'
+  'hover:border-line-control hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus'
 
 function StatusLabel({ status, pending }: { status: ThreadStatus; pending: boolean }) {
   const {

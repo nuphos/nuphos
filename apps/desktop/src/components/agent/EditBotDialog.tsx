@@ -70,7 +70,7 @@ function PageNav({
             document.getElementById(`${formId}-${next}`)?.focus()
           }}
           className={clsx(
-            'flex h-8 items-center gap-2 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-line-focus',
+            'flex h-8 items-center gap-2 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-line-focus',
             page === id
               ? 'bg-surface-sunken text-main'
               : 'text-secondary hover:bg-state-hover hover:text-main',

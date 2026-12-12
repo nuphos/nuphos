@@ -187,7 +187,9 @@ export function Conversation({
         </ChatColumn>
       </div>
       <TurnRail messages={tab.messages} scrollRef={ref} onBeforeJump={lockScrollToHistory} />
-      {jump.show && <JumpToLatestButton unseen={jump.unseen} onClick={scrollToBottom} />}
+      {jump.show && (
+        <JumpToLatestButton unseen={jump.unseen} onClick={scrollToBottom} overlayHeight={room} />
+      )}
       {feedbackCommentFor && (
         <FeedbackCommentDialog
           onClose={() => setFeedbackCommentFor(null)}

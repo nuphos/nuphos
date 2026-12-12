@@ -240,7 +240,7 @@ export function BrowserView({
               type="button"
               className={clsx(
                 buttonClass,
-                'ml-1 outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
+                'ml-1 outline-none focus-visible:ring-1 focus-visible:ring-line-focus',
                 comments.active &&
                   '!bg-state-selected !text-primary ring-1 ring-inset ring-line-focus hover:!bg-state-selected',
               )}

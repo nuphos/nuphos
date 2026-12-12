@@ -18,7 +18,7 @@ export type ButtonProps = Omit<BaseButton.Props, 'className'> & {
 const baseClasses =
   'inline-flex cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap ' +
   'transition-[background-color,color,opacity,transform,box-shadow] duration-[160ms] motion-reduce:transition-none ease-out outline-none ' +
-  'enabled:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:ring-offset-1 ' +
+  'enabled:active:scale-[0.97] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus ' +
   'focus-visible:ring-offset-surface-sheet ' +
   'disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed'
 

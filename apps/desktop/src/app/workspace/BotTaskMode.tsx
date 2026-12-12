@@ -106,7 +106,7 @@ function BotTaskBody({
         <button
           type="button"
           onClick={requestClose}
-          className="titlebar-no-drag flex h-7 flex-shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-secondary hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-line-focus"
+          className="titlebar-no-drag flex h-7 flex-shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-secondary hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-line-focus"
         >
           <ArrowLeft className="size-4" strokeWidth={1.7} />
           {t('Back to chat')}

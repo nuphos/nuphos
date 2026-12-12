@@ -96,7 +96,7 @@ export function GalleryRail({
                 document.getElementById(`${tabsId}-${String(next)}`)?.focus()
               }}
               className={clsx(
-                'flex h-8 flex-none items-center gap-2 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-line-focus',
+                'flex h-8 flex-none items-center gap-2 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus',
                 selected
                   ? 'bg-surface-sunken text-main'
                   : 'text-secondary hover:bg-state-hover hover:text-main',
@@ -230,7 +230,7 @@ export function AddCardButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-control text-[12px] text-tertiary outline-none transition-colors hover:border-line-control hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none"
+      className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-control text-[12px] text-tertiary outline-none transition-colors hover:border-line-control hover:text-main focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus motion-reduce:transition-none"
     >
       <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
       {t('Add card')}
@@ -253,7 +253,7 @@ export function GalleryHeader({ said }: { said: string }) {
       </div>
       <Dialog.Close
         aria-label={t('Close')}
-        className="-mr-1.5 rounded-md p-1 text-tertiary outline-none transition-colors hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus"
+        className="-mr-1.5 rounded-md p-1 text-tertiary outline-none transition-colors hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus"
       >
         <X className="h-4 w-4" strokeWidth={1.8} />
       </Dialog.Close>

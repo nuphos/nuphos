@@ -73,7 +73,7 @@ export function LabelPicker({
               onClick={() => !checked && onPick(option)}
               className={clsx(
                 'group pointer-events-auto absolute inset-x-3 inset-y-0 rounded-xl outline-none',
-                'focus-visible:ring-2 focus-visible:ring-line-focus',
+                'focus-visible:ring-1 focus-visible:ring-line-focus',
                 !checked && 'enabled:cursor-pointer',
               )}
             >

@@ -63,7 +63,7 @@ export function TurnInterruptedPartView({ part }: { part: TurnInterruptedPart })
             <button
               type="button"
               onClick={retry}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-state-hover hover:text-main outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-state-hover hover:text-main outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus"
               title={t('Retry')}
               aria-label={t('Retry')}
             >
