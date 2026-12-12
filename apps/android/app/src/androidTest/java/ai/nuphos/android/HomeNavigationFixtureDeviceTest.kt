@@ -895,6 +895,30 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    /** iOS's inline bar: Close leading, the title centred, Add computer trailing and opening the connect guide. */
+    @Test fun computersSheetHeaderMatchesIosAndAddsAComputer() {
+        render()
+        select("runtimes")
+        val close = compose.onNodeWithTag("home-runtimes-close").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val add = compose.onNodeWithTag("home-runtimes-add").assertIsDisplayed().assertContentDescriptionEquals("Add computer")
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Computers & runtimes").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(close.right <= title.left && title.right <= add.left)
+        // The sheet is its own full-width window, so centre against the screen rather than one root.
+        assertEquals(app.resources.displayMetrics.widthPixels / 2f, title.center.x, 2f)
+        shot("computers-header")
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        val setup = app.getString(ai.nuphos.android.R.string.box_setup)
+        waitText(setup)
+        shot("computers-add")
+        // Closing the guide hands control back to the header, so + opens it again.
+        compose.onNode(hasContentDescription(app.getString(ai.nuphos.android.R.string.agent_close_runtime_picker))).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithText(setup).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("home-runtimes-add").performClick()
+        waitText(setup)
+        noWrites()
+    }
+
     @Test fun computersSheetSurvivesSavedState() {
         val restoration = StateRestorationTester(compose)
         render(restoration = restoration)
