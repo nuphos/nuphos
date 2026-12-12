@@ -107,7 +107,7 @@
     <string name="chat_share_search_teammates">팀원 검색</string>
     <string name="chat_share_no_teammates">추가할 팀원이 없습니다</string>
     <string name="chat_share_computer_title">이 컴퓨터 사용 권한도 줄까요?</string>
-    <string name="chat_share_computer_body">이 사용자를 작업에 추가하면 이 컴퓨터도 사용할 수 있게 됩니다. 계속할까요?</string>
+    <string name="chat_share_computer_body">이 사람을 작업에 추가하면 파일, 로그인, 데스크톱을 포함해 이 컴퓨터도 사용할 수 있게 됩니다. 신뢰하는 사람만 추가하세요. 계속할까요?</string>
     <string name="chat_continue">계속</string>
     <string name="chat_share_update_failed">공유 설정을 업데이트하지 못했습니다</string>
     <string name="chat_scroll_to_latest">최신 메시지로 스크롤</string>

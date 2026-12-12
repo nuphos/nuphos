@@ -107,7 +107,7 @@
     <string name="chat_share_search_teammates">ค้นหาเพื่อนร่วมทีม</string>
     <string name="chat_share_no_teammates">ไม่มีเพื่อนร่วมทีมให้เพิ่ม</string>
     <string name="chat_share_computer_title">ให้สิทธิ์ใช้คอมพิวเตอร์เครื่องนี้ด้วยไหม</string>
-    <string name="chat_share_computer_body">การเพิ่มบุคคลนี้ในงานจะทำให้เขาใช้คอมพิวเตอร์เครื่องนี้ได้ด้วย ดำเนินการต่อไหม</string>
+    <string name="chat_share_computer_body">การเพิ่มบุคคลนี้ในงานจะให้เขาใช้คอมพิวเตอร์เครื่องนี้ได้ด้วย รวมถึงไฟล์ การเข้าสู่ระบบ และเดสก์ท็อป เพิ่มเฉพาะคนที่ไว้ใจ ดำเนินการต่อไหม</string>
     <string name="chat_continue">ดำเนินการต่อ</string>
     <string name="chat_share_update_failed">ไม่สามารถอัปเดตการแชร์ได้</string>
     <string name="chat_scroll_to_latest">เลื่อนไปที่ล่าสุด</string>

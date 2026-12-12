@@ -107,7 +107,7 @@
     <string name="chat_share_search_teammates">チームメンバーを検索</string>
     <string name="chat_share_no_teammates">追加できるチームメンバーはいません</string>
     <string name="chat_share_computer_title">このコンピューターの使用も許可しますか？</string>
-    <string name="chat_share_computer_body">このユーザーをタスクに追加すると、このコンピューターも使用できるようになります。続行しますか？</string>
+    <string name="chat_share_computer_body">このユーザーをタスクに追加すると、ファイル・ログイン・デスクトップを含め、このコンピューターも使えるようになります。信頼できる人だけを追加してください。続行しますか？</string>
     <string name="chat_continue">続行</string>
     <string name="chat_share_update_failed">共有設定を更新できませんでした</string>
     <string name="chat_scroll_to_latest">最新までスクロール</string>
