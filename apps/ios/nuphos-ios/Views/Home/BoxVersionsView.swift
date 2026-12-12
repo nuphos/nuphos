@@ -22,7 +22,7 @@ struct BoxVersionsView: View {
 
     var body: some View {
         Form {
-            Section("Versions") {
+            Section {
                 if let update {
                     ForEach(BoxUpdate.rows(update)) { row in
                         LabeledContent(row.id == BoxUpdate.runtime ? String(localized: "Nuphos runtime") : RuntimeInstance.Provider.name(row.id)) {

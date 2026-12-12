@@ -40,6 +40,7 @@ final class BoxUpdateUITests: XCTestCase {
 
         let open = app.buttons["versions-device:box-1"]
         XCTAssertTrue(open.waitForExistence(timeout: 30), "A Box has no Versions and updates")
+        attach(app, "0 Computers")
         open.tap()
         XCTAssertTrue(text(app, "→ 0.31.0").waitForExistence(timeout: 10), "The newer runtime is not offered")
         XCTAssertTrue(text(app, "→ 2.1.346").exists, "The newer Claude Code is not offered")
