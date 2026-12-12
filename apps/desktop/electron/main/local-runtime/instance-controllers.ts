@@ -210,9 +210,7 @@ export class InstanceControllers {
     } finally {
       // Async: an agent's directory can hold hundreds of thousands of files, and a sync delete
       // would stop this host from answering its tunnel until the backend drops it.
-      // Retried: on Windows openab can exit before taskkill has ended its agents, and a
-      // file still open there fails the delete with EBUSY (#6707).
-      await rm(dir, { recursive: true, force: true, maxRetries: 5 })
+      await rm(dir, { recursive: true, force: true })
     }
   }
 

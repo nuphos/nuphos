@@ -228,16 +228,18 @@ test(
 )
 
 // #6707: on Windows `kill('SIGTERM')` ended openab alone; its agents kept running in the
-// workspace and removing the agent failed with EBUSY.
-test('on Windows, stopping openab ends its whole process tree with taskkill', async (t) => {
+// workspace and removing the agent failed with EBUSY. taskkill can exit after openab, so
+// stop() waits for it: only then are the agents gone.
+test('on Windows, stopping openab ends its process tree and waits for taskkill', async (t) => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')
   const systemRoot = process.env.SystemRoot
   const spawned: [string, readonly string[]][] = []
+  const taskkill = new EventEmitter()
 
   t.mock.method(childProcess, 'spawn', (file: string, args: readonly string[]) => {
     spawned.push([file, args])
 
-    return new EventEmitter() as ChildProcess
+    return taskkill as ChildProcess
   })
   syncBuiltinESMExports()
   Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
@@ -259,10 +261,16 @@ test('on Windows, stopping openab ends its whole process tree with taskkill', as
   const runtime = new OpenabProcess()
 
   Reflect.set(runtime, 'child', openab)
-  const stopped = runtime.stop()
+  let settled = false
+  const stopped = runtime.stop().then(() => {
+    settled = true
+  })
 
   assert.deepEqual(spawned, [['C:\\Windows\\System32\\taskkill.exe', ['/pid', '4242', '/T', '/F']]])
   assert.equal(kill.mock.callCount(), 0, 'kill() would end openab alone')
   openab.emit('exit', 1, null)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, false, 'stop() resolved before taskkill had ended the agents')
+  taskkill.emit('exit', 0, null)
   await stopped
 })

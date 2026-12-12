@@ -109,7 +109,7 @@ export function adapterRpc(child: ChildProcess, fail: (error: Error) => void): A
 export function endTree(child: ChildProcess) {
   if (child.pid == null) return
   if (process.platform === 'win32') {
-    taskkillTree(child.pid)
+    void taskkillTree(child.pid)
 
     return
   }

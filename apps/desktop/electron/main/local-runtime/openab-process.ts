@@ -282,12 +282,12 @@ export class OpenabProcess {
 
     return new Promise((resolve) => {
       const timer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS)
+      const treeEnded = terminateTree(child)
 
       child.once('exit', () => {
         clearTimeout(timer)
-        resolve(this.reaped)
+        resolve(treeEnded.then(() => this.reaped))
       })
-      terminateTree(child)
     })
   }
 
