@@ -611,10 +611,11 @@ fun HomeScreen(
                     ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
                 }
             } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
-                Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.shell_choose_workspace))
-                    Button(onClick = { showSetup = true }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.shell_set_up_workspace)) }
+                // As iOS's AgentPage: the shared setup empty state, centred on the canvas.
+                Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)) {
+                    ai.nuphos.android.ui.components.SetupEmptyState(stringResource(R.string.shell_no_team_title),
+                        stringResource(R.string.shell_no_team_body), stringResource(R.string.shell_set_up_workspace),
+                        { showSetup = true }, tag = "home.no-team")
                 }
             } else if (unavailablePage) {
                 Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.Center) {

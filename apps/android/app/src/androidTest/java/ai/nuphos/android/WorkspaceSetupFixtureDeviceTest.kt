@@ -270,8 +270,8 @@ class WorkspaceSetupFixtureDeviceTest {
     }
     @Test fun actualHomeEmptyEntryOpensNativeSetup() {
         renderHome(emptyList())
-        waitText("Choose or set up a team to get started.")
-        compose.onNodeWithText("Set up a team").performClick()
+        waitText("Welcome to Nuphos"); waitText("Create or join a team to get started.")
+        compose.onNodeWithTag("home.no-team.action").performClick()
         waitText("Team name"); waitText("Join Fixture Beta")
     }
     @Test fun homeSheetOpensFullyExpandedAndClosesAfterCreate() {
