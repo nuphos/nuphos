@@ -1,9 +1,9 @@
-import { isThrottlingError } from '@smithy/service-error-classification'
+import { isThrottlingError, isTransientError } from '@smithy/service-error-classification'
 
 // Match Hono's registered route template, never a user-supplied URL segment.
 // A numeric status from another integration must not opt it into this policy.
 const cloudRoute =
-  /^\/(?:agent-sessions\/:sessionId\/)?teams\/:teamId\/(?:(aws|azure|aliyun|tencent|huawei|volcengine|cloudflare|hetzner|linode)-accounts|gcp-projects)(?:\/|$)/
+  /^\/(?:(?:agent-sessions\/)?:sessionId\/)?teams\/:teamId\/(?:(aws|azure|aliyun|tencent|huawei|volcengine|cloudflare|hetzner|linode)-accounts|gcp-projects)(?:\/|$)/
 
 function accessDeniedCode(provider: string) {
   if (provider === 'gcp') return 'gcp_permission_denied'
@@ -41,7 +41,6 @@ type CloudError = {
   code?: number | string
   status?: number
   name?: string
-  $retryable?: { throttling?: boolean }
   $metadata?: { httpStatusCode?: number }
   $response?: { headers?: Record<string, string> }
   response?: {
@@ -78,8 +77,17 @@ type CloudResponse = {
   retryAfter?: string
 }
 
-function awsThrottle(e: CloudError) {
-  return isThrottlingError({ name: e.name ?? '', message: '', $retryable: e.$retryable })
+function classify(provider: string, upstreamStatus: number, err: object) {
+  const aws = provider === 'aws' ? (err as Parameters<typeof isThrottlingError>[0]) : undefined
+
+  if (upstreamStatus === 429 || (aws && isThrottlingError(aws))) {
+    return { status: 503, code: 'cloud_rate_limited' } as const
+  }
+  if (upstreamStatus === 408 || (aws && isTransientError(aws))) {
+    return { status: 503, code: 'cloud_transient_error' } as const
+  }
+
+  return cloudResponse(provider, upstreamStatus)
 }
 
 function providerErrorCode(e: CloudError) {
@@ -100,17 +108,13 @@ export function cloudErrorResponse(err: unknown, route: string): CloudResponse |
   if (!match) return { status: 503, code: 'cloud_api_error', upstreamStatus } as const
 
   const provider = match[1] ?? 'gcp'
-  // Smithy also marks throttles that AWS reports as 400, e.g. throttled STS calls.
-  const throttled = upstreamStatus === 429 || (provider === 'aws' && awsThrottle(e))
-  const response = throttled
-    ? ({ status: 503, code: 'cloud_rate_limited' } as const)
-    : cloudResponse(provider, upstreamStatus)
+  const response = classify(provider, upstreamStatus, err)
 
   return {
     ...response,
     upstreamStatus,
     provider,
     providerCode: providerErrorCode(e),
-    retryAfter: throttled ? retryAfter(e) : undefined,
+    retryAfter: response.status === 503 ? retryAfter(e) : undefined,
   }
 }

@@ -125,6 +125,30 @@ describe('cloud provider routes', () => {
   test.each([
     [
       `${agent}/aws-accounts/:accountId/credentials`,
+      { name: 'RequestTimeoutException', $metadata: { httpStatusCode: 400 } },
+      503,
+      'cloud_transient_error',
+    ],
+    [
+      `${team}/aws-accounts/:accountId/credentials`,
+      { $retryable: {}, $metadata: { httpStatusCode: 400 } },
+      503,
+      'cloud_transient_error',
+    ],
+    [
+      `${team}/gcp-projects/:projectId/credentials`,
+      { response: { status: 408 } },
+      503,
+      'cloud_transient_error',
+    ],
+    [
+      '/:sessionId/teams/:teamId/aws-accounts/:accountId/credentials',
+      { $metadata: { httpStatusCode: 403 } },
+      409,
+      'aws_access_denied',
+    ],
+    [
+      `${agent}/aws-accounts/:accountId/credentials`,
       { $metadata: { httpStatusCode: 403 } },
       409,
       'aws_access_denied',
@@ -148,9 +172,11 @@ describe('cloud provider routes', () => {
     })
     const res = await app.request(path.replaceAll(/:\w+/g, 'id'))
 
-    expect(res.status).toBe(status)
-    expect(await res.json()).toMatchObject({
-      error: { code, message: 'provider message', upstreamStatus: expect.any(Number) },
+    const body = await res.json()
+
+    expect({ status: res.status, body }).toMatchObject({
+      status,
+      body: { error: { code, message: 'provider message', upstreamStatus: expect.any(Number) } },
     })
   })
 
