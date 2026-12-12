@@ -38,11 +38,18 @@ const scenario: Scenario = {
       // landed, so wait until both gauges stay for a second.
       const gauges = details.getByRole('progressbar', { name: 'Usage remaining' })
 
+      const seen: string[] = []
+
       await until('the usage gauges of Bot details to settle', async () => {
-        if ((await gauges.count()) !== 2) return false
+        const first = await gauges.count()
+
+        seen.push(`${first}:${(await details.innerText()).replaceAll('\n', ' | ').slice(0, 160)}`)
+        if (first !== 2) return false
         await page.waitForTimeout(1_000)
 
         return (await gauges.count()) === 2
+      }).catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${seen.slice(-12).join('\n')}`, { cause: error })
       })
       const bars = await gauges.count()
 
