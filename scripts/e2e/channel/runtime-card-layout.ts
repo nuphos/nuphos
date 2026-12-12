@@ -137,13 +137,15 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
       underModel === TRANSPARENT,
       underModel,
     )
-    await details.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}.png` })
+    // The page is shot, not the panel: an element shot resizes the page to the panel for a moment,
+    // which leaves the pointer outside a floating panel and closes it (#6793).
+    await page.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}.png` })
     await gauges.first().hover()
     await page.waitForTimeout(250)
     const onGauge = await trigger.evaluate((b) => getComputedStyle(b).backgroundColor)
 
     check(`${state} ${name}: a gauge lights the whole button`, onGauge !== TRANSPARENT, onGauge)
-    await details.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}-hover.png` })
+    await page.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}-hover.png` })
   }
   // A keyboard user's focus ring covers both rows. A key press puts the page in keyboard mode, where
   // a focus shows its ring. The pointer leaves the gauge for the Model row first: a floating panel
@@ -160,7 +162,7 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
 
   check(`${state}: the focused button shows a ring`, focus.focused && focus.ring, focus)
   check(`${state}: the button is described by its usage`, Boolean(focus.description?.trim()), focus)
-  await details.screenshot({ path: `${artifacts}/runtime-card-${state}-focus.png` })
+  await page.screenshot({ path: `${artifacts}/runtime-card-${state}-focus.png` })
 }
 
 const scenario: Scenario = {
@@ -173,8 +175,8 @@ const scenario: Scenario = {
     try {
       await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
       await openBotChat(page)
-      // A floating panel can close under the pointer in this chain (#6793), so each hover below
-      // reopens it first. The Browser tab an earlier scenario leaves open is closed as well.
+      // A floating panel closes once the pointer leaves it, so each hover below reopens it first.
+      // The Browser tab an earlier scenario leaves open is closed as well.
       for (const tab of await page.getByRole('button', { name: /^Close tab Browser/ }).all()) {
         await tab.dispatchEvent('click')
       }
