@@ -230,9 +230,16 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// A project row on Tasks, which stands for a folder rather than a conversation.
     var isProject: Bool { sessionId.hasPrefix(ConversationNesting.projectPrefix) }
 
-    /// An open question waits on the viewer.
-    var attentionInputRequests: [InputRequest] { (inputRequests ?? []).filter { !["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference" } }
-    var isWaiting: Bool { !attentionInputRequests.isEmpty }
+    /// An open question waits on the viewer, unless its owner snoozed it until a time still to come;
+    /// a Bot's own setup preferences don't count while it is being set up.
+    var isWaiting: Bool { waiting(at: .now) }
+
+    /// `isWaiting` at `now`: a snoozed question stays open where it was asked, but waits on nobody till its time.
+    func waiting(at now: Date) -> Bool {
+        (inputRequests ?? []).contains {
+            (!["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference") && !$0.isSnoozed(at: now)
+        }
+    }
 
     var ownsChat: Bool { isOwner == true && readOnly != true }
 
