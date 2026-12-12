@@ -1,0 +1,96 @@
+lg2 (holzschu/libgit2 examples/common.c) for the in-process shell: HTTPS username/password
+credentials come from the app's nuphos_git_credential (src/git_credential.rs) instead of a
+prompt that reads /dev/null, and an invalid TLS certificate is refused without asking.
+
+--- a/examples/common.c
++++ b/examples/common.c
+@@ -21,6 +21,7 @@
+ # include <dirent.h>
+ #endif
+ #include <errno.h>
++#include <dlfcn.h>
+ #include <limits.h>
+ 
+ #include <git2_features.h>
+@@ -439,7 +440,55 @@
+ 
+ 	return result;
+ }
++
++#if TARGET_OS_IPHONE
++/*
++ * Nuphos: HTTPS username/password credentials come from the app, never from a prompt (the
++ * shell's stdin is /dev/null). The app exports nuphos_git_credential from its main executable;
++ * it fetches the conversation's GitHub token in memory and returns the account login and token.
++ * They are handed to libgit2 and cleared here, never written or printed.
++ */
++typedef int (*nuphos_git_credential_fn)(const char *url, const char *thread,
++		char **user, char **pass, char **message);
++
++/*
++ * The URL a credential was last supplied for. Another request for the same URL in the same
++ * command means it was rejected; a different github.com URL (another submodule) gets its own.
++ */
++static __thread char *nuphos_supplied_url;
+ 
++static int nuphos_https_credential(git_credential **out, const char *url)
++{
++	nuphos_git_credential_fn fn;
++	char *user = NULL, *pass = NULL, *message = NULL;
++	int error;
++
++	if (nuphos_supplied_url != NULL && strcmp(nuphos_supplied_url, url) == 0) {
++		fprintf(stderr, "lg2: GitHub rejected the selected account's credential, or it lacks access to this repository.\n");
++		return GIT_EUSER;
++	}
++	fn = (nuphos_git_credential_fn) dlsym(RTLD_MAIN_ONLY, "nuphos_git_credential");
++	if (fn == NULL) {
++		fprintf(stderr, "lg2: HTTPS credentials are not available in this app.\n");
++		return GIT_EUSER;
++	}
++	if (fn(url, getenv("CODEX_THREAD_ID"), &user, &pass, &message) != 0) {
++		fprintf(stderr, "%s\n", message != NULL ? message : "lg2: could not get a credential.");
++		free(message);
++		return GIT_EUSER;
++	}
++	error = git_credential_userpass_plaintext_new(out, user, pass);
++	if (error == 0) {
++		free(nuphos_supplied_url);
++		nuphos_supplied_url = strdup(url);
++	}
++	memset(pass, 0, strlen(pass));
++	free(pass);
++	free(user);
++	return error;
++}
++#endif
++
+ int cred_acquire_cb(git_credential **out,
+ 		const char *url,
+ 		const char *username_from_url,
+@@ -453,6 +502,11 @@
+ 	git_config_entry *entry = NULL;
+ 
+ 	UNUSED(url);
++#if TARGET_OS_IPHONE
++	if ((allowed_types & GIT_CREDENTIAL_USERPASS_PLAINTEXT) && !(allowed_types & GIT_CREDENTIAL_SSH_KEY)
++			&& url != NULL && strncmp(url, "https://", 8) == 0)
++		return nuphos_https_credential(out, url);
++#endif
+ 	/* Get username, password, identityFile from config */
+ 	if (repo != NULL)
+ 		error = git_repository_config(&cfg, repo);
+@@ -932,6 +986,13 @@
+ 	}
+ #endif
+ 
++#if TARGET_OS_IPHONE
++	/* Nuphos: an invalid TLS certificate is refused without asking (stdin is /dev/null). */
++	if (cert->cert_type != GIT_CERT_HOSTKEY_LIBSSH2) {
++		fprintf(stderr, "lg2: the TLS certificate for %s is not valid; not connecting.\n", hostname);
++		return -1;
++	}
++#endif
+ 	printf("Certificate for host '%s' may not be valid.\n", hostname);
+ 	ask(&do_connect, "Connect anyway? yes/[n] ", 0);
+ 

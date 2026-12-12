@@ -13,6 +13,7 @@ mod commands;
 // Used only by `shell`; built everywhere so the host tests cover it.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 mod exit_status;
+mod git_credential;
 #[cfg(target_os = "ios")]
 mod shell;
 mod nuphos;
@@ -88,6 +89,11 @@ fn workspace() -> PathBuf {
     root().join("workspace")
 }
 
+/// The runtime's tokio runtime, once `nr_init` ran.
+pub(crate) fn runtime() -> Option<&'static tokio::runtime::Runtime> {
+    RUNTIME.get()
+}
+
 fn state() -> &'static tokio::sync::Mutex<State> {
     STATE.get_or_init(|| tokio::sync::Mutex::new(State::default()))
 }
@@ -138,6 +144,7 @@ pub unsafe extern "C" fn nr_init(root: *const c_char) -> i32 {
         // Must happen before Codex builds its first local environment.
         shell::install(&root);
     }
+    git_credential::link();
     let _ = ROOT.set(root);
     let built = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
@@ -668,6 +675,7 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
                 t.kick.notify_one();
             }
             st.agent = None;
+            git_credential::clear();
             emit(json!({"stopped": {"deviceId": st.device_id}}));
         }
         "chatgptLogout" => {
@@ -693,6 +701,7 @@ async fn dispatch(name: &str, cmd: &Value) -> Result<()> {
                 t.running.store(false, Ordering::SeqCst);
                 t.kick.notify_one();
             }
+            git_credential::clear();
             let device = device_id()?;
             let removed = nuphos::delete_device(api, token, &device).await?;
             let revoked = match cmd["cliTokenId"].as_str() {
