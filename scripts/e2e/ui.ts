@@ -133,6 +133,9 @@ export async function closeEditBot(page: Page) {
   if (!(await dialog.isVisible())) return
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
+  // The details behind it still settle once the dialog is gone; a press before then can land on
+  // a control that detaches.
+  await page.waitForTimeout(1_000)
 }
 
 /** The runtime or model control: a Bot chat's runtime is a field of Edit Bot, its model a row of
