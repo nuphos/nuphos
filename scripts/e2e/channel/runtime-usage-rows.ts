@@ -34,7 +34,16 @@ const scenario: Scenario = {
       await setBotDetails(page, true)
       const details = page.getByRole('complementary', { name: 'Bot details' })
 
-      await page.waitForTimeout(500)
+      // The gauges follow the usage poll, which the Bot's move may have to wait for.
+      await details
+        .getByRole('progressbar', { name: 'Usage remaining' })
+        .first()
+        .waitFor({ timeout: 60_000 })
+        .catch(async (error: unknown) => {
+          throw new Error(`Bot details lack the usage gauges: ${await details.innerText()}`, {
+            cause: error,
+          })
+        })
       const bars = await details.getByRole('progressbar', { name: 'Usage remaining' }).count()
 
       const gauge = await details
