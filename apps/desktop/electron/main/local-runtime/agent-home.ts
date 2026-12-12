@@ -202,8 +202,12 @@ function prepareOwnHome(provider: LocalAgentProvider, userDir: string): string |
 
   try {
     if (home && provider === 'opencode') applyOpenCodeProvider(userDir, home)
-    if (home && provider === 'antigravity')
-      applyAntigravityProvider(home, Boolean(readCustomProviders(userDir).antigravity))
+    if (home && provider === 'antigravity') {
+      const saved = readCustomProviders(userDir).antigravity
+
+      // Google Cloud runs on its variables alone; the Gemini API needs the switch.
+      applyAntigravityProvider(home, saved !== undefined && saved.type !== 'google-cloud')
+    }
 
     return home
   } catch {

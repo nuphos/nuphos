@@ -180,3 +180,21 @@ test('a reason this backend does not know shows the provider own advice, not ano
   read(`${JSON.stringify({ type: 'error', reason: 'from-a-newer-runtime' })}\n`)
   expect(messages).toEqual(['Pi advice.'])
 })
+
+test("the CLI's own reason follows the advice, as one bounded line or not at all", () => {
+  const messages: string[] = []
+  const read = loginFrameReader(
+    (frame) => frame.type === 'error' && messages.push(frame.message),
+    'Antigravity advice.',
+  )
+
+  read(
+    `${JSON.stringify({ type: 'error', reason: 'failed', detail: 'login cancelled: no authorization code was entered' })}\n`,
+  )
+  for (const detail of ['two\nlines', 'x'.repeat(301), '', 42])
+    read(`${JSON.stringify({ type: 'error', reason: 'failed', detail })}\n`)
+  expect(messages).toEqual([
+    'Antigravity advice. The CLI said: login cancelled: no authorization code was entered',
+    ...Array<string>(4).fill('Antigravity advice.'),
+  ])
+})
