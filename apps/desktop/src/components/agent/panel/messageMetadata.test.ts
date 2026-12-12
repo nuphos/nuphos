@@ -140,3 +140,24 @@ test('an agent token message is the bot, via the user it acts for', () => {
   assert.equal(parseMessageMetadata({ ...metadata, source: 'slack' }), undefined)
   assert.equal(senderLabel({ type: 'user', id: 'u', displayName: 'Yuanlin Lin' }), 'Yuanlin Lin')
 })
+
+test('only decision notices carry the read-only answer snapshot', () => {
+  const answeredCard = { body: 'x'.repeat(770), options: [['one', 'two'], ['other']] }
+  const notice = {
+    version: 1,
+    source: 'agent.resource',
+    sender: { type: 'system', id: 'nuphos:decision', displayName: 'Nuphos' },
+    sentAt: '2026-12-12T10:00:00Z',
+    answeredCard,
+  }
+
+  assert.deepEqual(parseMessageMetadata(notice)?.answeredCard, answeredCard)
+  assert.equal(
+    parseMessageMetadata({ ...notice, sender: { ...notice.sender, id: 'github' } })?.answeredCard,
+    undefined,
+  )
+  assert.equal(
+    parseMessageMetadata({ ...notice, answeredCard: { options: [[1]] } })?.answeredCard,
+    undefined,
+  )
+})
