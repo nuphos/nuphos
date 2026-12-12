@@ -1,0 +1,243 @@
+import SwiftUI
+
+/// The people in a team and its invitations. Anyone can read the list and leave; an administrator also
+/// invites by email and changes or removes members. The backend decides what is allowed (the owner
+/// and the last administrator are protected), so a refusal is shown in words rather than guarded here.
+struct TeamMembersSheet: View {
+    let store: AgentStore
+    let team: Team
+    @Environment(AuthSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var members: [TeamMember] = []
+    @State private var invitations: [SentInvitation] = []
+    @State private var loadGeneration = 0
+    @State private var loaded = false
+    @State private var busy = false
+    @State private var leavePending = false
+    @State private var error: String?
+    @State private var notice: String?
+    @State private var email = ""
+    @State private var inviteRole = TeamRole.editor
+    @State private var removing: TeamMember?
+    @State private var cancelling: SentInvitation?
+    @State private var leaving = false
+
+    private var isAdmin: Bool { team.isAdministrator }
+    private var me: String? { session.user?.id }
+    private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+            List {
+                // The result of a change shows at the top, so scroll back to it from the invite form below.
+                if error != nil || notice != nil {
+                    Section {
+                        if let error { Text(error).font(.footnote).foregroundStyle(Theme.attention) }
+                        if let notice { Text(notice).font(.footnote).foregroundStyle(Theme.body) }
+                    }
+                    .listRowBackground(Theme.surface).id("status")
+                }
+                Section {
+                    ForEach(members.filter { !$0.isRemoved }) { member in memberRow(member) }
+                } header: { Text("Members") }
+                .listRowBackground(Theme.surface)
+                if isAdmin {
+                    Section {
+                        TextField("Email address", text: $email)
+                            .textContentType(.emailAddress).keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityIdentifier("invite-email")
+                        Picker("Role", selection: $inviteRole) {
+                            ForEach(TeamRole.allCases) { Text($0.title).tag($0) }
+                        }
+                        Button("Send invitation") { run { try await invite() } }
+                            .disabled(busy || !trimmedEmail.contains("@"))
+                            .accessibilityIdentifier("send-invitation")
+                    } header: { Text("Invite by email") }
+                    .listRowBackground(Theme.surface)
+                    if !invitations.isEmpty {
+                        Section {
+                            ForEach(invitations) { invitation in invitationRow(invitation) }
+                        } header: { Text("Sent invitations") }
+                        .listRowBackground(Theme.surface)
+                    }
+                }
+                if me != nil, team.isOwner != true {
+                    Section {
+                        Button("Leave team", role: .destructive) { leaving = true }
+                            .disabled(busy).accessibilityIdentifier("leave-team")
+                    }
+                    .listRowBackground(Theme.surface)
+                }
+            }
+            .onChange(of: error ?? notice) { _, message in
+                if message != nil { withAnimation { proxy.scrollTo("status", anchor: .top) } }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas)
+            .navigationTitle("Team members")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }.disabled(leavePending)
+                }
+            }
+            .overlay { if !loaded { ProgressView() } }
+            .task { await load() }
+            .confirmationDialog("Remove this member?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
+                Button("Remove \(member.displayName)", role: .destructive) { run { try await remove(member) } }
+            } message: { member in
+                Text("\(member.displayName) loses access to \(team.name).")
+            }
+            .confirmationDialog("Cancel this invitation?", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), titleVisibility: .visible, presenting: cancelling) { invitation in
+                Button("Cancel invitation", role: .destructive) { run { try await cancel(invitation) } }
+                Button("Keep", role: .cancel) {}
+            } message: { invitation in
+                Text("\(invitation.inviteeEmail) will no longer be able to join with it.")
+            }
+            .confirmationDialog("Leave \(team.name)?", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Leave team", role: .destructive) {
+                    // Dismissal reloads the team list, so it must wait for the server.
+                    leavePending = true
+                    run { try await leave() }
+                }
+            } message: {
+                Text("You lose access to its Bots and runtimes until someone invites you again.")
+            }
+            }
+        }
+        .interactiveDismissDisabled(leavePending)
+    }
+
+    private func memberRow(_ member: TeamMember) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(member.id == me ? String(localized: "\(member.displayName) (you)") : member.displayName)
+                    .font(.callout).foregroundStyle(Theme.heading).lineLimit(1)
+                if !member.email.isEmpty, member.email != member.displayName {
+                    Text(member.email).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            if isAdmin, member.id != me {
+                Menu {
+                    ForEach(TeamRole.allCases) { role in
+                        Button { run { try await setRole(member, role) } } label: {
+                            if role == TeamRole.named(member.role) { Label(role.title, systemImage: "checkmark") } else { Text(role.title) }
+                        }
+                    }
+                    Divider()
+                    Button("Remove from team", role: .destructive) { removing = member }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(TeamRole.named(member.role).title).font(.callout)
+                        LucideIcon("chevron-down", size: 14)
+                    }
+                    .foregroundStyle(Theme.body).frame(minHeight: 44)
+                }
+                .disabled(busy)
+                .accessibilityLabel(Text(member.displayName) + Text(verbatim: ", ") + Text(TeamRole.named(member.role).title))
+                .accessibilityIdentifier("member-menu-\(member.id)")
+            } else {
+                Text(TeamRole.named(member.role).title).font(.callout).foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func invitationRow(_ invitation: SentInvitation) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(invitation.inviteeEmail).font(.callout).foregroundStyle(Theme.heading).lineLimit(1)
+                Text(TeamRole.named(invitation.role).title).font(.footnote).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 8)
+            Button("Resend") { run { try await resend(invitation) } }
+                .font(.callout).foregroundStyle(Theme.link).frame(minHeight: 44)
+                .accessibilityLabel(Text("Resend") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
+                .accessibilityIdentifier("resend-\(invitation.id)")
+            Button("Cancel") { cancelling = invitation }
+                .font(.callout).foregroundStyle(Theme.body).frame(minHeight: 44)
+                .accessibilityLabel(Text("Cancel") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
+                .accessibilityIdentifier("cancel-\(invitation.id)")
+        }
+        .buttonStyle(.plain).disabled(busy)
+    }
+
+    // MARK: Actions
+
+    /// One change at a time. A refusal is shown; one that means the list is out of date reads it again.
+    private func run(_ action: @escaping () async throws -> Void) {
+        busy = true
+        error = nil
+        notice = nil
+        Task {
+            defer { busy = false }
+            do { try await action() } catch {
+                self.error = TeamRosterError.message(for: error)
+                if TeamRosterError.isStale(error) { await load() }
+            }
+        }
+    }
+
+    private func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        do {
+            let people = try await NuphosAPI.teamMembers(token: store.token, teamId: team.id, includeRemoved: false)
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            members = people
+            if isAdmin {
+                let pending = try await NuphosAPI.sentInvitations(token: store.token, teamId: team.id)
+                guard generation == loadGeneration, !Task.isCancelled else { return }
+                invitations = pending
+            }
+        } catch {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
+        loaded = true
+    }
+
+    private func invite() async throws {
+        let address = trimmedEmail
+        let delivered = try await NuphosAPI.invite(token: store.token, teamId: team.id, email: address, role: inviteRole)
+        notice = delivered ? String(localized: "Invitation sent to \(address).") : undelivered(address)
+        // Keep what the administrator typed while the request was in flight.
+        if trimmedEmail == address { email = "" }
+        await load()
+    }
+
+    private func resend(_ invitation: SentInvitation) async throws {
+        let delivered = try await NuphosAPI.resendInvitation(token: store.token, teamId: team.id, id: invitation.id)
+        notice = delivered ? String(localized: "Invitation sent again to \(invitation.inviteeEmail).") : undelivered(invitation.inviteeEmail)
+    }
+
+    /// The invitation exists but no email went out, so the invitee has to be told another way.
+    private func undelivered(_ address: String) -> String {
+        String(localized: "The invitation for \(address) was created, but its email could not be sent. Tell them to join from the Nuphos app.")
+    }
+
+    private func cancel(_ invitation: SentInvitation) async throws {
+        try await NuphosAPI.cancelInvitation(token: store.token, teamId: team.id, id: invitation.id)
+        await load()
+    }
+
+    private func setRole(_ member: TeamMember, _ role: TeamRole) async throws {
+        try await NuphosAPI.setRole(token: store.token, teamId: team.id, memberId: member.id, role: role)
+        await load()
+    }
+
+    private func remove(_ member: TeamMember) async throws {
+        try await NuphosAPI.removeMember(token: store.token, teamId: team.id, memberId: member.id)
+        await load()
+    }
+
+    private func leave() async throws {
+        defer { leavePending = false }
+        try await NuphosAPI.leaveTeam(token: store.token, teamId: team.id)
+        // The sheet's onDismiss reloads the teams; doing it here would re-render this sheet under another team.
+        dismiss()
+    }
+}

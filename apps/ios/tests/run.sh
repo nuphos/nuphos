@@ -58,6 +58,8 @@ chat_sources=(
   nuphos-ios/Services/Chat/TransferFiles.swift \
   nuphos-ios/Services/AccountAPI.swift \
   nuphos-ios/Models/TeamMember.swift \
+  nuphos-ios/Models/TeamRoster.swift \
+  nuphos-ios/Services/NuphosAPI+Members.swift \
   nuphos-ios/Services/StepUp.swift \
   nuphos-ios/Views/Home/LucideIcon.swift \
   Shared/Theme.swift \
@@ -85,6 +87,11 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
   "${chat_sources[@]}" BotAvatars/BotWidgetSnapshot.swift NuphosWidgets/BotWidgetFeed.swift tests/BotWidgetFeedParityTests.swift -o "$test_dir/bot-widget-feed-parity-tests"
 "$test_dir/bot-widget-feed-parity-tests"
+# Managing a team: each change's route and body, the 204 answers, and the refusal codes (#6502).
+swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
+  "${chat_sources[@]}" tests/TeamMembersTests.swift -o "$test_dir/team-members-tests"
+"$test_dir/team-members-tests"
 
 # The share sheet suggesting only the listed Bots (#5840), the store and the session it keeps (#3525), a kept chat the list shows changed (#5791), the runtimes it reloads, a chat moved between them (#4214), a run over that the conversation still names (#5248), the archived read Retry repeats (#5470), a model picked during a reply that outlives the app (#5613), the pins a cold start shows before the favorites are read, a pinned Bot whose Task's only question is snoozed (#6646), and a queued message taken back that a read in flight must not bring back, with what they name. Analytics and AuthSession are stand-ins in the tests.
 for store_test in BotShareListingTests ChannelListCatchUpTests ChatReopenTests RuntimeReloadTests RuntimeMoveTests EndedRunTests RuntimePollTests ArchivedRetryTests PendingModelTests LaunchPinsTests PinStateSnoozeTests QueueTakeBackTests; do
