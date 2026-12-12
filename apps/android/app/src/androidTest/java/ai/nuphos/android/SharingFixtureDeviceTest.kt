@@ -28,7 +28,8 @@ class SharingFixtureDeviceTest {
         var access = initial
         var calls = 0
         var reject = false
-        override suspend fun read() = access
+        var unreadable = false
+        override suspend fun read(): SessionAccess { check(!unreadable) { "Synthetic load failure" }; return access }
         override suspend fun members() = listOf(member, member.copy(id = "removed", removedAt = "2026-01-01"))
         private fun write(value: SessionAccess): SessionAccess { calls++; check(!reject) { "Synthetic permission denied (403)" }; access = value; return value }
         override suspend fun general(value: GeneralAccess) = write(access.copy(generalAccess = value))
@@ -52,15 +53,21 @@ class SharingFixtureDeviceTest {
         val api = Fixture(initial, member)
         val state = SharingState(api) { true }
         var dark by mutableStateOf(false)
-        compose.setContent { NuphosTheme(darkTheme = dark) { ShareSessionSheet(state, "https://example.invalid/synthetic-session") {} } }
+        compose.setContent { NuphosTheme(darkTheme = dark) { ShareSessionSheet(state, "https://example.invalid/synthetic-session", viewerId = "owner") {} } }
         compose.waitUntil(5000) { state.access != null && !state.loading }
+        // iOS's sections: the link, General access, In this task, Add people; the viewer is "(you)".
+        compose.onNodeWithText("Share link").assertExists()
+        compose.onNodeWithText("Copy link").assertExists()
+        compose.onNodeWithText("General access").assertExists()
+        compose.onNodeWithText("In this task").assertExists()
+        compose.onNodeWithText("Synthetic Owner (you)").assertExists()
         compose.onNodeWithText("Owner").assertExists()
         snap("synthetic-owner-light")
         compose.runOnIdle { dark = true }
         snap("synthetic-owner-dark")
         compose.runOnIdle { dark = false }
         // Team-wide reply is a chat's only.
-        compose.onNodeWithText("Team access: Team can view").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Team access: Team can view").performScrollTo().performClick()
         compose.onNodeWithText("Team can view and reply").assertDoesNotExist()
         compose.onNodeWithText("Only people invited").performClick()
         compose.waitUntil { state.access!!.generalAccess == GeneralAccess.Invited }
@@ -79,7 +86,7 @@ class SharingFixtureDeviceTest {
         compose.waitUntil { state.added == null }
         assertFalse(state.access!!.participants.any { it.id == member.id })
         compose.runOnIdle { api.reject = true }
-        compose.onNodeWithText("Team access: Only people invited").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Team access: Only people invited").performScrollTo().performClick()
         compose.onNodeWithText("Team can view").performClick()
         compose.onNodeWithText("Synthetic permission denied (403)").assertExists()
         snap("synthetic-mutation-error")
@@ -104,5 +111,18 @@ class SharingFixtureDeviceTest {
         compose.runOnIdle { dark = true }
         snap("synthetic-read-only-dark")
         assertEquals(0, api.calls)
+    }
+    @Test fun unreadableSharingOffersRetry() {
+        val api = Fixture(SessionAccess(GeneralAccess.View, listOf(person)), member).apply { unreadable = true }
+        val state = SharingState(api) { true }
+        compose.setContent { NuphosTheme { ShareSessionSheet(state, null) {} } }
+        compose.waitUntil(5000) { state.loadError != null && !state.loading }
+        compose.onNodeWithText("Synthetic load failure").assertExists()
+        compose.onNodeWithText("General access").assertDoesNotExist()
+        compose.runOnIdle { api.unreadable = false }
+        compose.onAllNodesWithTag("share-retry").onFirst().performClick()
+        compose.waitUntil(5000) { state.access != null && state.loadError == null }
+        compose.onNodeWithText("General access").assertExists()
+        compose.onNodeWithText("Synthetic load failure").assertDoesNotExist()
     }
 }

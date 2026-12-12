@@ -2,131 +2,151 @@ package ai.nuphos.android.ui.chat
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ai.nuphos.android.data.*
+import ai.nuphos.android.R
+import ai.nuphos.android.data.GeneralAccess
+import ai.nuphos.android.data.SessionAccess
+import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.session.SharingState
+import ai.nuphos.android.ui.chats.ActionLine
+import ai.nuphos.android.ui.chats.GroupedColors
+import ai.nuphos.android.ui.chats.Group
+import ai.nuphos.android.ui.chats.Grouped
+import ai.nuphos.android.ui.chats.Line
+import ai.nuphos.android.ui.chats.LocalGroupedColors
+import ai.nuphos.android.ui.chats.RowDivider
+import ai.nuphos.android.ui.chats.SheetBar
+import ai.nuphos.android.ui.chats.Spinner
+import ai.nuphos.android.ui.chats.AddMark
+import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.theme.IosColor
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.launch
-import ai.nuphos.android.R
-import androidx.compose.ui.res.stringResource
 
+/**
+ * The Task's Share sheet, as iOS's ShareSessionSheet: a centred title and Done over grouped cards on the
+ * canvas, the link, General access, who is in the Task, and Add people. Only the owner changes any of it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareSessionSheet(state: SharingState, url: String?, onDismiss: () -> Unit) {
+fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val accessTitles = GeneralAccess.entries.associateWith { stringResource(it.title) }
-    var search by remember { mutableStateOf("") }
-    var copied by remember { mutableStateOf(false) }
+    var search by remember(state) { mutableStateOf("") }
+    var copied by remember(url) { mutableStateOf(false) }
+    val colors = GroupedColors(sheet = MaterialTheme.colorScheme.background, card = MaterialTheme.colorScheme.surface)
     LaunchedEffect(state) { state.load() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.chat_share), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
-                }
-            }
-            if (url != null) item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = {
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.chat_share_clip_label), url))
-                        copied = true
-                    }) { Text(if (copied) stringResource(R.string.chat_share_copied) else stringResource(R.string.chat_share_copy_link)) }
-                    OutlinedButton(onClick = {
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, url) }, resources.getString(R.string.chat_share_task)))
-                    }) { Text(stringResource(R.string.chat_share_link)) }
-                }
-            }
-            val access = state.access
-            if (state.loadError != null) item { Text(state.loadError.orEmpty(), color = MaterialTheme.colorScheme.error) }
-            if (access == null && state.loadError == null) item { CircularProgressIndicator(Modifier.size(24.dp)) }
-            if (state.loadError != null || state.membersError != null) item {
-                TextButton(enabled = !state.loading && state.pending == null, onClick = { scope.launch { state.load() } }) { Text(stringResource(R.string.chat_share_retry)) }
-            }
-            if (access != null) {
-                item {
-                    Text(stringResource(R.string.chat_share_general_access), style = MaterialTheme.typography.titleMedium)
-                    // Only a chat lets the whole team reply; elsewhere replying follows the computer.
-                    if (state.canManage) ChoiceMenu(stringResource(R.string.chat_share_team_access), accessTitles.getValue(access.generalAccess), state.editable,
-                        GeneralAccess.entries.filter { it != GeneralAccess.Reply || access.generalAccess == GeneralAccess.Reply },
-                        { accessTitles.getValue(it) }, onSelect = { scope.launch { state.general(it) } })
-                    else Text(accessTitles.getValue(access.generalAccess))
-                    if (state.pending == "access") CircularProgressIndicator(Modifier.size(20.dp))
-                }
-                item { Text(stringResource(R.string.chat_share_in_this_agent), style = MaterialTheme.typography.titleMedium) }
-                items(access.participants, key = { "participant:${it.id}" }) { person ->
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(28.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Text(person.displayName.take(1).uppercase(), style = MaterialTheme.typography.labelMedium) }
+    CompositionLocalProvider(LocalGroupedColors provides colors) {
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = colors.sheet) {
+            Column(Modifier.fillMaxWidth().imePadding()) {
+                SheetBar(stringResource(R.string.chat_share), onDone = onDismiss)
+                LazyColumn(Modifier.fillMaxWidth().testTag("share-sheet"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+                    if (url != null) item(key = "link") {
+                        // iOS insets a List's first header-less section a full section gap under the bar.
+                        Group(null) {
+                            ActionLine(R.drawable.dock_lucide_link, stringResource(R.string.chat_share_link), "share-link", color = MaterialTheme.colorScheme.onSurface) {
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, url)
+                                }
+                                context.startActivity(Intent.createChooser(intent, resources.getString(R.string.chat_share_task)))
+                            }
+                            RowDivider(0.dp)
+                            ActionLine(
+                                R.drawable.failed_turn_copy,
+                                stringResource(if (copied) R.string.chat_share_copied else R.string.chat_share_copy_link),
+                                "share-copy-link",
+                            ) {
+                                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
+                                    ClipData.newPlainText(resources.getString(R.string.chat_share_clip_label), url),
+                                )
+                                copied = true
+                            }
                         }
-                        Column(Modifier.weight(1f)) {
-                        Text(person.displayName, color = if (person.deactivated) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                        if (person.deactivated) Text(stringResource(R.string.chat_share_deactivated), style = MaterialTheme.typography.labelSmall)
-                        }
-                        if (person.isOwner) Text(stringResource(R.string.chat_share_owner), style = MaterialTheme.typography.labelMedium)
-                        else if (!state.canManage) Text(stringResource(person.roleTitle))
-                        // "Can view": they cannot use the session's computer yet.
-                        else ChoiceMenu(stringResource(R.string.chat_share_role_for, person.displayName), stringResource(person.roleTitle), state.editable, emptyList<Unit>(), { "" },
-                            onSelect = {}, showLabel = false,
-                            extra = { close ->
-                                if (!person.canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_let_reply)) }, onClick = { close(); scope.launch { state.letReply(person) } })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_remove)) }, onClick = { close(); scope.launch { state.remove(person) } })
-                            })
-                        }
-                        HorizontalDivider(Modifier.padding(start = 38.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        if (state.pending == person.id) CircularProgressIndicator(Modifier.size(20.dp))
                     }
-                }
-                item {
-                    Text(stringResource(R.string.chat_share_general_access_note), style = MaterialTheme.typography.bodySmall)
-                    if (!state.canManage) Text(stringResource(R.string.chat_share_owner_only), style = MaterialTheme.typography.bodySmall)
-                }
-                if (state.canManage) {
-                    state.added?.let { added -> item {
-                        Text(stringResource(R.string.chat_share_added, added.displayName))
-                        TextButton(enabled = state.editable, onClick = { scope.launch { state.undo() } }) { Text(stringResource(R.string.chat_share_undo_invite)) }
-                    } }
-                    item {
-                        HorizontalDivider()
-                        Text(stringResource(R.string.chat_share_add_people), style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text(stringResource(R.string.chat_share_search_teammates)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        state.membersError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        if (state.members == null && state.membersError == null) CircularProgressIndicator(Modifier.size(24.dp))
+                    val access = state.access
+                    if (access == null || state.loadError != null) item(key = "loading") {
+                        if (state.loadError == null) Box(Modifier.fillMaxWidth().padding(top = Grouped.sectionGap), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(24.dp).testTag("share-loading"), strokeWidth = 2.dp, color = LocalMuted.current)
+                        } else Group(null) {
+                            Line { Text(state.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
+                            RowDivider(0.dp)
+                            ActionLine(R.drawable.members_circle_plus, stringResource(R.string.chat_share_retry), "share-retry",
+                                enabled = !state.loading && state.pending == null) { scope.launch { state.load() } }
+                        }
                     }
-                    val invitable = state.invitable(search)
-                    if (state.members != null && invitable.isEmpty()) item { Text(stringResource(R.string.chat_share_no_teammates)) }
-                    items(invitable, key = { "member:${it.id}" }) { member ->
-                        OutlinedButton(enabled = state.canInvite, onClick = { scope.launch { state.invite(member) } }, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.weight(1f)) { Text(member.displayName); Text(member.email, style = MaterialTheme.typography.bodySmall) }
-                            Text(if (state.pending == member.id) stringResource(R.string.chat_share_adding) else stringResource(R.string.chat_share_add))
+                    if (access != null) {
+                        item(key = "general") {
+                            Group(stringResource(R.string.chat_share_general_access), shape = SingleRow) {
+                                TeamAccessRow(state, access, accessTitles) { scope.launch { state.general(it) } }
+                            }
+                        }
+                        item(key = "people") {
+                            Group(stringResource(R.string.chat_share_in_this_task), footer = if (state.canManage) null else stringResource(R.string.chat_share_owner_only)) {
+                                access.participants.forEachIndexed { i, person ->
+                                    if (i > 0) RowDivider(Grouped.avatar + Grouped.inviteGap)
+                                    ParticipantRow(state, person, viewerId) { block -> scope.launch { block() } }
+                                }
+                            }
+                        }
+                        if (state.canManage) {
+                            // Android's receipt for an invite, with Undo; iOS has none.
+                            state.added?.let { added -> item(key = "added") {
+                                Group(null) {
+                                    Line(Modifier.testTag("share-added")) {
+                                        Text(stringResource(R.string.chat_share_added, added.displayName), Modifier.weight(1f), style = IosText.body, color = LocalMuted.current)
+                                        TextButton(enabled = state.editable, onClick = { scope.launch { state.undo() } }) {
+                                            Text(stringResource(R.string.chat_share_undo_invite), style = IosText.body, color = IosColor.link)
+                                        }
+                                    }
+                                }
+                            } }
+                            item(key = "add") {
+                                Group(stringResource(R.string.chat_share_add_people)) {
+                                    InviteCard(state, search, { search = it }, { scope.launch { state.loadMembers() } }) { scope.launch { state.invite(it) } }
+                                }
+                            }
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(16.dp)) }
         }
     }
     ComputerUseDialog(state) { scope.launch { state.confirmComputer() } }
     state.error?.let { message -> AlertDialog(onDismissRequest = state::clearError, title = { Text(stringResource(R.string.chat_share_update_failed)) }, text = { Text(message) },
         confirmButton = { TextButton(onClick = state::clearError) { Text(stringResource(R.string.chat_ok)) } }) }
 }
+
+/** A card of one row is as round as it is tall, as iOS 26 draws an inset-grouped section of one row. */
+private val SingleRow = RoundedCornerShape(24.dp)
 
 /** "Also give use of this computer?": an invite the server refused until it does. A group chat's Members asks it too. */
 @Composable
@@ -138,17 +158,107 @@ internal fun ComputerUseDialog(state: SharingState, onConfirm: () -> Unit) {
         dismissButton = { TextButton(onClick = state::cancelComputer) { Text(stringResource(R.string.cancel)) } })
 }
 
+/** iOS's `Picker("Team access")` as a menu: the label, and the value with its up-down chevrons; a plain value for anyone but the owner. */
 @Composable
-private fun <T> ChoiceMenu(label: String, value: String, enabled: Boolean, options: List<T>, title: (T) -> String,
-    allowed: (T) -> Boolean = { true }, onSelect: (T) -> Unit,
-    showLabel: Boolean = true,
-    extra: (@Composable (() -> Unit) -> Unit)? = null) {
+private fun TeamAccessRow(state: SharingState, access: SessionAccess, titles: Map<GeneralAccess, String>, onSelect: (GeneralAccess) -> Unit) {
+    val label = stringResource(R.string.chat_share_team_access)
+    val value = titles.getValue(access.generalAccess)
+    Line(minHeight = Grouped.actionHeight - 2.dp) {
+        Text(label, Modifier.weight(1f), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+        // Only a chat lets the whole team reply; elsewhere replying follows the computer.
+        if (!state.canManage) Text(value, style = IosText.body, color = LocalMuted.current)
+        else MenuBox(label = "$label: $value", value = value, color = MaterialTheme.colorScheme.onSurface, enabled = state.editable, tag = "share-team-access") { close ->
+            GeneralAccess.entries.filter { it != GeneralAccess.Reply || access.generalAccess == GeneralAccess.Reply }.forEach { option ->
+                DropdownMenuItem(text = { Text(titles.getValue(option)) },
+                    trailingIcon = { if (option == access.generalAccess) Icon(painterResource(R.drawable.team_lucide_check), null, Modifier.size(16.dp)) },
+                    onClick = { close(); onSelect(option) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ParticipantRow(state: SharingState, person: SessionAccess.Participant, viewerId: String?, run: (suspend () -> Unit) -> Unit) {
+    val name = if (person.id == viewerId) stringResource(R.string.chats_members_you, person.displayName) else person.displayName
+    val role = stringResource(person.roleTitle)
+    Line(Modifier.testTag("share-participant"), gap = Grouped.inviteGap) {
+        NuphosAvatar(NuphosUser(person.id, person.email, person.name, avatarURL = person.avatarURL.orEmpty()), Grouped.avatar,
+            Modifier.alpha(if (person.deactivated) 0.5f else 1f))
+        Column(Modifier.weight(1f)) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+            // Android's own note; iOS only fades the face.
+            if (person.deactivated) Text(stringResource(R.string.chat_share_deactivated), style = IosText.caption, color = LocalMuted.current)
+        }
+        when {
+            person.isOwner -> Text(stringResource(R.string.chat_share_owner), style = IosText.body, color = LocalMuted.current)
+            !state.canManage -> Text(role, style = IosText.body, color = LocalMuted.current)
+            state.pending == person.id -> Spinner()
+            // "Can view": they cannot use the session's computer yet.
+            // iOS's role menu is `Theme.body`, darker than the muted Owner beside it.
+            else -> MenuBox(label = stringResource(R.string.chat_share_role_for, person.displayName, role), value = role,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, enabled = state.editable, tag = "share-role") { close ->
+                if (!person.canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_let_reply)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_message_circle), null, Modifier.size(18.dp)) },
+                    onClick = { close(); run { state.letReply(person) } })
+                DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_remove), color = IosColor.destructive) },
+                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_user_minus), null, Modifier.size(18.dp), tint = IosColor.destructive) },
+                    onClick = { close(); run { state.remove(person) } })
+            }
+        }
+    }
+}
+
+/** A value and its chevrons in [color] that open a menu, as iOS's `Menu` label (`HStack(spacing: 2)`). */
+@Composable
+private fun MenuBox(label: String, value: String, color: Color, enabled: Boolean, tag: String, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(enabled = enabled, onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "$label: $value" }) { Text(if (showLabel) "$label: $value" else value) }
-        DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
-            options.forEach { option -> DropdownMenuItem(text = { Text(title(option)) }, enabled = allowed(option), onClick = { open = false; onSelect(option) }) }
-            extra?.invoke { open = false }
+        Row(Modifier.semantics { contentDescription = label }.testTag(tag).alpha(if (enabled) 1f else 0.4f)
+            .clickable(enabled = enabled, role = Role.Button) { open = true },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, style = IosText.body, color = color)
+            Icon(painterResource(R.drawable.share_lucide_chevrons_up_down), null, Modifier.size(14.dp), tint = color)
+        }
+        DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }, shape = SingleRow) { items { open = false } }
+    }
+}
+
+/** The search field and the teammates not in yet, each added with a tap (ShareSessionSheet.swift:200-234). */
+@Composable
+private fun InviteCard(state: SharingState, search: String, onSearch: (String) -> Unit, onRetry: () -> Unit, onInvite: (TeamMember) -> Unit) {
+    if (state.members != null && state.membersError == null) Line(Modifier.testTag("share-search-row")) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (search.isEmpty()) Text(stringResource(R.string.chat_share_search_teammates), style = IosText.body, color = LocalMuted.current, maxLines = 1)
+            BasicTextField(search, onSearch, Modifier.fillMaxWidth().testTag("share-search"), singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
+        }
+    }
+    when {
+        state.membersError != null -> {
+            Line { Text(state.membersError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
+            RowDivider(0.dp)
+            ActionLine(R.drawable.members_circle_plus, stringResource(R.string.chat_share_retry), "share-retry",
+                enabled = !state.loading && state.pending == null, onClick = onRetry)
+        }
+        state.members == null -> Line {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() }
+        }
+        else -> {
+            val invitable = state.invitable(search)
+            // iOS lists nobody here; Android says so.
+            if (invitable.isEmpty()) { RowDivider(0.dp); Line { Text(stringResource(R.string.chat_share_no_teammates), style = IosText.body, color = LocalMuted.current) } }
+            invitable.forEach { member ->
+                RowDivider(0.dp)
+                Line(Modifier.testTag("share-invite-row"), gap = Grouped.inviteGap, enabled = state.canInvite, onClick = { onInvite(member) }) {
+                    NuphosAvatar(member.asUser(), Grouped.avatar)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(member.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+                        Text(member.email, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.caption, color = LocalMuted.current)
+                    }
+                    if (state.pending == member.id) Spinner() else AddMark(stringResource(R.string.chats_members_add, member.displayName))
+                }
+            }
         }
     }
 }
