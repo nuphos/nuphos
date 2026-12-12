@@ -113,11 +113,25 @@ data class AgentConversation(
 
     /** An agent with a face: a Bot, talked to in its 1:1 chat. */
     val isBot: Boolean get() = avatar != null && !isChannel
-    /** An open question waits on the viewer; a Bot's own setup preferences don't count while it is being set up. */
-    val isWaiting: Boolean get() {
+    /**
+     * The oldest open question waiting on the viewer, in the Inbox's order: when it was asked, then its id.
+     * A question its owner snoozed until a time still to come waits on nobody till then,
+     * and a Bot's own setup preferences don't count while it is being set up.
+     */
+    val waitingOn: InputRequest? get() = waitingOn(Instant.now())
+
+    /** [waitingOn] at [now]: a snoozed question stays open where it was asked, but waits on nobody till its time. */
+    fun waitingOn(now: Instant): InputRequest? {
         val onboarding = botOnboarding == "pending" || botOnboarding == "active"
-        return inputRequests.orEmpty().any { !onboarding || it.category != "preference" }
+        return inputRequests.orEmpty().filter { (!onboarding || it.category != "preference") && !it.snoozed(now) }
+            .minWithOrNull(compareBy({ it.askedAt.orEmpty() }, { it.id }))
     }
+
+    /** An open question waits on the viewer. */
+    val isWaiting: Boolean get() = waitingOn != null
+
+    /** [isWaiting] at [now]. */
+    fun waiting(now: Instant): Boolean = waitingOn(now) != null
 
     /** The Bot this chat is the 1:1 of: its one other member is an agent with a face. */
     val botId: String? get() = faces?.takeIf { isChannel && group != true }?.botFace?.id
@@ -186,6 +200,8 @@ data class InputRequest(
     val askedAt: String? = null,
     /** Markdown the agent wrote to decide from: context, findings, links, risks. */
     val body: String? = null,
+    /** Transfer groups the agent attached to decide from, shown as file cards under the body. */
+    val files: List<String>? = null,
     /** The plan an approval decides: answered with its Approve or Reject, never in words. */
     val planId: String? = null,
     /** An integration question's providers (any access answers it), or the exact credentials it names. */
@@ -203,7 +219,10 @@ data class InputRequest(
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
     val desktop: ComputerDesktop? = null,
-)
+) {
+    /** Its owner set it aside until a time still to come. */
+    fun snoozed(now: Instant): Boolean = Instants.parse(snoozedUntil)?.isAfter(now) == true
+}
 
 @Serializable
 data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)

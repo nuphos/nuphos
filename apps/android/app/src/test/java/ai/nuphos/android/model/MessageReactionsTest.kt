@@ -17,6 +17,17 @@ class MessageReactionsTest {
     private fun message(reactions: String) = ChatMessageSerializer.from(JsonValue.parse(
         """{"id":"m1","role":"assistant","parts":[{"type":"text","text":"Hi"}]$reactions}""")!!)
 
+    @Test fun sharedReactionContract() {
+        val source = javaClass.getResource("/message-reactions.json")!!.readText()
+        val examples = JsonValue.parse(source)!!.arrayValue!!
+        assertTrue(examples.isNotEmpty())
+        for (example in examples) {
+            val message = ChatMessageSerializer.from(example["message"]!!)
+            assertEquals(message.id, "Hi", message.text)
+            assertEquals(message.id, example["expected"], JsonValue.Arr(message.reactions.map { it.json }))
+        }
+    }
+
     @Test fun aMessageReadsItsReactionsInTheServersOrder() {
         val read = message(""","reactions":[
             {"emoji":"👍","by":[{"type":"user","id":"u-ann","name":"Ann"},{"type":"agent","id":"s-agent","name":"Helper"}]},

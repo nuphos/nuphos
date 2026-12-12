@@ -36,9 +36,12 @@ import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-/** A destination, not a runtime picker: inspecting a runtime never changes the composer selection. */
+/**
+ * A destination, not a runtime picker: inspecting a runtime never changes the composer selection.
+ * [connecting] opens the Connect a computer guide from the host's own Add computer button.
+ */
 @Composable
-fun RuntimesPage() {
+fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
     val auth = LocalAuthSession.current
     val agents = LocalAgentStore.current
     val team = agents.selectedTeam
@@ -89,7 +92,7 @@ fun RuntimesPage() {
                 current() && observations.devices.any { it.online && it.desktopRuntimeId == id }
             }) { desktopRuntimeId = null }
         }
-        if (guide) ConnectComputerFlow { guide = false; observations.refresh() }
+        if (guide || connecting) ConnectComputerFlow { guide = false; onConnectDone(); observations.refresh() }
         adding?.let { target ->
             val device = observations.devices.firstOrNull { it.id == target.device?.id }
             if (device?.canAddRuntime == true) key(device.id) {
@@ -123,8 +126,8 @@ fun RuntimesPage() {
             else if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
                 quotas = observations.quotas, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = observations.devices)
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
-                // A computer the viewer only uses: its owner signs it in.
-                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.access == "use" } == true)
+                // A listed computer the viewer does not manage: its owner signs it in.
+                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.canManage == false } == true)
         }
         }
     }
@@ -267,7 +270,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
                         } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(
-                            if (group.device?.access == "use") stringResource(R.string.new_runtime_ask_owner)
+                            if (group.device?.canManage == false) stringResource(R.string.new_runtime_ask_owner)
                             else stringResource(R.string.new_runtime_install, group.title),
                             modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val device = group.device

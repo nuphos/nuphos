@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { nuphosApplyRuntimeDefaults, patchRuntimeDefaults } from '../image/runtime-defaults.mjs'
+import { patchRuntimeDefaults, verifyAdapterBundle } from '../image/patch-session.mjs'
+import { nuphosApplyRuntimeDefaults } from '../image/runtime-defaults.mjs'
 
 const option = (id, currentValue, values) => ({
   id,
@@ -157,7 +158,7 @@ class Agent {
     async loadSession(params) { return { configOptions: this.config(params.sessionId) }; }
     async resumeSession(params) { return { configOptions: this.config(params.sessionId) }; }
   }`
-  const patched = `${patchRuntimeDefaults(source)}\nexport { Agent }`
+  const patched = `${patchRuntimeDefaults(source, 'fixture')}\nexport { Agent }`
   const module = await import(`data:text/javascript,${encodeURIComponent(patched)}`)
   const agent = new module.Agent()
   const a = await agent.newSession({ id: 'a', ...params({ model: 'b' }) })
@@ -183,5 +184,22 @@ class Agent {
   assert.equal(unchanged.configOptions[0].currentValue, 'a')
   agent.setter = 'rejects'
   await assert.rejects(agent.loadSession({ sessionId: 'f', ...params({ model: 'b' }) }), /rejected/)
-  assert.throws(() => patchRuntimeDefaults('unexpected adapter'), /exactly one/)
+})
+
+test('session hook failures name the adapter and the missing or ambiguous method', () => {
+  const handlers = ['newSession', 'loadSession', 'resumeSession']
+  const source = handlers.map((name) => `async ${name}(params) {}`)
+  for (const [index, handler] of source.entries()) {
+    for (const count of [0, 2]) {
+      const changed = source.with(index, handler.repeat(count)).join('\n')
+      assert.throws(
+        () => verifyAdapterBundle(changed, 'fixture', 'different digest'),
+        new RegExp(`fixture ACP bundle changed.*${handlers[index]}`),
+      )
+      assert.throws(
+        () => patchRuntimeDefaults(changed, 'fixture'),
+        new RegExp(`exactly one fixture ACP ${handlers[index]}`),
+      )
+    }
+  }
 })

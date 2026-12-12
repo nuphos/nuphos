@@ -51,7 +51,7 @@ struct AgentPage: View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if page == .chats, !invitations.isEmpty {
-                    TeamInvitationsBanner(count: invitations.count) { showInvitations = true }
+                    TeamInvitationsBanner(invitations: invitations) { showInvitations = true }
                 }
             }
             .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
@@ -311,7 +311,7 @@ struct AgentPage: View {
             PageEmptyState(image: "home-tab-tasks",
                            title: store.search.isEmpty ? "No tasks yet" : "No matches",
                            message: store.search.isEmpty
-                               ? "Tasks you start, and the ones your Bots start, show up here. Tap + to start one."
+                               ? "Tasks you start show up here. Tap + to start one."
                                : "No tasks match your search.",
                            identifier: "tasks.empty") {
                 // With no live Tasks the list, and its Archived row, is gone.

@@ -139,7 +139,7 @@ test('the srcdoc has no hints and still leads its head with the CSP', () => {
   const doc = filePreviewSrcDoc('<link rel="dns-prefetch" href="//evil.test"><p>Hi</p>', parse)
   const policy = doc.indexOf('Content-Security-Policy')
 
-  assert.ok(doc.startsWith('<!DOCTYPE html><html><head>'))
+  assert.ok(doc.startsWith('<!doctype html><html><head>'))
   assert.doesNotMatch(doc, /evil\.test/)
   assert.ok(policy > 0 && policy < doc.indexOf('https://x.test/a.css'))
   assert.ok(doc.indexOf('<head>') < policy)

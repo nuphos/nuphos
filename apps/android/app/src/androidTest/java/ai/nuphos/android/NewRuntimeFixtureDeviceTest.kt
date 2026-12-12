@@ -54,6 +54,20 @@ class NewRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("new-runtime-use-only").assertDoesNotExist()
         shot("new-runtime-owner-instruction.png")
     }
+    /** A computer whose access is not given is not one the viewer manages, as RuntimeDevice.canManage reads it. */
+    @Test fun computerWithoutAccessShowsOwnerInstruction() {
+        lateinit var inventory: RuntimesStore
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            inventory = remember { RuntimesStore(scope, { true }, { emptyList() }, { emptyMap() },
+                { listOf(RuntimeDevice("no-access", "Shared Laptop", true, null, "unavailable", null, null, null)) }, {}) }
+            LaunchedEffect(inventory) { inventory.refresh() }
+            NuphosTheme { Surface(Modifier.fillMaxSize()) { RuntimeInventory(inventory, {}) } }
+        }
+        compose.waitUntil { inventory.loaded }
+        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.new_runtime_ask_owner)).assertIsDisplayed()
+        compose.onNodeWithTag("new-runtime-no-access").assertDoesNotExist()
+    }
     /** Each Antigravity has an account of its own: the list offers it where it is missing, to add another where one is signed in, and to sign in again where it is signed out. */
     @Test fun antigravityIsListedOnEveryComputer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -96,11 +96,11 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes/quota" -> ok(request, """{"quotas":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/favorites" -> ok(request, """{"entries":[],"revision":0}""")
                     request.method == "GET" && path == "/teams/${a.id}/connectors" -> ok(request, "{}")
-                    request.method == "GET" && path == "/teams/${a.id}/monitoring/overview" -> ok(request, "{}")
                     request.method == "GET" && path == "/agent/devices" -> ok(request, """{"devices":[]}""")
                     request.method == "GET" && path == "/agent/plans" -> ok(request, """{"plans":[],"hasMore":false}""")
                     request.method == "GET" && path == "/agent/plan-approval-policy" -> ok(request, "{}")
                     request.method == "GET" && path == "/agent/credential-options" -> ok(request, "{}")
+                    request.method == "GET" && path == "/invitations" -> ok(request, """{"invitations":[]}""")
                     request.method == "GET" && path == "/auth/ai-consent" -> ok(request, """{"version":"2026-11-23","accepted":true}""")
                     request.method == "POST" && path == "/agent/channels" && inTeam ->
                         if (createFailures > 0) { createFailures--; ok(request, """{"error":{"code":"limit","message":"Chat limit reached."}}""", 429) }

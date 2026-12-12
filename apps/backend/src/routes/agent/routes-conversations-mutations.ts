@@ -225,8 +225,6 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
 
   if (!existing && body.runtimeId && !teamId)
     throw new AppError(400, 'invalid_request', 'An agent requires a workspace')
-  if (instance?.status === 'disabled')
-    throw new AppError(409, 'runtime_disabled', 'This agent is disabled')
   if (await isTranscriptSyncBlockedBySlackBinding(sessionId)) {
     return c.json({ ok: true, skipped: 'slack_bound' })
   }

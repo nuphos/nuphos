@@ -52,8 +52,6 @@
     <string name="storetext_signin_active_now">Aktif sekarang</string>
     <string name="storetext_signin_last_active_just_now">Terakhir aktif baru saja</string>
     <string name="storetext_signin_last_active">Terakhir aktif %1$s lalu</string>
-    <string name="storetext_monitoring_status_unknown">tidak diketahui</string>
-    <string name="storetext_monitoring_provider_failed">Tidak dapat memuat penyedia ini. Muat ulang untuk mencoba lagi.</string>
     <string name="storetext_credentials_unavailable">Tidak tersedia</string>
     <string name="storetext_credentials_load_failed">Tidak dapat memuat IAM. Coba lagi.</string>
     <string name="storetext_permission_auto_subtitle">Perintah berisiko meminta persetujuan Anda</string>

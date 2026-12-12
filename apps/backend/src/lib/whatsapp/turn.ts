@@ -12,6 +12,8 @@ import { whatsappAgents } from './store'
 import type { WhatsAppClient, WhatsAppText } from './api'
 import type { WhatsAppAgent } from './store'
 
+type WhatsAppRunner = Pick<typeof turnRunner, 'admitChannelTurn' | 'runAgentForTrigger'>
+
 const FAILED = 'Nuphos hit an error while handling this request.'
 
 /**
@@ -25,8 +27,9 @@ export async function handleWhatsAppMessage(args: {
   client: Pick<WhatsAppClient, 'sendText'>
   message: WhatsAppText
   signal: AbortSignal
+  runner?: WhatsAppRunner
 }): Promise<void> {
-  const { agent, client, message, signal } = args
+  const { agent, client, message, signal, runner = turnRunner } = args
   // A disconnected agent (lease lost, key removed) stays silent.
   const say = async (text: string) => {
     if (!signal.aborted) await client.sendText(message.from, text)
@@ -40,7 +43,7 @@ export async function handleWhatsAppMessage(args: {
       return
     }
     const metadata = await createMessageMetadata(agent.userId, 'whatsapp')
-    const turn = await turnRunner.admitChannelTurn({
+    const turn = await runner.admitChannelTurn({
       userId: agent.userId,
       sessionId: agent.sessionId,
       message: buildPendingUserMessage({
@@ -60,7 +63,7 @@ export async function handleWhatsAppMessage(args: {
       return
     }
 
-    void runTurn({ agent, message, metadata, turn, say })
+    void runTurn({ agent, message, metadata, turn, say, runner })
   } catch (err) {
     // Only ids go in the log: never the message text.
     logError('whatsapp.turn.error', err, { team_id: agent.teamId, session_id: agent.sessionId })
@@ -73,13 +76,14 @@ async function runTurn(args: {
   message: WhatsAppText
   metadata: Awaited<ReturnType<typeof createMessageMetadata>>
   turn: Extract<Awaited<ReturnType<typeof turnRunner.admitChannelTurn>>, { mode: 'run' }>
+  runner: WhatsAppRunner
   say: (text: string) => Promise<void>
 }): Promise<void> {
-  const { agent, message, metadata, turn, say } = args
+  const { agent, message, metadata, turn, say, runner } = args
 
   try {
     const sink = new SlackAgentRunSink(say)
-    const outcome = await turnRunner.runAgentForTrigger({
+    const outcome = await runner.runAgentForTrigger({
       userId: agent.userId,
       nuphosToken: signNuphosToken(agent.userId, 60 * 60 * 8),
       teamId: agent.teamId,
