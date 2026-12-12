@@ -171,6 +171,11 @@ const scenario: Scenario = {
     try {
       await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
       await openBotChat(page)
+      // A browser tab an earlier scenario left open fills the pane's right half, and its page takes
+      // the pointer from a floating panel laid over it.
+      for (const tab of await page.getByRole('button', { name: /^Close tab Browser/ }).all()) {
+        await tab.evaluate((button) => button.click())
+      }
       // Claude Code reports a 5h and a Week window; Antigravity names its windows by model, the
       // longest labels a card shows.
       for (const [runtime, unscoped] of [
