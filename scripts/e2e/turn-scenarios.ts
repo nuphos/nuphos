@@ -251,6 +251,8 @@ export const turnScenarios: Scenario[] = [
       await send(page, 'Ask me E2E_ASK E2E_DELIVERY:dismiss')
       await page.getByText('ACK E2E_DELIVERY:dismiss').waitFor()
       await page.getByRole('button', { name: 'Dismiss', exact: true }).last().click()
+      // #6764: the reason is optional; Enter dismisses without one.
+      await page.keyboard.press('Enter')
       // The card leaves with its question; the agent's wake notice stays in the chat.
       await page.getByText(/was dismissed by .*: no answer is coming/).waitFor()
       await until('the agent to be told its question was dismissed', async () =>

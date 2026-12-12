@@ -63,24 +63,6 @@ export const chatDismissScenarios: Scenario[] = [
     },
   },
   {
-    // The prompt names no marker when there is no reason, so the fixture logs it as missing.
-    name: 'dismiss a question in a Task chat with no reason, and the agent is told none',
-    run: async (page, stack) => {
-      const before = dismissedWith(stack, 'E2E_DELIVERY:missing')
-
-      await newTask(page)
-      await send(page, 'Ask me E2E_ASK E2E_DELIVERY:chat-empty')
-      await page.getByText('ACK E2E_DELIVERY:chat-empty').waitFor()
-      await openReason(page, 'chat-card-empty')
-      await field(page).fill('   ')
-      await page.keyboard.press('Enter')
-      await until(
-        'the agent to be told, with no reason',
-        async () => dismissedWith(stack, 'E2E_DELIVERY:missing') > before,
-      )
-    },
-  },
-  {
     name: "dismiss a secret request's card in a Task chat with a reason, and the agent is told why",
     run: async (page, stack) => {
       await newTask(page)

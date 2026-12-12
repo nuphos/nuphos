@@ -31,6 +31,8 @@ export const secretScenarios: Scenario[] = [
       const before = dismissals()
 
       await dismiss.click()
+      // #6764: the reason is optional; Enter dismisses without one.
+      await page.keyboard.press('Enter')
       await page
         .getByText(/was dismissed by .*: no answer is coming/)
         .last()
