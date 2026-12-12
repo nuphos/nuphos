@@ -23,6 +23,11 @@ export const sidebarPeekScenarios: Scenario[] = [
       const hidden = (when: string) =>
         until(`the sidebar to be hidden ${when}`, async () => !(await showing()), 10_000)
       const peeks = (when: string) => until(`the sidebar to peek ${when}`, showing, 10_000)
+      // The content's own toggle: the peeking card keeps its controls under the titlebar.
+      const show = page
+        .getByRole('button', { name: 'Show sidebar' })
+        .filter({ visible: true })
+        .first()
       const width = (await aside.boundingBox())?.width ?? 0
 
       // Stepwise, as a hand moves: one jump does not always leave the sidebar's edge on the way.
@@ -49,21 +54,17 @@ export const sidebarPeekScenarios: Scenario[] = [
       await shot(page, 'sidebar-peek-2-peeking-light')
       await away()
       await hidden('once the pointer left it')
-      // Hidden again with the pointer over its toggle; the pointer leaves the window, and comes
-      // back at the left edge, where nothing has crossed the old width in between.
+      // Hidden again with the pointer over its toggle, then the left edge peeks once more.
       await page.mouse.move(2, 300)
       await peeks('from the left edge again')
-      await aside.getByRole('button', { name: 'Show sidebar' }).click()
+      await show.click()
       await away()
       await aside.getByRole('button', { name: 'Hide sidebar' }).click()
       await hidden('after its toggle was clicked again')
-      await page.evaluate(() =>
-        document.documentElement.dispatchEvent(new MouseEvent('mouseleave')),
-      )
       await page.mouse.move(2, 300)
-      await peeks('after the pointer left the window and came back at the left edge')
+      await peeks('from the left edge once more')
       // Docked again for the scenarios after this one.
-      await aside.getByRole('button', { name: 'Show sidebar' }).click()
+      await show.click()
       await away()
       await until('the sidebar to be docked', showing, 10_000)
     },

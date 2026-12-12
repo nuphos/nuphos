@@ -27,36 +27,11 @@ export function useSidebarChrome({ teamId, collapsed }: { teamId: string; collap
   // so a fresh collapsed state always starts hidden.
   const [peek, setPeek] = useState(false)
   const [peekCollapsed, setPeekCollapsed] = useState(collapsed)
-  // Collapsing with the pointer still over the sidebar (its own toggle) must
-  // leave it hidden: the panel sliding away under the pointer would otherwise
-  // count as hovering it and float straight back. Peeking stays off until the
-  // pointer has left the sidebar's width once.
-  const [peekLocked, setPeekLocked] = useState(false)
 
   if (collapsed !== peekCollapsed) {
     setPeekCollapsed(collapsed)
     setPeek(false)
-    setPeekLocked(collapsed)
   }
-  useEffect(() => {
-    if (!peekLocked) return
-    const release = (event: MouseEvent) => {
-      if (event.clientX >= width) setPeekLocked(false)
-    }
-
-    // The pointer leaving the window, say through the left edge, is just as much a leave: it
-    // can come back at the edge without crossing the sidebar's old width.
-    const leave = () => setPeekLocked(false)
-
-    window.addEventListener('mousemove', release)
-    document.documentElement.addEventListener('mouseleave', leave)
-
-    return () => {
-      window.removeEventListener('mousemove', release)
-      document.documentElement.removeEventListener('mouseleave', leave)
-    }
-  }, [peekLocked, width])
-  const requestPeek = useCallback((next: boolean) => setPeek(next && !peekLocked), [peekLocked])
   // Read straight from storage, never from a copy: the only thing that changes
   // a fold is the user's own toggle, in this window or another.
   const groupStateRaw = useSyncExternalStore(subscribeGroupState, readGroupStateRaw, () => null)
@@ -161,7 +136,7 @@ export function useSidebarChrome({ teamId, collapsed }: { teamId: string; collap
     dragging,
     setDragging,
     peek,
-    setPeek: requestPeek,
+    setPeek,
     isGroupCollapsed,
     toggleGroup,
     handleNavScroll,
