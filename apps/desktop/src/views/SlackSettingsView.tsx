@@ -176,7 +176,7 @@ export function SlackSettingsView({
           </div>
           <div className="mt-0.5 text-[12px] text-tertiary">
             {t(
-              'Each channel has one Bot, which reads every message there and answers in Slack. A team admin connects channels; a member chooses their own Bot for a channel without a teammate’s.',
+              'Each channel has one Bot, which reads every message there and answers in Slack. A team administrator connects channels; a member chooses their own Bot for a channel without a teammate’s.',
             )}
           </div>
         </div>
@@ -184,7 +184,7 @@ export function SlackSettingsView({
           <div className="px-4 py-6 text-[13px] text-tertiary">{t('Loading…')}</div>
         ) : channelMappings.length === 0 ? (
           <div className="px-4 py-6 text-[13px] text-tertiary">
-            {t('No channels connected yet. A team admin connects one by its ID below.')}
+            {t('No channels connected yet. A team administrator connects one by its ID below.')}
           </div>
         ) : (
           <div className="divide-y divide-line-control/60">

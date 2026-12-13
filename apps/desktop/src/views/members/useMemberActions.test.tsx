@@ -137,11 +137,11 @@ test('the invite sends the role the inviter picked', async () => {
   assert.deepEqual(invitedAs, ['VIEWER'])
 })
 
-test('the Invite window offers Editor, Viewer and Admin, each explained', async () => {
+test('the Invite window offers Editor, Viewer and Administrator, with what the chosen role can and can’t do', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server')
   const { createElement } = await import('react')
   const { InviteMemberModal } = await import('./InviteMemberModal')
-  const { roleDetail } = await import('./memberRows')
+  const { roleCapabilities, roleSummary } = await import('./memberRows')
 
   mock.module('../../components/Modal', () => ({
     Modal: ({ children }: { children: unknown }) => children,
@@ -159,8 +159,11 @@ test('the Invite window offers Editor, Viewer and Admin, each explained', async 
     }),
   )
 
-  for (const label of ['Editor', 'Viewer', 'Admin']) assert.match(html, new RegExp(`>${label}<`))
-  assert.ok(html.includes(roleDetail('VIEWER')))
+  for (const label of ['Editor', 'Viewer', 'Administrator'])
+    assert.match(html, new RegExp(`>${label}<`))
+  assert.ok(html.includes(roleSummary('VIEWER')))
+  for (const item of [...roleCapabilities('VIEWER').can, ...roleCapabilities('VIEWER').cannot])
+    assert.ok(html.includes(item), item)
   assert.match(html, /checked="" value="VIEWER"/)
 })
 
