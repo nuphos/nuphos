@@ -182,10 +182,16 @@ test(
         'print(all.wait(timeout: .now() + 60) == .success ? "answered" : "waiting")',
       ].join('\n'),
     )
-    execFileSync('xcrun', ['swiftc', '-O', '-o', path.join(dir, 'release'), program], { stdio: 'inherit' })
+    execFileSync('xcrun', ['swiftc', '-O', '-o', path.join(dir, 'release'), program], {
+      stdio: 'inherit',
+    })
     const run = spawnSync(path.join(dir, 'release'), { encoding: 'utf8', timeout: 90_000 })
 
-    assert.equal(run.signal, null, `the encoder crashed or hung (${String(run.signal)}): ${run.stderr}`)
+    assert.equal(
+      run.signal,
+      null,
+      `the encoder crashed or hung (${String(run.signal)}): ${run.stderr}`,
+    )
     assert.equal(run.stdout.trim(), 'answered')
   },
 )
