@@ -15,14 +15,17 @@ import java.util.zip.ZipInputStream
  */
 class PhoneRuntimeBundle(context: Context) {
     private val app = context.applicationContext
-    private val nativeDir = File(app.applicationInfo.nativeLibraryDir)
+    // A split install can move the native libraries without restarting this process.
+    private val nativeDir: File
+        get() = File(app.packageManager.getApplicationInfo(app.packageName, 0).nativeLibraryDir)
 
     val available: Boolean
         get() = File(nativeDir, NODE).canExecute() && runCatching { app.assets.open(ASSET).close() }.isSuccess
 
     /** The runtime started for [account]: Node runs `phone.cjs` from the unpacked bundle, in the account's own directory. */
     fun command(account: PhoneAccount): PhoneRuntimeCommand {
-        val bundle = install()
+        val nativeDir = this.nativeDir
+        val bundle = install(nativeDir)
         val certificates = File(bundle, CERTIFICATES).path
         return PhoneRuntimeCommand(
             command = listOf(File(nativeDir, NODE).path, File(bundle, "phone.cjs").path),
@@ -42,8 +45,9 @@ class PhoneRuntimeBundle(context: Context) {
     }
 
     /** Unpacks the bundle once per app install or update. */
-    private fun install(): File = synchronized(PhoneRuntimeBundle::class.java) {
-        val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
+    private fun install(nativeDir: File): File = synchronized(PhoneRuntimeBundle::class.java) {
+        val updated = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
+        val stamp = "$updated-" + Integer.toHexString(nativeDir.path.hashCode())
         app.assets.open(ASSET).use { zip ->
             unpack(zip, File(app.noBackupFilesDir, "phone-bundles"), stamp, nativeDir, ::systemCertificates)
         }

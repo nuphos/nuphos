@@ -33,6 +33,9 @@ require(releaseVersionName.matches(Regex("[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}"))) {
 // Packages the phone runtime (#6349) and turns it on (#6328), in debug builds only.
 val runtimeExecutables = providers.gradleProperty("nuphosRuntimeExecutables").orNull == "true"
 
+val runtimeOnDemand = providers.gradleProperty("nuphosRuntimeOnDemand").orNull == "true"
+require(!runtimeOnDemand || runtimeExecutables) { "On-demand delivery requires -PnuphosRuntimeExecutables=true" }
+
 val enabledIsolationFlags = providers.gradlePropertiesPrefixedBy("nuphosIsolated").get()
     .filterValues { it == "true" }.keys
 require(enabledIsolationFlags.size <= 1) {
@@ -95,7 +98,13 @@ android {
         compose = true
         buildConfig = true
     }
+    if (runtimeOnDemand) {
+        dynamicFeatures += ":phoneruntime"
+        // The opt-in debug bundle includes only the architecture with pinned native executables.
+        defaultConfig.ndk.abiFilters += "arm64-v8a"
+    }
     sourceSets {
+        getByName("main").kotlin.srcDir(if (runtimeOnDemand) "src/onDemand/java" else "src/bundled/java")
         getByName("test").kotlin.srcDir("src/testSupport/java")
         getByName("androidTest").kotlin.srcDir("src/testSupport/java")
     }
@@ -186,7 +195,11 @@ if (runtimeExecutables) {
             script.set(rootProject.layout.projectDirectory.file("scripts/fetch_runtime_executables.py"))
             localDir.set(providers.environmentVariable("NUPHOS_RUNTIME_LOCAL_DIR").orElse(""))
         }
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(fetch, FetchRuntimeExecutables::outputDir)
+        if (runtimeOnDemand) {
+            fetch.configure { outputDir.set(rootProject.layout.buildDirectory.dir("phone-executables")) }
+        } else {
+            variant.sources.jniLibs?.addGeneratedSourceDirectory(fetch, FetchRuntimeExecutables::outputDir)
+        }
         val phoneBundle = tasks.register<StagePhoneBundle>("stage${variant.name.replaceFirstChar(Char::uppercase)}PhoneBundle") {
             bundle.fileProvider(providers.environmentVariable("NUPHOS_PHONE_BUNDLE").map { File(it) }
                 .orElse(providers.provider { error("Set NUPHOS_PHONE_BUNDLE to the zip runtime/phone/bundle.mjs builds") }))
@@ -196,6 +209,7 @@ if (runtimeExecutables) {
 }
 
 dependencies {
+    if (runtimeOnDemand) implementation("com.google.android.play:feature-delivery:2.1.0")
     // Installs the baseline profile from the APK on first launch, and lets Macrobenchmark reset it.
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))
