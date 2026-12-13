@@ -9,7 +9,7 @@ name your first Bot. A **Bot** is an AI teammate that does work for you. See
 
 ## Before you start
 
-- A computer running macOS, Windows or Linux.
+- A computer running macOS (12.0 or later), Windows or Linux.
 - An email address. A personal or a work address both work.
 - About five minutes.
 
@@ -26,8 +26,9 @@ new account gets a free Box (cloud computer) with an AI tool that is ready to ch
     You'll know it worked when the installer file is in your Downloads folder.
   </Step>
   <Step title="Install and open it">
-    Run the installer the way you normally install apps on your system, then open
-    **Nuphos**.
+    Run the installer the way you normally install apps on macOS or Windows
+    (on Linux, Nuphos ships an unsigned AppImage rather than an installer: make
+    it executable and run it), then open **Nuphos**.
 
     You'll know it worked when you see the Nuphos logo and the line **The open
     source Grok Bot alternative**.
@@ -45,9 +46,10 @@ The sign-in screen offers these options:
 - An email field with **Continue with email**
 
 Your company may also show its own single sign-on button. A self-hosted server
-shows only the options it offers. Pick one option and use it every time. Nuphos
-does not link accounts by email, so Google and email sign-ins with the same
-address are two different accounts.
+shows only the options it offers. Use the method you signed up with. Signing in with an email code finds an
+existing account for that address, while Google or Apple sign-in is refused if
+an account with that email already exists. Company single sign-on links by email
+when enabled.
 
 ### Sign in with Google or Apple
 
@@ -123,7 +125,7 @@ data**.
 - Choose **Not now — manage my account** if you don't agree yet. From there you
   can **Switch account** or **Log out**.
 
-You can change your mind later in **Account → AI data sharing**. Choose **Read
+Choose **Read
 the privacy policy** for the details.
 
 You'll know it worked when you see **Bots, Tasks, and your Inbox**. Choose
@@ -131,15 +133,17 @@ You'll know it worked when you see **Bots, Tasks, and your Inbox**. Choose
 
 ## The first-run tour
 
-A short tour follows. You can go **Back** at any point.
+A short tour follows. You can go **Back** on steps after the first screen until
+you create your Bot.
 
 1. **Your Bots work with runtimes** — lists the AI tools (Claude Code, Codex and
    others) for this computer, grouped by whether they are ready to use, need a
    sign-in, or aren't installed yet. It may also offer you a free cloud
    computer. See [Choose where your Bot runs](/agent/runtime) for what to pick.
 2. **What should your Bot be able to reach?** — pick the tools you use, such as
-   GitHub, Slack or AWS. Your first Bot offers to connect them later. Choose
-   **Continue**, or **Skip** to pick nothing now.
+   GitHub, Slack, Linear or Gmail (cloud accounts like AWS connect later in
+   **Connectors**). Your first Bot offers to connect them later. Choose
+   **Continue** (the button reads **Skip** when nothing is picked).
 3. **Know when your Bot needs you** — turns on notifications. See below.
 4. **Let Nuphos control this Mac** (macOS only) — see below.
 5. **Name your first Bot** — name it and pick its runtime. Continue with
@@ -157,18 +161,20 @@ result. Notifications tell you when that happens.
     On **Know when your Bot needs you**, choose **Turn On**. Your system asks
     whether Nuphos may send notifications. Allow it.
 
-    You'll know it worked when the screen says **Notifications are on**. Choose
-    **Continue**.
+    You'll know it worked when your system shows a **Notifications are on**
+    notification and the tour advances automatically.
   </Step>
 </Steps>
 
-If you choose **Later** or block the system prompt, the screen says notifications
-are off. Choose **Open Settings** to turn them on in your system settings.
+Choose **Later** to skip notifications and move on. If the system refuses or
+doesn't support notifications, the screen shows that notifications are off; on
+macOS and Windows, choose **Open Settings** to turn them on in your system
+settings.
 
 ### Let Nuphos control this Mac (macOS only)
 
-This screen asks for two macOS permissions, so a Bot can work in apps on this
-Mac when you ask it to:
+This screen asks for two macOS permissions so you can open this Mac from your
+phone or another computer:
 
 - **Screen Recording** — **Shows this Mac’s screen.**
 - **Accessibility** — **Sends clicks and keystrokes to this Mac.**
@@ -177,14 +183,15 @@ Choose **Allow** next to each one and turn Nuphos on in the macOS window that
 opens. You'll know it worked when both rows say **On** and the screen says **This
 Mac is ready to be controlled**. Choose **Continue**, or **Later** to skip.
 
-If Nuphos is not in the Screen Recording list, open **System Settings → Privacy &
-Security → Screen Recording**, choose **+**, and add Nuphos from Applications.
-After you allow Screen Recording, quit Nuphos with ⌘Q and open it again.
+After you allow Screen Recording, quit Nuphos with ⌘Q and open it again for the
+permission to take effect.
 
 ## What you can't do yet
 
-- **Merge two sign-in methods.** Google, Apple and email accounts with the same
-  address stay separate. Always use the same method.
+- **Switch an existing account to Google or Apple sign-in.** Google or Apple
+  sign-in is refused when an account with that email already exists. Use the
+  sign-in method you started with (email-code sign-in signs into the existing
+  account for that address).
 - **Skip the AI data sharing screen and still use Bots.** Bots need this
   permission. You can still sign in, switch account or log out.
 
