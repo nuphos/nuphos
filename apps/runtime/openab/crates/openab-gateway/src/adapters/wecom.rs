@@ -670,19 +670,19 @@ fn parse_xml_fields(xml: &str) -> Result<std::collections::HashMap<String, Strin
     loop {
         let text = match reader.read_event() {
             Ok(Event::Start(e)) => {
-                current_tag = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                current_tag = e.name().as_ref().to_owned();
                 continue;
             }
             Ok(Event::End(_)) => {
                 current_tag.clear();
                 continue;
             }
-            Ok(Event::Text(e)) => e.decode()?.into_owned(),
-            Ok(Event::CData(e)) => String::from_utf8_lossy(&e).into_owned(),
+            Ok(Event::Text(e)) => e.into_inner().into_owned(),
+            Ok(Event::CData(e)) => e.into_inner().into_owned(),
             Ok(Event::GeneralRef(e)) => match e.resolve_char_ref()? {
                 Some(ch) => ch.to_string(),
                 None => {
-                    let name = e.decode()?;
+                    let name: &str = &e;
                     resolve_predefined_entity(&name)
                         .ok_or_else(|| anyhow::anyhow!("unknown xml entity &{name};"))?
                         .to_string()
