@@ -118,7 +118,7 @@ class RuntimeInventoryDestinationDeviceTest {
 
 /** Fixtures never offer to save synthetic provider answers into a real password manager. */
 @Composable
-internal fun RuntimeFixtureTheme(content:@Composable ()->Unit) {
+internal fun RuntimeFixtureTheme(dark:Boolean=InstrumentationRegistry.getArguments().getString("fixtureDark")=="true",content:@Composable ()->Unit) {
     val context=androidx.compose.ui.platform.LocalContext.current
     val view=androidx.compose.ui.platform.LocalView.current
     DisposableEffect(view) {
@@ -128,7 +128,7 @@ internal fun RuntimeFixtureTheme(content:@Composable ()->Unit) {
         onDispose {manager?.cancel();root.importantForAutofill=previous}
     }
     CompositionLocalProvider(androidx.compose.ui.platform.LocalAutofillManager provides null) {
-        NuphosTheme(darkTheme=InstrumentationRegistry.getArguments().getString("fixtureDark")=="true",content=content)
+        NuphosTheme(darkTheme=dark,content=content)
     }
 }
 

@@ -1,0 +1,73 @@
+---
+title: "Hetzner"
+description: "Connect a Hetzner Cloud project to manage servers, networks, and more."
+---
+
+Nuphos authenticates to Hetzner Cloud with a **project-scoped API token**, which
+lets the agent inspect and operate the resources in that project.
+
+## Connect
+
+### Create an API token
+
+In the Hetzner Cloud Console, open your project and go to **Security → API
+Tokens**. Choose **Read** for inspection, or **Read & Write** only when you need changes.
+
+Hetzner tokens are scoped to a single project — to work with several projects,
+connect one token per project.
+
+### Connect in Nuphos
+
+In **Connectors → Connect → Hetzner Cloud**, enter:
+
+| Field | Notes |
+| --- | --- |
+| **Label** | A friendly name, e.g. "My Hetzner Project" |
+| **API Token** | The project token you created |
+
+Nuphos verifies the token against the Hetzner API before saving; an invalid or
+revoked token is rejected. The token is stored encrypted.
+
+## In the Nuphos app
+
+The bound project gets a **Servers** page, listing the project's Cloud servers
+with their status, type, and addresses. Everything beyond that list — volumes,
+networks, firewalls, load balancers — is done **through the agent**. The binding
+itself lives in **Connectors**, where its owner can change its
+[member list](/security/access-control) or remove it while it is
+private. Once it is shared, only an Administrator can.
+
+## What the agent can do for you
+
+The agent operates Hetzner Cloud via the `hcloud` CLI in its sandbox — servers,
+volumes, networks, firewalls, load balancers, floating IPs, and images. Ask it
+things like:
+
+- *"What's running in the Hetzner project, and what does it cost?"* — it lists
+  servers and resources and summarizes.
+- *"Provision a new server for the staging runner"* — it creates the
+  server; deleting or replacing one waits for your [approval](/agent/approvals).
+- *"Open port 443 on the web firewall"* — specify the intended rule and review the resulting firewall policy.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+<Info>
+  Hetzner Cloud has no managed Kubernetes offering, so there are no clusters or
+  kubeconfigs to pull here. If you run self-managed Kubernetes on Hetzner, connect it through the on-prem cluster relay — see
+  [Kubernetes clusters](/infrastructure/clusters).
+</Info>

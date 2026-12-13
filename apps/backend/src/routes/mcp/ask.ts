@@ -19,7 +19,7 @@ import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
-import { runToken } from '@/routes/mcp/bot-scope'
+import { actsForPerson, runToken } from '@/routes/mcp/bot-scope'
 import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
@@ -139,7 +139,7 @@ export async function nuphosAsk(
     )
   }
   const ownerUserId = existing?.userId ?? ctx.userId
-  const start = await startChoice(args, existing, teamId, ctx.userId)
+  const start = await startChoice(args, existing, teamId, ctx.userId, actsForPerson(ctx))
 
   if ('refused' in start) return toolError(start.refused)
   const requestId = typeof args.request_id === 'string' ? args.request_id.trim() : ''

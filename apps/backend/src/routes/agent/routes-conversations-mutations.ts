@@ -279,7 +279,11 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   })
 
   if (importing && isNew && requestedPermissionMode) {
-    await initializeSessionBypass(sessionId, userId, requestedPermissionMode === 'bypass')
+    // Full Access is its person's to give: a task or agent token imports a session without it.
+    const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+    const bypass = requestedPermissionMode === 'bypass' && !fromAgent
+
+    await initializeSessionBypass(sessionId, userId, bypass)
   }
 
   return c.json({ ok: true })

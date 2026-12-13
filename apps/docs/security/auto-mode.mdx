@@ -1,0 +1,90 @@
+---
+title: "Auto Mode and Full Access"
+description: "How the agent asks before risky actions, and the per-conversation switch that lets it run without asking."
+---
+
+[Approvals](/agent/approvals) let you review destructive or high-risk cloud
+changes. They are separate from the permission mode, which governs individual
+actions such as running a shell command, editing a file or calling a tool. Not
+every write asks for approval; use provider permissions to enforce a read-only
+boundary.
+
+Every Bot and standalone task is in one of two modes. A Bot's mode is under
+**Access** in its Bot details (**⌘I** in the Bot's chat), and only the Bot's
+owner can change it. A standalone task's mode is in the composer's mode picker.
+A task under a Bot has no mode of its own: it runs in its Bot's mode, so change
+the mode on the Bot.
+
+- **Auto Mode** — risky actions pause for your approval.
+- **Full Access** — the agent runs every action without asking.
+
+## Auto Mode
+
+The agent runtime — Claude Code, Codex or another [agent](/agent/runtime) —
+decides which actions need permission, using its own permission rules. When it
+asks, Nuphos does not decide for you: there is no model judging the action and
+no list of standing rules. The question is shown to you as an approval card on
+that step, and the turn waits for your answer.
+
+- The card offers the choices the runtime gives for that action, for example
+  allowing it once or rejecting it.
+- If nobody answers within **2 minutes**, the request is denied.
+- Sending a new message while a request is waiting cancels that request, so your
+  message is never stuck behind an approval.
+- When the agent wants to control an app on a computer through Computer Use, it
+  asks the same way before it takes control of that app.
+
+## Full Access
+
+**Full Access** turns the questions off for a conversation: every permission
+request the runtime raises is approved automatically. If the runtime offers no
+way to allow an action, it is denied instead.
+
+- **One conversation at a time.** The switch never carries into another
+  conversation, except that the tasks under a Bot follow it: switching a Bot
+  switches every task under it at once.
+- **It is kept per person.** It applies only to the turns of the person who has
+  it. In the app, only the conversation's owner can switch it, so a teammate you
+  invite there is still asked. In a Discord thread, any linked team member can
+  switch it for their own turns with `/nuphos full-access` or `/nuphos auto`.
+- **It stays on until you turn it off.** It does not expire.
+- **It leaves a trail.** Turning it on or off is recorded on the conversation,
+  and every action it allows is marked as allowed because Full Access is on.
+
+Full Access is the starting point in places where nobody is watching live to
+approve each step:
+
+- messages sent to the agent from Slack or Discord, for the person who sent them
+- conversations started by a trigger or another automation
+
+This is only a starting point for someone who has no setting in that
+conversation yet. If you already switched a conversation to Auto Mode, a later
+message from Slack or Discord keeps it in Auto Mode.
+
+Turns that an event starts in an existing conversation — for example an update
+to a linked pull request, or a new message in a channel the Bot is in — do not
+change the mode. They run in the conversation owner's current mode, which is
+Auto Mode unless the owner turned on Full Access. In Auto Mode nobody is there
+to approve, so a step that needs approval is not run: the agent is told at once
+and goes on to say what it skipped. Reading the channel that woke the turn,
+replying there and reacting to its messages are always allowed.
+
+The exception is the owner's own chat with a Bot. When a message there wakes the
+Bot, the owner is asked in that chat and in the Inbox, and has two minutes to
+approve once or deny.
+
+A thread the agent opens starts in its parent conversation's mode. The agent
+can give a thread Full Access only from a conversation that already has it.
+
+<Warning>
+Full Access means the agent can run destructive work — deleting resources,
+force-pushing, changing IAM — without stopping to ask. Turn it on only for
+conversations where that is what you want, and switch back to Auto Mode when you
+are done.
+</Warning>
+
+<Tip>
+  Start in Auto Mode. The approval cards show you exactly what the agent wants
+  to do, and you can still switch a single conversation to Full Access when you
+  need it to move without interruptions.
+</Tip>

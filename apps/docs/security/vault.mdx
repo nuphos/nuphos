@@ -1,0 +1,187 @@
+---
+title: "Vault"
+description: "How Nuphos Vault keeps your secrets end-to-end encrypted on your own devices, how to choose which devices can read each item, and how to add, approve and remove devices."
+---
+
+Nuphos Vault is a personal store for secrets such as API tokens. It belongs to
+you alone: it is not shared with your team. Each value is encrypted on one of
+your devices before it is sent, and only the devices you share that item with
+can decrypt it. Nuphos stores only ciphertext and cannot read your values.
+
+You can use the vault from Nuphos Desktop, under **Settings → Account → Vault**,
+and from the CLI with `nuphos vault`. Both use the same vault and the same
+format. Each item has its own list of devices that can open it; enrolling a
+device does not give it access to existing items.
+
+## How your secrets are kept safe
+
+- **Each device has its own key.** When you add a device, it generates an
+  X25519 key pair. The private key stays on that device; only the public key is
+  sent to Nuphos.
+- **Each item has its own key.** Saving an item generates a new random 256-bit
+  key, and the value is encrypted with AES-256-GCM under that key.
+- **You choose which devices receive each item.** The device saving or sharing
+  an item encrypts its item key separately for each selected enrolled device's public key
+  with HPKE ([RFC 9180](https://www.rfc-editor.org/rfc/rfc9180): DHKEM X25519,
+  HKDF-SHA256, AES-256-GCM). Only the matching private key can unwrap it.
+- **Nuphos keeps only ciphertext.** The server stores each device's name and
+  public key, and each item's name, ciphertext and wrapped keys. It never
+  receives a private key, an item key or a plaintext value.
+- **An item is bound to its name.** The item name is authenticated as part of
+  both the value's and the wrapped key's encryption, so a ciphertext or key
+  moved to another item's name does not decrypt.
+- **Each item keeps at least one recipient.** An item must stay shared with
+  at least one enrolled device. Other enrolled devices do not need to receive it.
+
+<Note>
+Item names, device names and when items were last updated are not encrypted.
+Choose names that do not reveal the secret itself.
+</Note>
+
+## Devices
+
+Each place you use the vault from is a separate device with its own key: the
+Desktop app on a computer and the CLI on the same computer are two devices.
+
+A device is in one of two states:
+
+- **Enrolled** — it can save items and read the items shared with it.
+- **Waiting for approval** — it has a key but cannot read anything yet.
+
+### Your first device
+
+While no device is enrolled, the device you add is trusted as soon as you add
+it. Every later device waits until a device that is already enrolled approves
+it.
+
+This does not apply to a remote computer, one added with **Add to Vault…** or
+one that offers itself when it joins. It always waits for approval. If no
+device is enrolled yet, Nuphos refuses it (`vault_not_enrolled`), so enroll a
+device of your own first.
+
+### Approve a new device
+
+Approving a device makes it available to share items with. It does not give
+it any existing items. Confirm its fingerprint before approving it. A fingerprint is a short code derived from the device's
+public key, five groups of four characters such as `1A2B-3C4D-5E6F-7A8B-9C0D`.
+
+1. On the new device, add it to your vault. It shows its fingerprint and waits
+   for approval. For a remote computer, Desktop shows the fingerprint when you
+   add it. That fingerprint comes through Nuphos. For your most sensitive
+   computers, run `nuphos vault enroll` on them over your own SSH instead.
+2. On a device already in your vault, find the waiting device and start the
+   approval. It shows the fingerprint of the key Nuphos has for that device.
+3. Approve only if the two fingerprints match. A mismatch means the key Nuphos
+   holds is not the one your new device generated.
+
+After approval, use **Shared with** on an item in Desktop to give the new
+device access. Do this from a device that can already open the item. That
+device wraps the item key for the new recipient without sending the plaintext
+value to Nuphos.
+
+The fingerprint a device shows for itself comes from the private key it holds,
+not from what Nuphos returns. On Desktop, approval is tied to the fingerprint
+you saw: if the device's key changed since you compared it, nothing is approved.
+
+### Remove a device
+
+Removing a device deletes it from your vault together with its wrapped keys,
+and a device removing itself also deletes its local key. You can remove a
+device from any of your devices, including one you no longer have.
+
+- **Items are not re-encrypted.** A removed device that kept a copy of an item
+  or its key can still open that copy. If a device was lost or compromised,
+  remove it, rotate the secrets at the services that issued them, and then
+  save the new values in your vault.
+- **A device stays if any item is shared only with it.** Share those items
+  with another enrolled device, or delete them, before removing the device.
+  This applies even when other devices are enrolled in your vault.
+
+## Where the device key is stored
+
+| Client | Where the private key is kept |
+| --- | --- |
+| Desktop | The operating system's credential store: the login keychain on macOS, Credential Manager on Windows, and the Secret Service (such as gnome-keyring or KWallet) on Linux. If the store refuses the key, the computer is not added to your vault. |
+| CLI | The operating system's credential store when one is available. Otherwise, such as on a Linux machine without a Secret Service, a file next to the CLI configuration that only your user can read (mode `0600`). |
+
+Desktop and the CLI each keep their own credential store entry, so neither
+asks for the other's key.
+
+## Use the vault in Desktop
+
+Open **Settings → Account → Vault**.
+
+- **Add this computer** — adds Desktop on this computer as a device. If it is
+  not your first device, the page shows its fingerprint while it waits for
+  approval.
+- **Devices** — lists every device with its fingerprint. On an enrolled
+  computer, a waiting device has an **Approve** button; approving asks you to
+  check the fingerprint first. **Remove** removes a device.
+- **Items** — appears once this computer is enrolled. Enter a name and a value
+  and choose the recipients under **Shared with**, then select **Save**. A new
+  item defaults to this computer only. Saving an existing name replaces its
+  value and keeps its current recipients unless you change the selection.
+  **Show** decrypts an item shared with this computer. **Delete** removes the
+  stored item from the vault; it cannot erase copies already read by a device.
+- **Shared with** — on a saved item, open the computer list and select or
+  deselect devices. Each change saves immediately. Waiting devices must be
+  approved first, and you cannot deselect the item's last recipient. To change
+  sharing, use a device that can already open the item.
+
+Removing a recipient does not erase a value it already read. If that device
+should no longer be able to use the secret, rotate it at the service that
+issued it, then use **Replace value** to save the new value in the vault.
+
+To add another computer you manage, such as a computer from Nuphos or a
+server, open **Computers & runtimes** and choose **Add to Vault…** in that
+computer's **⋯** menu. The computer makes its own key, and Desktop shows its
+fingerprint. It then waits on the Vault page until you approve it. A computer
+that joins the team with `nuphos agent --join` offers itself to the vault of
+the person who added it, and waits for approval the same way. After approval,
+share the items it needs through **Shared with**. Programs running under its
+user account, including its Bots and Tasks, can read those shared items; so
+can anyone with access to that account. Approval alone does not share them.
+
+## Use the vault from the CLI
+
+```bash
+nuphos vault enroll [--name NAME]      # add this device; the name defaults to the hostname
+nuphos vault devices                   # list devices with their state and fingerprint
+nuphos vault approve DEVICE_ID         # approve a waiting device after checking its fingerprint
+nuphos vault remove-device DEVICE_ID   # remove a device from your vault
+
+echo -n "..." | nuphos vault set NAME  # save an item; the value is read from stdin
+nuphos vault get NAME                  # print an item's value exactly as stored
+nuphos vault get NAME --computer       # the same on an approved remote computer
+nuphos vault list                      # list item names and when they were updated
+nuphos vault rm NAME                   # delete an item
+```
+
+- `enroll` on a new device prints the command to run on an enrolled device and
+  the fingerprint to compare.
+- `approve` shows the waiting device's fingerprint and asks you to confirm it.
+  Without a terminal it refuses unless you pass `--yes`, which skips the
+  confirmation.
+- `set` reads the value from stdin so it stays out of your shell history.
+  A new item is shared only with the CLI device saving it. Updating an
+  existing item keeps its current recipients. Use Desktop to change sharing.
+- `get --computer` reads with the computer's own device credential, so no one
+  needs to sign in on it. It works on a computer that joined with
+  `nuphos agent --join` and on a computer from Nuphos, once you approved it
+  and shared the requested item with it.
+  It reads the vault of the computer's owner. Pass `--user ID` to read the
+  vault of another person who added the computer. A computer running Desktop has no device
+  credential, so run `nuphos vault enroll` there instead.
+
+## Limits
+
+- An item name is 1 to 128 characters: letters, digits, `.`, `_` or `-`,
+  starting with a letter or digit.
+- A value can be up to 64 KiB.
+- A vault holds up to 1,000 items and 50 devices.
+- The vault is personal and is not automatically shared with your team.
+  Sharing an item with a computer also makes it readable by people who can
+  use that computer's account.
+- There is no recovery. Nuphos never holds a key that can decrypt your items,
+  so an item cannot be read if you lose every device it is shared with, even
+  if other devices are still enrolled.

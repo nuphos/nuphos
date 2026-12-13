@@ -19,7 +19,7 @@ let pipeline: unknown[] = []
 
 // What each collection answers: a single usage group, and the conversation it belongs to.
 const answers: Record<string, unknown[]> = {
-  agent_token_usage: [
+  agent_token_usage_slots: [
     {
       _id: { conversation: CHAT, provider: 'claude-code', modelId: 'claude-opus-5-5' },
       inputTokens: 900,
@@ -52,6 +52,8 @@ const answering = (collection: string) => {
 
   return {
     find: read,
+    // Every slot is summed already, so a read is the one aggregate over them.
+    findOne: () => Promise.resolve({ from: new Date(0), to: new Date('2100-01-01') }),
     aggregate: (stages: unknown[]) => {
       pipeline = stages
 

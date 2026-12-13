@@ -144,7 +144,7 @@ are found and pulled within days of publication, and the delay keeps them out of
 this repository while that happens. The package managers enforce it for anything
 you add or update: `bunfig.toml` (root) and `apps/backend/bunfig.toml` set Bun's
 `minimumReleaseAge`; `apps/desktop/.npmrc` sets pnpm's `minimum-release-age`;
-`deploy/railway/.npmrc` sets npm's `min-release-age` (npm 11 or later; `npm ci`
+`deploy/railway/.npmrc` and `apps/docs/.npmrc` set npm's `min-release-age` (npm 11 or later; `npm ci`
 installs the lockfile either way). Versions already in a lockfile still install.
 
 Two ecosystems have no local delay, so check the release date yourself (crates.io,
@@ -218,7 +218,8 @@ before the details are public.
 
 ## Licence and naming
 
-Contributions are under Apache-2.0, the same as the rest of the repository. The
+Contributions are under Apache-2.0, the same as the rest of the repository,
+except the documentation in `apps/docs`, which is under CC BY 4.0. The
 Nuphos name and logo are trademarks and are handled separately — see
 [TRADEMARK.md](TRADEMARK.md). In short: fork freely, rename if you ship it as
 your own product.

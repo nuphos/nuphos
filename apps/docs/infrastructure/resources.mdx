@@ -1,0 +1,43 @@
+---
+title: "Cloud resources"
+description: "Storage, networking, DNS, and infrastructure-as-code across your connected providers."
+---
+
+Nuphos surfaces the supporting resources around your compute, so the agent (and
+you) can see the whole picture.
+
+## Storage
+
+Browse **S3** buckets and objects on AWS — list, inspect, and download.
+
+## Networking
+
+Inspect **VPCs**, **firewall rules**, and **network ACLs** across AWS and GCP to
+understand how traffic flows and where it's blocked.
+
+## DNS
+
+Manage **Cloudflare** zones and DNS records — A, CNAME, MX, and the rest. See the
+[Cloudflare connector](/connectors/cloudflare).
+
+## Infrastructure as code
+
+Inspect **CloudFormation** stacks on AWS to see what's managed declaratively and
+its current state.
+
+<Tip>
+  These resources are most useful in context — ask the agent "what's exposing
+  <code>api-prod</code> to the internet?" and it will trace ingress, services,
+  firewall rules, and DNS together.
+</Tip>
+
+## GUI coverage and agent access
+
+These lists describe convenient resource views, not the outer boundary of a
+connected account. An agent can use its provider CLI or API for other resource
+types within the identity's permissions. Specify the account, region and target
+when a name is ambiguous; do not infer that “not listed here” means unsupported.
+
+Start with reads to establish ownership and dependencies. Destructive resource
+replacement and other high-risk changes wait for your [approval](/agent/approvals). Full Access never widens provider IAM. For permission failures,
+use [Cloud permission errors](/security/permission-admin).

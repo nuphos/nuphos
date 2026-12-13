@@ -23,6 +23,7 @@ import { setupTodoIndexes } from '@/lib/agent/todos'
 import { setupTokenUsageIndexes } from '@/lib/agent/token-usage'
 import { setupTriggerIndexes } from '@/lib/agent/trigger-db'
 import { setupTriggerHistoryIndexes } from '@/lib/agent/trigger-history'
+import { setupUsageSlotIndexes } from '@/lib/agent/usage-slots'
 import { setupRuntimeAuthRefusalIndexes } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime-image-audit'
 import { setupRuntimeLoginIndexes } from '@/lib/claude-code-preview/runtime-login-store'
@@ -109,6 +110,7 @@ export async function setupIndexes(): Promise<void> {
     ['invitations', setupInvitationIndexes],
     ['agent', setupAgentIndexes],
     ['token-usage', setupTokenUsageIndexes],
+    ['usage-slots', setupUsageSlotIndexes],
     ['triggers', setupTriggerIndexes],
     ['trigger-history', setupTriggerHistoryIndexes],
     ['reminders', setupReminderIndexes],

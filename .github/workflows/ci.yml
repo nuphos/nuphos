@@ -140,6 +140,7 @@ jobs:
       import_cycles: ${{ steps.filter.outputs.import_cycles }}
       android: ${{ steps.filter.outputs.android }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      docs: ${{ steps.filter.outputs.docs }}
       runtime: ${{ steps.filter.outputs.runtime }}
       desktop_update: ${{ steps.filter.outputs.desktop_update }}
       windows_agent_cli: ${{ steps.filter.outputs.windows_agent_cli }}
@@ -263,6 +264,9 @@ jobs:
               - 'deploy/railway/**'
               - 'deploy/helm/**'
               - 'apps/backend/**'
+              - '.github/workflows/ci.yml'
+            docs:
+              - 'apps/docs/**'
               - '.github/workflows/ci.yml'
             runtime:
               - 'apps/runtime/**'
@@ -897,6 +901,14 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           xvfb-run --auto-servernum bun run e2e:bot-onboarding
+      # A new account's first-run tour: Install and Sign in on the Runtimes page, then the first Bot's runtime pick.
+      - name: Walk a new account through the first-run tour
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-onboarding-tour
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          xvfb-run --auto-servernum bun run e2e:onboarding-tour
       # How fast a chat shows after its row is clicked, against the budgets in run-chat-switch.ts.
       - name: Time chat switches
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -1009,6 +1021,9 @@ jobs:
             ${{ runner.temp }}/e2e-free-box-reissue
             !${{ runner.temp }}/e2e-free-box-reissue/mongo
             !${{ runner.temp }}/e2e-free-box-reissue/sign-in
+            ${{ runner.temp }}/e2e-onboarding-tour
+            !${{ runner.temp }}/e2e-onboarding-tour/mongo
+            !${{ runner.temp }}/e2e-onboarding-tour/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -1499,6 +1514,30 @@ jobs:
         working-directory: deploy/compose
         run: docker compose down -v --remove-orphans
 
+  # The Mintlify site: every page compiles as MDX 3 with frontmatter and is in the
+  # navigation, and local links and redirects resolve. Nothing else runs for a docs-only PR.
+  docs:
+    name: Docs (MDX, navigation, links)
+    needs: changes
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.docs == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: ${{ !inputs.no_cache && 'npm' || '' }}
+          cache-dependency-path: apps/docs/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+
   runtime-adapters:
     name: Runtime adapters
     needs: changes
@@ -1919,6 +1958,7 @@ jobs:
       - android
       - android-device
       - deploy
+      - docs
       - runtime-adapters
       - runtime-codex-restore
       - runtime-image
@@ -1938,7 +1978,7 @@ jobs:
           REQUIRED: >-
             ["format", "changes", "ios", "ios-suites", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
-            "desktop-checks", "android", "android-device", "deploy", "runtime-adapters",
+            "desktop-checks", "android", "android-device", "deploy", "docs", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
           # What a merge group must also pass: the e2e shards it reaches, and the pull request's
           # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or

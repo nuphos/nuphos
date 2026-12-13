@@ -1,0 +1,51 @@
+---
+title: "Slack"
+description: "Install the Slack app, connect channels and choose the Bot that answers in each one."
+---
+
+An Administrator opens **Connectors → Connect → Slack** and chooses **Install
+Slack App**. Approve the app in the intended Slack workspace. Channels are then
+connected in Nuphos, on the Slack connector's page in **Connectors**.
+
+## Connect a channel and choose its Bot
+
+- A team Administrator connects a channel under **Connect a channel**, by its
+  Slack channel ID. Invite the Nuphos app to the channel as well: a connected
+  channel the app is not in shows **bot not in channel**.
+- Each connected channel holds one Bot, chosen in the channel's Bot picker. A
+  member puts one of their own Bots into an empty channel, swaps it for another
+  of theirs, or takes it out with **No Bot**. Only a Bot's owner can change a
+  channel that holds it; an Administrator who disconnects the channel removes it.
+- The channel's Bot reads every message posted there and answers in the
+  channel, under its own name. No @mention is needed. An @mention in a channel
+  without a Bot gets a private reply that points to these settings.
+
+## Member identity
+
+A Slack message counts as coming from a Nuphos member only when that person's
+Slack account is linked to the member. The person who installed the app is
+linked at install, and a member whose Slack email matches their Nuphos email is
+recognised automatically. A message from an unlinked sender never counts as the
+Bot's owner, and is not permission to use the team's production accounts.
+
+## Work with the Bot
+
+Slack messages wake the Bot in its own chat in Nuphos. It works with its own
+connections and in its own [mode](/security/auto-mode); a Slack message does not
+change what it may use. Approval cards for high-risk cloud changes are answered
+in the Nuphos [Inbox](/desktop#inbox). Keep sensitive connector data out of
+broad channels.
+
+## Watches and delivery
+
+An agent can wire a provider alert to a Nuphos trigger and a Slack incident
+thread. Choose the exact channel or DM destination and verify the provider-side
+webhook, event scope and a test delivery. A trigger existing in Nuphos alone is
+not proof that the provider will deliver incidents. See [Triggers](/agent/triggers).
+
+## Reinstall or remove
+
+Use **Reinstall** on the Slack connector's page when the app needs new scopes.
+Connected channels and linked accounts are kept during the reinstall. Review
+the connected channels, and revoke the Slack app at the provider when
+disconnecting.
