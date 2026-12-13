@@ -159,6 +159,8 @@ function parsePostgresUri(connectionUri: string): ParsedDatabaseConnection {
     throw new Error('PostgreSQL connection URI must use postgres:// or postgresql://')
   }
   if (!url.hostname) throw new Error('PostgreSQL connection URI must include a host')
+  // The driver ends the host only at `/` or `?`: params after a `#` would bypass searchParams.
+  if (connectionUri.includes('#')) throw new Error('PostgreSQL connection URI must not contain #')
   const fileParam = CLIENT_FILE_SSL_PARAMS.find((name) => url.searchParams.has(name))
 
   if (fileParam) throw new Error(`PostgreSQL connection URI must not set ${fileParam}`)

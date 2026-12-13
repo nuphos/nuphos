@@ -94,6 +94,24 @@ describe('database connection parsing', () => {
     ).toEqual({ enabled: true, mode: 'verify-full' })
   })
 
+  test('rejects PostgreSQL URIs with a fragment', () => {
+    for (const uri of [
+      'postgresql://reader:secret@db.example.test#?sslmode=require&application_name=x',
+      'postgres://reader:secret@db.example.test:6432#?sslmode=require',
+      'postgresql://reader:secret@db.example.test/app#section',
+      'postgresql://reader:secret@db.example.test/app?sslmode=require#',
+      'postgresql://reader:secret@db.example.test#',
+    ]) {
+      expect(() => parseDatabaseConnection('postgresql', uri)).toThrow(
+        'PostgreSQL connection URI must not contain #',
+      )
+    }
+    expect(
+      parseDatabaseConnection('postgresql', 'postgresql://reader:p%23ss@db.example.test/app')
+        .databaseName,
+    ).toBe('app')
+  })
+
   test('rejects MySQL during phase one while retaining the engine abstraction', () => {
     expect(() => parseDatabaseConnection('mysql', 'mysql://reader:secret@db/app')).toThrow(
       'not supported in phase one',
