@@ -117,9 +117,7 @@ import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.components.AgentAvatar
-import ai.nuphos.android.ui.components.MarkdownSegment
 import ai.nuphos.android.ui.components.MarkdownText
-import ai.nuphos.android.ui.components.splitMarkdownSegments
 import ai.nuphos.android.ui.components.containsMarkdownTable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -1055,23 +1053,20 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     }
                 }
             }
-            val store = LocalAgentStore.current
-            val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
-            // Both tables and images use subcomposition. Only ask for an intrinsic width when
-            // the rendered Markdown can supply it, so short text still hugs its contents.
-            val fullWidth = remember(shown) {
-                containsMarkdownTable(shown) || splitMarkdownSegments(shown).any { it is MarkdownSegment.Image }
-            }
+            // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
+            // its renderer can't answer the intrinsic measurement that sizing to the words needs.
             // iOS (ChannelView.swift:763-778): yours in ink at 14%, others' sunken, ink at 30% while a quote's jump
             // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble, and 4 where bubbles meet.
             if (post.text.isNotEmpty() || post.replyTo != null) Surface(
-                modifier = (if (fullWidth) Modifier else Modifier.width(IntrinsicSize.Max)).testTag("channel-bubble"),
+                modifier = (if (remember(post.text) { containsMarkdownTable(post.text) }) Modifier else Modifier.width(IntrinsicSize.Max)).testTag("channel-bubble"),
                 shape = bubbleShape(first, mine, meets),
                 color = bubbleColor(flashed, mine)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // The post this one answers, at the top of its bubble; tapping it goes there.
                     post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
-                    if (shown.isNotEmpty()) {
+                    if (post.text.isNotEmpty()) {
+                        val store = LocalAgentStore.current
+                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
                         if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
                             MarkdownText(shown, onLink = onLink, compact = true)
                         } else MarkdownText(shown, onLink = onLink, compact = true)
