@@ -120,6 +120,11 @@ class TeamRolesFixtureDeviceTest {
 
     @Test fun theInviteFormListsWhatTheChosenRoleCanAndCannotDo() {
         renderMembers()
+        // The form shows the chosen role in one line, so the members stay in view until it is opened.
+        shows("Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.")
+        compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
+        compose.onNodeWithTag("member-menu:ed").assertIsDisplayed()
+        compose.onNodeWithTag("role-summary").performClick()
         // An invite starts as Editor: credentials yes, members no.
         compose.onNodeWithTag("can:use-credentials").assertExists()
         compose.onNodeWithTag("cannot:manage-members").assertExists()
@@ -151,7 +156,7 @@ class TeamRolesFixtureDeviceTest {
 
     @Test fun theRoleMenuExplainsEachRoleAndAsksBeforeChangingIt() {
         renderMembers()
-        compose.onNodeWithTag("member-menu:ed").performClick()
+        compose.onNodeWithTag("member-menu:ed").performScrollTo().performClick()
         shows("Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
         bothThemes("team-roles-member-menu")
         compose.onNodeWithTag("member-role:ed:VIEWER").performClick()
@@ -166,7 +171,7 @@ class TeamRolesFixtureDeviceTest {
 
     @Test fun cancellingTheRoleChangeWritesNothing() {
         renderMembers()
-        compose.onNodeWithTag("member-menu:ed").performClick()
+        compose.onNodeWithTag("member-menu:ed").performScrollTo().performClick()
         compose.onNodeWithTag("member-role:ed:ADMINISTRATOR").performClick()
         shows("Change Eddie Editor to Administrator? Everything an Editor can do, plus members, integrations and team settings.")
         compose.onNodeWithText("Cancel").performClick()

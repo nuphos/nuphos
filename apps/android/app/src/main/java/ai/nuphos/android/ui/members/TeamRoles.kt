@@ -99,7 +99,7 @@ private fun CapabilityGroup(title: String, items: List<TeamRoleCapability>, allo
     }
 }
 
-/** The role's summary, opening onto its can / can't list; for a received invitation, which has room for one line. */
+/** The role's summary, opening onto its can / can't list; for the invite form and a received invitation, which have room for one line. */
 @Composable
 fun RoleSummaryDisclosure(role: String?, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
