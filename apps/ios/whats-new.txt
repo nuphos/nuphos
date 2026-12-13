@@ -1,1 +1,3 @@
-Fix: The empty Tasks list no longer promises Bot work, and reactions in a message group are kept when one of them is malformed.
+Feature: Any member of a group chat can invite teammates to it.
+
+Fix: Bots and Tasks lists scroll more smoothly when messages arrive, a widget list shows only for the sign-in it was fetched with, and the Inbox clears when the last team is gone.
