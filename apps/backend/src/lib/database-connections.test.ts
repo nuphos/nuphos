@@ -69,6 +69,31 @@ describe('database connection parsing', () => {
     expect(JSON.stringify(parsed.endpoint)).not.toContain('topsecret')
   })
 
+  test('rejects client-side file SSL parameters in PostgreSQL URIs', () => {
+    for (const param of [
+      'sslrootcert=/etc/ssl/ca.pem',
+      'sslrootcert=system',
+      'sslcert=client.crt',
+      'sslkey=client.key',
+    ]) {
+      const name = param.split('=')[0]!
+
+      for (const uri of [
+        `postgresql://reader:secret@db.example.test/app?${param}`,
+        `postgres://reader:secret@db.example.test/app?sslmode=require&${param}`,
+        `postgresql://reader:secret@db.example.test/app?${name}=`,
+      ]) {
+        expect(() => parseDatabaseConnection('postgresql', uri)).toThrow(`must not set ${name}`)
+      }
+    }
+    expect(
+      parseDatabaseConnection(
+        'postgresql',
+        'postgresql://reader:secret@db.example.test/app?sslmode=verify-full&sslcompression=0',
+      ).tls,
+    ).toEqual({ enabled: true, mode: 'verify-full' })
+  })
+
   test('rejects MySQL during phase one while retaining the engine abstraction', () => {
     expect(() => parseDatabaseConnection('mysql', 'mysql://reader:secret@db/app')).toThrow(
       'not supported in phase one',
