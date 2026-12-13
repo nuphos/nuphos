@@ -1,16 +1,26 @@
 ---
 title: "Gmail, Google Drive & Google Calendar"
-description: "Set up your team's Google OAuth client so members can connect their own Gmail, Google Drive and Google Calendar."
+description: "Connect your own Gmail, Google Drive and Google Calendar, through Composio or your team's own Google OAuth client."
 ---
 
-Gmail, Google Drive and Google Calendar are **Personal Credentials**: each member connects their
-own account in **Connectors**, and the agent uses it only in
-that member's own agents. Nobody else on the team can use it.
+Gmail, Google Drive and Google Calendar are
+[personal accounts](/connectors/overview#connect-a-personal-account): each
+member connects their own account in **Connectors**, and only that member's
+Bots and Tasks can use it. Nobody else on the team can use it.
 
-Members connect through a Google OAuth client that **your team owns**. An
-Administrator creates it once in your own Google Cloud project and saves it in
-Nuphos. Until then, the Gmail, Google Drive and Google Calendar **Connect**
-buttons are disabled.
+Members connect in one of two ways:
+
+- **Through Composio.** When your Nuphos has Composio set up, members can
+  connect with no setup by an Admin. **Settings → General → Google OAuth
+  client** then shows **Optional** and says members can connect through
+  Composio.
+- **Through a Google OAuth client that your team owns.** An Admin creates it
+  once in your own Google Cloud project and saves it in Nuphos. From then on,
+  members connect through it instead of Composio.
+
+A Nuphos without Composio, such as a self-hosted one with no Composio API key,
+needs your team's own client. Until an Admin saves one, the Gmail, Google Drive
+and Google Calendar **Connect** buttons are disabled.
 
 <Tip>
   If your company uses Google Workspace, create the client in a project owned by
@@ -20,6 +30,9 @@ buttons are disabled.
 </Tip>
 
 ## Set up the OAuth client
+
+Skip this section if members connect through Composio and you don't need your
+own client.
 
 <Steps>
   <Step title="Create or pick a project">
@@ -59,18 +72,20 @@ buttons are disabled.
   <Step title="Save it in Nuphos">
     Copy the **Client ID** and **Client secret**. In Nuphos, open
     **Settings → General → Google OAuth client**, paste both, and click
-    **Save**. Only Administrators can change this.
+    **Save**. Only Admins can change this.
   </Step>
 </Steps>
 
 One client covers Gmail, Google Drive and Google Calendar. The secret is stored encrypted
 and is never shown again. To rotate it, save a new secret for the same client;
 members stay connected. Removing the client, or saving a different client ID,
-disconnects every member's Gmail, Google Drive and Google Calendar, because their grants only
-work with the client that issued them.
+disconnects every member's Gmail, Google Drive and Google Calendar, including
+connections made through Composio. [Triggers](/agent/triggers) that watch a
+Composio connection pause. A grant made through a client only works with the client that
+issued it. Adding a client when your team had none keeps existing Composio
+connections; members move to your client the next time they reconnect.
 
-If you belong to several Nuphos teams, you connect separately in each team,
-through that team's client.
+If you belong to several Nuphos teams, you connect separately in each team.
 
 ## External apps
 
@@ -91,7 +106,7 @@ an External app works differently:
 
 Each member opens **Connectors** and clicks **Connect**
 next to Gmail, Google Drive or Google Calendar, then approves the request in the
-browser.
+browser. Through your team's own client, the request asks for these scopes:
 
 - **Gmail** asks for `gmail.modify` to read, label, draft and send mail,
   `gmail.settings.basic` to manage filters, and `contacts.readonly` to look up
@@ -105,7 +120,7 @@ A team that set up its client before Google Calendar was added enables the
 redirect URI to the client, before members connect Google Calendar.
 
 A Gmail connection made before filters and contacts were added keeps working.
-For the agent to manage filters and look up contacts, an Administrator first
+For a Task to manage filters and look up contacts, an Admin first
 enables the **People API** and adds `gmail.settings.basic` and
 `contacts.readonly` to the client in your Google Cloud project, as in the setup
 steps above. Then each member reconnects Gmail once. Reconnecting before the
@@ -113,18 +128,30 @@ client has them changes nothing, and so does reconnecting a Gmail connection
 that wasn't made through your team's own client: Google doesn't allow filters
 there.
 
-The agent asks before it sends mail, shares a file, or moves anything to the
-trash. Disconnecting removes the grant from Nuphos. Google revokes it once
-none of Gmail, Google Drive and Google Calendar is still connected.
+A Task asks before it sends mail, shares a file, or moves anything to the
+trash. Disconnecting removes the grant from Nuphos. With your team's own
+client, Google revokes it once none of Gmail, Google Drive and Google Calendar
+is still connected.
 
 ## Other personal connections
 
-GitHub and Linear can also be connected as your own accounts in **Connectors**
-to author work as yourself. Those connections use their own authorization flows, not this
-Google OAuth client. Sharing a conversation does not give another member access
-to your Gmail or Drive account. Check the intended recipients and file-sharing
-scope before asking the agent to send or share private material.
+GitHub, Linear, Outlook, Outlook Calendar, OneDrive and Microsoft Teams can also
+be connected as your own accounts in **Connectors**. They use their own sign-in,
+not this Google OAuth client. Sharing a chat does not give another member access
+to your Gmail or Drive account. Check the recipients and who a file is shared
+with before you ask a Task to send or share private material.
 
 For verification requirements, use Google's current
 [OAuth verification guidance](https://support.google.com/cloud/answer/13463073);
 requirements can depend on audience, scopes and app deployment.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Connectors" icon="plug" href="/connectors/overview">
+    Team connectors and personal accounts.
+  </Card>
+  <Card title="Triggers" icon="bolt" href="/agent/triggers">
+    Start a Task when new mail or an event arrives.
+  </Card>
+</CardGroup>
