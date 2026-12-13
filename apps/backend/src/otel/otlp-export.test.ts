@@ -10,7 +10,7 @@ import { gunzipSync } from 'node:zlib'
 import { ExportResultCode } from '@opentelemetry/core'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 
 import type { ExportResult } from '@opentelemetry/core'
 import type { PushMetricExporter } from '@opentelemetry/sdk-metrics'
@@ -113,7 +113,15 @@ function service(resource?: OtlpResource): string | undefined {
   return resource?.attributes?.find((a) => a.key === 'service.name')?.value.stringValue
 }
 
-test('the backend telemetry exports traces, metrics and logs to an OTLP collector', async () => {
+type OtlpSpan = { name: string; attributes?: { key: string; value: OtlpValue }[] }
+
+// Runs `script` after setupTelemetry in its own process, since startTelemetry
+// installs global providers other suites must not inherit. Returns the bodies
+// the collector received, keyed by path.
+async function runWithTelemetry(
+  script: string,
+  env: Record<string, string> = {},
+): Promise<Map<string, OtlpBody[]>> {
   const bodies = new Map<string, OtlpBody[]>()
   const collector = await listen((req, res) => {
     const chunks: Buffer[] = []
@@ -128,19 +136,14 @@ test('the backend telemetry exports traces, metrics and logs to an OTLP collecto
       res.end('{}')
     })
   })
-  // The fetch instrumentation skips the collector's own origin, so the traced call goes elsewhere.
-  const upstream = await listen((_req, res) => res.end('ok'))
-  const endpoint = `http://127.0.0.1:${String(collector)}`
-  // Its own process: startTelemetry installs global providers other suites must not inherit.
   const child = Bun.spawn(
     [
       process.execPath,
       '-e',
       `const { setupTelemetry } = await import(${JSON.stringify(new URL('index.ts', import.meta.url).href)})
-      const { logs } = await import('@opentelemetry/api-logs')
+      const { logs, trace } = await import('@opentelemetry/api')
       const { shutdown } = await setupTelemetry()
-      await fetch('http://127.0.0.1:${String(upstream)}/ping')
-      logs.getLogger('otel-export-test').emit({ body: 'otel export test log' })
+      ${script}
       await shutdown()`,
     ],
     {
@@ -148,25 +151,41 @@ test('the backend telemetry exports traces, metrics and logs to an OTLP collecto
         ...process.env,
         OTEL_ENABLED: 'true',
         OTEL_LOGS_ENABLED: 'true',
-        OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+        OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${String(collector)}`,
         OTEL_SERVICE_NAME: 'otel-export-test',
+        ...env,
       },
       stdout: 'inherit',
       stderr: 'inherit',
     },
   )
-
   const timer = setTimeout(() => child.kill(), 15_000)
 
   expect(await child.exited.finally(() => clearTimeout(timer))).toBe(0)
+
+  return bodies
+}
+
+function exportedSpans(bodies: Map<string, OtlpBody[]>): OtlpSpan[] {
+  return (bodies.get('/v1/traces') ?? [])
+    .flatMap((b) => b.resourceSpans ?? [])
+    .flatMap((r) => r.scopeSpans ?? [])
+    .flatMap((s) => s.spans ?? [])
+}
+
+test('the backend telemetry exports traces, metrics and logs to an OTLP collector', async () => {
+  // The fetch instrumentation skips the collector's own origin, so the traced call goes elsewhere.
+  const upstream = await listen((_req, res) => res.end('ok'))
+  const bodies = await runWithTelemetry(
+    `await fetch('http://127.0.0.1:${String(upstream)}/ping')
+      logs.getLogger('otel-export-test').emit({ body: 'otel export test log' })`,
+  )
   const traces = bodies.get('/v1/traces')?.flatMap((b) => b.resourceSpans ?? []) ?? []
   const metrics = bodies.get('/v1/metrics')?.flatMap((b) => b.resourceMetrics ?? []) ?? []
   const logRecords = bodies.get('/v1/logs')?.flatMap((b) => b.resourceLogs ?? []) ?? []
 
   expect(traces.map((r) => service(r.resource))).toContain('otel-export-test')
-  expect(
-    traces.flatMap((r) => r.scopeSpans ?? []).flatMap((s) => (s.spans ?? []).map((x) => x.name)),
-  ).toContain('HTTP GET')
+  expect(exportedSpans(bodies).map((x) => x.name)).toContain('HTTP GET')
   expect(metrics.map((r) => service(r.resource))).toContain('otel-export-test')
   const names = metrics.flatMap((r) => r.scopeMetrics ?? []).flatMap((s) => s.metrics ?? [])
 
@@ -180,3 +199,29 @@ test('the backend telemetry exports traces, metrics and logs to an OTLP collecto
       .flatMap((s) => (s.logRecords ?? []).map((x) => x.body?.stringValue)),
   ).toContain('otel export test log')
 }, 20_000)
+
+function longAttribute(bodies: Map<string, OtlpBody[]>): string | undefined {
+  return exportedSpans(bodies)
+    .find((x) => x.name === 'long-attribute')
+    ?.attributes?.find((a) => a.key === 'long')?.value.stringValue
+}
+
+describe('span attribute value length', () => {
+  const emitLongAttribute = `trace.getTracer('otel-export-test').startSpan('long-attribute', { attributes: { long: 'x'.repeat(5000) } }).end()`
+
+  test('is not limited when OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT is unset', async () => {
+    const bodies = await runWithTelemetry(emitLongAttribute, {
+      OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT: '',
+    })
+
+    expect(longAttribute(bodies)).toHaveLength(5000)
+  }, 20_000)
+
+  test('follows OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT when set', async () => {
+    const bodies = await runWithTelemetry(emitLongAttribute, {
+      OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT: '128',
+    })
+
+    expect(longAttribute(bodies)).toHaveLength(128)
+  }, 20_000)
+})
