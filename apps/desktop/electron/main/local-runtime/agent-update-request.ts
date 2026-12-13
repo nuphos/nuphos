@@ -2,7 +2,8 @@
 // installs that CLI's newest release where npm installed it and restarts only that agent and the
 // ones added beside it, so only their Tasks stop. Not `method: 'update'`, which restarts this
 // computer into a new Nuphos (app-update-request.ts). The status says the host takes it
-// (`agentUpdate`), which CLI is updating, and why the last update failed.
+// (`agentUpdate`), which CLI is updating, and why the last update failed. Only a Box offers it:
+// Nuphos installed its CLIs, and elsewhere they are the owner's own to update.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
@@ -46,7 +47,8 @@ export function npmPrefix(file: string, pkg: string): string | null {
 export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): Promise<void> {
   const script = [
     'if command -v flock >/dev/null; then exec 9>"$HOME/.nuphos-install.lock" && flock 9; fi',
-    'npm install -g --prefix "$1" "$2@latest" 9>&-',
+    // npm in the shell's place, holding the lock: a timeout stops the install and frees it at once.
+    'exec npm install -g --prefix "$1" "$2@latest"',
   ].join('\n')
 
   return new Promise((resolve, reject) => {
@@ -67,6 +69,8 @@ export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): 
 }
 
 export type AgentUpdateDeps = {
+  /** Whether this computer is a Box; anywhere else the status and requests pass through untouched. */
+  ownsMachine?: boolean
   /** The real path of the CLI the agent runs now, or null when there is none. */
   locate: (provider: UpdatableAgent) => Promise<string | null>
   install: (prefix: string, pkg: string) => Promise<void>
@@ -104,41 +108,50 @@ export function agentUpdate(deps: AgentUpdateDeps) {
     wrap: <S extends object>(
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
-    ): [() => S & { agentUpdate: AgentUpdateStatus }, (request: unknown) => Promise<unknown>] => [
-      () => ({ ...status(), agentUpdate: { ...state } }),
-      (request) => {
-        const { method, provider } = (request ?? {}) as { method?: unknown; provider?: unknown }
+    ): [() => S & { agentUpdate?: AgentUpdateStatus }, typeof instances] =>
+      deps.ownsMachine
+        ? [
+            () => ({ ...status(), agentUpdate: { ...state } }),
+            (request) => {
+              const { method, provider } = (request ?? {}) as {
+                method?: unknown
+                provider?: unknown
+              }
 
-        if (method !== 'agentUpdate')
-          return (
-            instances?.(request) ?? Promise.reject(new Error('Instance management unavailable'))
-          )
-        if (typeof provider !== 'string' || !Object.hasOwn(UPDATABLE_AGENTS, provider))
-          return Promise.reject(new Error('That agent does not update this way.'))
-        if (state.updating)
-          return Promise.reject(
-            new Error(
-              `${LOCAL_AGENT_NAMES[state.updating]} is updating. Try again when it is done.`,
-            ),
-          )
-        state.updating = provider as UpdatableAgent
-        delete state.error
-        deps.changed()
-        void run(state.updating)
+              if (method !== 'agentUpdate')
+                return (
+                  instances?.(request) ??
+                  Promise.reject(new Error('Instance management unavailable'))
+                )
+              if (typeof provider !== 'string' || !Object.hasOwn(UPDATABLE_AGENTS, provider))
+                return Promise.reject(new Error('That agent does not update this way.'))
+              if (state.updating)
+                return Promise.reject(
+                  new Error(
+                    `${LOCAL_AGENT_NAMES[state.updating]} is updating. Try again when it is done.`,
+                  ),
+                )
+              state.updating = provider as UpdatableAgent
+              delete state.error
+              deps.changed()
+              void run(state.updating)
 
-        return Promise.resolve({})
-      },
-    ],
+              return Promise.resolve({})
+            },
+          ]
+        : [status, instances],
   }
 }
 
 /** Updates where the agent finds its CLI, in the agent's own environment. */
 export function npmAgentUpdate(
+  ownsMachine: boolean | undefined,
   userEnv: () => Promise<NodeJS.ProcessEnv>,
   agents: { refresh: (restart: boolean, providers: UpdatableAgent[]) => Promise<unknown> },
   changed: () => void,
 ) {
   return agentUpdate({
+    ownsMachine,
     locate: async (provider) => {
       const file = findAgentCli(provider, await userEnv())
 

@@ -16,15 +16,27 @@ import { agentUpdate, npmPrefix, npmUpdate } from './agent-update-request.ts'
 
 const CODEX = '/home/u/.npm-global/lib/node_modules/@openai/codex/bin/codex.js'
 
-function host(over: { file?: string | null; install?: () => Promise<void> } = {}) {
+function resolvers() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+
+  return { promise, resolve }
+}
+
+function host(
+  over: { file?: string | null; install?: () => Promise<void>; ownsMachine?: boolean } = {},
+) {
   const calls = {
     installs: [] as [string, string][],
     restarts: [] as string[],
     changes: 0,
     passed: [] as unknown[],
   }
-  const { promise: done, resolve: finish } = Promise.withResolvers<undefined>()
+  const { promise: done, resolve: finish } = resolvers()
   const updates = agentUpdate({
+    ownsMachine: over.ownsMachine ?? true,
     locate: async () => (over.file === undefined ? CODEX : over.file),
     install: async (prefix, pkg) => {
       calls.installs.push([prefix, pkg])
@@ -33,7 +45,7 @@ function host(over: { file?: string | null; install?: () => Promise<void> } = {}
     restart: async (provider) => calls.restarts.push(provider),
     changed: () => {
       calls.changes++
-      if (!status().agentUpdate.updating) finish()
+      if (!status().agentUpdate?.updating) finish()
     },
   })
   const [status, handle] = updates.wrap(
@@ -100,8 +112,17 @@ test('passes every other request through', async () => {
   assert.deepEqual(calls.installs, [])
 })
 
+test('a computer that is not a Box neither offers it nor takes it', async () => {
+  const { status, handle, calls } = host({ ownsMachine: false })
+
+  assert.deepEqual(status(), { cliVersion: '1.0.0' })
+  assert.deepEqual(await handle({ method: 'agentUpdate', provider: 'codex' }), { ok: true })
+  assert.deepEqual(calls.passed, [{ method: 'agentUpdate', provider: 'codex' }])
+  assert.deepEqual(calls.installs, [])
+})
+
 test('takes one update at a time', async () => {
-  const installing = Promise.withResolvers<undefined>()
+  const installing = resolvers()
   const { handle, calls, done } = host({ install: () => installing.promise })
 
   await handle({ method: 'agentUpdate', provider: 'codex' })
@@ -132,7 +153,7 @@ test('a CLI npm did not install is left alone, with where to update it', async (
 
   await handle({ method: 'agentUpdate', provider: 'codex' })
   await done
-  assert.match(status().agentUpdate.error?.message ?? '', /Codex here was not installed with npm/u)
+  assert.match(status().agentUpdate?.error?.message ?? '', /Codex here was not installed with npm/u)
   assert.deepEqual(calls.installs, [])
   assert.deepEqual(calls.restarts, [])
 })
