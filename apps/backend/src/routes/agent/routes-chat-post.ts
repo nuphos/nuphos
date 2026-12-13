@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
 
 import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { captureHumanChatTurn } from '@/lib/agent/human-interaction'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
-import { requestClient } from '@/lib/request-origin'
 
+import { buildChatCtx } from './chat-context'
 import { resolveChatConversation } from './chat-conversation'
 import { shouldInitializePermissionMode } from './chat-permission-mode'
 import { launchAcceptedChatTurn, persistAppTurn } from './chat-post-run'
@@ -28,7 +28,7 @@ import { readTeamIdCandidate, resolveVerifiedTeamId, sanitizeKubeContextHeader }
 import { getFirstUserMessage } from './transcript'
 import { acceptAgentRun } from './turn-start-frame'
 
-import type { AgentChatBody, AgentRunTrace, InternalChatCtx } from './types'
+import type { AgentChatBody, AgentRunTrace } from './types'
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 
 agent.post('/chat', async (c) => {
@@ -46,6 +46,7 @@ agent.post('/chat', async (c) => {
   const conversationForResume = await resolveChatConversation(body, userId, teamId)
   const runOwnerUserId = conversationForResume?.userId ?? userId
   const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+  const counted = () => captureHumanChatTurn(c, body, teamId)
 
   if (runOwnerUserId === userId && shouldInitializePermissionMode(body, conversationForResume)) {
     await initializeSessionBypass(id, userId, body.permissionMode === 'bypass' && !fromAgent)
@@ -111,9 +112,12 @@ agent.post('/chat', async (c) => {
       ...(body.runtimeId ? { runtimeId: body.runtimeId } : {}),
     }).catch((error: unknown) => queueForOfflineComputer(error, resumeParams)))
 
-  if (isQueued(chatRuntime)) return queuedChatReply(body, queuedReply(streamId, chatRuntime))
+  if (isQueued(chatRuntime)) {
+    counted()
+
+    return queuedChatReply(body, queuedReply(streamId, chatRuntime))
+  }
   const runtimeProvider = chatRuntime.runtime
-  const runtimeModelId = chatRuntime.runtime
   let releaseAgentRunClaim: (() => void) | null = null
   let queuedItem: PendingUserMessage | undefined
 
@@ -146,7 +150,11 @@ agent.post('/chat', async (c) => {
     }
     const queue = await admitQueueableChat({ ...resumeParams, snapshot: runtimeSnapshot })
 
-    if (queue?.mode === 'queued') return queuedChatReply(body, { status: 'queued', streamId })
+    if (queue?.mode === 'queued') {
+      counted()
+
+      return queuedChatReply(body, { status: 'queued', streamId })
+    }
     if (queue) [releaseAgentRunClaim, queuedItem] = [queue.release, queue.item]
     else {
       // A continuation or a reply belongs to a turn already running: the runtime admits it.
@@ -218,29 +226,20 @@ agent.post('/chat', async (c) => {
         streamId,
         locale,
         provider: runtimeProvider,
-        modelId: runtimeModelId,
+        modelId: runtimeProvider,
         isNewConversation: isPotentialNewConversation,
         messageCount: messages.length,
       },
     })
 
-    const header = (name: string) => c.req.header(name)
-    const chatCtx: InternalChatCtx = {
+    const chatCtx = buildChatCtx(c, {
       requestId,
       streamId,
-      userId,
-      // Never this sign-in: the runtime gets its own token; a CLI token passes as is (team limit).
-      nuphosToken: c.get('cliToken') ? c.get('authToken') : signNuphosToken(userId, 8 * 60 * 60),
       locale,
-      currentUrl: header('X-Atlas-Url') ?? header('referer') ?? header('origin') ?? null,
       localToolsEnabled,
-      secretCardEnabled: body.clientCapabilities?.secretCard === true,
       kubeContext,
-      diagramId: c.req.header('X-Atlas-Diagram-Id')?.trim() || undefined,
-      isInApp: true,
-      agentOrigin: 'user',
-      client: requestClient(header),
-    }
+      body,
+    })
 
     logEvent('info', 'agent.chat.start', {
       request_id: requestId,
@@ -249,7 +248,7 @@ agent.post('/chat', async (c) => {
       team_id: teamId,
       stream_id: streamId,
       provider: runtimeProvider,
-      model_id: runtimeModelId,
+      model_id: runtimeProvider,
       locale,
       message_count: messages.length,
       is_new_conversation: isPotentialNewConversation,
@@ -272,6 +271,7 @@ agent.post('/chat', async (c) => {
     const run = createAgentRun(runOwnerUserId, id, streamId, runTrace)
 
     acceptAgentRun(run, messages)
+    counted()
     launchAcceptedChatTurn({
       ...turn,
       run,

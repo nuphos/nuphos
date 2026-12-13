@@ -7,6 +7,7 @@ import { getReadableConversation, resolveInputRequest } from '@/lib/agent/db'
 import { snoozeInputRequest } from '@/lib/agent/db/pending-decision'
 import { dismissDecision } from '@/lib/agent/decision-answer'
 import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
+import { captureHumanInteraction } from '@/lib/agent/human-interaction'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { AppError } from '@/lib/errors'
@@ -143,6 +144,7 @@ agent.post('/conversations/:sessionId/decisions/:requestId/answer', async (c) =>
     session_id: sessionId,
     tool_call_id: requestId,
   })
+  captureHumanInteraction(c, 'decision', conversation.teamId)
 
   return c.json({ ok: true })
 })
