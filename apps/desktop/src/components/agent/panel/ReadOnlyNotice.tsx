@@ -145,9 +145,7 @@ export function AgentStatusBanner({
   const unreachable = unreachableOf(control)
   // Its agent is gone: nothing else about it matters until the conversation moves.
   const blocked: BlockedKind | null =
-    (runtimeGone(control) ? 'gone' : null) ??
-    unreachable ??
-    (control.offlineAgent ? 'offline' : null)
+    (runtimeGone(control) ? 'gone' : null) ?? unreachable ?? control.offlineAgent?.kind ?? null
   // An agent that can take the message, on a computer about to fail it: said, without blocking.
   const { notice, device, reload } = useComputerNotice({ ...control, model })
   const [noticed, setNoticed] = useState(notice)
@@ -198,11 +196,11 @@ export function AgentStatusBanner({
       onSwitchAgent,
     )
   if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
-  if (shown === 'offline' && !unreachableOf(spoken) && spoken.offlineAgent)
-    copy = {
-      text: t('{name}’s computer is offline.', { name: spoken.offlineAgent }),
-      action: null,
-    }
+  // Read before the guards: runtimeGone narrows what it is handed.
+  const offline = spoken.offlineAgent
+
+  if (offline && !unreachableOf(spoken) && !runtimeGone(spoken))
+    copy = { text: offline.text, action: offline.action }
   const { text, action } = copy
   const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
   // Only the disk and low-credit warnings are the person's to put away: the rest fail the message.

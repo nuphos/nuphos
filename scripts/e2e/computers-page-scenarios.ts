@@ -5,7 +5,7 @@ import { join as joinTeam } from './agent-sign-in-scenarios.ts'
 import { client } from './binding-access-scenarios.ts'
 import { laptopOnline } from './laptop-fixture.ts'
 import { artifacts, until } from './processes.ts'
-import { openComputers } from './ui.ts'
+import { openComputers, sizeWindow } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Locator, Page } from 'playwright-core'
@@ -128,10 +128,7 @@ export const computersPageScenarios: Scenario[] = [
       const search = page.getByRole('textbox', { name: 'Search runtimes' })
       const runtimes = page.getByRole('region', { name: 'Runtimes' })
       const rows = runtimes.getByRole('button')
-      const size = await page.evaluate(() => ({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      }))
+      const height = await page.evaluate(() => window.innerHeight)
 
       await search.waitFor()
       if ((await search.getAttribute('placeholder')) !== 'Runtimes')
@@ -142,14 +139,16 @@ export const computersPageScenarios: Scenario[] = [
       await page.screenshot({ path: join(artifacts, 'computers-toolbar.png') })
       if (!(await placeholderFits(search))) throw new Error('The search placeholder is cut off')
       // The app's narrowest window.
-      await page.setViewportSize({ width: 900, height: size.height })
+      const resize = await sizeWindow(page)
+
+      await resize.to(900, height)
       try {
         await page.waitForTimeout(500)
         await page.screenshot({ path: join(artifacts, 'computers-toolbar-900.png') })
         if (!(await placeholderFits(search)))
           throw new Error('The search placeholder is cut off at 900 px')
       } finally {
-        await page.setViewportSize(size)
+        await resize.restore()
       }
       const name = (await rows.first().locator('.font-medium').innerText()).trim()
 

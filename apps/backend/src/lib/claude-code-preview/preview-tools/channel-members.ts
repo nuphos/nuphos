@@ -4,11 +4,14 @@ import { getConversationBySessionId } from '@/lib/agent/db'
 import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
 import { isChannel } from '@/lib/agent/db/channels'
+import { conversationParticipantIds } from '@/lib/agent/db/participants'
+import { resolveEntityRefs } from '@/lib/agent/entity-refs'
 import { getActiveAgentRunForSession, knownRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { EntityRef } from '@/lib/agent/entity-refs'
 import type { PreviewToolContext } from '../preview-tool-context'
 
 export const label = z
@@ -133,3 +136,21 @@ export function answer(work: Promise<unknown>) {
     toolError(error instanceof Error ? error.message : String(error)),
   )
 }
+
+/** Whether someone in the chat sees one of the post's refs as unavailable. */
+export const hiddenFromSomeone = async (
+  channel: AgentConversation,
+  teamId: string,
+  refs: EntityRef[],
+) =>
+  !channel.external &&
+  refs.length > 0 &&
+  (
+    await Promise.all(
+      conversationParticipantIds(channel).map((userId) =>
+        resolveEntityRefs(refs, { userId, teamId }),
+      ),
+    )
+  )
+    .flat()
+    .some((ref) => !ref.accessible)

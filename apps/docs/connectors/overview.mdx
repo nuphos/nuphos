@@ -1,76 +1,185 @@
 ---
 title: "Connectors"
-description: "Connect team tools and personal accounts, then choose which ones a session may use."
+description: "Connect your team's tools and your own accounts so Bots and Tasks can work in GitHub, Linear, your cloud and more."
 ---
 
-Connect the systems your task needs: source control, issue trackers, cloud
-accounts, observability, databases and documents. You can start with local code
-and add connections later; a cloud account is not required for coding work.
+A [connector](/concepts#connector) lets Nuphos reach an outside tool: GitHub,
+Linear, Slack, your cloud account, Gmail and many more. Your Bots and Tasks can
+only work in the tools you connect.
 
-## Team connections and personal accounts
+You don't need a connector to start. A Task can work on code on your own
+computer right away, and you can add connectors later.
 
-Administrators add team connections from **Connectors → Connect** and manage
-member access on the binding. For your own GitHub, Linear, Gmail, Google Drive or Google Calendar,
-connect it in **Connectors**, where each of your accounts has its own row. A
-personal account is not a team-wide service identity. Check the acting account before asking an agent to publish.
+There are two kinds:
 
-Select the connections the conversation may use. The member's role, binding
-allow-list and provider permissions still apply. Some external entry points have
-different initial selections; review the relevant guide before using production.
+- **Team connectors** belong to the team. An Admin connects the tool, then
+  chooses who else can use it. Most tools work this way, for example AWS,
+  Sentry, Notion or Slack.
+- **Personal accounts** belong to you. Your Bots and Tasks use them to act as
+  you, and nobody else on the team can use them. You can connect GitHub,
+  Linear, Gmail, Google Drive, Google Calendar, Outlook, Outlook Calendar,
+  OneDrive and Microsoft Teams this way.
 
-## Authentication depends on the provider
+{/* shot: connectors-dialog — the Connectors dialog with the search box, the Manage connections button and the connector catalog */}
 
-| Mechanism | Examples | What to review |
-| --- | --- | --- |
-| Federated identity / impersonation | AWS, GCP, Azure and supported Chinese clouds | Team-pinned trust and operational IAM permissions |
-| OAuth | GitLab, Linear, PostHog, Cloudflare | Account, projects, granted scopes and revocation |
-| Encrypted API token or client secret | Notion, Grafana, Linode, Hetzner, Upstash | Token owner, reach, rotation and expiry |
-| Server-side proxy | Grafana and selected compliance tools | Provider role and endpoint reachability |
+## Connect a team tool
 
-Short-lived access tokens do not mean every integration avoids storing a
-long-lived refresh token or secret. See [IAM trust model](/security/iam-trust).
-A local runtime may also use sign-ins already on its computer; connector
-selection does not remove those sign-ins.
+<Steps>
+  <Step title="Open Connectors">
+    Click **Connectors** at the bottom of the sidebar.
+  </Step>
+  <Step title="Find the tool">
+    Type its name in the search box, then click it.
+  </Step>
+  <Step title="Sign in or paste a key">
+    Follow the tool's own steps. Some tools open a sign-in page, others ask for
+    an API key or a cloud role. Each tool's guide in this section has the
+    details.
+  </Step>
+  <Step title="Choose who can use it">
+    Under **Who can use it**, keep it to yourself, share it with **Everyone in
+    the team**, or pick specific people.
+  </Step>
+</Steps>
 
-## Find a connection
+You'll know it worked when the tool shows up under **Manage connections →
+Shared with the team**, or under **My connections** if you kept it to yourself.
 
-| Category | Connections |
+### Who can add and change team connectors
+
+What you can do depends on your [team role](/team/members-and-roles):
+
+| Role | What you can do |
 | --- | --- |
-| Clouds | AWS, GCP, Azure, Tencent, Alibaba Cloud, Volcengine, Huawei Cloud, Linode, Hetzner, Cloudflare, Zeabur |
-| Code and work tracking | GitHub, GitLab, Linear, Jira, Asana |
-| Observability and analytics | Grafana, Better Stack, Uptime Kuma, Sentry, SonarQube, PostHog |
-| Data and documents | MongoDB, on-prem Kubernetes, Upstash, Notion, Plaud |
-| Mail and personal tools | Resend, Gmail, Google Drive, Google Calendar |
-| Private access | Tailscale |
-| Compliance | Vanta, Secureframe |
-| Messaging | Slack, Discord, Lark / Feishu |
+| **Admin** | Add team connectors, team MCP servers, webhooks and Box computers, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
+| **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
+| **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are private to them alone (except GitHub and GitLab), and use their own personal accounts. |
 
-The live Connect catalog shows what the current deployment can configure.
-Some connectors have dedicated resource pages; others work through the agent.
-A GUI's resource list does not restrict the authorized provider CLI or API to
-only those resource types.
+New members join as Editors unless an Admin picks another role.
 
-## Read, change and automate
+### Change who can use a team connector
 
-[Permission modes](/security/auto-mode) govern runtime action prompts.
-[Approvals](/agent/approvals) cover destructive or high-risk cloud changes, rather
-than gating every write to every integration. The connected provider's permissions are the
-hard limit: Full Access cannot turn a read-only token into a write token.
+<Steps>
+  <Step title="Open the connector">
+    Click **Connectors → Manage connections**, then click the connector.
+  </Step>
+  <Step title="Edit the access list">
+    Under **Access**, choose **Private**, **Everyone in the team** or
+    **Specific people**. Then click **Save access**.
+  </Step>
+</Steps>
 
-A **Watch** is an alert-to-agent workflow, not just a browsable monitor. It needs
-a provider notification path, a Nuphos trigger, an approved destination when
-messaging is used, validation and recorded cleanup. Slack is the reference
-incident-delivery path; do not assume every chat integration supports every
-Watch destination. The [Monitoring overview](/observability/monitoring) aggregates
-Grafana, Better Stack and GCP; other provider pages are separate.
+{/* shot: connector-access — a connector's Access section with Private, Everyone in the team and Specific people */}
 
-## Verify and disconnect
+While a connector is private, only the member who connected it can change who
+uses it. Once it's shared, only Admins can change the list.
 
-After connecting, run a bounded read against the expected account or workspace.
-Then select the binding in the intended conversation. Authentication success
-does not prove all project, page or Kubernetes permissions are present.
+## Connect a personal account
 
-Remove a team binding from Connectors or a personal grant from Personal
-Credentials when it should no longer be used. Revoke unnecessary tokens and
-cloud trust at the provider too. Deleting a connection is not a cloud-resource
-cleanup or deletion of its previous transcripts.
+<Steps>
+  <Step title="Open Connectors">
+    Click **Connectors** at the bottom of the sidebar, then **Manage
+    connections → My connections**.
+  </Step>
+  <Step title="Pick the account">
+    Search for GitHub, Linear, Gmail, Google Drive, Google Calendar, Outlook,
+    Outlook Calendar, OneDrive or Microsoft Teams, then click **Connect**.
+  </Step>
+  <Step title="Approve in your browser">
+    Sign in to the tool and approve the request.
+  </Step>
+</Steps>
+
+You'll know it worked when the account shows **Connected** with your name, and
+the row reads **Only me**.
+
+{/* shot: personal-accounts-list — My connections with personal accounts marked Connected and Only me */}
+
+A personal account is not a shared team account. If a Bot opens a pull request
+or sends an email through it, the work shows up as yours. Check which account a
+Task is using before you ask it to publish anything.
+
+Gmail, Google Drive and Google Calendar may need a one-time setup by an Admin.
+See [Gmail, Google Drive & Google Calendar](/connectors/google-workspace).
+
+## Choose what a Task can use
+
+By default, a chat starts with **All** selected in the **Credentials** picker,
+which lets the Task use every connector you have access to — including
+connectors added or shared with you later. Custom MCP servers are the
+exception: they stay opt-in and are never included automatically.
+
+To limit a chat to specific accounts instead, open the **Credentials** picker
+and switch from **All** to only the connectors this Task should use. You can
+only pick connectors that are shared with you.
+
+The tool's own permissions still apply. A read-only key stays read-only, even in
+[Full Access](/security/auto-mode). Destructive or high-risk cloud changes still ask for your
+[approval](/use/approvals).
+
+## Find a connector
+
+Open **Connectors** and use the search box or category list to see every tool
+available in your app:
+
+- **Clouds & infrastructure:** **AWS**, **Google Cloud / Firebase**,
+  **Microsoft Azure**, **Tencent Cloud**, **Alibaba Cloud**, **Volcengine**,
+  **Huawei Cloud**, **Linode**, **Hetzner Cloud**, **Cloudflare**, **Zeabur**,
+  **Kubernetes**, **Tailscale**, **instabox**.
+- **Code, tracking & design:** **GitHub**, **GitLab**, **Linear**, **Jira**,
+  **Asana**, **Trello**, **Figma**, **Canva**, **Vercel**.
+- **Data, documents & mail:** **MongoDB**, **Supabase**, **Upstash**,
+  **Notion**, **Plaud**, **Resend**, **Gmail**, **Google Drive**,
+  **Google Calendar**, **Outlook**, **Outlook Calendar**, **OneDrive**,
+  **Microsoft Teams**.
+- **Observability & compliance:** **Grafana**, **Better Stack**,
+  **Uptime Kuma**, **Sentry**, **PostHog**, **SonarQube**, **Vanta**,
+  **Secureframe**.
+- **Messaging & custom tools:** **Slack**, **Discord**, **Lark (Feishu)**,
+  **WhatsApp**, and **[Custom MCP server](/connectors/mcp)**.
+
+Some connectors also get their own pages in Nuphos for browsing resources.
+Your Bots and Tasks can still use everything the connected account allows, not
+only what those pages show.
+
+## How connectors sign in
+
+| How it signs in | Examples | What to check |
+| --- | --- | --- |
+| A cloud role Nuphos takes on | AWS, Google Cloud / Firebase, Microsoft Azure and supported Chinese clouds | The role's trust settings and its permissions |
+| Sign-in page (OAuth) | GitLab, Linear, PostHog, Cloudflare | The account, projects and permissions you approved |
+| API key or client secret | Notion, Grafana, Linode, Hetzner, Upstash | Who owns the key, what it can reach and when it expires |
+
+Nuphos stores keys encrypted. See [IAM trust model](/security/iam-trust) for
+details. A Task running on your own computer can also use tools you're already
+signed in to there.
+
+## Check and remove a connector
+
+After you connect, ask a Task for a small read, such as listing projects, to
+make sure it reaches the right account.
+
+To remove a team connector, an Admin opens **Connectors → Manage connections**,
+clicks it, then clicks **Disconnect** (for a private connection, only its owner
+can remove it and only if they are an Admin; once shared, any Admin can remove
+it). Any member can disconnect their own personal account the same way. Bots and
+Tasks that used it lose access. Removing a connector
+doesn't delete anything in the tool itself. To fully cut access, also revoke
+the key or app at the tool's side.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="GitHub" icon="github" href="/connectors/github">
+    Let Bots read code, push branches and open pull requests.
+  </Card>
+  <Card title="Gmail, Google Drive & Google Calendar" icon="google" href="/connectors/google-workspace">
+    Connect your own Google accounts.
+  </Card>
+  <Card title="MCP" icon="plug" href="/connectors/mcp">
+    Drive Nuphos from Claude Code, Codex or another AI tool.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    See everything each team role can do.
+  </Card>
+</CardGroup>

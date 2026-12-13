@@ -52,21 +52,42 @@
   "navigation": [
     {
       "group": "Get Started",
-      "pages": ["introduction", "quickstart", "desktop", "cli", "self-host", "concepts", "billing"]
+      "pages": [
+        "introduction",
+        "quickstart",
+        "get-started/install",
+        "get-started/first-bot",
+        "get-started/choose-where-it-runs",
+        "desktop",
+        "cli",
+        "self-host",
+        "concepts",
+        "billing"
+      ]
+    },
+    {
+      "group": "Computers & Runtimes",
+      "pages": [
+        "runtimes/overview",
+        "runtimes/cloud-computer",
+        "runtimes/your-laptop",
+        "runtimes/your-server"
+      ]
     },
     {
       "group": "Agents",
       "pages": [
-        "agent/runtime",
         "agent/custom-acp",
-        "agent/sessions",
-        "agent/approvals",
         "agent/memory",
         "agent/instructions",
         "agent/skills",
         "agent/triggers",
         "agent/local-commands"
       ]
+    },
+    {
+      "group": "Everyday use",
+      "pages": ["use/bots", "use/inbox", "use/tasks", "use/approvals"]
     },
     {
       "group": "Infrastructure",
@@ -79,7 +100,15 @@
     },
     {
       "group": "Work with your team",
-      "pages": ["team/members-and-roles", "team/share-a-computer"]
+      "pages": [
+        "team/members-and-roles",
+        "team/share-a-computer",
+        "team/group-chats",
+        "team/sharing-and-visibility",
+        "team/recipe-one-bot-two-projects",
+        "team/history-and-files",
+        "team/audit-log"
+      ]
     },
     {
       "group": "Migrate",
@@ -91,8 +120,16 @@
         "security/access-control",
         "security/iam-trust",
         "security/auto-mode",
-        "security/vault",
-        "security/permission-admin"
+        "security/vault"
+      ]
+    },
+    {
+      "group": "Troubleshooting",
+      "pages": [
+        "troubleshooting/permission-errors",
+        "troubleshooting/bot-not-responding",
+        "troubleshooting/runtime-offline",
+        "troubleshooting/macos-permissions"
       ]
     },
     {
@@ -113,6 +150,7 @@
         "connectors/hetzner",
         "connectors/tailscale",
         "connectors/zeabur",
+        "connectors/vercel",
         "connectors/huawei",
         "connectors/onprem-kubernetes",
         "connectors/instabox"
@@ -120,10 +158,10 @@
     },
     {
       "group": "Project Management",
-      "pages": ["connectors/linear", "connectors/jira", "connectors/asana"]
+      "pages": ["connectors/linear", "connectors/jira", "connectors/asana", "connectors/trello"]
     },
     {
-      "group": "Personal Credentials",
+      "group": "Personal accounts",
       "pages": ["connectors/google-workspace"]
     },
     {
@@ -152,12 +190,17 @@
         "connectors/upstash",
         "connectors/notion",
         "connectors/plaud",
-        "connectors/resend"
+        "connectors/resend",
+        "connectors/supabase"
       ]
     },
     {
+      "group": "Design",
+      "pages": ["connectors/canva", "connectors/figma"]
+    },
+    {
       "group": "Messaging",
-      "pages": ["connectors/slack", "connectors/discord", "connectors/lark"]
+      "pages": ["connectors/slack", "connectors/discord", "connectors/lark", "connectors/telegram"]
     },
     {
       "group": "Developer Tools",
@@ -175,11 +218,11 @@
     },
     {
       "source": "/security/approvals",
-      "destination": "/agent/approvals"
+      "destination": "/use/approvals"
     },
     {
       "source": "/agent/plans",
-      "destination": "/agent/approvals"
+      "destination": "/use/approvals"
     },
     {
       "source": "/connectors/capabilities",
@@ -196,6 +239,22 @@
     {
       "source": "/collaboration/teams",
       "destination": "/team/members-and-roles"
+    },
+    {
+      "source": "/security/permission-admin",
+      "destination": "/troubleshooting/permission-errors"
+    },
+    {
+      "source": "/agent/sessions",
+      "destination": "/use/tasks"
+    },
+    {
+      "source": "/agent/approvals",
+      "destination": "/use/approvals"
+    },
+    {
+      "source": "/agent/runtime",
+      "destination": "/runtimes/overview"
     }
   ]
 }

@@ -166,7 +166,7 @@ export function GalleryGithubSetup({
                     if (next.length > 0) setPicked(next)
                   }}
                   className={clsx(
-                    'h-7 rounded-full border px-3 text-[12px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-line-focus',
+                    'h-7 rounded-full border px-3 text-[12px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-line-focus',
                     on
                       ? 'border-action-primary bg-state-selected text-main'
                       : 'border-main text-secondary hover:bg-state-hover',

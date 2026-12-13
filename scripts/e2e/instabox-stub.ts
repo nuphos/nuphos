@@ -94,6 +94,11 @@ export async function startInstaboxStub(): Promise<Record<string, string>> {
       // A team key that has expired: instabox refuses to kill the machine (#3733).
       if (instaboxKill.refuse)
         return send(401, { error: { code: 'expired_key', message: 'API key expired' } })
+      // instabox deletes nothing unless the request names the machine again.
+      if (request.headers['x-confirm-delete'] !== machine.id)
+        return send(400, {
+          error: { code: 'confirmation_required', message: 'X-Confirm-Delete header is required' },
+        })
       machines.delete(machine.id)
 
       return send(202, { id: `op_kill_${machine.id}`, state: 'succeeded', machineId: machine.id })

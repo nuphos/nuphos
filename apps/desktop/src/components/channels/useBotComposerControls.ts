@@ -1,19 +1,34 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { participantsQuery } from '../../lib/query/team'
 import { currentModel } from '../agent/panel/creditNotice'
 import { useSessionConfig } from '../agent/panel/useSessionConfig'
+import { nameFrom } from '../agent/presenceReason'
 
-import { offlineMember } from './botPresenceRuntime'
+import { offlineMembers, offlineNotice } from './botPresenceRuntime'
 import { useBotRuntimeControl } from './useBotRuntimeControl'
 
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 
 /**
  * The Bot's runtime, for its details to pick, and what the chat's composer only reports about its
- * agent: offline, signed out or gone. A Bot's runtime and model are changed in its details.
+ * agent: offline, signed out or gone. A Bot's runtime and model are changed in its details, which
+ * `openBot` opens for a group chat's member Bot.
  */
-export function useBotComposerControls(...args: Parameters<typeof useBotRuntimeControl>) {
-  const [teamId, bot, , , , chat] = args
+export function useBotComposerControls(
+  args: Parameters<typeof useBotRuntimeControl>,
+  openBot?: (bot: string) => void,
+) {
+  const [teamId, bot, , user, , chat] = args
   const runtime = useBotRuntimeControl(...args)
-  const offlineAgent = bot ? undefined : offlineMember(chat?.agents ?? [])
+  const agents = bot ? [] : (chat?.agents ?? [])
+  // An owner is named only from the people in the chat, as the Share card and mobile do, and
+  // only for a member Bot that cannot reply, so only then is the chat's list read.
+  const people = useQuery({
+    ...participantsQuery(teamId, chat?.id ?? ''),
+    enabled: Boolean(chat?.id) && offlineMembers(agents).length > 0,
+  }).data?.participants
+  const offlineAgent = bot ? undefined : offlineNotice(agents, user.id, nameFrom(people), openBot)
   const model = useBoxModel(teamId, bot, runtime)
   let runtimeControl: RuntimeControl | undefined
 

@@ -10,6 +10,7 @@ import { toast } from '../ui/toast'
 import { agentPeople, leaveSession } from './channelPeople'
 import { InviteSection } from './InviteSection'
 import { TIMELINE_CHANGED_EVENT, announceTimelineChange } from './panel/timelineEvents'
+import { memberPresenceNote } from './presenceReason'
 import { agentSessionUrl } from './sessionUrl'
 import { GeneralAccessRow } from './ShareAccess'
 import {
@@ -271,6 +272,7 @@ export function SessionParticipants({
                   pending={pending}
                   onAllowReply={allowReply}
                   onRemove={remove}
+                  presenceNote={memberPresenceNote(agents, currentUserId, participants)}
                 />
                 {canPick ? (
                   <InviteSection

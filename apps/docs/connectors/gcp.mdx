@@ -59,7 +59,7 @@ clusters and VMs start to appear in Nuphos.
 
 Destructive or high-risk cloud changes wait for your approval, and individual
 actions follow [Auto Mode and Full Access](/security/auto-mode). See
-[Approvals](/agent/approvals).
+[Approvals](/use/approvals).
 
 If Nuphos doesn't find the CLI, or you click **Set up manually instead**, you
 get the step-by-step console guide below.
@@ -156,7 +156,7 @@ Two more rules apply to cloud accounts:
 | `PERMISSION_DENIED` or `gcp_service_account_permission_denied` during a Task | The service account's roles don't allow that action. | Ask whoever manages the project to add the narrowest missing role. |
 | `gcp_api_disabled` | A Google Cloud API the Task needs is turned off in the project. | Enable it with the command shown in the error, then try again. |
 
-For more, see [Permission errors](/security/permission-admin).
+For more, see [Permission errors](/troubleshooting/permission-errors#cloud-permission-errors).
 
 ## How the access works
 

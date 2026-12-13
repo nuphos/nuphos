@@ -184,7 +184,7 @@ export function SidebarBotPins({
                 }}
                 style={{ height: cellHeight, paddingTop: LANE }}
                 className={clsx(
-                  'flex w-full flex-col items-center justify-start gap-2 rounded-xl pb-2 hover:bg-state-hover focus-visible:outline focus-visible:outline-line-focus',
+                  'flex w-full flex-col items-center justify-start gap-2 rounded-xl pb-2 hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus',
                   bot.active && 'bg-state-selected',
                 )}
               >

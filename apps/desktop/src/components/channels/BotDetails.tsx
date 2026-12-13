@@ -79,7 +79,7 @@ function BotDetailsToggle({
         aria-expanded={open}
         aria-label={t('Bot details')}
         onClick={() => setBotDetailsOpen(bot, !open)}
-        className="group titlebar-no-drag flex h-7 min-w-0 shrink items-center gap-1.5 rounded-lg pr-1.5 pl-1 text-main outline-none hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus aria-expanded:bg-state-selected"
+        className="group titlebar-no-drag flex h-7 min-w-0 shrink items-center gap-1.5 rounded-lg pr-1.5 pl-1 text-main outline-none hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus aria-expanded:bg-state-selected"
       >
         <ChatHeaderIcon faces={faces} title={title} loading={false} />
         <span className="ml-0.5 min-w-0 truncate">{title}</span>

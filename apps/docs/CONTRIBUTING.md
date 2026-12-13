@@ -51,7 +51,7 @@ Assume the reader has never used Nuphos and is not an engineer.
   plans.
 - **Link, don't repeat.** Instead of pasting the same explanation on many pages,
   write one sentence and link to the page that owns it, for example
-  `Destructive or high-risk cloud changes wait for your approval. See [Approvals](/agent/approvals).`
+  `Destructive or high-risk cloud changes wait for your approval. See [Approvals](/use/approvals).`
 - **Use site paths for links.** Link to `/use/bots`, not to a relative path or a
   file with the `.mdx` extension.
 - **Give every page frontmatter.** Each page needs a `title` and a one-sentence

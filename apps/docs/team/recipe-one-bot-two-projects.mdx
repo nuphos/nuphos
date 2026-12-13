@@ -1,0 +1,91 @@
+---
+title: "One Bot, two private projects"
+description: "Work on project one with one partner and project two with another, without either seeing the other's work."
+---
+
+This page solves a common question: “I work on project one with Alex and on project two with Blake. How do I keep them from seeing each other's work?”
+
+A **Bot** is a teammate that remembers your work. A **Group Chat** is a chat with several teammates and Bots in it. For other terms, see [Core concepts](/concepts).
+
+## The short answer
+
+Make **one group chat and one Bot for each project**. Don't share one Bot between the two projects.
+
+<Warning>
+  **One Bot in two group chats only keeps the people apart. It does not keep the projects apart.**
+
+  - Every message from every group chat goes into the **same Bot conversation**.
+  - The Bot's **conversation history and context are shared** across both chats. It can repeat something from project one while working on project two.
+  - The Bot's **owner can read every message posted while their Bot was in a group chat**, even after the Bot leaves or turns private (removing it only stops new messages from being shared with the owner).
+
+  **Use a separate Bot for each project to keep their chat histories apart — and avoid saving confidential project facts to shared personal or team memory.**
+</Warning>
+
+## What each setup keeps apart
+
+| | One Bot in both chats | One Bot per project |
+| --- | --- | --- |
+| Alex can't read the project two chat | Yes | Yes |
+| Blake can't read the project one chat | Yes | Yes |
+| Each Bot's conversation history stays with its project | **No** | Yes |
+| Saved personal and team memory stay isolated between projects | **No** | **No** (shared across your Bots in the same team) |
+
+## Set it up
+
+The example uses two made-up projects: **Acme website** with Alex, and **Acme mobile app** with Blake.
+
+<Steps>
+  <Step title="Create a Bot for project one">
+    In the sidebar, choose **New** → **New Bot**. Name it `Acme website Bot`. Leave **Public** off, and choose **Create**.
+  </Step>
+  <Step title="Create a Bot for project two">
+    Do the same again. Name it `Acme mobile Bot`. Leave **Public** off, and choose **Create**.
+  </Step>
+  <Step title="Create the project one group chat">
+    Choose **New** → **New Group Chat**. Name it `Acme website`. Pick Alex and `Acme website Bot`. Choose **Create**.
+  </Step>
+  <Step title="Create the project two group chat">
+    Choose **New** → **New Group Chat**. Name it `Acme mobile app`. Pick Blake and `Acme mobile Bot`. Choose **Create**.
+  </Step>
+  <Step title="Keep both chats invite-only">
+    In each chat, open the member faces (**Share with a teammate**). Make sure the team-wide option is **Only people invited**.
+  </Step>
+</Steps>
+
+{/* shot: channel-new — The New Group Chat dialog with the project name typed, one partner and one project Bot picked */}
+
+You'll know it worked when:
+
+- **In this chat** lists only you, Alex, and `Acme website Bot` in the first chat.
+- **In this chat** lists only you, Blake, and `Acme mobile Bot` in the second chat.
+- Each Bot appears in only one group chat.
+
+## Keep it that way
+
+- **Keep both Bots private.** A public Bot can be added to other teammates' chats. See [Sharing and visibility](/team/sharing-and-visibility).
+- **Don't add the other project's Bot.** One extra Bot in a chat links the two projects again.
+- **Check before you add people.** Someone you add to a group chat can read all of its earlier messages.
+- **Mind your access.** Both Bots run on your computer under your access. In a group chat, Alex can ask `Acme website Bot` to use any connection selected for that Bot that you are allowed to use (with no Admin exception), even if Alex isn't on that connection's member list. Narrow each Bot's selected connections to just what its project needs. See [Access control](/security/access-control).
+- **Don't save project secrets to saved memory.** Ordinary personal memories saved by your Bots are shared across all of your Bots in the same team, and team memory and team Skills are shared with your whole team. Tell your Bots not to save confidential project details to memory, or use a separate team for strict isolation. See [Memory and playbooks](/agent/memory).
+
+<Tip>
+  If Alex and Blake's projects need strict isolation — separate chat histories, separate saved personal and team memory, and separate team connectors — put each project in its own team.
+</Tip>
+
+## What you can't do yet
+
+- **Give one Bot separate conversation history per group chat, or isolate ordinary saved personal memory per Bot within the same team.** Use one Bot per project to keep chat histories apart, don't save confidential project facts to personal or team memory, or use separate teams for strict isolation.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Group chats" icon="comments" href="/team/group-chats">
+    Create a group chat and add Bots.
+  </Card>
+  <Card title="Sharing and visibility" icon="eye" href="/team/sharing-and-visibility">
+    Who can read Bot chats, Tasks, and group chats.
+  </Card>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    Invite teammates and choose their roles.
+  </Card>
+</CardGroup>

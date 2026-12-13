@@ -88,6 +88,18 @@ A reviewer will ask for the missing piece rather than approve without it.
 Changes with no behaviour to exercise (documentation, comments, renames,
 dependency bumps covered by CI) can write "not applicable" and one line of why.
 
+## Documentation and self-hosting
+
+The pull request template ends with a checklist. Tick each item, or say why it
+does not apply:
+
+- **Docs updated.** A change people can see or configure updates the matching
+  pages in `apps/docs/` in the same pull request.
+- **Open-source and self-hosted use considered.** Nuphos is also run by people
+  who deploy it themselves. A change must not quietly depend on a hosted Nuphos
+  Cloud service, and its environment variables, configuration, setup and
+  upgrade steps and error messages must make sense on a self-hosted deployment.
+
 ## Developer Certificate of Origin
 
 This project uses the [Developer Certificate of Origin 1.1](DCO). Sign off
