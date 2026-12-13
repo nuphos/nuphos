@@ -107,7 +107,8 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     directIds.push(sessionId)
   }
 
-  // The project's group chat: the team, both Bots, and a morning of posts.
+  // The project's group chat: the team, the online Bot, and a morning of posts. The offline Bot
+  // stays out of it, so the chat shows no notice about a Bot that cannot reply.
   const { sessionId: channelId } = await agent<{ sessionId: string }>('POST', '/agent/channels', {
     title: scene.channel,
     group: true,
@@ -117,8 +118,7 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     userIds: memberIds,
     grantComputerUse: true,
   })
-  for (const bot of [online, offline])
-    await agent('POST', `/agent/conversations/${channelId}/agents`, { sessionId: bot.sessionId })
+  await agent('POST', `/agent/conversations/${channelId}/agents`, { sessionId: online.sessionId })
   const [ben] = scene.members
 
   inDb(
@@ -154,12 +154,12 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     },
   )
 
-  // The laptop goes to sleep: its Bot reads as offline.
+  // The laptop goes to sleep: its Bot reads as offline in its direct chat.
   stopLaptop()
   await until(`${scene.bots.offline} to read as offline`, async () => {
     const { agents } = await call<{
       agents: { sessionId?: string; presence?: { reason?: string } }[]
-    }>(stack, 'GET', `/agent/conversations/${channelId}/agents?teamId=${teamId}`, ownerToken)
+    }>(stack, 'GET', `/agent/conversations/${directIds[1]}/agents?teamId=${teamId}`, ownerToken)
 
     return agents.some((row) => row.presence?.reason === 'computer_offline')
   })

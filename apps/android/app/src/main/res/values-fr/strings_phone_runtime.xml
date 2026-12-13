@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">Utiliser ce téléphone</string>
     <string name="phone_runtime_use_body">Exécutez des agents sur ce téléphone. Il rejoint vos ordinateurs jusqu’à ce que vous l’arrêtiez.</string>
     <string name="phone_runtime_stop">Arrêter</string>
+    <string name="phone_dl_check">Vérification du téléchargement…</string>
+    <string name="phone_dl_wait">En attente du réseau…</string>
+    <string name="phone_dl_metered">Utiliser une connexion limitée ? La taille est encore inconnue.</string>
+    <string name="phone_dl_install">Installation…</string>
+    <string name="phone_dl_play_size">Confirmez le téléchargement de %1$s dans Google Play.</string>
+    <string name="phone_dl_play">Confirmez le téléchargement dans Google Play.</string>
+    <string name="phone_dl_progress">Téléchargement · %1$d %% · %2$s sur %3$s</string>
+    <string name="phone_dl_unknown">Téléchargement · %1$s reçus, total inconnu</string>
+    <string name="phone_dl_network">Échec du téléchargement. Vérifiez la connexion puis réessayez.</string>
+    <string name="phone_dl_storage">Libérez de l’espace puis réessayez.</string>
+    <string name="phone_dl_unsupported">Cet environnement est indisponible sur cet appareil.</string>
+    <string name="phone_dl_failed">Échec du téléchargement. Réessayez.</string>
+    <string name="phone_dl_cancel">Annuler le téléchargement</string>
 </resources>

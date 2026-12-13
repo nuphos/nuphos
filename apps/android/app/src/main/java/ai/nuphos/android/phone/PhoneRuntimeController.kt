@@ -103,6 +103,7 @@ class PhoneRuntimeController(
     /** The x-atlas-client header of the app's own requests; the runtime sends it with its requests too. */
     private val client: String? = null,
     private val keepsRunningInBackground: Boolean = false,
+    delivery: RuntimeDelivery? = null,
     private val account: () -> PhoneAccount?,
 ) {
     private val mutableState = MutableStateFlow<PhoneRuntimeState>(PhoneRuntimeState.Stopped(StopReason.Off))
@@ -134,10 +135,34 @@ class PhoneRuntimeController(
     val enabled: Boolean
         get() = account()?.let { store.enabledFor == it.key } == true
 
+    private var downloadingFor: String? = null
+    val download = delivery?.let { RuntimeDownload(it, { host.available }, ::downloadFinished) }
+
+    private fun downloadFinished(installed: Boolean) {
+        val key = downloadingFor ?: return
+        downloadingFor = null
+        if (store.enabledFor != key) return
+        if (!installed || accountKey != key) {
+            stop()
+        } else if (!host.available) {
+            store.enabledFor = null
+            halt(StopReason.Unavailable)
+        } else if (foreground) {
+            start()
+        }
+    }
+
     /** The user enabled the runtime. */
     fun start() {
         val current = account() ?: return
+        if (downloadingFor != null) return
         if (!host.available) {
+            if (download != null) {
+                store.enabledFor = current.key
+                downloadingFor = current.key
+                download.begin()
+                return
+            }
             mutableState.value = PhoneRuntimeState.Stopped(StopReason.Unavailable)
             return
         }
@@ -151,12 +176,18 @@ class PhoneRuntimeController(
     /** The user stopped the runtime. It stays stopped until they enable it again. */
     fun stop() {
         store.enabledFor = null
+        downloadingFor = null
+        download?.cancel()
         halt(StopReason.User)
     }
 
     /** Nuphos came to or left the screen. */
     fun foregroundChanged(visible: Boolean) {
         foreground = visible
+        if (visible && downloadingFor != null) {
+            checkAccount()
+            download?.foregrounded()
+        }
         if (keepsRunningInBackground) {
             // Leaving the screen changes nothing; a pending restart keeps its timer.
             if (visible) {
@@ -183,6 +214,7 @@ class PhoneRuntimeController(
 
     /** Android reports a usable network again: reconnect now instead of waiting out the backoff. */
     fun networkAvailable() {
+        download?.networkChanged()
         if (process != null) {
             if (state.value == PhoneRuntimeState.Reconnecting) send(buildJsonObject { put("cmd", "reconnect") }.toString())
             return
@@ -199,11 +231,13 @@ class PhoneRuntimeController(
      * kept for that account, so it starts again the next time Nuphos opens signed in to it.
      */
     fun identityReset() {
+        if (downloadingFor != null) stop()
         if (active) halt(StopReason.AccountChanged)
     }
 
     /** Stops the runtime if the account it serves is no longer the signed-in one. */
     fun checkAccount() {
+        if (downloadingFor != null && downloadingFor != accountKey) stop()
         val current = account()
         val running = serving ?: return
         if (current == null || current.key != running.key || current.token != running.token) halt(StopReason.AccountChanged)
@@ -238,7 +272,11 @@ class PhoneRuntimeController(
         // runtime that was already running, whose service is still up.
         if (!foreground && state.value != PhoneRuntimeState.Reconnecting) return
         val current = account() ?: return
-        if (store.enabledFor != current.key || !host.available) return
+        if (store.enabledFor != current.key || downloadingFor != null) return
+        if (!host.available) {
+            if (download != null && foreground) start()
+            return
+        }
         if (state.value == PhoneRuntimeState.Stopped(StopReason.Failed)) startFailures = 0
         launch(current)
     }
