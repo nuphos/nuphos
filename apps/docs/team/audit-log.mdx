@@ -63,14 +63,14 @@ Select a row to open its details on the right. There you can read each event in 
 
 ## Check that nothing was changed
 
-Each entry is linked to the one before it with a hash, so changing an old entry breaks the chain. Open a Task row to run live hash-chain verification on its entries.
+Each entry is linked to the one before it with a hash, so changing an old entry breaks the chain.
 
-The Task-level **Integrity** badge shows the state of the whole chain (shown in compact form in the **Tasks** table as `live`, `sealed`, `anchored`, or `violated`):
+In the **Tasks** table, each row shows a compact badge (`live`, `sealed`, or `anchored`) from its seal state only — the list does not verify the hash chain and never shows `violated`. Open a Task row to run live hash-chain verification; the **Integrity** badge in the details panel shows the verified result:
 
 - **Live · chain intact** — the active hash chain is intact.
 - **Sealed · WORM** — the record is sealed in write-once storage.
 - **Anchored** — the chain hash has been anchored externally.
-- **Integrity violated** — the chain does not match what was recorded. Treat it as a sign that you need to look into it.
+- **Integrity violated** — the chain does not match what was recorded (shown only after you open the Task and its chain is verified). Treat it as a sign that you need to look into it.
 
 Inside the details panel, each individual event also shows a verification mark: **verified** when the event’s content matches its chained hash, or **divergent** when it does not match.
 
