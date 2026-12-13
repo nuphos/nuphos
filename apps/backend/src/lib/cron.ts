@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { CronExpressionParser } from 'cron-parser'
+import { parseV4CronExpression, parseV4Fields } from './cron-v4'
 
 /** Existing schedules default to UTC, whatever the host's zone. */
 export const CRON_TIME_ZONE = 'UTC'
@@ -15,8 +15,12 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
+/**
+ * Read with cron-parser 4.9.0's rules, which the BullMQ scheduler still fires schedules with,
+ * so previews and missed-run checks match the real fires. See ./cron-v4.ts.
+ */
 export function parseUtcCron(expression: string, currentDate?: Date, timeZone = CRON_TIME_ZONE) {
-  return CronExpressionParser.parse(expression, {
+  return parseV4CronExpression(expression, {
     tz: timeZone,
     ...(currentDate ? { currentDate } : {}),
   })
@@ -33,23 +37,16 @@ export function spreadWithinMinute(id: string, expression: string): string {
 }
 
 /**
- * Jenkins-style hashed values (`H`, `H/5`, `H(0-29)`). cron-parser v5 accepts them with a random
- * seed per parse, while the BullMQ scheduler that fires Triggers rejects them, so reject them here.
- * `THU` is the only cron name containing an H.
+ * Classic 5-field form only: cron-parser also accepts a leading seconds field. Accepts exactly
+ * what cron-parser 4.9.0 accepted, the version the BullMQ scheduler fires Triggers with. So
+ * `0 0 * * 0,7` stays valid, while `?` outside the day fields and hashed `H` values stay invalid.
  */
-function hasHashedField(field: string): boolean {
-  return field.replace(/thu/gi, '').includes('H')
-}
-
-/** Classic 5-field form only: cron-parser also accepts a leading seconds field. */
 export function isValidCronExpression(expression: string): boolean {
   const trimmed = expression.trim()
-  const fields = trimmed.split(/\s+/)
 
-  if (fields.length !== 5) return false
-  if (fields.some(hasHashedField)) return false
+  if (trimmed.split(/\s+/).length !== 5) return false
   try {
-    parseUtcCron(trimmed)
+    parseV4Fields(trimmed)
 
     return true
   } catch {
