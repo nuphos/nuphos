@@ -60,9 +60,12 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 </CodeGroup>
 
-Nuphos keeps its own Antigravity sign-in. Your terminal's `agy` login is not
-reused, so a new runtime starts signed out. Its tile is dimmed and reads
-**Antigravity · Sign in**.
+On macOS and Windows, your laptop's default Antigravity runtime shares your
+operating system's keyring with `agy` in your terminal (so an existing terminal
+login is reused, and signing in with another account updates both). Extra
+Antigravity runtimes you add — and Linux accounts without an OS keyring — store
+their sign-in in a separate file instead and start signed out, with a dimmed
+tile that reads **Antigravity · Sign in**.
 
 {/* shot: runtime-antigravity-signed-out */}
 

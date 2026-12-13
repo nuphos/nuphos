@@ -146,12 +146,14 @@ Docker's restart policy keeps it running.
 
   </Step>
   <Step title="Sign in to the coding tool">
-    Sign in once from inside the container. For Claude Code:
-
-    ```bash
-    docker exec -it nuphos-runtime claude auth login
-    ```
-
+    Once the container appears under **Settings → Computers**, select its
+    runtime tile (such as **Claude Code**) and choose **Sign in** to sign in
+    from Nuphos — or for Claude Code, choose **Use a token from Vault** (see
+    [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
+    container stores each runtime's login inside its own isolated directory on
+    the `nuphos-runtime-home` volume (`CLAUDE_CONFIG_DIR` for Claude Code), a
+    plain `docker exec … claude auth login` writes to the container's default
+    home and leaves the runtime signed out.
   </Step>
 </Steps>
 
