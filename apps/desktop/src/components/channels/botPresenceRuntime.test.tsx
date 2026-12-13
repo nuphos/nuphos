@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { memberPresenceNote, nameFrom } from '../agent/presenceReason'
+
 import { offlineMembers, offlineNotice } from './botPresenceRuntime'
 
 import type { ChannelAgent } from '../../api/agent-types'
@@ -92,4 +94,23 @@ test('several Bots that cannot reply are all named with their state', () => {
 
   assert.equal(notice?.text, 'Scribe (Offline) and Quill (Out of usage) can’t reply right now.')
   assert.equal(notice?.action, null)
+})
+
+test('the composer and the Share card name the owner by one rule: only from the chat', () => {
+  // A teammate's public Bot joined a chat its owner is not in.
+  const agents = [bot('Scribe', { state: 'offline', reason: 'computer_offline' })]
+  const people = [{ id: 'viewer', name: 'Vic' }]
+  const note =
+    'The computer this Bot runs on is asleep or disconnected. Ask the Bot’s owner to fix this.'
+
+  assert.equal(offlineNotice(agents, 'viewer', nameFrom(people), noop)?.text, `Scribe: ${note}`)
+  assert.equal(memberPresenceNote(agents, 'viewer', people)({ id: 'scribe' }), note)
+
+  // Once the owner is in the chat, both name them.
+  const withOwner = [...people, { id: 'o', name: 'Olga' }]
+  const named =
+    'The computer this Bot runs on is asleep or disconnected. Ask Olga to reconnect this Bot.'
+
+  assert.equal(offlineNotice(agents, 'viewer', nameFrom(withOwner), noop)?.text, `Scribe: ${named}`)
+  assert.equal(memberPresenceNote(agents, 'viewer', withOwner)({ id: 'scribe' }), named)
 })

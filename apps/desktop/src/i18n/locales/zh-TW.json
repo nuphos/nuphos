@@ -6230,6 +6230,7 @@
   "{name} (turned off)": "{name}（已停用）",
   "{name} ({count} file)": "{name}（{count} 個檔案）",
   "{name} ({count} files)": "{name}（{count} 個檔案）",
+  "{name} ({state})": "{name}（{state}）",
   "{name} <{email}> · Former member": "{name} <{email}> · 前成員",
   "{name} API docs": "{name} API 文件",
   "{name} access": "{name} 存取權",

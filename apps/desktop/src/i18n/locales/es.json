@@ -6230,6 +6230,7 @@
   "{name} (turned off)": "{name} (desactivada)",
   "{name} ({count} file)": "{name} ({count} archivo)",
   "{name} ({count} files)": "{name} ({count} archivos)",
+  "{name} ({state})": "{name} ({state})",
   "{name} <{email}> · Former member": "{name} <{email}> · Antiguo miembro",
   "{name} API docs": "Documentación de la API de {name}",
   "{name} access": "Acceso a {name}",

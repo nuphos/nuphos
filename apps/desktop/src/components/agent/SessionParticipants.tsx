@@ -272,7 +272,7 @@ export function SessionParticipants({
                   pending={pending}
                   onAllowReply={allowReply}
                   onRemove={remove}
-                  presenceNote={memberPresenceNote(agents, currentUserId, members, participants)}
+                  presenceNote={memberPresenceNote(agents, currentUserId, participants)}
                 />
                 {canPick ? (
                   <InviteSection

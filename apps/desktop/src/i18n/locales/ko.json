@@ -6230,6 +6230,7 @@
   "{name} (turned off)": "{name}(꺼짐)",
   "{name} ({count} file)": "{name}(파일 {count}개)",
   "{name} ({count} files)": "{name}(파일 {count}개)",
+  "{name} ({state})": "{name} ({state})",
   "{name} <{email}> · Former member": "{name} <{email}> · 이전 멤버",
   "{name} API docs": "{name} API 문서",
   "{name} access": "{name} 액세스",

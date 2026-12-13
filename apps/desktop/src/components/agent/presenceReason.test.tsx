@@ -65,7 +65,6 @@ test('only member Bots that cannot reply get a note in the member list', () => {
       { sessionId: 's', title: 'Scribe', ownerId: 'o', presence: offline('sign_in_required') },
     ],
     'me',
-    null,
     [{ id: 'o', name: 'Olga' }],
   )
 

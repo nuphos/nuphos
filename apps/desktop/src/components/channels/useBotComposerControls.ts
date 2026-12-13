@@ -1,4 +1,6 @@
-import { useTeamMemberList } from '../../hooks/useTeamMemberList'
+import { useQuery } from '@tanstack/react-query'
+
+import { participantsQuery } from '../../lib/query/team'
 import { currentModel } from '../agent/panel/creditNotice'
 import { useSessionConfig } from '../agent/panel/useSessionConfig'
 import { nameFrom } from '../agent/presenceReason'
@@ -20,9 +22,13 @@ export function useBotComposerControls(
   const [teamId, bot, , user, , chat] = args
   const runtime = useBotRuntimeControl(...args)
   const agents = bot ? [] : (chat?.agents ?? [])
-  // Owners are named only for a member Bot that cannot reply, so only then is the team read.
-  const members = useTeamMemberList(teamId, offlineMembers(agents).length > 0)
-  const offlineAgent = bot ? undefined : offlineNotice(agents, user.id, nameFrom(members), openBot)
+  // An owner is named only from the people in the chat, as the Share card and mobile do, and
+  // only for a member Bot that cannot reply, so only then is the chat's list read.
+  const people = useQuery({
+    ...participantsQuery(teamId, chat?.id ?? ''),
+    enabled: Boolean(chat?.id) && offlineMembers(agents).length > 0,
+  }).data?.participants
+  const offlineAgent = bot ? undefined : offlineNotice(agents, user.id, nameFrom(people), openBot)
   const model = useBoxModel(teamId, bot, runtime)
   let runtimeControl: RuntimeControl | undefined
 

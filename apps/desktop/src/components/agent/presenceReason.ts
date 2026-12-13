@@ -1,9 +1,7 @@
 import { t } from '../../i18n'
-import { memberDisplayName } from '../../lib/bindingAccess'
 import { formatResetsDuration } from '../../lib/runtimeQuota'
 
 import type { BotPresence, ChannelAgent } from '../../api/agent-types'
-import type { TeamMember } from '../../types'
 
 export type OfflinePresence = Extract<BotPresence, { state: 'offline' }>
 
@@ -96,26 +94,21 @@ export function presenceViewer(
   return { owner: false, ...(ownerName ? { ownerName } : {}) }
 }
 
-/** A teammate's name from the team's members, else from the people in the chat. */
-export function nameFrom(
-  members: TeamMember[] | null | undefined,
-  people: { id: string; name: string }[] = [],
-) {
-  return (userId: string): string | undefined => {
-    const member = members?.find((entry) => entry.id === userId)
-
-    return member ? memberDisplayName(member) : people.find((p) => p.id === userId)?.name
-  }
+/**
+ * An owner's name from the people in the chat. Every surface names the owner by this one rule,
+ * so the composer, the Share card and mobile never disagree about the same Bot.
+ */
+export function nameFrom(people: { id: string; name: string }[] = []) {
+  return (userId: string): string | undefined => people.find((p) => p.id === userId)?.name
 }
 
 /** The note under a chat member Bot that cannot reply, for the Share card's list. */
 export function memberPresenceNote(
   agents: ChannelAgent[],
   viewerId: string,
-  members: TeamMember[] | null | undefined,
   people: { id: string; name: string }[],
 ) {
-  const nameOf = nameFrom(members, people)
+  const nameOf = nameFrom(people)
 
   return ({ id }: { id: string }): string | undefined => {
     const agent = agents.find((entry) => entry.sessionId === id)

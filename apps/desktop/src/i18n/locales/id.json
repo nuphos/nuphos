@@ -6230,6 +6230,7 @@
   "{name} (turned off)": "{name} (nonaktif)",
   "{name} ({count} file)": "{name} ({count} file)",
   "{name} ({count} files)": "{name} ({count} file)",
+  "{name} ({state})": "{name} ({state})",
   "{name} <{email}> · Former member": "{name} <{email}> · Mantan anggota",
   "{name} API docs": "Dokumentasi API {name}",
   "{name} access": "Akses {name}",

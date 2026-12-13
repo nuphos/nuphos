@@ -6230,6 +6230,7 @@
   "{name} (turned off)": "{name} (ปิดอยู่)",
   "{name} ({count} file)": "{name} ({count} ไฟล์)",
   "{name} ({count} files)": "{name} ({count} ไฟล์)",
+  "{name} ({state})": "{name} ({state})",
   "{name} <{email}> · Former member": "{name} <{email}> · อดีตสมาชิก",
   "{name} API docs": "เอกสาร API ของ {name}",
   "{name} access": "การเข้าถึง {name}",

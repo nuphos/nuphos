@@ -6230,6 +6230,7 @@
   "{name} (turned off)": "{name}（オフ）",
   "{name} ({count} file)": "{name} ({count} ファイル)",
   "{name} ({count} files)": "{name} ({count} ファイル)",
+  "{name} ({state})": "{name}（{state}）",
   "{name} <{email}> · Former member": "{name} <{email}> · 以前のメンバー",
   "{name} API docs": "{name} API ドキュメント",
   "{name} access": "{name} へのアクセス",

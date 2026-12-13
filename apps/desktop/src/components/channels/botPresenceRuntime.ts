@@ -30,7 +30,9 @@ export function offlineNotice(
   const kind = noticeKind(first.presence)
 
   if (out.length > 1) {
-    const names = out.map((agent) => `${agent.title} (${presenceLook(agent.presence).label})`)
+    const names = out.map((agent) =>
+      t('{name} ({state})', { name: agent.title, state: presenceLook(agent.presence).label }),
+    )
 
     return {
       kind,
@@ -43,9 +45,13 @@ export function offlineNotice(
     name: first.title,
     note: presenceNote(first.presence, viewer),
   })
-  const label = viewer.owner && openBot ? ownerFix(first.presence) : undefined
+  const label = viewer.owner ? ownerFix(first.presence) : undefined
 
-  return { kind, text, action: label ? { label, run: () => openBot?.(first.sessionId) } : null }
+  return {
+    kind,
+    text,
+    action: label && openBot ? { label, run: () => openBot(first.sessionId) } : null,
+  }
 }
 
 function noticeKind({ reason }: OfflinePresence) {
