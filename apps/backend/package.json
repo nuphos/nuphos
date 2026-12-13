@@ -9,7 +9,7 @@
     "start": "bun run src/index.ts",
     "build": "bun build src/index.ts --outdir dist --target bun",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=4096 tsc --noEmit",
-    "lint": "NODE_OPTIONS=--max-old-space-size=4096 eslint .",
+    "lint": "NODE_OPTIONS=--max-old-space-size=6144 eslint .",
     "test": "bun test",
     "generate:api": "bun scripts/generate-api-schema.ts",
     "check:api": "bun scripts/generate-api-schema.ts --check",

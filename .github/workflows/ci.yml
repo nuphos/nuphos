@@ -1187,10 +1187,10 @@ jobs:
       - name: Lint
         working-directory: apps/backend
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
-        # Type-aware linting builds the same program `tsc --noEmit` does, so it
-        # needs the same heap bump as the backend Typecheck step.
+        # Type-aware linting builds the same program `tsc --noEmit` does and
+        # keeps rule state on top, so it needs more heap than the Typecheck step.
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
         run: bun run lint --cache --cache-strategy content --cache-location .eslintcache
       - name: Save the ESLint cache
         if: github.event_name == 'push' && !inputs.no_cache
