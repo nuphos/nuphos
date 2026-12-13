@@ -96,7 +96,7 @@ try {
 
   for (let step = 0; step < 6 && !(await botName.isVisible()); step++) {
     const forward = page
-      .getByRole('button', { name: /^(Next|Continue|Skip)$/u })
+      .getByRole('button', { name: /^(Next|Continue|Skip|Later)$/u })
       .filter({ visible: true })
       .first()
 
