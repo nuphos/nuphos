@@ -44,14 +44,16 @@ nuphos login
 `nuphos login` picks the first method that works:
 
 1. **Nuphos Desktop:** if the desktop app is signed in on this machine, the CLI
-   uses that sign-in.
+   uses that sign-in (works even on an email-only self-hosted server).
 2. **Browser:** if this machine can open a browser, it opens the sign-in page
-   with the sign-in methods your server offers (on Nuphos Cloud, Google or
-   Apple; on your own server, email only or the providers you configured — see
-   [Sign-in options](/developers/self-host#sign-in-options)).
+   with the Google, Apple, or OIDC providers configured on your server (see
+   [Sign-in options](/developers/self-host#sign-in-options)). The CLI browser
+   flow does not offer email-code sign-in; on an email-only self-hosted server,
+   sign in to Nuphos Desktop on the same machine instead.
 3. **Sign-in code:** on a headless server, over SSH, or in a container, the
-   CLI prints a short code instead. Use `--device` to choose this even when a
-   browser is available.
+   CLI prints a short code instead (requires a configured Google, Apple, or
+   OIDC provider on a self-hosted server). Use `--device` to choose this even
+   when a browser is available.
 
 ```bash
 nuphos login --device
@@ -68,13 +70,15 @@ Waiting for approval…
 
 Open the address the CLI prints on your laptop or phone (on Nuphos Cloud,
 [nuphos.ai/device](https://nuphos.ai/device); on your own server,
-`<your-server>/auth/social/device`), enter the code, and choose how to sign
-the terminal in:
+`<your-server>/auth/social/device`) and enter the code:
 
-- **As me:** the terminal acts as you, in all your teams.
-- **As an agent:** the terminal signs in under a name you choose (for example
-  "Grok Bot") and works in **one team** you pick. See
-  [Agent tokens](#agent-tokens).
+- On **Nuphos Cloud**, choose how to sign the terminal in:
+  - **As me:** the terminal acts as you, in all your teams.
+  - **As an agent:** the terminal signs in under a name you choose (for example
+    "Grok Bot") and works in **one team** you pick. See
+    [Agent tokens](#agent-tokens).
+- On a **self-hosted server**, the approval page signs the terminal in as you
+  only (agent tokens are not offered on `/auth/social/device`).
 
 The CLI finishes signing in by itself. The code expires after 10 minutes and
 works once.
@@ -129,16 +133,13 @@ An agent token:
 - is recorded as the sender of every message it posts, so you can tell what it
   did.
 
-There are two ways to get one:
+On **Nuphos Cloud**, there are two ways to get one:
 
-- **From the machine itself (Nuphos Cloud and self-hosted):** run
-  `nuphos login --device` there and choose **As an agent** on the approval
-  page. Nothing needs to be copied.
-- **By hand (Nuphos Cloud only):** create one in
-  [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) (self-hosted
-  servers do not have a web tokens page — use `nuphos login --device` →
-  **As an agent** instead). The token is shown once. Hand it to the CLI
-  without putting it in shell history:
+- **From the machine itself:** run `nuphos login --device` there and choose
+  **As an agent** on the approval page. Nothing needs to be copied.
+- **By hand:** create one in
+  [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens). The token is
+  shown once. Hand it to the CLI without putting it in shell history:
 
   ```bash
   nuphos login --token - < token.txt
@@ -147,6 +148,12 @@ There are two ways to get one:
   For automation, set `NUPHOS_CLI_TOKEN` through your process manager's secret
   settings. Do not type a live token inline in a shell command, commit it to a
   script, or paste it into a chat with an agent.
+
+Self-hosted servers do not have a web tokens page and their
+`/auth/social/device` approval page approves personal sign-ins only. To give a
+script scoped access on a self-hosted server, create a
+[Bot token](#bot-tokens) with `nuphos bots NAME --token` (works on both Nuphos
+Cloud and self-hosted servers).
 
 Agent tokens can only be created from a browser sign-in, so a CLI token can
 never create more tokens.
