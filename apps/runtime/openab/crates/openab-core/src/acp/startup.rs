@@ -1,6 +1,6 @@
 use crate::acp::connection::AcpConnection;
 use crate::acp::pool::SessionStartError;
-use rand::Rng;
+use rand::RngExt;
 use std::collections::HashMap;
 use std::time::Duration;
 use tracing::warn;
