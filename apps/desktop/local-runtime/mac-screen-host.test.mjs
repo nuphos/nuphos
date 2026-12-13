@@ -224,7 +224,7 @@ test(
   () => {
     assert.equal(
       permissionFailure([]),
-      'mac-screen-host: Screen Recording is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.',
+      'mac-screen-host: Screen Recording is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording. If Nuphos is not in the list, click + to add it and turn it on, then quit and reopen Nuphos.',
     )
     assert.equal(
       permissionFailure(['screen']),
