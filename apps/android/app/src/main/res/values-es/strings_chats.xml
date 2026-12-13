@@ -71,6 +71,23 @@
     <string name="chats_presence_sign_in">Requiere iniciar sesión</string>
     <string name="chats_presence_usage">Sin uso disponible</string>
     <string name="chats_presence_unavailable">No disponible</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
+    <string name="chats_presence_why_computer">El ordenador donde se ejecuta este Bot está en reposo o desconectado.</string>
+    <string name="chats_presence_why_sign_in">Este Bot cerró sesión en su ordenador.</string>
+    <string name="chats_presence_why_usage">Este Bot se quedó sin uso disponible.</string>
+    <string name="chats_presence_why_deleted">El entorno de ejecución de este Bot se eliminó.</string>
+    <string name="chats_presence_why_disabled">El entorno de ejecución de este Bot se desactivó.</string>
+    <string name="chats_presence_why_owner_left">El propietario de este Bot dejó el equipo.</string>
+    <string name="chats_presence_next_new_owner">Necesita un nuevo propietario para poder responder.</string>
+    <string name="chats_presence_next_usage_in">Podrá responder de nuevo en %1$s.</string>
+    <string name="chats_presence_next_usage">Podrá responder de nuevo cuando se restablezca su uso.</string>
+    <string name="chats_presence_next_wake">Activa o vuelve a conectar el ordenador, o abre de nuevo Nuphos después de una actualización. También puedes cambiar este Bot a un Box o a otro entorno de ejecución.</string>
+    <string name="chats_presence_next_sign_in">Vuelve a iniciar sesión en su ordenador o cambia este Bot a otro entorno de ejecución.</string>
+    <string name="chats_presence_next_switch">Cambia este Bot a otro entorno de ejecución.</string>
+    <string name="chats_presence_next_ask_owner">Pide al propietario del Bot que lo solucione.</string>
+    <string name="chats_presence_next_ask_reconnect">Pide a %1$s que vuelva a conectar este Bot.</string>
+    <string name="chats_presence_next_ask_sign_in">Pide a %1$s que vuelva a iniciar sesión en este Bot.</string>
+    <string name="chats_presence_next_ask_switch">Pide a %1$s que cambie este Bot a otro entorno de ejecución.</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Miembros</string>
     <string name="chats_members_people">Personas</string>
