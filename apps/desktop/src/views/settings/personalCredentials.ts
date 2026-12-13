@@ -103,7 +103,7 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
     provider: 'google-slides',
     summary: t('Read and edit your presentations.'),
     keywords: 'google slides presentations powerpoint deck',
-    },
+  },
   {
     provider: 'outlook',
     summary: t('Read, draft and send your Outlook mail.'),
