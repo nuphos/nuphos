@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// The Runtimes page offers this iPhone as a computer only in a build with the in-app runtime.
@@ -10,13 +11,18 @@ final class ThisIPhoneUITests: XCTestCase {
         let app = try launch(offered: true, computers: true)
         let header = app.descendants(matching: .any)["this-iphone"]
         XCTAssertTrue(header.waitForExistence(timeout: 10), "No This iPhone heading")
-        XCTAssertTrue(header.label.contains("This iPhone"), "The heading reads \(header.label)")
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        XCTAssertTrue(header.label.contains("This \(device)"), "The heading reads \(header.label)")
         let enable = app.buttons["this-iphone-enable"]
         XCTAssertTrue(enable.exists, "No Use this iPhone")
-        XCTAssertTrue(enable.label.contains("Use this iPhone"), "Use this iPhone reads \(enable.label)")
+        XCTAssertTrue(enable.label.contains("Use this \(device)"), "The action reads \(enable.label)")
         XCTAssertFalse(app.buttons["this-iphone-stop"].exists, "Stop shows while this iPhone is off")
-        XCTAssertTrue(app.staticTexts["Robin's Mac"].waitForExistence(timeout: 10), "The computers are gone")
         attach(app, "this-iphone-off")
+        // The computer can start below the fold in landscape or at larger text sizes.
+        let list = app.collectionViews.firstMatch
+        let computer = list.staticTexts["Robin's Mac"].firstMatch
+        for _ in 0..<5 where !computer.exists { list.swipeUp(velocity: .slow) }
+        XCTAssertTrue(computer.waitForExistence(timeout: 10), "The computers are gone")
     }
 
     func testThisIPhoneTakesThePlaceOfTheEmptyState() throws {
