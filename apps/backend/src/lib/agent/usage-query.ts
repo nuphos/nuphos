@@ -1,35 +1,42 @@
 // The team's token usage over a time range, grouped by and filtered on any of
 // the dimensions a usage record carries, priced at list prices on read.
 import { providerCostUsd } from '@/lib/agent/model-pricing'
-import { agentTokenUsage } from '@/lib/agent/token-usage'
-import { KIND_TOKEN_SUMS } from '@/lib/agent/usage-aggregation'
+import { usageSlots, usageSlotStages } from '@/lib/agent/usage-slots'
 import { AppError } from '@/lib/errors'
 
-// Each dimension as an expression over one usage record. `conversation` is the
-// record's own conversation, joined only when a conversation, Bot or Task is asked.
+// Each dimension as an expression over one usage slot's key. `conversation` is the
+// slot's own conversation, joined only when a conversation, Bot or Task is asked.
 const DIMENSIONS = {
-  // The sender; rows from before senders were recorded fall back to the owner.
-  member: { $ifNull: ['$actorUserId', '$userId'] },
-  model: '$modelId',
-  provider: '$provider',
-  runtime: '$runtimeId',
-  computer: '$deviceId',
-  trigger: '$triggerId',
-  source: '$turnSource',
-  outcome: '$finishReason',
-  conversation: '$sessionId',
+  member: '$_id.member',
+  model: '$_id.modelId',
+  provider: '$_id.provider',
+  runtime: '$_id.runtimeId',
+  computer: '$_id.deviceId',
+  trigger: '$_id.triggerId',
+  source: '$_id.turnSource',
+  outcome: '$_id.finishReason',
+  conversation: '$_id.sessionId',
   // A conversation with an avatar is a Bot; a Task speaks for the one above it.
   bot: {
     $cond: [
       { $ifNull: ['$conversation.avatar', false] },
-      '$sessionId',
+      '$_id.sessionId',
       '$conversation.parentSessionId',
     ],
   },
   // Desktop 0.130.2 and earlier still ask for `task`; it now means the same as `conversation`.
   // Remove once those releases are gone.
-  task: '$sessionId',
+  task: '$_id.sessionId',
 } as const
+
+const TOKEN_FIELDS = [
+  'inputTokens',
+  'cachedInputTokens',
+  'cacheWriteTokens',
+  'outputTokens',
+  'reasoningTokens',
+  'totalTokens',
+] as const
 
 /** Every record in a conversation another member made private, under any conversation grouping. */
 export const OTHERS_PRIVATE = 'private:others'
@@ -113,15 +120,15 @@ export async function queryTeamUsage(teamId: string, query: UsageQuery): Promise
   const time = query.bucket
     ? {
         $dateTrunc: {
-          date: '$createdAt',
+          date: '$_id.at',
           unit: query.bucket,
           ...(query.timeZone ? { timezone: query.timeZone } : {}),
         },
       }
     : null
-  const rows = await agentTokenUsage()
+  const rows = await usageSlots()
     .aggregate<GroupRow>([
-      { $match: { teamId, createdAt: { $gte: query.from, $lt: query.to } } },
+      ...(await usageSlotStages(teamId, query.from, query.to)),
       ...select(direct),
       {
         $group: {
@@ -131,30 +138,20 @@ export async function queryTeamUsage(teamId: string, query: UsageQuery): Promise
                 .filter((dimension) => direct.includes(dimension))
                 .map((dimension) => [dimension, `$d_${dimension}`]),
             ),
-            ...(joined.length ? { sessionId: '$sessionId' } : {}),
+            ...(joined.length ? { sessionId: '$_id.sessionId' } : {}),
             ...(time ? { time } : {}),
-            provider: '$provider',
-            modelId: '$modelId',
+            provider: '$_id.provider',
+            modelId: '$_id.modelId',
           },
-          ...KIND_TOKEN_SUMS,
-          reasoningTokens: {
-            $sum: {
-              $cond: [
-                { $eq: ['$kind', 'thinking'] },
-                { $ifNull: ['$tokens.reasoningTokens', 0] },
-                0,
-              ],
-            },
-          },
+          ...Object.fromEntries(TOKEN_FIELDS.map((field) => [field, { $sum: `$${field}` }])),
         },
       },
       ...(joined.length
         ? [
-            { $set: { sessionId: '$_id.sessionId' } },
             {
               $lookup: {
                 from: 'agent_conversations',
-                localField: 'sessionId',
+                localField: '_id.sessionId',
                 foreignField: 'sessionId',
                 pipeline: [
                   {
