@@ -75,7 +75,7 @@ fn is_locked_state(err: &SessionStartError) -> bool {
 }
 
 fn jittered(base: Duration) -> Duration {
-    base.mul_f64(rand::thread_rng().gen_range(0.75..1.25))
+    base.mul_f64(rand::rng().random_range(0.75..1.25))
 }
 
 #[cfg(all(test, unix))]

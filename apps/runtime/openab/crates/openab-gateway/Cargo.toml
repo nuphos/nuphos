@@ -31,8 +31,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 parking_lot = "0.12"
 libc = "0.2"
 urlencoding = "2"
-rand = "0.8"
-argon2 = "0.5"
+rand = "0.10"
+argon2 = "0.6"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
