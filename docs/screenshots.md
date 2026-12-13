@@ -11,7 +11,11 @@ a full run empties it and takes every shot again.
 
 Run inside the shots shell, which has Bun, Node, Electron, MongoDB, `avifenc`
 and the fonts. Install the repository's dependencies first (`bun install` at the
-root and in `apps/backend`, `pnpm install` in `apps/desktop`).
+root and in `apps/backend`, `pnpm install` in `apps/desktop`). Then stage
+the local runtime with `pnpm local-runtime:prepare` in `apps/desktop`. It
+builds `openab` with Rust, which the shots shell does not have, so bring a
+toolchain. Without the bundle the onboarding runtime list shows every runtime
+as unavailable instead of offering to install it.
 
 ```sh
 nix develop path:scripts/shots
@@ -32,7 +36,8 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
 
 - `scripts/shots/setup.ts` runs once per run:
   - starts MongoDB and the backend on loopback ports
-  - seeds the team (`seed.ts`)
+  - seeds the team (`seed.ts`), and the people in no team yet whom the
+    first-run shots sign in as (`seed-guests.ts`)
   - starts Desktop and signs in
 - Each test reaches that window over CDP (`fixtures.ts`).
 - Before a test, the fixture fixes the window:
@@ -41,8 +46,9 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
   - the project's locale and theme
 - `scripts/shots/sets.ts` names the image set, where its images go, the scale
   and the size budget.
-- `scripts/shots/docs.ts` holds one test per shot. The test's title is the
-  shot's id.
+- `scripts/shots/docs.ts` and the `docs-*.ts` files hold one test per shot,
+  grouped by area. The test's title is the shot's id. `nav.ts` has the ways
+  around the window they share.
 
 ## Keeping shots the same on every run
 
@@ -66,17 +72,44 @@ shows only screens that really changed.
     with the `hide` option.
   - The seed's other computers are fakes: the server stays connected until the
     run ends, and the laptop goes offline once its Bot is made.
+  - The team's Box and Slack workspace live in the e2e stand-ins for instabox
+    and Slack that the setup starts. Nothing reaches either service.
+  - The backend's sweep that archives idle conversations is off, as the seeded
+    ones are dated weeks before the run.
+- **State.** Every test shares one team, in both themes. A test fills in a
+  form or opens a menu, but never saves or picks, so the next shot sees the
+  team as seeded. The window's local storage, where the app keeps the chat it
+  last opened and such, starts each shot as it was once signed in. The window
+  takes the set's scale before each reload, so the page is laid out and drawn
+  at it from the first frame. Set only after, text came out a device pixel off
+  on some runs.
+  The first-run shots (`docs-first-run.ts`) sign the window out, or in as a
+  newcomer, through `accounts.ts`, which signs the owner back in after each.
+  Signing the owner back in after a sign-out spends one of the ten email codes
+  the backend allows an address a day. Each run starts a new database, so the
+  count starts over.
 - **Waiting.** Wait for a role or text to appear, never for a fixed time.
-  Reduced motion still leaves CSS transitions running, so `shot` finishes them before capturing.
+  Reduced motion still leaves CSS transitions running, so `shot` jumps each one
+  to its end before it takes the picture. Motion run by script, such as the
+  greeting's words or a computer turning open, it waits out: it shoots once
+  the window has not changed for half a second, and warns if that never
+  happens. It also hides the text caret, which blinks, and shoots again until
+  two pictures in a row match.
+- **Pointer.** `shot` first moves the pointer to the window's top-left corner,
+  as Chromium updates what is hovered late, so a shot would catch the button
+  the last click left hovered or not. A shot of a hover passes `hover: true`
+  to keep the pointer where the test put it.
 - **Background.** `alone: true` covers the page behind a dialog with the
-  window's background, instead of the dimmed page.
+  window's background, instead of the dimmed page. Behind a menu or a table
+  too, it hides what the page shows around them.
 
 Run a new shot twice and check that the files match.
 
 ## Adding a shot
 
 1. Pick an id in kebab-case, such as `members-invite-roles`.
-2. Add a test with that title to `scripts/shots/docs.ts`.
+2. Add a test with that title to `scripts/shots/docs.ts`, or to the
+   `docs-*.ts` file of its area.
    - Find elements by role and accessible name, as a user would.
    - If the screen needs data the team lacks, add it to `seed.ts` through the
      backend's REST API.
@@ -85,6 +118,8 @@ Run a new shot twice and check that the files match.
    - `blank`: elements whose text changes between runs.
    - `alone`: hide what is behind it.
    - `hide`: elements to leave out altogether, as if they were not there.
+   - `with`: elements shot along with it, such as the menu it opened. `alone`
+     keeps them too.
 4. Run `scripts/docs-shots.sh docs /tmp/shots -- -g <id>`. Look at both images.
 5. Use the shot in a page:
 

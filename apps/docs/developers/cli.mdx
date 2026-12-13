@@ -1,0 +1,347 @@
+---
+title: "Command line (CLI)"
+description: "Install the nuphos CLI, sign in on any machine, run a server as a computer, and drive Tasks and Bots from scripts."
+---
+
+This page helps you use Nuphos from a terminal. `nuphos` is a command-line
+client: without a command it opens an interactive text interface, and every
+action there is also a command, so scripts and other agents can use Nuphos too.
+
+The CLI uses the same words as the app. The [Glossary](/concepts) has the full
+list.
+
+- A **Task** is one conversation with an agent. The CLI calls a Task's ID
+  `SESSION`, and commands that act on one Task take `--session <id>`. Find IDs
+  with `nuphos conversations`.
+- A **runtime** is a coding tool, such as Claude Code or Codex, signed in on a
+  computer. Every Task runs on one runtime. `nuphos agents` lists them.
+- A **Bot** is a named agent that lives in channels. `nuphos bots` lists them.
+
+## Install
+
+```bash
+curl -fsSL https://nuphos.ai/install | sh
+```
+
+The script installs the latest release for macOS or Linux (x86_64 or arm64)
+into `~/.local/bin`. If that directory is not on your `PATH`, the installer
+prints the exact line to add to your shell profile, for example:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+You'll know it worked when `nuphos --version` prints a version number.
+
+Run `nuphos update` later to install the newest release over the binary.
+
+## Sign in
+
+```bash
+nuphos login
+```
+
+`nuphos login` picks the first method that works:
+
+1. **Nuphos Desktop:** if the desktop app is signed in on this machine, the CLI
+   uses that sign-in (works even on an email-only self-hosted server).
+2. **Browser:** if this machine can open a browser, it opens the sign-in page
+   with the Google, Apple, or OIDC providers configured on your server (see
+   [Sign-in options](/developers/self-host#sign-in-options)). The CLI browser
+   flow does not offer email-code sign-in; on an email-only self-hosted server,
+   sign in to Nuphos Desktop on the same machine instead.
+3. **Sign-in code:** on a headless server, over SSH, or in a container, the
+   CLI prints a short code instead (requires a configured Google, Apple, or
+   OIDC provider on a self-hosted server). Use `--device` to choose this even
+   when a browser is available.
+
+```bash
+nuphos login --device
+```
+
+```text
+To sign in, open https://nuphos.ai/device on any device and enter:
+
+    WDJB-MJHT
+
+Only enter it there yourself; never approve a code someone sent you.
+Waiting for approval…
+```
+
+Open the address the CLI prints on your laptop or phone (on Nuphos Cloud,
+[nuphos.ai/device](https://nuphos.ai/device); on your own server,
+`<your-server>/auth/social/device`) and enter the code:
+
+- On **Nuphos Cloud**, choose how to sign the terminal in:
+  - **As me:** the terminal acts as you, in all your teams.
+  - **As an agent:** the terminal signs in under a name you choose (for example
+    "Grok Bot") and works in **one team** you pick. See
+    [Agent tokens](#agent-tokens).
+- On a **self-hosted server**, the approval page signs the terminal in as you
+  only (agent tokens are not offered on `/auth/social/device`).
+
+The CLI finishes signing in by itself. The code expires after 10 minutes and
+works once.
+
+<Warning>
+  Only approve a code from a terminal you started yourself. Anyone who gets you
+  to approve their code gets access to your account.
+</Warning>
+
+You'll know it worked when `nuphos auth status` shows your name.
+
+```bash
+nuphos auth status   # who is signed in, and where the token is kept
+nuphos logout        # sign the CLI out (Nuphos Desktop stays signed in)
+```
+
+`nuphos logout` also revokes a code sign-in on the server, so it stops working
+everywhere it was copied. A code sign-in that goes unused for 90 days expires,
+and the next command asks you to sign in again.
+
+On macOS the token is kept in the Keychain. Elsewhere it is stored in
+`~/.config/nuphos/cli.yaml`, readable only by your user (mode `0600`).
+
+### Use another Nuphos Desktop account
+
+If Nuphos Desktop on this machine is signed in to more than one account, pick
+which one the CLI uses:
+
+```bash
+nuphos auth list                      # Desktop's accounts, and which one the CLI uses
+nuphos auth switch you@example.com    # use that account from now on
+```
+
+To use another account for one command only, add `--account <email>`.
+
+## Agent tokens
+
+An agent token lets an automation use Nuphos under its own name, on your
+behalf. Messages it sends show as **"Grok Bot · via Ada Lovelace"** on Desktop
+and iOS, not as your own words.
+
+An agent token:
+
+- works in one team only;
+- can do in that team what you can do, except manage tokens, approve sign-in
+  codes, change your account or profile, manage members and roles, change
+  billing, manage the team's runtimes and computers, import Bots, change the
+  Vault's devices or items, or answer your questions, tool approvals, and
+  credential choices. Full Access and the connections a Task may use stay
+  yours to change too, so a Bot or Task it creates starts without Full
+  Access;
+- is recorded as the sender of every message it posts, so you can tell what it
+  did.
+
+On **Nuphos Cloud**, there are two ways to get one:
+
+- **From the machine itself:** run `nuphos login --device` there and choose
+  **As an agent** on the approval page. Nothing needs to be copied.
+- **By hand:** create one in
+  [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens). The token is
+  shown once. Hand it to the CLI without putting it in shell history:
+
+  ```bash
+  nuphos login --token - < token.txt
+  ```
+
+  For automation, set `NUPHOS_CLI_TOKEN` through your process manager's secret
+  settings. Do not type a live token inline in a shell command, commit it to a
+  script, or paste it into a chat with an agent.
+
+Self-hosted servers do not have a web tokens page and their
+`/auth/social/device` approval page approves personal sign-ins only. To give a
+script scoped access on a self-hosted server, create a
+[Bot token](#bot-tokens) with `nuphos bots NAME --token` (works on both Nuphos
+Cloud and self-hosted servers).
+
+Agent tokens can only be created from a browser sign-in, so a CLI token can
+never create more tokens.
+
+An agent token can change the name and avatar its messages show:
+
+```bash
+nuphos agent-profile --name "Grok Bot" --avatar bot.png
+```
+
+The avatar is a PNG, JPEG or WebP file, or an `http(s)` URL to download one from.
+
+### Bot tokens
+
+A Bot token lets a script act as one Bot: it reads and posts in that Bot's
+channels and drives that Bot's Tasks over MCP, and nothing else. It works until
+the Bot is archived or you revoke it. Only the Bot's owner can create one:
+
+```bash
+nuphos bots NAME --token > bot-token.txt
+```
+
+The token is shown once and printed alone on stdout, so redirect it to a file
+rather than leaving it in your terminal. Its ID goes to stderr with the
+command that revokes it, `nuphos token revoke <id>`. The token's posts appear
+as the Bot's own, and it is listed with your other tokens.
+
+## Review and revoke
+
+From a personal CLI sign-in (works against both Nuphos Cloud and self-hosted
+servers):
+
+```bash
+nuphos token list
+nuphos token revoke <id>
+```
+
+On **Nuphos Cloud**, you can also view and revoke code sign-ins and agent
+tokens in the browser at
+[nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) (it lists name,
+kind, team, created, and last used; **Revoke** signs it out immediately;
+browser and desktop sign-ins are not listed).
+
+Changing your password revokes all of them.
+
+## Run this computer as a runtime
+
+`nuphos agent` turns this machine into a [computer](/concepts) for your team
+and runs its Claude Code and Codex as runtimes, the way the desktop app does,
+but without the app. Use it on a server or a machine without a display. It
+needs Node.js 22 or later.
+
+```bash
+nuphos login --device   # or: nuphos login --token -
+nuphos agent
+```
+
+To add a machine without signing in, use a one-time join token. Pipe it on
+stdin, or set `NUPHOS_JOIN_TOKEN`, so it stays out of your shell history:
+
+```bash
+nuphos agent --join - < join-token.txt
+```
+
+Later runs need neither. How `nuphos agent` keeps running depends on the
+machine:
+
+| Machine | What `nuphos agent` does |
+| --- | --- |
+| Linux with systemd | Installs and starts the user service `nuphos-agent`, which starts again after a crash or a restart |
+| macOS | Installs the LaunchAgent `ai.nuphos.agent`, which starts when you sign in to the Mac |
+| Linux without systemd, such as a container | Runs in the foreground until you stop it |
+
+You'll know it worked when the machine appears under **Settings → Computers**
+in the desktop app. If it does not, read the log the command prints, for
+example `journalctl --user -u nuphos-agent`.
+
+On Linux, the service starts at boot only after you sign in once, unless
+lingering is on for your user. The command prints the line to turn it on:
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+To stop the service, run `systemctl --user disable --now nuphos-agent` on Linux
+or the `launchctl bootout` command that `nuphos agent` printed on macOS. See
+[Runtimes and computers](/runtimes/overview) for adding runtimes and sharing the
+computer.
+
+## Commands
+
+**Tasks**
+
+| Command | What it does |
+| --- | --- |
+| `nuphos` | Open the interactive text interface |
+| `nuphos exec "PROMPT"` | Send a message and print the reply. Reads stdin when there is no prompt. `--session <id>` continues a Task, `--agent <runtime id or label>` picks the runtime for a new Task, and `--approve` approves commands that need approval (otherwise they are denied) |
+| `nuphos conversations [QUERY]` | List recent Tasks, or find them by a word in the title or first message |
+| `nuphos resume [SESSION]` | Open the interactive interface on a Task, or pick one |
+| `nuphos model [VALUE]` | List the runtime's models, or set a Task's model. `--effort` sets the reasoning effort, `--session <id>` picks the Task |
+| `nuphos stop --session <id>` | Stop the reply in progress |
+| `nuphos triggers [SESSION]` | List a Task's Triggers (schedules and webhooks) with their last and next run. Without `SESSION`, list your own Triggers in the team |
+| `nuphos triggers usage <trigger>` | Show what a Trigger spent over the last 7 days |
+
+**Runtimes and Bots**
+
+| Command | What it does |
+| --- | --- |
+| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a Box in to its provider. `NAME` alone is refused |
+| `nuphos bots [NAME]` | List your Bots in the team. `--create` creates a Bot named `NAME`, which runs with Full Access when you are signed in as yourself, and without it when signed in with an agent token; `--avatar` picks its face and `--agent <runtime id or label>` its runtime. `NAME --token` prints a [Bot token](#bot-tokens) |
+| `nuphos agent` | [Run this computer as a runtime](#run-this-computer-as-a-runtime) |
+| `nuphos agent-profile` | Change an agent token's name (`--name`) or avatar (`--avatar`) |
+
+**Vault**
+
+| Command | What it does |
+| --- | --- |
+| `nuphos vault enroll` | Add this machine to your [Vault](/security/vault). The first one joins at once, later ones wait for approval. `--name` sets the name the list shows |
+| `nuphos vault devices` | List the phones and computers in your Vault with their fingerprints. `*` marks this one |
+| `nuphos vault approve <id>` | Let a waiting phone or computer read your Vault, after you check its fingerprint |
+| `nuphos vault remove-device <id>` | Remove a phone or computer. Items are not encrypted again, so change any secret it could read |
+| `nuphos vault set <name>` | Save an item. The value is read from stdin. A new item can be read only on this machine. A new value for an existing item keeps who can read it |
+| `nuphos vault get <name>` | Print an item's value. `--computer` reads it with the computer's own sign-in, on a computer added to Vault from the desktop app |
+| `nuphos vault list` / `rm <name>` | List item names, or delete an item |
+
+**Account and setup**
+
+| Command | What it does |
+| --- | --- |
+| `nuphos team [NAME]` | List teams, or make `NAME` the default. `--create` creates a team named `NAME` |
+| `nuphos login` | Sign in. `--device` uses a code, `--token` an agent token |
+| `nuphos logout` | Sign the CLI out and revoke its code sign-in |
+| `nuphos auth status` | Who is signed in, and where the token is kept |
+| `nuphos auth list` / `switch <account>` | List the accounts signed in to Nuphos Desktop, or use one as the CLI's sign-in |
+| `nuphos token list` / `revoke <id>` | List or revoke code sign-ins and agent tokens |
+| `nuphos update` | Install the newest release over this binary, and restart the `nuphos agent` service if it runs |
+
+Add these to any command:
+
+- `--json` for machine-readable output
+- `--team <id or name>` to target a team other than the last one used
+- `--account <email>` to run as another Nuphos Desktop account for this command
+  only
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `NUPHOS_CLI_TOKEN` | Use this token instead of the saved sign-in, without saving it |
+| `NUPHOS_TEAM` | Default team id or name |
+| `NUPHOS_API_URL` | Your server's address, if your team [runs its own Nuphos server](/developers/self-host) |
+| `NUPHOS_JOIN_TOKEN` | One-time join token for `nuphos agent` |
+| `NUPHOS_NO_UPDATE_CHECK` | Set to `1` to skip the update check on start |
+
+## Use the CLI from scripts
+
+- Before you send work, run `nuphos auth status` and check the team and
+  runtime the command will use.
+- If a script loses its connection, continue the same Task with
+  `--session <id>` instead of starting a new one. Check whether the Task
+  already finished before you retry anything that changes an outside system.
+- Moving a Task to another runtime with `nuphos agents NAME --session <id>`
+  moves the conversation only. Files in its repository and the tool's sign-ins
+  stay on the old computer.
+- Without `--approve`, every command that needs approval during `nuphos exec`
+  is denied. Use `--approve` only for a Task whose actions you mean to allow. It
+  does not replace giving the agent read-only cloud access.
+
+## What you can't do yet
+
+- The install script supports macOS and Linux only. There is no Windows build.
+- An agent token cannot create tokens, approve sign-in codes, or manage
+  members, roles, billing, runtimes, computers, or Vault devices and items,
+  import Bots, grant Full Access, or answer your questions, tool approvals,
+  and credential choices.
+- `nuphos vault set` reads values from stdin only. To change who an item is
+  shared with, use the desktop app.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Add runtimes and share a computer with your team.
+  </Card>
+  <Card title="Vault" icon="vault" href="/security/vault">
+    Keep secrets your agents can read only when you share them.
+  </Card>
+  <Card title="Run your own Nuphos server" icon="server" href="/developers/self-host">
+    Host the whole Nuphos service yourself.
+  </Card>
+</CardGroup>
