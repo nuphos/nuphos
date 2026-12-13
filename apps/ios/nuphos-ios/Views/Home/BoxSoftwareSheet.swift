@@ -7,7 +7,6 @@ import SwiftUI
 struct BoxSoftwareSheet: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     let team: Team
     let deviceId: String
     /// Any runtime on the Box: each reports, and updates, the same host.
@@ -120,17 +119,17 @@ struct BoxSoftwareSheet: View {
     }
 
     private func row(_ row: BoxUpdate.Row) -> some View {
-        // At accessibility sizes the button goes under the name, so a version is not broken in two.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let label = VStack(alignment: .leading, spacing: 3) {
+            Text(name(row.id)).font(.body).foregroundStyle(Theme.heading)
+            caption(row).font(.subheadline).monospacedDigit()
+        }
         return HStack(spacing: 12) {
             icon(row.id).frame(width: 28)
-            layout {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(name(row.id)).font(.body).foregroundStyle(Theme.heading)
-                    caption(row).font(.subheadline).monospacedDigit()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                trailing(row)
+            // When the name and versions don't fit beside the button, the button goes under them,
+            // so a version is never broken in two.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { label.frame(maxWidth: .infinity, alignment: .leading); trailing(row) }
+                VStack(alignment: .leading, spacing: 8) { label; trailing(row) }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(minHeight: 44)
@@ -176,14 +175,8 @@ struct BoxSoftwareSheet: View {
     private func individually(_ target: String) -> Bool { update?.targets?.contains(target) == true }
 
     private func capsule(_ title: LocalizedStringKey, target: String) -> some View {
-        // Drawn here rather than `.bordered`, whose disabled capsule all but disappears.
-        Button { confirming = target } label: {
-            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(busy ? Theme.muted : Theme.link)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(busy ? Theme.sunken : Theme.link.opacity(0.12), in: Capsule())
-                .frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain).disabled(busy)
+        Button(title) { confirming = target }
+            .buttonStyle(CapsuleButtonStyle()).disabled(busy)
             .accessibilityIdentifier("update-\(target)")
     }
 
@@ -363,5 +356,19 @@ private struct StateLine: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("software-state")
+    }
+}
+
+/// A row's Update: drawn here rather than `.bordered`, whose disabled capsule all but disappears.
+private struct CapsuleButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(enabled ? Theme.link : Theme.muted)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(enabled ? Theme.link.opacity(0.12) : Theme.sunken, in: Capsule())
+            .frame(minHeight: 44).contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
