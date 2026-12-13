@@ -17,7 +17,7 @@ roles are the hard limit: nothing a Bot is asked to do can go past them.
 
 - **You need the Admin role on your Nuphos team.** Connecting GCP lets Bots and
   Tasks act inside a real cloud project, so only an **Admin** can add or remove
-  one. Editors and Viewers can't start the setup. See
+  one. Only an Admin can save or remove the connection. See
   [Teams and roles](/collaboration/teams).
 - **You need rights in the project** to enable APIs, create service accounts
   and change IAM.
@@ -27,12 +27,12 @@ roles are the hard limit: nothing a Bot is asked to do can go past them.
 
 ## Guided setup (recommended)
 
-If the Google Cloud CLI (`gcloud`) is installed and signed in on your computer,
+If the Google Cloud CLI (`gcloud`) is installed on your computer (and signed in to the project you want),
 Nuphos can do the setup for you in a new Task.
 
 <Steps>
-  <Step title="Open the GCP connector">
-    Open **Connectors**, find **GCP**, and start a new connection. Nuphos looks
+  <Step title="Open the Google Cloud / Firebase connector">
+    Open **Connectors**, find **Google Cloud / Firebase**, and start a new connection. Nuphos looks
     for the Google Cloud CLI on this computer.
   </Step>
   <Step title="Start the guided setup">
@@ -57,15 +57,17 @@ Nuphos can do the setup for you in a new Task.
 You'll know it worked when the project shows up under your connections and its
 clusters and VMs start to appear in Nuphos.
 
-Risky actions wait for your approval — see [Approvals](/agent/approvals).
+Destructive or high-risk cloud changes wait for your approval, and individual
+actions follow [Auto Mode and Full Access](/security/auto-mode). See
+[Approvals](/agent/approvals).
 
 If Nuphos doesn't find the CLI, or you click **Set up manually instead**, you
 get the step-by-step console guide below.
 
 ## Manual setup
 
-The dialog walks you through six steps in the Google Cloud console. The same
-steps with `gcloud` are shown here; replace `PROJECT_ID` with your project ID.
+The dialog walks you through six steps in the Google Cloud console. The
+equivalent `gcloud` commands where they apply are shown here; replace `PROJECT_ID` with your project ID.
 
 <Steps>
   <Step title="Enable APIs">

@@ -17,9 +17,9 @@ past them.
 
 - **You need the Admin role on your Nuphos team.** Connecting AWS lets Bots and
   Tasks act inside a real cloud account, so only an **Admin** can add or remove
-  one. Editors and Viewers can't start the setup. See
+  one. Only an Admin can save or remove the connection. See
   [Teams and roles](/collaboration/teams).
-- **You need rights in AWS to create IAM roles** in the account you connect.
+- **You need rights in AWS to create IAM roles and identity providers** in the account you connect.
 - **Pick the account first.** Connect the account you want Bots to work in, not
   just the one you happen to be signed in to. Many teams connect staging and
   production as two separate connections so they can share them with different
@@ -27,7 +27,7 @@ past them.
 
 ## Guided setup (recommended)
 
-If the AWS CLI (`aws`) is installed and signed in on your computer, Nuphos can
+If the AWS CLI (`aws`) is installed on your computer (and signed in to the account you want), Nuphos can
 do the setup for you in a new Task.
 
 <Steps>
@@ -58,7 +58,9 @@ do the setup for you in a new Task.
 You'll know it worked when the AWS account shows up under your connections and
 its clusters and instances start to appear in Nuphos.
 
-Risky actions wait for your approval — see [Approvals](/agent/approvals).
+Destructive or high-risk cloud changes wait for your approval, and individual
+actions follow [Auto Mode and Full Access](/security/auto-mode). See
+[Approvals](/agent/approvals).
 
 If Nuphos doesn't find the CLI, or you click **Set up manually instead**, you
 get the step-by-step console guide below.
@@ -168,8 +170,8 @@ For more, see [Permission errors](/security/permission-admin).
 | **How long access lasts** | About one hour, created fresh when needed |
 | **What Nuphos stores** | Only the role ARN — never your AWS keys |
 
-Older connections may use an earlier trust setup. New connections use the
-method on this page. For the full security design, see the
+Every AWS connection uses this OIDC trust policy; roles without it cannot be
+assumed. For the full security design, see the
 [IAM trust model](/security/iam-trust).
 
 ## Next steps
