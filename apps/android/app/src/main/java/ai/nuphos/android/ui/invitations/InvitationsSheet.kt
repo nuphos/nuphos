@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.R
 import ai.nuphos.android.data.Instants
+import ai.nuphos.android.model.TEAM_ROLE_ORDER
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.session.InvitationsStore
@@ -133,7 +134,8 @@ private fun InvitationCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            RoleSummaryDisclosure(invitation.role, Modifier.testTag("invitation-role:${invitation.id}"))
+            // A role newer than the app gets no summary rather than another role's, as on iOS.
+            if (invitation.role in TEAM_ROLE_ORDER) RoleSummaryDisclosure(invitation.role, Modifier.testTag("invitation-role:${invitation.id}"))
             if (error != null) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("invitation-error:${invitation.id}"))
