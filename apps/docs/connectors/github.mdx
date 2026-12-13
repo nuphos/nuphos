@@ -1,82 +1,136 @@
 ---
 title: "GitHub"
-description: "Connect GitHub to browse pull requests, workflows, and repositories."
+description: "Install the Nuphos GitHub App so your Bots and Tasks can read and work on the repositories you pick."
 ---
 
-Nuphos connects to GitHub through the **Nuphos GitHub App**, so access is scoped
-to exactly the repositories you choose and there's no personal access token to
-manage. The agent can then work with pull requests, workflows, issues, and
-repository contents.
+This page helps you connect GitHub to your team, pick which repositories Nuphos
+can see, and decide whether work shows up as the team or as you.
 
-## Connect
+A **connector** is a link between your Nuphos team and another service (see the
+[Glossary](/concepts)). For GitHub, the connector is the **Nuphos GitHub App**:
+you install it on a GitHub organization or personal GitHub account, and GitHub
+decides exactly which repositories it can reach. There is no access token to
+copy or rotate.
+
+## Before you start
+
+- You need the **Admin** role on your Nuphos team to install the team GitHub
+  App. Editors can use it once an Admin shares it with them. Viewers cannot use
+  a team GitHub connection; they can connect a personal GitHub account instead.
+  See
+  [Teams and roles](/collaboration/teams).
+- On GitHub, you need permission to install apps on the organization or account
+  you pick. For an organization, that is usually an organization owner.
+
+## Install the GitHub App
 
 <Steps>
-  <Step title="Start the install">
-    In **Connectors → Connect → GitHub**, choose to install the GitHub App. Your
-    browser opens GitHub's installation screen.
+  <Step title="Open the GitHub connector">
+    Open **Connectors**, find **GitHub**, and start a new connection. The
+    **Connect GitHub** dialog opens.
   </Step>
-  <Step title="Choose where it can access">
-    Select the organization or personal account, then **All repositories** or a
-    specific set. GitHub controls exactly what the app can see.
+  <Step title="Choose who can use it">
+    Under **Who can use it**, pick the teammates who may use this connection.
+    New connections are private to you until you share them.
   </Step>
-  <Step title="Return to Nuphos">
-    GitHub redirects back to the desktop app (via a `nuphos://github-callback`
-    link) and the connection completes automatically — there's nothing to copy and
-    paste.
+  <Step title="Install on GitHub">
+    Click **Install GitHub App**. GitHub opens in your browser. Pick the
+    organization or personal account, then choose **All repositories** or
+    **Only select repositories**. Nuphos shows **Waiting for GitHub… complete
+    the installation in your browser.** while you do this.
+
+    {/* manual-shot: github-app-install */}
+  </Step>
+  <Step title="Authorize and confirm in your browser">
+    After you install the app, GitHub asks you to authorize Nuphos so it can
+    verify that you own the installation. Your browser then opens a **Connect
+    GitHub to Nuphos** page — click **Connect** to finish binding the
+    installation to your team. Only after you click **Connect** does the dialog
+    in Nuphos close.
   </Step>
 </Steps>
 
-If you later add or remove repositories from the installation on GitHub, Nuphos
-picks up the change.
+You'll know it worked when GitHub appears under your connections and you can
+browse the repositories you picked inside Nuphos.
 
-## In the Nuphos app
+## Choose which repositories Nuphos can see
 
-Browse the repositories you granted — pull requests, workflow runs, commits, and
-repository contents — without leaving Nuphos.
+GitHub, not Nuphos, controls the repository list. To add or remove
+repositories later, open the app under **Installed GitHub Apps** in your GitHub
+organization or account settings and change its repository access. Nuphos
+picks up the change; you don't need to reconnect.
 
-## What the agent can do for you
+Pick the smallest set that covers your work. A Bot or Task can only see
+repositories the app was granted, no matter what you ask it to do.
 
-With code and CI visible, the agent can connect what's deployed to where it came
-from. Ask it things like:
+## Team identity or your own identity
 
-- *"Did the last deploy workflow succeed, and what changed in it?"* — it reads
-  the workflow run and the commits behind it.
-- *"The `checkout` service started failing after yesterday's release — what
-  changed?"* — it correlates the incident window with merged PRs and reads the
-  diff.
-- *"Open an issue summarizing this incident"* — specify the project, scope and intended issue before it publishes.
+There are two ways a Bot or Task can act on GitHub:
 
-## Permissions & authorization
+| | Team GitHub App | Your personal GitHub account |
+| --- | --- | --- |
+| **Who connects it** | An Admin | You |
+| **Where** | **Connectors** → GitHub | **Connectors** → **Personal** → GitHub |
+| **Shows up on GitHub as** | The Nuphos GitHub App | Your own GitHub login |
+| **Who can use it** | Admins and Editors on its **Who can use it** list | Only you |
 
-Team Administrators connect this binding. A private connection can only be
-used, changed or removed by its owner; any other connection can also be used,
-changed and removed by an Administrator. See
-[member lists](/security/access-control). Select the connection for the
-conversation before asking the agent to use it. Provider permissions remain the
-outer limit, regardless of the prompt or permission mode.
+Use the team app for shared work like reviewing pull requests, reading CI runs,
+or opening issues for the team. Connect a **personal account** when you want
+commits, pull requests and comments to show your own name. Because the team
+app is not tied to one person's GitHub login, it keeps working when people
+leave the organization.
 
-Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
-Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
-a ticket, repository write or routine API action does not ask for one.
-Give explicit instructions about reviewing changes before publishing when that
-is the workflow you need.
+<Note>
+  Some repositories only accept signed commits. Ask the Bot to sign its commits
+  when the repository requires it; pushing with a token does not sign a commit
+  by itself.
+</Note>
 
-## Good to know
+## Who can use the connection
 
-- Repository selection lives on GitHub, not in Nuphos — tighten or widen it from
-  your organization's **Installed GitHub Apps** settings and Nuphos picks up the
-  change.
-- Because it's an app installation rather than a personal token, access isn't
-  tied to any one person's GitHub account and survives people leaving the org.
+- **Admin**: installs the app, and manages or removes any shared connection.
+- **Admins and Editors on the list**: can select the connection for their Tasks and Bots. Viewers cannot use a team GitHub connection.
+- **The person who connected it**: is the only one who can use it while it is
+  still private.
 
-## Use your own GitHub identity
+A Bot or Task only reaches GitHub through a connection selected for it, and
+Nuphos checks the list again every time access is requested. Destructive or
+high-risk cloud changes wait for your approval; repository edits, pull requests
+and other routine GitHub actions follow
+[Auto Mode and Full Access](/security/auto-mode) and don't ask for approval
+unless you explicitly ask the agent to confirm first. See
+[Approvals](/agent/approvals).
 
-For commits, pull requests and comments authored by you, connect your own GitHub
-account in **Connectors** and select it for the conversation. The
-team GitHub App is a separate connection. Check the acting login before a write;
-a personal connection is not shared with every participant.
+## What you can ask for
 
-Ask the agent to use signed commits when the repository requires them. A token
-used to push does not itself sign a local commit. A pull request linked to its
-session can receive later events when delivery is configured; linking alone is
-not proof that CI passed or that a review completed.
+- *"Did the last deploy workflow succeed, and what changed in it?"*
+- *"The `checkout` service started failing after yesterday's release — which
+  pull requests went out?"*
+- *"Open an issue in `web-app` that summarizes this incident."* Name the
+  repository so the Bot doesn't have to guess.
+
+## Troubleshooting
+
+- **The dialog keeps waiting.** Finish the install in the browser tab GitHub
+  opened. If you closed it, click **Cancel**, reopen **Connect GitHub** from
+  **Connectors**, and click **Install GitHub App** again.
+- **A repository is missing.** Add it to the app's repository access on GitHub.
+- **You can't start the connection.** Only an Admin can install the team app.
+  Ask an Admin, or connect your personal account instead.
+- **A Bot says it has no GitHub access.** Check that you are on the connection's
+  **Who can use it** list and that the connection is selected for that Bot or
+  Task. See [Access control](/security/access-control).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Who can use a connection" icon="users" href="/security/access-control">
+    Share a connection with the right teammates.
+  </Card>
+  <Card title="Slack" icon="slack" href="/connectors/slack">
+    Let a Bot answer your team where it already talks.
+  </Card>
+  <Card title="Approvals" icon="circle-check" href="/agent/approvals">
+    See which actions wait for you before they run.
+  </Card>
+</CardGroup>

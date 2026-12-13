@@ -1,51 +1,137 @@
 ---
 title: "Slack"
-description: "Install the Slack app, connect channels and choose the Bot that answers in each one."
+description: "Install Nuphos in Slack, connect channels, and choose which Bot answers in each channel."
 ---
 
-An Administrator opens **Connectors → Connect → Slack** and chooses **Install
-Slack App**. Approve the app in the intended Slack workspace. Channels are then
-connected in Nuphos, on the Slack connector's page in **Connectors**.
+This page helps you add Nuphos to Slack so a **Bot** can answer your team right
+in a Slack channel. A Bot is a long-running helper with its own name, chat and
+connections (see the [Glossary](/concepts)).
 
-## Connect a channel and choose its Bot
+Setting up Slack splits into two roles:
 
-- A team Administrator connects a channel under **Connect a channel**, by its
-  Slack channel ID. Invite the Nuphos app to the channel as well: a connected
-  channel the app is not in shows **bot not in channel**.
-- Each connected channel holds one Bot, chosen in the channel's Bot picker. A
-  member puts one of their own Bots into an empty channel, swaps it for another
-  of theirs, or takes it out with **No Bot**. Only a Bot's owner can change a
-  channel that holds it; an Administrator who disconnects the channel removes it.
-- The channel's Bot reads every message posted there and answers in the
-  channel, under its own name. No @mention is needed. An @mention in a channel
-  without a Bot gets a private reply that points to these settings.
+1. An **Admin** installs the Slack app and connects the channels.
+2. Each member chooses which of **their own** Bots answers in a channel.
 
-## Member identity
+## Install the Slack app
 
-A Slack message counts as coming from a Nuphos member only when that person's
-Slack account is linked to the member. The person who installed the app is
-linked at install, and a member whose Slack email matches their Nuphos email is
-recognised automatically. A message from an unlinked sender never counts as the
-Bot's owner, and is not permission to use the team's production accounts.
+<Steps>
+  <Step title="Open the Slack connector">
+    Open **Connectors** and select **Slack**. You need the **Admin** role on your
+    Nuphos team to install it. See [Teams and roles](/collaboration/teams).
+  </Step>
+  <Step title="Approve in Slack">
+    Click **Install Slack App**. Slack opens in your browser. Approve the app
+    for the Slack you want to use. Nuphos shows **Waiting for Slack approval…**
+    until you return.
+  </Step>
+  <Step title="Check Slack">
+    The Nuphos app in Slack sends you a welcome message. Your Slack account is
+    now linked to your Nuphos account.
+  </Step>
+</Steps>
 
-## Work with the Bot
+You'll know it worked when the Slack connector page shows a **Connected
+channels** list (empty for now) and a **Reinstall** button.
 
-Slack messages wake the Bot in its own chat in Nuphos. It works with its own
-connections and in its own [mode](/security/auto-mode); a Slack message does not
-change what it may use. Approval cards for high-risk cloud changes are answered
-in the Nuphos [Inbox](/desktop#inbox). Keep sensitive connector data out of
-broad channels.
+## Connect a channel
 
-## Watches and delivery
+Only an Admin can connect channels.
 
-An agent can wire a provider alert to a Nuphos trigger and a Slack incident
-thread. Choose the exact channel or DM destination and verify the provider-side
-webhook, event scope and a test delivery. A trigger existing in Nuphos alone is
-not proof that the provider will deliver incidents. See [Triggers](/agent/triggers).
+<Steps>
+  <Step title="Invite the app to the channel">
+    In Slack, open the channel and invite the Nuphos app. A connected channel
+    without the app shows **bot not in channel** in Nuphos.
+  </Step>
+  <Step title="Link it in Nuphos">
+    On the Slack connector page, open **Connect a channel** → **Link by ID**.
+    Check the prefilled **Workspace ID**, enter the **Channel ID**, and click
+    **Link channel**. In Slack,
+    you can copy the channel ID from the bottom of the channel's details.
+  </Step>
+</Steps>
 
-## Reinstall or remove
+You'll know it worked when the channel appears under **Connected channels**
+without a warning badge.
 
-Use **Reinstall** on the Slack connector's page when the app needs new scopes.
-Connected channels and linked accounts are kept during the reinstall. Review
-the connected channels, and revoke the Slack app at the provider when
-disconnecting.
+## Choose the Bot that answers in a channel
+
+Each connected channel has **one** Bot. Anyone on the team can put one of their
+own Bots into a channel that doesn't have one yet.
+
+<Steps>
+  <Step title="Find the channel">
+    On the Slack connector page, find the channel under **Connected channels**.
+  </Step>
+  <Step title="Pick your Bot">
+    Open **Choose a Bot** and select one of your Bots. To take it out again,
+    pick **No Bot**.
+
+    {/* shot: slack-channel-bot-pick */}
+  </Step>
+</Steps>
+
+You'll know it worked when your Bot's name shows in the picker for that
+channel. If the picker shows **No Bot answers here yet.**, you don't have a Bot
+yet — [create one](/agent/sessions) first.
+
+Some rules to know:
+
+- If a teammate's Bot is already in the channel, you'll see "**`<name>`’s Bot.
+  Only they can change it.**" Ask them to swap it out.
+- An Admin who disconnects the channel also removes its Bot.
+- The channel's Bot reads every message posted there and answers under its own
+  name. Nobody needs to @mention it.
+- If someone @mentions Nuphos in a channel without a Bot, they get a private
+  reply that points them to these settings.
+
+## Who the Bot thinks is talking
+
+The Bot can only tell who you are when your Slack account is linked to your
+Nuphos account:
+
+- The person who installed the app is linked automatically.
+- Anyone whose Slack email matches their Nuphos email is linked automatically.
+- If your Slack email is different from your Nuphos email, you aren't linked.
+  The Nuphos app has no way to link a Slack account by hand yet, so use the
+  same email in both places.
+
+A message from someone who isn't linked never counts as coming from the Bot's
+owner, so it can't unlock the owner's connections.
+
+## What the Bot can do from Slack
+
+A Slack message wakes the Bot in its own chat in Nuphos. It uses its own
+connections and its own [permission mode](/security/auto-mode); a Slack message
+can't widen what it may use. Destructive or high-risk cloud changes wait for your
+approval; routine Slack replies and actions follow
+[Auto Mode and Full Access](/security/auto-mode) and don't ask for approval
+unless you explicitly ask the agent to confirm first. See
+[Approvals](/agent/approvals). You answer those in the Nuphos
+[Inbox](/desktop#inbox), not in Slack.
+
+Keep sensitive data out of busy channels: everyone in the channel sees the
+Bot's answers.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| **bot not in channel** | Invite the Nuphos app to that Slack channel. |
+| The Bot picker is greyed out | A teammate's Bot is in the channel. Only its owner can change it. |
+| You can't see **Connect a channel** | Only Admins connect channels. Ask an Admin. |
+| The Bot ignores your messages | Check that the channel has a Bot and that the Bot is online. See [Runtime troubleshooting](/agent/runtime#troubleshooting). |
+| A new Slack feature needs more access | An Admin clicks **Reinstall**. Connected channels and linked accounts are kept. |
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Bots and Tasks" icon="robot" href="/agent/sessions">
+    Create the Bot you want to answer in Slack.
+  </Card>
+  <Card title="Triggers" icon="bolt" href="/agent/triggers">
+    Send alerts and scheduled work to a Slack channel.
+  </Card>
+  <Card title="GitHub" icon="github" href="/connectors/github">
+    Give your Bot access to code and pull requests.
+  </Card>
+</CardGroup>
