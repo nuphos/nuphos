@@ -62,10 +62,14 @@ answer for a short time and you may see **Reconnecting…**.
 
 **The Nuphos app:**
 
-- It installs an update by itself only when no Task is running and the
-  computer is idle.
-- To update now, open **Help** and choose **Restart to update to *version***,
-  or open **Settings** → **Updates** and choose **Restart**.
+- On Nuphos Cloud, with **Install updates automatically** turned on in
+  **Settings** → **Updates**, it restarts to install a ready update only when
+  no Task is running and the computer has been idle for 10 minutes. You can
+  turn that switch off there.
+- With a self-hosted backend, the app checks for updates only when you open
+  **Settings** → **Updates** and choose **Check for updates**.
+- To install a ready update now, open **Help** and choose **Restart to update
+  to *version***, or open **Settings** → **Updates** and choose **Restart**.
 
 {/* shot: desktop-restart-to-update — The Help menu with Restart to update to a new version */}
 
@@ -78,9 +82,14 @@ answer for a short time and you may see **Reconnecting…**.
 ## When it really is Nuphos
 
 If every check above passes and Bots on many computers still fail, the
-problem may be in Nuphos. Nuphos has no public status page yet.
+problem may be in Nuphos.
 
-Report it in one of these ways:
+If you use a **self-hosted** Nuphos backend, start with whoever runs your
+server (check the backend logs and version) — the Nuphos team cannot see a
+self-hosted instance.
+
+On **Nuphos Cloud**, there is no public status page yet. Report an outage in
+one of these ways:
 
 - Open an issue at [github.com/nuphos/nuphos/issues](https://github.com/nuphos/nuphos/issues).
 - Email [hello@nuphos.com](mailto:hello@nuphos.com).
