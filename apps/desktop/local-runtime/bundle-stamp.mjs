@@ -36,6 +36,7 @@ export const RUNTIME_SOURCES = [
   'patch-session.mjs',
   'runtime-defaults.mjs',
   'cmd-shell.mjs',
+  'network-env.mjs',
   'claude-login.mjs',
   'codex-login.mjs',
   'panel-job.mjs',
