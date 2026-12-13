@@ -99,9 +99,11 @@ Each connection has a list of members who can use it.
   A Viewer never receives cloud credentials, kubeconfigs, or GitHub or
   GitLab tokens.
 
-When a Bot or Task works in a chat, two people must both be allowed to use
-the connection: the person who sent the message and the owner of the Bot or
-Task. The Admin exception does not apply here.
+In a shared **Task**, two people must both be allowed to use the connection:
+the person who sent the message and the owner of the Task. In a **Group
+Chat** or a teammate's chat with a **Bot**, the Bot runs as its own owner,
+so the Bot's owner must be allowed to use the connection (and it must be
+selected for the Bot). In both cases, the Admin exception does not apply.
 
 {/* shot: connector-access — The member list of a connection, with two members allowed */}
 
@@ -111,7 +113,9 @@ Task. The Admin exception does not apply here.
   </Step>
   <Step title="Ask to be added">
     If it is private, ask its owner to share it with you. If it is shared, ask an
-    Admin. If the Bot or Task belongs to a teammate, they must be on the list too.
+    Admin. For a shared Task owned by a teammate, both you and the Task's owner
+    must be on the list; for a Bot in a group chat, the Bot's owner must be on
+    the list.
   </Step>
   <Step title="Send the message again">
     Ask the Bot or Task to try again.
