@@ -8,12 +8,12 @@ link between Nuphos and another service. See [Core concepts](/concepts) for the
 other terms on this page.
 
 Canva connects with **OAuth**: you sign in to Canva in your browser and approve
-access. You never copy or paste a key. Nuphos never sees your Canva password or
-token. They are kept by Composio, the service Nuphos uses to talk to Canva.
+access. You never copy or paste a key. Nuphos never sees your Canva password or token;
+the OAuth token is kept by Composio, the service Nuphos uses to talk to Canva.
 
 ## Before you start
 
-- You need the **Administrator** role in your Nuphos team. Editors and Viewers
+- You need the **Admin** role in your Nuphos team. Editors and Viewers
   can't add this connector.
 - You need a Canva account. The Bot can reach everything that account can reach.
 
@@ -26,7 +26,8 @@ token. They are kept by Composio, the service Nuphos uses to talk to Canva.
   </Step>
   <Step title="Choose who can use it">
     The **Connect Canva** window opens. Under **Who can use it**, keep only
-    yourself, or add the teammates who need it. New connections are private.
+    yourself, or add the Admins or Editors who need it (Viewers can't use
+    shared team connectors). New connections are private.
   </Step>
   <Step title="Authorize Canva">
     Choose **Authorize Canva**. Your browser opens Canva. Sign in and approve the
@@ -68,41 +69,46 @@ Risky steps can ask for your approval first. See [Approvals](/agent/approvals).
 
 ## Who can use it
 
-- Only Administrators can add or remove a Canva connection.
-- A new connection is private: only the person who added it can use it. To share
-  it, edit **Who can use it**. Once it is shared, only Administrators can manage
-  it. See [Access control](/security/access-control).
+- Only Admins can add or remove a Canva connection.
+- A new connection is private: only the Admin who added it can use it. To share
+  it, edit **Who can use it**. Once it is shared, only Admins can manage it.
+  See [Access control](/security/access-control).
+- **Viewers can't use shared team connectors**, even if they are on the
+  **Who can use it** list. See [Members and roles](/team/members-and-roles).
 - Each person who uses it must also select the connection in the chat where
-  they want the Bot to use it.
+  they want the Bot to use it. In a Bot or shared chat, both the sender and
+  the chat owner must be allowed to use the connection.
 
 ## Fix common problems
 
-- **The Bot says it can't use Canva.** Check that you are on the connection's
-  **Who can use it** list and that the connection is selected in this chat.
+- **The Bot says it can't use Canva.** Check that your team role is Admin
+  or Editor, that you (and the chat owner in a shared chat) are on the
+  **Who can use it** list, and that the connection is selected in this chat.
 - **The Bot says Canva needs to reconnect.** The Canva grant was revoked or
-  expired. An Administrator adds Canva again, then removes the old connection.
-- **The Bot says the connection is gone.** Someone removed it. An Administrator
+  expired. An Admin adds Canva again, then removes the old connection.
+- **The Bot says the connection is gone.** Someone removed it. An Admin
   adds it again.
 - **Brand templates, resize or autofill fail.** Your Canva plan may not include
   them.
-- **You see "Could not connect Canva".** Choose **Authorize Canva** again. If
-  you run your own Nuphos server, the server must be reachable over HTTPS
-  before OAuth connectors work.
+- **You see "Could not connect Canva".** Choose **Authorize Canva** again.
+  If you run your own Nuphos server, it must be reachable over HTTPS and have
+  `NUPHOS_COMPOSIO_API_KEY` configured before OAuth connectors work.
 
 ## Remove the connection
 
-To remove a private connection, you must be its owner and an Administrator; once
-shared, any Administrator can remove it. Open **Connectors** and disconnect it.
-This deletes it from Nuphos. It does not remove Nuphos from your Canva account settings. Do that in
-Canva if you want to revoke access there too.
+To remove a private connection, you must be its owner and an Admin; once shared,
+any Admin can remove it. Open **Connectors** and disconnect it. This deletes it
+from Nuphos. It does not revoke Composio's OAuth app in your Canva account
+settings — look for **Composio** in your Canva connected apps to revoke
+access there too.
 
 ## What you can't do yet
 
-- **Limit the connection to read-only.** Canva grants read and write access
-  together. Share the connection with fewer people, and tell the Bot which
+- **Limit the connection to read-only.** The default Composio-managed OAuth
+  grant Nuphos requests includes write scopes (such as editing designs and
+  assets). Share the connection with fewer people, and tell the Bot which
   designs it may change.
-- **Let an Editor add Canva.** Ask an Administrator to add it and share it with
-  you.
+- **Let an Editor add Canva.** Ask an Admin to add it and share it with you.
 - **Replace an expired connection in place.** Add Canva again and remove the old
   connection.
 

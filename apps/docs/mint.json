@@ -157,7 +157,7 @@
       ]
     },
     {
-      "group": "Design & Deploy",
+      "group": "Design",
       "pages": ["connectors/canva", "connectors/figma"]
     },
     {
