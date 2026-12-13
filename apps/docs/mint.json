@@ -79,6 +79,10 @@
       ]
     },
     {
+      "group": "Everyday use",
+      "pages": ["use/bots", "use/inbox"]
+    },
+    {
       "group": "Infrastructure",
       "pages": [
         "infrastructure/clusters",

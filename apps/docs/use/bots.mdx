@@ -1,0 +1,137 @@
+---
+title: "Bots"
+description: "Create a Bot, pick where it runs and which model it uses, chat with it, and choose whether teammates can use it."
+---
+
+This page shows you how to create a Bot, chat with it, and decide who else can use it.
+
+A **Bot** is a teammate that remembers your work. It has a name and a face, belongs to you, and can start **Tasks** — separate pieces of work with their own chat. See the [Glossary](/concepts) for other terms.
+
+## Create a Bot
+
+<Steps>
+  <Step title="Open the New Bot dialog">
+    In the sidebar, select **+** next to **Bots**, then select **New Bot**. If
+    you don’t have a Bot yet, select **Start with your first Bot**.
+  </Step>
+  <Step title="Give it a name and a face">
+    Type a name in **Name**. Pick a face and a background if you want.
+  </Step>
+  <Step title="Choose the options">
+    Turn on **Help me coordinate work** if you want the Bot to break work
+    down, hand out Tasks, and follow up on results. Leave **Public** off for
+    now — you can change it later.
+  </Step>
+  <Step title="Create it">
+    Select **Create**.
+  </Step>
+</Steps>
+
+You’ll know it worked when the Bot appears under **Bots** and its chat opens.
+
+{/* shot: bot-create — The New Bot dialog with a name, a face, Help me coordinate work, and Public */}
+
+<Tip>
+  In the **New Bot** dialog, you can also start from a ready-made Bot with
+  **Start from a template…**, or bring your Bots over with
+  **Import from Grok Bot…**.
+</Tip>
+
+If you haven’t connected a **runtime** yet, the dialog asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/agent/runtime).
+
+## Pick a runtime and a model
+
+A new Bot runs on the same runtime a new Task would use. You can change it at any time.
+
+<Steps>
+  <Step title="Open the Bot’s details">
+    Open the Bot’s chat and select the Bot’s name at the top.
+  </Step>
+  <Step title="Change the runtime">
+    In the **Runtime** section, open the **Runtime** row and pick another
+    runtime. The row also shows how much usage is left, when the runtime
+    reports it.
+  </Step>
+  <Step title="Change the model">
+    Open the **Model** row and pick a model. Some runtimes pick their model
+    themselves; then the row says so.
+  </Step>
+</Steps>
+
+You’ll know it worked when the **Runtime** and **Model** rows show your new choices.
+
+Only you, the Bot’s owner, can change these. Teammates may see the runtime but can’t change either.
+
+{/* shot: bot-runtime-picker — The Bot details panel with the Runtime and Model rows open */}
+
+## Chat with your Bot
+
+Each Bot has its own chat. Select the Bot under **Bots** and type your message. Your direct chat with your own Bot belongs only to you — teammates can’t read it.
+
+Ask for anything you’d ask a teammate. For bigger jobs, the Bot starts a Task and reports back. See [Tasks](/agent/sessions).
+
+{/* shot: bot-dm — A direct chat with a Bot, with a message and the Bot's reply */}
+
+When the Bot needs a decision from you, the question waits in your [Inbox](/use/inbox).
+
+## Let teammates use your Bot
+
+A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
+
+<Steps>
+  <Step title="Open the Bot’s settings">
+    Open the Bot’s details and select **Edit Bot**.
+  </Step>
+  <Step title="Turn on Public">
+    Under **General**, check **Public**.
+  </Step>
+  <Step title="Save">
+    Select **Save**.
+  </Step>
+</Steps>
+
+You’ll know it worked when teammates can find the Bot and add it to their chats.
+
+{/* shot: bot-public-toggle — The Edit Bot dialog with the Public checkbox and its description */}
+
+<Warning>
+  A public Bot works with **your** access. When a teammate asks it to do
+  something in a Group Chat or direct chat, it runs on your computer as you
+  and can use the connections selected for it that you are allowed to use
+  (with no Admin exception) — even if that teammate isn’t on those
+  connections’ member lists. Only make a Bot public if you’re happy for
+  teammates to use that access, or narrow the connections selected for it.
+  See [Access control](/security/access-control).
+</Warning>
+
+When you turn **Public** off again:
+
+- The Bot is removed from teammates’ Group Chats.
+- It stops replying in teammates’ direct chats with it.
+
+Only the owner can edit a Bot. Saved changes apply from the Bot’s next turn.
+
+## What you can’t do yet
+
+<Note>
+  A Bot keeps one conversation across every chat it posts in. What it reads in
+  one Group Chat can come up when it answers in another. You can’t separate chat
+  histories within a single Bot.
+
+  **Instead:** use a separate Bot per project to keep conversation histories
+  apart. Note that ordinary memories saved with personal or team scope are still
+  shared across Bots in the same team (your own Bots share personal memory; the
+  whole team shares team memory), so avoid saving confidential project facts to
+  saved memory, or use a separate team for strict isolation.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Inbox" icon="inbox" href="/use/inbox">
+    Answer the questions your Bots ask you.
+  </Card>
+  <Card title="Runtimes" icon="microchip" href="/agent/runtime">
+    Connect the computers and runtimes your Bots run on.
+  </Card>
+</CardGroup>
