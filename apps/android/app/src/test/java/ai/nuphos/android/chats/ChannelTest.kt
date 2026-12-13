@@ -32,6 +32,18 @@ class ChannelTest {
     private val agent = """{"id":"m2","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"agent-ops","displayName":"Release ops"},"sentAt":"2026-11-03T09:23:00.000Z","sourceSessionId":"agent-ops"},"parts":[{"type":"text","text":"Screenshots:"},{"type":"transfer-download","groupId":"g1"},{"type":"transfer-download","groupId":"g2"}]}"""
     private val upload = """{"id":"m3","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"2026-11-03T09:40:00.000Z"},"parts":[{"type":"text","text":"Crash"},{"type":"transfer-upload","groupId":"64b5f1c2e4b0a1d2c3e4f5a7","status":"ready","files":[{"fileName":"crash.png","status":"ready"}]}]}"""
 
+    @Test fun standaloneBotCitationsJoinTheAttachmentsOnlyOnce() {
+        val group = "0123456789abcdef01234567"
+        val ref = "![Report](https://nuphos.ai/_reply-images/$group)"
+        val post = ChannelPost.from(message(agent.replace("Screenshots:", "See below\\n\\n$ref").replace("g1", group)))!!
+        assertEquals("See below", post.text)
+        assertEquals(listOf(group, "g2"), post.downloads)
+        val plain = ChannelPost.from(message(person.replace("Morning!", ref)))!!
+        assertEquals(ref, plain.text)
+        assertTrue(plain.downloads.isEmpty())
+        assertEquals("`$ref`", ChannelPost.from(message(agent.replace("Screenshots:", "`$ref`")))!!.text)
+    }
+
     @Test fun typingAndPostAvatarsKeepKnownProvidersWithoutInventingMissingOnes() {
         for (provider in listOf("codex", "grok", null)) {
             val field = provider?.let { ",\"provider\":\"$it\"" } ?: ""
