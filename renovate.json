@@ -53,6 +53,13 @@
       "automerge": true
     },
     {
+      "description": "Compose BOMs after 2026.08.00 need compileSdk 37.1 or later, so review them on their own instead of in the non-major group",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["androidx.compose:compose-bom-alpha"],
+      "groupName": "Compose BOM",
+      "automerge": false
+    },
+    {
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
       "groupName": "GitHub Actions (non-major)",
