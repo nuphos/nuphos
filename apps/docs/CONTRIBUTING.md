@@ -21,6 +21,121 @@ somewhere else.
 If you found a bug in the Nuphos product itself rather than in the docs, open
 an [issue](https://github.com/nuphos/nuphos/issues) in the same repository.
 
+## Write for someone new to Nuphos
+
+Assume the reader has never used Nuphos and is not an engineer.
+
+- **Start with the goal.** The first sentence of a page says what it helps the
+  reader do.
+- **Keep sentences short.** One idea per sentence. Use the active voice and call
+  the reader "you".
+- **Define terms once per page.** The first time a page uses a Nuphos term,
+  explain it in one sentence and link to the Glossary on the
+  [Concepts](concepts.mdx) page, for example "A **Bot** is an AI teammate that
+  remembers your work."
+- **Use the same words everywhere.** Write Bot, Task, Group Chat, Inbox,
+  computer, Box (cloud computer), runtime, connector, personal account, Admin,
+  Editor and Viewer. Do not write device or workspace, and do not write session
+  when you mean a chat or a Task.
+- **Leave out internal words.** Do not use terms such as tunnel, ACP, pong,
+  instabox, journal, generalAccess or participantIds. Say what the reader sees
+  instead, for example "Nuphos can't reach that computer."
+- **Quote the interface exactly.** Put buttons, menus and labels in bold,
+  spelled as they appear in the English interface, and use an arrow for a path,
+  for example **Settings** → **Computers**. Copy the text from the `t('...')`
+  call in the source instead of from memory.
+- **One action per step.** Write procedures with `<Steps>`, and end each one
+  with "You'll know it worked when …".
+- **Be honest about limits.** Put a missing feature in a `<Note>` or a "What you
+  can't do yet" section, together with what to do instead. Do not hint at future
+  plans.
+- **Link, don't repeat.** Instead of pasting the same explanation on many pages,
+  write one sentence and link to the page that owns it, for example
+  `Destructive or high-risk cloud changes wait for your approval. See [Approvals](/agent/approvals).`
+- **Use site paths for links.** Link to `/use/bots`, not to a relative path or a
+  file with the `.mdx` extension.
+- **Give every page frontmatter.** Each page needs a `title` and a one-sentence
+  `description` of 140 characters or fewer.
+- **End with next steps.** Close each page with a "Next steps" `<CardGroup>` of
+  two or three cards.
+- **Use made-up examples.** Use names such as Acme Studio and addresses such as
+  `ada@example.com`.
+
+## Screenshots and images
+
+There are two kinds of images, and they live in different folders.
+
+### Screens of the Nuphos app
+
+Screenshots of the Nuphos app use a light and a dark version saved as:
+
+```text
+/images/shots/<id>-light.avif
+/images/shots/<id>-dark.avif
+```
+
+Show the pair with a `<Frame>`, so readers see the version that matches their
+theme:
+
+```mdx
+<Frame caption="Pick who can see this Task.">
+  <img
+    className="block dark:hidden"
+    src="/images/shots/task-share-light.avif"
+    alt="The Share dialog of a Task, with Can view selected"
+  />
+  <img
+    className="hidden dark:block"
+    src="/images/shots/task-share-dark.avif"
+    alt="The Share dialog of a Task, with Can view selected"
+  />
+</Frame>
+```
+
+### Other screens
+
+For anything outside the Nuphos app, such as macOS System Settings, a Google
+sign-in page, GitHub or the mobile app, take the screenshot yourself:
+
+- Save it as `/images/manual/<id>.png`.
+- Add it in the same commit as the page that uses it.
+- Hide or replace any real names, email addresses, IDs and other private data
+  first.
+- Show it with a single image:
+
+```mdx
+<Frame>
+  <img src="/images/manual/macos-screen-recording-add-app.png" alt="…" />
+</Frame>
+```
+
+### Before a screenshot exists
+
+When you write a page before its Nuphos app screenshot exists, leave a
+placeholder comment where the image will go:
+
+```mdx
+{/* shot: members-invite-roles — The Invite member window with the three roles */}
+```
+
+Start with `shot:`, then the screenshot ID, then one sentence that describes the
+screen. The comment does not appear on the site and `npm run check` ignores it.
+The pull request that adds the screenshot replaces the comment with a `<Frame>`.
+To list every open placeholder, run this from `apps/docs`:
+
+```sh
+grep -rn "shot:" --include=*.mdx .
+```
+
+Do not add a `<Frame>` before its image file exists. `npm run check` fails with
+`missing local target` when an image path does not resolve.
+
+Always write `src="/images/…"`. Never write `src={"/images/…"}`. The check only
+reads the quoted form, so the braced form hides a broken image from it.
+
+Write captions and `alt` text in English. The `alt` text says what is on the
+screen.
+
 ## Preview your change
 
 Install the Mintlify CLI and run it from `apps/docs`, where `mint.json` lives:
@@ -48,6 +163,38 @@ page and asset links and redirects. It does not verify external URLs, URL
 fragments, provider console instructions, or how Mintlify renders the page, so
 preview the pages you changed as well. CI runs the same check on every pull
 request.
+
+## Add or move a page
+
+1. **Create the page.** Add an `.mdx` file in the folder that matches its
+   section, with `title` and `description` frontmatter:
+
+   ```mdx
+   ---
+   title: "Share a computer"
+   description: "Let teammates run their Tasks on your computer."
+   ---
+   ```
+
+2. **Add it to the navigation.** List the page, without the `.mdx` extension, in
+   the right group of `navigation` in `mint.json`. `npm run check` fails for a
+   page that is not in the navigation.
+3. **Move pages with `git mv`.** When you move or rename a page, add a redirect
+   from the old path to the new one in the same pull request. Point every
+   redirect straight at the final page, never at another redirect. Delete the
+   old file instead of keeping a copy.
+4. **Format `mint.json`.** Run Prettier from the root of the repository. CI
+   checks the format of `mint.json`. `.mdx` files are not formatted by Prettier.
+
+   ```sh
+   npx prettier --write apps/docs/mint.json
+   ```
+
+5. **Run the check.** From `apps/docs`, run `npm ci --ignore-scripts` and then
+   `npm run check`, as described in
+   [Validate your change](#validate-your-change).
+6. **Sign off your commits.** Commit with `git commit -s`. See
+   [Developer Certificate of Origin](#developer-certificate-of-origin).
 
 ## What we look for in a pull request
 
