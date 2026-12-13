@@ -62,7 +62,7 @@ class BotPresenceStatesFixtureDeviceTest {
         compose.waitForIdle()
         val shot = inst.uiAutomation.takeScreenshot()
         // The additional test output is what CI uploads with the report.
-        listOfNotNull(inst.targetContext.getExternalFilesDir("presence"), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(java.io.File::new))
-            .forEach { dir -> java.io.File(dir, "presence-reasons-${if (dark) "dark" else "light"}.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        listOfNotNull(inst.targetContext.getExternalFilesDir("presence"), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { java.io.File(it) })
+            .forEach { dir -> dir.mkdirs(); java.io.File(dir, "presence-reasons-${if (dark) "dark" else "light"}.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
 }
