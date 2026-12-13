@@ -130,7 +130,9 @@ private struct RoleCapabilityDisclosure: View {
         DisclosureGroup(isExpanded: $open) {
             RoleCapabilityList(role: role).padding(.top, 8)
         } label: {
-            Text(summary).font(.footnote).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            // A label wrapping onto several lines is centered unless told otherwise; align it with the list.
+            Text(summary).font(.footnote).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .tint(Theme.muted)
     }
