@@ -96,7 +96,7 @@
   "devDependencies": {
     "@eslint/js": "^10",
     "@secretlint/types": "^13.1.0",
-    "@stylistic/eslint-plugin": "^5.10.0",
+    "@stylistic/eslint-plugin": "^6.0.0",
     "@types/bun": "latest",
     "bun-types": "latest",
     "eslint": "^10",
