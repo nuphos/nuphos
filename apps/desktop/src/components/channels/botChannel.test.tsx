@@ -28,7 +28,8 @@ mock.module('../../app/workspace/openInApp', () => ({
 }))
 
 const { onChatArchived } = await import('../../lib/chatArchiveEvents')
-const { makeBot, openBotChannel } = await import('./botChannel')
+const { makeBot, openBotChannel, openBotSettings } = await import('./botChannel')
+const { isBotDetailsOpen, setBotDetailsOpen } = await import('../../lib/botDetailsPanel')
 
 // The archive announcements travel as window events. Each test file runs in its own process.
 Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
@@ -64,6 +65,30 @@ test('#4203: opening a Bot whose chats are all archived leaves it archived and d
   assert.deepEqual(restored, [])
   assert.deepEqual(keys, [])
   assert.deepEqual(archived, ['bot'])
+})
+
+test('Edit Bot opens that Bot’s chat, and stays put when the chat is already showing', async () => {
+  chats = [{ ...archivedChat, archivedAt: undefined }]
+  const keys: string[] = []
+
+  setBotDetailsOpen('other', false)
+  await openBotSettings('team', 'bot', (key) => keys.push(key))
+  assert.deepEqual(keys, ['agent-session:chat'])
+  assert.equal(isBotDetailsOpen('bot'), true)
+  keys.length = 0
+  await openBotSettings('team', 'bot', (key) => keys.push(key), true)
+  assert.deepEqual(keys, [])
+  assert.equal(isBotDetailsOpen('bot'), true)
+})
+
+test('Edit Bot leaves the current details alone when that Bot’s chats are all archived', async () => {
+  setBotDetailsOpen('other', true)
+  const keys: string[] = []
+
+  await openBotSettings('team', 'bot', (key) => keys.push(key))
+  assert.deepEqual(keys, [])
+  // Cancelling the edit restores the shared choice: this chat's details stay open.
+  assert.equal(isBotDetailsOpen('other'), true)
 })
 
 test('making it a Bot again brings back the chat it had and opens it', async () => {

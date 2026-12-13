@@ -19,11 +19,14 @@ import type React from 'react'
 export function BotAvatarImage({
   file,
   looping = false,
+  still = false,
   className,
   style,
 }: {
   file: BotAvatarFile
   looping?: boolean
+  /** Leave the still frame in place. A moving carousel must not swap in a clip mid-slide. */
+  still?: boolean
   className?: string
   style?: React.CSSProperties
 }) {
@@ -66,7 +69,7 @@ export function BotAvatarImage({
   }
 
   const playOnce = async () => {
-    if (loop || reduceMotion || playing.current) return
+    if (still || loop || reduceMotion || playing.current) return
     playing.current = true
     const url = await playOnceBotAvatarUrl(file)
 

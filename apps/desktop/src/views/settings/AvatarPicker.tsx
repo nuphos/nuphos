@@ -7,19 +7,9 @@ import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
 import { AvatarCropDialog } from './AvatarCropDialog'
+import { AVATAR_PHOTO_TYPES, validatePhoto } from './avatarPhoto'
 
 import type { DragEvent } from 'react'
-
-const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
-// The crop dialog downsizes before upload, so this only guards against huge files.
-const MAX_SOURCE_BYTES = 25 * 1024 * 1024
-
-function validatePhoto(file: File): string | null {
-  if (!PHOTO_TYPES.includes(file.type)) return t('Choose a PNG, JPEG or WebP image.')
-  if (file.size > MAX_SOURCE_BYTES) return t('Choose an image under 25 MB.')
-
-  return null
-}
 
 /**
  * An uploaded avatar (a profile photo or a team icon): click or drop an image
@@ -148,7 +138,7 @@ export function AvatarPicker({
         <input
           ref={fileInput}
           type="file"
-          accept={PHOTO_TYPES.join(',')}
+          accept={AVATAR_PHOTO_TYPES.join(',')}
           className="hidden"
           onChange={(event) => {
             pickPhoto(event.target.files?.[0])

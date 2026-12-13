@@ -8,6 +8,7 @@ import {
   setBotDetailsNarrow,
   setBotDetailsOpen,
   useBotDetailsOpen,
+  useBotSettingsAsk,
 } from '../../lib/botDetailsPanel'
 import { useChatSummaryDocked } from '../../lib/chatSummaryPanel'
 import { selectInboxQuestion } from '../../views/inbox/inboxSelection'
@@ -28,6 +29,7 @@ import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
 import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
+import { BotSettingsMore } from './BotSettingsMore'
 import { ChatHeaderIcon } from './channelParts'
 import { GroupPhotoButton } from './GroupPhotoButton'
 
@@ -195,6 +197,7 @@ export function BotDetailsPanel({
   }
 
   const open = useBotDetailsOpen(bot)
+  const settingsAsk = useBotSettingsAsk()
 
   const handled = useRef<object | undefined>(undefined)
   const settling = useRef(false)
@@ -202,6 +205,8 @@ export function BotDetailsPanel({
   useLayoutEffect(() => {
     if (narrow === undefined) return
     setBotDetailsNarrow(bot, narrow)
+    // Edit Bot from another chat: keep the details open once this Bot's own panel can show them.
+    if (settingsAsk === bot) setBotDetailsOpen(bot, true)
     // The first width may be stale; the measure that follows it in the same frame corrects it.
     if (asked && (handled.current !== asked || settling.current)) {
       handled.current = asked
@@ -211,7 +216,7 @@ export function BotDetailsPanel({
         settling.current = false
       })
     }
-  }, [bot, narrow, asked])
+  }, [bot, narrow, asked, settingsAsk])
   useEffect(() => () => setBotDetailsNarrow(bot, false), [bot])
 
   return (
@@ -240,6 +245,18 @@ export function BotDetailsPanel({
         requests={inputQueue.requests}
         requestsLoaded={inputQueue.loaded}
         requestsFailed={inputQueue.failed}
+        afterRequests={
+          owned ? (
+            <BotSettingsMore
+              teamId={teamId}
+              bot={bot}
+              title={title}
+              instructions={listed?.instructions ?? ''}
+              onEdited={onEdited}
+              onEditTrigger={onEditTrigger}
+            />
+          ) : null
+        }
         access={
           <BotAccessSection credentials={credentials} bypassControl={bypassControl} owned={owned} />
         }
@@ -258,7 +275,6 @@ export function BotDetailsPanel({
                 true
               }
               onEdited={onEdited}
-              onEditTrigger={onEditTrigger}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
             <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />

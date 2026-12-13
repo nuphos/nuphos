@@ -16,11 +16,14 @@ export function AvatarBackgroundPicker({
   value,
   onChange,
   start = false,
+  dots = false,
 }: {
   value: BotAvatarBackground
   onChange: (background: BotAvatarBackground) => void
   /** Lines the tiles up with the fields above them; the caller labels the group. */
   start?: boolean
+  /** Small color discs in one row, as in the face popover. */
+  dots?: boolean
 }) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
   const current = Math.max(BOT_AVATAR_BACKGROUNDS.indexOf(value), 0)
@@ -52,7 +55,7 @@ export function AvatarBackgroundPicker({
         role="radiogroup"
         aria-label={t('Background')}
         onKeyDown={move}
-        className={clsx('flex gap-1', !start && 'justify-center')}
+        className={clsx('flex flex-wrap gap-1', !start && 'justify-center')}
       >
         {BOT_AVATAR_BACKGROUNDS.map((name, index) => {
           const selected = index === current
@@ -72,14 +75,18 @@ export function AvatarBackgroundPicker({
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(name)}
               className={clsx(
-                'flex size-10 items-center justify-center rounded-lg outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-line-focus',
-                selected ? 'bg-state-selected ring-1 ring-line-focus' : 'hover:bg-state-hover',
+                'flex items-center justify-center outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-line-focus',
+                dots ? 'size-5 rounded-full' : 'size-10 rounded-lg',
+                !dots &&
+                  (selected ? 'bg-state-selected ring-1 ring-line-focus' : 'hover:bg-state-hover'),
+                dots && selected && 'ring-2 ring-line-focus ring-offset-2 ring-offset-main',
               )}
             >
               {/* White would vanish on a light dialog without its outline. */}
               <span
                 className={clsx(
-                  'size-6 rounded-full',
+                  'rounded-full',
+                  dots ? 'size-3.5' : 'size-6',
                   name === 'none' && 'border border-line-control',
                 )}
                 style={{ background: color }}

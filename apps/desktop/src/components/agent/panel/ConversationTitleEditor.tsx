@@ -1,18 +1,18 @@
 import { Loader2, Pencil } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { api } from '../../../api'
 import { t } from '../../../i18n'
 import { useAgentAvatarPick } from '../../../lib/agentAvatarChoices'
 import { announceChatTitle } from '../../../lib/chatTitleEvents'
 import { sessionShortcutCombo } from '../../../lib/sessionShortcuts'
+import { openBotSettingsInApp } from '../../channels/botChannel'
 import { listedConversation } from '../../channels/channelShared'
 import { Modal } from '../../Modal'
 import { Button } from '../../ui/button'
 import { ShortcutLabel } from '../../ui/shortcut-hint'
 import { toast } from '../../ui/toast'
 import { Tooltip } from '../../ui/tooltip'
-import { EditBotDialog } from '../EditBotDialog'
 
 const LABELS = {
   task: {
@@ -61,11 +61,18 @@ export function EditableConversationTitle({
   const setEditing = onEditingChange ?? setLocalEditing
   const renamed = useRenamed(teamId, sessionId ?? '')
 
+  // The titlebar menu asks to edit by flipping `editing`. A Bot has no rename dialog.
+  useEffect(() => {
+    if (!editing || renamed !== 'bot' || !sessionId) return
+    void openBotSettingsInApp(teamId, sessionId)
+    setEditing(false)
+  }, [editing, renamed, sessionId, teamId, setEditing])
+
   if (!sessionId || !canRename) return <span className="truncate">{title}</span>
 
   return (
     <>
-      {editing && (
+      {editing && renamed !== 'bot' && (
         <RenameConversationDialog
           sessionId={sessionId}
           teamId={teamId}
@@ -91,7 +98,14 @@ export function EditableConversationTitle({
         <button
           type="button"
           aria-label={LABELS[renamed].named(title)}
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            if (renamed === 'bot') {
+              void openBotSettingsInApp(teamId, sessionId)
+
+              return
+            }
+            setEditing(true)
+          }}
           className="titlebar-no-drag group flex min-w-0 items-center gap-1.5 rounded px-1 py-1 text-left hover:bg-state-hover"
         >
           <span className="truncate">{title}</span>
@@ -108,11 +122,10 @@ export function RenameConversationDialog(props: {
   title: string
   onClose: () => void
 }) {
+  // A Bot never reaches this dialog. History and the title open its settings directly.
   const renamed = useRenamed(props.teamId, props.sessionId)
 
-  if (renamed === 'bot') return <EditBotDialog {...props} />
-
-  return <RenameDialog {...props} renamed={renamed} />
+  return <RenameDialog {...props} renamed={renamed === 'chat' ? 'chat' : 'task'} />
 }
 
 function RenameDialog({
