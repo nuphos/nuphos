@@ -2,7 +2,7 @@ import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
 plugins {
-    id("com.google.gms.google-services") version "4.5.0" apply false
+    id("com.google.gms.google-services") version "4.6.0" apply false
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -201,7 +201,7 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
     // Debug builds only: reports leaked activities, fragments and view models as a notification.
     debugImplementation(libs.leakcanary.android)
-    implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
     // Firebase Play Services transitively includes an old Fragment; ActivityResult requires >=1.3.
     implementation(libs.androidx.fragment)
