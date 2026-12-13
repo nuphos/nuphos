@@ -463,7 +463,7 @@ struct LineWorksContent {
 /// Verify `X-WORKS-Signature`: Base64(HMAC-SHA256(raw body, Bot Secret)).
 fn verify_signature(bot_secret: &str, body: &[u8], signature: &str) -> bool {
     use base64::Engine;
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Sha256;
     use subtle::ConstantTimeEq;
 
@@ -1150,7 +1150,7 @@ mod tests {
 
     fn sign(secret: &str, body: &[u8]) -> String {
         use base64::Engine;
-        use hmac::{Hmac, Mac};
+        use hmac::{Hmac, KeyInit, Mac};
         use sha2::Sha256;
         let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(body);

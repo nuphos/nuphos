@@ -145,8 +145,8 @@ mod unix {
                 .map_err(io::Error::other)?,
         );
         let home = root.join(".nuphos/session-homes").join(format!(
-            "{:x}{generation}",
-            Sha256::digest(session.as_bytes())
+            "{}{generation}",
+            super::runtime_credentials::hex(&Sha256::digest(session.as_bytes()))
         ));
         use std::os::unix::fs::PermissionsExt;
         for dir in [home.parent().unwrap(), home.as_path()] {

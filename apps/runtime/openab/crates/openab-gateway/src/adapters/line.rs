@@ -84,7 +84,7 @@ pub async fn webhook(
     // Validate X-Line-Signature
     if let Some(ref channel_secret) = state.line_channel_secret {
         use base64::Engine;
-        use hmac::{Hmac, Mac};
+        use hmac::{Hmac, KeyInit, Mac};
         use sha2::Sha256;
 
         let signature = headers

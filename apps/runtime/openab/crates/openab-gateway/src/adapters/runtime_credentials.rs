@@ -146,7 +146,7 @@ pub fn sha256_hex(input: &[u8]) -> String {
 }
 
 fn legacy_control_key(password: &str) -> String {
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     let mut mac = Hmac::<Sha256>::new_from_slice(password.as_bytes())
         .expect("HMAC accepts a key of any length");
     mac.update(LEGACY_CONTROL_CONTEXT);
