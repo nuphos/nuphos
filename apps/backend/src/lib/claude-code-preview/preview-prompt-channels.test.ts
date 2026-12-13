@@ -69,6 +69,10 @@ test('an agent in a channel is told to post what its people should know there', 
   expect(personAck).toBeGreaterThan(noBotAck)
   expect(text).toContain('fromOwner: true')
   expect(text).not.toContain('old-room')
+  // One rule for naming Nuphos objects in a post (#6602).
+  expect(text).toContain("channel_post's `refs`")
+  expect(text).toContain('nuphos://<kind>/<id>')
+  expect(text).toContain('decision for an Inbox card, or thread for a Bot or Task')
 })
 
 test('an agent only in a Slack channel is told who may read it, never to point to a card there', async () => {
@@ -87,9 +91,11 @@ test('an agent only in a Slack channel is told who may read it, never to point t
   const text = await prompt('bot')
 
   expect(text).not.toContain('slack-room')
-  expect(await lead('bot')).toContain('Slack channels among them: slack-room.')
+  expect(await lead('bot')).toContain('Slack or Telegram chats among them: slack-room.')
   expect(text).toContain('customers')
   expect(text).not.toContain('pointing to that card')
+  // Slack cannot open a Nuphos object.
+  expect(text).not.toContain('nuphos://')
 })
 
 test('an agent in no channel gets no channel section', async () => {

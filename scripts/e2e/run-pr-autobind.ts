@@ -71,6 +71,7 @@ try {
       preload: resolve(import.meta.dirname, 'github-api-stub.ts'),
       env: {
         E2E_GITHUB_API: `http://127.0.0.1:${String(githubPort)}`,
+        NUPHOS_MIGRATE_RESOURCE_LINKS: 'true',
         GITHUB_APP_ID: '1',
         GITHUB_APP_SLUG: 'nuphos-e2e',
         GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
@@ -152,8 +153,9 @@ try {
     })
   }
   const linked = async () =>
-    ((await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources ??
-      []) as { number: number }[]
+    (await db.collection('agent_resource_links').find({ sessionId: id }).toArray()).map(
+      (row) => row.resource as { number: number },
+    )
   const wakes = async () =>
     (await db.collection('agent_messages').find({ sessionId: id, role: 'user' }).toArray())
       .map((message) => JSON.stringify(message))

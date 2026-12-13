@@ -80,3 +80,33 @@ test('a machine still pausing keeps its computer, for a delete a minute later', 
     connect.mockRestore()
   }
 })
+
+test('deleting a computer confirms the machine by id, so instabox deletes it', async () => {
+  const deletes: (string | null)[] = []
+  const fetch = ((url: string, init?: RequestInit) => {
+    if (init?.method !== 'DELETE') return Promise.resolve(Response.json({}))
+    const confirm = new Headers(init.headers).get('X-Confirm-Delete')
+
+    deletes.push(`${new URL(url).pathname} ${confirm ?? ''}`)
+
+    // instabox deletes nothing unless the request names the machine again.
+    return Promise.resolve(
+      confirm === 'm_1'
+        ? Response.json({ id: 'op_1', state: 'succeeded', machineId: 'm_1' }, { status: 202 })
+        : Response.json(
+            { error: { code: 'confirmation_required', message: 'nothing was deleted' } },
+            { status: 400 },
+          ),
+    )
+  }) as typeof globalThis.fetch
+  const own = { ...box, box: { ...box.box, accountId: 'a1' } } as AgentDevice
+
+  installStore({ getAgentDevice: () => Promise.resolve(own) })
+  installAccount({
+    boxConnection: () =>
+      Promise.resolve({ apiKey: 'team', apiUrl: 'https://instabox.test', fetch } as never),
+  })
+
+  await expect(destroyBox('u1', 'd1')).resolves.toBe(true)
+  expect(deletes).toEqual(['/v1/machines/m_1 m_1'])
+})

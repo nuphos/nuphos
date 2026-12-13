@@ -61,11 +61,12 @@ function lastUserText(messages: UIMessage[]): string {
 }
 
 function decisionPayload(
-  wait: PreviewWait,
   body: AgentChatBody,
   part: ToolPartLike | undefined,
+  fromAgent: boolean,
 ): Record<string, unknown> {
-  const approved = part?.approval?.approved
+  // An approval is its person's say-so: one a task or agent token sends approves nothing.
+  const approved = fromAgent ? undefined : part?.approval?.approved
   const decided = approved === undefined ? undefined : approved ? 'approved' : 'rejected'
 
   return {
@@ -88,6 +89,8 @@ export async function resolvePreviewWaitFromChat(args: {
   body: AgentChatBody
   /** The runtime's snapshot lists every undecided wait; with none, there is nothing to answer. */
   snapshot?: SessionExecutionState
+  /** Sent by a task or agent token rather than its person. */
+  fromAgent?: boolean
 }): Promise<PreviewWait | null> {
   if (args.snapshot?.schemaVersion === 2 && !args.snapshot.requests?.length) return null
   const pending = await listPendingPreviewWaits(args.userId, args.sessionId)
@@ -101,7 +104,11 @@ export async function resolvePreviewWaitFromChat(args: {
     userId: args.userId,
     sessionId: args.sessionId,
     waitId: wait.waitId,
-    payload: decisionPayload(wait, args.body, toolPartFor(args.body.messages, wait)),
+    payload: decisionPayload(
+      args.body,
+      toolPartFor(args.body.messages, wait),
+      args.fromAgent === true,
+    ),
     streamId: args.streamId,
   })
 

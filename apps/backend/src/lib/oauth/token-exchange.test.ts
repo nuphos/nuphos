@@ -66,7 +66,13 @@ function emptyAccess() {
 }
 
 const subject = (ttlSec?: number, sessionId = 'conv-1') =>
-  mintPreviewMcpToken({ userId: 'user-1', sessionId, teamId: 'team-1', ttlSec })
+  mintPreviewMcpToken({
+    userId: 'user-1',
+    sessionId,
+    teamId: 'team-1',
+    apiOrigin: 'https://backend.test',
+    ttlSec,
+  })
 
 async function exchange(fields: Record<string, string | string[]>) {
   const body = new URLSearchParams()
@@ -258,6 +264,7 @@ test('a limited token never uses a member’s Personal Credential', async () => 
     userId: 'user-1',
     sessionId: 'conv-1',
     teamId: 'team-1',
+    apiOrigin: 'https://backend.test',
     humanTurn: true,
   })
   const { json } = await exchange({

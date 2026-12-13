@@ -10,6 +10,7 @@ import { getLiveTurn } from '@/lib/agent/live-turn'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { hasActiveAgentRunForSession } from '@/routes/agent'
+import { actsForPerson } from '@/routes/mcp/bot-scope'
 import { holdNote, queueHold } from '@/routes/mcp/queue-hold'
 import { toolAuthorizations } from '@/routes/mcp/tool-authorizations'
 import { partsToText } from '@/routes/mcp/transcript'
@@ -50,8 +51,9 @@ export async function nuphosCheck(
   // Active-run lookup keys on the conversation owner (the creator).
   const running = await hasActiveAgentRunForSession(conversation.userId, sessionId)
   const live = running ? await getLiveTurn(conversation.userId, sessionId) : null
-  // A tool call waits for approval only while its turn runs.
-  const approvals = running ? await toolAuthorizations(sessionId, ctx.userId, live) : []
+  // A tool call waits for approval only while its turn runs, and only its person decides it.
+  const approvals =
+    running && !actsForPerson(ctx) ? await toolAuthorizations(sessionId, ctx.userId, live) : []
   const requests = [...(await openRequests(conversation)), ...approvals]
   const page =
     typeof args.from_index === 'number'

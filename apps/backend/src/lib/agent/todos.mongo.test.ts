@@ -97,13 +97,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
 
   test('lists what is open, oldest first, and drops what is done', async () => {
     const first = await run(taskId, { action: 'add', title: 'first' })
+    const second = await run(taskId, { action: 'add', title: 'second' })
 
-    await run(taskId, { action: 'add', title: 'second' })
     await run(taskId, { action: 'done', id: first.id })
 
     expect((await openTodos(teamId, taskId)).map((todo) => todo.title)).toEqual(['second'])
+    // Each note names itself, so a post can show it live (#6602).
+    const named = (id: unknown) => ({
+      id,
+      ref: { kind: 'todo', id },
+      uri: `nuphos://todo/${String(id)}`,
+    })
+
+    expect(second).toEqual(named(second.id))
     expect(await run(taskId, { action: 'list' })).toMatchObject({
-      todos: [{ title: 'second' }],
+      todos: [{ title: 'second', ...named(second.id) }],
     })
   })
 

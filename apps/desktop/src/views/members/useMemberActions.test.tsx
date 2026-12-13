@@ -137,11 +137,10 @@ test('the invite sends the role the inviter picked', async () => {
   assert.deepEqual(invitedAs, ['VIEWER'])
 })
 
-test('the Invite window offers Editor, Viewer and Admin, each explained', async () => {
+test('the Invite window offers Editor, Viewer and Administrator, with what the chosen role can and can’t do', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server')
   const { createElement } = await import('react')
   const { InviteMemberModal } = await import('./InviteMemberModal')
-  const { roleDetail } = await import('./memberRows')
 
   mock.module('../../components/Modal', () => ({
     Modal: ({ children }: { children: unknown }) => children,
@@ -159,9 +158,36 @@ test('the Invite window offers Editor, Viewer and Admin, each explained', async 
     }),
   )
 
-  for (const label of ['Editor', 'Viewer', 'Admin']) assert.match(html, new RegExp(`>${label}<`))
-  assert.ok(html.includes(roleDetail('VIEWER')))
+  // The chosen Viewer role, with a line from each side of the capability table.
+  for (const text of [
+    'Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
+    '>Can<',
+    'Chat with Bots and work in tasks',
+    '>Can’t<',
+    'Use the team’s cloud, Kubernetes and Git credentials',
+    'Invite people, change roles and remove members',
+  ])
+    assert.ok(html.includes(text), `missing: ${text}`)
+  for (const label of ['Editor', 'Viewer', 'Administrator'])
+    assert.match(html, new RegExp(`>${label}<`))
   assert.match(html, /checked="" value="VIEWER"/)
+})
+
+test('changing a member’s role says what the new role can and can’t do', () => {
+  const menu = actions().buildRowMenu({
+    kind: 'member',
+    member: { id: 'leo', name: 'Leo', email: 'leo@acme.dev', role: 'EDITOR' },
+  } as never)
+  const confirm = (role: string) => menu.find((item) => item.key === `role-${role}`)?.confirm
+
+  assert.equal(
+    confirm('VIEWER'),
+    'Change Leo to Viewer? Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
+  )
+  assert.equal(
+    confirm('ADMINISTRATOR'),
+    'Change Leo to Administrator? Everything an Editor can do, plus members, integrations and team settings.',
+  )
 })
 
 test('a pending invite shows its role in the Role column, and "Invited" under the email', async () => {

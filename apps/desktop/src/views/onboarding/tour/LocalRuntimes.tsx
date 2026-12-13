@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { Plus } from 'lucide-react'
 
 import {
   LOCAL_AGENT_PROVIDERS,
@@ -10,39 +9,27 @@ import { t } from '../../../i18n'
 import { isWindows } from '../../../lib/platform'
 import { agentProvider } from '../../../types/runtime'
 import { AGENT_INSTALL } from '../../settings/agentInstall'
-import { InstallButton } from '../../settings/InstallAgentButton'
-import { PreviewTag } from '../../settings/PreviewTag'
-import { rescanRuntimes } from '../setup/runtimeScan'
 
 import { TILE, TileGrid } from './ComputerCard'
-import { RuntimeRow } from './RuntimeRow'
+import { MissingRuntimeRow, RuntimeRow } from './RuntimeRow'
 import { installedRuntimes, STATUS_TEXT } from './runtimeStatuses'
 
+import type { LocalAgentProvider } from '../../../api'
+import type { LocalAgentStatus } from '../setup/agentSetup'
 import type { RuntimeStatuses } from './runtimeStatuses'
 
 /** The card holds up to three squares a row. */
 const MAX_COLUMNS = 3
 
 /**
- * The runtimes installed on this computer, in the card beside it, then a square to add more. They
- * only show; one not signed in carries a mark. The square opens what can be added, and closes it
- * again. Once `locked`, it can't be pressed.
+ * The runtimes installed on this computer, in the card beside it. They only show; one not signed
+ * in carries a mark. What can still be added, and signing in, live in the list under the card.
  */
-export function RuntimeTiles({
-  statuses,
-  adding,
-  locked = false,
-  onAdd,
-}: {
-  statuses: RuntimeStatuses
-  adding: boolean
-  locked?: boolean
-  onAdd: () => void
-}) {
+export function RuntimeTiles({ statuses }: { statuses: RuntimeStatuses }) {
   const here = installedRuntimes(statuses)
 
   return (
-    <TileGrid label={t('Runtimes')} columns={Math.min(MAX_COLUMNS, here.length + 1)}>
+    <TileGrid label={t('Runtimes')} columns={Math.min(MAX_COLUMNS, Math.max(1, here.length))}>
       {here.map((provider) => {
         const status = statuses[provider]
         const label = `${agentProvider(provider).label} · ${STATUS_TEXT[status]()}`
@@ -60,94 +47,73 @@ export function RuntimeTiles({
           </li>
         )
       })}
-      <li className="shrink-0">
-        <button
-          type="button"
-          title={t('Add a runtime')}
-          aria-label={t('Add a runtime')}
-          aria-expanded={adding}
-          disabled={locked}
-          onClick={onAdd}
-          data-runtime-add=""
-          className={clsx(
-            TILE,
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
-            locked ? 'cursor-default opacity-50' : 'hover:bg-state-hover',
-            adding && 'ring-1 ring-line-focus',
-          )}
-        >
-          <Plus strokeWidth={1.75} className="h-4 w-4 text-secondary" />
-        </button>
-      </li>
     </TileGrid>
   )
 }
 
-/** Every runtime installed on this computer, one row each, always in view under the computers. */
-export function InstalledRuntimes({ statuses }: { statuses: RuntimeStatuses }) {
-  const here = installedRuntimes(statuses)
+type Group = { title: () => string; providers: LocalAgentProvider[] }
+
+/** Whether Nuphos can install `provider` on this computer. */
+const installable = (provider: LocalAgentProvider) =>
+  Boolean(AGENT_INSTALL[provider]) &&
+  !(isWindows && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider))
+
+/** Every runtime this computer can run, grouped by where it stands: ready, needs sign-in, or not installed. */
+function runtimeGroups(statuses: RuntimeStatuses): Group[] {
+  const by = (match: (status: LocalAgentStatus) => boolean) =>
+    LOCAL_AGENT_PROVIDERS.filter((provider) => match(statuses[provider]))
+
+  return [
+    { title: () => t('Ready to use'), providers: by((s) => s === 'ready') },
+    { title: () => t('Installed, sign in needed'), providers: by((s) => s === 'signed-out') },
+    // A development build only finds the tool, so it cannot tell which of the two above applies.
+    { title: () => t('Installed'), providers: by((s) => s === 'found') },
+    {
+      title: () => t('Not installed'),
+      providers: by((s) => s === 'missing').filter(installable),
+    },
+    // Not yet checked, or not checkable here: shown as they are, under no heading.
+    {
+      title: () => '',
+      providers: by((s) => s === 'checking' || s === 'unavailable'),
+    },
+  ].filter((group) => group.providers.length > 0)
+}
+
+/** The one list of runtimes under the computers: every runtime, in a group for each state. */
+export function RuntimeGroups({ statuses }: { statuses: RuntimeStatuses }) {
+  const groups = runtimeGroups(statuses)
 
   return (
     <div
       className="rounded-xl border border-line-control bg-surface-sheet text-left"
       aria-live="polite"
     >
-      {here.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="px-4 py-3 text-[12.5px] text-secondary">{t('No runtimes yet.')}</p>
       ) : (
-        <ul aria-label={t('Runtimes')} className="divide-y divide-line-control">
-          {here.map((provider) => (
-            <RuntimeRow key={provider} provider={provider} status={statuses[provider]} />
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-/**
- * The runtimes this computer doesn't have yet that Nuphos can install, each with its installer.
- * One that finishes installing is looked for again, so it joins the card and the list.
- */
-export function AddableRuntimes({ statuses }: { statuses: RuntimeStatuses }) {
-  const addable = LOCAL_AGENT_PROVIDERS.filter(
-    (provider) =>
-      statuses[provider] === 'missing' &&
-      AGENT_INSTALL[provider] &&
-      !(isWindows && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)),
-  )
-
-  return (
-    <div className="flex flex-col pt-3 text-left" aria-live="polite">
-      <p className="px-4 text-[12px] font-medium text-tertiary">{t('Runtimes you can add')}</p>
-      {addable.length === 0 ? (
-        <p className="mt-2 px-4 pb-3 text-[12.5px] text-secondary">
-          {t('Every runtime is installed.')}
-        </p>
-      ) : (
-        <ul className="mt-1.5 divide-y divide-line-control/50 px-4 pb-1">
-          {addable.map((provider) => {
-            const { label, preview } = agentProvider(provider)
-
-            return (
-              <li key={provider} className="flex items-center gap-3 py-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-main">
-                  <AgentProviderIcon provider={provider} className="h-4 w-4" />
-                </span>
-                <p className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-[13px] font-medium text-main">
-                  {label}
-                  {preview && <PreviewTag />}
-                </p>
-                <InstallButton
-                  provider={provider}
-                  short
-                  quiet
-                  onDone={() => void rescanRuntimes().catch(() => null)}
-                />
-              </li>
-            )
-          })}
-        </ul>
+        groups.map((group, index) => (
+          <section
+            key={group.title()}
+            className={clsx(index > 0 && 'border-t border-line-control')}
+          >
+            {group.title() && (
+              <h3 className="px-4 pt-3 text-[12px] font-medium text-tertiary">{group.title()}</h3>
+            )}
+            <ul
+              aria-label={group.title() || t('Runtimes')}
+              className="divide-y divide-line-control"
+            >
+              {group.providers.map((provider) =>
+                statuses[provider] === 'missing' ? (
+                  <MissingRuntimeRow key={provider} provider={provider} />
+                ) : (
+                  <RuntimeRow key={provider} provider={provider} status={statuses[provider]} />
+                ),
+              )}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   )

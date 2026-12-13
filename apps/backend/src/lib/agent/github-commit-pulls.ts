@@ -2,7 +2,7 @@ import { getInstallationToken } from '@/lib/byos/github'
 import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
 import { logEvent } from '@/lib/observability'
 
-import { agentConversations } from './db'
+import { resourceLinks, agentConversations } from './db'
 
 type CommitPull = { number: number; state: string; head: { sha: string } }
 
@@ -48,7 +48,14 @@ export async function commitPullKeys(commit: {
     { projection: { _id: 1 } },
   )
 
-  if (!linked) return []
+  if (
+    !linked &&
+    !(await resourceLinks().findOne(
+      { 'resource.key': { $regex: `^${prefix}` } },
+      { projection: { _id: 1 } },
+    ))
+  )
+    return []
   const { token } = await getInstallationToken(commit.installationId)
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
   const response = await githubFetch(

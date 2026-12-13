@@ -3,7 +3,9 @@
 // the screen, so a Mac that looks connected also takes clicks and keys (#2947). The host
 // still checks them itself; this only reads and asks.
 
-import { desktopCapturer, shell, systemPreferences } from 'electron'
+import path from 'node:path'
+
+import { app, desktopCapturer, shell, systemPreferences } from 'electron'
 
 import { askAccessibility } from './local-runtime/mac-screen-app.ts'
 
@@ -40,4 +42,20 @@ export async function askMacPermission(permission: MacPermission): Promise<void>
       .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
       .catch(() => undefined)
   await shell.openExternal(PANES[permission])
+}
+
+/**
+ * Selects this Nuphos.app in Finder, so it can be dragged into a System Settings list that
+ * does not show it, after an update or when an old entry points somewhere else.
+ */
+export function revealMacApp(): void {
+  if (process.platform !== 'darwin') return
+  // The executable is Nuphos.app/Contents/MacOS/Nuphos.
+  shell.showItemInFolder(path.resolve(app.getPath('exe'), '../../..'))
+}
+
+/** macOS applies a new Screen Recording grant only to a freshly started app. */
+export function relaunchApp(): void {
+  app.relaunch()
+  app.quit()
 }

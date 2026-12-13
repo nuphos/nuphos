@@ -16,6 +16,8 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
+import { networkEnv } from './network-env.mjs'
+
 const HERMES = process.env.NUPHOS_AGENT_EXECUTABLE || 'hermes'
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
 const WINDOWS = process.platform === 'win32'
@@ -46,6 +48,7 @@ const UNPREPARED = 'no dependency environment is committed'
 
 // Not the gateway's environment: no transport keys or session tokens.
 const hermesEnv = (extra = {}) => ({
+  ...networkEnv(),
   HOME,
   // Windows finds the home here, not in HOME.
   USERPROFILE: HOME,

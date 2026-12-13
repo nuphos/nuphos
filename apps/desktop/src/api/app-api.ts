@@ -29,6 +29,8 @@ export const appApi = {
   appOpenNotificationSettings: () => window.api.appOpenNotificationSettings(),
   appMacPermissions: () => window.api.appMacPermissions(),
   appAskMacPermission: (permission: MacPermission) => window.api.appAskMacPermission(permission),
+  appRevealMacApp: () => window.api.appRevealMacApp(),
+  appRelaunch: () => window.api.appRelaunch(),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
     window.api.atlasStartPersonalCredential(provider, teamId),
@@ -111,7 +113,7 @@ export const appApi = {
   savePastedAttachments: (payload: PastedAttachmentPayload) =>
     window.api.savePastedAttachments(payload),
   updaterGetState: () => window.api.updaterGetState(),
-  updaterCheck: () => window.api.updaterCheck(),
+  updaterCheck: (manual?: boolean) => window.api.updaterCheck(manual),
   updaterInstall: () => window.api.updaterInstall(),
   updaterGetAutoInstall: () => window.api.updaterGetAutoInstall(),
   updaterSetAutoInstall: (enabled: boolean) => window.api.updaterSetAutoInstall(enabled),

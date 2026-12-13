@@ -134,14 +134,17 @@ async function onRuntime(
  * Bot (`parent_session_id`) whose agent, model and
  * effort it starts on and whose credentials and mode it uses. Otherwise it
  * starts as a new Task in the app does: with Full Access, on the agent, model
- * and effort of the caller's last standalone Task. An existing session keeps
- * its own; change those with nuphos_update_session.
+ * and effort of the caller's last standalone Task. An agent acting for its
+ * person (`byAgent`, see `actsForPerson`) starts it without Full Access, which
+ * is the person's to give. An existing session keeps its own; change those with
+ * nuphos_update_session.
  */
 export async function startChoice(
   args: Record<string, unknown>,
   existing: AgentConversation | null,
   teamId: string,
   userId: string,
+  byAgent = false,
 ): Promise<StartChoice | { refused: string }> {
   const runtimeId = text(args.runtime_id)
   const pick = requestedPick(args)
@@ -183,7 +186,7 @@ export async function startChoice(
         "A Task under a Bot runs in its Bot's permission mode. Change Full Access on the Bot.",
     }
   const base = {
-    ...(bot ? { bot } : { fullAccess: fullAccess ?? true }),
+    ...(bot ? { bot } : { fullAccess: !byAgent && (fullAccess ?? true) }),
     ...(webhookId ? { webhookId } : {}),
   }
   // Naming none of its own: the Bot's agent, model and effort, else the last Task's.

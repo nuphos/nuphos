@@ -113,13 +113,20 @@ class ConnectorFixtureDeviceTest {
             }
         }
     }
-    /** The page under a header with its "N connected" entry, as the Profile and dock hosts place it. */
+    /**
+     * The catalog framed under a header with its "N connected" entry, in a [Box] as the Profile and dock
+     * hosts place it, so the connected list and a service's accounts push over the whole page, header included.
+     */
     @androidx.compose.runtime.Composable
     private fun Page() {
         val navigation = rememberConnectorsNavigation()
-        Column(Modifier.fillMaxSize().testTag("connectors-fixture-root")) {
-            Box(Modifier.fillMaxWidth()) { Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) { ConnectedEntry(navigation) } }
-            Box(Modifier.weight(1f)) { ConnectorsPage(navigation) }
+        Box(Modifier.fillMaxSize().testTag("connectors-fixture-root")) {
+            ConnectorsPage(navigation) { catalog ->
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth()) { Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) { ConnectedEntry(navigation) } }
+                    Box(Modifier.weight(1f)) { catalog() }
+                }
+            }
         }
     }
 

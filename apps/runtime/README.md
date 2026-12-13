@@ -91,7 +91,7 @@ until someone re-reviews the patch.
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.346), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
-| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.177.3), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
+| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.177.4), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
 | `/opt/runtime-defaults.mjs`                 | Applies a model, reasoning effort and fast-mode default to a new session                                                                                                                                                                                                                                                                                       |
@@ -751,12 +751,16 @@ Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
 authorization code (or callback URL) to paste back. When the sign-in fails, Nuphos
 shows the CLI's own last line, with addresses and token-like strings removed. The CLI writes and refreshes
 its own credentials; Nuphos neither copies OAuth tokens nor uses them in HTTP
-requests. On desktop hosts Nuphos starts every `agy` process with
-`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so the token is a file in the runtime's own
-home (`.gemini/antigravity-cli/antigravity-oauth-token`), not an OS keyring entry.
-A sign-in kept in the OS keyring by an older Nuphos is not migrated: sign in to
-that runtime once more. Existing standalone ACP-server sign-ins are not migrated
-either: sign in once with the official CLI after updating this image.
+requests. On a person's computer the computer's own Antigravity runtime uses the
+sign-in the computer's `agy` keeps in the OS keyring (the macOS login Keychain, which
+its home links, or the Windows Credential Manager), so a computer already signed in
+to `agy` needs no second sign-in. Every added Antigravity runtime, and every one on a
+Box, is started with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so its token is a file in
+its own home (`.gemini/antigravity-cli/antigravity-oauth-token`) instead. On Linux,
+where Nuphos does not hand the agent the desktop session bus, the CLI cannot reach
+the keyring and keeps the computer's own runtime's token in that file too. Existing standalone ACP-server
+sign-ins are not migrated: sign in once with the official CLI after updating this
+image.
 
 To run on Gemini Enterprise Agent Platform (formerly Vertex AI) instead, set
 `AGY_ADC_AUTH=true`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` (for
@@ -775,7 +779,8 @@ sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).
 - **Self-hosted container** (`USER node`, `HOME=/home/node`):
   `docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
   (or `kubectl exec -it <pod> -- env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`)
-- **Desktop host** (that runtime's `antigravity-home`):
+- **Desktop host**: the computer's own runtime signs in with the computer's `agy`, so
+  run `agy` as usual. For an added runtime, use its `antigravity-home`:
   `HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`
 
 Select **Use a Google Cloud project**, then **Continue with Google Cloud** (or
@@ -802,12 +807,14 @@ services.
 
 Use CLI 1.5.4 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes.
 
-Antigravity authentication boundary: on desktop hosts each Antigravity runtime keeps its
-sign-in as a file in its own home, so one computer can run several independently
-signed-in Antigravity runtimes. Nuphos on that computer must be Desktop 0.157.1 or CLI
-0.37.3 or newer to add one; an older host is refused. Signing out, removing or resetting
-an Antigravity runtime deletes that file, under the same rules as the other agents, and
-does not touch the OS keyring sign-in that other Antigravity apps on the computer use.
+Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
+its sign-in as a file in its own home, so one computer can run several independently
+signed-in Antigravity runtimes beside its own. Nuphos on that computer must be Desktop
+0.157.1 or CLI 0.37.3 or newer to add one; an older host is refused. Signing out, removing
+or resetting an added runtime, or any Antigravity runtime on a Box, deletes that file, under
+the same rules as the other agents. Nuphos never deletes the OS keyring sign-in: the
+computer's own runtime on a person's computer shares it with the computer's `agy` and other
+Antigravity apps, as the computer's own Claude Code shares its terminal's Keychain entry.
 Separate containers only isolate authentication when
 operators also keep their OS keyrings, homes and mounts separate; Nuphos does not verify
 that deployment property. No real-account cross-app login/logout has been tested.

@@ -72,7 +72,7 @@ export function AvatarBackgroundPicker({
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(name)}
               className={clsx(
-                'flex size-10 items-center justify-center rounded-lg outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-line-focus',
+                'flex size-10 items-center justify-center rounded-lg outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-line-focus',
                 selected ? 'bg-state-selected ring-1 ring-line-focus' : 'hover:bg-state-hover',
               )}
             >

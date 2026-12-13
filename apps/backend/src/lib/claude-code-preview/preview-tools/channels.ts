@@ -7,6 +7,7 @@ import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
+import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
@@ -20,6 +21,7 @@ import {
   answer,
   assertOwnersWord,
   channelId,
+  hiddenFromSomeone,
   label,
   memberChannel,
   owner,
@@ -77,7 +79,7 @@ const post = z
       .max(10)
       .optional()
       .describe(
-        'Nuphos objects the post is about (a to-do, Trigger, Inbox card, Bot or Task), shown live under it as cards. A `decision` you pass is added for you. To name one mid-sentence instead, link it in `text` as [its title](nuphos://<kind>/<id>).',
+        'Nuphos objects the post is about (a to-do, Trigger, Inbox card, Bot or Task), shown live under it as cards. A `decision` you pass is added for you. To name one mid-sentence instead, link it in `text` as [its title](nuphos://<kind>/<id>), with kind todo, trigger, decision (an Inbox card) or thread (a Bot or Task).',
       ),
     decision: ownerDecision.optional(),
   })
@@ -260,12 +262,17 @@ export function channelToolModule(): PreviewToolModule {
               throw err
             })
             const posted = { posted: true, channelId: id, files: files.length }
-
-            if (decision) return { ...posted, decision: asked }
             // Only a hint: the post is already out, and a failed check changes nothing.
-            const hint = await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined)
+            const hint = (await hiddenFromSomeone(channel, ctx.teamId, refs).catch(() => false))
+              ? UNAVAILABLE_REFS_HINT
+              : !decision &&
+                (await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined))
 
-            return { ...posted, ...(hint ? { hint } : {}) }
+            return {
+              ...posted,
+              ...(decision ? { decision: asked } : {}),
+              ...(hint ? { hint } : {}),
+            }
           }),
         )
       },

@@ -131,10 +131,19 @@ function origin(api: string): string {
 
 const sameBackend = (a: string, b: string) => origin(a) === origin(b)
 
-// Survives the reload a move to another backend takes.
+// Survives the reload a move to another backend, or a sign-out, takes.
 const NOTICE_KEY = 'nuphos.signInAgain.notice'
 
-/** The notice left for the sign-in screen by `switchToAccount`, once. */
+/** Leaves `text` for the sign-in screen the next page load shows. */
+function leaveSignInNotice(text: string): void {
+  try {
+    sessionStorage.setItem(NOTICE_KEY, text)
+  } catch {
+    // The sign-in screen just shows no notice.
+  }
+}
+
+/** The notice left for the sign-in screen, once. */
 export function takeSignInNotice(): string | undefined {
   try {
     const notice = sessionStorage.getItem(NOTICE_KEY) ?? undefined
@@ -165,13 +174,30 @@ export async function switchToAccount(
 
     return outcome
   }
-  try {
-    sessionStorage.setItem(NOTICE_KEY, text)
-  } catch {
-    // The sign-in screen just shows no notice.
-  }
+  leaveSignInNotice(text)
   await deps.moveTo(account.api)
   deps.reload()
 
   return outcome
+}
+
+/**
+ * Whether the backend ended this sign-in, asked once a call was refused as
+ * signed out: one endpoint can refuse for its own reasons, so only the sign-in
+ * check (`/auth/me`) decides. `notice` is left first, because that check
+ * reloads every window when the sign-in is gone.
+ */
+export async function sessionEnded(
+  check: () => Promise<{ loggedIn: boolean }>,
+  notice: string,
+): Promise<boolean> {
+  leaveSignInNotice(notice)
+  const ended = await check().then(
+    (status) => !status.loggedIn,
+    () => false,
+  )
+
+  if (!ended) takeSignInNotice()
+
+  return ended
 }

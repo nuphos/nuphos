@@ -1,0 +1,199 @@
+---
+title: "MCP"
+description: "Hand work to your Nuphos team from Claude Code, Codex or another MCP client, and add your own MCP servers for your Bots."
+---
+
+**MCP** (Model Context Protocol) is a standard way for AI tools to call other
+tools. Nuphos uses it in two directions:
+
+- **Use Nuphos from your AI tool.** Add the Nuphos MCP server to Claude Code,
+  Codex or another MCP client. Your tool can then start [Tasks](/concepts#task)
+  in your team, follow them and read their results.
+- **Give your Bots your own MCP server.** An Admin adds an MCP server your team
+  runs, and your Bots and Tasks can call its tools.
+
+## Use Nuphos from Claude Code
+
+<Steps>
+  <Step title="Add the server">
+    In a terminal, run:
+
+    ```bash
+    claude mcp add --transport http nuphos https://api.nuphos.ai/mcp
+    ```
+  </Step>
+  <Step title="Sign in">
+    Open Claude Code and run `/mcp`. Select **nuphos**, then choose
+    **Authenticate**. Your browser opens a Nuphos page.
+  </Step>
+  <Step title="Approve">
+    Click **Authorize**. If you aren't signed in to Nuphos yet, sign in with
+    your email and the code Nuphos sends you first.
+  </Step>
+</Steps>
+
+You'll know it worked when `/mcp` lists **nuphos** as connected. Claude Code
+keeps you signed in after that.
+
+Now try it. Ask Claude Code something like *"Ask Nuphos why the staging deploy
+is failing."* It starts a Task in your team, waits for the answer and shows it
+to you. The Task also appears in your Nuphos sidebar, so you and your teammates
+can open it and follow along.
+
+## Use Nuphos from Codex
+
+<Steps>
+  <Step title="Add the server">
+    Add these lines to `~/.codex/config.toml`:
+
+    ```toml
+    [mcp_servers.nuphos]
+    url = "https://api.nuphos.ai/mcp"
+    ```
+  </Step>
+  <Step title="Sign in">
+    Run this in a terminal, then click **Authorize** in the browser page that
+    opens:
+
+    ```bash
+    codex mcp login nuphos
+    ```
+  </Step>
+</Steps>
+
+You'll know it worked when Codex lists the `nuphos_` tools.
+
+## Use Nuphos from another MCP client
+
+Any client that supports MCP over HTTP with OAuth sign-in works the same way.
+Point it at:
+
+```
+https://api.nuphos.ai/mcp
+```
+
+If your client can't sign in with OAuth, send a Nuphos token in a header
+instead:
+
+```
+Authorization: Bearer <your Nuphos token>
+```
+
+Keep the token in your client's settings, never in a prompt or a repository.
+See [agent tokens](/cli#agent-tokens) for how to create one.
+
+## What your AI tool can do
+
+Everything your AI tool does through Nuphos happens as you:
+
+- It sees only the teams you belong to, and only the Tasks you can open.
+- It uses only the [connectors](/connectors/overview) you're allowed to use.
+  It can't reach anything you can't reach in the app.
+- A new Task may use all your connectors except
+  [Resend](/connectors/resend), which sends email and is off until you turn it on.
+- Destructive or high-risk cloud changes still wait for your [approval](/use/approvals), and
+  the Task's [permission mode](/security/auto-mode) applies to every command,
+  the same as in the app.
+
+A token that belongs to a Bot acts as that Bot instead, and only in that Bot's
+team.
+
+<Accordion title="Tool reference">
+
+Your AI tool picks these tools on its own. You don't need to call them
+yourself. In the tools, `session_id` is the ID of a Task.
+
+| Tool | What it does |
+| --- | --- |
+| `nuphos_list_teams` | Lists your teams and their `team_id`. Call this first. |
+| `nuphos_list_runtimes` | Lists the [runtimes](/runtimes/overview) you can start a Task on in a team, and whether each is available now. |
+| `nuphos_ask` | Sends a prompt. Needs a `team_id`. Pass a `runtime_id` to start a new Task, with an optional `model` and `effort`, or a `session_id` to continue one. Waits for the answer unless you pass `wait: false`. A new Task can also take `full_access`, `parent_session_id` to start it under one of your Bots, and `webhook_id` to send its events to a team webhook. Pass `request_id` to answer a question or approve a tool call from `nuphos_check`. |
+| `nuphos_check` | Shows where a Task stands: `running`, `waiting_for_input`, `completed` with the answer, or `failed`, plus any questions or approvals waiting for you. `from_index` returns part of its history. |
+| `nuphos_events` | Streams the running turn: text, reasoning and tool calls after a `cursor`. |
+| `nuphos_files` | Lists files a Task published, such as screenshots, recordings and logs, with short-lived download links. |
+| `nuphos_stop` | Stops the running turn, like the Stop button. |
+| `nuphos_list_queue` | Lists messages waiting to run in a Task. |
+| `nuphos_remove_queued` | Takes back one of your own waiting messages. |
+| `nuphos_list_sessions` | Finds Tasks in a team by a word in the title, or those waiting for input. |
+| `nuphos_find_pr_sessions` | Finds the Tasks linked to a GitHub pull request. |
+| `nuphos_update_session` | Changes a Task's model, effort or Full Access. |
+| `nuphos_archive_session` | Archives one of your Tasks, or restores it with `archived: false`. |
+| `nuphos_list_credentials` | Lists the connectors you can use in a team, and which a Task has turned on. |
+| `nuphos_update_credentials` | Replaces the set of connectors a Task may use. |
+| `nuphos_capabilities` | Shows what the team's runtime and Nuphos can do. |
+| `nuphos_webhooks` | Lists, creates, changes, deletes or tests team webhooks. Admins only. |
+
+To follow a long Task without waiting on one request:
+
+1. Call `nuphos_list_runtimes` and pick one that's available.
+2. Call `nuphos_ask` with its `runtime_id` and `wait: false`. It returns the
+   `session_id`.
+3. Call `nuphos_events` with that `session_id`, passing back the `cursor` each
+   call returns.
+4. To change course, send another `nuphos_ask` to the same Task, or end the
+   turn with `nuphos_stop`.
+5. When `nuphos_events` reports `running: false` or `turn_ended: true`, read
+   the answer with `nuphos_check`.
+
+If your client times out, the Task keeps running. Call `nuphos_check` with the
+same `session_id` to get the result.
+
+`nuphos_update_credentials` replaces the cloud and service lists you send. An
+empty or missing list removes that kind. GitHub, personal accounts and the team
+identity keep their current value when you leave them out, and `[]` clears
+them. Changes apply from the next `nuphos_ask`.
+
+</Accordion>
+
+## Add your own MCP server for your Bots
+
+If your team runs its own MCP server, an Admin can add it so Bots and Tasks can
+call its tools.
+
+<Steps>
+  <Step title="Open the MCP server dialog">
+    Click **Connectors** at the bottom of the sidebar, search for **Custom MCP
+    server** (under **Custom**), then click it.
+  </Step>
+  <Step title="Fill in the details">
+    Enter a **Name** and the server's **URL**. If the server needs a key, under
+    **Headers** click **Add header** and enter the header name and value (for
+    example `Authorization` / `Bearer …`).
+  </Step>
+  <Step title="Save">
+    Click **Save**.
+  </Step>
+</Steps>
+
+You'll know it worked when you see **MCP server saved**. A saved header value
+stays hidden. Leave it blank when you edit the server to keep it.
+
+A new MCP server isn't turned on for every Task. Select it in a chat's
+**Credentials** picker when a Task needs it.
+
+Custom MCP servers support remote Streamable HTTP with static headers only
+(there is no stdio or OAuth). Public URLs must use `https://` with no query
+string, and the server name must start with a letter or digit using only
+letters, digits, hyphens and underscores (up to 64 characters).
+
+## Self-hosted Nuphos
+
+If you run Nuphos yourself, replace `https://api.nuphos.ai` with your
+backend's public URL in every step above.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Connectors" icon="plug" href="/connectors/overview">
+    Connect the tools your Tasks work in.
+  </Card>
+  <Card title="CLI" icon="terminal" href="/cli">
+    Create tokens and run Nuphos from your terminal.
+  </Card>
+  <Card title="Approvals" icon="shield-check" href="/use/approvals">
+    See which changes wait for you.
+  </Card>
+  <Card title="Runtimes" icon="microchip" href="/runtimes/overview">
+    Choose what runs your Tasks.
+  </Card>
+</CardGroup>

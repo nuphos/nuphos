@@ -9,6 +9,8 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
+import { networkEnv } from './network-env.mjs'
+
 const AUTHORIZE_HOSTS = new Set(['claude.com', 'claude.ai'])
 const CODE_LINE = /^[\w.~-]{1,2048}#[\w.~-]{1,512}$/u
 // `claude setup-token` prints its one-year token once; nothing else it prints looks like one.
@@ -211,6 +213,7 @@ export async function runClaudeLogin({
   // which would shadow the login this writes. USER names the macOS Keychain account the
   // login is stored under; without it Claude stores it where the agent never looks.
   const env = {
+    ...networkEnv(),
     HOME: home,
     PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
     TERM: 'dumb',

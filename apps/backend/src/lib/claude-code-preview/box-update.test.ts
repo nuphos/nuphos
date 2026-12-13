@@ -24,7 +24,7 @@ const claude = localRuntimeId({ userId: 'u1', deviceId: 'box-1', provider: 'clau
 const codex = localRuntimeId({ userId: 'u1', deviceId: 'box-1', provider: 'codex' })
 const status = (cliVersion?: string) =>
   ({
-    agents: { 'claude-code': {}, codex: {} },
+    agents: { 'claude-code': { version: 'claude-code 2.1.0' }, codex: {} },
     ...(cliVersion ? { cliVersion } : {}),
   }) as unknown as LocalRuntimeStatus
 
@@ -35,6 +35,7 @@ function deps(overrides: Partial<BoxUpdateDeps> = {}) {
     canManage: async (actorId) => actorId === 'admin',
     status: async () => status('0.4.0'),
     latestVersion: async () => ({ version: '0.5.0', url: 'https://example.test/cli-v0.5.0' }),
+    latestAgentVersions: async () => ({ 'claude-code': '2.2.0', codex: '0.9.0' }),
     update: async () => {
       calls.updated++
     },
@@ -56,6 +57,8 @@ describe('Box update', () => {
       currentVersion: '0.4.0',
       latestVersion: '0.5.0',
       releaseUrl: 'https://example.test/cli-v0.5.0',
+      // Each agent CLI the host reports a version for, beside its latest release.
+      agents: [{ provider: 'claude-code', currentVersion: '2.1.0', latestVersion: '2.2.0' }],
     })
     const current = deps({ status: async () => status('0.5.0') }).value
 
@@ -119,6 +122,13 @@ describe('Box update', () => {
     await expect(refused({ latestVersion: async () => null })).rejects.toMatchObject({
       code: 'runtime_release_unavailable',
     })
+    // The id is parsed, never passed on: one carrying shell syntax names no Box at all.
+    const injected = deps()
+
+    await expect(
+      requestBoxUpdate('t1', 'local_u1_box-1;reboot', 'admin', injected.value),
+    ).rejects.toMatchObject({ code: 'runtime_not_managed' })
+    expect(injected.calls.updated).toBe(0)
   })
 
   test('the update installs the newest CLI, drops generated panels and always restarts the host', () => {
@@ -148,12 +158,37 @@ describe('Box update', () => {
     expect(BOX_INSTALL_COMMAND).not.toContain('/etc/fstab')
   })
 
-  test('a Box runs Pi too, installed on its own so a Box with the other agents still gets it', () => {
-    const pi = BOX_INSTALL_COMMAND.split('\n').find((line) => line.includes('pi-coding-agent'))
+  test('every update installs the latest npm agents, and keeps the installed ones when npm fails', () => {
+    const line = BOX_INSTALL_COMMAND.split('\n').find((entry) => entry.includes('npm i -g'))
+    const run = (npm: string, bins: string[]) => {
+      const home = mkdtempSync(path.join(os.tmpdir(), 'box-npm-'))
+      const bin = path.join(home, 'bin')
 
-    expect(pi).toMatch(
-      /^command -v pi >\/dev\/null \|\| \{ npm config set prefix "\$HOME\/\.npm-global" && npm i -g @earendil-works\/pi-coding-agent; \}$/,
+      execFileSync('/bin/mkdir', [bin])
+      writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "$@" >> "$HOME/npm.log"\n${npm}\n`, {
+        mode: 0o755,
+      })
+      for (const name of bins) writeFileSync(path.join(bin, name), '#!/bin/sh\n', { mode: 0o755 })
+      try {
+        execFileSync('/bin/bash', ['-ec', line ?? 'false'], {
+          env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
+        })
+
+        return { ok: true, npm: readFileSync(path.join(home, 'npm.log'), 'utf8') }
+      } catch {
+        return { ok: false, npm: '' }
+      }
+    }
+    const installed = ['claude', 'codex', 'opencode', 'pi']
+
+    // Installed CLIs are not skipped: each package goes to its latest release.
+    expect(run('exit 0', installed)).toMatchObject({ ok: true })
+    expect(run('exit 0', installed).npm).toContain(
+      'i -g @anthropic-ai/claude-code@latest @openai/codex@latest opencode-ai@latest @earendil-works/pi-coding-agent@latest',
     )
+    // An unreachable registry keeps the CLIs already there, but a fresh Box needs them all.
+    expect(run('exit 1', installed).ok).toBe(true)
+    expect(run('exit 1', ['claude', 'codex', 'opencode']).ok).toBe(false)
   })
 
   test('/tmp, /var/tmp and an empty Docker are bound to /data once, however often the install runs', () => {

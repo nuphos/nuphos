@@ -1,0 +1,189 @@
+---
+title: "Permission errors"
+description: "Find out which permission is missing when Nuphos says no, and who can fix it: your team role, a computer, a connection or a cloud account."
+---
+
+This page helps you match a permission error to the permission behind it, and
+tells you who can fix it.
+
+In Nuphos, four separate things decide what you can do. They don't depend on
+each other:
+
+1. Your **team role**: **Admin**, **Editor** or **Viewer**.
+2. **Computer sharing**: who can use a computer. Your team role gives you no
+   access to a computer.
+3. **Connection access**: who can use a connected account, such as AWS or
+   GitHub. A **connector** is how Nuphos links one of those accounts.
+4. **Cloud permissions**: what the connected account itself is allowed to do
+   inside AWS, Google Cloud or Azure.
+
+See the [Glossary](/concepts) for these terms.
+
+## Find your error
+
+| What you see | What is missing | Who can fix it |
+|---|---|---|
+| "Only team administrators can …" or "Ask a team administrator …" | The **Admin** role | An Admin of your team |
+| "Only administrators and editors can …" | The **Editor** or **Admin** role | An Admin of your team |
+| You can't open or pick a teammate's computer | Computer sharing | The computer's owner or a manager |
+| A Bot or Task can't use a connected account | Connection access | The connection's owner, or an Admin |
+| "AccessDenied", "PERMISSION_DENIED" or "AuthorizationFailed" from AWS, Google Cloud or Azure | Cloud permissions | Whoever runs that cloud account |
+
+## Team role errors
+
+Every member has one team role. An Admin can change it from
+**Settings** → **Members**.
+
+{/* shot: members-role-menu — The role menu on a member row in Settings, with Admin, Editor and Viewer */}
+
+- **Only the team owner can:** delete the team.
+- **Only an Admin can:** manage members, roles and invitations; connect or
+  remove team accounts, webhooks and MCP servers; delete team Skills; and
+  create a Box (a cloud computer from Nuphos).
+- **An Admin or Editor can:** change the team name and picture, use shared
+  cloud credentials, kubeconfigs and GitHub or GitLab connections, manage
+  database change proposals and
+  uptime monitors, edit Boards, create or edit team Skills, write team memory
+  and team Instructions, and create Triggers.
+- **A Viewer can't:** change connections, Dashboards or settings; receive
+  cloud credentials, kubeconfigs or GitHub or GitLab tokens; write team
+  memory, team Skills or team Instructions; or create a Trigger. (A Viewer
+  can run read-only queries on team databases.)
+
+New members join as **Editor** unless the invite picks another role.
+
+<Steps>
+  <Step title="Find an Admin">
+    Open **Settings** → **Members** and look for members marked **Admin**.
+  </Step>
+  <Step title="Ask for the change">
+    Ask them either to do the change for you or to give you the role you
+    need.
+  </Step>
+</Steps>
+
+You'll know it worked when the button or setting you needed is no longer
+grayed out.
+
+## Computer errors
+
+A computer is only open to the people it is shared with. Your team role does
+not change this. An Admin can remove any of the team's Boxes, but can't run
+work on one unless it is shared with them.
+
+A computer's owner and its managers can always use it. They choose who else
+can, in **Who can use it**:
+
+- **Private** (shown as “Owner and managers only”): nobody else.
+- **Specific people**: the members they pick.
+- **Everyone**: the whole team, including people who join later.
+
+{/* shot: computer-sharing — The Who can use dialog of a computer, with Specific people selected */}
+
+To get access, ask the computer's owner to add you. If you lose access, your
+open Tasks on that computer are closed.
+
+## Connection errors
+
+Each connection has a list of members who can use it.
+
+- A new connection is **private**: only the person who connected it can use
+  it.
+- A private connection belongs to its owner alone. Even an Admin can't use
+  it.
+- An Admin can use any connection that is shared with the team or with
+  specific people.
+- A Viewer can run read-only queries on team databases, use a non-cloud
+  connection that is private to them alone (not lists shared with other
+  members, and never GitHub or GitLab), and use their own personal accounts.
+  A Viewer never receives cloud credentials, kubeconfigs, or GitHub or
+  GitLab tokens.
+
+In a shared **Task**, two people must both be allowed to use the connection:
+the person who sent the message and the owner of the Task. In a **Group
+Chat** or a teammate's chat with a **Bot**, the Bot runs as its own owner,
+so the Bot's owner must be allowed to use the connection (and it must be
+selected for the Bot). In both cases, the Admin exception does not apply.
+
+{/* shot: connector-access — The member list of a connection, with two members allowed */}
+
+<Steps>
+  <Step title="Find the connection">
+    Open **Connectors** and find the account the Bot or Task needs.
+  </Step>
+  <Step title="Ask to be added">
+    If it is private, ask its owner to share it with you. If it is shared, ask an
+    Admin. For a shared Task owned by a teammate, both you and the Task's owner
+    must be on the list; for a Bot in a group chat, the Bot's owner must be on
+    the list.
+  </Step>
+  <Step title="Send the message again">
+    Ask the Bot or Task to try again.
+  </Step>
+</Steps>
+
+You'll know it worked when the Bot or Task reaches the account without an
+error. See [Access control](/security/access-control) for the full rules.
+
+## Cloud permission errors
+
+Sometimes Nuphos may use a connection, but the cloud account itself refuses
+the action. AWS, Google Cloud and Azure say "AccessDenied",
+"PERMISSION_DENIED", "AuthorizationFailed" or "not authorized". The fix is in the cloud account, not in Nuphos.
+
+<Steps>
+  <Step title="Check the account">
+    Make sure the Bot or Task used the right account, project or
+    subscription, and refresh any expired credential before changing IAM. A
+    wrong account or an expired credential can look like a missing permission.
+  </Step>
+  <Step title="Ask what is missing">
+    Ask the Bot or Task which action was refused, which permission it needs,
+    and the smallest change that would allow it.
+  </Step>
+  <Step title="Make the change in the cloud">
+    Someone who runs that cloud account makes that one change in the cloud
+    console. A Bot can also do it from a computer that is already signed in
+    to that cloud with admin rights. It checks which account it is signed in
+    to first.
+  </Step>
+  <Step title="Try again">
+    Ask the Bot or Task to run the original action again.
+  </Step>
+</Steps>
+
+You'll know it worked when the action runs without a permission error.
+
+<Warning>
+  Don't give a connection the right to widen its own permissions. Keep its
+  access to what it needs.
+</Warning>
+
+### Old permission-admin connections
+
+The old "permission-admin" connection and its grant requests are retired.
+Approving an old grant request does not change anything in your cloud. Bots
+and Tasks can't use these connections.
+
+1. Remove the old connection from **Connectors**.
+2. Connect an ordinary role, service account or app with the permissions you
+   want it to have.
+3. Remove access you no longer need in the cloud too. Removing the connection
+   in Nuphos does not delete the cloud identity or its policies.
+
+See the [IAM trust model](/security/iam-trust) for how Nuphos uses cloud
+accounts.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    See what each team role can do.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Learn who can use which connected account.
+  </Card>
+  <Card title="Share a computer" icon="server" href="/team/share-a-computer">
+    Learn how to share a computer with teammates.
+  </Card>
+</CardGroup>

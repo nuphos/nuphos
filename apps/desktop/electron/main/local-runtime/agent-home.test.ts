@@ -20,6 +20,7 @@ import {
   prepareAgentHome,
   prepareClaudeHome,
   prepareCodexHome,
+  prepareIsolatedAgentHome,
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
 import { prepareShimHome } from './providers.ts'
@@ -305,4 +306,34 @@ test('an Antigravity home is its own, with no link to the account’s login Keyc
 
   assert.ok(home)
   assert.equal(existsSync(path.join(home, 'Library')), false)
+})
+
+test('the computer’s own Antigravity finds the account’s login Keychain; an added one does not', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'antigravity-home-'))
+  const owner = path.join(dir, 'owner')
+  const keychains = path.join(owner, 'Library', 'Keychains')
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(keychains, { recursive: true })
+
+  // macOS finds the login Keychain through HOME, which is the agent's own home here.
+  const own = prepareAgentHome('antigravity', path.join(dir, 'own'), dir, { HOME: owner })
+
+  assert.ok(own)
+  assert.equal(readlinkSync(path.join(own, 'Library', 'Keychains')), keychains)
+  // Preparing it again keeps the link.
+  assert.equal(prepareAgentHome('antigravity', path.join(dir, 'own'), dir, { HOME: owner }), own)
+
+  const added = prepareIsolatedAgentHome('antigravity', path.join(dir, 'added'), dir)
+
+  assert.ok(added)
+  assert.equal(existsSync(path.join(added, 'Library')), false)
+
+  // An account with no Keychain (Linux, Windows) gets no link.
+  const plain = prepareAgentHome('antigravity', path.join(dir, 'plain'), dir, {
+    HOME: path.join(dir, 'nobody'),
+  })
+
+  assert.ok(plain)
+  assert.equal(existsSync(path.join(plain, 'Library')), false)
 })

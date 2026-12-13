@@ -24,6 +24,8 @@ export function MacPermissionsPage({ onNext }: { onNext: () => void }) {
   const granted = useMacPermissions()
   const [asked, setAsked] = useState<MacPermission[]>([])
   const done = granted ? granted.screen && granted.accessibility : false
+  // Allow was clicked and Screen Recording still reads off: the grant may wait for a restart.
+  const stuck = !done && asked.includes('screen') && granted?.screen === false
 
   const ask = (permission: MacPermission) => {
     setAsked((list) => (list.includes(permission) ? list : [...list, permission]))
@@ -45,21 +47,21 @@ export function MacPermissionsPage({ onNext }: { onNext: () => void }) {
             {t('This Mac is ready to be controlled')}
           </span>
         ) : (
-          asked.includes('screen') &&
-          granted?.screen === false && (
-            <span className="max-w-[440px] text-[13px] text-secondary">
-              {t('If macOS asks, quit and reopen Nuphos after allowing Screen Recording.')}
-            </span>
-          )
+          stuck && <ScreenRecordingHelp />
         )
       }
       actions={
         done ? (
           <Button onClick={onNext}>{t('Continue')}</Button>
         ) : (
-          <Button variant="secondary" onClick={onNext}>
-            {t('Later')}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={onNext}>
+              {t('Later')}
+            </Button>
+            {stuck && (
+              <Button onClick={() => void api.appRelaunch()}>{t('Quit and reopen Nuphos')}</Button>
+            )}
+          </>
         )
       }
       art={
@@ -83,6 +85,27 @@ export function MacPermissionsPage({ onNext }: { onNext: () => void }) {
         </div>
       }
     />
+  )
+}
+
+/**
+ * After Allow, while Screen Recording still reads off: Nuphos may be missing from the list
+ * (an update, an old entry), and macOS applies a new grant only after a restart (#6842). The
+ * restart is the page's one main action; Finder is only a helper for adding Nuphos.
+ */
+function ScreenRecordingHelp() {
+  return (
+    <div className="flex max-w-[440px] flex-col items-center gap-1.5 text-[13px] text-secondary">
+      <p>
+        {t(
+          'Don’t see Nuphos in the list? Click + or drag Nuphos from Applications into the list, then turn it on. If an old Nuphos is listed, select it and click − to remove it.',
+        )}
+      </p>
+      <Button size="sm" variant="ghost" onClick={() => void api.appRevealMacApp()}>
+        {t('Show Nuphos in Finder')}
+      </Button>
+      <p>{t('macOS applies Screen Recording only after you quit and reopen Nuphos.')}</p>
+    </div>
   )
 }
 

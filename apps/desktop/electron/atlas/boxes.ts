@@ -153,7 +153,7 @@ export function renameBox(deviceId: string, teamId: string, label: string): Prom
   return call('PATCH', deviceRoute(deviceId, teamId), { label }, { retry: false })
 }
 /** Has the conversation's Box hold a desktop for it, or with `runtime/<id>` a computer its own screen. */
-export function openSessionDesktop(
+export async function openSessionDesktop(
   teamId: string,
   sessionId: string,
 ): Promise<{ display: number }> {

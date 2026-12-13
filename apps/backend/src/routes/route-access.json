@@ -230,6 +230,8 @@
   "GET /agent/devices/:deviceId/runtime-tunnel": "user",
   "GET /agent/devices/:deviceId/share": "user",
   "GET /agent/devices/:deviceId/share-trusts": "user",
+  "GET /agent/devices/share-approvals": "user",
+  "GET /agent/devices/share-approvals/mine": "user",
   "GET /agent/memories": "user",
   "GET /agent/memories/:memoryId": "user",
   "GET /agent/memories/attribution/:sessionId": "user",
@@ -1092,5 +1094,12 @@
   "PATCH /agent/conversations/:sessionId/visibility": "user",
   "PUT /whatsapp": "user",
   "DELETE /whatsapp": "user",
-  "GET /whatsapp": "user"
+  "GET /whatsapp": "user",
+  "POST /telegram/webhook/:botId": "public",
+  "GET /teams/:teamId/telegram": "member",
+  "PUT /teams/:teamId/telegram": "admin",
+  "DELETE /teams/:teamId/telegram": "admin",
+  "PUT /teams/:teamId/telegram/chats/:chatId": "admin",
+  "DELETE /teams/:teamId/telegram/chats/:chatId": "admin",
+  "POST /teams/:teamId/telegram/chats/:chatId/bots": "member"
 }

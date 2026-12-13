@@ -11,6 +11,10 @@ import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
 const SLEEP = 'Prevent Mac auto-sleep'
+// The e2e backend is self-hosted, and the e2e app is unpacked, so it cannot update itself.
+const MANUAL = 'This app uses a self-hosted backend, so it checks for updates only when you ask.'
+const UNAVAILABLE =
+  "This copy of Nuphos can't update itself. Install the latest release from nuphos.ai."
 const POWER = 'Only while connected to power'
 
 async function openSettings(page: Page) {
@@ -20,12 +24,50 @@ async function openSettings(page: Page) {
   await page.getByRole('switch', { name: 'Install updates automatically' }).waitFor()
 }
 
+/** This computer's Updates page, through ⌘K's User settings. */
+async function openUpdates(page: Page) {
+  await page
+    .getByRole('button', { name: /^Search/ })
+    .first()
+    .click()
+  await page.getByRole('combobox', { name: 'Search Bots and tasks' }).fill('User settings')
+  await page.getByRole('option', { name: 'User settings' }).first().click()
+  await page.getByRole('navigation').getByText('Updates', { exact: true }).click()
+}
+
+/** For review: the window in light and then dark, back to the system theme after. Animations
+ * off, so a shot does not catch the colors halfway through the theme's transition. */
+async function shootBothThemes(page: Page, name: string) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.screenshot({
+      path: join(artifacts, `${name}-${colorScheme}.png`),
+      animations: 'disabled',
+    })
+  }
+  await page.emulateMedia({ colorScheme: null })
+}
+
 async function close(page: Page) {
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByText('Back to app', { exact: true }).click()
 }
 
 export const computerSettingsScenarios: Scenario[] = [
+  {
+    // #6820: with a self-hosted backend Updates says the app checks only when asked, and a click
+    // on Check for updates checks and shows what came of it, rather than doing nothing.
+    name: "this computer's Updates checks on a click with a self-hosted backend, and says what came of it",
+    run: async (page) => {
+      await openUpdates(page)
+      await page.getByText(MANUAL, { exact: true }).waitFor({ timeout: 10_000 })
+      await shootBothThemes(page, 'updates-self-hosted')
+      await page.getByRole('button', { name: 'Check for updates' }).click()
+      await page.getByText(UNAVAILABLE, { exact: true }).waitFor({ timeout: 10_000 })
+      await shootBothThemes(page, 'updates-self-hosted-checked')
+      await page.getByText('Back to app', { exact: true }).click()
+    },
+  },
   {
     name: "this computer's Settings… reads, changes and keeps its sleep setting, and shows its workspace",
     run: async (page, _stack, desktop) => {

@@ -44,25 +44,51 @@ function openCodePermission(hiddenSkills, permission) {
 }
 
 test("the OpenCode agent starts with the session's hidden skills denied", () => {
-  assert.deepEqual(openCodePermission('aws,jira'), { skill: { aws: 'deny', jira: 'deny' } })
-  // Nothing hidden leaves the config as it was.
-  assert.equal(openCodePermission(''), undefined)
+  assert.deepEqual(openCodePermission('aws,jira'), {
+    bash: 'ask',
+    shell: 'ask',
+    edit: 'ask',
+    webfetch: 'ask',
+    skill: { aws: 'deny', jira: 'deny' },
+  })
+  // Nothing hidden denies no skill.
+  assert.deepEqual(openCodePermission(''), {
+    bash: 'ask',
+    shell: 'ask',
+    edit: 'ask',
+    webfetch: 'ask',
+  })
 })
 
 test("OpenCode keeps the runtime's own rules beside the denials", () => {
-  assert.deepEqual(openCodePermission('aws', { bash: 'ask', skill: 'ask' }), {
-    bash: 'ask',
+  assert.deepEqual(openCodePermission('aws', { read: 'ask', skill: 'ask' }), {
+    read: 'ask',
     skill: { '*': 'ask', aws: 'deny' },
+    bash: 'ask',
+    shell: 'ask',
+    edit: 'ask',
+    webfetch: 'ask',
   })
-  assert.deepEqual(openCodePermission('aws', 'allow'), { '*': 'allow', skill: { aws: 'deny' } })
+  assert.deepEqual(openCodePermission('aws', 'allow'), {
+    '*': 'allow',
+    bash: 'ask',
+    shell: 'ask',
+    edit: 'ask',
+    webfetch: 'ask',
+    skill: { aws: 'deny' },
+  })
   assert.deepEqual(openCodePermission('aws', { skill: { aws: 'allow', 'k*': 'allow' } }), {
     skill: { 'k*': 'allow', aws: 'deny' },
+    bash: 'ask',
+    shell: 'ask',
+    edit: 'ask',
+    webfetch: 'ask',
   })
 })
 
-// OpenCode's own decision for a skill: its config flattened in order, the last matching rule
+// OpenCode's own decision for a call: its config flattened in order, the last matching rule
 // winning (permission/index.ts fromConfig and evaluate), `ask` when none matches.
-function decide(permission, name) {
+function decide(permission, name, tool = 'skill') {
   const match = (text, pattern) =>
     new RegExp('^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(
       text,
@@ -77,7 +103,7 @@ function decide(permission, name) {
     })),
   )
   return (
-    rules.findLast((rule) => match('skill', rule.key) && match(name, rule.pattern))?.action ?? 'ask'
+    rules.findLast((rule) => match(tool, rule.key) && match(name, rule.pattern))?.action ?? 'ask'
   )
 }
 
@@ -98,4 +124,29 @@ test('OpenCode decides every other skill as before and the hidden ones as denied
         `${JSON.stringify(permission)}: ${name}`,
       )
   }
+})
+
+test('OpenCode asks before the shell, edits and web fetches, whatever else it is told', () => {
+  const configs = [
+    undefined,
+    'allow',
+    { '*': 'allow' },
+    { bash: 'allow', '*': 'allow', edit: { '*.md': 'allow' } },
+    { shell: { 'git *': 'allow' }, webfetch: 'allow' },
+  ]
+  for (const permission of configs)
+    for (const hiddenSkills of ['', 'aws']) {
+      const after = openCodePermission(hiddenSkills, permission)
+      for (const [tool, input] of [
+        ['bash', 'ls'],
+        ['shell', 'git push'],
+        ['edit', 'README.md'],
+        ['webfetch', 'https://example.com/'],
+      ])
+        assert.equal(decide(after, input, tool), 'ask', `${JSON.stringify(permission)}: ${tool}`)
+      assert.equal(
+        decide(after, 'notes.txt', 'read'),
+        decide(permission ?? {}, 'notes.txt', 'read'),
+      )
+    }
 })

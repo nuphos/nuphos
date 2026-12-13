@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { computerWithUsage } from './channel-helpers.ts'
 import { rest } from './leave-helpers.ts'
 import { artifacts } from './processes.ts'
-import { openComputers } from './ui.ts'
+import { openComputers, sizeWindow } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -147,10 +147,7 @@ export const subscriptionUsageScenarios: Scenario[] = [
         await owner('PUT', `/teams/${stack.teamId}/runtime-fallbacks/${runtimeIds[i]}`, {
           fallbackRuntimeId: fallback.id,
         })
-      const size = await page.evaluate(() => ({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      }))
+      const resize = await sizeWindow(page)
       // Its ticks share the element, so the text is not exact.
       const strip = page.getByText('At limit, last 7 days')
 
@@ -197,7 +194,7 @@ export const subscriptionUsageScenarios: Scenario[] = [
             [1920, true],
             [1280, false],
           ] as const) {
-            await page.setViewportSize({ width, height: 1080 })
+            await resize.to(width, 1080)
             await page.waitForTimeout(600)
             if ((await strip.isVisible()) !== wide)
               throw new Error(
@@ -210,7 +207,7 @@ export const subscriptionUsageScenarios: Scenario[] = [
         }
         await page.getByText('Back to app', { exact: true }).click()
       } finally {
-        await page.setViewportSize(size)
+        await resize.restore()
         for (const close of forget) close()
         seed(stack, runtimeIds, null)
       }

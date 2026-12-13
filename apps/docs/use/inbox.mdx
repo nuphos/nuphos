@@ -1,0 +1,94 @@
+---
+title: "Inbox"
+description: "Find and answer every question your Bots and Tasks are waiting on, snooze the ones that can wait, and approve actions."
+---
+
+This page shows you how to use the Inbox to answer your Bots and Tasks, so their work can carry on.
+
+The **Inbox** collects everything that is waiting on you. A **Bot** is an AI teammate that belongs to you, and a **Task** is one piece of work with its own chat. See the [Glossary](/concepts) for other terms.
+
+## What lands in your Inbox
+
+Open **Inbox** in the sidebar. The number next to it counts what is waiting.
+
+| Item | What it is |
+| --- | --- |
+| Questions | Decisions a Bot or Task needs from you, shown as decision cards |
+| Approvals | Requests to run an action, such as a command, that your settings say needs a yes first |
+| **Mentions** | Messages where a teammate mentioned you in a chat |
+| **Snoozed** | Questions you set aside until later |
+
+Questions from the same Bot, or its Tasks, are grouped together. The newest question comes first.
+
+You only get questions from your own Bots and Tasks. When you share a Task, its questions still go to you, the owner.
+
+## Answer a decision card
+
+A **decision card** is a question with everything you need to decide: who asked, when, and what the Bot found. It looks the same in the Inbox and in the chat, where it waits under **Needs your input**.
+
+<Steps>
+  <Step title="Open the question">
+    Select the question in your Inbox.
+  </Step>
+  <Step title="Read the details">
+    Read the question and the notes the Bot wrote. Open any attached files.
+  </Step>
+  <Step title="Answer">
+    Select one of the options. To answer in your own words, select
+    **Other…**, type your answer, and select **Send**.
+  </Step>
+</Steps>
+
+You’ll know it worked when the card leaves your Inbox and the Bot carries on.
+
+{/* shot: inbox-decision — The Inbox with a decision card open, showing its options, Other…, Snooze, and Dismiss */}
+
+<Tip>
+  Press **1**–**9** to pick an option with your keyboard.
+</Tip>
+
+Some cards ask for something other than a choice:
+
+- **A secret**, such as an API key. You type it into a hidden field. It goes straight to the computer the Bot runs on, never into the chat.
+- **A connector to connect**. The card shows a **Connect** button. A **connector** links Nuphos to another service, such as GitHub or AWS.
+
+## Snooze a question
+
+Not ready to decide? Snooze the question and it comes back later.
+
+<Steps>
+  <Step title="Open the Snooze menu">
+    On the card, select **Snooze**.
+  </Step>
+  <Step title="Pick when it comes back">
+    Pick **1 hour**, **Tomorrow, 9:00**, or **Next Monday, 9:00**.
+  </Step>
+</Steps>
+
+You’ll know it worked when the question moves to **Snoozed** at the bottom of the list.
+
+To bring it back early, select it under **Snoozed** and select **Unsnooze**.
+
+{/* shot: inbox-snooze-menu — The Snooze menu open on a decision card, listing 1 hour, Tomorrow, 9:00, and Next Monday, 9:00 */}
+
+## Dismiss a question
+
+If a question no longer matters, select **Dismiss**. You can add a reason; the Bot reads it. To clear many questions at once, select **Dismiss all** in the sidebar. It dismisses only the questions in the current list.
+
+## Approvals
+
+Some actions wait for your yes before they run:
+
+- **Action approvals** come from your Bot’s permission mode. When the runtime wants to run a command or use a tool, you see a card with **Approve once** and **Deny**. These can’t be snoozed. See [Auto Mode and Full Access](/security/auto-mode).
+- **Destructive or high-risk cloud changes**, such as deleting a cloud database, come as a decision card. The Bot lists the steps, cost, risks, and how to undo them. See [Approvals](/use/approvals).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Bots" icon="robot" href="/use/bots">
+    Create a Bot and choose who can use it.
+  </Card>
+  <Card title="Approvals" icon="circle-check" href="/use/approvals">
+    Learn what the Bot asks before destructive or high-risk cloud changes.
+  </Card>
+</CardGroup>

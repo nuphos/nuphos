@@ -10,15 +10,14 @@ import { generateOpaqueToken, hashToken } from '@/lib/oauth/tokens'
  * ends on the server the moment it is revoked, not when a token expires, and
  * a computer's runtime tunnel it opened closes with it (`recheckTunnels`).
  *
- * A session lapses after IDLE_MS without use and, regardless of use,
- * ABSOLUTE_MS after sign-in. `expiresAt` holds whichever comes first, so one
- * indexed comparison (and Mongo's TTL reaper) covers both.
+ * A session lapses after IDLE_MS without use; each use pushes `expiresAt`
+ * forward, so one in regular use never ends on its own. One indexed comparison
+ * (and Mongo's TTL reaper) covers it.
  */
 export const SESSION_TOKEN_PREFIX = 'nus_'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const IDLE_MS = 14 * DAY_MS
-const ABSOLUTE_MS = 30 * DAY_MS
+const IDLE_MS = 30 * DAY_MS
 const TOUCH_RESOLUTION_MS = 60_000
 
 export type UserSessionDoc = {
@@ -92,9 +91,7 @@ export async function findLiveSession(token: string, touch = true): Promise<User
 
   if (!doc) return null
   if (touch && now.getTime() - doc.lastUsedAt.getTime() >= TOUCH_RESOLUTION_MS) {
-    const expiresAt = new Date(
-      Math.min(doc.createdAt.getTime() + ABSOLUTE_MS, now.getTime() + IDLE_MS),
-    )
+    const expiresAt = new Date(now.getTime() + IDLE_MS)
 
     // Best effort: a missed write only shortens the idle window by a minute.
     void userSessions()

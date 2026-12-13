@@ -1,1 +1,3 @@
-Fix: The empty Tasks list no longer promises Bot work, and reactions in a message group are kept when one of them is malformed.
+Feature: Channel posts now show live Nuphos objects as cards and chips.
+
+Fix: You can leave a team that removed your account.

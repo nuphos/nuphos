@@ -316,6 +316,18 @@ test('an agent-token message keeps its bot sender, the user it acts for, and the
   expect(parseMessageMetadata({ ...bot, source: 'slack' })).toBeUndefined()
 })
 
+test('only Telegram messages retain a valid forum topic', () => {
+  const post = { ...metadata, source: 'telegram', telegramThreadId: 72 }
+
+  expect(parseMessageMetadata(post)?.telegramThreadId).toBe(72)
+  expect(parseMessageMetadata({ ...post, source: 'nuphos' })?.telegramThreadId).toBeUndefined()
+  for (const id of [0, -1, 0.5, '72', Number.MAX_SAFE_INTEGER + 1]) {
+    expect(
+      parseMessageMetadata({ ...post, telegramThreadId: id })?.telegramThreadId,
+    ).toBeUndefined()
+  }
+})
+
 test('the answered card is stored for the reader and omitted from model attribution', () => {
   const card = { body: 'original private tail', options: [['Yes', 'No']] }
   const notice = { ...systemSender('nuphos:decision', 'Nuphos'), answeredCard: card }

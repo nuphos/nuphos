@@ -1,6 +1,7 @@
 import { config } from '@/config'
 import { decryptCloudflareApiKey, encryptCloudflareApiKey } from '@/lib/byos/secrets'
 import { tokenStillFresh } from '@/lib/byos/token-freshness'
+import { AppError } from '@/lib/errors'
 import { teamByosBindings } from '@/models'
 
 import type { CloudflareAccountBinding } from '@/models'
@@ -22,6 +23,8 @@ const DEFAULT_SCOPES = config.byos.cloudflare.oauth.scopes
 // offer OAuth clients; requesting one fails the whole authorize request with
 // invalid_scope. Desktop 0.86/0.87 still send them, so drop them here.
 const UNOFFERED_SCOPE = /^(?!workers-scripts\.).+\.metadata_read$/
+const RECONNECT_MESSAGE =
+  'Cloudflare authorization expired or was revoked. Reconnect the Cloudflare account to continue.'
 
 export class CloudflareOAuthError extends Error {
   constructor(message: string) {
@@ -44,10 +47,6 @@ export function getCloudflareOAuthSetupRedirect(): string | null {
 
 export function isCloudflareOAuthConfigured(): boolean {
   return !!getCloudflareOAuthClient() && !!getCloudflareOAuthSetupRedirect()
-}
-
-export function getCloudflareOAuthScopes(): string {
-  return DEFAULT_SCOPES
 }
 
 // Always requested, whatever the caller selected: `offline_access` for a refresh
@@ -121,6 +120,10 @@ async function tokenRequest(body: Record<string, string>): Promise<CloudflareOAu
   const raw = (await res.json().catch(() => ({}))) as RawTokenResponse
 
   if (!res.ok || raw.error || !raw.access_token) {
+    // The refresh token expired or the grant was revoked: only a reconnect helps.
+    if (raw.error === 'invalid_grant' && body.grant_type === 'refresh_token') {
+      throw new AppError(409, 'cloudflare_reconnect_required', RECONNECT_MESSAGE)
+    }
     const detail = raw.error_description || raw.error || `HTTP ${String(res.status)}`
 
     throw new CloudflareOAuthError(`Cloudflare token request failed: ${detail}`)

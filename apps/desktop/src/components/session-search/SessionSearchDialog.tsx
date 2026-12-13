@@ -144,8 +144,8 @@ export function SessionSearchDialog({
             }}
           >
             <Dialog.Title className="sr-only">{t('Search Bots, tasks and people')}</Dialog.Title>
-            {/* Keep the resting row quiet; a focused query gets a visible inset outline. */}
-            <InputGroup className="flex h-14 shrink-0 items-center gap-2.5 px-4 focus-within:!ring-2 focus-within:!ring-inset focus-within:!ring-line-focus">
+            {/* Keep the row quiet: a focused query only darkens the divider under it, with no ring around the field. */}
+            <InputGroup className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line-control px-4 focus-within:!ring-0 focus-within:border-line-focus">
               <Search size={17} className="shrink-0 text-tertiary" />
               <InputGroupInput
                 ref={inputRef}
@@ -193,7 +193,7 @@ export function SessionSearchDialog({
                     aria-keyshortcuts="Tab"
                     onClick={() => switchMode(mode === 'people' ? 'sessions' : 'people')}
                     className={clsx(
-                      'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs focus-visible:outline focus-visible:outline-2',
+                      'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs focus-visible:outline focus-visible:outline-1',
                       mode === 'people'
                         ? 'bg-state-selected text-main'
                         : 'text-tertiary hover:bg-state-hover hover:text-main',

@@ -1,0 +1,222 @@
+---
+title: "Runtime offline or needs sign-in"
+description: "Get a runtime working again when its computer is offline or it asks you to sign in, including Antigravity (agy)."
+---
+
+This page helps you bring a runtime back when it shows as offline or asks you to sign in again.
+
+A **runtime** is one coding tool, such as Claude Code, Codex or Antigravity, installed on a computer.
+A **computer** is the machine it runs on: your laptop, your own server, or a **Box** (cloud computer) that Nuphos runs for your team.
+See the [Glossary](/concepts) for the other terms on this page.
+
+## Check what the runtime says
+
+Every runtime shows its state on its computer's card.
+
+<Steps>
+  <Step title="Open Settings">
+    In Nuphos, open **Settings**.
+  </Step>
+  <Step title="Open Computers">
+    Choose **Computers**. Each computer has a card with its runtimes on it.
+  </Step>
+  <Step title="Find the runtime">
+    Find the runtime your Bot uses. A greyed-out icon means the runtime can't work right now. Hover over it to read why.
+  </Step>
+</Steps>
+
+{/* shot: runtime-offline — Settings → Computers, a computer card with a greyed-out runtime that reads Offline */}
+
+| What you see | What it means | What to do |
+|---|---|---|
+| **Online** | The runtime is ready. | Nothing. |
+| **Connecting…** or **Starting…** | Nuphos is still reaching the computer. A new Box can take about a minute. | Wait a minute, then look again. |
+| **Offline** or **Unreachable** | Nuphos can't reach that computer. | Follow [The computer is offline](#the-computer-is-offline). |
+| **Sign in required**, or a greyed-out icon that reads **Sign in** | The runtime is installed, but its sign-in expired or was never done. | Follow [The runtime needs you to sign in](#the-runtime-needs-you-to-sign-in). |
+| **Disabled** | An Admin turned off a hosted or external team runtime (a computer's own runtimes have no disabled state — they are added or removed). | Ask an Admin to choose **Enable runtime**. |
+
+## The computer is offline
+
+Nuphos can only use a runtime while its computer is on and connected to the internet.
+What to check depends on the kind of computer.
+
+<Steps>
+  <Step title="Your laptop">
+    Wake the laptop, connect it to the internet, and open the Nuphos app on it. A laptop that is asleep or closed is offline.
+  </Step>
+  <Step title="A Box (cloud computer)">
+    On the Box's card in **Settings** → **Computers**, open the menu and choose **Resume**. If the menu shows **Retry**, choose it.
+  </Step>
+  <Step title="Your own server">
+    Sign in to the server and check that `nuphos agent` is still running.
+  </Step>
+</Steps>
+
+You'll know it worked when the runtime's icon is no longer greyed out and it reads **Online**.
+
+<Note>
+  If the computer belongs to a teammate, only they can bring it back online. Ask them to check it.
+</Note>
+
+## The runtime needs you to sign in
+
+Sign-ins can expire, or the model provider can revoke them. Sign in again from the runtime's details.
+
+<Steps>
+  <Step title="Open the runtime">
+    In **Settings** → **Computers**, select the greyed-out runtime icon on the computer's card.
+  </Step>
+  <Step title="Start the sign-in">
+    Choose **Sign in**. If the runtime was signed in before, you can also open its **⋯** menu and choose **Sign in again**.
+  </Step>
+  <Step title="Approve access">
+    Choose **Sign in with** your account, such as **Sign in with Claude**. Approve access on the provider's page. If the page shows a code, paste it back into Nuphos.
+  </Step>
+</Steps>
+
+{/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in again */}
+
+You'll know it worked when Nuphos says the runtime **is now signed in** and its icon reads **Online**.
+
+<Note>
+  A hosted or external team runtime (not tied to a single computer) can show **Not signed in. Ask a team administrator to sign it in.** Only an Admin can sign in that runtime. Send them a link to this page.
+</Note>
+
+## Why didn't Nuphos detect my existing Antigravity (`agy`) login?
+
+**Antigravity** is Google's coding tool. Its command is `agy`. Whether Nuphos reuses your terminal's `agy` sign-in depends on the runtime and operating system:
+
+- **Your personal Mac or Windows computer's default Antigravity runtime:** Nuphos deliberately shares your operating system's keyring with `agy` in your terminal. An existing terminal login on the same user account should be detected automatically — and signing in again with another Google account in Nuphos also changes that shared terminal login.
+- **Added Antigravity runtimes, Boxes, and Linux without an OS keyring:** Nuphos tells `agy` to store its sign-in in a separate file inside that runtime's own home folder instead of the OS keyring (or `agy` falls back to file storage on Linux when no keyring is available). Your terminal's `agy` sign-in is not read or changed, so Nuphos asks you to sign in once for that runtime.
+
+{/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
+
+### Where Nuphos looks for `agy`
+
+Nuphos looks for the `agy` command in every folder on your `PATH`, then in these folders.
+
+<Tabs>
+  <Tab title="macOS and Linux">
+    - `~/.local/bin`
+    - `~/.claude/local`
+    - `~/.grok/bin`
+    - `~/.opencode/bin`
+    - `/opt/homebrew/bin`
+    - `/usr/local/bin`
+  </Tab>
+  <Tab title="Windows">
+    - `%USERPROFILE%\.local\bin`
+    - `%USERPROFILE%\.grok\bin`
+    - `%LOCALAPPDATA%\agy\bin`
+    - `%APPDATA%\npm`
+    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
+    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
+  </Tab>
+</Tabs>
+
+If Nuphos can't find `agy` in any of them, Antigravity shows **Install this runtime to get started**. Install it with Google's installer, then reopen Nuphos:
+
+<CodeGroup>
+```bash macOS and Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+</CodeGroup>
+
+If you installed `agy` somewhere else, move it into one of the folders above, or add its folder to your `PATH`.
+
+### Sign in to Antigravity for Nuphos
+
+When Antigravity is installed but not signed in, it shows **Sign in to use your subscription**.
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** and find the card for the computer where `agy` is installed.
+  </Step>
+  <Step title="Open the Antigravity sign-in">
+    Do one of these:
+    - Press **+** on the card, then choose **Sign in to Antigravity**. If Antigravity isn't on the card yet, choose **Antigravity**.
+    - Or select the greyed-out Antigravity icon, then choose **Sign in**.
+  </Step>
+  <Step title="Sign in with Google">
+    Choose **Sign in with Google**. A Google page opens in your browser.
+  </Step>
+  <Step title="Approve access">
+    Pick your Google account and approve access. If Google shows a code, copy it and paste it into Nuphos.
+  </Step>
+</Steps>
+
+{/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
+
+You'll know it worked when Nuphos says **Antigravity is now signed in** and the Antigravity icon is no longer greyed out.
+
+{/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
+
+### Use a Gemini API key or Vertex AI instead
+
+You don't have to sign in with a Google account. You can give Antigravity a Gemini API key, or use Vertex AI in your Google Cloud project.
+
+<Note>
+  In the Nuphos desktop app, setting `GEMINI_API_KEY` in your terminal doesn't reach Antigravity, so enter the key in Nuphos under **Custom provider** instead. On a server or Docker container running `nuphos agent`, the operator's `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL` (or Vertex AI variables when `AGY_ADC_AUTH` is set) are passed through from its environment.
+</Note>
+
+<Steps>
+  <Step title="Open the runtime's details">
+    On the computer where Antigravity runs, open **Settings** → **Computers** and select the Antigravity icon.
+  </Step>
+  <Step title="Set up a custom provider">
+    Under **Custom provider**, choose **Set up**.
+  </Step>
+  <Step title="Pick the provider">
+    In **Provider**, choose one:
+    - **Custom endpoint** for a Gemini API key. Set **Base URL** to `https://generativelanguage.googleapis.com` and paste your key in **API key**.
+    - **Google Cloud** for Vertex AI. Enter your **Project ID** and **Location**, such as `global` or `us-central1`. First run `gcloud auth application-default login` on that computer.
+  </Step>
+  <Step title="Test and save">
+    Choose **Test connection**, then **Save**.
+  </Step>
+</Steps>
+
+You'll know it worked when the **Custom provider** section shows your provider and the Antigravity icon is no longer greyed out.
+
+<Note>
+  With **Google Cloud**, Nuphos can't read your usage and quota, so they show as unknown.
+</Note>
+
+### Sign in on a runtime you run in Docker
+
+<AccordionGroup>
+  <Accordion title="Sign in from the computer's terminal">
+    For a runtime you run in Docker, the runtime's details can show **Not signed in. Sign in here, or on the runtime’s host:** followed by a command.
+    You can sign in from that host's terminal instead of the Nuphos app:
+
+    ```bash
+    docker exec -it <container> agy acp --login
+    ```
+
+    Replace `<container>` with the name of the runtime's container. Then follow the sign-in link that `agy` prints.
+  </Accordion>
+</AccordionGroup>
+
+## Still stuck?
+
+- If a Bot is not answering, read [Runtimes and computers](/agent/runtime) to see which runtime and computer it uses.
+- On a Mac you open from your phone or another computer, see [macOS permissions](/troubleshooting/macos-permissions).
+- Contact [hello@nuphos.com](mailto:hello@nuphos.com) and say which runtime and which state you see.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Runtimes and computers" icon="server" href="/agent/runtime">
+    Learn how runtimes, computers and Bots fit together.
+  </Card>
+  <Card title="macOS permissions" icon="apple" href="/troubleshooting/macos-permissions">
+    Let Nuphos show and control your Mac.
+  </Card>
+  <Card title="Desktop app" icon="desktop" href="/desktop">
+    Find your way around the Nuphos app.
+  </Card>
+</CardGroup>

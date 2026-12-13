@@ -362,15 +362,19 @@ test('teammates who lose the share lose the trust too', async () => {
   expect(calls).toContainEqual({ untrusted: ['other'] })
 })
 
-test('retired share approval routes no longer handle requests', async () => {
+test('retired share approval list routes answer empty for older desktops', async () => {
   const { server, calls } = app()
+  const get = async (path: string) => {
+    const response = await server.request(path)
 
-  for (const [method, path] of [
-    ['GET', '/devices/share-approvals?teamId=team'],
-    ['GET', '/devices/share-approvals/mine?sessionId=s1'],
-    ['POST', '/devices/share-approvals/known'],
-  ] as const) {
-    expect((await server.request(path, { method })).status).toBe(404)
+    return [response.status, await response.json()]
   }
+
+  expect(await get(`/devices/share-approvals?teamId=${TEAM}`)).toEqual([200, { approvals: [] }])
+  expect(await get('/devices/share-approvals/mine?sessionId=s1')).toEqual([200, { status: null }])
+  // The decision route stays retired.
+  expect((await server.request('/devices/share-approvals/known', { method: 'POST' })).status).toBe(
+    404,
+  )
   expect(calls).toEqual([])
 })
