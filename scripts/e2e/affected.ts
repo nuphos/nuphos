@@ -16,6 +16,7 @@ export const standaloneEntries = [
   'run-entry-points.ts',
   'run-host-cli.ts',
   'run-bot-onboarding.ts',
+  'run-onboarding-tour.ts',
   'run-chat-switch.ts',
   'run-session-homes.ts',
   'run-printed-key.ts',
