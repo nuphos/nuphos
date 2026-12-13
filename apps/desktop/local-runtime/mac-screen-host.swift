@@ -98,9 +98,11 @@ func leave() -> Never {
 if kill(parent, 0) != 0 { exit(0) }
 
 let permissionHolder = ownPermissions ? "mac-screen-host" : "Nuphos"
+// Only Nuphos.app can be added with + and restarted by hand; the CLI starts a new host each time.
+let screenRecordingFallback = ownPermissions ? "" : " If Nuphos is not in the list, click + to add it and turn it on, then quit and reopen Nuphos."
 if !CGPreflightScreenCaptureAccess() {
     CGRequestScreenCaptureAccess()
-    fail("Screen Recording is not allowed for \(permissionHolder) yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.")
+    fail("Screen Recording is not allowed for \(permissionHolder) yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.\(screenRecordingFallback)")
 }
 // Without it macOS drops every event the viewer sends, silently: a screen nobody can use.
 if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) {

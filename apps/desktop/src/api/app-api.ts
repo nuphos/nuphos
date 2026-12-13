@@ -29,6 +29,8 @@ export const appApi = {
   appOpenNotificationSettings: () => window.api.appOpenNotificationSettings(),
   appMacPermissions: () => window.api.appMacPermissions(),
   appAskMacPermission: (permission: MacPermission) => window.api.appAskMacPermission(permission),
+  appRevealMacApp: () => window.api.appRevealMacApp(),
+  appRelaunch: () => window.api.appRelaunch(),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
     window.api.atlasStartPersonalCredential(provider, teamId),

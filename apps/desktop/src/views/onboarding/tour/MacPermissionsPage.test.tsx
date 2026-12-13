@@ -37,6 +37,12 @@ mock.module('../../../api', () => ({
     appAskMacPermission: async (permission: string) => {
       asked.push(permission)
     },
+    appRevealMacApp: async () => {
+      asked.push('reveal')
+    },
+    appRelaunch: async () => {
+      asked.push('relaunch')
+    },
   },
 }))
 mock.module('./TourLayout', () => ({
@@ -163,4 +169,44 @@ test('a failed read keeps reading, and leaving the page stops it', async () => {
   await left.unmount()
   await wait(1_200)
   assert.equal(reads, 1)
+})
+
+// #6842: Nuphos missing from the list, or a grant that waits for a restart, needs a way out.
+test('after Allow, Screen Recording still off offers Finder and a restart', async () => {
+  answers = [{ screen: false, accessibility: true }]
+  asked.length = 0
+  const page = await render()
+
+  assert.doesNotMatch(page.container.textContent, /Don’t see Nuphos in the list/)
+  await act(() => page.buttons()[0].click())
+  assert.match(page.container.textContent, /drag Nuphos from Applications into the list/)
+  assert.match(page.container.textContent, /click − to remove it/)
+  // Quit and reopen is the main action, next to Later; Finder sits with the help.
+  assert.deepEqual(
+    page.buttons().map((b) => b.textContent),
+    ['Allow', 'Show Nuphos in Finder', 'Later', 'Quit and reopen Nuphos'],
+  )
+
+  await page.click('Show Nuphos in Finder')
+  await page.click('Quit and reopen Nuphos')
+  assert.deepEqual(asked, ['screen', 'reveal', 'relaunch'])
+  await page.unmount()
+})
+
+test('the Finder and restart help goes away once Screen Recording reads on', async () => {
+  answers = [
+    { screen: false, accessibility: false },
+    { screen: true, accessibility: false },
+  ]
+  asked.length = 0
+  const page = await render()
+
+  await act(() => page.buttons()[0].click())
+  assert.deepEqual(asked, ['screen'])
+  assert.match(page.container.textContent, /Show Nuphos in Finder/)
+
+  await wait(1_200)
+  assert.doesNotMatch(page.container.textContent, /Show Nuphos in Finder/)
+  assert.doesNotMatch(page.container.textContent, /Quit and reopen Nuphos/)
+  await page.unmount()
 })

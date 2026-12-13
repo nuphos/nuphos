@@ -250,8 +250,11 @@ test(
   },
 )
 
-/** What the host's permission checks, as they ship, say on a Mac that has granted only `granted`. */
-function permissionFailure(granted) {
+/**
+ * What the host's permission checks, as they ship, say on a Mac that has granted only `granted`,
+ * for the app's host or, with `ownPermissions`, the CLI's.
+ */
+function permissionFailure(granted, ownPermissions = false) {
   const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
   const program = path.join(dir, 'main.swift')
 
@@ -260,7 +263,7 @@ function permissionFailure(granted) {
     [
       'import Foundation',
       source.slice(source.indexOf('func fail('), source.indexOf('let arguments')),
-      'let ownPermissions = false',
+      `let ownPermissions = ${String(ownPermissions)}`,
       `func CGPreflightScreenCaptureAccess() -> Bool { ${String(granted.includes('screen'))} }`,
       '@discardableResult func CGRequestScreenCaptureAccess() -> Bool { false }',
       'let kAXTrustedCheckOptionPrompt = Unmanaged.passUnretained("AXTrustedCheckOptionPrompt" as CFString)',
@@ -279,11 +282,16 @@ test(
   () => {
     assert.equal(
       permissionFailure([]),
-      'mac-screen-host: Screen Recording is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.',
+      'mac-screen-host: Screen Recording is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording. If Nuphos is not in the list, click + to add it and turn it on, then quit and reopen Nuphos.',
     )
     assert.equal(
       permissionFailure(['screen']),
       'mac-screen-host: Accessibility is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Accessibility.',
+    )
+    // The CLI's host holds its own grant: + and a Nuphos restart do nothing for it.
+    assert.equal(
+      permissionFailure([], true),
+      'mac-screen-host: Screen Recording is not allowed for mac-screen-host yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.',
     )
   },
 )
