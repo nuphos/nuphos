@@ -54,7 +54,8 @@ export const actsForPerson = (ctx: McpCallContext) =>
 
 /**
  * As over REST, such an agent answers none of its person's questions or tool
- * approvals and leaves Full Access to them; the rest it does as they would.
+ * approvals and leaves Full Access to them, also on a session it starts; the
+ * rest it does as they would.
  */
 export function agentTools(tools: Record<string, ToolHandler>): Record<string, ToolHandler> {
   const { nuphos_ask: ask, nuphos_update_session: update } = tools as Record<
@@ -64,10 +65,16 @@ export function agentTools(tools: Record<string, ToolHandler>): Record<string, T
 
   return {
     ...tools,
-    nuphos_ask: async (args) =>
-      text(args.request_id)
-        ? toolError('A task or agent token cannot answer its person’s questions or tool approvals.')
-        : ask(args),
+    nuphos_ask: async (args) => {
+      if (text(args.request_id))
+        return toolError(
+          'A task or agent token cannot answer its person’s questions or tool approvals.',
+        )
+      if (args.full_access === true)
+        return toolError('Only its person changes Full Access, not a task or agent token.')
+
+      return ask(args)
+    },
     nuphos_update_session: async (args) =>
       typeof args.full_access === 'boolean'
         ? toolError('Only its person changes Full Access, not a task or agent token.')

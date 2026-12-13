@@ -422,9 +422,14 @@ describe('nuphos_ask model and effort', () => {
 })
 
 /** Starts a new session without waiting for its turn, as the tests above do. */
-async function startNew(args: Record<string, unknown>) {
+async function startNew(args: Record<string, unknown>, caller: McpCallContext = ctx) {
   stored = null
-  const starting = nuphosAsk({ prompt: 'Go.', team_id: 't1', wait: false, ...args }, ctx)
+  const starting = toolsForContext(caller).nuphos_ask!({
+    prompt: 'Go.',
+    team_id: 't1',
+    wait: false,
+    ...args,
+  })
 
   await new Promise((resolve) => setTimeout(resolve, 20))
   const id = runs.at(-1)?.sessionId
@@ -592,6 +597,50 @@ describe('nuphos_ask request_id from a task or an agent token', () => {
 
     expect(body(await ask(answer, personal))).toMatchObject({ status: 'running' })
     expect(answered).toEqual([{ requestId: 'q1', answer: { text: 'eu' }, actor: ME }])
+  })
+})
+
+describe('nuphos_ask starting a session from a task or an agent token', () => {
+  const agentToken = {
+    userId: ME,
+    cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
+  } as never
+  const callers = [
+    ['a task', { userId: ME, agentRun: true } as const],
+    ['an agent token', agentToken],
+  ] as const
+
+  test.each(callers)(
+    '%s starts it without Full Access, which stays its person’s',
+    async (_who, caller) => {
+      for (const args of [{}, { full_access: false }]) {
+        steps = []
+        const { result, id } = await startNew(args, caller)
+
+        expect(body(result).status).toBe('running')
+        expect(steps).toEqual([`mode ${String(id)} ${ME} false`, `run ${String(id)}`])
+      }
+      expect(events).toEqual([])
+    },
+  )
+
+  test.each(callers)('%s cannot start it with Full Access', async (_who, caller) => {
+    const { result } = await startNew({ full_access: true }, caller)
+
+    expect(result.isError).toBe(true)
+    expect(steps).toEqual([])
+    expect(runs).toEqual([])
+    expect(events).toEqual([])
+  })
+
+  test('a personal token starts it with Full Access, as its person does', async () => {
+    const personal = {
+      userId: ME,
+      cliToken: { principal: { id: 'k2', kind: 'personal', name: 'Laptop' }, token: 'nup_me' },
+    } as never
+    const { id } = await startNew({}, personal)
+
+    expect(steps).toEqual([`mode ${String(id)} ${ME} true`, `run ${String(id)}`])
   })
 })
 
