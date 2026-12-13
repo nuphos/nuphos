@@ -5,6 +5,7 @@ import type { Edge, Node } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
 import { useTheme } from '../../hooks/useTheme'
+import { DEFAULT_FIT_PADDING, REACT_FLOW_12_DEFAULTS } from '../../lib/reactFlow'
 
 import { buildGraph } from './graph'
 
@@ -14,7 +15,7 @@ const COL = 300
 const ROW = 46
 
 // Dependency mind-map. Mirrors the architecture Canvas's ReactFlow usage:
-// `colorMode` from the theme, hidden attribution, uniform pane background.
+// `forceColorMode` from the theme, hidden attribution, uniform pane background.
 export function TokenGraph({
   registry,
   includeIsolated,
@@ -102,8 +103,10 @@ export function TokenGraph({
     <ReactFlow
       nodes={nodes}
       edges={edges}
-      colorMode={colorMode}
+      {...REACT_FLOW_12_DEFAULTS}
+      forceColorMode={colorMode}
       fitView
+      fitViewOptions={{ padding: DEFAULT_FIT_PADDING }}
       proOptions={{ hideAttribution: true }}
       nodesConnectable={false}
       elementsSelectable
