@@ -1,7 +1,6 @@
 // Named to run after bot-settings: it moves the Bot between runtimes, which clears its model.
-// #3308: a Bot whose computer is offline says so with the strip a Task shows above its composer:
-// in its own chat, and, naming it, in a group chat it is in. #6838: there it says why and what next,
-// and offers its owner the fix in the Bot's details.
+// #3308: a Bot whose computer is offline says so above the composer, in its chat and a group's.
+// #6838: in the group it says why and what next, and offers its owner the fix.
 import { randomUUID } from 'node:crypto'
 
 import {
