@@ -683,7 +683,7 @@ fn parse_xml_fields(xml: &str) -> Result<std::collections::HashMap<String, Strin
                 Some(ch) => ch.to_string(),
                 None => {
                     let name: &str = &e;
-                    resolve_predefined_entity(&name)
+                    resolve_predefined_entity(name)
                         .ok_or_else(|| anyhow::anyhow!("unknown xml entity &{name};"))?
                         .to_string()
                 }
