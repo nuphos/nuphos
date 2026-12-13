@@ -24,6 +24,7 @@ test('scalars resolve as before', () => {
       'strings: [12:30, "0755", y, n]',
     ].join('\n'),
   )
+
   assert.deepEqual(doc, {
     bools: [true, false, 'yes', 'no', 'on', 'off', true],
     nulls: [null, null, null, ''],
@@ -36,12 +37,14 @@ test('scalars resolve as before', () => {
 test('timestamps load as dates', () => {
   const text = 'created: 2024-01-02T03:04:05Z\nday: 2024-01-02\n'
   const doc = loadYaml(text) as Record<string, unknown>
+
   assert.deepEqual(doc.created, new Date('2024-01-02T03:04:05Z'))
   assert.deepEqual(doc.day, new Date('2024-01-02T00:00:00Z'))
 })
 
 test('merge keys are resolved', () => {
   const doc = loadYaml('base: &base {cpu: 1, mem: 2}\npod:\n  <<: *base\n  mem: 4\n')
+
   assert.deepEqual(doc, { base: { cpu: 1, mem: 2 }, pod: { cpu: 1, mem: 4 } })
 })
 
@@ -58,6 +61,7 @@ test('a manifest stream keeps its empty documents', () => {
     'apiVersion: v1',
     'kind: Secret',
   ].join('\n')
+
   assert.deepEqual(loadYamlAll(manifest), [
     null,
     { apiVersion: 'v1', kind: 'ConfigMap' },
@@ -88,5 +92,6 @@ test('dumped values load back unchanged', () => {
     list: [1, 'two', { three: 3 }],
   }
   const value = { ...expected, dropped: undefined }
+
   assert.deepEqual(loadYaml(dumpYaml(value, { skipInvalid: true })), expected)
 })

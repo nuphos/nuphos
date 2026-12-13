@@ -25,6 +25,7 @@ type DecodedRelease = Awaited<ReturnType<typeof decodeHelmRelease>>
 
 function countManifestResources(manifest: string | undefined): number {
   if (!manifest) return 0
+
   return loadYamlAll(manifest).filter(Boolean).length
 }
 

@@ -37,10 +37,12 @@ export function loadYamlAll(text: string): unknown[] {
  */
 export function loadYaml(text: string): unknown {
   const documents = loadYamlAll(text)
+
   if (documents.length > 1) {
     throw new YAMLException('expected a single document in the stream, but found more')
   }
   if (documents.length === 0) return text.trim() === '' ? undefined : null
+
   return documents[0]
 }
 
