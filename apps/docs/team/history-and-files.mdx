@@ -13,7 +13,7 @@ A **Group Chat** is a chat where several teammates and Bots talk together. A **T
 | --- | --- |
 | A teammate joins a Group Chat | Every message, including the ones sent before they joined |
 | You share a Task with a teammate | The whole Task, from the first message |
-| A teammate’s Bot is added to your Group Chat | Its owner sees only the messages from while that Bot was in the chat |
+| A teammate’s Bot is added to your Group Chat | Its owner sees only messages from while that Bot was in the chat (up to the first 1,000 per chat) |
 | A file or output is posted in a chat | Anyone who can read that chat |
 
 ## New members see the whole Group Chat
@@ -35,7 +35,7 @@ If the Task starts a sub-task, the sub-task starts out shared with the same peop
 
 ## A teammate’s Bot in your Group Chat
 
-You can add a Bot that belongs to a teammate to your Group Chat. Its owner can read the messages posted while their Bot was in the chat (up to the most recent 1,000 messages per chat) — removing the Bot or turning **Public** off stops them from seeing new messages, not earlier ones posted while it was there. Messages from before the Bot joined, and after it left, stay hidden from them.
+You can add a Bot that belongs to a teammate to your Group Chat. If the Bot’s owner isn’t in the chat, they can read the first 1,000 messages posted while their Bot was in the chat (oldest first, with no pagination — newer messages past the first 1,000 aren’t shown in that view). Removing the Bot or turning **Public** off stops them from seeing new messages, not earlier ones posted while it was there. Messages from before the Bot joined, and after it left, stay hidden from them.
 
 ## Files and outputs follow the chat
 
@@ -70,8 +70,8 @@ You’ll know it worked when your teammate opens the Task and sees the first mes
 
 <Note>
   You can’t set history access for a single Bot. For example, you can’t let a
-  Bot answer in a Group Chat while hiding older messages from it or from its
-  owner.
+  Bot answer in a Group Chat while hiding earlier messages in that chat from
+  the Bot itself.
 
   Also, a Bot keeps one conversation for every chat it posts in. What it reads
   in one Group Chat can come up when it answers in another.
