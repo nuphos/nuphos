@@ -66,7 +66,7 @@ Every member has exactly one role. Use this table to pick one.
 | Set the allowed email domains | Yes | No | No |
 | Change the team name and picture | Yes | Yes | No |
 | Connect or remove team connections, webhooks and MCP servers | Yes | No | No |
-| Use shared cloud credentials and kubeconfigs | Yes | Yes | No |
+| Use cloud credentials and kubeconfigs | Yes | Yes | No |
 | Manage database change proposals and uptime monitors | Yes | Yes | No |
 | Create a Box (cloud computer) from Nuphos | Yes | No | No |
 | Edit Boards | Yes | Yes | No |
@@ -74,7 +74,7 @@ Every member has exactly one role. Use this table to pick one.
 | Delete team Skills | Yes | No | No |
 | Write team memory and team Instructions | Yes | Yes | No |
 | Create Triggers | Yes | Yes | No |
-| Use a private connection that lists them by name | Yes | Yes | Yes |
+| Use a private non-cloud connection (for example Linear or Jira) that lists them | Yes | Yes | Yes |
 | Use a teammate's computer | Only if shared | Only if shared | Only if shared |
 
 In short:
@@ -86,8 +86,9 @@ In short:
   tokens, manages database changes and uptime monitors on connected tools, and
   edits dashboards and Boards.
 - **Viewer** can see the team's pages but can't change connections, dashboards or
-  settings. A Viewer can't use the team's cloud credentials unless a private connection
-  lists them by name.
+  settings. A Viewer can't receive cloud credentials or kubeconfigs, even on a private
+  connection that lists them. They can still use private non-cloud connections (such as
+  Linear or Jira) that list them, as well as their own personal accounts.
 
 <Warning>
   Being an Admin doesn't let you use other people's computers. Computer access comes
