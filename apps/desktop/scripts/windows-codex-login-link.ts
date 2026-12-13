@@ -34,6 +34,8 @@ const link = linkModule.linkOwnerFile ?? linkModule.hardLinkFrom
 // The npm-installed codex.cmd, by its full path.
 const codex = `"${process.env.CODEX_BIN ?? ''}" -c cli_auth_credentials_store=file`
 
+// A wrong LINK_MODULE is a setup error, so it stops the run before any test.
+// eslint-disable-next-line sonarjs/assertions-in-test-cases
 assert.ok(link, `no link function in ${String(process.env.LINK_MODULE)}`)
 const expectShared = process.env.EXPECT === 'shared'
 

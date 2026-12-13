@@ -122,6 +122,9 @@ const sharedPluginRules = {
   'sonarjs/deprecation': 'off',
   // Off: React already treats props as immutable by contract.
   'sonarjs/prefer-read-only-props': 'off',
+  // Off: without exactOptionalPropertyTypes, `?:` already allows undefined, so
+  // the indexed types it flags would need NonNullable<> wrappers that change nothing.
+  'sonarjs/no-redundant-optional': 'off',
 
   // ---- unicorn: bug-shaped rules only (see backend config) ------------
   'unicorn/no-abusive-eslint-disable': 'error',
