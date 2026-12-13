@@ -133,7 +133,7 @@
       "pages": ["connectors/linear", "connectors/jira", "connectors/asana"]
     },
     {
-      "group": "Personal Credentials",
+      "group": "Personal accounts",
       "pages": ["connectors/google-workspace"]
     },
     {
