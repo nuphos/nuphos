@@ -143,9 +143,11 @@ they start a Task.
   computer reach. Share only with people you trust.
 </Warning>
 
-An Admin can see and remove any of the team's Boxes, but cannot run work on one
-unless it is shared with them. Personal computers (laptops and your own servers)
-can only be removed by their owner.
+In **Settings → Computers**, you see only the computers you own or that are
+shared with you, and **Delete** appears only for the computer's owner. An Admin
+cannot run work on a teammate's computer or Box unless it is shared with them
+(the backend API allows an Admin to delete a team Box, while personal laptops
+and servers can only be removed by their owner).
 
 ## When a runtime runs out
 
@@ -190,9 +192,10 @@ computer until the new one has everything the Task needs.
   your laptop is awake. See [Use your laptop](/runtimes/your-laptop).
 - Nuphos does not install the Cursor, CodeBuddy or MiniMax Code CLIs on
   Windows.
-- A self-hosted Nuphos cannot rent a Box unless `INSTABOX_API_KEY` is configured
-  on the server; otherwise use your own servers instead. See
-  [Plans & billing](/billing) and [Self-host Nuphos](/self-host).
+- A self-hosted Nuphos rents Boxes only if `INSTABOX_API_KEY` is set on the
+  server or an Admin connects the team's own instabox account (see
+  [Bring your own instabox account](/connectors/instabox)). Otherwise use your
+  own servers instead — see [Self-host Nuphos](/self-host).
 - The transcript is not a backup of a computer's disk. Deleting a Box deletes
   its files.
 
