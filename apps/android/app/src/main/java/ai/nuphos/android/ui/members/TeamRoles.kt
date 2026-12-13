@@ -105,9 +105,11 @@ fun RoleSummaryDisclosure(role: String?, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val state = stringResource(if (open) R.string.chat_collapse else R.string.chat_expand)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(onClick = { open = !open }, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // The same surface, corners and insets as the list it opens onto.
+        Surface(onClick = { open = !open }, color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("role-summary").semantics { stateDescription = state }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(teamRoleSummaryRes(role)), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp),
