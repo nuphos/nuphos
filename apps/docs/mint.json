@@ -52,7 +52,17 @@
   "navigation": [
     {
       "group": "Get Started",
-      "pages": ["introduction", "quickstart", "desktop", "cli", "self-host", "concepts", "billing"]
+      "pages": [
+        "introduction",
+        "quickstart",
+        "get-started/install",
+        "get-started/first-bot",
+        "desktop",
+        "cli",
+        "self-host",
+        "concepts",
+        "billing"
+      ]
     },
     {
       "group": "Agents",
