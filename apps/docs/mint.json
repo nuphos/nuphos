@@ -71,7 +71,8 @@
         "runtimes/overview",
         "runtimes/cloud-computer",
         "runtimes/your-laptop",
-        "runtimes/your-server"
+        "runtimes/your-server",
+        "runtimes/usage-and-fallback"
       ]
     },
     {
@@ -129,7 +130,8 @@
         "troubleshooting/permission-errors",
         "troubleshooting/bot-not-responding",
         "troubleshooting/runtime-offline",
-        "troubleshooting/macos-permissions"
+        "troubleshooting/macos-permissions",
+        "troubleshooting/is-it-nuphos-or-my-computer"
       ]
     },
     {
