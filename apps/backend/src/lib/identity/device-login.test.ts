@@ -405,6 +405,8 @@ describe('what each token kind may call', () => {
       ['PUT', `/teams/${TEAM}/runtime-fallback`],
       ['POST', '/agent/conversations/c1/decisions/q1/answer'],
       ['POST', '/agent/conversations/c1/decisions/q1/resolve'],
+      ['POST', '/agent/conversations/c1/tool-approvals/t1'],
+      ['PUT', '/agent/auto-mode/bypass'],
     ]) {
       for (const kind of [agent, run]) {
         expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).not.toEqual([
@@ -422,6 +424,14 @@ describe('what each token kind may call', () => {
 
     expect(cliTokenDenied(personal, 'POST', answer)).toBeNull()
     expect(cliTokenDenied(run, 'POST', '/agent/conversations/c1/decisions/q1/snooze')).toBeNull()
+  })
+
+  test('only a person or a personal token approves a tool call or changes Full Access', () => {
+    expect(cliTokenDenied(personal, 'POST', '/agent/conversations/c1/tool-approvals/t1')).toBeNull()
+    expect(cliTokenDenied(personal, 'PUT', '/agent/auto-mode/bypass')).toBeNull()
+    // Reading the mode stays open to them all.
+    expect(cliTokenDenied(run, 'GET', '/agent/auto-mode/bypass')).toBeNull()
+    expect(cliTokenDenied(agent, 'GET', '/agent/auto-mode/bypass')).toBeNull()
   })
 
   test('a task reacts as itself with message_react, not through the reactions route', () => {
