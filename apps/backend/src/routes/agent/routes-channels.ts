@@ -275,10 +275,17 @@ channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
   const replyTo = await replyQuote(channel, body.replyTo)
 
   if (replyTo) metadata.replyTo = replyTo
-  await postChannelMessage(channel, { id, text, metadata, files: upload ? [upload] : [] })
+  const posted = await postChannelMessage(channel, {
+    id,
+    text,
+    metadata,
+    files: upload ? [upload] : [],
+  })
+
   // Speaking in a channel is joining it, as it is anywhere else.
   if (userId !== channel.userId) await addConversationParticipants(channel.sessionId, [userId])
-  captureHumanInteraction(c, 'channel', teamId, channel.group ? 'group' : 'bot_chat')
+  // A resent id is the same message, counted once.
+  if (posted) captureHumanInteraction(c, 'channel', teamId, channel.group ? 'group' : 'bot_chat')
 
   return c.json({ id }, 201)
 })

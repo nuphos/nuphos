@@ -34,10 +34,17 @@ let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
-// The in-memory store has no bulkWrite, so the transcript append is recorded.
+// The in-memory store has no bulkWrite, so the transcript append is recorded, and its ids kept
+// for the resend check.
 useAgentDb({
   appendConversationMessages: async (data) => {
     appended.push(data)
+    for (const message of data.messages)
+      await memory.collection('agent_messages').insertOne({
+        sessionId: data.sessionId,
+        userId: data.userId,
+        messageId: message.id,
+      })
 
     return true
   },
@@ -497,6 +504,16 @@ describe('capturing a person posting to a channel', () => {
       team_id: TEAM,
       channel_kind: 'bot_chat',
     })
+  })
+
+  test('a client resending the same id is captured once', async () => {
+    const channelId = await createChannel()
+    const resend = () =>
+      send('POST', `/conversations/${channelId}/channel-messages`, { id: 'retry-1', text: 'hi' })
+
+    expect((await resend()).status).toBe(201)
+    expect((await resend()).status).toBe(201)
+    expect(events).toHaveLength(1)
   })
 
   test('a Bot token, an agent token and an agent run post as agents and are not captured', async () => {
