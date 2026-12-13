@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">이 휴대전화 사용</string>
     <string name="phone_runtime_use_body">이 휴대전화에서 에이전트를 실행합니다. 중지할 때까지 컴퓨터 목록에 포함됩니다.</string>
     <string name="phone_runtime_stop">중지</string>
+    <string name="phone_dl_check">다운로드 확인 중…</string>
+    <string name="phone_dl_wait">네트워크 대기 중…</string>
+    <string name="phone_dl_metered">데이터 요금이 부과되는 연결로 다운로드할까요? 크기는 아직 알 수 없습니다.</string>
+    <string name="phone_dl_install">설치 중…</string>
+    <string name="phone_dl_play_size">Google Play에서 %1$s 다운로드를 확인하세요.</string>
+    <string name="phone_dl_play">Google Play에서 다운로드를 확인하세요.</string>
+    <string name="phone_dl_progress">다운로드 중 · %1$d%% · %2$s / %3$s</string>
+    <string name="phone_dl_unknown">다운로드 중 · %1$s 받음, 전체 크기 알 수 없음</string>
+    <string name="phone_dl_network">다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="phone_dl_storage">저장 공간을 확보하고 다시 시도하세요.</string>
+    <string name="phone_dl_unsupported">이 기기에서 런타임을 사용할 수 없습니다.</string>
+    <string name="phone_dl_failed">다운로드하지 못했습니다. 다시 시도하세요.</string>
+    <string name="phone_dl_cancel">다운로드 취소</string>
 </resources>

@@ -30,3 +30,5 @@ include(":baselineprofile")
 
 // Synthetic cross-UID sender is never part of a production build.
 if (providers.gradleProperty("nuphosIsolatedShareFixture").orNull == "true" || providers.gradleProperty("nuphosIsolatedPersistentShareFixture").orNull == "true") include(":share-sender")
+
+if (providers.gradleProperty("nuphosRuntimeOnDemand").orNull == "true") include(":phoneruntime")
