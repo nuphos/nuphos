@@ -49,4 +49,31 @@ describe('cron', () => {
     expect(isValidCronExpression('0 0 9 * * 1-5')).toBe(false)
     expect(isValidCronExpression('0 25 * * *')).toBe(false)
   })
+
+  test('rejects hashed fields the scheduler cannot run', () => {
+    for (const expression of ['H 0 * * *', 'H/5 * * * *', '0 H(0-3) * * *', '0 0 H * *']) {
+      expect(isValidCronExpression(expression)).toBe(false)
+    }
+    expect(isValidCronExpression('0 9 * * THU')).toBe(true)
+    expect(isValidCronExpression('0 9 * * mon,thu')).toBe(true)
+  })
+
+  test('runs the spread schedule at its leading second', () => {
+    const next = nextCronRun('17 0 9 * * *', new Date('2026-09-23T10:00:00Z'))
+
+    expect(next.toISOString()).toBe('2026-09-24T09:00:17.000Z')
+  })
+
+  test('finds the previous run for missed-run detection', () => {
+    const prev = parseUtcCron('0 9 * * 1-5', new Date('2026-09-28T08:00:00Z'), 'Asia/Taipei')
+      .prev()
+      .toDate()
+
+    expect(prev.toISOString()).toBe('2026-09-28T01:00:00.000Z')
+  })
+
+  test('previews upcoming runs in the schedule time zone', () => {
+    expect(nextCronRuns('0 9 * * *', 1, 'Asia/Taipei')[0]).toMatch(/T01:00:00\.000Z$/)
+    expect(nextCronRuns('not a cron', 3)).toEqual([])
+  })
 })

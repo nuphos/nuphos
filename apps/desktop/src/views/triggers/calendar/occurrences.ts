@@ -1,4 +1,4 @@
-import cronParser from 'cron-parser'
+import { CronExpressionParser } from 'cron-parser'
 
 import type { ScheduleEvent } from './model'
 import type { AgentConversation, AgentTrigger } from '../../../api'
@@ -28,7 +28,7 @@ export function cronOccurrencesInRange(
   try {
     // currentDate is exclusive, so step back 1ms to include a fire exactly at
     // range start; endDate is inclusive, so drop a fire exactly at range end.
-    const interval = cronParser.parseExpression(expression, {
+    const interval = CronExpressionParser.parse(expression, {
       currentDate: new Date(start.getTime() - 1),
       endDate: end,
       tz: timeZone,
@@ -131,7 +131,7 @@ export function nextOccurrencesAfter(
   timeZone = 'UTC',
 ): Date[] {
   try {
-    const interval = cronParser.parseExpression(expression, { currentDate: after, tz: timeZone })
+    const interval = CronExpressionParser.parse(expression, { currentDate: after, tz: timeZone })
 
     return Array.from({ length: count }, () => interval.next().toDate())
   } catch {

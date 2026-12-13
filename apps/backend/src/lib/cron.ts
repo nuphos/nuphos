@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import cronParser from 'cron-parser'
+import { CronExpressionParser } from 'cron-parser'
 
 /** Existing schedules default to UTC, whatever the host's zone. */
 export const CRON_TIME_ZONE = 'UTC'
@@ -16,7 +16,7 @@ export function isValidTimeZone(timeZone: string): boolean {
 }
 
 export function parseUtcCron(expression: string, currentDate?: Date, timeZone = CRON_TIME_ZONE) {
-  return cronParser.parseExpression(expression, {
+  return CronExpressionParser.parse(expression, {
     tz: timeZone,
     ...(currentDate ? { currentDate } : {}),
   })
@@ -32,11 +32,22 @@ export function spreadWithinMinute(id: string, expression: string): string {
   return `${String(second)} ${expression.trim()}`
 }
 
+/**
+ * Jenkins-style hashed values (`H`, `H/5`, `H(0-29)`). cron-parser v5 accepts them with a random
+ * seed per parse, while the BullMQ scheduler that fires Triggers rejects them, so reject them here.
+ * `THU` is the only cron name containing an H.
+ */
+function hasHashedField(field: string): boolean {
+  return field.replace(/thu/gi, '').includes('H')
+}
+
 /** Classic 5-field form only: cron-parser also accepts a leading seconds field. */
 export function isValidCronExpression(expression: string): boolean {
   const trimmed = expression.trim()
+  const fields = trimmed.split(/\s+/)
 
-  if (trimmed.split(/\s+/).length !== 5) return false
+  if (fields.length !== 5) return false
+  if (fields.some(hasHashedField)) return false
   try {
     parseUtcCron(trimmed)
 
