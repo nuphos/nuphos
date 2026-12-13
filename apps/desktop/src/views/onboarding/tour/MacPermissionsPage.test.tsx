@@ -188,15 +188,19 @@ test('after Allow, Screen Recording still off offers Finder and a restart', asyn
   await page.unmount()
 })
 
-test('the Finder and restart help stays hidden once Screen Recording is on', async () => {
-  answers = [{ screen: true, accessibility: false }]
+test('the Finder and restart help goes away once Screen Recording reads on', async () => {
+  answers = [
+    { screen: false, accessibility: false },
+    { screen: true, accessibility: false },
+  ]
+  asked.length = 0
   const page = await render()
 
-  assert.deepEqual(
-    page.buttons().map((b) => b.textContent),
-    ['Allow', 'Later'],
-  )
   await act(() => page.buttons()[0].click())
+  assert.deepEqual(asked, ['screen'])
+  assert.match(page.container.textContent, /Show Nuphos in Finder/)
+
+  await wait(1_200)
   assert.doesNotMatch(page.container.textContent, /Show Nuphos in Finder/)
   await page.unmount()
 })
