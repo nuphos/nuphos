@@ -1,0 +1,157 @@
+---
+title: "Use your laptop"
+description: "Run Claude Code, Codex or Antigravity on your own laptop, and learn what happens when it sleeps or you close the lid."
+---
+
+This page helps you run agents on the laptop you already use. Your laptop
+becomes a [computer](/concepts) in your team, and the coding tools on it become
+runtimes. It is the quickest way to start, but work stops when your laptop
+sleeps.
+
+## Before you start
+
+- Install the [Nuphos desktop app](/desktop) and sign in. The app turns your
+  laptop into a computer. Without the app, use the [CLI](/cli#run-this-computer-as-a-runtime)
+  instead.
+- Have an account with the runtime's provider, such as a Claude or ChatGPT
+  plan.
+
+## Add a runtime on your laptop
+
+<Steps>
+  <Step title="Find your laptop's card">
+    Open **Settings → Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and
+    Linux). Your laptop's card is labeled **This computer**.
+  </Step>
+  <Step title="Choose a runtime">
+    Choose **+** on the card. The **New runtime** menu lists Claude Code,
+    Codex, Antigravity and the other runtimes. Nuphos installs the tool if it
+    is missing.
+  </Step>
+  <Step title="Sign in">
+    Follow the sign-in page that opens and approve access with your provider
+    account.
+  </Step>
+</Steps>
+
+You'll know it worked when the runtime shows **Online** on the card and you can
+pick it in the message box of a new Task.
+
+Nuphos keeps each runtime's settings apart from your own terminal setup. It may
+ask you to sign in even if the tool is already signed in in your terminal.
+
+A runtime on your laptop is private to you. To let teammates use it, see
+[Share your computer with teammates](/runtimes/overview#share-your-computer-with-teammates).
+
+### Antigravity
+
+Antigravity needs Antigravity CLI 1.5.0 or newer on your laptop. To install it
+yourself, run this in a terminal:
+
+<CodeGroup>
+
+```bash macOS and Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+
+</CodeGroup>
+
+On macOS and Windows, your laptop's default Antigravity runtime shares your
+operating system's keyring with `agy` in your terminal (so an existing terminal
+login is reused, and signing in with another account updates both). Extra
+Antigravity runtimes you add — and Linux accounts without an OS keyring — store
+their sign-in in a separate file instead and start signed out, with a dimmed
+tile that reads **Antigravity · Sign in**.
+
+{/* shot: runtime-antigravity-signed-out */}
+
+<Steps>
+  <Step title="Start the sign-in">
+    Choose **+** on the card, then **Sign in to Antigravity**. Or choose the
+    dimmed tile, then **Sign in**.
+  </Step>
+  <Step title="Sign in with Google">
+    Choose **Sign in with Google** and finish in your browser.
+  </Step>
+</Steps>
+
+You'll know it worked when the tile is no longer dimmed and shows **Online**.
+
+In the Nuphos desktop app, a `GEMINI_API_KEY` set in your shell does not reach
+Antigravity. To use a Gemini API key or Vertex AI, set it up as the runtime's
+**Custom provider** instead.
+
+## When your laptop sleeps
+
+A runtime on your laptop works only while the laptop is awake, the desktop app
+is open, and you are signed in to Nuphos.
+
+| What happens | Do your agents keep working? |
+| --- | --- |
+| The display turns off or the screen locks | Only if your Mac is kept awake (see below) |
+| Your laptop goes to sleep on its own | No, unless your Mac is kept awake |
+| You close the lid or choose **Sleep** | No |
+| You quit Nuphos or sign out | No |
+
+While your laptop is asleep, its runtimes are offline. Bots and Tasks on them
+cannot reply until the laptop wakes up and Nuphos reconnects. If the runtime has
+a [fallback](/runtimes/overview#when-a-runtime-runs-out), the work moves there
+instead.
+
+### Keep your Mac awake
+
+On a Mac, Nuphos can stop your Mac from going to sleep on its own.
+
+<Steps>
+  <Step title="Open the computer settings">
+    In **Settings → Computers**, open the **⋯** menu on **This computer** and
+    choose **Settings…**.
+  </Step>
+  <Step title="Choose when to stay awake">
+    Under **Prevent Mac auto-sleep**, choose one:
+
+    - **While local tasks are running**: only while an agent on this Mac is
+      working, waiting for your approval, or has a remote terminal open.
+    - **While signed in to Nuphos**: the whole time Nuphos is open and signed
+      in.
+
+    **Only while connected to power** is on by default, so a Mac on battery
+    still sleeps.
+
+  </Step>
+</Steps>
+
+You'll know it worked when the setting reads **Keeping this Mac awake**.
+
+The display can still turn off and the screen can still lock. Closing the lid
+or choosing **Sleep** still puts your Mac to sleep. Keeping your Mac awake uses
+more energy.
+
+In the same dialog, turn on **Open Nuphos at login** so Nuphos starts again
+after a restart.
+
+## What you can't do yet
+
+- Nuphos cannot keep a laptop awake with the lid closed. For work that must
+  continue overnight, use a [Box or your own server](/runtimes/overview#where-your-agents-can-run).
+- **Prevent Mac auto-sleep** is available on macOS only. On Windows and Linux,
+  use the system's power settings.
+- A runtime on your laptop stops when you quit Nuphos.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Use your own server" icon="server" href="/runtimes/your-server">
+    Keep a computer online 24/7.
+  </Card>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare Boxes, laptops and servers.
+  </Card>
+  <Card title="Desktop app" icon="desktop" href="/desktop">
+    Install the app and find your way around it.
+  </Card>
+</CardGroup>

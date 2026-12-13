@@ -1,0 +1,201 @@
+---
+title: "Use your own server"
+description: "Add a server you run as a computer that stays online 24/7, over SSH, with one command, or in Docker."
+---
+
+This page helps you add a server you already run, such as a cloud VM or a
+machine in your office, as a [computer](/concepts) for your team. Unlike a
+laptop, a server stays online after you close your laptop, so Bots and long
+Tasks keep working. You don't need a Box (cloud computer) or an Admin to do
+this.
+
+## Before you start
+
+- A Linux or macOS server that stays on, with a user account for Nuphos. A
+  separate account is safest, because agents act as that account.
+- Outgoing internet access. The server connects out to Nuphos, so you don't
+  open any ports.
+- An account with the runtime's provider, such as a Claude or ChatGPT plan.
+- Node.js 22 or later, unless you use Docker.
+
+Pick one way to add the server:
+
+| Method | Use it when |
+| --- | --- |
+| [Connect over SSH](#connect-over-ssh) | You can already reach the server with `ssh` from your laptop |
+| [Run one command](#run-one-command-on-the-server) | You have a terminal on the server |
+| [Run it in Docker](#run-it-in-docker) | You want the runtime in a container that restarts by itself |
+
+The first two install the Nuphos CLI and start `nuphos agent`, which sets
+itself up to keep running. See [How Nuphos keeps running](#how-nuphos-keeps-running).
+
+## Connect over SSH
+
+The desktop app signs in with your own SSH keys and ssh-agent, never with a
+password. Nuphos never sees your keys.
+
+<Steps>
+  <Step title="Open Add computer">
+    Open **Settings → Computers** (**⌘⇧E**) and choose **Add computer** →
+    **Your own computer**.
+  </Step>
+  <Step title="Enter the server">
+    In **SSH host**, type `user@host` or a host name from your SSH config.
+    Choose **Connect**.
+  </Step>
+  <Step title="Wait for it to come online">
+    Nuphos installs itself on the server and starts there. The dialog shows
+    **Waiting for** and the host name while it connects.
+  </Step>
+</Steps>
+
+You'll know it worked when the dialog says the server **is online and listed
+under Computers**.
+
+If the dialog says the host **is not a trusted host yet**, run `ssh <host>`
+once in a terminal to accept its key, then try again. If the server does not
+come online, read the log at `~/.nuphos-agent.log` on the server. Once Nuphos
+runs as a service, its log moves to the place listed in
+[How Nuphos keeps running](#how-nuphos-keeps-running).
+
+## Run one command on the server
+
+<Steps>
+  <Step title="Copy the command">
+    Open **Settings → Computers** and choose **Add computer** → **Your own
+    computer**. Under **Or run this on the machine**, choose **Copy**. The
+    command contains a token that works once and expires in an hour.
+  </Step>
+  <Step title="Run it on the server">
+    Paste the command into a terminal on the server. It looks like this:
+
+    ```bash
+    curl -fsSL https://nuphos.ai/install | sh -s -- --join <token>
+    ```
+
+    It installs the Nuphos CLI and starts `nuphos agent` with the token.
+
+  </Step>
+</Steps>
+
+You'll know it worked when the server appears under **Settings → Computers**.
+
+The server keeps its own sign-in after the first run, so it never needs the
+token again. See the [CLI reference](/cli#run-this-computer-as-a-runtime).
+
+## How Nuphos keeps running
+
+When you connect over SSH or run the command, `nuphos agent` checks what the
+server has and sets itself up accordingly:
+
+| Server | What `nuphos agent` does | Log | Stop it |
+| --- | --- | --- | --- |
+| Linux with systemd | Installs and starts the user service `nuphos-agent`, which restarts after a crash or a reboot | `journalctl --user -u nuphos-agent -f` | `systemctl --user disable --now nuphos-agent` |
+| macOS | Installs the LaunchAgent `ai.nuphos.agent`, which starts again when you sign in to the Mac | `~/Library/Logs/nuphos-agent.log` | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
+| Linux without systemd | Runs in the foreground. Over SSH, it keeps running in the background after `ssh` ends | `~/.nuphos-agent.log` when started over SSH | Stop the process |
+
+You don't need to write a service file yourself. If you already wrote one,
+remove it so the two don't run at the same time.
+
+On Linux, a user service starts at boot only if lingering is on for its
+account. Nuphos turns it on when the server allows that without a password.
+Otherwise it prints a reminder, and you run:
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+On macOS, the LaunchAgent starts when the user signs in to the Mac's desktop.
+To start it after a reboot without anyone signing in, turn on automatic login
+for that user.
+
+You'll know it worked when `systemctl --user status nuphos-agent` shows
+**active (running)**, or on macOS when the server's card under **Settings →
+Computers** shows its runtimes as **Online** after a restart.
+
+## Run it in Docker
+
+The `ghcr.io/nuphos/runtime` image joins your team the same way. Each image tag
+carries one coding tool, named at the end of the tag, such as
+`0.1.106-claude-code`. The
+[Docker Compose guide](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)
+lists the current tag. Inside the container, Nuphos runs in the foreground, and
+Docker's restart policy keeps it running.
+
+<Steps>
+  <Step title="Save the token">
+    Copy the command from **Add computer** → **Your own computer**, as above.
+    Put only the token in a file named `nuphos.env`:
+
+    ```bash nuphos.env
+    NUPHOS_JOIN_TOKEN=<token>
+    ```
+
+  </Step>
+  <Step title="Start the container">
+    ```bash
+    docker run -d --name nuphos-runtime --restart unless-stopped \
+      --env-file nuphos.env \
+      -v nuphos-runtime-home:/home/node \
+      ghcr.io/nuphos/runtime:0.1.106-claude-code
+    ```
+
+    The container saves its own sign-in in the `nuphos-runtime-home` volume, so
+    it reconnects after a restart. Leave the token in `nuphos.env`: it is used
+    only once, but a container started without it forgets its sign-in.
+
+  </Step>
+  <Step title="Sign in to the coding tool">
+    Once the container appears under **Settings → Computers**, select its
+    runtime tile (such as **Claude Code**) and choose **Sign in** to sign in
+    from Nuphos — or for Claude Code, choose **Use a token from Vault** (see
+    [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
+    container stores each runtime's login inside its own isolated directory on
+    the `nuphos-runtime-home` volume (`CLAUDE_CONFIG_DIR` for Claude Code), a
+    plain `docker exec … claude auth login` writes to the container's default
+    home and leaves the runtime signed out.
+  </Step>
+</Steps>
+
+You'll know it worked when the container appears under **Settings →
+Computers** and its runtime shows **Online**. If it does not appear, run
+`docker logs nuphos-runtime`.
+
+If your team uses a self-hosted Nuphos, also set `NUPHOS_API_URL` in
+`nuphos.env` to your backend's address. See [Self-host Nuphos](/self-host).
+
+## Share the server with your team
+
+A new server is private to you. To let teammates run their Bots and Tasks on it,
+open its card's **⋯** menu and choose **Manage access…**. See
+[Share your computer with teammates](/runtimes/overview#share-your-computer-with-teammates).
+
+<Warning>
+  Anyone with **Use** access acts as the server's user account. They can reach
+  its files and every sign-in on it. Give Nuphos its own user account on the
+  server, with only the access it needs.
+</Warning>
+
+## What you can't do yet
+
+- On Linux without systemd, Nuphos has no service to install, so nothing
+  starts it again after a reboot. Use Docker's restart policy or your own
+  process manager.
+- The desktop app cannot connect with an SSH password. Use a key, or run the
+  command on the server.
+- If you remove the server from **Settings → Computers**, you need a new token
+  to add it again.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Add more runtimes and set a fallback.
+  </Card>
+  <Card title="CLI" icon="terminal" href="/cli">
+    Every `nuphos` command, including `nuphos agent`.
+  </Card>
+  <Card title="Self-host Nuphos" icon="server" href="/self-host">
+    Run the whole Nuphos service on your own servers.
+  </Card>
+</CardGroup>

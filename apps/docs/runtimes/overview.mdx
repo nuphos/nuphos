@@ -1,0 +1,214 @@
+---
+title: "Computers and runtimes"
+description: "Choose where your agents run: a Box (cloud computer), your laptop or your own server, and add Claude Code, Codex and more."
+---
+
+This page helps you decide where your agents run and add the coding tools they
+run with. Read it before you add your first computer, or when you want work to
+keep going while your laptop is closed.
+
+Three words describe where work happens. The [Glossary](/concepts) has the full
+list.
+
+- A **computer** is a machine that runs your agents. It can be a Box, your
+  laptop with the Nuphos desktop app, or a server you run.
+- A **Box (cloud computer)** is a computer Nuphos runs for your team. It stays
+  online 24/7 and has its own desktop. You rent one from Nuphos.
+- A **runtime** is one coding tool, such as Claude Code or Codex, installed
+  and signed in on a computer. Every Bot and Task runs on one runtime.
+
+## Where your agents can run
+
+| Computer | Stays online when your laptop sleeps | Who can add it | Best for |
+| --- | --- | --- | --- |
+| **Box (cloud computer)** | Yes | An Admin | Bots, triggers and long Tasks that run all day |
+| **Your laptop** | No | Any member | Trying Nuphos, and Tasks on code you have open |
+| **Your own server** | Yes, if the server stays on | Any member | 24/7 work on hardware or a cloud account you already have |
+
+All three appear together in **Settings → Computers**. Open it with
+**Computers & runtimes** in the team menu, or press **⌘⇧E** (**Ctrl+Shift+E**
+on Windows and Linux). Each computer has a card that lists its runtimes and
+their status.
+
+{/* shot: computers-overview */}
+
+- To use your laptop, see [Use your laptop](/runtimes/your-laptop).
+- To run a computer around the clock on your own hardware, see
+  [Use your own server](/runtimes/your-server).
+
+## Supported runtimes
+
+Each runtime signs in with your own account at its provider. Nuphos does not
+replace that account.
+
+| Runtime | Signs in with | On a Box | On your own computer |
+| --- | --- | --- | --- |
+| **Claude Code** | Your Claude account, or a token from Vault | Yes | Yes |
+| **Codex** | Your ChatGPT account | Yes | Yes |
+| **OpenCode** | A model provider, or no sign-in on OpenCode's free models | Yes | Yes |
+| **Grok Build** | Your xAI account | Yes | Yes |
+| **Antigravity** | Your Google account | Yes | Yes, with Antigravity CLI 1.5.0 or newer |
+
+A computer can also run **Hermes Agent**, and in preview **DeepSeek Harness**,
+**Pi**, **Cursor**, **CodeBuddy** and **MiniMax Code**. Each signs in with its
+own provider account. Nuphos installs the tool when it is missing. It installs
+Cursor, CodeBuddy and MiniMax Code on macOS and Linux only, not on Windows. To
+run another agent program on your laptop, see [Custom agents](/agent/custom-acp).
+
+You pick the model and reasoning effort for a Task in the message box. A Bot's
+runtime and model are set in its **Bot details**, under **Runtime**. Only the
+Bot's owner can change them.
+
+## Add a runtime
+
+You need an account with the runtime's provider, such as Claude or ChatGPT.
+Anyone can add a runtime to a computer they manage. Only an **Admin** can rent
+a Box.
+
+<Steps>
+  <Step title="Open your computers">
+    Open **Settings → Computers** (**⌘⇧E**). If the computer is not listed
+    yet, choose **Add computer** and pick one:
+
+    - **Rent a computer from Nuphos** adds a Box. Pick a name, a size and who
+      can use it, then choose **Create computer**. Only Admins see this choice.
+      The first Box asks an Admin to choose a computer plan.
+    - **Your own computer** adds a laptop or server you run. See
+      [Use your own server](/runtimes/your-server).
+
+  </Step>
+  <Step title="Choose a runtime">
+    On the computer's card, choose **+**. The **New runtime** menu lists the
+    runtimes you can add. A runtime you added but have not signed in to shows
+    **Sign in to** and its provider instead.
+
+    {/* shot: runtime-add-menu */}
+
+  </Step>
+  <Step title="Sign in">
+    Nuphos opens the provider's sign-in page. Approve access, then paste the
+    code or address it shows if it asks. The sign-in stays on that computer.
+
+    For Claude Code you can instead choose **Use a token from Vault**. Create a
+    token with `claude setup-token`, save it in your [Vault](/security/vault),
+    and share it with the computer. The runtime reads the token each time it
+    starts. Unsharing the item signs the runtime out. The token cannot read
+    plan usage directly, so Nuphos sends a one-token message and reads the
+    usage from the reply. Each read is a real message, so it can start a new
+    5-hour usage window on an idle account.
+
+  </Step>
+  <Step title="Start a Task">
+    Choose **New task** in the sidebar and pick the runtime in the message box.
+  </Step>
+</Steps>
+
+You'll know it worked when the runtime on the computer's card shows **Online**.
+
+If it shows **Sign in required**, open the runtime's **⋯** menu and choose
+**Sign in again**. If the whole computer is offline, check that it is turned on
+and that Nuphos is running there.
+
+## Share your computer with teammates
+
+A computer starts private to the person who added it. You can let teammates run
+their own Bots and Tasks on it.
+
+<Steps>
+  <Step title="Open the computer's access settings">
+    In **Settings → Computers**, open the computer card's **⋯** menu and choose
+    **Manage access…**.
+  </Step>
+  <Step title="Pick who can use it">
+    Turn on **Everyone in this team, including people who join later** to include
+    everyone. Or pick a level for each person:
+
+    - **No access**: they cannot see or use the computer.
+    - **Use**: their Bots and Tasks can run on it.
+    - **Manage**: they can also add runtimes, rename the computer and share it
+      with others. Only the owner can choose who manages it.
+
+  </Step>
+  <Step title="Save">
+    Choose **Save**.
+  </Step>
+</Steps>
+
+You'll know it worked when your teammate can pick the computer's runtimes when
+they start a Task.
+
+<Warning>
+  **Use** access shares this computer's account: its files, sign-ins, desktop
+  and running chats. A teammate's agent can reach whatever your sign-ins on that
+  computer reach. Share only with people you trust.
+</Warning>
+
+In **Settings → Computers**, you see only the computers you own or that are
+shared with you, and **Delete** appears only for the computer's owner. An Admin
+cannot run work on a teammate's computer or Box unless it is shared with them
+(the backend API allows an Admin to delete a team Box, while personal laptops
+and servers can only be removed by their owner).
+
+## When a runtime runs out
+
+Each runtime can name another runtime to take over when it is out of usage,
+unreachable, or fails a turn. Set it in the **Fallback** section of the
+runtime's card in **Settings → Computers**. The choice applies to the whole
+team. A computer's managers set it for that computer's runtimes, and an Admin
+sets it for the others. The Task's transcript says when and why it moved.
+
+## What Nuphos adds to a runtime
+
+The runtime does the thinking. For each Bot or Task, Nuphos gives it:
+
+- the cloud accounts and connectors selected for it
+- built-in skills and the skills your team wrote
+- shared team memory, instructions and approvals
+- one transcript that every teammate in the Task can read and steer
+
+Nuphos signs each agent in with a short-lived token that works only for its own
+team and Task. It fetches cloud credentials when they are needed instead of
+copying every connected account onto the computer. See
+[Access control](/security/access-control) and
+[IAM trust model](/security/iam-trust).
+
+## Usage and billing
+
+Model usage runs on the account the runtime signs in with, such as your Claude
+or ChatGPT plan. It does not use Nuphos credits. Your provider's terms and
+limits apply, and Nuphos does not exempt you from them. A Box is billed through
+your team's computer plan. See [Plans & billing](/billing).
+
+## Move a Task to another computer
+
+Use the runtime picker in a Task to move future work to another runtime. The
+transcript moves with it. Files, installed tools and sign-ins do not. Push your
+code changes and prepare the destination before you move, and keep the old
+computer until the new one has everything the Task needs.
+
+## What you can't do yet
+
+- A runtime on your laptop runs only while the Nuphos desktop app is open and
+  your laptop is awake. See [Use your laptop](/runtimes/your-laptop).
+- Nuphos does not install the Cursor, CodeBuddy or MiniMax Code CLIs on
+  Windows.
+- A self-hosted Nuphos rents Boxes only if `INSTABOX_API_KEY` is set on the
+  server or an Admin connects the team's own instabox account (see
+  [Bring your own instabox account](/connectors/instabox)). Otherwise use your
+  own servers instead — see [Self-host Nuphos](/self-host).
+- The transcript is not a backup of a computer's disk. Deleting a Box deletes
+  its files.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Use your laptop" icon="laptop" href="/runtimes/your-laptop">
+    Add Claude Code, Codex or Antigravity on the computer you use every day.
+  </Card>
+  <Card title="Use your own server" icon="server" href="/runtimes/your-server">
+    Keep a computer online 24/7 with one command or Docker.
+  </Card>
+  <Card title="Plans & billing" icon="credit-card" href="/billing">
+    See what a Box costs and how computer plans work.
+  </Card>
+</CardGroup>

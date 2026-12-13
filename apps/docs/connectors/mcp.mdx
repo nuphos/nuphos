@@ -106,7 +106,7 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | Tool | What it does |
 | --- | --- |
 | `nuphos_list_teams` | Lists your teams and their `team_id`. Call this first. |
-| `nuphos_list_runtimes` | Lists the [runtimes](/agent/runtime) you can start a Task on in a team, and whether each is available now. |
+| `nuphos_list_runtimes` | Lists the [runtimes](/runtimes/overview) you can start a Task on in a team, and whether each is available now. |
 | `nuphos_ask` | Sends a prompt. Needs a `team_id`. Pass a `runtime_id` to start a new Task, with an optional `model` and `effort`, or a `session_id` to continue one. Waits for the answer unless you pass `wait: false`. A new Task can also take `full_access`, `parent_session_id` to start it under one of your Bots, and `webhook_id` to send its events to a team webhook. Pass `request_id` to answer a question or approve a tool call from `nuphos_check`. |
 | `nuphos_check` | Shows where a Task stands: `running`, `waiting_for_input`, `completed` with the answer, or `failed`, plus any questions or approvals waiting for you. `from_index` returns part of its history. |
 | `nuphos_events` | Streams the running turn: text, reasoning and tool calls after a `cursor`. |
@@ -193,7 +193,7 @@ backend's public URL in every step above.
   <Card title="Approvals" icon="shield-check" href="/use/approvals">
     See which changes wait for you.
   </Card>
-  <Card title="Runtimes" icon="microchip" href="/agent/runtime">
+  <Card title="Runtimes" icon="microchip" href="/runtimes/overview">
     Choose what runs your Tasks.
   </Card>
 </CardGroup>

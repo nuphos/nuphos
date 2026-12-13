@@ -67,12 +67,16 @@
     },
     {
       "group": "Computers & Runtimes",
-      "pages": ["runtimes/cloud-computer"]
+      "pages": [
+        "runtimes/overview",
+        "runtimes/cloud-computer",
+        "runtimes/your-laptop",
+        "runtimes/your-server"
+      ]
     },
     {
       "group": "Agents",
       "pages": [
-        "agent/runtime",
         "agent/custom-acp",
         "agent/memory",
         "agent/instructions",
@@ -247,6 +251,10 @@
     {
       "source": "/agent/approvals",
       "destination": "/use/approvals"
+    },
+    {
+      "source": "/agent/runtime",
+      "destination": "/runtimes/overview"
     }
   ]
 }
