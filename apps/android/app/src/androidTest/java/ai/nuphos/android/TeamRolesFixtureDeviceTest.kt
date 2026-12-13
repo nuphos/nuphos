@@ -124,6 +124,7 @@ class TeamRolesFixtureDeviceTest {
         shows("Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.")
         compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
         compose.onNodeWithTag("member-menu:ed").assertIsDisplayed()
+        bothThemes("team-roles-invite-collapsed")
         compose.onNodeWithTag("role-summary").performClick()
         // An invite starts as Editor: credentials yes, members no.
         compose.onNodeWithTag("can:use-credentials").assertExists()
@@ -189,6 +190,7 @@ class TeamRolesFixtureDeviceTest {
         renderInvitation("VIEWER")
         shows("Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
         compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
+        bothThemes("team-roles-invitation-collapsed")
         compose.onNodeWithTag("role-summary").performClick()
         compose.onNodeWithTag("can:view-team").assertExists()
         compose.onNodeWithTag("can:query-databases").assertExists()
