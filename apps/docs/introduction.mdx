@@ -1,45 +1,64 @@
 ---
 title: "Introduction"
-description: "The open source Grok Bot alternative for teams: shared sessions, tools, skills and memory."
+description: "Nuphos gives your team AI Bots that work on real computers, use your tools and keep going after you close your laptop."
 ---
 
-Nuphos is where your team works with the coding agents it already uses. Bring
-Claude Code, Codex or another supported runtime into a session teammates can
-join and steer together. Run the work on your computer, a server you manage, or
-a computer from Nuphos, and continue from Desktop or your phone.
+Nuphos is the open source Grok Bot alternative for teams (it is not affiliated
+with xAI). It gives you and your team AI helpers called **Bots**. You ask a Bot
+for something in plain language, and it does the work on a real computer: it
+writes and reviews code, looks into an incident, checks a cloud account or
+drafts a reply.
 
-Use it to build and review code, investigate an incident, query a connected
-system, or automate recurring work. Cloud infrastructure is one use case; you
-do not need an AWS or GCP account to start a coding task.
+You don't need to be a developer, and you don't need a cloud account to start.
 
-## A workspace around your agents
+## What you can do with Nuphos
 
-- **Work together.** Share a conversation and see the same messages, tool calls
-  and results. Invite a teammate when you need another person to steer the work.
-- **Choose where work runs.** A local runtime uses your computer. A remote or
-  cloud runtime keeps running independently of your laptop.
-- **Share capabilities.** Team skills, instructions, memory and connected tools
-  give agents reusable context. Personal settings have their own scope.
-- **Connect the systems you use.** Add repositories, issue trackers, databases,
-  observability tools or cloud accounts when the task needs them. Select which
-  connections the conversation may use.
-- **Keep control.** Provider permissions bound access, runtime permission modes
-  govern action prompts, and approvals let you review high-risk cloud changes.
+- **Talk to a Bot.** A [Bot](/concepts#bot) is a teammate that remembers your
+  work. Ask it questions, give it jobs and come back to the same chat later.
+- **Hand off one-off jobs.** A [Task](/concepts#task) sends a single job, such
+  as "fix this failing test", to an AI tool like Claude Code or Codex.
+- **Work as a team.** Invite teammates, talk to Bots together in a
+  [Group Chat](/concepts#group-chat) and steer the same work.
+- **Answer only when needed.** Questions and approvals from your Bots land in
+  your [Inbox](/concepts#inbox), so you don't have to watch every step.
+- **Choose where the work runs.** Use your own computer, or a
+  [Box (cloud computer)](/concepts#box-cloud-computer) that keeps working
+  after you close your laptop.
+- **Connect your tools.** Add [connectors](/connectors/overview) for GitHub,
+  Linear, Slack, AWS and more when a job needs them.
+- **Stay in control.** Your Bots ask before risky cloud changes, and they can
+  only use the accounts and permissions you connect.
 
-## Start here
+New to these words? Read [Core concepts](/concepts) for a short glossary.
 
-Follow the [Quickstart](/quickstart) to run your first coding task. Read
-[Core concepts](/concepts) for the difference between a session, runtime and
-computer, or [Desktop app](/desktop) for the tools beside the conversation.
+## Get Nuphos
 
-Desktop is available for macOS, Windows and Linux. Use the
-[iOS app](https://apps.apple.com/app/nuphos/id6812533633) to continue on your phone,
-or the [CLI](/cli) from a terminal.
+- **Desktop:** macOS, Windows and Linux, from
+  [nuphos.ai/download](https://nuphos.ai/download).
+- **Phone:** [iOS app](https://apps.apple.com/app/nuphos/id6812533633) on the App
+  Store and [Android app](https://play.google.com/store/apps/details?id=ai.nuphos.android)
+  on Google Play, to follow your Bots and answer your Inbox on the go.
+- **Terminal:** the [Nuphos CLI](/cli).
 
-Nuphos is open source under Apache 2.0 at
-[github.com/nuphos/nuphos](https://github.com/nuphos/nuphos). Use Nuphos Cloud at
-[nuphos.ai](https://nuphos.ai), or [self-host](/self-host) the stack.
+Use Nuphos Cloud at [nuphos.ai](https://nuphos.ai), or
+[host it yourself](/self-host). Nuphos is open source under Apache 2.0 at
+[github.com/nuphos/nuphos](https://github.com/nuphos/nuphos).
+
+<Note>
+  Nuphos changes quickly. If a button or option in your app looks different from
+  these docs, check that your app is up to date.
+</Note>
 
 Need help? Email [hello@nuphos.com](mailto:hello@nuphos.com) or open an issue on
-[GitHub](https://github.com/nuphos/nuphos/issues). Features evolve quickly; check
-your app and backend versions when an option differs from these docs.
+[GitHub](https://github.com/nuphos/nuphos/issues).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Sign in, get your team and meet your first Bot in about five minutes.
+  </Card>
+  <Card title="Core concepts" icon="book-open" href="/concepts">
+    Learn what Bots, Tasks, computers and runtimes are.
+  </Card>
+</CardGroup>
