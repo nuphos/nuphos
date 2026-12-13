@@ -50,23 +50,29 @@ Use the controls at the top of the page:
 | --- | --- |
 | **Tasks** / **All events** | Show one row per Task, or every event in order, newest first |
 | **Team** / **Mine** | Show activity from the whole team, or only your own |
-| **Mutations only** | Show only actions that change something: Skill changes, commands, and outgoing messages |
+| **Mutations only** | Show only actions that change something: Skill changes, commands, database changes, and Slack messages |
 | Time range | Pick **Last 24h**, **Last 7 days**, **Last 30 days**, or **All time** |
 
 The search box only searches the rows already loaded on the page. Select **Load more** to load older rows.
 
 ## See the details of an event
 
-Select a row to open its details on the right. There you can read each event in order. Select **View task** to open the Task itself.
+Select a row to open its details on the right. There you can read each event in order, or select **View task** to open the Task itself. Opening the details of a **Private session** row requires read access to that Task, so other members’ private Tasks won’t load their details.
 
 {/* shot: audit-log-event-detail — The details panel of an Audit log row, listing events and the View task button */}
 
 ## Check that nothing was changed
 
-Each entry is linked to the one before it with a hash, so changing an old entry breaks the chain. Open a Task row to run live hash-chain verification on its entries; the **Integrity** badge shows whether the record is intact.
+Each entry is linked to the one before it with a hash, so changing an old entry breaks the chain. Open a Task row to run live hash-chain verification on its entries.
 
-- **verified** means an entry still matches what was recorded.
-- **Integrity violated** means something was changed after it was recorded. Treat it as a sign that you need to look into it.
+The Task-level **Integrity** badge shows the state of the whole chain (shown in compact form in the **Tasks** table as `live`, `sealed`, `anchored`, or `violated`):
+
+- **Live · chain intact** — the active hash chain is intact.
+- **Sealed · WORM** — the record is sealed in write-once storage.
+- **Anchored** — the chain hash has been anchored externally.
+- **Integrity violated** — the chain does not match what was recorded. Treat it as a sign that you need to look into it.
+
+Inside the details panel, each individual event also shows a verification mark: **verified** when the event’s content matches its chained hash, or **divergent** when it does not match.
 
 ## Export for compliance
 
