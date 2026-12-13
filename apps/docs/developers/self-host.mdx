@@ -1,0 +1,147 @@
+---
+title: "Run your own Nuphos server"
+description: "Host the whole Nuphos service yourself with Docker Compose, Kubernetes (Helm) or Railway, and point the apps at it."
+---
+
+This page helps you run the whole Nuphos service on infrastructure you control,
+instead of using nuphos.ai. Nuphos is open source, so your team can host its own
+server: the database, file storage and backend that the apps sign in to.
+
+<Note>
+  **Only want your agents to run on your own machine?** You don't need your own
+  Nuphos server for that. Keep using nuphos.ai and add your server as a
+  [computer](/concepts) with
+  [`nuphos agent`](/developers/cli#run-this-computer-as-a-runtime). See
+  [Runtimes and computers](/runtimes/overview).
+</Note>
+
+## What you run
+
+A Nuphos server has four parts:
+
+- **MongoDB**, which stores your teams, Tasks and settings
+- **S3-compatible storage** for files (the guides use RustFS)
+- **The backend**, which the desktop, mobile and CLI apps talk to
+- **A runtime** that joins your team as a computer and runs the agents. It is
+  optional and can run on any other machine.
+
+The deployment guides live next to the code in
+[nuphos/nuphos](https://github.com/nuphos/nuphos) and are kept up to date there.
+Pick one:
+
+| Option | Use it for | What you need | Guide |
+| --- | --- | --- | --- |
+| **Docker Compose** | Trying Nuphos on one machine | Docker with Compose v2.24 or later | [`deploy/compose`](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md) |
+| **Kubernetes (Helm)** | Running on a cluster you already operate | Kubernetes 1.27 or later with an Ingress controller, and two DNS names with TLS | [`deploy/helm`](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md) |
+| **Railway** | A managed deployment without your own servers | A Railway account and two custom domains | [`deploy/railway`](https://github.com/nuphos/nuphos/blob/main/deploy/railway/README.md) |
+
+The Docker Compose stack is for development. It listens on `127.0.0.1` only and
+keeps secrets in a local `.env` file, so do not expose it to the internet.
+
+## Set up your server
+
+<Steps>
+  <Step title="Deploy with a guide">
+    Follow the guide you picked. You'll know it worked when your backend's
+    `/health/ready` address returns 200.
+  </Step>
+  <Step title="Create the first user and team">
+    Run `nuphos-admin bootstrap` in the backend container. For example, with
+    Docker Compose:
+
+    ```bash
+    docker compose exec backend nuphos-admin bootstrap --email you@example.com --team Ops
+    ```
+
+    It prints the team ID and a sign-in code that works for 10 minutes. Running
+    it again reuses the same user and team.
+
+  </Step>
+  <Step title="Point the app at your server">
+    On the sign-in screen of the desktop app, choose **Self-hosted? Set API
+    endpoint** and enter your backend's address. Then choose **Continue with
+    email** with the address and code from the previous step.
+  </Step>
+  <Step title="Join a runtime">
+    Print a one-time join token for your team in the backend container:
+
+    ```bash
+    nuphos-admin join-token --team <team-id> --label my-runtime
+    ```
+
+    Give it to the runtime in your guide, or to any server with
+    `NUPHOS_API_URL=<backend-url> nuphos agent --join -`. Then sign the runtime
+    in to your own Claude account from its card under **Settings → Computers**.
+
+  </Step>
+</Steps>
+
+You'll know it worked when the runtime shows **Online** in **Settings →
+Computers** and you can start a Task on it.
+
+## Sign-in options
+
+- **Email codes** need an email provider. Set a Resend API key and a sender on a
+  domain verified in Resend. Without one, email is never sent: run
+  `nuphos-admin sign-in-code --email <email>` for each person just before they
+  choose **Continue with email**.
+- **Continue with Google** needs a Google OAuth client on your backend. The Helm
+  guide shows the settings.
+- **Single sign-on** through an OpenID Connect provider, such as Logto, is set
+  up in the Helm guide. Desktop and iOS show the button. Android does not offer
+  it yet.
+
+## Connect the apps
+
+- **Desktop and iOS:** choose **Self-hosted? Set API endpoint** on the sign-in
+  screen.
+- **Android:** choose **Server settings** on the welcome screen and enter your
+  backend's HTTPS address. A self-hosted Android app gets no push notifications,
+  only local ones.
+- **CLI:** set `NUPHOS_API_URL` to your backend's address. See the
+  [CLI](/developers/cli#environment-variables).
+
+## Cloud accounts
+
+AWS, GCP and the other cloud providers must trust *your* backend's identity, not
+nuphos.ai's. Set up your backend's issuer and use the values its binding dialogs
+show. OAuth callbacks and your public backend address must match your
+deployment. See the [IAM trust model](/security/iam-trust).
+
+## Operate and upgrade
+
+- Write down the backend, desktop app, CLI and runtime versions before an
+  upgrade. Use the release notes and your guide for matching image tags and
+  settings.
+- Keep MongoDB data, file storage and runtime files in the volumes or services
+  your guide describes. Keep the runtime's home volume when you redeploy: it
+  holds its sign-ins and files.
+- Back up your data and settings before an upgrade. A restart is not a backup,
+  and going back to an older image may not undo a database change.
+- After an upgrade, sign in from a client and run a short Task to check it.
+- Health reports to Nuphos are off unless you set `NUPHOS_TELEMETRY_KEY`. The
+  Docker Compose guide lists exactly what is sent.
+
+## What you can't do yet
+
+- A self-hosted server cannot rent a Box (cloud computer). Run your runtimes on
+  your own machines instead.
+- The guides deploy without Redis, so scheduled Triggers do not run.
+- The backend's own model calls, such as Task titles and starter suggestions,
+  need model credentials the guides do not set up. Chat on a runtime works
+  without them.
+- Managed backups and the operations tooling of nuphos.ai are not included.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Command line (CLI)" icon="terminal" href="/developers/cli">
+    Sign in and run a server as a computer with `nuphos agent`.
+  </Card>
+  <Card title="Runtimes and computers" icon="microchip" href="/runtimes/overview">
+    Add runtimes and share computers with your team.
+  </Card>
+  <Card title="IAM trust model" icon="shield" href="/security/iam-trust">
+    Connect cloud accounts to your own server.
+  </Card>
+</CardGroup>
