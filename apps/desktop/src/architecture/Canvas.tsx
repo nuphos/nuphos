@@ -4,7 +4,7 @@ import { useCallback, useInsertionEffect, useRef, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 
 import { useTheme } from '../hooks/useTheme'
-import { DEFAULT_FIT_PADDING, REACT_FLOW_12_DEFAULTS } from '../lib/reactFlow'
+import { DEFAULT_FIT_PADDING, reactFlowProps } from '../lib/reactFlow'
 
 import { Canvas3D } from './canvas/Canvas3D'
 import { buildFlowEdges, buildFlowNodes } from './canvas/graph'
@@ -208,8 +208,7 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
               <ReactFlow
                 nodes={rfNodes}
                 edges={rfEdges}
-                {...REACT_FLOW_12_DEFAULTS}
-                forceColorMode={colorMode}
+                {...reactFlowProps(colorMode)}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
                 onNodesChange={onNodesChange}

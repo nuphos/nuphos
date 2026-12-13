@@ -19,6 +19,7 @@ test('fitPadding keeps the pixel padding React Flow 12 applied', () => {
       const drift = Math.abs(
         v13Pixels(fitPadding(fraction), viewport) - v12Pixels(fraction, viewport),
       )
+
       assert.ok(drift <= 1, `fraction ${String(fraction)} at ${String(viewport)}px`)
     }
   }

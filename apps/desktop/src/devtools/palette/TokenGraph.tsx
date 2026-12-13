@@ -5,7 +5,7 @@ import type { Edge, Node } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
 import { useTheme } from '../../hooks/useTheme'
-import { DEFAULT_FIT_PADDING, REACT_FLOW_12_DEFAULTS } from '../../lib/reactFlow'
+import { DEFAULT_FIT_PADDING, reactFlowProps } from '../../lib/reactFlow'
 
 import { buildGraph } from './graph'
 
@@ -103,8 +103,7 @@ export function TokenGraph({
     <ReactFlow
       nodes={nodes}
       edges={edges}
-      {...REACT_FLOW_12_DEFAULTS}
-      forceColorMode={colorMode}
+      {...reactFlowProps(colorMode)}
       fitView
       fitViewOptions={{ padding: DEFAULT_FIT_PADDING }}
       proOptions={{ hideAttribution: true }}

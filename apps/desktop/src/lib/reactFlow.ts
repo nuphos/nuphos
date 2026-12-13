@@ -4,7 +4,7 @@
  * v12 fraction as the matching v13 percentage so views keep their framing.
  */
 export function fitPadding(fraction: number): `${number}%` {
-  return `${String((50 * fraction) / (1 + fraction))}%`
+  return `${String((50 * fraction) / (1 + fraction))}%` as `${number}%`
 }
 
 /** `fitView` padding React Flow 12 used when none was given. */
@@ -19,3 +19,8 @@ export const REACT_FLOW_12_DEFAULTS = {
   elevateEdgesOnSelect: false,
   paneDragThreshold: 0,
 } as const
+
+/** Props every canvas passes: the React Flow 12 defaults and the app's resolved theme. */
+export function reactFlowProps(colorMode: 'light' | 'dark') {
+  return { ...REACT_FLOW_12_DEFAULTS, forceColorMode: colorMode }
+}
