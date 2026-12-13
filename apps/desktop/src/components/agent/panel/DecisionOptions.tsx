@@ -272,3 +272,15 @@ function Marker({ number, answered }: { number: number; answered: boolean }) {
     </span>
   )
 }
+
+/** In place of the options of a question only a selection answers: where to make it, then Snooze and Dismiss. */
+export function SelectToAnswer({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-3">
+      <span className="text-[12px] text-tertiary">
+        {t('Select what it asks for in the credential picker to answer.')}
+      </span>
+      {children}
+    </div>
+  )
+}
