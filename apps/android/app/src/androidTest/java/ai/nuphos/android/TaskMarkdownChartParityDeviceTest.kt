@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -101,6 +102,7 @@ class TaskMarkdownChartParityDeviceTest {
     private val goodImg = "https://example.com/assets/diagram.png"
     private val brokenImg = "https://example.com/assets/broken.png"
     private val slowImg = "https://example.com/assets/slow.png"
+    private val portraitImg = "https://example.com/assets/portrait.png"
     private val nestedImg = "https://example.com/assets/nested.png"
 
     private val channelReply = """
@@ -197,7 +199,8 @@ class TaskMarkdownChartParityDeviceTest {
                     return if (url == brokenImg) {
                         ErrorResult(null, chain.request, IOException("Synthetic broken image"))
                     } else {
-                        SuccessResult(testPatternBitmap().asImage(), chain.request, DataSource.MEMORY)
+                        val bitmap = if (url == portraitImg) Bitmap.createBitmap(120, 240, Bitmap.Config.ARGB_8888) else testPatternBitmap()
+                        SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
                     }
                 }
             })
@@ -216,6 +219,9 @@ class TaskMarkdownChartParityDeviceTest {
                 path.endsWith("/agent/conversations/task-chart") -> tripConversation
                 path.endsWith("/agent/conversations/chat-md") -> channelConversation("chat-md", channelReply)
                 path.endsWith("/agent/conversations/chat-image") -> channelConversation("chat-image", "![Rollout]($goodImg)")
+                path.endsWith("/agent/conversations/chat-portrait") -> channelConversation("chat-portrait", "![Portrait]($portraitImg)")
+                path.endsWith("/agent/conversations/chat-nested") -> channelConversation(
+                    "chat-nested", "- Parent item\n    - ![Nested diagram]($nestedImg)")
                 path.endsWith("/agent/conversations/chat-quote") -> channelConversation(
                     "chat-quote", "Preview\n\n![Rollout]($goodImg)\n\nReady", quote = true)
                 path.endsWith("/agent/conversations/chat-file") -> channelConversation(
@@ -392,6 +398,23 @@ class TaskMarkdownChartParityDeviceTest {
     @Test fun channelImageRendersWithoutAnIntrinsicMeasurement() {
         openChannel("chat-image")
         awaitInChat(hasTestTag("markdown-image"))
+    }
+
+    @Test fun channelPortraitFitsTheHeightLimitAndKeepsItsBubbleCompact() {
+        openChannel("chat-portrait")
+        awaitInChat(hasTestTag("markdown-image"))
+        compose.onNodeWithTag("markdown-image", useUnmergedTree = true)
+            .assertWidthIsEqualTo(130.dp).assertHeightIsEqualTo(260.dp)
+        val bubble = compose.onNode(hasTestTag("channel-bubble") and hasAnyDescendant(hasTestTag("markdown-image")),
+            useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("The portrait bubble should wrap the image and its padding", bubble.width <= 160.dp)
+    }
+
+    @Test fun channelIndentedListImageUsesTheMarkdownTransformer() {
+        openChannel("chat-nested")
+        compose.waitUntil(10_000) { nestedImg in requestedImages }
+        awaitInChat(hasText("Parent item", substring = true))
+        compose.onNodeWithTag("markdown-image", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun channelImageKeepsTheQuoteAndTextOnBothSides() {
