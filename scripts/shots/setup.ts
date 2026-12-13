@@ -31,7 +31,14 @@ export default async function setup() {
 async function start() {
   const stack = await startShotsStack()
   const { teamId } = await seed(stack)
-  const desktop = await startDesktop(stack.apiUrl, { env: { TZ: 'UTC', LANG: 'en_US.UTF-8' } })
+  const shellEnv = Object.fromEntries(
+    ['ELECTRON_OVERRIDE_DIST_PATH', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH'].flatMap((key) =>
+      process.env[key] ? [[key, process.env[key]]] : [],
+    ),
+  )
+  const desktop = await startDesktop(stack.apiUrl, {
+    env: { TZ: 'UTC', LANG: 'en_US.UTF-8', ...shellEnv },
+  })
   const { page } = desktop
   const email = scene.owner.email
   // The seed signed in with a code already; wait for the one this sign-in asks for.
