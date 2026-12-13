@@ -294,5 +294,5 @@ export const k8sAppApi = {
     files: { name: string; type: string; bytes: ArrayBuffer }[]
   }) => ipcRenderer.invoke('clipboard:savePastedAttachments', payload),
   updaterGetState: () => ipcRenderer.invoke('updater:getState'),
-  updaterCheck: () => ipcRenderer.invoke('updater:check'),
+  updaterCheck: (manual?: boolean) => ipcRenderer.invoke('updater:check', manual === true),
 }
