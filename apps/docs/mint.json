@@ -121,7 +121,12 @@
     },
     {
       "group": "Troubleshooting",
-      "pages": ["troubleshooting/permission-errors", "troubleshooting/bot-not-responding"]
+      "pages": [
+        "troubleshooting/permission-errors",
+        "troubleshooting/bot-not-responding",
+        "troubleshooting/runtime-offline",
+        "troubleshooting/macos-permissions"
+      ]
     },
     {
       "group": "Connectors",
