@@ -1,0 +1,141 @@
+---
+title: "macOS permissions"
+description: "Turn on Screen Recording and Accessibility so you can see and control your Mac from your phone or another computer."
+---
+
+This page helps you turn on the two macOS permissions Nuphos needs to show and control your Mac, even when Nuphos isn't in the list yet.
+
+A **computer** is a machine that Nuphos can work on, such as your Mac. See the [Glossary](/concepts) for other terms.
+
+## Why Nuphos asks for these permissions
+
+You can open your Mac from your phone or another computer, see its screen, and click around on it.
+For that, macOS needs two permissions for Nuphos:
+
+| Permission | What it lets Nuphos do |
+|---|---|
+| **Screen Recording** | Show this Mac's screen. |
+| **Accessibility** | Send clicks and keystrokes to this Mac. |
+
+Without them, your Mac looks connected, but clicks and keys do nothing.
+You only need these permissions if you want to see or control this Mac from somewhere else.
+
+## Allow them during setup
+
+When you first set up Nuphos on a Mac, a page titled **Let Nuphos control this Mac** lists both permissions.
+
+<Steps>
+  <Step title="Allow Screen Recording">
+    Next to **Screen Recording**, choose **Allow**. System Settings opens. Turn on the switch next to **Nuphos**.
+  </Step>
+  <Step title="Allow Accessibility">
+    Next to **Accessibility**, choose **Allow**. Turn on the switch next to **Nuphos** in System Settings.
+  </Step>
+  <Step title="Reopen Nuphos if macOS asks">
+    macOS may ask you to quit and reopen Nuphos. Choose **Quit & Reopen**, or press **⌘Q** and open Nuphos again.
+  </Step>
+  <Step title="Continue">
+    Back in Nuphos, both rows read **On**. Choose **Continue**.
+  </Step>
+</Steps>
+
+{/* shot: onboarding-mac-permissions — The Let Nuphos control this Mac setup page with Screen Recording and Accessibility rows */}
+
+You'll know it worked when the page says **This Mac is ready to be controlled**.
+
+If you chose **Later**, Nuphos asks again the first time someone opens this Mac's screen. You can also follow the steps below at any time.
+
+## Nuphos isn't in the list
+
+Sometimes Nuphos doesn't appear in the **Screen Recording** list at all, so there is no switch to turn on. Add it by hand.
+
+<Note>
+  Menu names change a little between macOS versions. On newer versions the list is called **Screen & System Audio Recording**. On older versions it's called **Screen Recording**. The steps are the same.
+</Note>
+
+{/* manual-shot: macos-screen-recording-missing — System Settings → Privacy & Security → Screen & System Audio Recording, with no Nuphos in the list */}
+
+<Steps>
+  <Step title="Make sure Nuphos is in Applications">
+    Open **Finder** and choose **Applications** in the sidebar. Check that **Nuphos** is there. If you run Nuphos from your Downloads folder or the installer window, drag it into **Applications** first.
+  </Step>
+  <Step title="Open System Settings">
+    Click the Apple menu in the top-left corner of the screen, then choose **System Settings**.
+  </Step>
+  <Step title="Open Privacy & Security">
+    In the sidebar, choose **Privacy & Security**. You may need to scroll down to see it.
+  </Step>
+  <Step title="Open the Screen Recording list">
+    On the right, scroll down and choose **Screen & System Audio Recording**. On older macOS, choose **Screen Recording**.
+  </Step>
+  <Step title="Press +">
+    Under the list of apps, press **+**. Enter your Mac's password or use Touch ID if macOS asks.
+  </Step>
+  <Step title="Pick Nuphos">
+    In the window that opens, choose **Applications** in the sidebar, select **Nuphos**, then choose **Open**.
+    You can also drag **Nuphos** from the **Applications** folder in Finder straight into the list.
+  </Step>
+  <Step title="Turn on the switch">
+    Nuphos now appears in the list. Turn on the switch next to it.
+  </Step>
+  <Step title="Quit and reopen Nuphos">
+    If macOS shows **Quit & Reopen**, choose it. Otherwise click into Nuphos and press **⌘Q** to quit it completely. Closing the window is not enough. Then open Nuphos again from **Applications**.
+  </Step>
+</Steps>
+
+{/* manual-shot: macos-screen-recording-add-app — The + button pressed, Nuphos.app picked from Applications, and its switch turned on */}
+
+You'll know it worked when Nuphos is in the list with its switch on, and you can see your Mac's screen from your phone or another computer.
+
+### Add Nuphos to Accessibility the same way
+
+If you can see the screen but clicks and keys do nothing, Accessibility is missing.
+
+<Steps>
+  <Step title="Open the Accessibility list">
+    In **System Settings** → **Privacy & Security**, choose **Accessibility**.
+  </Step>
+  <Step title="Add Nuphos if it's missing">
+    If Nuphos isn't in the list, press **+**, choose **Applications** → **Nuphos**, then choose **Open**.
+  </Step>
+  <Step title="Turn on the switch">
+    Turn on the switch next to **Nuphos**.
+  </Step>
+  <Step title="Quit and reopen Nuphos">
+    Press **⌘Q** in Nuphos, then open it again.
+  </Step>
+</Steps>
+
+You'll know it worked when your clicks and typing from your phone or other computer show up on the Mac.
+
+## The switch is on, but it still doesn't work
+
+macOS sometimes keeps an old permission after Nuphos updates.
+
+<Steps>
+  <Step title="Remove Nuphos from the list">
+    In the **Screen & System Audio Recording** list, select **Nuphos** and press **−**. Do the same in **Accessibility**.
+  </Step>
+  <Step title="Add it again">
+    Add Nuphos back to both lists with **+**, and turn on both switches.
+  </Step>
+  <Step title="Quit and reopen Nuphos">
+    Press **⌘Q** in Nuphos, then open it again.
+  </Step>
+</Steps>
+
+If it still doesn't work, check that your Mac is online in Nuphos. See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline).
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Runtime offline or needs sign-in" icon="plug" href="/troubleshooting/runtime-offline">
+    Bring a runtime back online or sign it in again.
+  </Card>
+  <Card title="Desktop app" icon="desktop" href="/desktop">
+    Find your way around the Nuphos app.
+  </Card>
+  <Card title="Runtimes and computers" icon="server" href="/agent/runtime">
+    Learn how your Mac fits in with your team's computers.
+  </Card>
+</CardGroup>
