@@ -19,7 +19,7 @@ struct CpuReading {
     millicores: Option<u64>,
 }
 
-static LAST_CPU: Mutex<Option<CpuReading>> = Mutex::new(None);
+static LAST_CPU: Mutex<Option<CpuReading>> = parking_lot::const_mutex(None);
 
 /// Off the async worker: a configured network or FUSE mount can stall `statvfs`.
 pub async fn snapshot(disk_paths: Vec<String>) -> Value {
