@@ -50,6 +50,14 @@ export const OWNER_DECISION_NOTE =
 export const OWNER_QUESTION_LINE =
   "Ask your owner, even a next-step offer, in a request_user_decision card or channel_post's `decision`, not in a post."
 
+/** How a post names a Nuphos object, so the chat shows it live (#6602). */
+export const ENTITY_REF_NOTE =
+  "In a post, name a to-do, Trigger, Inbox card, Bot or Task by passing it in channel_post's `refs` or by linking it as [its title](nuphos://<kind>/<id>), the `uri` the tool that made or listed it returned, never by its bare id or web link: the chat then shows it live. A to-do or Inbox card opens for your owner alone."
+
+/** What channel_post answers when it shows others a to-do or Inbox card only the owner may open (#6602). */
+export const OWNER_ONLY_REFS_HINT =
+  'Only your owner can open a to-do or Inbox card: the other people in this chat see it as unavailable. The post went out; carry on.'
+
 /** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
 export const OWNER_QUESTION_HINT =
   'This post ends on a question or an offer for your owner, and you opened no request_user_decision card this turn. ' +

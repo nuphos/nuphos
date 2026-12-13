@@ -919,6 +919,33 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
   }
 })
 
+test('a to-do or Inbox card posted where others read gets a hint that only its owner sees it, and still goes out', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await agentConversations().updateOne(
+    { sessionId: CHANNEL },
+    { $set: { participantIds: ['alice'] } },
+  )
+  const post = async (channelId: string, kind: string) =>
+    (
+      (await tools('agent-a').channel_post?.({
+        label: 'x',
+        channelId,
+        text: 'Done.',
+        refs: [{ kind, id: 'a1' }],
+      })) as { structuredContent: { posted: boolean; hint?: string } }
+    ).structuredContent
+
+  for (const kind of ['todo', 'decision'])
+    expect(await post(CHANNEL, kind)).toMatchObject({
+      posted: true,
+      hint: expect.stringContaining('unavailable') as string,
+    })
+  // Anyone in the chat may open a Trigger or Task; the owner alone reads their own chat.
+  expect((await post(CHANNEL, 'trigger')).hint).toBeUndefined()
+  expect((await post(OWNER_CHAT, 'todo')).hint).toBeUndefined()
+  expect(appended).toHaveLength(4)
+})
+
 test('a card a post cannot carry is refused before anything is posted', async () => {
   await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
 
