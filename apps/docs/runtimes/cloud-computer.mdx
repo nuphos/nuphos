@@ -25,8 +25,11 @@ size. Its OpenCode is ready to chat without a sign-in. The free Box:
 
 - Has a monthly limit on running hours.
 - Pauses after 30 minutes with no use, and resumes when you use it again.
-- May be removed if nobody ever starts it. You get a new one the next time you
-  open the app.
+- May be deleted after extended inactivity (when none of the team's free Boxes
+  run during the deployment's inactivity window — including a free Box you
+  previously used and paused). You get a fresh free Box the next time you open
+  the app, which does not restore files from the deleted one, so push important
+  work to git.
 
 For more Boxes or bigger ones, an Admin chooses a computer plan. See
 [Plans & billing](/billing).
@@ -77,8 +80,10 @@ Create it again.
 
 {/* shot: box-paused — a Box card showing Paused with the Resume button */}
 
-Pause a Box you don't need right now. A paused Box keeps its files, but its Bots
-stop working and it does not count against your plan's vCPU limit.
+Pause a Box you don't need right now. A paused Box keeps its files while it
+exists (note that a free Box can still be deleted after extended inactivity, so
+push important work to git), its Bots stop working, and it does not count
+against your plan's vCPU limit.
 
 <Steps>
   <Step title="Pause it">
