@@ -4,7 +4,7 @@ import { joinTeam } from './dashboard-scenarios.ts'
 import { artifacts } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 const CREDENTIALS = 'Use the team’s cloud, Kubernetes and Git credentials'
 const MEMBERS = 'Invite people, change roles and remove members'
@@ -43,33 +43,11 @@ export const teamRoleScenarios: Scenario[] = [
         // The Invite window lists what the chosen role can and can't do.
         await page.getByRole('button', { name: 'Invite', exact: true }).click()
         const dialog = page.getByRole('dialog', { name: 'Invite member' })
-        const cant = dialog.getByText('Can’t', { exact: true })
         const item = (text: string) => dialog.getByRole('listitem').filter({ hasText: text })
 
-        // At the usual window size the dialog scrolls once the list is in; one shot shows that,
-        // the rest use a taller window so each role's whole list is on screen.
-        await dialog.getByRole('radio', { name: /^Viewer/ }).check()
-        await shootBothThemes(page, 'invite-viewer-scrolled')
-        const size = page.viewportSize()
-
-        if (size) await page.setViewportSize({ width: size.width, height: 1400 })
-        try {
-          for (const [role, cantShown] of [
-            ['Viewer', true],
-            ['Editor', true],
-            ['Administrator', false],
-          ] as const) {
-            await dialog.getByRole('radio', { name: new RegExp(`^${role}`) }).check()
-            await dialog.getByText('Can', { exact: true }).waitFor()
-            if ((await cant.count()) !== (cantShown ? 1 : 0))
-              throw new Error(`${role}: the Can’t list is ${cantShown ? 'missing' : 'shown'}`)
-            if ((await dialog.getByRole('listitem').count()) < 13)
-              throw new Error(`${role}: the lists leave out part of the capability table`)
-            await shootBothThemes(page, `invite-${role.toLowerCase()}`)
-          }
-        } finally {
-          if (size) await page.setViewportSize(size)
-        }
+        await showRole(page, dialog, 'Viewer', true)
+        await showRole(page, dialog, 'Editor', true)
+        await showRole(page, dialog, 'Administrator', false)
         // Where Viewer and Editor part, and where Editor and Administrator part. A Viewer can
         // query the team's databases but not use its cloud, Kubernetes or Git credentials.
         await dialog.getByRole('radio', { name: /^Viewer/ }).check()
@@ -116,6 +94,28 @@ export const teamRoleScenarios: Scenario[] = [
     },
   },
 ]
+
+/** Picks `role` in the Invite window and checks its lists. The window scrolls once a list is in,
+ * so it takes one shot at the top and one at the last row; between them they show the whole list. */
+async function showRole(page: Page, dialog: Locator, role: string, cantShown: boolean) {
+  const name = `invite-${role.toLowerCase()}`
+
+  await dialog.getByRole('radio', { name: new RegExp(`^${role}`) }).check()
+  await dialog.getByText('Can', { exact: true }).waitFor()
+  if ((await dialog.getByText('Can’t', { exact: true }).count()) !== (cantShown ? 1 : 0))
+    throw new Error(`${role}: the Can’t list is ${cantShown ? 'missing' : 'shown'}`)
+  if ((await dialog.getByRole('listitem').count()) < 13)
+    throw new Error(`${role}: the lists leave out part of the capability table`)
+  await dialog
+    .getByText('Email', { exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: 'start' }))
+  await shootBothThemes(page, name)
+  await dialog
+    .getByRole('listitem')
+    .last()
+    .evaluate((element) => element.scrollIntoView({ block: 'end' }))
+  await shootBothThemes(page, `${name}-end`)
+}
 
 /** For review: the screen in light and then dark, with animations off. */
 async function shootBothThemes(page: Page, name: string) {
