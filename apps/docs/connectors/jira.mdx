@@ -1,0 +1,82 @@
+---
+title: "Jira"
+description: "Connect a Jira Cloud site so the agent can open, comment on, and transition issues."
+---
+
+Nuphos connects to Jira Cloud through **Atlassian OAuth** — you authorize once
+in the browser and there's no API token or site URL to manage. The agent can
+then work with issues on your site: file a ticket for an incident, comment
+progress, and transition it to Done when the fix lands.
+
+## Connect
+
+<Steps>
+  <Step title="Start the authorization">
+    In **Connectors → Connect → Jira**, click **Authorize Jira**. Your
+    browser opens Atlassian's consent screen.
+  </Step>
+  <Step title="Choose one site and approve">
+    Grant access to a single Jira site. Nuphos asks for `read:jira-work` and
+    `write:jira-work` to read, create, and update issues and comments, and
+    `read:jira-user` to resolve assignees. Note that `read:jira-user` allows
+    reading the user profiles on your site — display names, email addresses
+    (where visible), and avatars.
+  </Step>
+  <Step title="Return to Nuphos">
+    Atlassian redirects back to the desktop app and the connection completes
+    automatically.
+  </Step>
+</Steps>
+
+Tokens are stored encrypted and refreshed automatically. Re-authorizing the
+same site updates the existing connection instead of creating a duplicate.
+
+<Info>
+  Jira **Cloud** only — Data Center / self-hosted Jira isn't supported. Each
+  connection covers one site; if your grant spans several sites, Nuphos asks
+  you to re-authorize with a single site selected.
+</Info>
+
+## In the Nuphos app
+
+There's no separate Jira browsing surface — the connector's value shows up
+inside [agents](/agent/sessions), where issues the agent files or
+updates are linked in its history. The binding itself lives in
+**Connectors**, where its owner can change its
+[member list](/security/access-control) or remove it while it is
+private. Once it is shared, only an Administrator can.
+
+## What the agent can do for you
+
+The agent can discover projects and issue types, create issues, comment, search
+with JQL, and move issues through your workflow transitions. The pattern that
+makes this shine is pairing it with your infrastructure connectors:
+
+- *"Investigate the elevated error rate — and open a Jira ticket with what you
+  find."* — the agent diagnoses via your cloud and observability connectors,
+  then files the issue with the evidence.
+- As it works a fix, it **comments progress** on the ticket, and when the fix
+  lands it transitions the issue through your workflow to Done.
+- *"What's assigned to me about the payment service?"* — it searches with JQL
+  and summarizes.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+- One connection covers **one Jira site** — connect again for additional sites.
+- The agent works within your existing **workflow transitions**; it can't skip
+  states your workflow doesn't allow.

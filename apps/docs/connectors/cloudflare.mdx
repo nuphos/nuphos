@@ -1,0 +1,91 @@
+---
+title: "Cloudflare"
+description: "Connect a Cloudflare account to manage DNS, Workers, Pages, R2, D1, and KV."
+---
+
+Nuphos connects to Cloudflare by **OAuth** — you choose what it may manage, then
+authorize in your browser. There is no API token to create, scope, or paste.
+
+## Connect
+
+In **Connectors → Connect → Cloudflare**, set an access level for each resource
+before authorizing:
+
+| Resource | Covers | Levels |
+| --- | --- | --- |
+| **DNS** | Zones and records | Off / Read / Write |
+| **Workers** | Scripts, routes, cron triggers | Off / Read / Write |
+| **Pages** | Projects and deployments | Off / Read / Write |
+| **R2** | Buckets and objects | Off / Read / Write |
+| **D1** | Databases | Off / Read / Write |
+| **KV** | Namespaces and keys | Off / Read / Write |
+
+Anything left **Off** is never requested, so Cloudflare itself refuses it — the
+boundary does not depend on Nuphos asking nicely. Account discovery rides a
+read-only baseline that is always requested.
+
+Clicking **Connect with Cloudflare** opens Cloudflare's authorization page in
+your browser. Access tokens are stored encrypted and refreshed automatically;
+revoke them anytime from your Cloudflare account.
+
+<Note>
+  Bindings created before OAuth used a scoped **API token** and keep working
+  unchanged. New connections use OAuth.
+</Note>
+
+### R2 object access
+
+Browsing buckets uses the OAuth grant, but listing, uploading, downloading, and
+deleting **objects** speaks the S3 API, which needs its own credential. Add an R2
+**Access Key ID / Secret Access Key** pair to the binding to enable the object
+browser. Bucket-level operations work without it.
+
+## In the Nuphos app
+
+A bound account gets its own pages:
+
+- **Zones** and **DNS** — browse zones, manage A, CNAME, MX and other records.
+- **Workers** — scripts, routes, cron triggers, and their bindings.
+- **Pages** — projects, deployments, and deployment logs.
+- **R2** — buckets, and the object browser when S3 credentials are configured.
+- **D1** — databases and their schema.
+- **KV** — namespaces, keys, and values.
+- **IAM** — what this binding can actually reach, given the scopes you granted.
+
+## What the agent can do for you
+
+The agent can read and change anything within the scopes you granted:
+
+- *"Point `app.example.com` at the new load balancer"* — it finds the zone,
+  shows the intended record change and applies your authorized update.
+- *"Why isn't `api.example.com` resolving?"* — it reads the zone's records and
+  correlates them with your [connected cloud accounts](/connectors/overview) to
+  trace where traffic should land.
+- *"Which Worker is throwing after this morning's deploy?"* — it reads the
+  script, its routes, and the deployment history.
+
+DNS is also part of the agent's bigger picture: when you ask *"what's exposing
+`api-prod` to the internet?"*, it traces DNS, ingress, and firewall rules
+together.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+- Grant **Read** rather than Write for anything you only want to look at. It is
+  the one boundary the agent cannot argue its way past.
+- Revoking the authorization in Cloudflare invalidates the binding immediately;
+  reconnect in Nuphos to restore it.

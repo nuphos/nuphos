@@ -1,0 +1,169 @@
+---
+title: "MCP"
+description: "Give Claude Code, Codex, or another MCP client access to your Nuphos team."
+---
+
+The remote **Nuphos MCP server** lets an MCP client hand work to your team's
+agents: provision servers and clusters, debug deployments, or answer questions
+about cloud accounts. It is a tool interface into Nuphos, not the boundary that
+determines which runtimes Nuphos can run.
+
+This is different from a hosted [runtime](/agent/runtime). With a hosted
+runtime, Nuphos runs your Claude Code account on a workspace-isolated computer
+through [OpenAB](https://github.com/openabdev/openab) while preserving Claude
+Code's native harness. With this connector, an MCP client calls Nuphos remotely
+and an agent on the team's configured runtime handles the work.
+
+## Connect
+
+The server speaks MCP Streamable HTTP (JSON responses) at:
+
+```
+https://api.nuphos.ai/mcp
+```
+
+### Claude Code
+
+1. Register the server:
+
+   ```bash
+   claude mcp add --transport http nuphos https://api.nuphos.ai/mcp
+   ```
+
+2. Open Claude Code. The server is listed as **Authorization needed** — it
+   can't call tools yet.
+
+3. Run `/mcp`, select **nuphos**, and choose **Authenticate**. Your browser
+   opens the Nuphos authorization page.
+
+4. If you are already signed in to nuphos.ai, it's a single **Authorize**
+   click; otherwise sign in with your email and a verification code. Back in
+   Claude Code, the server shows as connected.
+
+Tokens refresh automatically after that — you won't be asked again.
+
+### Codex
+
+Add the server to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.nuphos]
+url = "https://api.nuphos.ai/mcp"
+```
+
+Then run the OAuth flow from the terminal:
+
+```bash
+codex mcp login nuphos
+```
+
+Your browser opens the same Nuphos authorization page as above.
+
+### Other MCP clients
+
+Any client that supports Streamable HTTP with OAuth 2.1 discovery works the
+same way. Clients without OAuth support can send a Nuphos token directly:
+
+```
+Authorization: Bearer <your Nuphos token>
+```
+
+## In the Nuphos app
+
+Work started over MCP runs as real [agents](/agent/sessions).
+Each one belongs to a team, runs on that team's connected runtime, and
+shows up in the workspace subject to the conversation's access controls.
+
+## What an external agent can do through it
+
+The MCP server exposes these tools:
+
+| Tool | What it does |
+| --- | --- |
+| `nuphos_list_teams` | Your teams and their `team_id`s. Call this first. |
+| `nuphos_list_runtimes` | The agents you can start a session on in a team, with whether each is `available` now. |
+| `nuphos_ask` | Send a prompt. Requires `team_id`. Waits until the run finishes unless you pass `wait: false`. Pass `runtime_id` to start a new session on a chosen agent, with optional `model` and `effort` it offers, or `session_id` to continue one. `model` and `effort` need a `runtime_id`, and an existing session changes them with `nuphos_update_session`. A new session can also take `full_access` (run commands without asking) and `parent_session_id` (start it as a Task under one of your Bots), and `webhook_id` (send its events, and its Tasks' events, to an enabled team webhook from `nuphos_webhooks`). Pass `request_id` to answer a request from `nuphos_check`: the answer for a question, or `approve` or `deny` for a tool approval. A prompt sent while the session runs is handed to the running turn. |
+| `nuphos_check` | Where a session stands: `running`, `waiting_for_input`, `completed` with the answer, or `failed`, with its open requests: questions, and tool calls waiting for your approval (`tool_authorization`). `from_index` returns a page of its transcript. |
+| `nuphos_events` | The running turn's live events (text, reasoning, tool calls) after a `cursor`. |
+| `nuphos_files` | Files a Task you can read published, such as screenshots, recordings and logs, with short-lived download URLs. Call it again to refresh expired URLs. |
+| `nuphos_stop` | Stop the running turn, as the Stop button does. |
+| `nuphos_list_queue` | Messages waiting to run in a session, in order. |
+| `nuphos_remove_queued` | Take back one of your own waiting messages. |
+| `nuphos_list_sessions` | Find sessions in a team, by a word in the title or those waiting for input. |
+| `nuphos_find_pr_sessions` | Find the sessions bound to a GitHub pull request in a team, by `repository` and `number`. Only sessions you can read, archived ones included. |
+| `nuphos_update_session` | Change a session's model, effort or Full Access. |
+| `nuphos_archive_session` | Archive one of your sessions, or restore it with `archived: false`. The Tasks nested below it are archived and restored with it. |
+| `nuphos_list_credentials` | Cloud credentials you can use in a team, and which are enabled for an agent. |
+| `nuphos_update_credentials` | Replace the set of credentials an agent may use. |
+| `nuphos_capabilities` | What the team's connected runtime and Nuphos platform can do. |
+| `nuphos_webhooks` | List, create, update, delete or test a team's webhooks, as Team settings → Webhooks does. For a session started by `nuphos_ask` with its `webhook_id`, and that session's Tasks, Nuphos POSTs JSON to the webhook's https URL when a session finishes or fails a turn, needs input, or a Task reports. Other sessions send no webhook events. Team Administrators only. |
+
+In practice: while Codex is building your app, it can ask Nuphos to *"provision
+a Postgres on the staging cluster"* or *"why is the deploy failing?"*. Nuphos
+starts or resumes a shared agent, runs it on the team's runtime with
+the allowed accounts, and returns the result to Codex.
+
+### Agents
+
+Every agent runs inside one of your teams — pass a `team_id` from
+`nuphos_list_teams` to `nuphos_ask`.
+
+Pass your own `session_id` to make an agent resumable: if `nuphos_ask`
+times out on the client side, the agent keeps running — reconnect with
+`nuphos_check` using the same `session_id` to fetch the result. Reusing the
+`session_id` on a later `nuphos_ask` continues the same agent with full
+history.
+
+### Driving a session from another agent
+
+An external agent can run a session end to end:
+
+1. `nuphos_list_runtimes` with a `team_id`, and pick an agent with `available: true`.
+2. `nuphos_ask` with that `runtime_id` and `wait: false`, plus `model` and `effort` if you want other than the agent's default. A value the agent does not offer is refused with its choices. It returns the `session_id`.
+3. Poll `nuphos_events` with the `session_id`. Pass the `cursor` each call returns to get only what came since; the same cursor catches you up after a reconnect.
+4. To change course, send another `nuphos_ask` to the same session. Check what waits with `nuphos_list_queue`, take a message back with `nuphos_remove_queued`, or end the turn with `nuphos_stop`.
+5. When `nuphos_events` reports `running: false` or `turn_ended: true`, read the result with `nuphos_check`.
+
+`nuphos_events` reads only the running turn. Every finished turn is in the transcript that `nuphos_check` returns with `from_index`. These tools need the same access as the app: you can read the session, and you can reply in it to stop it. Only the person who sent a waiting message can remove it.
+
+## Permissions & authorization
+
+MCP is an **entry point**, not an escape hatch — agents started over MCP obey
+the same boundaries as agents started in the app:
+
+- **Hard boundary — who is acting.** The OAuth flow authenticates *you*, so
+  every MCP call acts as your Nuphos user with your
+  [access control](/security/access-control): your team role and the member
+  allow-lists on each account. Access is enforced server-side on **every**
+  request — the agent can never use a credential your user isn't allowed to
+  use, regardless of agent settings.
+- **Scoping credentials per agent.** A new agent may use every credential you
+  can access in that team except Resend, which sends mail and must be enabled
+  explicitly. To narrow what the agent can touch, call
+  `nuphos_update_credentials` with the ids (from `nuphos_list_credentials`)
+  the agent should keep. Cloud account and service lists are replaced: an
+  omitted or empty list removes that kind. GitHub installations, personal
+  credentials and the team identity keep their current value when omitted, and
+  an explicit `[]` clears them. Changes apply from the next `nuphos_ask` onward.
+- **Soft boundary — what may run.** High-risk cloud changes wait for
+  [approval](/agent/approvals); approvals are not a universal gate on every write, and
+  the conversation's [permission mode](/security/auto-mode) applies to each
+  command the agent runs, the same as in the app.
+
+## Good to know
+
+- `nuphos_ask` **blocks** until the run finishes — for long tasks, pass a
+  `session_id` and poll with `nuphos_check` instead of relying on one long
+  request.
+- Bearer-token auth (for clients without OAuth) carries the same permissions
+  as the OAuth flow when the token is yours. A Bot's
+  [agent token](/cli#agent-tokens) acts as that Bot instead, and reaches only
+  the Bot's team.
+
+## Self-hosted endpoints and tokens
+
+For a self-hosted backend, replace the hosted base URL with your backend's public
+URL and configure the OAuth client against that deployment. Treat bearer tokens
+as credentials; use a securely configured client rather than putting a token in
+a prompt or repository. For clients without OAuth, obtain an authorized token
+through your deployment's supported sign-in flow and review its scope.

@@ -27,6 +27,10 @@ apps/kube-relay-agent/deploy/**
 # Patch files must match upstream byte-for-byte
 apps/backend/patches/**
 
+# Mintlify pages: Prettier's MDX parser is MDX 1 and reflows text inside JSX blocks.
+# apps/docs `npm run check` compiles them with MDX 3 instead.
+apps/docs/**/*.mdx
+
 # Vendored openab: the console assets are compiled into the binary with
 # include_str!, so reformatting them changes what openab serves.
 apps/runtime/openab/crates/**

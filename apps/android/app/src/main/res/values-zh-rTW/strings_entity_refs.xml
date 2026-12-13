@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entity_todo">待辦</string>
+    <string name="entity_schedule">排程</string>
+    <string name="entity_inbox">收件匣</string>
+    <string name="entity_bot">Bot</string>
+    <string name="entity_task">任務</string>
+    <string name="entity_done">完成</string>
+    <string name="entity_overdue">已逾期</string>
+    <string name="entity_active">進行中</string>
+    <string name="entity_paused">已暫停</string>
+    <string name="entity_ended">已結束</string>
+    <string name="entity_needs_reply">需要你回覆</string>
+    <string name="entity_answered">已回答</string>
+    <string name="entity_snoozed">已延後</string>
+    <string name="entity_withdrawn">已撤回</string>
+    <string name="entity_running">執行中</string>
+    <string name="entity_waiting">等你回覆</string>
+    <string name="entity_archived">已封存</string>
+    <string name="entity_due_today">今天 %1$s 到期</string>
+    <string name="entity_unavailable_title">項目無法使用</string>
+    <string name="entity_unavailable_detail">已刪除或未與你共用</string>
+    <string name="entity_unavailable">無法使用</string>
+    <string name="entity_open_task">開啟任務</string>
+    <string name="entity_items">項目</string>
+    <string name="entity_more">還有 %1$d 個</string>
+</resources>

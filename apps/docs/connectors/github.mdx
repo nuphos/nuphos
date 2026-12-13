@@ -1,0 +1,82 @@
+---
+title: "GitHub"
+description: "Connect GitHub to browse pull requests, workflows, and repositories."
+---
+
+Nuphos connects to GitHub through the **Nuphos GitHub App**, so access is scoped
+to exactly the repositories you choose and there's no personal access token to
+manage. The agent can then work with pull requests, workflows, issues, and
+repository contents.
+
+## Connect
+
+<Steps>
+  <Step title="Start the install">
+    In **Connectors → Connect → GitHub**, choose to install the GitHub App. Your
+    browser opens GitHub's installation screen.
+  </Step>
+  <Step title="Choose where it can access">
+    Select the organization or personal account, then **All repositories** or a
+    specific set. GitHub controls exactly what the app can see.
+  </Step>
+  <Step title="Return to Nuphos">
+    GitHub redirects back to the desktop app (via a `nuphos://github-callback`
+    link) and the connection completes automatically — there's nothing to copy and
+    paste.
+  </Step>
+</Steps>
+
+If you later add or remove repositories from the installation on GitHub, Nuphos
+picks up the change.
+
+## In the Nuphos app
+
+Browse the repositories you granted — pull requests, workflow runs, commits, and
+repository contents — without leaving Nuphos.
+
+## What the agent can do for you
+
+With code and CI visible, the agent can connect what's deployed to where it came
+from. Ask it things like:
+
+- *"Did the last deploy workflow succeed, and what changed in it?"* — it reads
+  the workflow run and the commits behind it.
+- *"The `checkout` service started failing after yesterday's release — what
+  changed?"* — it correlates the incident window with merged PRs and reads the
+  diff.
+- *"Open an issue summarizing this incident"* — specify the project, scope and intended issue before it publishes.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+- Repository selection lives on GitHub, not in Nuphos — tighten or widen it from
+  your organization's **Installed GitHub Apps** settings and Nuphos picks up the
+  change.
+- Because it's an app installation rather than a personal token, access isn't
+  tied to any one person's GitHub account and survives people leaving the org.
+
+## Use your own GitHub identity
+
+For commits, pull requests and comments authored by you, connect your own GitHub
+account in **Connectors** and select it for the conversation. The
+team GitHub App is a separate connection. Check the acting login before a write;
+a personal connection is not shared with every participant.
+
+Ask the agent to use signed commits when the repository requires them. A token
+used to push does not itself sign a local commit. A pull request linked to its
+session can receive later events when delivery is configured; linking alone is
+not proof that CI passed or that a review completed.

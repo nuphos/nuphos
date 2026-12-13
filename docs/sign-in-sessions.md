@@ -4,8 +4,8 @@ Every sign-in (Google, email code, password, native app redeem) starts a
 server-side session. The client holds an opaque `nus_` secret; the backend
 stores only its SHA-256 in `user_sessions`, with where the sign-in came from:
 IP, Cloudflare's city and country for that IP, and the app's `x-atlas-client`
-name. A session lapses after 14 days unused or 30 days after sign-in, and ends
-at once when revoked.
+name. A session lapses after 30 days unused (each use pushes that back, so one
+in regular use does not end on its own), and ends at once when revoked.
 
 - `GET /auth/sessions` lists the account's sessions (`current` marks the caller).
 - `DELETE /auth/sessions/:id` ends one; `current` signs this client out.
@@ -91,7 +91,7 @@ account, so a stolen session cannot add its own authenticator.
 ## New sign-in alert
 
 When a sign-in starts, only its IP decides, checked against the account's
-other sessions (all from the last 30 days, the longest a session lives):
+other live sessions (each used in the last 30 days, the longest a session sits unused):
 
 | Situation                                                   | Email |
 | ----------------------------------------------------------- | ----- |

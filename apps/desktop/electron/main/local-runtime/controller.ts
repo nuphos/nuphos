@@ -148,7 +148,8 @@ export class LocalRuntimeController {
         else if (signedIn) void rereadModels(this.agents[provider])
       }),
     )
-    await Promise.all(this.providers.map((provider) => this.usage.sample(provider)))
+    // A read can take as long as the CLI does; a sign-in's commit waits for this check.
+    for (const provider of this.providers) void this.usage.sample(provider)
     await this.instances?.refresh(restart, providers)
 
     return this.state()
