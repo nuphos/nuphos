@@ -1,0 +1,153 @@
+---
+title: "FAQ"
+description: "Quick answers to the questions new teams ask most: roles, offline Bots, private projects, sign-in, macOS permissions, history, and usage limits."
+---
+
+This page answers the questions new teams ask most often. Each answer is short and links to a page with the full steps.
+
+A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **Group Chat** is a chat where several teammates and Bots talk together. A **computer** is the machine a Bot works on — your laptop, a server, or a **Box** (a cloud computer). See the [Glossary](/concepts#glossary) for the rest.
+
+## Teams and access
+
+<AccordionGroup>
+  <Accordion title="What can Admins, Editors, and Viewers do?">
+    Every member has one team role (Admin is shown as **Administrator** in **Settings → Members**).
+
+    - **Admin:** manages members, roles, and invitations, sets up or removes team connections, webhooks and MCP servers, and creates Boxes. Only the **team owner** can delete the team.
+    - **Editor:** changes the team name and picture, uses shared cloud credentials and kubeconfigs, manages database changes and uptime monitors, edits Boards, writes team memory and Instructions, and creates team Skills and Triggers. New members are Editors by default.
+    - **Viewer:** views shared pages and chats with Bots, but can’t change connections, dashboards or settings, and can’t receive cloud credentials or kubeconfigs (even on a private connection). Viewers can still use other non-cloud connections that are private to them alone (except GitHub and GitLab), as well as their own personal accounts.
+
+    See [Members and roles](/team/members-and-roles#what-each-role-can-do).
+  </Accordion>
+  <Accordion title="I’m an Admin. Why can’t I use my teammate’s computer?">
+    Team roles don’t give access to computers. A computer belongs to the person who connected it: only the owner can grant or revoke **Manage** access, while the owner or a manager can share **Use** access with others.
+
+    In **Settings → Computers**, you see only the computers you own or that are shared with you. An Admin can remove any of the team’s **Boxes**, whereas personal laptops and servers can only be removed by their owner, and no team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner or a manager to share it with you. See [Share a computer](/team/share-a-computer).
+  </Accordion>
+  <Accordion title="I want two private projects with different people. Isn’t two Group Chats enough?">
+    No. Use **two separate Bots**, one for each project.
+
+    A Bot keeps one conversation for every chat it posts in. If the same Bot is in both Group Chats, what it reads in one can come up in the other.
+
+    So create one Bot per project, and add only that Bot to that project’s Group Chat. See [One Bot, two private projects](/team/recipe-one-bot-two-projects) and [Sharing and visibility](/team/sharing-and-visibility).
+  </Accordion>
+</AccordionGroup>
+
+## Bots and computers
+
+<AccordionGroup>
+  <Accordion title="My own Bot works. Why does a Bot in our Group Chat show Offline or Unavailable?">
+    Each Bot runs on its owner’s computer. When that Bot shows a problem, the cause is on the owner’s side, so you can’t fix it from yours.
+
+    | Label | What it means |
+    | --- | --- |
+    | **Offline** | The owner’s computer is off, asleep, or not connected |
+    | **Unavailable** | The owner left the team, or the runtime the Bot uses was removed or turned off |
+    | **Needs sign-in** | The owner needs to sign in to the runtime again on that computer |
+    | **Out of usage** | The runtime hit its usage limit; it shows when it comes back |
+
+    Let the Bot’s owner know. See [Bot not responding](/troubleshooting/bot-not-responding).
+  </Accordion>
+  <Accordion title="Does my Bot keep working when my laptop sleeps or shuts down?">
+    No. A Bot on your laptop stops when the laptop sleeps, shuts down, or loses its connection. It shows **Offline** until the laptop is back.
+
+    For work that should keep going around the clock, use a **Box** — a cloud computer that stays on after you close your laptop. See [Choose where it runs](/get-started/choose-where-it-runs) and [Box (cloud computer)](/runtimes/cloud-computer).
+  </Accordion>
+  <Accordion title="I already signed in to Antigravity (agy) in my terminal. Why does Nuphos ask me to sign in again?">
+    This is expected. Nuphos runs `agy` with its own separate settings, so it can’t reuse the sign-in from your terminal.
+
+    Sign in once inside Nuphos:
+
+    <Steps>
+      <Step title="Open Computers">
+        Go to **Settings** → **Computers**.
+      </Step>
+      <Step title="Sign in">
+        On the Antigravity card, select **Sign in** and finish the Google sign-in.
+      </Step>
+    </Steps>
+
+    You’ll know it worked when the card no longer says **Sign in to use your subscription**. You can also use a Gemini API key instead. See [Runtime offline](/troubleshooting/runtime-offline).
+  </Accordion>
+  <Accordion title="On my Mac, Nuphos can see my screen but can’t click. Or Nuphos isn’t in the permissions list.">
+    macOS needs two permissions. **Screen Recording** lets Nuphos see the screen. **Accessibility** lets it click and type.
+
+    <Steps>
+      <Step title="Open the settings">
+        Open **System Settings** → **Privacy & Security** → **Screen Recording**.
+      </Step>
+      <Step title="Add Nuphos if it’s missing">
+        If Nuphos isn’t in the list, select **+**, go to **Applications**, and pick **Nuphos**.
+      </Step>
+      <Step title="Turn it on">
+        Turn on the switch next to Nuphos.
+      </Step>
+      <Step title="Do the same for Accessibility">
+        Repeat the steps under **Privacy & Security** → **Accessibility**.
+      </Step>
+      <Step title="Restart Nuphos">
+        Press **⌘Q** to quit Nuphos completely, then open it again.
+      </Step>
+    </Steps>
+
+    You’ll know it worked when Nuphos can click and type on your Mac. See [macOS permissions](/troubleshooting/macos-permissions).
+  </Accordion>
+</AccordionGroup>
+
+## History, files, and records
+
+<AccordionGroup>
+  <Accordion title="Can a new member see messages from before they joined a Group Chat?">
+    Yes. New members can read the whole Group Chat, including older messages. Check the history before you add someone.
+
+    If a teammate’s Bot joins your Group Chat, its owner sees only the messages from while their Bot was there.
+  </Accordion>
+  <Accordion title="Who can open the files in a chat?">
+    Anyone who can read the chat can open its files. If you share a Task, its files are shared too.
+  </Accordion>
+  <Accordion title="Can I see who did what across the team?">
+    Yes. Open **Settings** → **Team** → **Audit log**. Every member can open it. Private Tasks you can’t read show as **Private session**, without their content.
+
+    The Audit log doesn’t record team changes such as role changes, invitations, or connector changes yet. See [Audit log](/team/audit-log).
+  </Accordion>
+  <Accordion title="A teammate is taking over my work. What should I do?">
+    1. Share your Tasks with them. They see the full history and files.
+    2. Add them to your Group Chats.
+    3. Ask your Bot to write a short handover note in the Task.
+
+    You can’t set history access for one Bot on its own. For private work, use a separate Bot. See [History and files](/team/history-and-files) and [Sharing and visibility](/team/sharing-and-visibility).
+  </Accordion>
+</AccordionGroup>
+
+## Usage and outages
+
+<AccordionGroup>
+  <Accordion title="My Bot says Out of usage. What now?">
+    The runtime used up its plan’s limit. The Bot shows when the limit resets.
+
+    To keep working in the meantime, set up a **fallback**: another runtime that takes over until the reset. Go to **Settings** → **Computers**, and under **Fallback** on the runtime’s card pick another runtime (or choose **Set up fallback** directly on a stuck Task). A fallback applies to the whole team. A computer a teammate shared with you is never picked as a fallback.
+
+    See [Usage and fallback](/runtimes/usage-and-fallback).
+  </Accordion>
+  <Accordion title="Is Nuphos down, or is it just my computer?">
+    Check your own computer first:
+
+    1. **Is only one Bot affected?** If other Bots still answer, the problem is that Bot’s computer.
+    2. **Is your computer awake and online?** A sleeping laptop shows **Offline**.
+    3. **Does the chat say Reconnecting…?** Nuphos is reconnecting, often after an update. Wait a moment.
+    4. **Is an update waiting?** On **Nuphos Cloud**, the Desktop app installs updates automatically when it’s idle if **Install updates automatically** is enabled. Self-hosted servers use manual **Check for updates** — check with your server operator first. To apply a ready update now, use **Restart to update** in the Help menu.
+
+    If every Bot on every computer stops at once, check your connection and see [Is it Nuphos or my computer?](/troubleshooting/is-it-nuphos-or-my-computer#updates-can-look-like-an-outage).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Runtimes and computers" icon="microchip" href="/runtimes/overview">
+    Connect and fix the computers your Bots run on.
+  </Card>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    Invite teammates and pick their roles.
+  </Card>
+</CardGroup>
