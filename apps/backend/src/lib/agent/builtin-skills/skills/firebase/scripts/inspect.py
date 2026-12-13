@@ -34,7 +34,9 @@ def main():
         token = (Path(credential_dir) / "NUPHOS_TOKEN").read_text().strip()
     if not token:
         raise ValueError("Nuphos session credential is unavailable")
-    base = os.environ.get("NUPHOS_BACKEND_URL", "https://api.nuphos.ai").rstrip("/")
+    base = os.environ.get("NUPHOS_BACKEND_URL", "").rstrip("/")
+    if not base:
+        raise ValueError("NUPHOS_BACKEND_URL is not set")
     parts = urlsplit(base)
     if parts.scheme not in ("http", "https") or parts.username or parts.password:
         raise ValueError("Invalid Nuphos backend URL")

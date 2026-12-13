@@ -18,7 +18,7 @@ Arguments:
   teamId    Nuphos team id (24-char hex)
   zeaburId  Zeabur identity id (the user or team id bound in Nuphos)
 
-Required env: NUPHOS_TOKEN. Optional env: NUPHOS_BACKEND_URL (defaults to https://api.nuphos.ai).
+Required env: NUPHOS_TOKEN, NUPHOS_BACKEND_URL.
 
 After running, source the env file before each GraphQL/CLI call:
   source ~/.zeabur/nuphos.env
@@ -40,7 +40,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 url="${base}/teams/${team_id}/zeabur-providers/${zeabur_id}/credentials"
 
