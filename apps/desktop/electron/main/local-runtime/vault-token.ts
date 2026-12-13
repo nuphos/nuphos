@@ -8,9 +8,12 @@ import { promisify } from 'node:util'
 
 import { readClaudeTokenUsage } from './agent-cli-usage.ts'
 import { userDir } from './controller-types.ts'
+import { ownsMachine } from './device-credential.ts'
+import { FILE_LOGIN_ENV } from './providers.ts'
 
 import type { AgentInstanceRecord } from './agent-instances.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { DeviceCredential } from './device-credential.ts'
 import type { LocalAgentProvider } from './agent-cli.ts'
 
 /**
@@ -248,11 +251,12 @@ export async function claudeTokens(vault: ComputerVault) {
 }
 
 /** `nuphos agent`'s deps for its agents: its own environment, and what is shared with it. */
-export function agentHostDeps(computer: { apiUrl: string; credential: string } | null) {
+export function agentHostDeps(computer: DeviceCredential | null) {
   const cli = process.env.NUPHOS_CLI_EXE ?? 'nuphos'
+  const env = ownsMachine(computer) ? { ...process.env, ...FILE_LOGIN_ENV } : process.env
 
   return {
-    userEnv: () => Promise.resolve(process.env),
+    userEnv: () => Promise.resolve(env),
     vault: computer ? cliVault(computer, cli) : undefined,
   }
 }
