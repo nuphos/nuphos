@@ -1115,6 +1115,8 @@ final class AgentStore {
     }
 
     private var poller: Task<Void, Never>?
+    /// When a refused poll last read the teams again.
+    private var teamsRecheckedAt: ContinuousClock.Instant?
 
     /// Keeps the list fresh for as long as the store lives — also while
     /// a chat sits on top of the list — so replies running elsewhere (desktop,
@@ -1138,10 +1140,21 @@ final class AgentStore {
         guard phase == .loaded || isFailed, let team = selectedTeam else { return }
         async let chats: () = loadChannels()
         let generation = loadGeneration
-        if let rows = try? await listConversations(teamId: team.id), generation == loadGeneration, !Task.isCancelled {
-            if conversations != rows { conversations = rows }
-            if isFailed { phase = .loaded }
-        }
+        do {
+            let rows = try await listConversations(teamId: team.id)
+            if generation == loadGeneration, !Task.isCancelled {
+                if conversations != rows { conversations = rows }
+                if isFailed { phase = .loaded }
+            }
+        } catch NuphosAPI.Failure.unauthorized {
+            // A team that removed this account refuses every read, and nothing else reads the
+            // teams again: this does, so the store leaves the team and every read of it stops.
+            // A refusal from a team still listed changes nothing, so at most every 30 s.
+            if teamsRecheckedAt.map({ ContinuousClock.now - $0 >= .seconds(30) }) ?? true {
+                teamsRecheckedAt = .now
+                await loadTeams()
+            }
+        } catch {}
         await chats
         // A Box still coming up lists no selectable runtime yet, and a host
         // that drops on its way can leave "getting ready" before any joins:
