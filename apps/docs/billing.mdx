@@ -1,0 +1,64 @@
+---
+title: "Plans & billing"
+description: "Pay for Nuphos-managed computer capacity separately from your model subscription."
+---
+
+Your model subscription and your Nuphos **computer plan** pay for different
+things. Claude Code, Codex and other runtimes use the provider account signed in
+on their computer. Nuphos does not add a model inference charge to those turns.
+
+## Computer plans
+
+Nuphos Cloud bills managed computer capacity monthly in USD:
+
+| Running capacity for the team | Monthly price |
+| --- | --- |
+| 4 vCPU | $20 |
+| 12 vCPU | $50 |
+| 24 vCPU | $100 |
+
+The limit is the **sum of the vCPU sizes of running managed computers** across
+the team, not a limit per computer or per agent. Paused computers use none of
+that running allowance. Your own machines and servers are not managed-computer
+capacity; their hosting and model costs remain yours.
+
+An Administrator chooses a plan when the team first needs managed capacity.
+Open the team's **Settings → Billing** to see the current plan, running usage,
+and available plans. The subscription and prices shown at checkout are
+controlling; custom deployments can have different limits or no vCPU limit.
+
+Computers provisioned on a connected **bring-your-own instabox account** are
+billed by instabox to that account instead of this Nuphos plan. Review the
+provider/account choice when creating a computer.
+
+## Reaching the limit
+
+Computers already running keep running. Creating, starting or resuming a computer
+that would exceed the allowance is refused until you pause another computer or
+upgrade. A computer counts at its configured size even when its CPU is idle.
+
+For example, two running 4-vCPU computers use 8 vCPU of a 12-vCPU plan. Another
+4-vCPU computer fits; another 8-vCPU computer does not. Pausing one releases its
+allowance without cancelling the monthly subscription.
+
+## Manage the subscription
+
+Administrators can choose **Manage billing** to open the Stripe portal, change
+the plan or card, cancel, and review billing details. The Billing page also
+shows available invoice information and usage. Other members can view the plan
+and usage but need an administrator to change the subscription.
+
+Before cancelling or downgrading, check the effective date and the resulting
+capacity in billing. Do not assume a subscription change deletes computers or
+stops the model provider's separate subscription.
+
+## Your runtime provider
+
+Sign in on each runtime with the provider account you intend it to use. Usage
+limits, inference prices and subscription terms come from that provider. Sharing
+a computer can also share its runtime sign-in; review
+[Runtimes and computers](/agent/runtime) before giving teammates access.
+
+Older documents described Free, Dev, Team, Business and Scale workspace plans
+with member, environment and audit-retention quotas. That is not the current
+computer-plan catalog; do not use those old tables to estimate your bill.

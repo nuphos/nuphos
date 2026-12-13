@@ -1,0 +1,88 @@
+---
+title: "Vanta"
+description: "Connect Vanta to read your compliance posture — the failing tests that need attention."
+---
+
+Nuphos authenticates to Vanta with an **OAuth client-credentials app** you
+create in your Vanta organization. The connector is **read-only**: the agent
+reads which compliance tests are failing (SOC 2, ISO 27001, HIPAA, PCI, GDPR)
+and helps you remediate — it never writes to Vanta.
+
+## Connect
+
+### Create a Vanta app
+
+<Steps>
+  <Step title="Open the Developer console">
+    Sign in to Vanta as an admin and open **Settings → Developer console**.
+  </Step>
+  <Step title="Create a &quot;Manage Vanta&quot; app">
+    Create an app of type **Manage Vanta** (OAuth client credentials) and grant
+    it read access to tests.
+  </Step>
+  <Step title="Copy the credentials">
+    Copy the **Client ID** (`vci_…`) and generate a **Client Secret**
+    (`vcs_…`) — the secret is shown once.
+  </Step>
+</Steps>
+
+### Connect in Nuphos
+
+In **Connectors → Connect → Vanta**, enter:
+
+| Field | Notes |
+| --- | --- |
+| **Label** | A friendly name, e.g. "Acme Vanta" |
+| **Client ID** | Starts with `vci_` |
+| **Client Secret** | Starts with `vcs_` — stored encrypted |
+
+Nuphos verifies the credentials against the Vanta API before saving. Access
+tokens are minted on demand and held server-side only — the agent reads through
+a Nuphos proxy and never sees your Vanta credentials.
+
+## In the Nuphos app
+
+Compliance work happens **through the agent** — there's no dedicated Vanta
+browsing surface. The binding itself lives in **Connectors**, where its owner can change its
+[member list](/security/access-control) or remove it while it is
+private. Once it is shared, only an Administrator can.
+
+## What the agent can do for you
+
+The agent reads your compliance posture: the tests that need attention
+(optionally filtered to infrastructure-facing categories), each with its
+failure description and recommended remediation. Where this gets powerful is
+**cross-connector remediation**:
+
+- *"What's failing in Vanta right now?"* — it lists the failing tests with
+  their remediation guidance.
+- When a failing test maps to a system you've connected — an S3 bucket without
+  encryption on [AWS](/connectors/aws), a missing DNS record on
+  [Cloudflare](/connectors/cloudflare), a repo setting on
+  [GitHub](/connectors/github) — the agent can offer to **fix it there**,
+  using the other connector's permissions and the appropriate review workflow.
+- After the fix, Vanta's next check reflects it — the agent can track the test
+  back to passing.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+<Info>
+  Vanta allows one active access token per app, so use a dedicated app for
+  Nuphos — sharing the app with other tooling makes the tokens revoke each
+  other.
+</Info>

@@ -1,0 +1,87 @@
+---
+title: "Secureframe"
+description: "Connect Secureframe to read your compliance posture — the failing tests that need attention."
+---
+
+Nuphos authenticates to Secureframe with an **API key and secret** you create
+in your organization's settings. The connector is **read-only**: the agent
+reads which compliance tests are failing (SOC 2, ISO 27001, HIPAA, PCI, GDPR)
+and helps you remediate — it never writes to Secureframe.
+
+## Connect
+
+### Create an API key
+
+<Steps>
+  <Step title="Open API keys">
+    Sign in to Secureframe as an admin and open **Company settings → API
+    keys**.
+  </Step>
+  <Step title="Create the key">
+    Click **Create API key**.
+  </Step>
+  <Step title="Copy both values">
+    Copy the **API key** (the key id) and the **API secret** — the secret is
+    shown once.
+  </Step>
+</Steps>
+
+### Connect in Nuphos
+
+In **Connectors → Connect → Secureframe**, enter:
+
+| Field | Notes |
+| --- | --- |
+| **Label** | A friendly name, e.g. "Acme Secureframe" |
+| **Region** | **US** or **UK** — must match your account's data region |
+| **API Key** | The key id |
+| **API Secret** | Shown once when you create the key — stored encrypted |
+
+Nuphos verifies the credentials against the Secureframe API before saving. The
+secret is held server-side only — the agent reads through a Nuphos proxy and
+never sees your Secureframe credentials.
+
+## In the Nuphos app
+
+Compliance work happens **through the agent** — there's no dedicated Secureframe
+browsing surface. The binding itself lives in **Connectors**, where its owner can change its
+[member list](/security/access-control) or remove it while it is
+private. Once it is shared, only an Administrator can.
+
+## What the agent can do for you
+
+The agent reads your compliance posture: the failing tests (or all tests, or a
+custom query), each with its failure message and recommended remediation steps.
+Where this gets powerful is **cross-connector remediation**:
+
+- *"What's failing in Secureframe right now?"* — it lists the failing tests
+  with their remediation steps.
+- When a failing test maps to a system you've connected — an S3 bucket without
+  encryption on [AWS](/connectors/aws), a missing DNS record on
+  [Cloudflare](/connectors/cloudflare), a repo setting on
+  [GitHub](/connectors/github) — the agent can offer to **fix it there**,
+  using the other connector's permissions and the appropriate review workflow.
+- After the fix, Secureframe's next check reflects it — the agent can track the
+  test back to passing.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+- Pick the **region** carefully — a US key against the UK endpoint (or vice
+  versa) fails verification.
+- If you rotate the key in Secureframe, update the binding in Nuphos; the old
+  key stops working immediately.

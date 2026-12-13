@@ -1,0 +1,38 @@
+---
+title: "Cloud permission errors"
+description: "Resolve missing AWS, GCP, or Azure permissions using an authorized administrator."
+---
+
+The former **permission-admin / permission grant** workflow is retired. You
+cannot connect a new permission-admin role or approve an old grant request to
+change IAM. Existing historical cards may still be visible, but approval does
+not execute a cloud permission change.
+
+## Resolve an access error
+
+1. Check the account, project or subscription and the identity the agent used.
+   The wrong selected connector can look like a missing permission.
+2. Ask the agent to identify the denied operation, exact missing permission,
+   affected resource and narrowest policy change. Refresh an expired credential
+   before changing IAM.
+3. Have an authorized administrator apply that scoped change in the cloud
+   console, or ask the agent to use a selected computer whose local cloud CLI
+   is already signed in with the required administration rights. The agent must
+   verify that CLI's account and identity first.
+4. Retry the original operation with refreshed connector credentials.
+
+A temporary session can restrict an AWS role further, but it cannot grant an
+AWS action missing from the role's own policy. Do not solve that by giving the
+operational connector permission to widen itself.
+
+## Existing permission-admin connections
+
+These connections are excluded from agent credential selection and credential
+export. Remove a retired connection from **Connectors** and connect an ordinary
+operational role, service account or app with the permissions you intend it to
+use. Revoke unnecessary IAM access in the cloud too: removing a Nuphos binding
+alone does not remove the cloud identity or its policies.
+
+See [Access control](/security/access-control), [IAM trust model](/security/iam-trust)
+and [Auto Mode and Full Access](/security/auto-mode) for the separate controls
+on who can use a connector and which runtime actions ask for approval.

@@ -1,0 +1,213 @@
+---
+title: "Runtimes and computers"
+description: "Run Claude Code, Codex, OpenCode, Grok Build, Antigravity, Hermes Agent and more on a computer from Nuphos, your own machine, or this Mac, and share a computer with teammates."
+---
+
+Nuphos is the team workspace around your coding agents. It provides infrastructure
+context, scoped credentials, tools, memory, approvals, transcripts, and team
+collaboration; the runtime and its model access remain yours.
+
+Three words describe where work happens:
+
+- A **computer** is a machine: a computer Nuphos runs for your team, a server
+  you run in your own cloud, or a laptop running the desktop app. Older release
+  notes call a computer from Nuphos a *Box* or a *cloud computer*.
+- A **runtime** is one terminal coding tool, such as Claude Code or Codex,
+  installed on a computer.
+- An **agent** is the long-lived worker you talk to. Each agent runs on a
+  runtime.
+
+## Supported runtimes
+
+Each runtime keeps its native vendor harness, bridged by
+[OpenAB](https://github.com/openabdev/openab). Nuphos does not require the
+runtime itself to implement a Nuphos MCP interface.
+
+| Runtime | Signs in with | Computer from Nuphos | Your own computer |
+| --- | --- | --- | --- |
+| **Claude Code** | Your Claude account, or a token from Vault | Yes | Yes |
+| **Codex** | Your ChatGPT account | Yes | Yes |
+| **OpenCode** | Its own provider sign-in, or none on OpenCode's free models | Yes | Yes, using the computer's `opencode` CLI |
+| **Grok Build** | Your xAI account | Yes | Yes, using the computer's `grok` CLI |
+| **Antigravity** | Your Google account | Yes | Yes, using Antigravity CLI 1.5.0 or newer |
+
+A computer can also run **Hermes Agent**, and in preview **DeepSeek Harness**,
+**Pi**, **Cursor** and **CodeBuddy**, from its own CLI. Each signs in with its
+own provider account. Add one from the computer's **+** menu; Nuphos installs the CLI when
+it is missing. Nuphos installs the Cursor and CodeBuddy CLIs on macOS and Linux, not on Windows.
+To run any other program that speaks ACP, see [Custom ACP](/agent/custom-acp).
+
+For a task, pick the model and reasoning effort in the composer. A Bot's
+runtime and model are set in its **Bot details**, under **Runtime**; only the
+Bot's owner can change them. Codex models that offer it also have an
+**Ultrafast** mode beside Fast.
+
+The [remote MCP server](/connectors/mcp) is a separate interface that lets an MCP
+client hand work to a Nuphos team. MCP compatibility is not what determines
+whether Nuphos can host a runtime.
+
+## Add a runtime
+
+You need an account with the runtime's provider, such as Claude or ChatGPT, for
+the runtime to sign in with. On the computer you are using, Claude Code, Codex
+and OpenCode can use a custom provider instead: your own gateway or an
+OpenAI-compatible API, or Azure OpenAI for Codex and OpenCode. A runtime with a
+custom provider needs no sign-in, and you can change its provider later in
+**Runtime details**. Any member can add their own computer; only an
+**Administrator** can rent a computer from Nuphos.
+
+<Steps>
+  <Step title="Open Computers & runtimes">
+    In the desktop app, open **Computers & runtimes** from the team menu
+    (⌘⇧E) and choose **Add computer**.
+  </Step>
+  <Step title="Choose where it runs">
+    - **Rent a computer from Nuphos** — a computer Nuphos runs for your team,
+      with its own desktop. Pick a name, a size, and who can use it
+      (administrators, everyone, or specific people), then choose **Create
+      computer**. Computers from Nuphos count against your team's computer
+      plan; an Administrator chooses the plan the first time. Only
+      Administrators see this choice, and only where computers from Nuphos are
+      available.
+    - **Your own computer** — a laptop or server you run. Desktop connects to
+      it over your own SSH, or you run the one-time command it shows on the
+      machine, and it joins the team as a computer.
+
+    To add another runtime to a computer you already have, use the **+** menu
+    on its card.
+  </Step>
+  <Step title="Sign in">
+    Choose the runtime and sign in with your own account. Nuphos opens the provider's page; approve access, then paste the
+    code or address it shows if asked. The sign-in stays on that computer. You
+    can also sign in later from the runtime's card.
+
+    For Claude Code, you can instead choose **Use a token from Vault** and pick
+    a Claude Code token shared with that computer. Create one with
+    `claude setup-token`, save it in your [vault](/security/vault) and share it
+    with the computer. The runtime reads the token from Vault each time it
+    starts, and unsharing the item signs it out. Plan usage is not reported for
+    a runtime on a Vault token.
+  </Step>
+  <Step title="Start a task">
+    When the runtime is online, choose **New task** in the sidebar and pick
+    the runtime in the composer.
+  </Step>
+</Steps>
+
+On a computer running the desktop app, you can also use a supported runtime
+already installed there (Claude Code, Codex, OpenCode or Grok Build): choose
+**+** (**New runtime**) on this computer's card in **Computers & runtimes**. A
+local runtime runs only while Nuphos is open, and only your own agents unless you
+[share the computer](#share-your-computer-with-teammates). On a server without
+the app, run [`nuphos agent`](/cli#run-this-computer-as-a-runtime) instead.
+
+Every computer installs Nuphos updates by itself when no task is running on it.
+Whoever manages a computer can turn this off from its card's **⋯** menu →
+**Settings…** → **Install updates automatically**. **Update** on the card
+installs a waiting update at once, and restarts every agent on the computer.
+
+## Share your computer with teammates
+
+You can let teammates run their own agents on your computer's local runtime.
+Under **Runtimes**, open your computer's **⋯** menu and choose
+**Share with teammates…**. Share it with everyone in the team, including people
+who join later, or with chosen people, and pick how requests are handled:
+
+- **Ask me first** — you approve each teammate's agent before its first turn.
+  The request appears in your **Inbox** with **Approve** and **Decline**, and
+  their message is sent once you approve.
+- **Full access** — no approval needed.
+
+When you approve, you can trust that teammate **once**, **for 8 hours**, or
+**always**. The computer's sharing settings list everyone **trusted on this
+computer**, and **Stop trusting** revokes it.
+
+<Warning>
+  A teammate's agent on your computer runs as you, with every sign-in on the
+  computer, such as your runtime account and your CLIs' logins. It cannot see your
+  own agents, but it can reach whatever those sign-ins reach. Share only with
+  people you would hand your laptop to.
+</Warning>
+
+Agents started from a channel or a [trigger](/agent/triggers) never run on a
+shared computer. Administrators set how far members may share in the team's
+**Settings → General**, and turning sharing off closes teammates' open
+connections at once.
+
+## When a runtime runs out
+
+Each runtime can name another runtime to take over for it. Set it in the
+**Fallback** section of the runtime's card under **Settings → Computers**. The
+choice is shared by the team. A computer's managers set it for that computer's
+runtimes, and an Administrator sets it for the others. When a conversation's
+runtime is out of usage, unreachable, or fails a turn, the conversation moves to
+its fallback, then to that runtime's fallback, and the transcript says why.
+Two runtimes can cover for each other.
+
+## What Nuphos adds to the runtime
+
+For each agent, Nuphos gives the runtime a scoped set of capabilities:
+
+- the cloud credentials selected for that agent;
+- Kubernetes configuration assembled from the selected accounts and clusters;
+- built-in Nuphos skills and skills authored by your team;
+- APIs for infrastructure, observability, databases, knowledge, triggers, and
+  scheduled tasks;
+- shared team memory and resource context; and
+- human decisions, approvals, and links back into Nuphos.
+
+Tool calls, reasoning, plans, and answers stream back into the shared Nuphos
+transcript. The transcript persists across reconnects. Native session resume and moving
+work between runtimes depend on the provider and destination; check the move
+confirmation and do not assume local files or sign-ins move with the history.
+
+## Provider accounts and terms
+
+Nuphos bridges supported coding tools through their native harness and sign-in.
+The provider controls its subscription limits, acceptable use and enforcement.
+Review the terms for the account and sharing arrangement you intend to use;
+a bridge does not provide an exemption from those terms.
+
+## Credentials and isolation
+
+An agent is authorized with a short-lived token bound to its actor, team and
+conversation. The backend checks permitted routes and selected connections;
+that token is not a general sign-in for arbitrary teams or other conversations.
+
+Cloud access remains subject to both the account's member allow-list and the
+credentials selected for the agent. Nuphos mints or retrieves credentials on
+demand instead of copying every connected credential onto the computer. See
+[Access control](/security/access-control) and [IAM trust model](/security/iam-trust).
+
+A runtime's sign-in stays on its computer. Review removal and deletion
+confirmations carefully: interrupting a runtime, deleting a managed computer and
+revoking a provider sign-in have different effects. Keep required files before
+deleting a computer; conversation history is not a backup of its disk.
+
+## Usage and billing
+
+Inference runs on the account the runtime signs in with, such as your Claude or
+ChatGPT subscription. It does not consume Nuphos agent credits. Your usage and
+any model charges are governed by your agreement with that provider. Cloud
+computers are billed separately through your team's computer plan.
+
+The same principle applies to every runtime: model execution stays inside each
+vendor's native harness. See [Plans & billing](/billing) for managed computer capacity.
+
+## Troubleshooting
+
+- **Not signed in** — open the runtime under **Runtimes** and choose
+  **Sign in**. Sign-ins can expire or be revoked by the provider.
+- **Starting** — a new computer is still being created; it normally takes about
+  a minute.
+- **Offline** — the computer is paused or unreachable. Resume it from its card,
+  or for a joined machine, check that `nuphos agent` is still running there.
+  Contact [hello@nuphos.com](mailto:hello@nuphos.com) if it does not recover.
+
+## Move between computers
+
+Use a conversation's runtime picker to move future work to another available
+runtime. Push or transfer the required repository changes and prepare dependencies
+on the destination first. Do not delete the old computer until you have verified
+the destination has everything needed. A persistent transcript is not a backup
+of the computer's disk or sign-ins.
