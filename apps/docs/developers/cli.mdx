@@ -45,8 +45,10 @@ nuphos login
 
 1. **Nuphos Desktop:** if the desktop app is signed in on this machine, the CLI
    uses that sign-in.
-2. **Browser:** if this machine can open a browser, it opens the sign-in page,
-   where you continue with Google or Apple.
+2. **Browser:** if this machine can open a browser, it opens the sign-in page
+   with the sign-in methods your server offers (on Nuphos Cloud, Google or
+   Apple; on your own server, email only or the providers you configured — see
+   [Sign-in options](/developers/self-host#sign-in-options)).
 3. **Sign-in code:** on a headless server, over SSH, or in a container, the
    CLI prints a short code instead. Use `--device` to choose this even when a
    browser is available.
@@ -64,8 +66,10 @@ Only enter it there yourself; never approve a code someone sent you.
 Waiting for approval…
 ```
 
-Open [nuphos.ai/device](https://nuphos.ai/device) on your laptop or phone,
-enter the code, and choose how to sign the terminal in:
+Open the address the CLI prints on your laptop or phone (on Nuphos Cloud,
+[nuphos.ai/device](https://nuphos.ai/device); on your own server,
+`<your-server>/auth/social/device`), enter the code, and choose how to sign
+the terminal in:
 
 - **As me:** the terminal acts as you, in all your teams.
 - **As an agent:** the terminal signs in under a name you choose (for example
@@ -127,11 +131,14 @@ An agent token:
 
 There are two ways to get one:
 
-- **From the machine itself:** run `nuphos login --device` there and choose
-  **As an agent** on the approval page. Nothing needs to be copied.
-- **By hand:** create one in [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
-  The token is shown once. Hand it to the CLI without putting it in shell
-  history:
+- **From the machine itself (Nuphos Cloud and self-hosted):** run
+  `nuphos login --device` there and choose **As an agent** on the approval
+  page. Nothing needs to be copied.
+- **By hand (Nuphos Cloud only):** create one in
+  [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) (self-hosted
+  servers do not have a web tokens page — use `nuphos login --device` →
+  **As an agent** instead). The token is shown once. Hand it to the CLI
+  without putting it in shell history:
 
   ```bash
   nuphos login --token - < token.txt
@@ -169,17 +176,19 @@ as the Bot's own, and it is listed with your other tokens.
 
 ## Review and revoke
 
-[nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) lists every
-terminal signed in with a code and every agent token: name, kind, team, created
-and last used. **Revoke** signs it out immediately. Browser and desktop
-sign-ins are not listed.
-
-From a personal CLI sign-in:
+From a personal CLI sign-in (works against both Nuphos Cloud and self-hosted
+servers):
 
 ```bash
 nuphos token list
 nuphos token revoke <id>
 ```
+
+On **Nuphos Cloud**, you can also view and revoke code sign-ins and agent
+tokens in the browser at
+[nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) (it lists name,
+kind, team, created, and last used; **Revoke** signs it out immediately;
+browser and desktop sign-ins are not listed).
 
 Changing your password revokes all of them.
 
