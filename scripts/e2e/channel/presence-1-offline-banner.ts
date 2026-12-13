@@ -1,6 +1,7 @@
 // Named to run after bot-settings: it moves the Bot between runtimes, which clears its model.
 // #3308: a Bot whose computer is offline says so with the strip a Task shows above its composer:
-// in its own chat, and, naming it, in a group chat it is in.
+// in its own chat, and, naming it, in a group chat it is in. #6838: there it says why and what next,
+// and offers its owner the fix in the Bot's details.
 import { randomUUID } from 'node:crypto'
 
 import {
@@ -66,9 +67,20 @@ export default {
       })
       await page.getByText('E2E offline group').filter({ visible: true }).first().click()
       await page
-        .getByText('E2E Bot’s computer is offline.', { exact: true })
+        .getByText(
+          'E2E Bot: The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.',
+          { exact: true },
+        )
         .waitFor({ timeout: 60_000 })
       await page.screenshot({ path: `${artifacts}/presence-offline-group-light.png` })
+      // Its owner's fix opens the Bot's details, where its runtime is changed.
+      await page.getByRole('button', { name: 'Switch runtime', exact: true }).click()
+      await page
+        .getByRole('complementary', { name: 'Bot details' })
+        .getByText(computer)
+        .first()
+        .waitFor({ timeout: 30_000 })
+      await page.screenshot({ path: `${artifacts}/presence-offline-group-details-light.png` })
     } finally {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()

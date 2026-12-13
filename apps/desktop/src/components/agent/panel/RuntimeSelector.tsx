@@ -52,8 +52,12 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /** A group chat's: no runtime of its own, only a member Bot whose computer is offline (#3308). */
-  offlineAgent?: string
+  /** A group chat's: no runtime of its own, only member Bots that cannot reply (#3308, #6838). */
+  offlineAgent?: {
+    kind: 'offline' | 'signIn' | 'gone'
+    text: string
+    action: { label: string; run: () => void } | null
+  }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
   statusOnly?: boolean
   loading?: boolean
