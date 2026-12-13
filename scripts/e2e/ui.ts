@@ -13,11 +13,8 @@ export type Scenario = {
   expected?: RegExp
 }
 
-/**
- * Sizes the page as a smaller window until `restore`. Not `page.setViewportSize`: the app is
- * attached over CDP without a viewport, so Playwright has none to go back to, and the size it
- * set stayed on for the rest of the chain (#6874).
- */
+// Sizes the page as a smaller window until `restore`. Not `page.setViewportSize`: the app is
+// attached over CDP without a viewport, so Playwright has none to go back to (#6874).
 export async function sizeWindow(page: Page) {
   const cdp = await page.context().newCDPSession(page)
 
