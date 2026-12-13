@@ -1,204 +1,203 @@
 ---
 title: "Migrate from Conductor Cloud"
-description: "Get your work out of Conductor Cloud before it goes read-only, then continue it with your team on computers from Nuphos or your own machines."
+description: "Conductor Cloud has shut down. Continue the work you saved from it with your team in Nuphos, on a Box or your own machines."
 ---
 
-[Conductor announced](https://www.conductor.build/changelog) on November 4, 2026 that it is joining Meta and that
-Conductor Cloud will shut down. Work that exists only in a cloud workspace is
-not on your Mac, so save it first, then pick it up in [Nuphos](https://nuphos.ai).
+This page helps you continue work you saved from Conductor Cloud in
+[Nuphos](https://nuphos.ai), with your team, on a Box (cloud computer) or on
+machines you run.
+
+[Conductor announced](https://www.conductor.build/changelog) on November 4, 2026
+that it is joining Meta and that Conductor Cloud would shut down.
 
 <Warning>
-  **Conductor Cloud timeline**
+  **Conductor Cloud has shut down.** According to Conductor's announcement, it
+  became read-only on **November 13, 2026** and shut down on **November 20,
+  2026**, when Conductor began deleting cloud data.
 
-  - **November 13, 2026** — Conductor Cloud goes read-only. You can still read
-    chats and export data, but you can't send messages to agents.
-  - **November 20, 2026** — Conductor Cloud shuts down and Conductor begins
-    deleting cloud data.
-
-  Save your work before November 13 while agents can still help you push it.
+  Nuphos has no access to Conductor Cloud and cannot recover anything from it.
+  Work that only existed in a cloud workspace, and was never pushed, transferred
+  to your Mac or exported, is not available to Nuphos. For questions about
+  deleted data, contact Conductor.
 </Warning>
 
 ## What maps to what
 
 | Conductor Cloud | Nuphos |
 | --- | --- |
-| Organization | [Team](/collaboration/teams), with Administrator, Editor, and Viewer roles |
-| Cloud workspace in a Linux sandbox | An [agent](/agent/sessions) conversation on a **computer from Nuphos**, which Nuphos runs for your team |
-| Cloud Computer (shared repos, software, and setup) | A computer from Nuphos you share with the whole team or chosen people |
-| Repositories from GitHub | The [GitHub connector](/connectors/github), scoped to the repositories you choose |
-| Shared chats, following, and **Reassign to** | Conversations are shared rooms: invite teammates and steer the same agent together |
-| Local and cloud workspaces | Local, own-server, and cloud runtimes. A conversation can move between them |
-| Routines | [Triggers](/agent/triggers): cron, webhook, and database alert |
-| Open via SSH, sync to a local directory | The computer's [remote desktop](/desktop#remote-desktops), opened from a chat's dock |
+| Organization | [Team](/collaboration/teams), with Admin, Editor and Viewer roles |
+| Cloud workspace in a Linux sandbox | A [Task](/agent/sessions) on a **Box (cloud computer)**, which Nuphos runs for your team |
+| Cloud Computer (shared repos, software and setup) | A Box you share with the whole team or chosen people |
+| Repositories from GitHub | The [GitHub connector](/connectors/github), limited to the repositories you choose |
+| Shared chats, following and **Reassign to** | Shared Tasks: invite teammates and steer the same agent together |
+| Local and cloud workspaces | Runtimes on your laptop, your own server or a Box. A Task can move between them |
+| Routines | [Triggers](/agent/triggers): cron, webhook and database alert |
+| Open via SSH, sync to a local directory | The computer's [remote desktop](/desktop#remote-desktops), opened from a Task |
 | iOS app | [Nuphos iOS app](https://apps.apple.com/app/nuphos/id6812533633) |
 
-## 1. Save your work in Conductor Cloud
+## 1. Gather what you saved
 
-Do this for every cloud workspace you want to keep.
+Collect what you took out of Conductor Cloud before it shut down:
 
-<Steps>
-  <Step title="Push every branch">
-    Ask the workspace's agent, or use a cloud terminal, to commit and push the
-    branch, including work in progress:
-
-    ```bash
-    git status --short
-    # Review the files, then stage only the paths you intend to keep.
-    git add <reviewed-paths>
-    git commit -m "WIP: move from Conductor Cloud"
-    git push -u origin HEAD
-    ```
-
-    If there are no uncommitted changes, skip the add/commit steps and push
-    the existing branch. Review staged files for secrets before committing.
-    A push includes only committed files. Copy anything git ignores that you
-    still need, such as `.env` files or local data, somewhere safe.
-  </Step>
-  <Step title="Or transfer the workspace to your Mac">
-    Right-click the workspace in Conductor and choose **Transfer to local**.
-    It becomes a local workspace, which you can move to Nuphos with
-    [Migrate from Conductor](/migrate/conductor). The local Conductor app keeps
-    working until early 2027.
-  </Step>
-  <Step title="Export your data">
-    In Conductor, open **Settings → Account → Export data** and keep the
-    download. Nuphos cannot import Conductor Cloud chats directly, so this
-    export is your record of them.
-  </Step>
-  <Step title="Write down your cloud setup">
-    Note the repositories, setup scripts, environment variables, and secrets
-    configured for your organization's Cloud Computer, and any routines. You
-    will recreate them in Nuphos. Copy secret values from where you originally
-    keep them, not from chat logs.
-  </Step>
-</Steps>
+- **Pushed branches.** Check GitHub for the branches you or your agents pushed
+  from cloud workspaces, including work-in-progress commits.
+- **Workspaces you transferred to your Mac.** A cloud workspace you moved with
+  **Transfer to local** is now a local Conductor workspace. Move it to Nuphos
+  with [Migrate from Conductor](/migrate/conductor). According to Conductor's
+  announcement, the local Conductor app keeps working until early 2027.
+- **Your data export.** If you downloaded it from **Settings → Account → Export
+  data**, keep it. It is your record of past chats, because Nuphos cannot import
+  Conductor Cloud chats.
+- **Your cloud setup.** List the repositories, setup scripts, environment
+  variables, secrets and routines you used, so you can recreate them in Nuphos.
+  Copy secret values from where you originally keep them, not from chat logs.
 
 ## 2. Set up your Nuphos team
 
 <Steps>
   <Step title="Install Nuphos and sign in">
     Download the desktop app from [nuphos.ai/download](https://nuphos.ai/download)
-    and sign in. Nuphos creates a team for you; you are its Administrator.
+    and sign in. Nuphos creates a team for you, and you are its Admin.
   </Step>
   <Step title="Connect GitHub">
     Open **Connectors → Connect → GitHub** and install the Nuphos GitHub App on
     the organization, choosing the repositories you used in Conductor Cloud.
     See [GitHub](/connectors/github).
   </Step>
-  <Step title="Add a runtime">
+  <Step title="Add a computer and a runtime">
     Open **Computers & runtimes → Add computer** and choose where agents run:
 
-    - **Rent a computer from Nuphos** — a computer Nuphos runs for your team. Pick a
-      name, a size, and who can use it: administrators, everyone, or specific
-      people. Agents keep working when everyone's laptop is closed.
-    - **Your own computer** — run the one-time join command on a server
-      you manage, for example in your own cloud account. See
+    - **Rent a computer from Nuphos** adds a Box. Pick a name, a size and who
+      can use it. Agents keep working when everyone's laptop is closed. Only an
+      Admin can add a Box.
+    - **Your own computer** adds a server you manage, for example in your own
+      cloud account. See
       [Run this computer as a runtime](/cli#run-this-computer-as-a-runtime).
 
-    Then sign in to Claude Code, Codex, or another
+    Then sign in to Claude Code, Codex or another
     [supported runtime](/agent/runtime#supported-runtimes) with your own
     account. Model usage stays on that subscription.
+
   </Step>
   <Step title="Prepare the computer">
-    Start a task on the new runtime and have it set up your repositories,
-    the way your Conductor Cloud setup scripts did:
+    Start a Task on the new runtime and have it set up your repositories, the
+    way your Conductor Cloud setup scripts did:
 
     > "Clone `acme/web` and `acme/api` into `~/code`, install their
     > dependencies, and run their test suites. Tell me what's missing."
 
-    Put the steps every new task needs in `CLAUDE.md` or `AGENTS.md` in the
+    Put the steps every new Task needs in `CLAUDE.md` or `AGENTS.md` in the
     repository, or in a [team skill](/agent/skills), so every agent follows
     them. Create `.env` files and other secrets on the computer yourself rather
     than pasting them into a chat.
+
   </Step>
   <Step title="Invite your teammates">
-    In **the team’s Settings → Members**, invite people by email and pick a
+    In the team's **Settings → Members**, invite people by email and pick a
     role. See [Teams & members](/collaboration/teams) for what each role can do.
   </Step>
 </Steps>
 
+You'll know it worked when your runtime shows **Online** under **Settings →
+Computers** and a Task on it can see your repositories.
+
 <Info>
-  Computers from Nuphos are billed through your team's computer plan, which an
-  Administrator chooses the first time one is created. The plan counts the total vCPU of running managed computers, not a member
-  allowance. See [Plans & billing](/billing).
+  A Box is billed through your team's computer plan, which an Admin chooses. The
+  plan limits the total vCPUs of running Boxes, not the number of members. See
+  [Plans & billing](/billing).
 </Info>
 
 ## 3. Continue each branch
 
-For each branch you pushed in step 1, start a task on the computer from Nuphos and
-tell it where to pick up:
+For each branch you pushed, start a Task on your Box or server and tell it
+where to pick up:
 
 > "Check out branch `fix-login-redirect` of `acme/web` in a new worktree, read
 > the diff against `main`, and continue: the login redirect still drops the
 > `next` parameter."
 
-If you exported a chat, attach the relevant part of it to the first message
-with **+** → **Attach** so the agent has the history.
+If you have your data export, attach the relevant part of a chat to the first
+message with **+** → **Attach** so the agent has the history.
 
-If you transferred a workspace to your Mac instead, you can keep working on
-it there and later move the conversation to the computer from Nuphos from its runtime
-menu.
+If you transferred a workspace to your Mac, you can keep working on it there,
+then move the Task to a Box or server later from its runtime menu.
 
 <Note>
-  If the branch has an open pull request, keep pushing to the same branch so
-  the pull request picks up the new commits.
+  If the branch has an open pull request, keep pushing to the same branch so the
+  pull request picks up the new commits.
 </Note>
 
 ## 4. Work as a team
 
-- **Bring someone in.** @mention a teammate in a conversation and choose
-  **Invite**. Everyone in the conversation sees the same tool calls and can
-  steer the agent.
-- **Hand work off.** Invite the teammate who takes over; the conversation and
-  its history stay where they are.
-- **Share a computer.** A computer's access setting decides who can run
-  agents on it. A teammate can also share their own machine; see
+- **Bring someone in.** @mention a teammate in a Task and choose **Invite**.
+  Everyone in the Task sees the same tool calls and can steer the agent.
+- **Hand work off.** Invite the teammate who takes over. The Task and its
+  history stay where they are.
+- **Share a computer.** A computer's access settings decide who can run agents
+  on it. A teammate can also share their own machine. See
   [Share your computer with teammates](/agent/runtime#share-your-computer-with-teammates).
 - **Share what agents learn.** [Memory](/agent/memory) and
   [team skills](/agent/skills) belong to the team, so the next agent starts
   with what the last one learned.
 
-## 5. Recreate routines as triggers
+## 5. Recreate routines as Triggers
 
-A Conductor routine becomes a [trigger](/agent/triggers): a cron schedule or a
-webhook, with a message template that seeds each run. For example, a nightly
-dependency check becomes a cron trigger `0 2 * * *` with the message "Update
-dependencies in `acme/web`, run the tests, and open a pull request if they
-pass."
+A Conductor routine becomes a [Trigger](/agent/triggers): a cron schedule or a
+webhook, with a message that starts each run. For example, a nightly dependency
+check becomes a cron Trigger `0 2 * * *` with the message "Update dependencies
+in `acme/web`, run the tests, and open a pull request if they pass."
 
 ## FAQ
 
 <AccordionGroup>
-  <Accordion title="What happens if I miss November 13?">
-    According to Conductor's announcement, you can still read chats and export
-    data until November 20, but you can't send messages to agents. After
-    November 20, Conductor begins deleting cloud data.
+  <Accordion title="I didn't save my work before the shutdown. Can Nuphos get it back?">
+    No. Nuphos never had access to Conductor Cloud. Check GitHub for branches
+    your agents pushed, and contact Conductor about anything else.
   </Accordion>
   <Accordion title="Can Nuphos import my Conductor Cloud chats?">
-    Not directly. Keep the export from **Settings → Account → Export data**. If
-    you transfer a workspace to your Mac and its Claude Code session appears
-    under **+** → **Continue a Claude Code session**, you can continue it in
-    Nuphos.
+    Not directly. Keep your data export. If you transferred a workspace to your
+    Mac and its Claude Code history appears under **+** → **Continue a Claude
+    Code session**, you can continue it in Nuphos.
   </Accordion>
-  <Accordion title="Do I have to use computers from Nuphos?">
+  <Accordion title="Do I have to use a Box?">
     No. Agents can run on a server you manage, including one in your own cloud
     account, or on a Mac running the desktop app. You can mix them in one team.
   </Accordion>
   <Accordion title="Who pays for the models?">
     You do, through the account each runtime signs in with, such as your Claude
-    or ChatGPT subscription. Nuphos does not resell inference.
+    or ChatGPT plan. Nuphos does not resell model use.
   </Accordion>
   <Accordion title="Where do my secrets go?">
-    Cloud accounts and tools such as AWS, GCP, and GitHub connect as
-    [connectors](/connectors/overview), and agents use only their authorized connections, with authentication and
-    credential lifetimes depending on the provider. Application secrets,
-    such as `.env` files, live on the computer where you put them.
+    Cloud accounts and tools such as AWS, GCP and GitHub connect as
+    [connectors](/connectors/overview), and agents use only the connections
+    they are allowed to use. Application secrets, such as `.env` files, stay on
+    the computer where you put them.
   </Accordion>
   <Accordion title="Is Nuphos open source?">
     Yes. The source is at [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos),
-    and you can [self-host](/self-host) it.
+    and you can [run your own Nuphos server](/self-host).
   </Accordion>
 </AccordionGroup>
 
+## What you can't do yet
+
+- Nuphos cannot import Conductor Cloud chats or recover data Conductor deleted.
+- Conductor Cloud routines and setup scripts do not carry over. Recreate them
+  as Triggers, skills and repository files.
+
 Need help moving a team? Email [hello@nuphos.com](mailto:hello@nuphos.com) or
 join the [Discord](https://nuphos.ai/dc).
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Migrate from Conductor" icon="arrow-right-arrow-left" href="/migrate/conductor">
+    Move local Conductor workspaces from your Mac.
+  </Card>
+  <Card title="Computers and runtimes" icon="microchip" href="/agent/runtime">
+    Choose between a Box, your laptop and your own server.
+  </Card>
+  <Card title="Triggers" icon="clock" href="/agent/triggers">
+    Run agents on a schedule or from a webhook.
+  </Card>
+</CardGroup>

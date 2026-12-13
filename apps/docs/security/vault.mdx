@@ -1,17 +1,21 @@
 ---
 title: "Vault"
-description: "How Nuphos Vault keeps your secrets end-to-end encrypted on your own devices, how to choose which devices can read each item, and how to add, approve and remove devices."
+description: "Keep secrets end-to-end encrypted on your computers and phones, and choose which of them can read each item."
 ---
 
-Nuphos Vault is a personal store for secrets such as API tokens. It belongs to
-you alone: it is not shared with your team. Each value is encrypted on one of
-your devices before it is sent, and only the devices you share that item with
-can decrypt it. Nuphos stores only ciphertext and cannot read your values.
+This page helps you keep secrets such as API tokens in Nuphos Vault, so that
+only the computers and phones you choose can read them.
+
+Nuphos Vault is a personal store for secrets. It belongs to you alone: it is not
+shared with your team. Each value is encrypted on one of your devices before it
+is sent, and only the devices you share that item with can decrypt it. Nuphos
+stores only ciphertext and cannot read your values.
 
 You can use the vault from Nuphos Desktop, under **Settings → Account → Vault**,
-and from the CLI with `nuphos vault`. Both use the same vault and the same
-format. Each item has its own list of devices that can open it; enrolling a
-device does not give it access to existing items.
+from the CLI with `nuphos vault`, and from the iOS and Android apps, under
+**Account → Vault**. They all use the same vault and the same format. Each item
+has its own list of devices that can open it; enrolling a device does not give
+it access to existing items.
 
 ## How your secrets are kept safe
 
@@ -41,7 +45,8 @@ Choose names that do not reveal the secret itself.
 ## Devices
 
 Each place you use the vault from is a separate device with its own key: the
-Desktop app on a computer and the CLI on the same computer are two devices.
+Desktop app on a computer and the CLI on the same computer are two devices, and
+each phone is one more.
 
 A device is in one of two states:
 
@@ -103,6 +108,8 @@ device from any of your devices, including one you no longer have.
 | --- | --- |
 | Desktop | The operating system's credential store: the login keychain on macOS, Credential Manager on Windows, and the Secret Service (such as gnome-keyring or KWallet) on Linux. If the store refuses the key, the computer is not added to your vault. |
 | CLI | The operating system's credential store when one is available. Otherwise, such as on a Linux machine without a Secret Service, a file next to the CLI configuration that only your user can read (mode `0600`). |
+| iOS | The keychain, on that iPhone only and left out of backups. Every use asks for Face ID, Touch ID or the passcode. An iPhone without a passcode cannot be added. |
+| Android | The app's storage that is left out of backups, sealed by an Android Keystore key that works only after your fingerprint, face or screen lock. A phone without a screen lock cannot be added. If a new screen lock or fingerprint makes the key unusable, remove the phone from your vault and set it up again. |
 
 Desktop and the CLI each keep their own credential store entry, so neither
 asks for the other's key.
@@ -141,6 +148,33 @@ the person who added it, and waits for approval the same way. After approval,
 share the items it needs through **Shared with**. Programs running under its
 user account, including its Bots and Tasks, can read those shared items; so
 can anyone with access to that account. Approval alone does not share them.
+
+## Use the vault on your phone
+
+In the iOS or Android app, open **Account → Vault**.
+
+<Steps>
+  <Step title="Add the phone">
+    Choose **Add this iPhone to your Vault** on iOS or **Set up this phone** on
+    Android. If it is not your first device, the phone waits for approval.
+  </Step>
+  <Step title="Approve it">
+    On a computer or phone already in your vault, approve the new phone after
+    checking that its fingerprint matches the one the phone shows.
+  </Step>
+</Steps>
+
+You'll know it worked when the phone no longer shows **Waiting for approval**
+and its **Items** list appears.
+
+- **Devices** lists every device with its fingerprint, with **Approve** for a
+  waiting one and **Remove**.
+- **Items** shows each item and who it is **Shared with**. A new item saved on
+  a phone is shared with every enrolled device except computers added with
+  **Add to Vault…** or `nuphos agent --join`. **Edit** keeps an item's current
+  recipients. Change who an item is shared with in Desktop.
+- **Copy** puts a value on the clipboard and removes it after 1 minute on iOS
+  and 45 seconds on Android. On iOS, the copied value stays on that iPhone.
 
 ## Use the vault from the CLI
 
@@ -185,3 +219,15 @@ nuphos vault rm NAME                   # delete an item
 - There is no recovery. Nuphos never holds a key that can decrypt your items,
   so an item cannot be read if you lose every device it is shared with, even
   if other devices are still enrolled.
+- The phone apps cannot change who an item is shared with. Use Desktop.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Command line (CLI)" icon="terminal" href="/cli">
+    Use `nuphos vault` and join a server as a computer.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    See who can use each connected account.
+  </Card>
+</CardGroup>

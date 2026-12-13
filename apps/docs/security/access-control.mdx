@@ -1,24 +1,34 @@
 ---
 title: "Access control"
-description: "The layers that decide who can use which connected account — and what the agent is allowed to touch."
+description: "Who can use each connected account, and which credentials an agent can reach in a Task."
 ---
 
-Nuphos controls access in three layers. Together they answer: *who is this
-person, which accounts may they use, and what can the agent do right now?*
+This page helps you decide who can use each account your team connects, and
+which credentials an agent can reach while it works. It covers
+[connectors](/concepts) and their credentials. For what each team role can
+change, see [Teams & members](/collaboration/teams).
 
-## 1. Team roles
+Three checks apply, in this order:
 
-Every member has a [role](/collaboration/teams) — **Administrator**, **Editor**,
-or **Viewer** — that sets their baseline. Only Administrators can connect
-accounts and manage members. Who can remove a connection depends on whether it
-is private or shared; see below. Viewers cannot use connected cloud accounts at all:
-cloud credentials and kubeconfigs are issued only to Editors and
-Administrators. For an agent, the person sending the message and the owner of
-the conversation must both be Editors or above.
+1. **Your team role** sets what you can do at all.
+2. **The connection's member list** sets who may use that account.
+3. **The Task's credential selection** sets what its agent can reach.
 
-## 2. Member lists on a binding
+## Team roles and connections
 
-Each connection has a **member list**: the team members who can use it. A
+Every member is an **Admin**, **Editor** or **Viewer**. Only **Admins** can add
+or remove team connections, while **Editors** can use shared cloud credentials
+and manage items inside certain tools such as database changes and uptime
+monitors. [Teams & members](/collaboration/teams) lists each role's limits.
+
+A **Viewer** can run read-only queries on team databases and use non-cloud
+connections that are private to them alone (except GitHub and GitLab), plus
+their own personal accounts. A Viewer can never receive cloud credentials or
+kubeconfigs; those go only to Admins and Editors.
+
+## Member lists on a connection
+
+Most connections have a **member list** (Slack, Discord and Lark installations do not): the team members who can use it. A
 connection is **private** while only the member who connected it, its owner, is
 on the list, and **shared** once it is open to other members or the whole team.
 
@@ -26,56 +36,77 @@ on the list, and **shared** once it is open to other members or the whole team.
   role, key or token or by signing in with OAuth, starts private to its owner
   unless the person connecting it picks who else can use it. No team setting
   shares new connections by default.
-- **The owner manages it while it is private.** While a connection is private,
-  its owner can change its list or remove it. Once it is shared, only a team
-  Administrator can change who may use it or remove it. An owner who is not an
-  Administrator asks one, for example to make it private again.
-- **A private connection is its owner's alone.** An Administrator who is not on
-  the list cannot use it, change its list or remove it.
-- **Any other connection is also an Administrator's.** An Administrator can
-  use, change the list of, and remove a connection that is not private, whether
-  it is shared with the whole team or with specific people, even when they are
-  not on its list.
-- **An agent never gets the Administrator exception.** For an agent acting in a
-  conversation, the person sending the message and the conversation's owner
-  must each be on the list.
-
-This is enforced on **every** credential request from an agent: even if an
-agent has an account selected, Nuphos re-checks that the requesting user
-is allowed to use it before handing over credentials.
+- **The owner controls access while it is private.** While a connection is
+  private, its owner can change its member list. Removing a connector still
+  requires the **Admin** role, so a non-Admin owner cannot remove their own
+  private connection. Once it is shared, only an Admin can change who may use
+  it or remove it. An owner who is not an Admin asks an Admin, for example to
+  remove a private connection or make a shared one private again.
+- **A private connection is its owner's alone.** An Admin who is not on the
+  list cannot use it, change its list or remove it.
+- **An Admin can manage any shared connection.** An Admin can use, change the
+  list of, and remove a connection that is not private, whether it is shared
+  with the whole team or with specific people, even when they are not on its
+  list.
 
 <Tip>
-  Use allow-lists to keep production accounts to a small group while letting the
-  whole team work with staging.
+  Keep production accounts to a small group while letting the whole team work
+  with staging.
 </Tip>
 
-## 3. Per-agent credential selection
+## What an agent can reach
 
-Each agent only has the credentials selected for its conversation, and only
-for accounts you're allowed to use. The agent can't reach into an account that
-isn't selected. A new conversation starts on **All**, every credential you can
-use, including ones added later. Narrow the selection when a conversation
-should reach fewer accounts. See [Agents](/agent/sessions).
+An agent in a Task gets credentials only when all of these are true:
 
-## Why this matters
+- **The account is selected for the Task.** A new Task starts on **All**,
+  every credential you can use, including ones added later (custom remote MCP servers stay opt-in). Narrow the
+  selection when a Task should reach fewer accounts. See
+  [Agents](/agent/sessions).
+- **Everyone it acts for is on the member list.** The person sending the
+  message and the Task's owner must each be on the list. An agent never gets
+  the Admin exception.
+- **For cloud credentials, everyone it acts for is an Admin or Editor.** This
+  covers cloud keys, tokens and kubeconfigs.
 
-These layers compose: a Viewer can't change anything, a member can only use
-the accounts they're on the allow-list for, and each agent is limited to the
-credentials selected for its conversation. Federated cloud credentials are short-lived; PATs, API keys and OAuth secrets
-have their own lifetimes and revocation rules. See the [IAM trust model](/security/iam-trust).
+Nuphos checks this on **every** credential request from an agent, even when
+the account is already selected. Each agent receives a short-lived Nuphos token
+for its Task rather than your login token. Federated cloud credentials are
+short-lived; personal access tokens, API keys and OAuth secrets have their own
+lifetimes and revocation rules. See the [IAM trust model](/security/iam-trust).
 
-Each agent receives a short-lived, agent-scoped Nuphos token rather
-than your general login token. For control over *changes* specifically, see
-[Approvals](/agent/approvals).
+## Personal accounts
 
-## Personal credentials and local sign-ins
+A member can connect personal GitHub, Linear, Gmail, Google Drive, Google
+Calendar, Outlook, Outlook Calendar, OneDrive and Microsoft Teams accounts.
 
-A member can connect personal GitHub, Linear, Gmail, Google Drive and Google
-Calendar accounts.
-Personal token access is owner-scoped; a shared transcript does not transfer
-that account to another participant. Shared turns execute with the actual
-sender's authorization rather than treating every message as the owner's.
+A personal account is usable only by its owner. Sharing a Task does not hand
+that account to the other people in it: each message runs with the
+authorization of the person who sent it.
 
-A local runtime or local command can also reach sign-ins already on its computer.
-Conversation connector selection is not a sandbox around those pre-existing
-logins. Share a computer only with people you trust with that user's access.
+## Sign-ins already on a computer
+
+A runtime or local command can also use sign-ins already on its computer, such
+as a cloud CLI you signed in to yourself. The Task's credential selection does
+not limit those. Share a computer only with people you trust with that
+computer's sign-ins.
+
+## What you can't do yet
+
+- There are no custom roles, and you cannot give one connection different
+  permissions for different members. A member is either on its list or not.
+- A Viewer cannot be given cloud credentials, even on a connection that lists
+  them.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Teams & members" icon="users" href="/collaboration/teams">
+    See what Admins, Editors and Viewers can change.
+  </Card>
+  <Card title="IAM trust model" icon="shield" href="/security/iam-trust">
+    How cloud accounts trust Nuphos.
+  </Card>
+  <Card title="Vault" icon="vault" href="/security/vault">
+    Keep your own secrets end-to-end encrypted.
+  </Card>
+</CardGroup>
