@@ -297,6 +297,13 @@ export default defineConfig([
   },
 
   {
+    // A wrong LINK_MODULE is a setup error, so its top-level assert stops the run
+    // before any test.
+    files: ['scripts/windows-codex-login-link.ts'],
+    rules: { 'sonarjs/assertions-in-test-cases': 'off' },
+  },
+
+  {
     // Electron main/preload run in Node, not the browser.
     files: ['electron/**/*.ts'],
     languageOptions: { globals: globals.node },
