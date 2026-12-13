@@ -81,7 +81,7 @@ const post = z
       .max(10)
       .optional()
       .describe(
-        'Nuphos objects the post is about (a to-do, Trigger, Inbox card, Bot or Task), shown live under it as cards. A `decision` you pass is added for you. To name one mid-sentence instead, link it in `text` as [its title](nuphos://<kind>/<id>).',
+        'Nuphos objects the post is about (a to-do, Trigger, Inbox card, Bot or Task), shown live under it as cards. A `decision` you pass is added for you. To name one mid-sentence instead, link it in `text` as [its title](nuphos://<kind>/<id>), with kind todo, trigger, decision (an Inbox card) or thread (a Bot or Task).',
       ),
     decision: ownerDecision.optional(),
   })
