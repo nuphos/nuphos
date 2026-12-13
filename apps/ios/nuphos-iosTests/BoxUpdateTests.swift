@@ -39,6 +39,10 @@ struct BoxUpdateTests {
         #expect(BoxUpdate.rows(update).last?.error == "npm failed")
         let current = try #require(try JSONDecoder().decode(BoxUpdate.Status.self, from: Data(#"{"runtimeUpdate":{"currentVersion":"0.31.0","latestVersion":"0.31.0","agents":[{"provider":"codex","currentVersion":"0.177.3","latestVersion":"0.177.3"}]}}"#.utf8)).runtimeUpdate)
         #expect(!BoxUpdate.outdated(current), "nothing newer, so the header shows no Update")
+        // A Box deleted or paused mid-update keeps its last read; the page stops polling for it.
+        let updates = ["box-1": update, "box-2": current]
+        #expect(BoxUpdate.updating(updates, on: ["box-1", "box-2"]) == ["box-1:codex"])
+        #expect(BoxUpdate.updating(updates, on: ["box-2"]).isEmpty, "A Box that left the list keeps the poll going")
     }
 
     private static func readsAnOlderBackend() {

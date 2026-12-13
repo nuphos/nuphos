@@ -58,6 +58,12 @@ enum BoxUpdate {
     /// The row whose own update is running; one update runs at a time.
     static func updating(_ update: Status.Update?) -> Row? { update.flatMap { rows($0).first(where: \.updating) } }
 
+    /// What the page polls for: the CLI updating on each listed Box, by its device id. A Box that
+    /// left the list (deleted or paused) keeps its last read, which must not keep the poll going.
+    static func updating(_ updates: [String: Status.Update], on deviceIds: [String]) -> [String] {
+        deviceIds.compactMap { id in updating(updates[id]).map { "\(id):\($0.id)" } }
+    }
+
     /// The backend's `newerRuntimeVersion`: only two stable versions compare.
     static func newer(_ candidate: String?, than current: String?) -> Bool {
         guard let a = stable(candidate), let b = stable(current) else { return false }

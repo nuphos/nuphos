@@ -240,9 +240,7 @@ struct RuntimesPage: View {
     }
 
     /// The CLIs updating on their own, by Box.
-    private var cliUpdates: [String] {
-        updates.compactMap { deviceId, update in BoxUpdate.updating(update).map { "\(deviceId):\($0.id)" } }.sorted()
-    }
+    private var cliUpdates: [String] { BoxUpdate.updating(updates, on: softwareTargets.map(\.deviceId)) }
 
     private func loadUpdates() async {
         guard let team = store.selectedTeam else { return }
