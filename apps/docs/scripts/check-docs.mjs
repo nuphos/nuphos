@@ -97,7 +97,7 @@ function navPages(node) {
 const listed = new Set(config.navigation.flatMap(navPages))
 for (const slug of listed) if (!slugs.has(slug)) failures.push(`navigation: missing page ${slug}`)
 // Historical URLs stay reachable without being recommended to new readers.
-const legacy = new Set(['connectors/imessage', 'security/permission-admin'])
+const legacy = new Set(['connectors/imessage'])
 for (const slug of slugs)
   if (!listed.has(slug) && !legacy.has(slug)) failures.push(`navigation: unlisted page ${slug}`)
 for (const [from, to] of redirects)
