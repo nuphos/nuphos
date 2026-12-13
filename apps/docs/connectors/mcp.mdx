@@ -152,12 +152,13 @@ call its tools.
 
 <Steps>
   <Step title="Open the MCP server dialog">
-    Click **Connectors** at the bottom of the sidebar, search for **MCP**, then
-    click **MCP server**.
+    Click **Connectors** at the bottom of the sidebar, search for **Custom MCP
+    server** (under **Custom**), then click it.
   </Step>
   <Step title="Fill in the details">
-    Enter a **Name** and the server's **URL**. If the server needs a key, click
-    **Add header** and enter the **Header name** and **Header value**.
+    Enter a **Name** and the server's **URL**. If the server needs a key, under
+    **Headers** click **Add header** and enter the header name and value (for
+    example `Authorization` / `Bearer …`).
   </Step>
   <Step title="Save">
     Click **Save**.
@@ -169,6 +170,11 @@ stays hidden. Leave it blank when you edit the server to keep it.
 
 A new MCP server isn't turned on for every Task. Select it in a chat's
 **Credentials** picker when a Task needs it.
+
+Custom MCP servers support remote Streamable HTTP with static headers only
+(there is no stdio or OAuth). Public URLs must use `https://` with no query
+string, and the server name must start with a letter or digit using only
+letters, digits, hyphens and underscores (up to 64 characters).
 
 ## Self-hosted Nuphos
 

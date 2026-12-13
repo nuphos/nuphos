@@ -12,7 +12,7 @@ computer right away, and you can add connectors later.
 
 There are two kinds:
 
-- **Team connectors** belong to the team. One member connects the tool, then
+- **Team connectors** belong to the team. An Admin connects the tool, then
   chooses who else can use it. Most tools work this way, for example AWS,
   Sentry, Notion or Slack.
 - **Personal accounts** belong to you. Your Bots and Tasks use them to act as
@@ -51,7 +51,7 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add, remove and change sharing settings on any team connector, team MCP server or webhook, and add Box computers from Nuphos. |
+| **Admin** | Add team connectors, team MCP servers, webhooks and Box computers, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
 | **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are private to them alone (except GitHub and GitLab), and use their own personal accounts. |
 
@@ -119,28 +119,34 @@ The tool's own permissions still apply. A read-only key stays read-only, even in
 
 ## Find a connector
 
-| Category | Connectors |
-| --- | --- |
-| Clouds | AWS, Google Cloud, Azure, Tencent, Alibaba Cloud, Volcengine, Huawei Cloud, Linode, Hetzner, Cloudflare, Zeabur |
-| Code and work tracking | GitHub, GitLab, Linear, Jira, Asana |
-| Observability and analytics | Grafana, Better Stack, Uptime Kuma, Sentry, SonarQube, PostHog |
-| Data and documents | MongoDB, on-prem Kubernetes, Upstash, Notion, Plaud |
-| Mail and personal tools | Resend, Gmail, Google Drive, Google Calendar, Outlook, Outlook Calendar, OneDrive, Microsoft Teams |
-| Private networks | Tailscale |
-| Compliance | Vanta, Secureframe |
-| Messaging | Slack, Discord, Lark / Feishu |
-| Your own tools | [MCP servers](/connectors/mcp) |
+Open **Connectors** and use the search box or category list to see every tool
+available in your app:
 
-The search box in **Connectors** shows what your Nuphos can connect. Some
-connectors also get their own pages in Nuphos for browsing resources. Your Bots
-and Tasks can still use everything the connected account allows, not only what
-those pages show.
+- **Clouds & infrastructure:** **AWS**, **Google Cloud / Firebase**,
+  **Microsoft Azure**, **Tencent Cloud**, **Alibaba Cloud**, **Volcengine**,
+  **Huawei Cloud**, **Linode**, **Hetzner Cloud**, **Cloudflare**, **Zeabur**,
+  **Kubernetes**, **Tailscale**, **instabox**.
+- **Code, tracking & design:** **GitHub**, **GitLab**, **Linear**, **Jira**,
+  **Asana**, **Trello**, **Figma**, **Canva**, **Vercel**.
+- **Data, documents & mail:** **MongoDB**, **Supabase**, **Upstash**,
+  **Notion**, **Plaud**, **Resend**, **Gmail**, **Google Drive**,
+  **Google Calendar**, **Outlook**, **Outlook Calendar**, **OneDrive**,
+  **Microsoft Teams**.
+- **Observability & compliance:** **Grafana**, **Better Stack**,
+  **Uptime Kuma**, **Sentry**, **PostHog**, **SonarQube**, **Vanta**,
+  **Secureframe**.
+- **Messaging & custom tools:** **Slack**, **Discord**, **Lark (Feishu)**,
+  **WhatsApp**, and **[Custom MCP server](/connectors/mcp)**.
+
+Some connectors also get their own pages in Nuphos for browsing resources.
+Your Bots and Tasks can still use everything the connected account allows, not
+only what those pages show.
 
 ## How connectors sign in
 
 | How it signs in | Examples | What to check |
 | --- | --- | --- |
-| A cloud role Nuphos takes on | AWS, Google Cloud, Azure and supported Chinese clouds | The role's trust settings and its permissions |
+| A cloud role Nuphos takes on | AWS, Google Cloud / Firebase, Microsoft Azure and supported Chinese clouds | The role's trust settings and its permissions |
 | Sign-in page (OAuth) | GitLab, Linear, PostHog, Cloudflare | The account, projects and permissions you approved |
 | API key or client secret | Notion, Grafana, Linode, Hetzner, Upstash | Who owns the key, what it can reach and when it expires |
 
