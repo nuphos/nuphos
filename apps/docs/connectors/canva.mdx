@@ -1,0 +1,121 @@
+---
+title: "Canva"
+description: "Connect Canva so your Bot can work with designs, folders, assets and comments in your Canva account."
+---
+
+The Canva **connector** lets your Bot work in a Canva account. A connector is a
+link between Nuphos and another service. See [Core concepts](/concepts) for the
+other terms on this page.
+
+Canva connects with **OAuth**: you sign in to Canva in your browser and approve
+access. You never copy or paste a key. Nuphos never sees your Canva password or
+token. They are kept by Composio, the service Nuphos uses to talk to Canva.
+
+## Before you start
+
+- You need the **Administrator** role in your Nuphos team. Editors and Viewers
+  can't add this connector.
+- You need a Canva account. The Bot can reach everything that account can reach.
+
+## Connect Canva
+
+<Steps>
+  <Step title="Open Connectors">
+    In the sidebar, choose **Connectors**. Find **Canva** under **Design** and
+    choose **Add**.
+  </Step>
+  <Step title="Choose who can use it">
+    The **Connect Canva** window opens. Under **Who can use it**, keep only
+    yourself, or add the teammates who need it. New connections are private.
+  </Step>
+  <Step title="Authorize Canva">
+    Choose **Authorize Canva**. Your browser opens Canva. Sign in and approve the
+    request. The app shows **Waiting for Canva… complete the authorization in your
+    browser.** until you finish.
+
+    You'll know it worked when the window closes and the connection shows your
+    Canva name in **Connectors**.
+  </Step>
+</Steps>
+
+You have 10 minutes to finish in the browser. After that, start again.
+
+## What your Bot can do
+
+Once the connection is on, your Bot can:
+
+- Find, read and create designs.
+- Organize folders and move items between them.
+- Upload, rename and delete assets.
+- Read and write comments.
+- Export a design to a file, or import a file as a new design.
+
+Some features need a Canva plan that includes them. For example, brand templates
+need Canva Enterprise. Exports, imports and uploads can take a moment, because
+Canva runs them as background jobs.
+
+Try a read-only request first, for example:
+
+> List my five most recent Canva designs with their titles and links.
+
+<Warning>
+  The connection can change your Canva account, not just read it. Each upload
+  adds a new asset, even if the same file is already there. Tell your Bot exactly
+  which designs or folders it may change.
+</Warning>
+
+Risky steps can ask for your approval first. See [Approvals](/agent/approvals).
+
+## Who can use it
+
+- Only Administrators can add or remove a Canva connection.
+- A new connection is private: only the person who added it can use it. To share
+  it, edit **Who can use it**. Once it is shared, only Administrators can manage
+  it. See [Access control](/security/access-control).
+- Each person who uses it must also select the connection in the chat where
+  they want the Bot to use it.
+
+## Fix common problems
+
+- **The Bot says it can't use Canva.** Check that you are on the connection's
+  **Who can use it** list and that the connection is selected in this chat.
+- **The Bot says Canva needs to reconnect.** The Canva grant was revoked or
+  expired. An Administrator adds Canva again, then removes the old connection.
+- **The Bot says the connection is gone.** Someone removed it. An Administrator
+  adds it again.
+- **Brand templates, resize or autofill fail.** Your Canva plan may not include
+  them.
+- **You see "Could not connect Canva".** Choose **Authorize Canva** again. If
+  you run your own Nuphos server, the server must be reachable over HTTPS
+  before OAuth connectors work.
+
+## Remove the connection
+
+To remove a private connection, you must be its owner and an Administrator; once
+shared, any Administrator can remove it. Open **Connectors** and disconnect it.
+This deletes it from Nuphos. It does not remove Nuphos from your Canva account settings. Do that in
+Canva if you want to revoke access there too.
+
+## What you can't do yet
+
+- **Limit the connection to read-only.** Canva grants read and write access
+  together. Share the connection with fewer people, and tell the Bot which
+  designs it may change.
+- **Let an Editor add Canva.** Ask an Administrator to add it and share it with
+  you.
+- **Replace an expired connection in place.** Add Canva again and remove the old
+  connection.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Connectors overview" icon="plug" href="/connectors/overview">
+    How connectors work and how Nuphos keeps credentials.
+  </Card>
+  <Card title="Figma" icon="figma" href="/connectors/figma">
+    Let your Bot read design files and comment on them.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Choose who can use each connection.
+  </Card>
+</CardGroup>

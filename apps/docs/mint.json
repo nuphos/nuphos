@@ -152,8 +152,13 @@
         "connectors/upstash",
         "connectors/notion",
         "connectors/plaud",
-        "connectors/resend"
+        "connectors/resend",
+        "connectors/supabase"
       ]
+    },
+    {
+      "group": "Design & Deploy",
+      "pages": ["connectors/canva", "connectors/figma"]
     },
     {
       "group": "Messaging",
