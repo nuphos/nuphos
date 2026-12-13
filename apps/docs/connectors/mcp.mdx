@@ -132,8 +132,8 @@ To follow a long Task without waiting on one request:
    call returns.
 4. To change course, send another `nuphos_ask` to the same Task, or end the
    turn with `nuphos_stop`.
-5. When `nuphos_events` reports `running: false`, read the answer with
-   `nuphos_check`.
+5. When `nuphos_events` reports `running: false` or `turn_ended: true`, read
+   the answer with `nuphos_check`.
 
 If your client times out, the Task keeps running. Call `nuphos_check` with the
 same `session_id` to get the result.

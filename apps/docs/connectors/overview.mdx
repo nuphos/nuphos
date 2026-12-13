@@ -104,9 +104,14 @@ See [Gmail, Google Drive & Google Calendar](/connectors/google-workspace).
 
 ## Choose what a Task can use
 
-Connecting a tool doesn't hand it to every Task. In a chat, open the
-**Credentials** picker and select the connectors this Task may use. You can only
-pick connectors that are shared with you.
+By default, a chat starts with **All** selected in the **Credentials** picker,
+which lets the Task use every connector you have access to — including
+connectors added or shared with you later. Custom MCP servers are the
+exception: they stay opt-in and are never included automatically.
+
+To limit a chat to specific accounts instead, open the **Credentials** picker
+and switch from **All** to only the connectors this Task should use. You can
+only pick connectors that are shared with you.
 
 The tool's own permissions still apply. A read-only key stays read-only, even in
 [Full Access](/security/auto-mode). Destructive or high-risk cloud changes still ask for your
