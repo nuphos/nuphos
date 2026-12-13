@@ -43,6 +43,7 @@ const wrongPassword = randomBytes(24).toString('base64url')
 const USER = new ObjectId('000000000000000000000001')
 const OTHER = new ObjectId('000000000000000000000002')
 const collections = new Map<string, Doc[]>()
+let failingCollection: string | null = null
 const docs = (name: string) => {
   if (!collections.has(name)) collections.set(name, [])
 
@@ -114,7 +115,15 @@ useDb({
       },
       find: (filter: Doc) => {
         const hits = docs(name).filter((doc) => matches(doc, filter))
-        const cursor = { sort: () => cursor, limit: () => cursor, toArray: async () => hits }
+        const toArray = async () => {
+          if (failingCollection === name) {
+            failingCollection = null
+            throw new Error('database unavailable')
+          }
+
+          return hits
+        }
+        const cursor = { sort: () => cursor, limit: () => cursor, toArray }
 
         return cursor
       },
@@ -170,6 +179,7 @@ beforeEach(() => {
   collections.clear()
   calls.length = 0
   otpValid = true
+  failingCollection = null
   docs('users').push({
     _id: USER,
     email: 'review@example.com',
@@ -225,6 +235,24 @@ test('a deletion request removes the uploaded photo but no one else’s', async 
     code: '123456',
   })
   expect(docs('user_avatars').map((doc) => String(doc.userId))).toEqual([String(OTHER)])
+})
+
+test('a repeated deletion request finishes a cleanup that failed the first time', async () => {
+  const user = mapUser(docs('users')[0] as NuphosUserDoc)
+
+  docs('personal_credentials').push({ _id: new ObjectId(), userId: user.id, provider: 'linear' })
+  docs('user_avatars').push({ userId: USER, hash: 'a' })
+  failingCollection = 'personal_credentials'
+  await expect(
+    requestAccountDeletion(user, { confirmation: 'DELETE', code: '123456' }),
+  ).rejects.toThrow('database unavailable')
+  const { dueAt } = docs('account_deletion_requests')[0]!
+
+  await requestAccountDeletion(user, { confirmation: 'DELETE', code: '123456' })
+  expect(docs('personal_credentials')).toEqual([])
+  expect(docs('user_avatars')).toEqual([])
+  expect(docs('account_deletion_requests')).toHaveLength(1)
+  expect(docs('account_deletion_requests')[0]!.dueAt).toBe(dueAt)
 })
 
 test('admin cannot falsely complete a deletion while a soft-deleted identity remains', async () => {
