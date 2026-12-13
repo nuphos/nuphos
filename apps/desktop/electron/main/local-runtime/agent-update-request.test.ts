@@ -48,7 +48,8 @@ function host(
       if (!status().agentUpdate?.updating) finish()
     },
   })
-  const [status, handle] = updates.wrap(
+  // Both kinds of host hand back a handler when given one; the default only narrows the type.
+  const [status, handle = () => Promise.reject(new Error('No handler'))] = updates.wrap(
     () => ({ cliVersion: '1.0.0' }),
     async (request) => {
       calls.passed.push(request)
