@@ -389,6 +389,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team usage query', () => {
       expect(await read(team, inner)).toEqual(innerRecords)
     })
 
+    test('a range inside one slot reads only its own records, summed or not', async () => {
+      const team = `${TEAM}-within`
+      const record = (time: string, total: number) =>
+        turn(`${team}-c`, ADMIN, 'opus', total).map((row) => ({
+          ...row,
+          teamId: team,
+          createdAt: new Date(`2026-11-17T${time}:00Z`),
+        }))
+      const total = async (from: string, to: string) =>
+        (
+          await queryTeamUsage(team, {
+            from: new Date(`2026-11-17T${from}:00Z`),
+            to: new Date(`2026-11-17T${to}:00Z`),
+            groupBy: [],
+            filters: {},
+            viewerId: ADMIN,
+          })
+        ).reduce((sum, row) => sum + row.totalTokens, 0)
+
+      await agentTokenUsage().insertMany([...record('09:05', 1), ...record('09:12', 10)])
+      expect(await total('09:03', '09:10')).toBe(1)
+      await sumUsageSlots(team, new Date('2026-11-17T09:00:00Z'), new Date('2026-11-17T10:00:00Z'))
+      expect(await total('09:03', '09:10')).toBe(1)
+      expect(await total('09:03', '09:13')).toBe(11)
+    })
+
     test('the last hour, not summed yet, is read from records', async () => {
       const team = `${TEAM}-recent`
       const now = Date.now()

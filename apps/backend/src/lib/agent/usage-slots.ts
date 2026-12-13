@@ -84,7 +84,8 @@ export const SLOT_STAGES: Document[] = [
 /** The team's usage in [from, to) as slots: those summed so far, and its records for the rest.
  *  Slots it has not summed yet are summed in the background for the next read. */
 export async function usageSlotStages(teamId: string, from: Date, to: Date): Promise<Document[]> {
-  const start = Math.ceil(from.getTime() / SLOT_MS) * SLOT_MS
+  // A range inside one slot has no whole slot, and is read from records alone.
+  const start = Math.min(Math.ceil(from.getTime() / SLOT_MS) * SLOT_MS, to.getTime())
   const settled = Math.floor((Date.now() - SETTLE_MS) / SLOT_MS) * SLOT_MS
   const end = Math.max(start, Math.min(Math.floor(to.getTime() / SLOT_MS) * SLOT_MS, settled))
   const span = await slotSpans().findOne({ _id: teamId })
