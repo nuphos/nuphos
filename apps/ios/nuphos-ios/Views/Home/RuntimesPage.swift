@@ -19,6 +19,14 @@ struct RuntimesPage: View {
     @State private var updates: [String: BoxUpdate.Status.Update] = [:]
     /// The Box whose software sheet is open.
     @State private var software: SoftwareTarget?
+    /// The person's computer whose software sheet is open.
+    @State private var computer: ComputerTarget?
+    /// The Restarts of Nuphos Desktop asked for here, by device, until each computer is back.
+    @State private var restarts: [String: BoxUpdate.Restart] = [:]
+
+    struct ComputerTarget: Identifiable {
+        let id: String
+    }
 
     struct SoftwareTarget: Identifiable {
         let deviceId: String
@@ -78,6 +86,12 @@ struct RuntimesPage: View {
                     .environment(store)
             }
         }
+        .sheet(item: $computer) { target in
+            if let team = store.selectedTeam {
+                ComputerSoftwareSheet(team: team, deviceId: target.id, restart: $restarts[target.id])
+                    .environment(store)
+            }
+        }
         .task(id: softwareKey) { await loadUpdates() }
         // A CLI's own update shows in its status, read again until it is back, whether its sheet is open or not.
         .task(id: cliUpdates) {
@@ -86,6 +100,18 @@ struct RuntimesPage: View {
                 try? await Task.sleep(for: .seconds(3))
                 await loadUpdates()
             }
+        }
+        // A Restart ends when its computer reports on a new connection, or it did not come back in 5 minutes.
+        .onChange(of: store.agentDevices.map { "\($0.deviceId) \($0.online == true) \($0.lastSeenAt ?? "")" }) { _, _ in
+            restarts = restarts.filter { deviceId, restart in
+                guard let device = store.agentDevices.first(where: { $0.deviceId == deviceId }) else { return false }
+                return !BoxUpdate.back(restart, online: device.online, lastSeenAt: device.lastSeenAt)
+            }
+        }
+        .task(id: restarts.filter { !$0.value.timedOut }.keys.sorted()) {
+            guard let next = restarts.filter({ !$0.value.timedOut }).min(by: { $0.value.startedAt < $1.value.startedAt }) else { return }
+            try? await Task.sleep(for: .seconds(max(0, next.value.startedAt.addingTimeInterval(BoxUpdate.restartTimeout).timeIntervalSinceNow)))
+            if !Task.isCancelled { restarts[next.key]?.timedOut = true }
         }
         .desktop($desktop)
         .environment(\.desktopBeside, nil)
@@ -258,24 +284,36 @@ struct RuntimesPage: View {
         }
     }
 
-    /// A runtime whose CLI, or the Nuphos on its Box, is restarting for an update.
+    /// A runtime whose CLI, or the Nuphos on its computer, is restarting for an update.
     private func updating(_ runtime: RuntimeInstance, in box: SelectorBox) -> Bool {
         guard let device = box.device else { return false }
         return device.box?.updateStartedAt != nil || BoxUpdate.updating(updates[device.deviceId])?.id == runtime.provider.rawValue
+            || restarts[device.deviceId].map { !$0.timedOut } == true
     }
 
-    /// A Box's software: Update while anything is outdated, Updating… while it runs, a chevron otherwise.
-    @ViewBuilder private func softwareChip(_ box: SelectorBox) -> some View {
-        if let target = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id }), let device = box.device {
+    /// Where a computer's header leads for its software: a Box's sheet, or a person's computer's
+    /// one where it has Nuphos Desktop or CLIs to list. This iPhone's has neither.
+    private func softwareChipState(_ box: SelectorBox) -> (open: () -> Void, updating: Bool, outdated: Bool)? {
+        guard let device = box.device else { return nil }
+        if let target = softwareTargets.first(where: { $0.deviceId == device.deviceId }) {
             let update = updates[target.deviceId]
-            Button { software = target } label: {
-                if device.box?.updateStartedAt != nil || BoxUpdate.updating(update) != nil {
+            return ({ software = target }, device.box?.updateStartedAt != nil || BoxUpdate.updating(update) != nil, update.map(BoxUpdate.outdated) == true)
+        }
+        guard device.box == nil, box.id != thisIPhoneBox?.id, device.app != nil || !box.agents.isEmpty else { return nil }
+        return ({ computer = .init(id: device.deviceId) }, restarts[device.deviceId].map { !$0.timedOut } == true, device.restartUpdate != nil)
+    }
+
+    /// A computer's software: Update while anything is outdated, Updating… while it runs, a chevron otherwise.
+    @ViewBuilder private func softwareChip(_ box: SelectorBox) -> some View {
+        if let chip = softwareChipState(box) {
+            Button(action: chip.open) {
+                if chip.updating {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.mini).tint(Theme.muted)
                         Text("Updating…")
                     }
                     .modifier(SoftwareChip(tint: Theme.muted))
-                } else if let update, BoxUpdate.outdated(update) {
+                } else if chip.outdated {
                     HStack(spacing: 6) {
                         LucideIcon("rotate-cw").font(.system(size: 14))
                         Text("Update")
@@ -284,10 +322,11 @@ struct RuntimesPage: View {
                 } else {
                     LucideIcon(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
                         .frame(width: 32, height: 44).contentShape(.rect)
-                        .accessibilityLabel("Software")
                 }
             }
             .buttonStyle(.plain)
+            // On the button: a label inside it does not name it, so the chevron would have none.
+            .accessibilityLabel(chip.updating ? Text("Updating…") : chip.outdated ? Text("Update") : Text("Software"))
             .accessibilityIdentifier("software-\(box.id)")
         }
     }

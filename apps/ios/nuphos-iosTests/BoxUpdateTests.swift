@@ -10,6 +10,8 @@ struct BoxUpdateTests {
         readsAnOlderBackend()
         offersOnlyANewerStableVersion()
         readsTheRestartFromTheDeviceList()
+        readsAPersonsComputer()
+        followsADesktopRestart()
         print("Box update passed")
     }
 
@@ -67,5 +69,33 @@ struct BoxUpdateTests {
         #expect(updating?.box?.updateStartedAt != nil)
         let idle = decode(#"{"deviceId":"box-1","label":"Box","access":"manage","box":{"state":"running"}}"#)
         #expect(idle != nil && idle?.box?.updateStartedAt == nil)
+    }
+
+    /// #6798: a person's computer reports its Nuphos Desktop in the device list and each CLI in its runtime's status.
+    private static func readsAPersonsComputer() {
+        let decode = { (json: String) in try? JSONDecoder().decode(AgentDevice.self, from: Data(json.utf8)) }
+        let ready = decode(#"{"deviceId":"mac-1","label":"Mac","access":"owner","box":null,"online":true,"app":{"version":"0.140.0","update":{"version":"0.141.0","ready":true}}}"#)
+        #expect(ready?.restartUpdate == "0.141.0")
+        let downloading = decode(#"{"deviceId":"mac-1","label":"Mac","access":"owner","box":null,"app":{"version":"0.140.0","update":{"version":"0.141.0","ready":false}}}"#)
+        #expect(downloading?.app?.update != nil && downloading?.restartUpdate == nil, "nothing to restart into until it is downloaded")
+        let old = decode(#"{"deviceId":"mac-1","label":"Mac","access":"owner","box":null,"app":{"version":"0.133.1","update":{"version":"0.141.0","ready":true}}}"#)
+        #expect(old?.restartUpdate == nil, "before 0.133.2 Nuphos Desktop is quit and reopened by hand")
+        let current = decode(#"{"deviceId":"mac-1","label":"Mac","access":"owner","box":null,"app":{"version":"0.141.0"}}"#)
+        #expect(current?.app?.version == "0.141.0" && current?.restartUpdate == nil)
+        let teammates = decode(#"{"deviceId":"mac-2","label":"Mac","access":"use","box":null}"#)
+        #expect(teammates != nil && teammates?.app == nil, "a teammate's computer does not show its Nuphos Desktop")
+        #expect(BoxUpdate.restartsIntoUpdate("0.133.2") && !BoxUpdate.restartsIntoUpdate("0.99.0"))
+
+        let status = try? JSONDecoder().decode(BoxUpdate.LocalStatus.self, from: Data(#"{"online":true,"runtimeAdapterVersion":"claude-code 2.1.310"}"#.utf8))
+        #expect(BoxUpdate.cliVersion(status) == "2.1.310")
+        #expect(BoxUpdate.cliVersion(BoxUpdate.LocalStatus()) == nil, "an offline CLI has no version")
+    }
+
+    /// Back once its host reports on a new connection, not while the old one is still up.
+    private static func followsADesktopRestart() {
+        let restart = BoxUpdate.Restart(startedAt: .now, lastSeenAt: "2026-01-01T00:00:00.000Z")
+        #expect(!BoxUpdate.back(restart, online: true, lastSeenAt: "2026-01-01T00:00:00.000Z"), "still the connection it was asked on")
+        #expect(!BoxUpdate.back(restart, online: false, lastSeenAt: "2026-01-01T00:05:00.000Z"))
+        #expect(BoxUpdate.back(restart, online: true, lastSeenAt: "2026-01-01T00:01:00.000Z"))
     }
 }

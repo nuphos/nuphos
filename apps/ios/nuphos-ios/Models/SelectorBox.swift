@@ -29,6 +29,19 @@ struct AgentDevice: Decodable, Sendable {
     var desktopRuntimeId: String? = nil
     /// Whether its host is connected now; nil from older backends.
     var online: Bool? = nil
+    /// The Nuphos Desktop on one of the viewer's own computers, and the update it downloaded.
+    struct App: Decodable, Sendable {
+        struct Update: Decodable, Sendable {
+            let version: String
+            let ready: Bool
+        }
+        let version: String
+        var update: Update? = nil
+    }
+    /// Present only on the viewer's own computers that run Nuphos Desktop.
+    var app: App? = nil
+    /// When its host last connected: the first report on a new connection sets it.
+    var lastSeenAt: String? = nil
     /// A Box that brings its runtime by itself, as a new account's free one does: one coming up, or
     /// one whose host is up but whose runtime is not listed yet, as a host goes online before its
     /// runtime is listed (#4839). A running Box whose host is down is not on its way.

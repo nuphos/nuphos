@@ -70,6 +70,37 @@ enum BoxUpdate {
         return b.lexicographicallyPrecedes(a)
     }
 
+    // MARK: A person's computer (#6798)
+
+    /// Any local runtime's status, which names its CLI as "<provider> <version>".
+    struct LocalStatus: Decodable, Sendable {
+        var runtimeAdapterVersion: String? = nil
+    }
+
+    static func cliVersion(_ status: LocalStatus?) -> String? {
+        status?.runtimeAdapterVersion?.split(separator: " ").last.map(String.init)
+    }
+
+    /// Desktop's `restartsIntoUpdate`: before 0.133.2 a restart can leave Nuphos Desktop running
+    /// without windows and the update not installed, so it is quit by hand instead.
+    static func restartsIntoUpdate(_ version: String) -> Bool { !newer("0.133.2", than: version) }
+
+    /// A Restart of Nuphos Desktop asked for here; nothing else notes one on a person's computer.
+    struct Restart: Equatable, Sendable {
+        let startedAt: Date
+        /// The host's `lastSeenAt` when it was asked: the first report on its next connection changes it.
+        let lastSeenAt: String?
+        var timedOut = false
+    }
+
+    /// Desktop's `BOX_RESTART_TIMEOUT_MS`.
+    static let restartTimeout: TimeInterval = 300
+
+    /// Desktop's `boxRestartStep`: back once its host reported in on a new connection.
+    static func back(_ restart: Restart, online: Bool?, lastSeenAt: String?) -> Bool {
+        online == true && lastSeenAt != restart.lastSeenAt
+    }
+
     private static func stable(_ version: String?) -> [Int]? {
         guard let version, version.wholeMatch(of: #/\d+\.\d+\.\d+/#) != nil else { return nil }
         return version.split(separator: ".").compactMap { Int($0) }
