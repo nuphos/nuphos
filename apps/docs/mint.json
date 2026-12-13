@@ -78,8 +78,8 @@
       ]
     },
     {
-      "group": "Collaboration",
-      "pages": ["collaboration/teams"]
+      "group": "Work with your team",
+      "pages": ["team/members-and-roles", "team/share-a-computer"]
     },
     {
       "group": "Migrate",
@@ -192,6 +192,10 @@
     {
       "source": "/integrations/:slug*",
       "destination": "/connectors/:slug*"
+    },
+    {
+      "source": "/collaboration/teams",
+      "destination": "/team/members-and-roles"
     }
   ]
 }

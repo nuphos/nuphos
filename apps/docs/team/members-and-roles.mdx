@@ -1,0 +1,164 @@
+---
+title: "Members and roles"
+description: "Invite teammates, pick a role for each one, and see exactly what an Admin, Editor or Viewer can do."
+---
+
+This page shows you how to invite people to your team and which role to give them.
+
+A **team** is the shared home for your Bots, Tasks, connections and team knowledge in
+Nuphos. See the [Glossary](/concepts) for the other words used here.
+
+## Create or join a team
+
+When you first sign in, Nuphos puts you in a team of your own. If you don't own a team
+yet, Nuphos creates one for you while you set up your first Bot.
+
+You can also join other teams:
+
+- **If a teammate invited you,** a small envelope button appears at the bottom left of
+  the sidebar. Click it to open **Team invitations**, then click **Accept**.
+- **If a team allows sign-ups from your email domain,** open the team menu at the top of
+  the sidebar, choose **Create or join team**, and click **Join** next to the team under
+  **Join a team**.
+
+To create another team, choose **Create or join team** from the same menu.
+
+## Invite a teammate
+
+Only an Admin can invite people.
+
+<Steps>
+  <Step title="Open Members">
+    Go to **Settings** → **Members**.
+  </Step>
+  <Step title="Start an invitation">
+    Click **Invite**.
+  </Step>
+  <Step title="Enter their email">
+    Type your teammate's email address, for example `ada@example.com`.
+  </Step>
+  <Step title="Pick a role">
+    Under **Joins as**, pick **Editor**, **Viewer** or **Admin**. **Editor** is
+    selected by default.
+  </Step>
+  <Step title="Send it">
+    Click **Invite**.
+  </Step>
+</Steps>
+
+You'll know it worked when your teammate shows up in the list with **Invited** under
+their email.
+
+{/* shot: members-invite-roles — The Invite member window with Editor, Viewer and Admin under Joins as */}
+
+If the email doesn't arrive, right-click the invitation and choose **Resend email** or
+**Copy invite link**. The link only works for the invited address.
+
+## What each role can do
+
+Every member has exactly one role. Use this table to pick one.
+
+| What you want to do | Admin | Editor | Viewer |
+| --- | :---: | :---: | :---: |
+| Chat with Bots and work in Tasks | Yes | Yes | Yes |
+| Invite people, change roles, remove members | Yes | No | No |
+| Delete the team | Owner only | No | No |
+| Set the allowed email domains | Yes | No | No |
+| Change the team name and picture | Yes | Yes | No |
+| Connect or remove team connections, webhooks and MCP servers | Yes | No | No |
+| Use cloud credentials and kubeconfigs | Yes | Yes | No |
+| Run read-only queries on team databases | Yes | Yes | Yes |
+| Manage database change proposals and uptime monitors | Yes | Yes | No |
+| Create a Box (cloud computer) from Nuphos | Yes | No | No |
+| Edit Boards | Yes | Yes | No |
+| Create and edit team Skills | Yes | Yes | No |
+| Delete team Skills | Yes | No | No |
+| Write team memory and team Instructions | Yes | Yes | No |
+| Create Triggers | Yes | Yes | No |
+| Use a non-cloud connection that is private to them alone (except GitHub and GitLab) | Yes | Yes | Yes |
+| Use a teammate's computer | Only if shared | Only if shared | Only if shared |
+
+In short:
+
+- **Admin** can do everything an Editor can, plus add or remove team connections,
+  manage members and roles, and change team settings. Only the **team owner** can
+  delete the team.
+- **Editor** works with Bots and Tasks, uses shared cloud credentials and
+  tokens, manages database changes and uptime monitors on connected tools, and
+  edits dashboards and Boards.
+- **Viewer** can see the team's pages and run read-only queries on team databases, but
+  can't change connections, dashboards or settings. A Viewer can't receive cloud
+  credentials, kubeconfigs, or GitHub/GitLab tokens, even on a connection private to
+  them. They can still use other non-cloud connections that are private to them alone
+  (such as Linear or Jira), as well as their own personal accounts.
+
+<Warning>
+  Being an Admin doesn't let you use other people's computers. Computer access comes
+  only from the sharing settings on that computer. An Admin can remove any of the
+  team's Boxes, but can't run work on one unless it is shared with them. See
+  [Share a computer](/team/share-a-computer).
+</Warning>
+
+Who can use a single connection is set on the connection itself. See
+[Access control](/security/access-control).
+
+{/* shot: members-list — The Members page with an Admin, an Editor, a Viewer and one pending invitation */}
+
+## Change someone's role
+
+Only an Admin can change roles. You can't change your own role.
+
+<Steps>
+  <Step title="Find the member">
+    Go to **Settings** → **Members** and right-click the member.
+  </Step>
+  <Step title="Pick the new role">
+    Choose **Make Admin**, **Make Editor** or **Make Viewer**.
+  </Step>
+  <Step title="Confirm">
+    Confirm the change in the dialog.
+  </Step>
+</Steps>
+
+You'll know it worked when the **Role** column shows the new role.
+
+{/* shot: members-role-menu — The right-click menu on a member, showing Make Admin, Make Viewer and Remove from team */}
+
+## Remove someone from the team
+
+Right-click the member and choose **Remove from team**. They lose access to the team's
+chats and computers.
+
+- **Personal computers they shared** stop being shared with this team, so teammates'
+  Tasks running on them stop working.
+- **Boxes (cloud computers) they created** stay in the team: ownership passes to the
+  team owner, and existing sharing settings don't change, so teammates who already had
+  access can keep using them.
+
+## What you can't do yet
+
+- **Custom roles.** There are only three roles. You can't build your own role by
+  ticking individual permissions. To limit who can use one connection, use its member
+  list instead. See [Access control](/security/access-control).
+- **History access per Bot.** You can't give someone access to one Bot's past chats
+  only. To keep work apart, use a separate Bot for each project.
+
+## Your team ID
+
+Each team has an ID. You can find it in **Settings** → **General**. You need it when
+you set up cloud trust, for example the AWS trust condition
+`nuphos:team:<your-team-id>`. See [Connect AWS](/connectors/aws).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Share a computer" icon="desktop" href="/team/share-a-computer">
+    Let teammates run their Tasks on your computer.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Choose who can use each connection.
+  </Card>
+  <Card title="Connectors" icon="plug" href="/connectors/overview">
+    Connect the tools your team already uses.
+  </Card>
+</CardGroup>
