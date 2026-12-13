@@ -1,0 +1,143 @@
+---
+title: "Tasks"
+description: "Start a Task, pick its runtime and model, steer it while it works, share it with teammates, and come back to it later."
+---
+
+This page shows you how to start a Task, guide it while it works, and share it with your team.
+
+A **Task** is one piece of work you give an AI agent, with its own chat. A **Bot** is a teammate that remembers your work; Bots can start Tasks too. A **runtime** is the AI coding agent, such as Claude Code or Codex, that does the work on a **computer**. See the [Glossary](/concepts) for other terms.
+
+## Start a Task
+
+<Steps>
+  <Step title="Open a new Task">
+    In the sidebar, select **New task** next to **Tasks**.
+  </Step>
+  <Step title="Pick a runtime">
+    In the message box, open the runtime menu and pick a runtime that is
+    online. Each runtime shows whether its computer is online and signed in.
+  </Step>
+  <Step title="Pick a model">
+    Open the model menu next to it and pick a model. Some runtimes pick
+    their model themselves.
+  </Step>
+  <Step title="Describe the work">
+    In **What should we work on?**, describe the job. Name the repository or
+    folder to work in. A folder must exist on the computer the runtime runs
+    on.
+  </Step>
+</Steps>
+
+You’ll know it worked when the Task appears under **Tasks** and the agent starts replying.
+
+{/* shot: task-new — A new Task with the runtime menu and the What should we work on? message box */}
+
+{/* shot: composer-model-picker — The model menu open in the message box, with Select model and Select effort */}
+
+No runtime in the list? Connect one first — see [Runtimes](/agent/runtime).
+
+## Give it the right access
+
+In the message box, use the **Credentials** picker to choose the connected accounts the Task needs. A **connector** links Nuphos to another service, such as GitHub or AWS. New Tasks start on **All** (every connected account you can use, including ones added later; custom remote MCP servers stay opt-in).
+
+- A Task a Bot started uses that Bot’s accounts and computers. Change them on the Bot.
+- A team account still follows its member list: in a shared Task, both the person sending the message and the Task's owner must be allowed to use it (with no Admin exception). See [Access control](/security/access-control).
+- Your personal accounts stay yours. Sharing a Task doesn’t give teammates your personal accounts.
+
+When you want the agent to look at one exact account, cluster, or issue, name it in your message.
+
+## Steer and stop
+
+You see each step the agent takes in the chat as it works.
+
+- **Steer it:** send a message while it works. The agent reads it at its next step.
+- **Answer it:** when the agent needs a decision, a card waits under **Needs your input** in the chat and in your [Inbox](/use/inbox).
+- **Stop it:** select **Stop**. Stopping doesn’t undo commands that already ran.
+
+Risky actions wait for your approval — see [Approvals](/use/approvals).
+
+## Share a Task
+
+New Tasks start unshared. On a private computer or hosted runtime, only you can read them; on a shared computer, teammates who can use that computer can open the Task by link and reply even without an invite (run private Tasks on a private computer). Share a Task to add it to teammates' lists or let them read it.
+
+<Steps>
+  <Step title="Open Share">
+    In the Task, select **Share**.
+  </Step>
+  <Step title="Add people">
+    Add the teammates you want. Each person shows **Can reply** if they can
+    already use the Task's computer, or **Can view** until they can use it.
+  </Step>
+  <Step title="Choose who else can see it">
+    Open the general access menu. Pick **Only people invited** to keep it to
+    the people you added, or **Everyone in the team** to let every teammate
+    read it.
+  </Step>
+  <Step title="Finish">
+    Select **Done**.
+  </Step>
+</Steps>
+
+You’ll know it worked when your teammates can open the Task from the link or their sidebar.
+
+{/* shot: task-share — The Share dialog of a Task, with People set to Can view and Can reply */}
+
+{/* shot: task-general-access-menu — The general access menu with Only people invited and Everyone in the team */}
+
+People you share with see the whole Task, from the first message.
+
+<Note>
+  Replying runs work on the Task’s computer. So a teammate can reply only once
+  they can use that computer. To let someone reply, open their access menu
+  and select **Let them reply** — this also offers them the computer. Review
+  [Share a computer](/team/share-a-computer) first:
+  the apps signed in on that computer are powerful.
+</Note>
+
+To stop sharing, open the person’s access menu and select **Remove**, or set general access back to **Only people invited**. Removing someone from a Task doesn’t remove their access to the computer or to any connector. If they still have access to a shared computer the Task runs on, they can still open the Task by link and reply.
+
+## Move a Task to another runtime
+
+Open the runtime menu in the message box, pick another runtime, and confirm the move.
+
+The new computer doesn’t get the old computer’s files. Keep your work in git, or copy the files over. Then ask the agent to check its folder before it carries on.
+
+## Continue a Claude Code or Codex chat
+
+You can bring an existing Claude Code or Codex chat from your computer into Nuphos.
+
+<Steps>
+  <Step title="Start a new Task">
+    Select **New task**.
+  </Step>
+  <Step title="Pick the chat to continue">
+    Select **+**, then **Continue a Claude Code session** or
+    **Continue a Codex session**, and pick the chat.
+  </Step>
+  <Step title="Confirm">
+    Review the import and confirm it.
+  </Step>
+</Steps>
+
+You’ll know it worked when the earlier messages appear in the new Task. Very long chats may leave out the oldest turns. Importing a chat doesn’t copy its repository.
+
+## Come back later
+
+- Nuphos saves every Task. Use search to find earlier ones.
+- Select **Archive** to tidy up finished Tasks. Find them later under **Archived** in the sidebar, or in **Settings** → **Archived**.
+- A Task on a cloud computer keeps working after you close your laptop. A Task on your own computer needs that computer on and Nuphos running.
+
+## Other ways to start work
+
+Slack and other chat apps you connect can start and continue Tasks in their own threads. Scheduled work uses [Triggers](/agent/triggers). Check their permission mode and accounts before you use them on production.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Approvals" icon="circle-check" href="/use/approvals">
+    See what the agent asks before risky changes.
+  </Card>
+  <Card title="Runtimes" icon="microchip" href="/agent/runtime">
+    Connect the computers and runtimes your Tasks run on.
+  </Card>
+</CardGroup>

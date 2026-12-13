@@ -1,0 +1,88 @@
+---
+title: "Approvals"
+description: "How a Bot or Task asks for your approval before a risky change, how to answer, and how approvals differ from permission modes."
+---
+
+This page explains when an agent stops to ask for your approval, and how to answer it.
+
+An **approval** is a question an agent asks before a risky or costly change. It waits until you answer. Approvals come from your **Bots** — teammates that remember your work — and your **Tasks**, the pieces of work you give them. See the [Glossary](/concepts) for other terms.
+
+## When the agent asks
+
+The agent asks before:
+
+- Deleting or replacing a cloud resource that you keep, such as a cluster, database, storage bucket, or DNS zone. This includes something it created a few minutes ago.
+- A change that could affect many things at once.
+
+“Delete X and rebuild it as Y” is two approvals, one before each change.
+
+The agent doesn’t ask for routine changes that are easy to undo, or for work you already approved in the same Task. Code edits, pull requests, tickets, diagrams, and research aren’t cloud changes, so they don’t need an approval. If you want to review a diff or a commit first, say so in your message.
+
+## Answer an approval
+
+An approval is a decision card. It appears in your [Inbox](/use/inbox) and in the chat, under **Needs your input**.
+
+<Steps>
+  <Step title="Open the card">
+    Select the approval in your Inbox, or in the chat under
+    **Needs your input**.
+  </Step>
+  <Step title="Review it">
+    Check the steps, cost, risks, and how to undo the change. Check that it
+    names the right accounts and resources.
+  </Step>
+  <Step title="Answer">
+    Select one of the options the agent offers, such as approving or
+    cancelling. To ask for changes, select **Other…**, type what should
+    change, and select **Send**.
+  </Step>
+</Steps>
+
+You’ll know it worked when the card leaves your Inbox and the agent goes ahead or stops.
+
+{/* shot: inbox-approval — An approval card in the Inbox, listing the steps, cost, risks, and how to undo, with its options */}
+
+If you asked for changes, the agent sends a new card. Review it again before you approve.
+
+Not ready yet? Select **Snooze** to bring the card back later, or **Dismiss** if the change is no longer needed.
+
+## What the card tells you
+
+- **Steps:** what will change, in order.
+- **Cost:** expected one-time or monthly charges, and any savings.
+- **Risks:** what could go wrong, including anything exposed to the internet.
+- **Undo:** how to roll the change back, or a warning that it can’t be undone.
+
+## Who can approve
+
+The owner of the Task or Bot approves. Their Inbox is where the card waits. If a teammate answers in the chat instead, the agent treats it as information, not as the owner’s approval.
+
+Approving doesn’t give anyone access to an account they couldn’t use before. It also doesn’t widen what a connected account is allowed to do. See [Access control](/security/access-control).
+
+<Warning>
+  Approvals are a habit the agent follows, not a lock on your cloud account.
+  When writes must be impossible, connect the account with read-only
+  permissions.
+</Warning>
+
+Triggers and chat apps can run work when nobody is around to answer. Write the approvals you want into their instructions, and limit what their accounts can do. See [Triggers](/agent/triggers).
+
+## Approvals and permission modes
+
+Approvals are different from your Bot’s permission mode.
+
+- **Permission mode** decides whether each single action, such as a command, needs a yes. In **Auto Mode**, you see a card with **Approve once** and **Deny**. In **Full Access**, those actions run without asking. See [Auto Mode and Full Access](/security/auto-mode).
+- **Approvals** cover risky cloud changes. **Full Access** doesn’t answer them for you, and approving one change doesn’t approve other work.
+
+If the cloud provider says the account isn’t allowed to do something, neither an approval nor **Full Access** can fix it. See [Cloud permission errors](/troubleshooting/permission-errors#cloud-permission-errors).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Tasks" icon="list-check" href="/use/tasks">
+    Start a Task and guide it while it works.
+  </Card>
+  <Card title="Auto Mode and Full Access" icon="shield" href="/security/auto-mode">
+    Choose how often your Bot asks before it acts.
+  </Card>
+</CardGroup>

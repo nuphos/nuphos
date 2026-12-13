@@ -69,8 +69,6 @@
       "pages": [
         "agent/runtime",
         "agent/custom-acp",
-        "agent/sessions",
-        "agent/approvals",
         "agent/memory",
         "agent/instructions",
         "agent/skills",
@@ -80,7 +78,7 @@
     },
     {
       "group": "Everyday use",
-      "pages": ["use/bots", "use/inbox"]
+      "pages": ["use/bots", "use/inbox", "use/tasks", "use/approvals"]
     },
     {
       "group": "Infrastructure",
@@ -203,11 +201,11 @@
     },
     {
       "source": "/security/approvals",
-      "destination": "/agent/approvals"
+      "destination": "/use/approvals"
     },
     {
       "source": "/agent/plans",
-      "destination": "/agent/approvals"
+      "destination": "/use/approvals"
     },
     {
       "source": "/connectors/capabilities",
@@ -228,6 +226,14 @@
     {
       "source": "/security/permission-admin",
       "destination": "/troubleshooting/permission-errors"
+    },
+    {
+      "source": "/agent/sessions",
+      "destination": "/use/tasks"
+    },
+    {
+      "source": "/agent/approvals",
+      "destination": "/use/approvals"
     }
   ]
 }
