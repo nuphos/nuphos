@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { lastPausedBy } from './instabox-machines'
+import { killMachine, lastPausedBy } from './instabox-machines'
 
 /** A connection whose instabox answers the machine's operation log with these operations. */
 const answering = (operations: unknown[], seen: string[] = []) => ({
@@ -43,5 +43,33 @@ describe("the reason instabox gives for a machine's last pause", () => {
     expect(
       await lastPausedBy(answering([op('suspend', 'memory_pressure', 'failed')]), 'm1'),
     ).toBeUndefined()
+  })
+})
+
+describe('killing a machine', () => {
+  test('names the machine again in X-Confirm-Delete, as instabox requires', async () => {
+    const deletes: (string | null)[] = []
+    const conn = {
+      apiKey: 'k',
+      apiUrl: 'https://instabox.test',
+      fetch: ((_url: string, init?: RequestInit) => {
+        const confirm = new Headers(init?.headers).get('X-Confirm-Delete')
+
+        if (init?.method !== 'DELETE') return Promise.resolve(Response.json({}))
+        deletes.push(confirm)
+
+        return Promise.resolve(
+          confirm === 'm1'
+            ? Response.json({ id: 'op_1', state: 'succeeded', machineId: 'm1' }, { status: 202 })
+            : Response.json(
+                { error: { code: 'confirmation_required', message: 'nothing was deleted' } },
+                { status: 400 },
+              ),
+        )
+      }) as typeof fetch,
+    }
+
+    await killMachine(conn, 'm1')
+    expect(deletes).toEqual(['m1'])
   })
 })
