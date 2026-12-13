@@ -348,6 +348,7 @@ mod unix {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::adapters::runtime_credentials::hex;
     use base64::Engine;
     use std::time::Duration;
 
@@ -402,7 +403,7 @@ mod tests {
         std::env::set_var("OPENAB_RUNTIME_TERMINAL_HOME", &root);
         let homes = root.join(".nuphos/session-homes");
         use sha2::{Digest, Sha256};
-        let hash = super::super::runtime_credentials::hex(&Sha256::digest(b"conversation"));
+        let hash = hex(&Sha256::digest(b"conversation"));
         assert_eq!(hash, "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b");
         let (out, _frames) = mpsc::unbounded_channel();
         drop(
@@ -451,7 +452,7 @@ mod tests {
             use sha2::{Digest, Sha256};
             let link = std::fs::read_link(
                 root.join(".nuphos/session-homes")
-                    .join(super::super::runtime_credentials::hex(&sha2::Sha256::digest(b"conversation")))
+                    .join(hex(&sha2::Sha256::digest(b"conversation")))
                     .join("Library/Keychains"),
             )
             .unwrap();
