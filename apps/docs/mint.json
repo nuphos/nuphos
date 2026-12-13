@@ -47,6 +47,10 @@
     {
       "name": "Connectors",
       "url": "connectors"
+    },
+    {
+      "name": "Developers",
+      "url": "developers"
     }
   ],
   "navigation": [
@@ -58,8 +62,6 @@
         "get-started/install",
         "get-started/first-bot",
         "get-started/choose-where-it-runs",
-        "cli",
-        "self-host",
         "concepts",
         "billing"
       ]
@@ -213,6 +215,10 @@
     {
       "group": "Developer Tools",
       "pages": ["connectors/mcp"]
+    },
+    {
+      "group": "Developers",
+      "pages": ["developers/cli", "developers/self-host"]
     }
   ],
   "footerSocials": {
@@ -267,6 +273,14 @@
     {
       "source": "/desktop",
       "destination": "/use/desktop-tour"
+    },
+    {
+      "source": "/cli",
+      "destination": "/developers/cli"
+    },
+    {
+      "source": "/self-host",
+      "destination": "/developers/self-host"
     }
   ]
 }
