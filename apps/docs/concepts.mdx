@@ -1,80 +1,162 @@
 ---
 title: "Core concepts"
-description: "Teams, shared sessions, runtimes, computers and the boundaries around their tools and context."
+description: "The words you'll see in Nuphos, like Bot, Task, Inbox and Box, and how they fit together."
 ---
 
 Nuphos is the open source Grok Bot alternative for teams (it is not affiliated
-with xAI). These concepts describe who participates, where the work runs and
-which context and access it can use.
+with xAI). This page explains the words you'll see in the app. Each other page
+links back here the first time it uses one of them.
 
-## Teams and sessions
+## How it fits together
 
-A **team** groups connected tools, members and shared settings. A member's role
-is Administrator, Editor or Viewer. Administrators manage membership and team
-connectors; Editors can work with agents and permitted connections; Viewers have
-read-only access. See [Teams & members](/collaboration/teams).
+You belong to a **team**. In your team, you talk to **Bots** and start
+**Tasks**. Each Bot or Task does its work on a **computer**, with a
+**runtime** such as Claude Code or Codex. **Connectors** let that work reach
+your tools, like GitHub or AWS. When something needs your answer, it lands in
+your **Inbox**.
 
-An **agent session** is the conversation you give a job to, with its transcript
-and task context. The app also calls it an **agent**. Start separate sessions
-for separate jobs. Sharing a session lets teammates read or contribute according
-to its access settings; team membership alone does not grant access to every
-private conversation or to the computer running it.
+The sidebar shows this in three tabs: **Bots**, **Tasks** and **Inbox**. The
+**Connectors** button sits at the bottom of the sidebar.
 
-## Computers and runtimes
+{/* shot: sidebar-overview — the desktop sidebar with the Bots, Tasks and Inbox tabs and the Connectors button */}
 
-- A **computer** is a machine: your laptop, your server, or a computer from Nuphos.
-- A **runtime** is a supported coding tool installed there, such as Claude Code
-  or Codex. It keeps its provider's harness and sign-in.
-- A **session** runs on a runtime. Moving it changes where future work executes;
-  it does not copy every repository, secret or local file to that machine.
+## Glossary
 
-[Supported runtimes](/agent/runtime#supported-runtimes) have different sign-in,
-model and platform support. Local work needs your machine running. Remote work
-can continue after you disconnect. Managed capacity has a [computer plan](/billing);
-model-provider billing is separate.
+### Team
 
-## Workspace and context
+A **team** is the group you work in. It holds your members, computers,
+connectors and shared settings. Each member has a role: **Admin**, **Editor**
+or **Viewer**. You can belong to more than one team and switch between them
+from the team menu at the top of the sidebar. See
+[Teams & members](/collaboration/teams).
 
-Desktop can show several sessions in split panes and tools in the dock beside
-them: browser tabs, terminals, desktops and artifacts. Connected resource pages
-let you inspect accounts and resources and start a task with that context.
-They are convenient views, not the limit of what a provider's authorized CLI or
-API can do. See [Desktop app](/desktop).
+### Bot
 
-## Shared and personal knowledge
+A **Bot** is a teammate that remembers your work. It has a name and a face, and
+it keeps working on the same computer and runtime until you change them. You
+can talk to a Bot alone in its own chat, or bring it into a Group Chat with
+your team. A Bot can also break a larger job into Tasks and follow up on the
+results. Create one from **New** → **New Bot**.
 
-**Instructions** give recurring guidance. **Skills** package procedures and
-supporting files. **Memory** stores durable facts and verified playbooks for
-later retrieval. Team and personal scopes are separate; sharing a team does not
-share every personal setting or credential. Agents must save and retrieve
-memory explicitly rather than receiving the whole memory store automatically.
-See [Skills](/agent/skills) and [Memory](/agent/memory).
+### Task
 
-## Credentials and permissions
+A **Task** is a one-off job you hand to a runtime, such as "fix this failing
+test" or "summarize yesterday's alerts". Start one with **New task** on the
+**Tasks** tab. Start a separate Task for each separate job. A Task keeps its
+own messages, tool calls and results, and teammates you share it with can
+follow and steer it.
 
-Connect the tools a task needs and select the allowed connections for the
-conversation. Team roles, connector allow-lists, conversation selection and the
-provider identity's own permissions all matter. Personal GitHub, Linear, Gmail
-and Drive connections belong to the member who connected them.
+### Group Chat
 
-Federated cloud connections mint short-lived credentials. Other integrations
-store an encrypted token or client secret, or proxy access server-side. The
-mechanism depends on the connector. A local runtime can also use sign-ins
-already on its computer; that is a separate reason to share machines carefully.
-See [Access control](/security/access-control) and [IAM trust model](/security/iam-trust).
+A **Group Chat** is a chat with teammates and Bots together. Everyone in it
+sees the same messages, and you can ask a Bot for help in front of the whole
+group. Create one from **New** → **New Group Chat**. A Bot's owner can view
+the Group Chats that Bot is in.
 
-## Approvals and action prompts
+### Inbox
 
-Before a destructive or high-risk cloud change, the agent asks for your
-**approval** with a question card that lists the steps, cost, risks and
-rollback. It is not a universal gate on every write. **Auto Mode** and **Full Access** separately control the runtime's action
-permission prompts. Neither can grant a cloud permission missing from the
-connected identity. See [Approvals](/agent/approvals) and [permission modes](/security/auto-mode).
+Your **Inbox** collects everything that needs you: a question from a Bot, a
+choice to make, or an approval before a risky change. Open the **Inbox** tab in
+the sidebar to answer. If you turn on notifications, Nuphos also tells you
+when something new arrives.
+
+### Computer
+
+A **computer** is the machine where a Bot or Task does its work. It can be
+your own laptop or server, or a Box. Work on your own computer stops when that
+computer sleeps or goes offline. You manage computers in **Settings** →
+**Computers**. See [Choose where work runs](/agent/runtime).
+
+### Box (cloud computer)
+
+A **Box** is a cloud computer that Nuphos runs for you. Because it is not your
+laptop, its work keeps going after you close your laptop. An Admin can add one
+from **Settings** → **Computers** → **Add computer** → **Rent a computer from
+Nuphos**. On Nuphos Cloud, new accounts are offered a free Box during the
+first-run tour. A server you host yourself may not offer Boxes. See
+[Billing](/billing) for plans and limits.
+
+### Runtime
+
+A **runtime** is the AI tool a Bot or Task works with, such as Claude Code or
+Codex. It is installed on a computer and signs in with its own provider, so
+model usage is billed by that provider, not by Nuphos. Runtimes differ in which
+sign-ins, models and platforms they support. See
+[Supported runtimes](/agent/runtime#supported-runtimes).
+
+### Connector
+
+A **connector** links Nuphos to an outside tool, such as GitHub, Linear, Slack,
+AWS or Google Cloud. Team connectors belong to the team: Admins connect and
+remove them and manage shared access, while Editors can use shared credentials
+and manage items inside connected tools such as uptime monitors and database
+changes. Some tools also offer a **personal account** connection, which belongs
+only to you and lets your Bots and Tasks act as you: GitHub, Linear, Google and
+Microsoft 365. Open **Connectors** at the bottom of the sidebar to add one. See
+[Connectors overview](/connectors/overview).
+
+## Who can see and use what
+
+Four things decide what a Bot or Task can reach:
+
+- **Your team role.** Admins manage members, team settings and all team
+  connections. Editors work with Bots and Tasks, use shared credentials and
+  manage monitors, Boards and database changes. Viewers can view shared pages,
+  run read-only queries on team databases, and use non-cloud connections that
+  are private to them alone (except GitHub and GitLab) as well as their own
+  personal accounts.
+- **The connectors selected for the chat.** A Bot or Task can only use the
+  connections chosen for it.
+- **The outside account's own permissions.** Nuphos cannot grant a permission
+  that the connected cloud or tool account does not have.
+- **Who can use the computer.** A runtime on your own computer can also use
+  sign-ins already saved there. Share a computer only with people you trust.
+
+Being on a team does not, by itself, give you access to every private chat or
+to every computer. See [Access control](/security/access-control) and
+[IAM trust model](/security/iam-trust).
+
+## Knowledge your Bots keep
+
+- **Instructions** are standing guidance, such as "always reply in English".
+- **Skills** package a procedure, with any scripts and files it needs.
+- **Memories** store facts and checked procedures for later.
+
+Each of these can belong to the team or only to you. Sharing a team does not
+share your personal ones. A Bot looks up memories when it needs them; it does
+not load all of them into every chat. See [Instructions](/agent/instructions),
+[Skills](/agent/skills) and [Memory](/agent/memory).
+
+## Approvals and permission modes
+
+Before a destructive or high-risk cloud change, a Bot asks for your
+**approval** in your Inbox. The request lists the steps, cost, risks and how to
+undo the change. Approvals are not asked for every change, only for the risky
+ones.
+
+**Auto Mode** and **Full Access** are separate. They control how often the
+runtime itself stops to ask before running a command. Neither can give the
+connected cloud account a permission it does not already have. See
+[Approvals](/agent/approvals) and [Permission modes](/security/auto-mode).
 
 ## Automation
 
-A **trigger** starts work from a schedule or webhook. A **Watch** wires a provider
-alert to an agent workflow. These require persisted setup; leaving a command
-running in a session does not create a durable monitor. Review the runtime,
-credentials, permission mode and destination before automating a task. See
+A **trigger** starts work on a schedule or when a webhook arrives. Triggers are
+saved in Nuphos, so they keep working after you close the app. A command you
+leave running in a chat does not. Check the runtime, connectors, permission
+mode and where results go before you automate a job. See
 [Triggers & automation](/agent/triggers).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Create your team and your first Bot in about five minutes.
+  </Card>
+  <Card title="Choose where work runs" icon="server" href="/agent/runtime">
+    Compare your own computer with a Box.
+  </Card>
+  <Card title="Connect your tools" icon="plug" href="/connectors/overview">
+    Let your Bots reach GitHub, Linear, your cloud and more.
+  </Card>
+</CardGroup>
