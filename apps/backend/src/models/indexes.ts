@@ -10,7 +10,6 @@ import { setupForgottenDeviceIndexes } from '@/lib/agent/devices/forgotten-devic
 import { setupDeviceJoinTokenIndexes } from '@/lib/agent/devices/join-tokens'
 import { setupLocalRuntimeActivityIndexes } from '@/lib/agent/devices/local-runtime/activity'
 import { dropOrphanedShareState } from '@/lib/agent/devices/local-share-orphans'
-import { setupShareApprovalIndexes } from '@/lib/agent/devices/local-share-store'
 import { setupShareTrustIndexes } from '@/lib/agent/devices/local-share-trust'
 import { setupAgentDeviceIndexes } from '@/lib/agent/devices/store'
 import { runMemoryProviderSetup } from '@/lib/agent/memory-slots'
@@ -50,6 +49,7 @@ import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
 import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
 import { setupWebhookIndexes } from '@/lib/webhooks/store'
+import { setupTelegramIndexes } from '@/lib/telegram/store'
 import { setupWhatsAppIndexes } from '@/lib/whatsapp/store'
 import { ensureBoardFolderIndexes } from '@/models/board-folders'
 import { ensureBoardIndexes } from '@/models/boards'
@@ -119,6 +119,7 @@ export async function setupIndexes(): Promise<void> {
     ['slack-agent', setupSlackAgentIndexes],
     ['discord', setupDiscordIndexes],
     ['lark-agent', setupLarkAgentIndexes],
+    ['telegram', setupTelegramIndexes],
     ['whatsapp', setupWhatsAppIndexes],
     // Every registered memory provider's setup(), per-provider fail-soft: a
     // broken provider reports availability {state:'error'}, boot continues.
@@ -135,7 +136,6 @@ export async function setupIndexes(): Promise<void> {
     ['push-live-activities', setupLiveActivityIndexes],
     ['agent-devices', setupAgentDeviceIndexes],
     ['agent-devices-forgotten', setupForgottenDeviceIndexes],
-    ['agent-device-shares', setupShareApprovalIndexes],
     ['agent-device-access', setupDeviceGrantIndexes],
     ['agent-device-share-trusts', setupShareTrustIndexes],
     // Idempotent backfill, not an index: share rows left by a delete from before it

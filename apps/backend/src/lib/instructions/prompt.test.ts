@@ -182,7 +182,11 @@ describe('Bot identity', () => {
       'When one or two quick tool calls answer a question or request, just answer',
     )
     expect(ack).toBeGreaterThan(-1)
-    expect(bot.slice(ack)).toContain('`channel_post`')
+    expect(bot.slice(ack)).toContain('`channel_post` as your first tool call')
+    // Only a channel post gets that post; the Bot's own chat reads its text (#6725).
+    expect(bot.slice(ack)).toContain(
+      'when they wrote in a channel, plain text when they wrote here',
+    )
     expect(ack).toBeLessThan(bot.indexOf('`create_thread`'))
     expect(bot).toContain('a question as much as a task')
     expect(bot).toContain('when two quick calls did not settle something')

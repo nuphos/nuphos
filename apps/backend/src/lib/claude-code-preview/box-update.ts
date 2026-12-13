@@ -1,8 +1,9 @@
 // A Box's agents update the way a managed agent's do, from its runtime card: the
 // host reports the CLI it runs, and Update installs the newest one on the machine
 // (BOX_UPDATE_COMMAND). Restarting the host ends every turn running on it; the person
-// who clicked Update asked for that, so it does not wait for them. Nothing is stored:
-// the version the host reports is the state.
+// who clicked Update asked for that, so it does not wait for them. The update also brings
+// each npm agent CLI to its latest, and the restarted host reads every agent's models again,
+// so new models show at once. Nothing is stored: the versions the host reports are the state.
 
 import { resumeBox } from '@/lib/agent/devices/box-instabox'
 import { BOX_UPDATE_COMMAND } from '@/lib/agent/devices/box-instabox-client'
@@ -16,7 +17,12 @@ import { logError } from '@/lib/observability'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { OpenAbAcpClient } from './openab-acp-client'
-import { RUNTIME_RELEASES_URL, latestCliRelease, newerRuntimeVersion } from './runtime-release'
+import {
+  RUNTIME_RELEASES_URL,
+  latestAgentCliVersions,
+  latestCliRelease,
+  newerRuntimeVersion,
+} from './runtime-release'
 
 import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 import type { LocalAgentRef, LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
@@ -28,6 +34,8 @@ export type BoxUpdateDeps = {
   canManage: (actorId: string, teamId: string, ref: LocalRuntimeRef) => Promise<boolean>
   status: (ref: LocalRuntimeRef) => Promise<LocalRuntimeStatus | undefined>
   latestVersion: () => Promise<{ version: string; url: string } | null>
+  /** The latest release of each agent CLI the update installs, by provider. */
+  latestAgentVersions: () => Promise<Partial<Record<string, string>>>
   update: (ref: LocalRuntimeRef) => Promise<unknown>
   /** Notes the restart on the Box, so every viewer sees it updating rather than offline. */
   markUpdating: (ref: LocalRuntimeRef) => Promise<unknown>
@@ -80,6 +88,7 @@ const defaultDeps: BoxUpdateDeps = {
   status: async ({ userId, deviceId }) =>
     (await runtimePresenceStore().get(userId, deviceId))?.status,
   latestVersion: latestCliRelease,
+  latestAgentVersions: latestAgentCliVersions,
   update: ({ userId, deviceId }) => resumeBox(userId, deviceId, BOX_UPDATE_COMMAND),
   markUpdating: ({ userId, deviceId }) => markBoxUpdateStarted(userId, deviceId),
 }
@@ -96,7 +105,10 @@ export async function boxUpdateStatus(runtimeId: string, deps = defaultDeps) {
 
   if (!found?.status) return undefined
   const currentVersion = found.status.cliVersion
-  const release = await deps.latestVersion()
+  const [release, latestAgents] = await Promise.all([
+    deps.latestVersion(),
+    deps.latestAgentVersions(),
+  ])
   let state: 'unknown' | 'current' | 'available' = 'unknown'
 
   if (currentVersion && release)
@@ -107,6 +119,19 @@ export async function boxUpdateStatus(runtimeId: string, deps = defaultDeps) {
     currentVersion,
     latestVersion: release?.version,
     releaseUrl: release?.url ?? RUNTIME_RELEASES_URL,
+    // Every agent CLI the host runs, which the same update brings to its latest.
+    agents: Object.entries(found.status.agents).flatMap(([provider, agent]) =>
+      agent.version
+        ? [
+            {
+              provider,
+              // The host reports "<provider> <version>".
+              currentVersion: agent.version.split(' ').at(-1),
+              latestVersion: latestAgents[provider],
+            },
+          ]
+        : [],
+    ),
   }
 }
 

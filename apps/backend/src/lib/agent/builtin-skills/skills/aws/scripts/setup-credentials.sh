@@ -19,7 +19,7 @@ Arguments:
   region     Optional default region (defaults to us-east-1)
   roleId     Optional Nuphos AWS role binding id when the account has multiple roles
 
-Required env: NUPHOS_TOKEN. Optional env: NUPHOS_BACKEND_URL (defaults to https://api.nuphos.ai).
+Required env: NUPHOS_TOKEN, NUPHOS_BACKEND_URL.
 EOF
   exit 1
 }
@@ -40,7 +40,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 # The ordinary team API recognizes a conversation token and applies the
 # session's role selection, IAM policy, and permission-admin prohibition.

@@ -137,14 +137,15 @@ accountScoped.delete(
   },
 )
 
+accountScoped.use('*', requireLinodeMemberAccess())
 accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/credentials', requireLinodeMemberAccess(), async (c) => {
+accountScoped.get('/credentials', async (c) => {
   const token = decryptLinodeToken(c.get('linodeEncryptedToken'))
 
   return c.json({ token })
 })
 
-accountScoped.get('/instances', requireLinodeMemberAccess(), async (c) => {
+accountScoped.get('/instances', async (c) => {
   const token = decryptLinodeToken(c.get('linodeEncryptedToken'))
   const instances = await listLinodeInstances({ token }).catch((err: unknown) => {
     throw new AppError(502, 'linode_api_error', (err as Error).message)
@@ -153,7 +154,7 @@ accountScoped.get('/instances', requireLinodeMemberAccess(), async (c) => {
   return c.json({ instances })
 })
 
-accountScoped.get('/lke-clusters', requireLinodeMemberAccess(), async (c) => {
+accountScoped.get('/lke-clusters', async (c) => {
   const token = decryptLinodeToken(c.get('linodeEncryptedToken'))
   const clusters = await listLkeClusters({ token }).catch((err: unknown) => {
     throw new AppError(502, 'linode_api_error', (err as Error).message)
@@ -163,7 +164,7 @@ accountScoped.get('/lke-clusters', requireLinodeMemberAccess(), async (c) => {
 })
 
 accountScoped.use('/lke-clusters/:clusterId/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/lke-clusters/:clusterId/kubeconfig', requireLinodeMemberAccess(), async (c) => {
+accountScoped.get('/lke-clusters/:clusterId/kubeconfig', async (c) => {
   const clusterIdParam = c.req.param('clusterId')
   const clusterId = Number(clusterIdParam)
 

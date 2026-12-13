@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">團隊成員</string>
+    <string name="members_entry">成員</string>
+    <string name="members_section_members">成員</string>
+    <string name="members_section_invitations">待回覆的邀請</string>
+    <string name="members_invite_title">以電子郵件邀請</string>
+    <string name="members_email">電子郵件地址</string>
+    <string name="members_role">角色</string>
+    <string name="members_invite">邀請</string>
+    <string name="members_owner">擁有者</string>
+    <string name="members_actions">%1$s 的操作</string>
+    <string name="members_resend">重新寄送</string>
+    <string name="members_cancel_invite">取消邀請</string>
+    <string name="members_remove">移出團隊</string>
+    <string name="members_remove_confirm">要將 %1$s 移出團隊嗎？對方會立刻失去存取權。</string>
+    <string name="members_cancel_confirm">要取消對 %1$s 的邀請嗎？</string>
+    <string name="members_leave">退出團隊</string>
+    <string name="members_leave_confirm">要退出這個團隊嗎？在有人再次邀請你之前，你將無法存取。</string>
+    <string name="members_invited">已寄出邀請給 %1$s。</string>
+    <string name="members_invited_no_email">已為 %1$s 建立邀請，但郵件無法寄出。</string>
+    <string name="members_resent">已再次寄出邀請給 %1$s。</string>
+    <string name="members_resent_no_email">%1$s 的邀請仍有效，但郵件無法寄出。</string>
+    <string name="members_cancelled">已取消對 %1$s 的邀請。</string>
+    <string name="members_role_changed">%1$s 現在是%2$s。</string>
+    <string name="members_removed">已將 %1$s 移出團隊。</string>
+    <string name="members_load_failed">無法載入團隊成員。</string>
+    <string name="members_err_invalid_email">請輸入有效的電子郵件地址。</string>
+    <string name="members_err_invite">無法寄出邀請。</string>
+    <string name="members_err_member">無法更新成員。</string>
+    <string name="members_err_leave">無法退出團隊。</string>
+    <string name="members_err_owner_role">無法變更擁有者的角色。</string>
+    <string name="members_err_self_role">你無法變更自己的角色。</string>
+    <string name="members_err_owner_remove">無法移除擁有者。</string>
+    <string name="members_err_self_remove">你無法移除自己，請改用「退出團隊」。</string>
+    <string name="members_err_last_admin">團隊至少需要一位管理員。</string>
+    <string name="members_err_owner_leave">擁有者無法退出，請先轉移或刪除團隊。</string>
+    <string name="members_err_last_admin_leave">你是最後一位管理員，請先指定其他人為管理員。</string>
+    <string name="members_err_member_gone">該成員已不在團隊中。</string>
+    <string name="members_err_invite_gone">該邀請已不存在。</string>
+    <string name="members_err_already_invited">該電子郵件已受邀。</string>
+    <string name="members_err_resend_too_soon">這封邀請剛寄出，請幾分鐘後再試。</string>
+    <string name="members_err_forbidden">只有團隊管理員可以這麼做。</string>
+</resources>

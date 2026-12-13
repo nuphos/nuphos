@@ -21,7 +21,7 @@ Arguments:
              defaultRegion is used (ap-guangzhou for mainland-China accounts /
              ap-singapore for International accounts).
 
-Required env: NUPHOS_TOKEN. Optional env: NUPHOS_BACKEND_URL (defaults to https://api.nuphos.ai).
+Required env: NUPHOS_TOKEN, NUPHOS_BACKEND_URL.
 EOF
   exit 1
 }
@@ -43,7 +43,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 # Conversation tokens are accepted by the ordinary team API; its auth
 # middleware applies the conversation's credential selection automatically.

@@ -172,7 +172,12 @@ describe('internal tokens with an AWS KMS key', () => {
 })
 
 describe('conversation tokens', () => {
-  const args = { userId: 'user-1', sessionId: 'conv-1', teamId: 'team-1' }
+  const args = {
+    userId: 'user-1',
+    sessionId: 'conv-1',
+    teamId: 'team-1',
+    apiOrigin: 'https://backend.test',
+  }
 
   test('are ES256 from the internal issuer when a signer is configured', async () => {
     await setInternalTokenSignerForTest(localSigner(pem(ec().privateKey)))

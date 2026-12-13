@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { before, mock, test } from 'node:test'
 
 import { foldedTurnLayout, pendingApproval, segmentParts, turnDisplayParts } from './toolRuns.ts'
@@ -152,6 +153,39 @@ test('thinking between every call keeps the whole sequence in one run', () => {
 function replay(events: Record<string, unknown>[]): Part[] {
   return events.reduce<Part[]>((parts, event) => applyEvent(parts, event), [])
 }
+
+test('shared stream rows match the mobile clients', () => {
+  const file = new URL(
+    '../../../../../android/app/src/test/resources/stream-rows.json',
+    import.meta.url,
+  )
+  const examples = JSON.parse(readFileSync(file, 'utf8')) as {
+    name: string
+    events: Record<string, unknown>[]
+    rows: string[]
+  }[]
+
+  assert.ok(examples.length > 0)
+  for (const example of examples) {
+    const parts = replay(example.events)
+    const shape = (index: number) => {
+      const part = parts[index]
+
+      if (part.type === 'text') return `text:${part.text}`
+      if (part.type === 'tool') return `tool.${part.toolCallId}`
+      if (part.type === 'reasoning') return 'thinking'
+
+      return 'other'
+    }
+    const rows = segmentParts(parts, 0, parts.length).map((segment) =>
+      segment.kind === 'toolRun'
+        ? `run:${segment.indices.map(shape).join(',')}`
+        : shape(segment.index),
+    )
+
+    assert.deepEqual(rows, example.rows, example.name)
+  }
+})
 
 function toolEvents(toolCallId: string): Record<string, unknown>[] {
   return [

@@ -3,34 +3,43 @@
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:net'
 
-// The provider skills the backend names as unselected for this conversation
-// (NUPHOS_HIDDEN_SKILLS) are denied, which also leaves them out of OpenCode's skill list,
-// as the Claude Code session already does. OpenCode applies the last rule that matches, with
-// the permission keys in the order each first appears across its config layers, this one
-// read last. A wildcard key such as `*` that follows `skill`, here or in a config read
-// before (the global opencode.json), still decides these skills. Each name is an OpenCode
-// pattern, and a numeric one sorts before the other skill rules; provider skill names are
-// plain words.
-export function openCodeHiddenSkills(env, hiddenSkills = '') {
+// OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
+// conversation's approval rules (Full Access answers it without a card). So the shell
+// (`bash` in OpenCode 1.x, `shell` in 2.x), file edits and web fetches always ask; a path
+// outside the working directory already does. The provider skills the backend names as
+// unselected for this conversation (NUPHOS_HIDDEN_SKILLS) are denied, which also leaves them
+// out of OpenCode's skill list, as the Claude Code session already does. OpenCode applies the
+// last rule that matches, with the permission keys in the order each first appears across its
+// config layers, this one read last. A wildcard key such as `*` that follows these keys in a
+// config read before (the global opencode.json) still decides them. Each skill name is an
+// OpenCode pattern, and a numeric one sorts before the other skill rules; provider skill
+// names are plain words.
+const ASK = ['bash', 'shell', 'edit', 'webfetch']
+
+export function openCodePermissions(env, hiddenSkills = '') {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
-  if (!hidden.length) return {}
   let config
   try {
     config = JSON.parse(env.OPENCODE_CONFIG_CONTENT || '{}')
   } catch {
     return {}
   }
-  const permission =
+  const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const skill =
-    typeof permission.skill === 'string' ? { '*': permission.skill } : { ...permission.skill }
-  for (const name of hidden) {
-    delete skill[name]
-    skill[name] = 'deny'
+  for (const key of ASK) {
+    delete permission[key]
+    permission[key] = 'ask'
   }
-  return {
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, permission: { ...permission, skill } }),
+  if (hidden.length) {
+    const skill =
+      typeof permission.skill === 'string' ? { '*': permission.skill } : { ...permission.skill }
+    for (const name of hidden) {
+      delete skill[name]
+      skill[name] = 'deny'
+    }
+    permission.skill = skill
   }
+  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, permission }) }
 }
 
 export function openCodeStatusRefusal(status, sessionId) {
