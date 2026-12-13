@@ -87,7 +87,7 @@
     "react-grid-layout": "2.4.0",
     "recharts": "^2.15.0",
     "sharp": "^0.35.5",
-    "shiki": "^3.23.0",
+    "shiki": "^4.0.0",
     "streamdown": "^2.8.0",
     "strip-ansi": "^7.2.0",
     "tailwind-merge": "^2.6.2",
