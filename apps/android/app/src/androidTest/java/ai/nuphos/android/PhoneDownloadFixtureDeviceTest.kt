@@ -174,6 +174,21 @@ class PhoneDownloadFixtureDeviceTest {
         compose.runOnIdle { assertEquals(1, play.starts) }
     }
 
+    @Test fun missingExecutableAfterInstallCanRecoverInPlace() {
+        render(dark = false, scale = 1f)
+        compose.runOnIdle {
+            play.startResult(7)
+            play.event(Session(7, Stage.Installed))
+        }
+        compose.onNodeWithTag("this-phone-download-cancel").assertIsDisplayed()
+        compose.onNodeWithTag("this-phone-download-retry").assertIsDisplayed()
+        compose.runOnIdle { host.available = true }
+        compose.onNodeWithTag("this-phone-download-retry").performClick()
+        compose.runOnIdle { assertEquals(1, play.starts) }
+        compose.onNodeWithTag("this-phone-download").assertDoesNotExist()
+        compose.onNodeWithTag("this-phone-stop").assertIsDisplayed().performClick()
+    }
+
     @Test fun unsupportedPhoneHasNoRetryOrStartAction() {
         play.supported = false
         render(dark = false, scale = 1f)

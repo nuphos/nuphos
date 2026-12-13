@@ -687,6 +687,41 @@ class PhoneRuntimeControllerTest {
     }
 
     @Test
+    fun reportedInstallWithoutExecutablesCanRetryAfterFilesArrive() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        val download = checkNotNull(h.controller.download)
+        play.event(Session(41, Stage.Installed))
+        runCurrent()
+        assertEquals(DownloadStatus.Failed(RuntimeDelivery.Failure.Other), download.status.value)
+        assertTrue(h.host.launched.isEmpty())
+        h.host.available = true
+        download.retry()
+        download.retry()
+        runCurrent()
+        assertNull(download.status.value)
+        assertEquals(1, play.starts)
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+    }
+
+    @Test
+    fun cancelAfterMissingFilesClearsOptInAndIgnoresLateInstallation() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        play.event(Session(41, Stage.Installed))
+        assertEquals(DownloadStatus.Failed(RuntimeDelivery.Failure.Other), h.controller.download?.status?.value)
+        h.controller.stop()
+        h.host.available = true
+        play.event(Session(41, Stage.Installed))
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertNull(h.store.enabledFor)
+        assertNull(h.controller.download?.status?.value)
+        assertTrue(h.host.launched.isEmpty())
+    }
+
+    @Test
     fun changedAccountCannotInheritLateInstall() = runTest {
         val play = FakeDelivery()
         val h = downloading(play)

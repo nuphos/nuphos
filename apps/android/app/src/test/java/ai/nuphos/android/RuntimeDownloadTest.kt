@@ -36,6 +36,7 @@ class RuntimeDownloadTest {
         play.event(Session(2, Stage.Installing))
         assertEquals(DownloadStatus.Installing, state)
         assertTrue(outcomes.isEmpty())
+        installed = true
         play.event(Session(2, Stage.Installed))
         play.event(Session(2, Stage.Installed))
         assertEquals(listOf(true), outcomes)
@@ -77,6 +78,21 @@ class RuntimeDownloadTest {
         download.retry()
         download.retry()
         assertEquals(2, play.starts)
+        installed = true
+        play.startResult(0)
+        assertEquals(listOf(true), outcomes)
+    }
+
+    @Test fun zeroSessionIdWithoutAnAvailableModuleAllowsManualRetry() {
+        download.begin()
+        play.startResult(0)
+        assertEquals(DownloadStatus.Failed(Failure.Other), state)
+        assertTrue(outcomes.isEmpty())
+        assertEquals(1, play.starts)
+        download.retry()
+        download.retry()
+        assertEquals(2, play.starts)
+        installed = true
         play.startResult(0)
         assertEquals(listOf(true), outcomes)
     }

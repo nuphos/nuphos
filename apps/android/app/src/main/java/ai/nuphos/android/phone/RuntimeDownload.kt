@@ -117,7 +117,7 @@ class RuntimeDownload(
         delivery.start({ id ->
             if (ticket != generation) {
                 if (id > 0 && session != id) delivery.cancel(id)
-            } else if (id == 0) complete(true) else observe(id)
+            } else if (id == 0) checkInstalled() else observe(id)
         }, { if (ticket == generation) fail(it) })
     }
 
@@ -142,7 +142,7 @@ class RuntimeDownload(
                 RuntimeDelivery.Stage.Installing -> current.value = DownloadStatus.Installing
                 RuntimeDelivery.Stage.Failed -> fail(event.failure)
                 RuntimeDelivery.Stage.Canceled -> complete(false)
-                RuntimeDelivery.Stage.Installed -> complete(true)
+                RuntimeDelivery.Stage.Installed -> checkInstalled()
             }
         }
     }
@@ -184,6 +184,11 @@ class RuntimeDownload(
     private fun fail(reason: RuntimeDelivery.Failure) {
         clear()
         current.value = DownloadStatus.Failed(reason)
+    }
+
+    private fun checkInstalled() {
+        // A completed Play session does not guarantee that Android exposed the executables.
+        if (installed()) complete(true) else fail(RuntimeDelivery.Failure.Other)
     }
 
     private fun complete(success: Boolean) {
