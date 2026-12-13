@@ -58,7 +58,6 @@
         "get-started/install",
         "get-started/first-bot",
         "get-started/choose-where-it-runs",
-        "desktop",
         "cli",
         "self-host",
         "concepts",
@@ -88,7 +87,14 @@
     },
     {
       "group": "Everyday use",
-      "pages": ["use/bots", "use/inbox", "use/tasks", "use/approvals"]
+      "pages": [
+        "use/desktop-tour",
+        "use/bots",
+        "use/inbox",
+        "use/tasks",
+        "use/approvals",
+        "use/mobile"
+      ]
     },
     {
       "group": "Infrastructure",
@@ -257,6 +263,10 @@
     {
       "source": "/agent/runtime",
       "destination": "/runtimes/overview"
+    },
+    {
+      "source": "/desktop",
+      "destination": "/use/desktop-tour"
     }
   ]
 }
