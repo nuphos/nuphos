@@ -13,11 +13,13 @@ import { ConfirmDialog } from '../../ConfirmDialog'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { fieldClass } from '../../ui/input-group'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../ui/menu'
+import { SummaryMenuNote, SummaryMenuRow } from '../summary/ChatSummaryRows'
 
 import { AgentProviderIcon } from './icons'
 import { selectedAgentReachability } from './runtimeControlSignOut'
 import { selectorBoxes } from './selectorBoxes'
 import { SelectorBoxMenu } from './SelectorBoxMenu'
+import { threadRuntimeName } from './threadBadges'
 import { usePickerFixes } from './usePickerFixes'
 
 import type { AgentDevice } from '../../../api/device-types'
@@ -100,6 +102,7 @@ export function RuntimeSelector({
   hero = false,
   emptyLabel,
   onClear,
+  asRow,
   asField,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
@@ -111,7 +114,9 @@ export function RuntimeSelector({
   emptyLabel?: string
   /** Offers a first item that clears the choice, labelled with emptyLabel. */
   onClear?: () => void
-  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
+  /** A row of a details panel, opening the list under it, instead of a composer chip. */
+  asRow?: boolean
+  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
   asField?: boolean
 }) {
   const owner = useThisComputer()
@@ -158,7 +163,7 @@ export function RuntimeSelector({
           {label}
         </span>
       )}
-      {value?.id && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
+      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
       {dot && (
         <span
           role="img"
@@ -196,21 +201,36 @@ export function RuntimeSelector({
         />
       )}
       <Menu open={open} onOpenChange={setOpen}>
-        <MenuTrigger
-          data-keep=""
-          aria-label={t('Runtime: {label}', { label })}
-          title={title}
-          className={clsx(
-            classes,
-            'transition-colors',
-            asField ? 'hover:border-line-focus' : 'hover:bg-state-hover hover:text-main',
-          )}
-        >
-          {content}
-          <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
-        </MenuTrigger>
+        {asRow ? (
+          <SummaryMenuRow
+            aria-label={t('Runtime: {label}', { label })}
+            title={title}
+            icon={<AgentProviderIcon provider={value?.provider} className="size-3.5" />}
+            label={t('Runtime')}
+            note={
+              <SummaryMenuNote>
+                {(value && threadRuntimeName(value.provider, label)) ?? label}
+                {unavailable && ` · ${t('Unavailable')}`}
+              </SummaryMenuNote>
+            }
+          />
+        ) : (
+          <MenuTrigger
+            data-keep=""
+            aria-label={t('Runtime: {label}', { label })}
+            title={title}
+            className={clsx(
+              classes,
+              'transition-colors',
+              asField ? 'hover:border-line-focus' : 'hover:bg-state-hover hover:text-main',
+            )}
+          >
+            {content}
+            <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
+          </MenuTrigger>
+        )}
         <MenuContent
-          side={asField ? 'bottom' : 'top'}
+          side={asRow ? 'bottom' : 'top'}
           align={asField ? 'start' : 'end'}
           className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
         >
