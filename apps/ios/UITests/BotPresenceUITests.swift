@@ -133,37 +133,29 @@ final class BotPresenceUITests: XCTestCase {
 
     /// #6838: each Bot that cannot reply says why and what next under its name. A teammate in the
     /// chat is named as the one to ask; a Bot whose owner is not in the chat sends the viewer to its
-    /// owner; the viewer's own Bot gets the fix.
-    func testGroupChatBotsSayWhyTheyCannotReplyInLightAndDark() throws {
-        defer { XCUIDevice.shared.appearance = .light }
-        var brightness: [CGFloat] = []
-        for style in ["light", "dark"] {
-            XCUIDevice.shared.appearance = style == "dark" ? .dark : .light
-            let app = try launch(groupChat, open: "Launch planning")
-            XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
-            app.buttons["bot-details-entry"].tap()
-            let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
-            XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
-            // The owner's name comes with the chat's people, which load after its Bots.
-            let named = "The computer this Bot runs on is asleep or disconnected. Ask Riley Chen to reconnect this Bot."
-            XCTAssertTrue(waitForLabel(scribe, containing: named), scribe.label)
-            XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains(
-                "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime."))
-            XCTAssertTrue(app.descendants(matching: .any)["channel.bot.mozart"].label.contains(
-                "This Bot’s runtime was deleted. Ask the Bot’s owner to fix this."))
-            XCTAssertFalse(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("This Bot"),
-                           "A Bot that can reply carries a note")
-            sleep(2)
-            let screen = app.screenshot()
-            brightness.append(meanBrightness(screen.image))
-            let attachment = XCTAttachment(screenshot: screen)
-            attachment.name = "bot-presence-ios-group-bots-notes-\(style)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            app.terminate()
-        }
-        XCTAssertGreaterThan(brightness[0], 0.5, "The light screenshot is not light")
-        XCTAssertLessThan(brightness[1], 0.5, "The dark screenshot is not dark: the appearance did not change")
+    /// owner; the viewer's own Bot gets the fix. The shot is named for the appearance it shows, which
+    /// is the simulator's: `XCUIDevice.appearance` does not reach the app on the CI runtime.
+    func testGroupChatBotsSayWhyTheyCannotReply() throws {
+        let app = try launch(groupChat, open: "Launch planning")
+        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
+        app.buttons["bot-details-entry"].tap()
+        let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
+        XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
+        // The owner's name comes with the chat's people, which load after its Bots.
+        let named = "The computer this Bot runs on is asleep or disconnected. Ask Riley Chen to reconnect this Bot."
+        XCTAssertTrue(waitForLabel(scribe, containing: named), scribe.label)
+        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains(
+            "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime."))
+        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.mozart"].label.contains(
+            "This Bot’s runtime was deleted. Ask the Bot’s owner to fix this."))
+        XCTAssertFalse(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("This Bot"),
+                       "A Bot that can reply carries a note")
+        sleep(2)
+        let screen = app.screenshot()
+        let attachment = XCTAttachment(screenshot: screen)
+        attachment.name = "bot-presence-ios-group-bots-notes-\(meanBrightness(screen.image) < 0.5 ? "dark" : "light")"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 10) -> Bool {
