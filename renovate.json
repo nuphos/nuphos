@@ -41,6 +41,12 @@
       "automerge": true
     },
     {
+      "description": "kotlinx-datetime also publishes -0.6.x-compat builds for the old API; stay on the main line",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["org.jetbrains.kotlinx:kotlinx-datetime"],
+      "allowedVersions": "!/-compat$/"
+    },
+    {
       "matchManagers": ["gradle"],
       "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
       "groupName": "Gradle (non-major)",
