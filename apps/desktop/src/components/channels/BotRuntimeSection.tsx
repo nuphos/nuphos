@@ -2,6 +2,7 @@ import { t } from '../../i18n'
 import { RuntimeUsageRows } from '../../views/settings/RuntimeUsageBar'
 import { AgentProviderIcon } from '../agent/panel/icons'
 import { ModelSelector } from '../agent/panel/ModelSelector'
+import { RuntimeSelector } from '../agent/panel/RuntimeSelector'
 import { threadRuntimeName } from '../agent/panel/threadBadges'
 import { useSessionConfig } from '../agent/panel/useSessionConfig'
 import { SummaryRow, SummarySection } from '../agent/summary/ChatSummaryRows'
@@ -43,20 +44,15 @@ export function BotRuntimeSection({
 
   return (
     <SummarySection title={t('Runtime')}>
-      {/* The owner changes it in Edit Bot; here it is read like anyone's. */}
-      <SummaryRow
-        icon={<AgentProviderIcon provider={provider} className="size-3.5" />}
-        label={t('Runtime')}
-        note={
-          [
-            threadRuntimeName(provider, runtime?.value?.label ?? listed?.runtimeLabel),
-            runtime?.unavailable && t('Unavailable'),
-          ]
-            .filter(Boolean)
-            .join(' · ') || null
-        }
-      />
-      {usage(runtime)}
+      {owned && runtime ? (
+        <RuntimeSelector {...runtime} asRow rowFooter={usage(runtime)} />
+      ) : (
+        <SummaryRow
+          icon={<AgentProviderIcon provider={provider} className="size-3.5" />}
+          label={t('Runtime')}
+          note={threadRuntimeName(provider, listed?.runtimeLabel)}
+        />
+      )}
       <ModelSelector
         control={model}
         disabled={!owned}
@@ -68,7 +64,7 @@ export function BotRuntimeSection({
 }
 
 /** #3252: what is left of each usage window, as the Task composer's runtime menu shows it, under
- *  the Runtime row. */
+ *  the Runtime row so it is lit and opened with it. */
 function usage(runtime: RuntimeControl | undefined) {
   const id = runtime?.value?.id
   const quota = id ? runtime?.quotas?.get(id) : undefined

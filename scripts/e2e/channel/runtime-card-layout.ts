@@ -1,6 +1,6 @@
 // The Runtime card in Bot details, with a runtime that reports usage: its gauges stay inside the
-// card whatever the width, language and reset text, above the Model row. The Runtime row only
-// reads: the owner changes the runtime in Edit Bot.
+// card whatever the width, language and reset text, and the Runtime row and its usage are one
+// button, hovered and pressed together, apart from the Model row below.
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
 import { openBotChat } from '../channel-quotes.ts'
 import { artifacts } from '../processes.ts'
@@ -15,6 +15,7 @@ const NARROW = { width: 820, height: 760, deviceScaleFactor: 0, mobile: false }
 // Wide enough to dock the panel beside the transcript even when a browser pane is open, so only
 // the narrow states float it.
 const WIDE = { width: 2000, height: 900, deviceScaleFactor: 0, mobile: false }
+const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
 const theme = (page: Page, name: 'light' | 'dark') =>
   page.evaluate((next) => {
@@ -60,19 +61,25 @@ function check(name: string, ok: boolean, detail: unknown) {
 async function checkCard(page: Page, state: string, unscoped: boolean) {
   await showPanel(page)
   const details = panel(page)
+  // The Runtime row is the card's first button, whether or not the gauges are inside it.
+  const trigger = details
+    .locator('section')
+    .filter({ has: page.getByRole('progressbar') })
+    .locator('button')
+    .first()
   const gauges = details.getByRole('progressbar')
 
-  await gauges.first().waitFor()
+  await trigger.waitFor()
+
   check(`${state}: one gauge per window`, (await gauges.count()) === 2, await gauges.count())
-  const layout = await gauges.first().evaluate((gauge) => {
-    const card = gauge.closest('section')
+  const layout = await trigger.evaluate((button) => {
+    const card = button.closest('section')
     const cardRight = card?.getBoundingClientRect().right ?? 0
+    const bounds = button.getBoundingClientRect()
     const shown = (el: Element) => el.getClientRects().length > 0
     const parts = [...(card?.querySelectorAll('*') ?? [])].filter(shown)
-    const footer = gauge.closest('.grid')
-    const bars = [...(card?.querySelectorAll('[role="progressbar"]') ?? [])]
-    // The Model row is the card's one button: the Runtime row above it only reads.
-    const model = card?.querySelector('button')
+    const footer = card?.querySelector('[role="progressbar"]')?.closest('.grid')
+    const model = [...(card?.querySelectorAll('button') ?? [])].find((other) => other !== button)
 
     return {
       cardRight: Math.round(cardRight),
@@ -82,8 +89,12 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
       cutOff: [...(footer?.querySelectorAll('*') ?? [])]
         .filter((el) => el.children.length === 0 && el.scrollWidth > el.clientWidth + 1)
         .map((el) => el.textContent?.trim()),
-      gauges: bars.map((el) => Math.round(el.getBoundingClientRect().width)),
-      lastGaugeBottom: Math.max(...bars.map((el) => el.getBoundingClientRect().bottom)),
+      gauges: [...(card?.querySelectorAll('[role="progressbar"]') ?? [])].map((el) => {
+        const box = el.getBoundingClientRect()
+
+        return { top: box.top, bottom: box.bottom, width: Math.round(box.width) }
+      }),
+      button: { top: bounds.top, bottom: bounds.bottom },
       modelTop: model?.getBoundingClientRect().top ?? null,
     }
   })
@@ -91,27 +102,71 @@ async function checkCard(page: Page, state: string, unscoped: boolean) {
   check(`${state}: nothing leaves the card`, !layout.stickingOut.length, layout)
   check(`${state}: no text is cut off`, !layout.cutOff.length, layout)
   check(
-    `${state}: each gauge keeps a width (past its 24px floor when the names are short)`,
-    layout.gauges.every((width) => width >= (unscoped ? 25 : 24)),
+    `${state}: each gauge keeps a width (past its 24px floor when the names are short) and sits inside the button`,
+    layout.gauges.every(
+      (g) =>
+        g.width >= (unscoped ? 25 : 24) &&
+        g.top >= layout.button.top &&
+        g.bottom <= layout.button.bottom,
+    ),
     layout,
   )
   check(
-    `${state}: the Model row starts below the gauges`,
-    layout.modelTop !== null && layout.modelTop >= layout.lastGaugeBottom - 0.5,
+    `${state}: the Model row starts below the button`,
+    layout.modelTop !== null && layout.modelTop >= layout.button.bottom - 0.5,
     layout,
   )
+
+  // One hover covers the row and its usage: the pointer on a gauge lights the whole button, and
+  // on the Model row below it does not. A floating panel closes once the pointer leaves it, so
+  // the pointer rests on the Model row.
+  const model = trigger.locator('xpath=following::button[1]')
+
+  // An earlier state's keyboard focus can outlive a resize, and a focused button is lit too.
+  await trigger.evaluate((b) => b.blur())
 
   for (const name of ['light', 'dark'] as const) {
     await theme(page, name)
     await showPanel(page)
+    await model.hover()
+    await page.waitForTimeout(250)
+    const underModel = await trigger.evaluate((b) => getComputedStyle(b).backgroundColor)
+
+    check(
+      `${state} ${name}: the Model row leaves the button unlit`,
+      underModel === TRANSPARENT,
+      underModel,
+    )
     // The page is shot, not the panel: an element shot resizes the page to the panel for a moment,
     // which leaves the pointer outside a floating panel and closes it (#6793).
     await page.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}.png` })
+    await gauges.first().hover()
+    await page.waitForTimeout(250)
+    const onGauge = await trigger.evaluate((b) => getComputedStyle(b).backgroundColor)
+
+    check(`${state} ${name}: a gauge lights the whole button`, onGauge !== TRANSPARENT, onGauge)
+    await page.screenshot({ path: `${artifacts}/runtime-card-${state}-${name}-hover.png` })
   }
+  // A keyboard user's focus ring covers both rows. A key press puts the page in keyboard mode, where
+  // a focus shows its ring. The pointer leaves the gauge for the Model row first: a floating panel
+  // closes once the pointer rests on what the gauge opens, its tooltip, outside the panel.
+  await showPanel(page)
+  await model.hover()
+  await page.keyboard.press('Shift')
+  await trigger.focus()
+  const focus = await trigger.evaluate((b) => ({
+    focused: document.activeElement === b && b.matches(':focus-visible'),
+    ring: getComputedStyle(b).boxShadow !== 'none' || getComputedStyle(b).outlineStyle !== 'none',
+    description: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent,
+  }))
+
+  check(`${state}: the focused button shows a ring`, focus.focused && focus.ring, focus)
+  check(`${state}: the button is described by its usage`, Boolean(focus.description?.trim()), focus)
+  await page.screenshot({ path: `${artifacts}/runtime-card-${state}-focus.png` })
 }
 
 const scenario: Scenario = {
-  name: 'the Runtime card keeps its usage inside the card, in every width and language',
+  name: 'the Runtime card keeps its usage inside one hover area, in every width and language',
   run: async (page, stack) => {
     problems.length = 0
     const forget = await computerWithUsage(stack, COMPUTER, undefined, undefined, claude, agents)
@@ -120,7 +175,7 @@ const scenario: Scenario = {
     try {
       await cdp.send('Emulation.setDeviceMetricsOverride', WIDE)
       await openBotChat(page)
-      // A floating panel closes once the pointer leaves it, so each check below reopens it first.
+      // A floating panel closes once the pointer leaves it, so each hover below reopens it first.
       // The Browser tab an earlier scenario leaves open is closed as well.
       for (const tab of await page.getByRole('button', { name: /^Close tab Browser/ }).all()) {
         await tab.dispatchEvent('click')
