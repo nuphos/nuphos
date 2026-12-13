@@ -112,3 +112,43 @@ test('a gone runtime on a deleted free Box says the Box was deleted', async () =
 
   await act(() => root.unmount())
 })
+
+// #6838: a group chat's member Bot that cannot reply is named with why and what next, and its owner
+// is offered the fix that reason calls for.
+test('a member Bot that cannot reply says why and what next, and offers its fix', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  let fixed = 0
+  const text =
+    'Scribe: This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime.'
+  const control: RuntimeControl = {
+    value: null,
+    statusOnly: true,
+    offlineAgent: {
+      kind: 'signIn',
+      text,
+      action: {
+        label: 'Sign in again',
+        run: () => {
+          fixed += 1
+        },
+      },
+    },
+  }
+
+  await act(() => root.render(createElement(AgentStatusBanner, { control, onSwitchAgent: noop })))
+  const banner = container.querySelector('[role=status]') as Element
+  const fix = [...banner.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Sign in again',
+  )
+
+  assert.equal(banner.getAttribute('aria-hidden'), 'false')
+  assert.ok(banner.textContent?.includes(text), banner.textContent ?? '')
+  assert.ok(fix, 'the owner is offered the fix')
+  await act(() => (fix as unknown as HTMLElement).click())
+  assert.equal(fixed, 1)
+
+  await act(() => root.unmount())
+})
