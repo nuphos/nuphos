@@ -182,7 +182,7 @@ test('OpenCode restarts when the session hides other skills, and only then', asy
   })
 })
 
-test('OpenCode asks before shell commands, edits and web fetches, with or without hidden skills', async () => {
+test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool calls, with or without hidden skills', async () => {
   await withShim('opencode', async ({ call }) => {
     const load = (hidden) => {
       const params = session('Be Nuphos.')
@@ -198,8 +198,16 @@ test('OpenCode asks before shell commands, edits and web fetches, with or withou
       const { seen } = (await load(hidden)).result
       const permission = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission ?? {}
 
-      for (const tool of ['bash', 'shell', 'edit', 'webfetch'])
+      for (const tool of [
+        'bash',
+        'shell',
+        'edit',
+        'webfetch',
+        'nuphos-tools_*',
+        'nuphos-credentials_*',
+      ])
         assert.equal(permission[tool], 'ask', `${tool} with hidden skills '${hidden}'`)
+      assert.equal(permission['nuphos-tools_memory_get'], 'allow')
     }
   })
 })
