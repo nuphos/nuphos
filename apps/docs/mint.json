@@ -116,7 +116,7 @@
     },
     {
       "group": "Troubleshooting",
-      "pages": ["troubleshooting/permission-errors"]
+      "pages": ["troubleshooting/permission-errors", "troubleshooting/bot-not-responding"]
     },
     {
       "group": "Connectors",
