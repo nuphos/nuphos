@@ -99,7 +99,7 @@ fn public_key_of(device: &Value) -> Result<PublicKey> {
 
 /// Wraps an item key for one device; the item name is bound as associated data.
 pub(crate) fn wrap(item_key: &[u8], name: &str, to: &PublicKey) -> Result<String> {
-    let (encapped, sealed) = hpke::single_shot_seal::<AesGcm256, HkdfSha256, X25519HkdfSha256, _>(
+    let (encapped, sealed) = hpke::single_shot_seal::<AesGcm256, HkdfSha256, X25519HkdfSha256>(
         &OpModeS::Base,
         to,
         WRAP_INFO,
