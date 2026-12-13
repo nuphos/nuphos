@@ -1,0 +1,28 @@
+---
+title: "Sentry"
+description: "Connect read-only error investigation without sharing an account password."
+---
+
+An Administrator opens **Connectors → Connect → Sentry**, authorizes the requested
+OAuth access for the intended Sentry organization, and returns to Nuphos.
+Select that binding in the conversation that will investigate errors.
+
+## Investigation
+
+The Nuphos agent grant is read-only. Ask it to list unresolved issues, inspect
+stack traces and relevant events, or correlate an error with a release and
+repository changes. Do not ask this connection to resolve, delete or otherwise
+mutate Sentry issues.
+
+Verify access with a bounded read of the expected organization and project.
+Event payloads can contain private application data; restrict the query to the
+incident window and consider who can read the transcript before sharing results.
+
+## Access failures and revocation
+
+Check the organization, project permissions and the OAuth account after an
+access error. Reauthorize through the connection flow when needed. Removing
+the binding does not remove Sentry events or copies already in a transcript;
+revoke the provider-side app grant when access should end.
+
+See [Sentry API authentication](https://docs.sentry.io/api/auth/).

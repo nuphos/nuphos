@@ -1,0 +1,64 @@
+---
+title: "Teams & members"
+description: "Create a team, invite members, and use roles to control who can do what."
+---
+
+A **team** is the container for everything in Nuphos — connected
+runtimes, infrastructure accounts, agents, and memory all belong to it. You get a team automatically the
+first time you sign in, and you grow it by inviting colleagues.
+
+## Inviting members
+
+In **the team’s Settings → Members**, invite people by email and assign a role.
+Pending invitations show until they're accepted. Administrators can change a
+member's role or remove them at any time.
+
+## Roles
+
+Every member has one of three roles:
+
+| Role | Can do |
+| --- | --- |
+| **Administrator** | Everything — connect and remove accounts, manage members and roles |
+| **Editor** | Run and manage agents, use connected accounts |
+| **Viewer** | Read-only access |
+
+<Info>
+  Connecting a [connector](/connectors/overview) requires the
+  **Administrator** role. Pair roles with per-account
+  [member allow-lists](/security/access-control) to control who can use which
+  account.
+</Info>
+
+## Your team ID
+
+Each team has an ID, shown in **the team’s Settings → General**. You'll need it
+when you set up cloud trust policies — for example, the AWS OIDC trust condition
+pins your role to `nuphos:team:<your-team-id>`. See [Connect AWS](/connectors/aws).
+
+## Team settings
+
+Administrators manage team cloud/tool connections under **Connectors** and
+team name, members, billing and shared guidance in team **Settings**. Messaging
+setup starts from the relevant connector; it is not an iMessage settings flow.
+
+## Membership, conversation access and computer access
+
+Team membership is not automatic access to every private session. A conversation
+has its own sharing controls and invited participants. The computer also has an
+access policy; someone invited into a conversation may still need permission to
+use its runtime's machine before contributing. See [Agents](/agent/sessions).
+
+Team skills, instructions and memory are shared knowledge. Personal credentials
+and personal settings are separate. Review the scope before saving information
+or sharing a machine with its existing CLI sign-ins.
+
+## Settings you share
+
+Team Settings groups General, Computers, Members, Billing, Instructions,
+Skills, Memories, Webhooks, Archived and Audit log. My preferences contains
+personal instructions and setup synchronization. Account settings hold your
+profile, signed-in devices, two-factor authentication and Vault; This
+computer holds Appearance, Updates, Local exec and Privacy.
+Triggers are managed in the conversation they belong to, and a runtime's
+fallback on its card under Computers.

@@ -1,0 +1,81 @@
+---
+title: "Access control"
+description: "The layers that decide who can use which connected account — and what the agent is allowed to touch."
+---
+
+Nuphos controls access in three layers. Together they answer: *who is this
+person, which accounts may they use, and what can the agent do right now?*
+
+## 1. Team roles
+
+Every member has a [role](/collaboration/teams) — **Administrator**, **Editor**,
+or **Viewer** — that sets their baseline. Only Administrators can connect
+accounts and manage members. Who can remove a connection depends on whether it
+is private or shared; see below. Viewers cannot use connected cloud accounts at all:
+cloud credentials and kubeconfigs are issued only to Editors and
+Administrators. For an agent, the person sending the message and the owner of
+the conversation must both be Editors or above.
+
+## 2. Member lists on a binding
+
+Each connection has a **member list**: the team members who can use it. A
+connection is **private** while only the member who connected it, its owner, is
+on the list, and **shared** once it is open to other members or the whole team.
+
+- **New connections start private.** A new connection, whether made with a
+  role, key or token or by signing in with OAuth, starts private to its owner
+  unless the person connecting it picks who else can use it. No team setting
+  shares new connections by default.
+- **The owner manages it while it is private.** While a connection is private,
+  its owner can change its list or remove it. Once it is shared, only a team
+  Administrator can change who may use it or remove it. An owner who is not an
+  Administrator asks one, for example to make it private again.
+- **A private connection is its owner's alone.** An Administrator who is not on
+  the list cannot use it, change its list or remove it.
+- **Any other connection is also an Administrator's.** An Administrator can
+  use, change the list of, and remove a connection that is not private, whether
+  it is shared with the whole team or with specific people, even when they are
+  not on its list.
+- **An agent never gets the Administrator exception.** For an agent acting in a
+  conversation, the person sending the message and the conversation's owner
+  must each be on the list.
+
+This is enforced on **every** credential request from an agent: even if an
+agent has an account selected, Nuphos re-checks that the requesting user
+is allowed to use it before handing over credentials.
+
+<Tip>
+  Use allow-lists to keep production accounts to a small group while letting the
+  whole team work with staging.
+</Tip>
+
+## 3. Per-agent credential selection
+
+Each agent only has the credentials selected for its conversation, and only
+for accounts you're allowed to use. The agent can't reach into an account that
+isn't selected. A new conversation starts on **All**, every credential you can
+use, including ones added later. Narrow the selection when a conversation
+should reach fewer accounts. See [Agents](/agent/sessions).
+
+## Why this matters
+
+These layers compose: a Viewer can't change anything, a member can only use
+the accounts they're on the allow-list for, and each agent is limited to the
+credentials selected for its conversation. Federated cloud credentials are short-lived; PATs, API keys and OAuth secrets
+have their own lifetimes and revocation rules. See the [IAM trust model](/security/iam-trust).
+
+Each agent receives a short-lived, agent-scoped Nuphos token rather
+than your general login token. For control over *changes* specifically, see
+[Approvals](/agent/approvals).
+
+## Personal credentials and local sign-ins
+
+A member can connect personal GitHub, Linear, Gmail, Google Drive and Google
+Calendar accounts.
+Personal token access is owner-scoped; a shared transcript does not transfer
+that account to another participant. Shared turns execute with the actual
+sender's authorization rather than treating every message as the owner's.
+
+A local runtime or local command can also reach sign-ins already on its computer.
+Conversation connector selection is not a sandbox around those pre-existing
+logins. Share a computer only with people you trust with that user's access.

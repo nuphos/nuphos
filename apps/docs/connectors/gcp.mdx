@@ -1,0 +1,172 @@
+---
+title: "GCP"
+description: "Connect a GCP project so Nuphos agents can operate against it via service account impersonation."
+---
+
+Nuphos never stores a service account key. To connect, you create a **connector
+service account** in your project and let Nuphos **impersonate** it, minting
+short-lived access tokens that expire after about an hour. The agent can then
+inspect and operate your Google Cloud resources: GKE, Compute Engine, Cloud Run,
+VPCs, firewalls, IAM, and more.
+
+<Info>
+  Connecting a project requires the **Administrator** role on your team. See the
+  [IAM trust model](/security/iam-trust) for the security design behind this flow.
+</Info>
+
+## Connect
+
+In your GCP project you:
+
+1. Enable the Cloud Resource Manager and IAM APIs.
+2. Create a **connector service account** (`nuphos-connector`).
+3. Grant it permission to manage your project.
+4. Grant **Nuphos** permission to impersonate it — the exact principal is shown
+   in the binding dialog, because it is scoped to your team.
+
+Then you enter the connector's email and your project ID into Nuphos. There are
+two ways to do this.
+
+### Option A — Guided setup with the agent (recommended)
+
+In **Connectors → Connect → GCP**, choose the guided path. Nuphos opens an agent
+that runs `gcloud` **on your computer** and performs the steps below,
+using your selected local CLI identity. Review the proposed access and let the
+agent register the connection when setup succeeds. Runtime prompts follow the
+conversation's [permission mode](/security/auto-mode).
+
+### Option B — Manual setup with gcloud
+
+Run these commands yourself, replacing `PROJECT_ID` with your project:
+
+<Steps>
+  <Step title="Enable the required APIs">
+    ```bash
+    gcloud services enable \
+      cloudresourcemanager.googleapis.com \
+      iam.googleapis.com \
+      --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="Create the connector service account">
+    ```bash
+    gcloud iam service-accounts create nuphos-connector --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="Let the connector manage your project">
+    ```bash
+    gcloud projects add-iam-policy-binding PROJECT_ID \
+      --member="serviceAccount:nuphos-connector@PROJECT_ID.iam.gserviceaccount.com" \
+      --role="roles/iam.infrastructureAdmin"
+    ```
+
+    This is a broad infrastructure-management role, not a read-only baseline.
+    For inspection-only work, choose read-only roles appropriate to the services
+    you need instead. Grant additional service permissions deliberately;
+    a successful impersonation check does not validate every operation.
+  </Step>
+  <Step title="Let Nuphos impersonate the connector">
+    Grant Nuphos the **Service Account Token Creator** role on the connector —
+    this is what allows impersonation. The principal to grant it to is shown in
+    the binding dialog; copy it from there, because it is **scoped to your team**:
+
+    ```bash
+    gcloud iam service-accounts add-iam-policy-binding \
+      nuphos-connector@PROJECT_ID.iam.gserviceaccount.com \
+      --member="PRINCIPAL_FROM_THE_DIALOG" \
+      --role="roles/iam.serviceAccountTokenCreator" \
+      --project=PROJECT_ID
+    ```
+
+    It has this form:
+
+    ```
+    principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/subject/nuphos:team:YOUR_TEAM_ID
+    ```
+
+    This workload identity principal pins the grant to your team. The former
+    shared platform service account is not a fallback for current connections.
+    A self-hosted backend must configure its own workload identity federation.
+
+  </Step>
+  <Step title="Enter the details into Nuphos">
+    In the GCP binding dialog, enter:
+
+    - **Service account email:** `nuphos-connector@PROJECT_ID.iam.gserviceaccount.com`
+    - **Project ID:** `PROJECT_ID`
+  </Step>
+</Steps>
+
+<Note>
+  Nuphos verifies WIF impersonation before saving the connection. If it fails,
+  check the principal, service account email and grant. A newly added grant can
+  take time to propagate. Verification of impersonation does not prove that the
+  account has every project or in-cluster permission your task will need.
+</Note>
+
+## In the Nuphos app
+
+Once the project is connected, Nuphos discovers what's in it and turns it into
+browsable surfaces:
+
+- **[Kubernetes clusters](/infrastructure/clusters)** — your GKE clusters appear
+  with workloads, networking, config, storage, and RBAC. Open a pod terminal,
+  stream logs, and act on resources in bulk — no `kubeconfig` wrangling.
+- **[Compute & access](/infrastructure/compute)** — Compute Engine instances
+  with status and metrics, Cloud Run services and revisions, an SSH terminal to
+  any VM, and port forwarding into private networks.
+- **[Cloud resources](/infrastructure/resources)** — VPCs, firewall rules, and
+  the networking picture around your compute.
+
+## What the agent can do for you
+
+The agent uses the same access to investigate and operate on your behalf. Ask it
+things like:
+
+- *"Why is the `checkout` deployment on GKE crash-looping?"* — it reads events,
+  logs, and config across the cluster and walks you to the cause.
+- *"Which firewall rule is blocking traffic to `api-internal`?"* — it traces
+  services, firewall rules, and routes together.
+- *"Scale the staging node pool down over the weekend"* — it lists the steps,
+  risks, and rollback and asks for your [approval](/agent/approvals) first.
+
+If a cloud operation returns an IAM denial, ask an authorized administrator
+for the narrowest change. See [Cloud permission errors](/security/permission-admin).
+
+## Permissions & authorization
+
+Two boundaries govern what happens through this connector:
+
+- **Hard boundary — who can use it.** Only team **Administrators** can bind the
+  project. It starts private to the member who connected it, who can share it
+  through its [member list](/security/access-control); an Administrator manages
+  the list, or removes the project, once it is not private. Each agent only
+  holds credentials for projects selected for its conversation, and the member list is
+  re-checked on **every** credential request.
+- **Soft boundary — what the agent may do with it.** The provider role limits reads and writes.
+  High-risk cloud changes wait for your [approval](/agent/approvals), and
+  at the command level the [permission mode](/security/auto-mode) applies: in
+  Auto Mode, commands the agent runtime treats as risky pause for your approval;
+  in Full Access, they run without asking.
+
+The outer limit is the connector service account's IAM role — the agent can
+never exceed what you granted it in step 3.
+
+### How credentials work
+
+| | Value |
+| --- | --- |
+| **Trust mechanism** | Workload identity federation, then impersonation of your `nuphos-connector` service account |
+| **Impersonating principal** | The workload identity principal for your team, shown in the binding dialog: `principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/subject/nuphos:team:YOUR_TEAM_ID` |
+| **Credential lifetime** | ~1 hour, minted on demand for each agent |
+| **What's stored** | Only the service account email and project ID — never a key |
+
+## Good to know
+
+<Tip>
+  Scope the connector to the work you need. Full Access cannot grant an IAM
+  permission absent from the service account's roles.
+</Tip>
+
+You can connect **multiple GCP projects** and give each its own allow-list —
+keep production tight while the whole team works with staging.
