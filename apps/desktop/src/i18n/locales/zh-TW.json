@@ -5755,6 +5755,7 @@
   "Your running computers can use {n} vCPU in total. Paused computers use none.": "執行中的電腦總共可使用 {n} vCPU。已暫停的電腦不佔用額度。",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.": "執行中的電腦已使用 {used}/{limit} vCPU。這些電腦會繼續執行；但在你暫停電腦或升級方案前，無法啟動或繼續超出額度的電腦。",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer.": "執行中的電腦已使用 {used}/{limit} vCPU。這些電腦會繼續執行；但在你暫停電腦前，無法啟動或繼續超出額度的電腦。",
+  "Your session expired or was signed out. Sign in again to continue.": "你的登入已過期或已被登出。請重新登入以繼續。",
   "Your sign-in email cannot be changed here.": "無法在此變更登入電子郵件。",
   "Your team": "你的團隊",
   "Your team doesn't have a subscription yet.": "你的團隊還沒有訂閱。",

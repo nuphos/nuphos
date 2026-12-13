@@ -5755,6 +5755,7 @@
   "Your running computers can use {n} vCPU in total. Paused computers use none.": "Komputer Anda yang berjalan dapat memakai total {n} vCPU. Komputer yang dijeda tidak memakai sama sekali.",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.": "Komputer Anda yang berjalan memakai {used} dari {limit} vCPU. Komputer tersebut tetap berjalan; memulai atau melanjutkan komputer yang tidak muat akan ditolak sampai Anda menjeda komputer atau meng-upgrade paket.",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer.": "Komputer Anda yang berjalan memakai {used} dari {limit} vCPU. Komputer tersebut tetap berjalan; memulai atau melanjutkan komputer yang tidak muat akan ditolak sampai Anda menjeda komputer.",
+  "Your session expired or was signed out. Sign in again to continue.": "Sesi Anda telah berakhir atau dikeluarkan. Masuk lagi untuk melanjutkan.",
   "Your sign-in email cannot be changed here.": "Email masuk Anda tidak dapat diubah di sini.",
   "Your team": "Tim Anda",
   "Your team doesn't have a subscription yet.": "Tim Anda belum memiliki langganan.",
