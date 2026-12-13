@@ -27,6 +27,19 @@ test('Codex turns off the provider skills the conversation has no credential for
   )
 })
 
+// The rules every OpenCode session gets, after the runtime's own.
+const RULES = {
+  bash: 'ask',
+  shell: 'ask',
+  edit: 'ask',
+  webfetch: 'ask',
+  'nuphos-tools_*': 'ask',
+  'nuphos-tools_memory_get': 'allow',
+  'nuphos-tools_channel_read': 'allow',
+  'nuphos-tools_channel_post': 'allow',
+  'nuphos-tools_message_react': 'allow',
+}
+
 // The permission the OpenCode agent starts with, under the runtime's own config content.
 function openCodePermission(hiddenSkills, permission) {
   const env = agentEnv(
@@ -45,18 +58,12 @@ function openCodePermission(hiddenSkills, permission) {
 
 test("the OpenCode agent starts with the session's hidden skills denied", () => {
   assert.deepEqual(openCodePermission('aws,jira'), {
-    bash: 'ask',
-    shell: 'ask',
-    edit: 'ask',
-    webfetch: 'ask',
+    ...RULES,
     skill: { aws: 'deny', jira: 'deny' },
   })
   // Nothing hidden denies no skill.
   assert.deepEqual(openCodePermission(''), {
-    bash: 'ask',
-    shell: 'ask',
-    edit: 'ask',
-    webfetch: 'ask',
+    ...RULES,
   })
 })
 
@@ -64,25 +71,16 @@ test("OpenCode keeps the runtime's own rules beside the denials", () => {
   assert.deepEqual(openCodePermission('aws', { read: 'ask', skill: 'ask' }), {
     read: 'ask',
     skill: { '*': 'ask', aws: 'deny' },
-    bash: 'ask',
-    shell: 'ask',
-    edit: 'ask',
-    webfetch: 'ask',
+    ...RULES,
   })
   assert.deepEqual(openCodePermission('aws', 'allow'), {
     '*': 'allow',
-    bash: 'ask',
-    shell: 'ask',
-    edit: 'ask',
-    webfetch: 'ask',
+    ...RULES,
     skill: { aws: 'deny' },
   })
   assert.deepEqual(openCodePermission('aws', { skill: { aws: 'allow', 'k*': 'allow' } }), {
     skill: { 'k*': 'allow', aws: 'deny' },
-    bash: 'ask',
-    shell: 'ask',
-    edit: 'ask',
-    webfetch: 'ask',
+    ...RULES,
   })
 })
 
@@ -147,6 +145,30 @@ test('OpenCode asks before the shell, edits and web fetches, whatever else it is
       assert.equal(
         decide(after, 'notes.txt', 'read'),
         decide(permission ?? {}, 'notes.txt', 'read'),
+      )
+    }
+})
+
+test('OpenCode asks before nuphos-tools calls except the ones Claude Code also runs at once', () => {
+  const configs = [
+    undefined,
+    'allow',
+    { '*': 'allow' },
+    { 'nuphos-tools_*': 'allow' },
+    { 'nuphos-tools_local_exec': 'allow', 'nuphos-tools_memory_get': 'ask', '*': 'allow' },
+  ]
+  for (const permission of configs)
+    for (const hiddenSkills of ['', 'aws']) {
+      const after = openCodePermission(hiddenSkills, permission)
+      const label = (tool) => `${JSON.stringify(permission)}: ${tool}`
+      // OpenCode asks about an MCP tool call under the tool's own name, for any input.
+      for (const tool of ['local_exec', 'local_terminal', 'local_upload', 'vault_get', 'local_cua'])
+        assert.equal(decide(after, '*', `nuphos-tools_${tool}`), 'ask', label(tool))
+      for (const tool of ['memory_get', 'channel_read', 'channel_post', 'message_react'])
+        assert.equal(decide(after, '*', `nuphos-tools_${tool}`), 'allow', label(tool))
+      assert.equal(
+        decide(after, '*', 'github_create_issue'),
+        decide(permission ?? {}, '*', 'github_create_issue'),
       )
     }
 })

@@ -5,8 +5,10 @@ import { createServer } from 'node:net'
 
 // OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
 // conversation's approval rules (Full Access answers it without a card). So the shell
-// (`bash` in OpenCode 1.x, `shell` in 2.x), file edits and web fetches always ask; a path
-// outside the working directory already does. The provider skills the backend names as
+// (`bash` in OpenCode 1.x, `shell` in 2.x), file edits, web fetches and `nuphos-tools` calls
+// always ask; a path outside the working directory already does. OpenCode names an MCP tool
+// `<server>_<tool>`, and the `nuphos-tools` ones the Claude Code session runs without asking
+// (its settings.json allowlist) run here too. The provider skills the backend names as
 // unselected for this conversation (NUPHOS_HIDDEN_SKILLS) are denied, which also leaves them
 // out of OpenCode's skill list, as the Claude Code session already does. OpenCode applies the
 // last rule that matches, with the permission keys in the order each first appears across its
@@ -14,7 +16,17 @@ import { createServer } from 'node:net'
 // config read before (the global opencode.json) still decides them. Each skill name is an
 // OpenCode pattern, and a numeric one sorts before the other skill rules; provider skill
 // names are plain words.
-const ASK = ['bash', 'shell', 'edit', 'webfetch']
+const RULES = {
+  bash: 'ask',
+  shell: 'ask',
+  edit: 'ask',
+  webfetch: 'ask',
+  'nuphos-tools_*': 'ask',
+  'nuphos-tools_memory_get': 'allow',
+  'nuphos-tools_channel_read': 'allow',
+  'nuphos-tools_channel_post': 'allow',
+  'nuphos-tools_message_react': 'allow',
+}
 
 export function openCodePermissions(env, hiddenSkills = '') {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
@@ -26,9 +38,9 @@ export function openCodePermissions(env, hiddenSkills = '') {
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  for (const key of ASK) {
+  for (const [key, action] of Object.entries(RULES)) {
     delete permission[key]
-    permission[key] = 'ask'
+    permission[key] = action
   }
   if (hidden.length) {
     const skill =
