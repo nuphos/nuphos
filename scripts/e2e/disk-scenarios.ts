@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { instaboxMachines } from './instabox-stub.ts'
 import { LAPTOP, laptopOnline } from './laptop-fixture.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { newTask, openComputers, pickInRow, send, sizeWindow } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -44,9 +44,9 @@ export const diskScenarios: Scenario[] = [
           .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .last()
-        const size = page.viewportSize()
+        const resize = await sizeWindow(page)
 
-        await page.setViewportSize({ width: 720, height: 420 })
+        await resize.to(720, 420)
         try {
           await page.evaluate(() => {
             document.documentElement.classList.remove('dark')
@@ -75,7 +75,7 @@ export const diskScenarios: Scenario[] = [
           if (scroll.fromBottom > 2)
             throw new Error(`The transcript is ${String(scroll.fromBottom)} px from its end`)
         } finally {
-          if (size) await page.setViewportSize(size)
+          await resize.restore()
         }
         if ((await banner.getByRole('button', { name: 'Free space' }).count()) > 0)
           throw new Error('The banner offers Free space on a computer it cannot clear')
