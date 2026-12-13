@@ -72,7 +72,7 @@ function diagLevel(name: string): DiagLogLevel {
 // SDK 3 no longer reads OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT itself. Pass it on
 // only when it is set, so an unset variable still means no length limit.
 function spanLimitsFromEnv(): { attributeValueLengthLimit?: number } {
-  return process.env.OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT?.trim()
+  return config.otel.traces.attributeValueLengthLimitSet
     ? { attributeValueLengthLimit: config.otel.traces.maxAttributeValueLength }
     : {}
 }
