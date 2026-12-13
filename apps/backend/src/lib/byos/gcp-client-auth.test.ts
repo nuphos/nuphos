@@ -42,7 +42,8 @@ function authClient(token: string): OAuth2Client {
 
 function options(token: string) {
   return {
-    authClient: authClient(token),
+    // Same cast as the production callers: the types differ, the runtime shape does not.
+    authClient: authClient(token) as never,
     apiEndpoint: '127.0.0.1',
     port,
     protocol: 'http',
