@@ -64,7 +64,7 @@ struct BotPresence: Codable, Hashable, Sendable {
         switch (reason, viewer.owner, viewer.ownerName) {
         case ("owner_removed", _, _): return String(localized: "It needs a new owner before it can reply.")
         case ("usage_limit", _, _):
-            guard let time = RuntimeQuota.resetsDuration(Self.date(resetsAt), now: now) else {
+            guard let time = RuntimeQuota.resetsDuration(resetsAt.flatMap(NuphosAPI.parseDate), now: now) else {
                 return String(localized: "It can reply again once its usage resets.")
             }
             return String(localized: "It can reply again in \(time).")
@@ -77,13 +77,6 @@ struct BotPresence: Codable, Hashable, Sendable {
         case ("sign_in_required", false, let owner?): return String(localized: "Ask \(owner) to sign this Bot in again.")
         case (_, false, let owner?): return String(localized: "Ask \(owner) to switch this Bot to another runtime.")
         }
-    }
-
-    private static func date(_ raw: String?) -> Date? {
-        guard let raw else { return nil }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
     }
 
     /// The line above the composer while an agent's computer is away: a Bot's own
