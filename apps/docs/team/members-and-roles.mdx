@@ -62,11 +62,12 @@ Every member has exactly one role. Use this table to pick one.
 | --- | :---: | :---: | :---: |
 | Chat with Bots and work in Tasks | Yes | Yes | Yes |
 | Invite people, change roles, remove members | Yes | No | No |
-| Delete the team, or set the allowed email domains | Yes | No | No |
+| Delete the team | Owner only | No | No |
+| Set the allowed email domains | Yes | No | No |
 | Change the team name and picture | Yes | Yes | No |
-| Add or change most shared connections | Yes | Yes | No |
-| Add team webhooks and team MCP servers | Yes | No | No |
-| Connect AWS, GitLab, Supabase, Canva, SonarQube or Azure | Yes | No | No |
+| Connect or remove team connections, webhooks and MCP servers | Yes | No | No |
+| Use shared cloud credentials and kubeconfigs | Yes | Yes | No |
+| Manage database change proposals and uptime monitors | Yes | Yes | No |
 | Create a Box (cloud computer) from Nuphos | Yes | No | No |
 | Edit Boards | Yes | Yes | No |
 | Create and edit team Skills | Yes | Yes | No |
@@ -78,10 +79,12 @@ Every member has exactly one role. Use this table to pick one.
 
 In short:
 
-- **Admin** can do everything an Editor can, plus manage members, roles and team
-  settings.
-- **Editor** works with Bots and Tasks and can add or change most of the team's
-  connections, dashboards and pages.
+- **Admin** can do everything an Editor can, plus add or remove team connections,
+  manage members and roles, and change team settings. Only the **team owner** can
+  delete the team.
+- **Editor** works with Bots and Tasks, uses shared cloud credentials and
+  tokens, manages database changes and uptime monitors on connected tools, and
+  edits dashboards and Boards.
 - **Viewer** can see the team's pages but can't change connections, dashboards or
   settings. A Viewer can't use the team's cloud credentials unless a private connection
   lists them by name.
