@@ -1,6 +1,6 @@
 // Named to run after bot-settings: it moves the Bot between runtimes, which clears its model.
 // #3308: a Bot whose computer is offline says so with the strip a Task shows above its composer:
-// in its own chat, and, naming it, in a group chat it is in.
+// in its own chat, and, naming it, in a group chat it is in, until the computer comes back.
 import { randomUUID } from 'node:crypto'
 
 import {
@@ -31,7 +31,8 @@ export default {
   name: "a Bot whose computer is offline says so above the composer, in its chat and a group's",
   run: async (page, stack) => {
     const computer = 'E2E away computer'
-    const disconnect = await computerWithUsage(stack, computer, randomUUID())
+    const deviceId = randomUUID()
+    let disconnect = await computerWithUsage(stack, computer, deviceId)
 
     try {
       await page.getByRole('tab', { name: 'Bots' }).click()
@@ -65,10 +66,22 @@ export default {
         sessionId: bot?.sessionId,
       })
       await page.getByText('E2E offline group').filter({ visible: true }).first().click()
-      await page
-        .getByText('E2E Bot’s computer is offline.', { exact: true })
-        .waitFor({ timeout: 60_000 })
+      const groupStrip = page.getByText('E2E Bot’s computer is offline.', { exact: true })
+
+      await groupStrip.waitFor({ timeout: 60_000 })
       await page.screenshot({ path: `${artifacts}/presence-offline-group-light.png` })
+      // #6843: the computer back, the strip clears within a presence poll, with nobody posting.
+      disconnect = await computerWithUsage(stack, computer, deviceId)
+      await until('the Bot to read as online again', async () => {
+        const presence = (await botPresence(stack)) as { state?: string } | undefined
+
+        return presence?.state === 'online'
+      })
+      const back = Date.now()
+
+      await groupStrip.waitFor({ state: 'hidden', timeout: 15_000 })
+      console.log(`The group's offline strip cleared ${String(Date.now() - back)} ms after online`)
+      await page.screenshot({ path: `${artifacts}/presence-online-group-light.png` })
     } finally {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()

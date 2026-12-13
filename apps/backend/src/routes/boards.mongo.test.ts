@@ -206,6 +206,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
         userId: EDITOR.toHexString(),
         sessionId: BOT,
         teamId: TEAM.toHexString(),
+        apiOrigin: 'https://backend.test',
         credentialLimit,
       })
     const token = await mint()
@@ -281,6 +282,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
       userId: EDITOR.toHexString(),
       sessionId: BOT,
       teamId: TEAM.toHexString(),
+      apiOrigin: 'https://backend.test',
     })
     const chatId = `${BOT}-shared`
     const now = new Date()

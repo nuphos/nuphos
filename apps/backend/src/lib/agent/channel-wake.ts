@@ -33,7 +33,7 @@ export const channelNoticeSender = (
   channel: Pick<AgentConversation, 'sessionId' | 'external'>,
   displayName: string,
 ): MessageMetadata =>
-  channel.external === 'slack'
+  channel.external
     ? systemSender(`${SLACK_CHANNEL_SENDER_PREFIX}${channel.sessionId}`, displayName)
     : systemSender(
         `${CHANNEL_SENDER_PREFIX}${channel.sessionId}`,

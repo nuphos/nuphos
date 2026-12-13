@@ -1,0 +1,27 @@
+---
+title: "Lark / Feishu"
+description: "Connect a custom bot app and continue work from a group conversation."
+---
+
+Open **Connectors → Connect → Lark (Feishu)** as a team Administrator. Choose
+the correct Lark or Feishu site; the app and credentials must belong to that site.
+
+The wizard walks through **Create app**, **Credentials**, **Permissions**,
+**Encryption**, **Webhook & events**, and **Publish & go live**. Create your own
+custom app in that site's developer console; a marketplace publication is not
+required. Enter its App ID, App Secret and encryption key only into the secure
+connection form.
+
+Use the permission list and event names shown by the wizard, which match the
+current backend. After saving the credentials, copy its generated webhook URL
+into the app's event subscription request URL, finish the event configuration
+and publish a version. Saving credentials alone does not complete event delivery.
+
+Add the bot to the intended group and verify a simple read-only request and
+reply. Check member identity and account access before sensitive work. Replies
+continue the bound conversation, but Lark chat support is not a promise of
+complete Slack Watch-destination parity.
+
+If delivery fails, check the selected site, published app version, subscription
+URL, encryption key and granted permissions. Rotate compromised secrets at the
+provider and reconnect; never paste them into an agent transcript.

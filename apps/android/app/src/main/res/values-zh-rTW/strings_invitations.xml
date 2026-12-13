@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invitations_title">團隊邀請</string>
+    <string name="invitations_banner_one">%1$s 邀請你加入</string>
+    <plurals name="invitations_count">
+        <item quantity="other">%1$d 個團隊邀請</item>
+    </plurals>
+    <string name="invitations_review">查看</string>
+    <string name="invitations_retry">重試</string>
+    <string name="invitations_empty_hint">新的邀請會顯示在這裡。</string>
+    <string name="invitations_accept">接受</string>
+    <string name="invitations_reject">拒絕</string>
+    <string name="invitations_none">沒有待處理的邀請。</string>
+    <string name="invitations_gone">此邀請已回覆或已被撤銷。</string>
+    <string name="invitations_team_gone">此團隊已不存在。</string>
+    <string name="invitations_forbidden">你無法回覆此邀請。</string>
+    <string name="invitations_failed">無法回覆邀請，請再試一次。</string>
+</resources>

@@ -4,6 +4,20 @@ Share a spare computer with trusted teammates to keep team work running. Choose
 who may use it from its access settings. A shared computer is a trusted working
 environment, not a private sandbox for mutually untrusted members.
 
+## Shared computers and Boxes trust boundary
+
+Giving someone `use` of a computer or Box shares one trust boundary with them.
+Everyone who can use it shares the same OS account on that host, which includes:
+
+- the computer's files and the desktop environment running on it
+- the Claude Code, Codex and other sign-ins stored on it
+- the conversations running on it, including other members' conversations
+
+Session-level separation on the host is not a security boundary between members.
+Share a computer or Box only with people in the same trust group. When teams or
+members need to be isolated from each other, give each of them their own
+computer or Box.
+
 ## What sharing grants
 
 `use` lets a teammate run their conversations on the computer's agents. Those

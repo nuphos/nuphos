@@ -1,0 +1,66 @@
+---
+title: "Quickstart"
+description: "Run your first coding task, then bring in teammates and the tools you need."
+---
+
+Start with a repository or folder you already have. A cloud account is optional.
+
+<Steps>
+  <Step title="Install and sign in">
+    Download [Nuphos Desktop](https://nuphos.ai/download) for macOS, Windows or
+    Linux. Sign in with Google, Apple, or an email verification code. Create or
+    join the team you want to work in.
+  </Step>
+  <Step title="Choose a runtime and computer">
+    To use a coding CLI on this computer, open **Computers & runtimes** and
+    choose **+** (**New runtime**) on this computer's card. Select a supported
+    runtime and follow its sign-in instructions.
+
+    To work remotely, open **Computers & runtimes → Add computer**. Any member
+    can connect **Your own computer**, a machine they manage; an Administrator
+    can also **Rent a computer from Nuphos**, which has a separate
+    [computer plan](/billing). See [Runtimes and computers](/agent/runtime).
+  </Step>
+  <Step title="Start your first task">
+    Choose **New task** and select the runtime in the composer. For a local
+    runtime, point it at a folder that exists on that computer:
+
+    > Work in ~/code/my-app. Read the README, explain how to run the project,
+    > and identify one small improvement. Show me the proposed change before
+    > committing anything.
+
+    Replace the path with your own. For a cloud or remote computer, first clone
+    the repository there using access you are authorized to use. A path on your
+    laptop is not automatically a path on the remote machine.
+  </Step>
+  <Step title="Follow and steer the work">
+    The transcript shows progress and tool results. Send a correction while
+    the agent is working to steer it. Answer question cards when it needs input;
+    stop the turn if you need it to halt.
+
+    Start in [Auto Mode](/security/auto-mode): actions the runtime considers
+    risky ask for approval. A code edit does not ask for an infrastructure
+    approval. Ask explicitly for review before committing or publishing
+    when that is the workflow you want.
+  </Step>
+  <Step title="Bring your team and tools">
+    Share the session with a teammate when you want them to read or contribute.
+    The teammate also needs access to the computer where work runs.
+
+    Connect [GitHub](/connectors/github), [Linear](/connectors/linear), or another
+    [connector](/connectors/overview) when you need it, then select it for the
+    conversation. For cloud work, add [AWS](/connectors/aws) or [GCP](/connectors/gcp)
+    and start with only the provider permissions the task needs.
+  </Step>
+</Steps>
+
+## Continue after closing your laptop
+
+A local runtime needs its computer and Nuphos to stay running. For work that must
+continue independently, move to a remote or cloud runtime using the conversation's
+runtime picker. Read the move confirmation and prepare the repository and its
+files on the destination; conversation history is not a file synchronization tool.
+
+The [Desktop guide](/desktop), [Agents guide](/agent/sessions),
+[permission modes](/security/auto-mode) and [approvals](/agent/approvals) explain the next
+steps. Add [triggers](/agent/triggers) only when you are ready for scheduled work.

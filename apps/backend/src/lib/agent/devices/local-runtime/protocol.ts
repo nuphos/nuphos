@@ -144,6 +144,7 @@ export const localRuntimeStatusSchema = z.object({
   localAttachments: z.boolean().optional(),
   fileImport: z.boolean().optional(),
   secureFileRead: z.boolean().optional(),
+  secureFileWrite: z.boolean().optional(),
   localExec: z.boolean().optional(),
   localUpload: z.boolean().optional(),
   localDownload: z.boolean().optional(),
@@ -265,6 +266,8 @@ export type HolderMessage =
   | { t: 'close'; s: string }
   | { t: 'supersede'; conn: string; previous?: string }
   | { t: 'revoke' }
+  /** A session or token of the owner ended: check this tunnel's sign-in again. */
+  | { t: 'recheck' }
   /** Close what one person opened, of every team or only `teamId`'s; the tunnel and everyone else's streams stay. */
   | { t: 'revoke-actor'; actorId: string; teamId?: string }
   /** The holder's own echo, proving its subscription still delivers. */

@@ -24,6 +24,7 @@ import { getAgentCredentialAccess, normalizeCredentialAccess } from '@/routes/ag
 
 import { loadDashboard, loadPanel, viewerOf } from './access'
 import { cadenceSchema } from './dashboards'
+import { assertNoEmbeddedKey } from './panel-code'
 import { appendScriptVersion, serializePanel, serializeSnapshot } from './serialize'
 
 import type { AgentCredentialAccess } from '@/lib/agent/db'
@@ -104,6 +105,8 @@ export function registerDashboardPanelRoutes(
       'edit',
     )
     const input = c.req.valid('json')
+
+    await assertNoEmbeddedKey(input.code)
     const now = new Date()
     const version: DashboardPanelScriptVersion = {
       version: 1,
@@ -145,10 +148,7 @@ export function registerDashboardPanelRoutes(
     // fires from the background completion.
     const snapshot = await executePanel({ teamId, dashboard, panel: doc })
 
-    return c.json(
-      serializePanel(doc, { ...dashboard, ...cadence }, snapshot, null, c.get('userId')),
-      201,
-    )
+    return c.json(serializePanel(doc, { ...dashboard, ...cadence }, snapshot, null, true), 201)
   })
 
   nuphosDashboardsRoutes.put(
@@ -163,6 +163,8 @@ export function registerDashboardPanelRoutes(
         'edit',
       )
       const input = c.req.valid('json')
+
+      if (input.code !== undefined) await assertNoEmbeddedKey(input.code)
       const now = new Date()
       const set: Partial<DashboardPanel> = { updatedAt: now }
       const unset: Record<string, ''> = {}
@@ -216,7 +218,7 @@ export function registerDashboardPanelRoutes(
           scheduled,
           snapshots.get(panelId) ?? null,
           successfulSnapshots.get(panelId) ?? null,
-          c.get('userId'),
+          true,
         ),
       )
     },

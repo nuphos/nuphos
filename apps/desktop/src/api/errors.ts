@@ -111,6 +111,12 @@ export function isSessionRejected(e: unknown): boolean {
   return parseAtlasError(e).code === 'unauthorized'
 }
 
+/** A connection's grant expired or was revoked (`<provider>_reconnect_required`);
+ *  no retry can succeed until someone reconnects it. */
+export function isReconnectRequired(e: unknown): boolean {
+  return parseAtlasError(e).code?.endsWith('_reconnect_required') ?? false
+}
+
 /** The request outlived its account: a sign-out or account switch aborted it,
  *  or it went out after sign-out dropped the token and before the window
  *  reloaded. The window reloads into the next account; nothing failed. Only

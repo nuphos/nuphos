@@ -39,7 +39,7 @@ const transferErrors = new Set([
   'transfer_too_large',
   'transfer_expired',
   'file_transfer_unconfigured',
-  // The team's hourly transfer budget (file-transfer/admission.ts). Without it the
+  // The team's hourly transfer volume budget (file-transfer/admission.ts). Without it the
   // agent saw a reasonless upload_failed and kept retrying until the hour turned.
   'file_transfer_rate_limited',
 ])
@@ -48,7 +48,7 @@ export type LocalUploadError = {
   error: string
   /** Plain words the agent can pass on. Written here, never a raw service message. */
   message?: string
-  /** ISO time the team's hourly transfer limit resets. */
+  /** ISO time the team's hourly transfer volume limit resets. */
   retryAfter?: string
 }
 export type LocalUploadResult =
@@ -67,8 +67,8 @@ function errorFrom(error: unknown): LocalUploadError {
   return {
     error: error.code,
     message: retryAfter
-      ? `This team used its hourly file-transfer limit. It resets at ${retryAfter.slice(11, 16)} UTC. Do not retry; tell the person.`
-      : 'This team used its hourly file-transfer limit. It resets at the next hour. Do not retry; tell the person.',
+      ? `This team used its hourly file-transfer volume limit. It resets at ${retryAfter.slice(11, 16)} UTC. Do not retry; tell the person.`
+      : 'This team used its hourly file-transfer volume limit. It resets at the next hour. Do not retry; tell the person.',
     ...(retryAfter ? { retryAfter } : {}),
   }
 }

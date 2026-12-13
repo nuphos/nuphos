@@ -31,6 +31,7 @@ let lookupError: Error | null = null
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGitlabBinding: async () => binding })
 useAgentDb({
+  storeResource: async (_actor, resource) => resource,
   getConversationBySessionId: async () => conversation,
   agentConversations: () => ({ updateOne: async () => ({ modifiedCount: 1 }) }),
 })

@@ -45,6 +45,7 @@ data class Team(
     val avatarUrl: String? = null,
     val isOwner: Boolean? = null,
     val role: String? = null,
+    val ownerID: String? = null,
 ) {
     val isAdministrator: Boolean
         get() = role == "ADMINISTRATOR" || isOwner == true

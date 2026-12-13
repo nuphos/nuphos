@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invitations_title">คำเชิญเข้าทีม</string>
+    <string name="invitations_banner_one">%1$s เชิญคุณ</string>
+    <plurals name="invitations_count">
+        <item quantity="other">คำเชิญเข้าทีม %1$d รายการ</item>
+    </plurals>
+    <string name="invitations_review">ตรวจสอบ</string>
+    <string name="invitations_retry">ลองอีกครั้ง</string>
+    <string name="invitations_empty_hint">คำเชิญใหม่จะแสดงที่นี่</string>
+    <string name="invitations_accept">ยอมรับ</string>
+    <string name="invitations_reject">ปฏิเสธ</string>
+    <string name="invitations_none">ไม่มีคำเชิญที่รอดำเนินการ</string>
+    <string name="invitations_gone">คำเชิญนี้ถูกตอบรับหรือถูกถอนไปแล้ว</string>
+    <string name="invitations_team_gone">ทีมนี้ไม่มีอยู่แล้ว</string>
+    <string name="invitations_forbidden">คุณไม่สามารถตอบคำเชิญนี้ได้</string>
+    <string name="invitations_failed">ตอบคำเชิญไม่สำเร็จ ลองอีกครั้ง</string>
+</resources>

@@ -31,6 +31,7 @@ import {
 } from '@/lib/agent/resumed-turn-usage-backfill'
 import { agentTokenUsage } from '@/lib/agent/token-usage-db'
 import { refreshConversationTokenUsageSummary } from '@/lib/agent/token-usage-summary'
+import { clearUsageSlots } from '@/lib/agent/usage-slots'
 import { closeDb, connectDb } from '@/lib/db'
 
 import type { Counts, ResumedUsageDecision } from '@/lib/agent/resumed-turn-usage-backfill'
@@ -174,6 +175,8 @@ async function main(): Promise<void> {
       ...total,
     }),
   )
+  // The team usage view summed the old counts; it sums the new ones on its next read.
+  if (apply) await clearUsageSlots()
   await closeDb()
 }
 

@@ -205,12 +205,9 @@ export async function readRuntimeFile(
 /**
  * A file the secure input card saved on the conversation's runtime
  * (`putConversationSecret`). A cloud runtime keeps one under /tmp, in a
- * `nuphos-secret-` batch. A Desktop's own attachment job is never told a batch
- * is a secret, so on a computer it sits in the workspace beside the turn's
- * attachments, in a `nuphos-attachments-` batch of `.nuphos-attachments`.
+ * `nuphos-secret-` batch. Desktop uses the same batch prefix under its attachment root.
  */
-const SAVED_SECRET_PATH =
-  /[\\/](?:nuphos-secret-[^\\/]+|\.nuphos-attachments[\\/]nuphos-attachments-[^\\/]+)[\\/]\d+[\\/][^\\/]+$/
+const SAVED_SECRET_PATH = /[\\/]nuphos-secret-[^\\/]+[\\/]\d+[\\/][^\\/]+$/
 
 /** Whether a path has the shape of such a file, with no step back out of it. */
 export const isSavedSecretPath = (path: string): boolean =>

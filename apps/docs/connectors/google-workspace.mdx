@@ -1,0 +1,130 @@
+---
+title: "Gmail, Google Drive & Google Calendar"
+description: "Set up your team's Google OAuth client so members can connect their own Gmail, Google Drive and Google Calendar."
+---
+
+Gmail, Google Drive and Google Calendar are **Personal Credentials**: each member connects their
+own account in **Connectors**, and the agent uses it only in
+that member's own agents. Nobody else on the team can use it.
+
+Members connect through a Google OAuth client that **your team owns**. An
+Administrator creates it once in your own Google Cloud project and saves it in
+Nuphos. Until then, the Gmail, Google Drive and Google Calendar **Connect**
+buttons are disabled.
+
+<Tip>
+  If your company uses Google Workspace, create the client in a project owned by
+  your Workspace organization and choose the **Internal** user type. Internal
+  apps need no Google verification and have no user cap. Only accounts in your
+  organization can connect.
+</Tip>
+
+## Set up the OAuth client
+
+<Steps>
+  <Step title="Create or pick a project">
+    In the [Google Cloud console](https://console.cloud.google.com/), create a
+    project for Nuphos (or reuse one) under your Workspace organization.
+  </Step>
+  <Step title="Configure the consent screen">
+    Open **Google Auth Platform → Branding** and fill in the app name and
+    support email. Under **Audience**, choose **Internal**, or **External** if
+    your members use personal Gmail accounts (see
+    [External apps](#external-apps)).
+  </Step>
+  <Step title="Enable the APIs">
+    In **APIs & Services → Library**, enable the **Gmail API**, the
+    **Google Drive API**, the **People API** and the **Google Calendar API**.
+  </Step>
+  <Step title="Add the scopes">
+    Under **Google Auth Platform → Data Access**, add these scopes:
+
+    - `https://www.googleapis.com/auth/gmail.modify`
+    - `https://www.googleapis.com/auth/gmail.settings.basic`
+    - `https://www.googleapis.com/auth/contacts.readonly`
+    - `https://www.googleapis.com/auth/drive`
+    - `https://www.googleapis.com/auth/calendar.events`
+  </Step>
+  <Step title="Create a Web client">
+    Under **Google Auth Platform → Clients**, create a client of type
+    **Web application** with these **Authorized redirect URIs**:
+
+    - `https://api.nuphos.ai/personal-credentials/gmail/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-drive/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-calendar/callback`
+
+    If you self-host Nuphos, replace `https://api.nuphos.ai` with your
+    backend's public URL (`NUPHOS_PUBLIC_BACKEND_URL`).
+  </Step>
+  <Step title="Save it in Nuphos">
+    Copy the **Client ID** and **Client secret**. In Nuphos, open
+    **Settings → General → Google OAuth client**, paste both, and click
+    **Save**. Only Administrators can change this.
+  </Step>
+</Steps>
+
+One client covers Gmail, Google Drive and Google Calendar. The secret is stored encrypted
+and is never shown again. To rotate it, save a new secret for the same client;
+members stay connected. Removing the client, or saving a different client ID,
+disconnects every member's Gmail, Google Drive and Google Calendar, because their grants only
+work with the client that issued them.
+
+If you belong to several Nuphos teams, you connect separately in each team,
+through that team's client.
+
+## External apps
+
+Without Google Workspace, or to let accounts outside your organization connect,
+choose the **External** user type. Gmail and Drive scopes are *restricted*, so
+an External app works differently:
+
+- **Testing mode.** While the app's publishing status is **Testing**, only the
+  accounts you add under **Audience → Test users** (up to 100) can connect.
+  They see an "unverified app" warning, and Google expires their grants after
+  **7 days**, so members must reconnect weekly.
+- **Production.** To publish the app, Google requires
+  [OAuth app verification](https://support.google.com/cloud/answer/13463073)
+  for the restricted scopes, including an annual security assessment. Until it
+  is approved, stay in Testing mode.
+
+## Connect your account
+
+Each member opens **Connectors** and clicks **Connect**
+next to Gmail, Google Drive or Google Calendar, then approves the request in the
+browser.
+
+- **Gmail** asks for `gmail.modify` to read, label, draft and send mail,
+  `gmail.settings.basic` to manage filters, and `contacts.readonly` to look up
+  who to write to.
+- **Google Drive** asks for `drive`: find, read and save files.
+- **Google Calendar** asks for `calendar.events`: read, create and change
+  events. It cannot share calendars or change who can see them.
+
+A team that set up its client before Google Calendar was added enables the
+**Google Calendar API**, and adds `calendar.events` and the `google-calendar`
+redirect URI to the client, before members connect Google Calendar.
+
+A Gmail connection made before filters and contacts were added keeps working.
+For the agent to manage filters and look up contacts, an Administrator first
+enables the **People API** and adds `gmail.settings.basic` and
+`contacts.readonly` to the client in your Google Cloud project, as in the setup
+steps above. Then each member reconnects Gmail once. Reconnecting before the
+client has them changes nothing, and so does reconnecting a Gmail connection
+that wasn't made through your team's own client: Google doesn't allow filters
+there.
+
+The agent asks before it sends mail, shares a file, or moves anything to the
+trash. Disconnecting removes the grant from Nuphos. Google revokes it once
+none of Gmail, Google Drive and Google Calendar is still connected.
+
+## Other personal connections
+
+GitHub and Linear can also be connected as your own accounts in **Connectors**
+to author work as yourself. Those connections use their own authorization flows, not this
+Google OAuth client. Sharing a conversation does not give another member access
+to your Gmail or Drive account. Check the intended recipients and file-sharing
+scope before asking the agent to send or share private material.
+
+For verification requirements, use Google's current
+[OAuth verification guidance](https://support.google.com/cloud/answer/13463073);
+requirements can depend on audience, scopes and app deployment.

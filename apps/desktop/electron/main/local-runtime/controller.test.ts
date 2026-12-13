@@ -533,6 +533,38 @@ test('the signed-out watch does not re-read a signed-in agent’s usage', async 
   await controller.shutdown()
 })
 
+test('a sign-in’s check does not wait for the usage read it starts', async () => {
+  const cli: Partial<Record<LocalAgentProvider, AgentCliStatus>> = {
+    codex: { installed: true, path: '/bin/codex', loggedIn: false },
+  }
+  // Usage reads left unanswered, as a slow CLI's are for longer than a sign-in's commit waits.
+  const reads: ((usage: unknown) => void)[] = []
+  const { controller } = harness(
+    cli,
+    true,
+    {},
+    { current: true },
+    {
+      readUsage: () =>
+        new Promise((resolve) => {
+          reads.push(resolve)
+        }),
+    },
+  )
+
+  await controller.setUser('alice')
+  cli.codex = { installed: true, path: '/bin/codex', loggedIn: true }
+  const checked = await Promise.race([
+    controller.refresh(false, ['codex'], true).then(() => 'checked'),
+    new Promise((resolve) => setTimeout(resolve, 1_000, 'waited for usage')),
+  ])
+
+  assert.equal(checked, 'checked')
+  assert.ok(reads.length > 0)
+  for (const answer of reads) answer(undefined)
+  await controller.shutdown()
+})
+
 test('a login observed by Check is recorded even though launching stops the agent first', async () => {
   // No process until the CLI is signed in: the Codex case from review.
   const installed: Partial<Record<LocalAgentProvider, AgentCliStatus>> = {

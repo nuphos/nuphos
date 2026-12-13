@@ -95,7 +95,7 @@ export const appApi = {
     window.api.onAppOpenDeepLink(cb),
   onBotTemplateDeepLink: (cb: (payload: { id: string; version: string }) => void) =>
     window.api.onBotTemplateDeepLink(cb),
-  onConnectorStaleDeepLink: (cb: (payload: { name: string }) => void) =>
+  onConnectorStaleDeepLink: (cb: (payload: { name: string; provider?: string }) => void) =>
     window.api.onConnectorStaleDeepLink(cb),
   onWebUrlDeepLink: (cb: (url: string) => void) => window.api.onWebUrlDeepLink(cb),
   onPersonalCredentialDeepLink: (cb: (payload: PersonalCredentialDeepLinkPayload) => void) =>
@@ -111,7 +111,7 @@ export const appApi = {
   savePastedAttachments: (payload: PastedAttachmentPayload) =>
     window.api.savePastedAttachments(payload),
   updaterGetState: () => window.api.updaterGetState(),
-  updaterCheck: () => window.api.updaterCheck(),
+  updaterCheck: (manual?: boolean) => window.api.updaterCheck(manual),
   updaterInstall: () => window.api.updaterInstall(),
   updaterGetAutoInstall: () => window.api.updaterGetAutoInstall(),
   updaterSetAutoInstall: (enabled: boolean) => window.api.updaterSetAutoInstall(enabled),

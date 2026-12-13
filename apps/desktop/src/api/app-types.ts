@@ -11,7 +11,6 @@ export type AgentChatDeepLinkPayload = {
   cwd?: string
   source?: string
   teamId?: string
-  autoSend: boolean
 }
 
 export type AppOpenDeepLinkPayload = {

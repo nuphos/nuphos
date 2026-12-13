@@ -103,10 +103,14 @@ private fun runtimeProviderName(provider: String) = ai.nuphos.android.model.Runt
 @Composable
 internal fun runtimeCapacity(capacity: RuntimeDevice.Capacity) = stringResource(R.string.agent_capacity_gb, capacity.used / 1_073_741_824, capacity.total / 1_073_741_824)
 
+/** The value a resource meter draws: its bar runs from 0 to 100. */
+internal fun resourceMeterPercent(value: Double) = value.coerceIn(0.0, 100.0)
+
+/** A computer's CPU, memory or disk use, on the Runtimes page and in the runtime picker. */
 @Composable
-private fun RuntimeResourceMeter(title: String, value: Double, modifier: Modifier) {
-    val percent = value.coerceIn(0.0, 100.0)
-    val tint = if (percent >= 95) MaterialTheme.colorScheme.error else if (percent >= 80) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.primary
+internal fun RuntimeResourceMeter(title: String, value: Double, modifier: Modifier) {
+    val percent = resourceMeterPercent(value)
+    val tint = if (percent >= 95) MaterialTheme.colorScheme.error else if (percent >= 80) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
     val rounded = kotlin.math.round(percent).toInt()
     val usage = stringResource(R.string.agent_meter_usage, title)
     val used = stringResource(R.string.agent_percent_used, rounded)

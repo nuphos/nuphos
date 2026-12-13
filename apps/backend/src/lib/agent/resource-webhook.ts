@@ -2,24 +2,29 @@ import { createHash } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { agentConversations, getConversationBySessionId } from './db'
+import { getInstallationToken } from '@/lib/byos/github'
+import { getGithubAppSlug } from '@/lib/byos/github-app-auth'
+import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
+import { logEvent } from '@/lib/observability'
+
+import { getConversationBySessionId } from './db'
 import { commitPullKeys } from './github-commit-pulls'
 import { bindOpenedPull, canPush, pullHead } from './github-pull-autobind'
 import { mergedAtOf } from './merged-at'
+import { updateLinkedPull } from './resource-updates'
 import {
   githubHealthTargets,
   githubUnattachedSuiteCommit,
   refreshLinkedPullHealth,
 } from './resource-webhook-health'
-import { allowedResourceRecipients, resourceCredentialAllowed } from './session-resource-lookup'
+import {
+  linkedConversations,
+  allowedResourceRecipients,
+  resourceCredentialAllowed,
+} from './session-resource-lookup'
 import { enqueueResourceTurn } from './thread-queue'
 
 import type { SessionResource } from './session-resources'
-
-import { getInstallationToken } from '@/lib/byos/github'
-import { getGithubAppSlug } from '@/lib/byos/github-app-auth'
-import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
-import { logEvent } from '@/lib/observability'
 
 const pr = z.object({ number: z.number().int().positive() })
 const payloadSchema = z.object({
@@ -173,11 +178,11 @@ export function githubPullState(event: string, payload: unknown) {
 /** The fields a PR's open, close or draft change sets on every tag linking it. */
 function pullStateSet(pullState: NonNullable<ReturnType<typeof githubPullState>>) {
   return {
-    'linkedResources.$[resource].state': pullState.state,
-    'linkedResources.$[resource].draft': pullState.draft,
+    state: pullState.state,
+    draft: pullState.draft,
     // Nothing blocks a merged or closed PR; an open one keeps its health until re-read.
-    ...(pullState.state === 'open' ? {} : { 'linkedResources.$[resource].health': null }),
-    ...(pullState.mergedAt ? { 'linkedResources.$[resource].mergedAt': pullState.mergedAt } : {}),
+    ...(pullState.state === 'open' ? {} : { health: null }),
+    ...(pullState.mergedAt ? { mergedAt: pullState.mergedAt } : {}),
   }
 }
 
@@ -233,14 +238,9 @@ async function wakeLinkedSessions(event: string, payload: unknown, deliveryId: s
   const pullState = githubPullState(event, payload)
 
   if (pullState) {
-    await agentConversations().updateMany(
-      { _id: { $in: await allowedResourceRecipients(pullState.key) } },
-      {
-        // Merged or closed is the whole story; reopening or readying re-reads the health below.
-        $set: pullStateSet(pullState),
-      },
-      { arrayFilters: [{ 'resource.key': pullState.key }] },
-    )
+    const ids = await allowedResourceRecipients(pullState.key)
+
+    await updateLinkedPull(ids, pullState.key, pullStateSet(pullState))
   }
   const { commitPulls, settled } = await refreshHealth(event, payload)
   const events = githubResourceEvents(event, payload, commitPulls)
@@ -254,9 +254,7 @@ async function wakeLinkedSessions(event: string, payload: unknown, deliveryId: s
     const ci = routed.ci ? settled.get(routed.key) : undefined
 
     if (routed.ci && !ci) continue
-    const conversations = agentConversations().find({
-      'linkedResources.key': routed.key,
-    })
+    const conversations = linkedConversations(routed.key)
 
     for await (const conversation of conversations) {
       const resource = conversation.linkedResources?.find((entry) => entry.key === routed.key)

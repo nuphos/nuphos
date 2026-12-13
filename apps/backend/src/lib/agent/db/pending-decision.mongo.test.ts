@@ -8,6 +8,7 @@ import { closeDb, connectDb } from '@/lib/db'
 
 import {
   findInputRequest,
+  resolvePlanInputRequests,
   updateInputRequest,
   withdrawExpiredInputRequests,
   withdrawInputRequest,
@@ -128,11 +129,41 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('withdrawing a question on a real
     } as never)
 
     await withdrawExpiredInputRequests(now)
-    const ids = (await agentConversations().findOne({ sessionId: session }))?.inputRequests?.map(
-      (r) => r.id,
-    )
+    const conversation = await agentConversations().findOne({ sessionId: session })
 
-    expect(ids).toEqual(['later', 'never'])
+    expect(conversation?.inputRequests?.map((r) => r.id)).toEqual(['later', 'never'])
+    // A link to it still reads.
+    expect(conversation?.closedInputRequests).toEqual([
+      { id: 'past', question: 'Join the call?', outcome: 'withdrawn' },
+    ])
+
+    await agentConversations().deleteMany({ sessionId: session })
+  })
+
+  test('a decided plan’s question is closed as answered', async () => {
+    const [owner, session] = [randomUUID(), randomUUID()]
+    const request = (id: string, planId: string) => ({
+      id,
+      category: 'approval',
+      question: `Approve plan #${planId}?`,
+      planId,
+      askedAt: new Date(),
+      status: 'open',
+    })
+
+    await agentConversations().insertOne({
+      sessionId: session,
+      userId: owner,
+      inputRequests: [request('a', '7'), request('b', '8')],
+    } as never)
+
+    await resolvePlanInputRequests(session, '7')
+    const conversation = await agentConversations().findOne({ sessionId: session })
+
+    expect(conversation?.inputRequests?.map((r) => r.id)).toEqual(['b'])
+    expect(conversation?.closedInputRequests).toEqual([
+      { id: 'a', question: 'Approve plan #7?', outcome: 'answered' },
+    ])
 
     await agentConversations().deleteMany({ sessionId: session })
   })

@@ -170,6 +170,7 @@ function desktopRuntime(dir: string) {
   )
   for (const file of [
     'codex-login.mjs',
+    'network-env.mjs',
     'claude-login.mjs',
     'pi-login.mjs',
     'attachment-job.mjs',
@@ -194,7 +195,12 @@ test('rt/ holds only the Codex adapter, its sign-in wrapper and a Codex-only man
   desktopRuntime(src)
   const rt = path.join(tempDir(t), 'rt')
   stageRuntime(src, rt)
-  assert.deepEqual(readdirSync(rt).sort(), ['adapters', 'codex-login.mjs', 'manifest.json'])
+  assert.deepEqual(readdirSync(rt).sort(), [
+    'adapters',
+    'codex-login.mjs',
+    'manifest.json',
+    'network-env.mjs',
+  ])
   assert.deepEqual(readdirSync(path.join(rt, 'adapters')), ['codex'])
   const manifest = JSON.parse(readFileSync(path.join(rt, 'manifest.json'), 'utf8'))
   assert.deepEqual(Object.keys(manifest.adapters), ['codex'])

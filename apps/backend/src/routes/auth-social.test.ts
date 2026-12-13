@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
-import { authenticateToken } from '@/lib/identity/auth'
+import { authenticateToken, signNuphosToken } from '@/lib/identity/auth'
 import { createUserSession, revokeUserSession } from '@/lib/identity/sessions'
 import { signInSocial } from '@/lib/identity/social'
 import { registerNativeSession, redeemNativeSession } from '@/lib/native-auth'
@@ -349,6 +349,23 @@ test('device approval refuses other origins and anonymous posts', async () => {
   // What a browser sends from the page itself under no-referrer: allowed past the check.
   expect((await post({ 'sec-fetch-site': 'same-origin', origin: 'null' })).status).toBe(401)
   expect((await post({})).status).toBe(401)
+})
+test('device page and session lookup take a sign-in cookie, not a run token', async () => {
+  const { user } = await signInSocial('google', {
+    sub: 'google-sub',
+    email: 'person@example.com',
+    email_verified: true,
+  })
+  const as = (token: string) => ({ headers: { cookie: `__Host-nuphos-social=${token}` } })
+  const runToken = signNuphosToken(user.id, 60)
+
+  expect(await authenticateToken(runToken)).not.toBeNull()
+  expect((await app.request('/session', as(runToken))).status).toBe(401)
+  expect(await (await app.request('/device', as(runToken))).text()).not.toContain('Signed in as')
+  const session = await createUserSession(user.id)
+
+  expect((await app.request('/session', as(session))).status).toBe(200)
+  expect(await (await app.request('/device', as(session))).text()).toContain('Signed in as')
 })
 test('"Use another account" makes the provider ask again', async () => {
   const location = async (path: string) =>

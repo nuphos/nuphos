@@ -20,6 +20,7 @@ import { stripVTControlCharacters } from 'node:util'
 
 import { cmdShell } from './cmd-shell.mjs'
 import { MODEL_SETTINGS, readJson, writeJson } from './pi-session.mjs'
+import { networkEnv } from './network-env.mjs'
 
 const PI = process.env.NUPHOS_AGENT_EXECUTABLE || 'pi'
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
@@ -84,24 +85,9 @@ const LOGIN_TIMEOUT_MS = Number(process.env.NUPHOS_PI_LOGIN_TIMEOUT_MS) || 15 * 
 const restore = (file, before) =>
   Object.keys(before).length ? writeJson(file, before) : rmSync(file, { force: true })
 
-const NETWORK_ENV = [
-  'NODE_EXTRA_CA_CERTS',
-  'SSL_CERT_FILE',
-  'HTTPS_PROXY',
-  'HTTP_PROXY',
-  'ALL_PROXY',
-  'NO_PROXY',
-  'https_proxy',
-  'http_proxy',
-  'all_proxy',
-  'no_proxy',
-]
-
 // Not the gateway's environment: no transport keys or session tokens.
 const piEnv = (agentDir) => ({
-  ...Object.fromEntries(
-    NETWORK_ENV.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
-  ),
+  ...networkEnv(),
   HOME,
   USERPROFILE: HOME,
   PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',

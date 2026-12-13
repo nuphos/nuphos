@@ -507,9 +507,7 @@ internal fun pinStatus(row: AgentConversation, agents: List<AgentConversation>):
     val family = if (botId == null) emptySet() else setOf(botId) +
         agents.filter { !it.isBot && it.parentSessionId == botId }.map { it.sessionId }
     val runs = (agents + row).filter { it.sessionId in family }.distinctBy { it.sessionId }
-    if (runs.any { agent -> agent.inputRequests.orEmpty().any {
-            agent.botOnboarding !in setOf("pending", "active") || it.category != "preference"
-        } }) return PinStatus.Waiting
+    if (runs.any { it.isWaiting }) return PinStatus.Waiting
     if (runs.any {
         if (it.agentRuntime != null && it.agentRuntime != "nuphos")
             it.runtimeState?.get("state")?.stringValue == "active" && it.runtimeState["phase"]?.stringValue != "resume_disconnected"

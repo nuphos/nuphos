@@ -1,6 +1,8 @@
 import { trustedAvatarURL } from '../identity/avatar-url'
 
 import { parseCreatedTriggers } from './message-created-triggers'
+import { answeredCardPreview, parseChannelPost } from './message-previews'
+import { messageThread } from './message-thread'
 import { REMINDER_NOTE, resourceInstructions } from './resource-instructions'
 import { fenceUntrusted } from './untrusted-content'
 
@@ -35,9 +37,12 @@ export type MessageMetadata = {
   replyTo?: { id?: string; authorName: string; text: string }
   /** Slack's thread root, retained even when the root predates this connection. */
   slackThreadTs?: string
+  telegramThreadId?: number
   /** Nuphos's record of a person's answer to card `requestId`; `answeredIn` if in the Inbox. */
   requestId?: string
   answeredIn?: 'inbox'
+  /** The original card for readers when the tool call is outside the loaded history. */
+  answeredCard?: { body?: string; options: string[][] }
   /** A Discord or Slack author with no verified Nuphos identity: the body is fenced for the model. */
   unattested?: true
   /** The stored CLI or agent token that sent it, for audit. */
@@ -67,9 +72,9 @@ export type ChannelPostPreview = {
 
 export type MessageMention = { id: string; displayName: string }
 
-const CHANNELS = ['slack', 'discord', 'lark', 'whatsapp'] as const
+const CHANNELS = ['slack', 'discord', 'lark', 'whatsapp', 'telegram'] as const
 const SOURCES = ['nuphos', ...CHANNELS, 'agent.thread', 'agent.resource'] as const
-const UNATTESTED = new Set<string>(['discord', 'slack']) // Bridges with unverified authors.
+const UNATTESTED = new Set<string>(['discord', 'slack', 'telegram']) // Bridges with unverified authors.
 
 export type MessageDevice = { label: string; platform: string }
 
@@ -84,30 +89,6 @@ function parseMentions(value: unknown): MessageMention[] | undefined {
   )
 
   return mentions.length > 0 ? mentions : undefined
-}
-
-const SENDER_TYPES = ['user', 'agent', 'system'] as const
-
-function parseChannelPost(value: unknown): ChannelPostPreview | undefined {
-  const p = (value ?? {}) as Partial<ChannelPostPreview>
-  const s = p.sender
-
-  if (!nonEmpty(p.id) || typeof p.text !== 'string' || !Number.isInteger(p.more)) return undefined
-  if (!s || !SENDER_TYPES.includes(s.type) || !nonEmpty(s.id) || typeof s.displayName !== 'string')
-    return undefined
-
-  return {
-    id: p.id,
-    sender: {
-      type: s.type,
-      id: s.id,
-      displayName: s.displayName,
-      ...(trustedAvatarURL(s.avatarURL) ? { avatarURL: s.avatarURL } : {}),
-      ...(nonEmpty(s.agentRuntime) ? { agentRuntime: s.agentRuntime } : {}),
-    },
-    text: p.text,
-    more: Math.max(0, p.more!),
-  }
 }
 
 function parseDevice(value: unknown): MessageDevice | undefined {
@@ -182,11 +163,8 @@ export function parseMessageMetadata(value: unknown): MessageMetadata | undefine
       ? { resourceUrl: m.resourceUrl }
       : {}),
     ...(replyTo ? { replyTo } : {}),
-    ...(m.source === 'slack' &&
-    typeof m.slackThreadTs === 'string' &&
-    /^\d+\.\d+$/.test(m.slackThreadTs)
-      ? { slackThreadTs: m.slackThreadTs }
-      : {}),
+    ...answeredCardPreview(m),
+    ...messageThread(m),
     ...(m.source === 'nuphos' && nonEmpty(m.requestId)
       ? {
           requestId: m.requestId,
@@ -227,7 +205,12 @@ export function attributionHeader(id: string, metadata: unknown): string {
   // An unattested author gets no trusted block: the fenced body names them.
   if (!attribution || attribution.unattested) return ''
   // The newest post is members' words: the notice's body carries it, fenced.
-  const { replyTo, channelPost: _channelPost, ...trusted } = attribution
+  const {
+    replyTo,
+    channelPost: _channelPost,
+    answeredCard: _answeredCard,
+    ...trusted
+  } = attribution
   const { avatarURL: _avatarURL, ...sender } = attribution.sender
   const json = JSON.stringify({
     ...trusted,

@@ -546,8 +546,8 @@ extension ChatMessage: Codable {
         turnOrigin = try c.decodeIfPresent(String.self, forKey: .turnOrigin)
         stoppedByUser = try c.decodeIfPresent(Bool.self, forKey: .stoppedByUser)
         feedback = try c.decodeIfPresent(String.self, forKey: .feedback)
-        // Reactions this app cannot read drop out; the message still shows.
-        reactions = (try? c.decodeIfPresent([MessageReaction].self, forKey: .reactions)) ?? []
+        let groups = (try? c.decode([JSONValue].self, forKey: .reactions)) ?? []
+        reactions = groups.compactMap { MessageReaction.read($0) }
     }
 
     func encode(to encoder: Encoder) throws {
