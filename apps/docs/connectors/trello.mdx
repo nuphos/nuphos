@@ -1,0 +1,129 @@
+---
+title: "Trello"
+description: "Connect Trello so your Bot can read boards and create, update, move and comment on cards."
+---
+
+The Trello **connector** lets your Bot work on your Trello boards. A connector is
+a link between Nuphos and another service. See [Core concepts](/concepts) for the
+other terms on this page.
+
+Trello connects with **OAuth**: you sign in to Trello in your browser and approve
+access. You never copy or paste a key or token. Nuphos never sees your Trello
+password or token; the OAuth token is kept by Composio, the service Nuphos uses
+to talk to Trello.
+
+## Before you start
+
+- You need the **Admin** role in your Nuphos team. Editors and Viewers
+  can't add this connector.
+- You need a Trello account that is a member of the boards you want to use.
+
+## Connect Trello
+
+<Steps>
+  <Step title="Open Connectors">
+    In the sidebar, choose **Connectors**. Find **Trello** under **Projects &
+    tasks** and choose **Add**.
+  </Step>
+  <Step title="Choose who can use it">
+    The **Connect Trello** window opens. Under **Who can use it**, keep only
+    yourself, or add the Admins or Editors who need it (Viewers can't use shared
+    team connectors). New connections are private.
+  </Step>
+  <Step title="Authorize Trello">
+    Choose **Authorize Trello**. Your browser opens the sign-in page. Sign in to
+    Trello and approve the request. The app shows **Waiting for Trello… complete
+    the authorization in your browser.** until you finish.
+
+    You'll know it worked when the window closes and the connection appears in
+    **Connectors**.
+  </Step>
+</Steps>
+
+You have 10 minutes to finish in the browser. After that, start again.
+
+## What your Bot can do
+
+Once the connection is on, your Bot can:
+
+- List your boards, and read their lists and cards.
+- Create lists, and rename, reorder or archive them.
+- Create cards, update their name, description and due date, or archive them.
+- Move a card to another list.
+- Comment on a card.
+
+For example:
+
+> On the Launch board, move every card in "Review" that is due this week to
+> "Ready", and comment on each one that you moved it.
+
+Your Bot reads a card before it changes it, and it changes only what you asked
+for. Comments appear under the name of the person who connected Trello, and
+everyone on the board sees them.
+
+Risky steps can ask for your approval first. See [Approvals](/agent/approvals).
+
+## Who can use it
+
+- Only Admins can add Trello. Removing a private connection requires being both
+  its owner and an Admin; once shared, any Admin can manage or remove it.
+- A new connection is private: only the Admin who added it can use it. To share
+  it, edit **Who can use it**. See [Access control](/security/access-control).
+- **Viewers can't use shared team connectors**, even if they are on the
+  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+- New Tasks and Bots start on **All** (automatically including connections you
+  can use), unless narrowed in **Credentials**. In a shared Task, both the
+  sender and Task owner must be allowed to use it; in a Group Chat or
+  teammate's chat with a Bot, the Bot runs with its owner's access (with no
+  Admin exception).
+- Trello's own rules still apply. The Bot can reach only the boards the connected
+  account belongs to.
+
+## Fix common problems
+
+- **The Bot says it can't use Trello.** Check that you are on the connection's
+  **Who can use it** list and that the connection is selected in this chat.
+- **The Bot says Trello refused the request.** The connected account may not be
+  on that board, or the grant was revoked. An Admin connects Trello
+  again.
+- **The Bot stops before reading every card.** It reads up to 1,000 cards at a
+  time. Ask about one list, or a smaller part of the board.
+- **The Bot says Trello is busy.** Trello limits how many requests an app can
+  make. Wait a minute and try again.
+- **A change timed out.** The change may still have happened. Check the card in
+  Trello before you ask again.
+- **You see "Could not connect Trello".** Choose **Authorize Trello** again. If
+  you run your own Nuphos server, it must be reachable over HTTPS and have
+  `NUPHOS_COMPOSIO_API_KEY` configured before OAuth connectors work.
+
+## Remove the connection
+
+To remove a private connection, you must be its owner and an Admin; once shared,
+any Admin can remove it. Open **Connectors** and disconnect it. This deletes it
+from Nuphos. It does not revoke Composio's OAuth app in your Trello account
+settings — look for **Composio** in your Trello connected apps to revoke access
+there too.
+
+## What you can't do yet
+
+- **Delete cards or lists.** Archive them instead, or delete them in Trello.
+- **Add labels, upload attachments or change board members.** Do these in
+  Trello.
+- **Use Jira's connection for Trello.** They are separate connectors. See
+  [Jira](/connectors/jira) if you use both.
+- **Let an Editor add Trello.** Ask an Admin to add it and share it with
+  you.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Connectors overview" icon="plug" href="/connectors/overview">
+    How connectors work and how Nuphos keeps credentials.
+  </Card>
+  <Card title="Linear" icon="list-check" href="/connectors/linear">
+    Track issues in Linear instead.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Choose who can use each connection.
+  </Card>
+</CardGroup>
