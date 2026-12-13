@@ -52,11 +52,11 @@ export const OWNER_QUESTION_LINE =
 
 /** How a post names a Nuphos object, so the chat shows it live (#6602). */
 export const ENTITY_REF_NOTE =
-  "In a post, name a to-do, Trigger, Inbox card, Bot or Task by passing it in channel_post's `refs` or by linking it as [its title](nuphos://<kind>/<id>), never by its bare id or web link: the chat then shows it live. The kind is todo, trigger, decision for an Inbox card, or thread for a Bot or Task; a tool that made or listed one returns its `ref` and `uri`. A to-do or Inbox card opens for your owner alone."
+  "In a post, name a to-do, Trigger, Inbox card, Bot or Task by passing it in channel_post's `refs` or by linking it as [its title](nuphos://<kind>/<id>), never by its bare id or web link: the chat then shows it live. The kind is todo, trigger, decision for an Inbox card, or thread for a Bot or Task; a tool that made or listed one returns its `ref` and `uri`. A to-do or Inbox card opens for your owner alone, a Trigger or Task only for those who can read its chat."
 
-/** What channel_post answers when it shows others a to-do or Inbox card only the owner may open (#6602). */
-export const OWNER_ONLY_REFS_HINT =
-  'Only your owner can open a to-do or Inbox card: the other people in this chat see it as unavailable. The post went out; carry on.'
+/** What channel_post answers when someone in the chat cannot open a ref it names (#6602). */
+export const UNAVAILABLE_REFS_HINT =
+  'Someone in this chat cannot open what you named, so they see it as unavailable. The post went out; carry on.'
 
 /** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
 export const OWNER_QUESTION_HINT =

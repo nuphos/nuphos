@@ -7,9 +7,8 @@ import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
-import { OWNER_ONLY_REFS_HINT } from '@/lib/agent/db/channel-notes'
+import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
-import { conversationParticipantIds } from '@/lib/agent/db/participants'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
@@ -22,6 +21,7 @@ import {
   answer,
   assertOwnersWord,
   channelId,
+  hiddenFromSomeone,
   label,
   memberChannel,
   owner,
@@ -32,8 +32,6 @@ import { requestOwner } from './decision-requests'
 import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
-import type { AgentConversation } from '@/lib/agent/db'
-import type { EntityRef } from '@/lib/agent/entity-refs'
 
 const read = z
   .object({
@@ -107,12 +105,6 @@ const create = z
   .refine((input) => (input.people?.length ?? 0) + (input.agents?.length ?? 0) > 0, {
     message: 'Invite at least one person or Bot.',
   })
-
-/** Whether a post shows a to-do or Inbox card, which only its owner opens, to other people too. */
-const shownToOthers = (channel: AgentConversation, refs: EntityRef[]) =>
-  !channel.external &&
-  conversationParticipantIds(channel).length > 1 &&
-  refs.some((ref) => ref.kind === 'todo' || ref.kind === 'decision')
 
 /**
  * Opens a channel as the owner would from the app: theirs, with this agent (or
@@ -271,8 +263,8 @@ export function channelToolModule(): PreviewToolModule {
             })
             const posted = { posted: true, channelId: id, files: files.length }
             // Only a hint: the post is already out, and a failed check changes nothing.
-            const hint = shownToOthers(channel, refs)
-              ? OWNER_ONLY_REFS_HINT
+            const hint = (await hiddenFromSomeone(channel, ctx.teamId, refs).catch(() => false))
+              ? UNAVAILABLE_REFS_HINT
               : !decision &&
                 (await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined))
 

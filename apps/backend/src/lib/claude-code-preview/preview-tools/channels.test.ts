@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
+import * as entityRefs from '@/lib/agent/entity-refs'
 import * as externalChat from '@/lib/agent/channel-external-post'
 import * as transfers from '@/lib/file-transfer/service'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
@@ -919,31 +920,43 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
   }
 })
 
-test('a to-do or Inbox card posted where others read gets a hint that only its owner sees it, and still goes out', async () => {
+test('a post naming what someone in the chat cannot open gets a hint, and still goes out', async () => {
   await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
   await agentConversations().updateOne(
     { sessionId: CHANNEL },
     { $set: { participantIds: ['alice'] } },
   )
-  const post = async (channelId: string, kind: string) =>
+  // Alice opens only the Trigger t-open; the owner opens everything.
+  const resolve = spyOn(entityRefs, 'resolveEntityRefs').mockImplementation((refs, viewer) =>
+    Promise.resolve(
+      refs.map((ref) => ({
+        ...ref,
+        accessible: viewer.userId !== 'alice' || ref.id === 't-open',
+      })),
+    ),
+  )
+  const post = async (channelId: string, kind: string, id: string) =>
     (
       (await tools('agent-a').channel_post?.({
         label: 'x',
         channelId,
         text: 'Done.',
-        refs: [{ kind, id: 'a1' }],
+        refs: [{ kind, id }],
       })) as { structuredContent: { posted: boolean; hint?: string } }
     ).structuredContent
 
-  for (const kind of ['todo', 'decision'])
-    expect(await post(CHANNEL, kind)).toMatchObject({
-      posted: true,
-      hint: expect.stringContaining('unavailable') as string,
-    })
-  // Anyone in the chat may open a Trigger or Task; the owner alone reads their own chat.
-  expect((await post(CHANNEL, 'trigger')).hint).toBeUndefined()
-  expect((await post(OWNER_CHAT, 'todo')).hint).toBeUndefined()
-  expect(appended).toHaveLength(4)
+  try {
+    for (const kind of ['todo', 'decision', 'trigger'])
+      expect(await post(CHANNEL, kind, 'a1')).toMatchObject({
+        posted: true,
+        hint: expect.stringContaining('unavailable') as string,
+      })
+    expect((await post(CHANNEL, 'trigger', 't-open')).hint).toBeUndefined()
+    expect((await post(OWNER_CHAT, 'todo', 'a1')).hint).toBeUndefined()
+    expect(appended).toHaveLength(5)
+  } finally {
+    resolve.mockRestore()
+  }
 })
 
 test('a card a post cannot carry is refused before anything is posted', async () => {
