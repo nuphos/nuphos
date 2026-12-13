@@ -91,7 +91,7 @@ struct LiveChat: View {
                     if let guide, let hint = guide.hint, active {
                         let path = hint == .inbox ? "收件匣" : "Bot"
                         let time = guide.time?.formatted(date: .numeric, time: .shortened)
-                        PhoneGuide(title: hint.rawValue, place: "Nuphos Dev → " + path + " → " + target.name,
+                        PhoneGuide(title: hint.rawValue, place: WatchAppName.display + " → " + path + " → " + target.name,
                                    detail: time.map { "請在 iPhone 查看 " + $0 + " 的內容。" } ?? "請在 iPhone 查看原文。") {
                             self.guide = nil
                         }

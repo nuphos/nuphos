@@ -22,8 +22,12 @@ struct WatchSettings: View {
     var body: some View {
         List {
             Section {
-                Label(bridge.installed ? "已安裝手錶版" : "等待配對的 Apple Watch", systemImage: "applewatch")
+                Label(bridge.installed ? "已安裝手錶版" : "尚未連上手錶版", systemImage: "applewatch")
                     .foregroundStyle(Theme.muted)
+                if !bridge.installed {
+                    Text("請先配對 Apple Watch。若未自動安裝，請在 iPhone 的 Watch App 打開「我的手錶」，在「可用的 App」找到 Nuphos，點「安裝」。")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                }
                 if bridge.menu == nil {
                     if NuphosWatchBridge.supportedOrigin(for: auth.token) == nil {
                         Text("請確認使用 HTTPS，並在目前的伺服器重新登入後開啟同步。")
@@ -36,7 +40,7 @@ struct WatchSettings: View {
                     if let target = bridge.selected {
                         LabeledContent(target.isGroup ? "目前群組" : "目前對話") { Text(verbatim: target.name) }
                     } else {
-                        Text(GroupPolicy.access == .off ? "請在手錶上選擇 Bot" : "請在手錶上選擇對話")
+                        Text(bridge.installed ? "請在手錶上選擇對話" : "手錶版安裝後即可選擇對話")
                             .foregroundStyle(Theme.muted).accessibilityIdentifier("watch.chooseOnWatch")
                     }
                     Button("停止同步", role: .destructive) { bridge.unlink() }

@@ -39,8 +39,8 @@ struct ProfileSheet: View {
 
                 if store != nil {
                     Section("Integrations") {
-                        #if DEBUG && NUPHOS_WATCH_DEV && os(iOS) && !NUPHOS_SHARE_EXTENSION
-                        if let store {
+                        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+                        if let store, UIDevice.current.userInterfaceIdiom == .phone {
                             NavigationLink {
                                 WatchSettings(store: store)
                             } label: {

@@ -74,7 +74,7 @@ targets:
       - Watch
       - Wire
       - ../BotAvatars/BotAvatars.xcassets
-      - build/WatchIcon.xcassets
+      - WatchIcon.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.localdemo.nuphos.watchdev.watchkitapp

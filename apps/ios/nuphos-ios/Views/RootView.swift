@@ -34,7 +34,7 @@ struct RootView: View {
         }
         .background(Theme.canvas.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.25), value: isSignedIn)
-        #if DEBUG && NUPHOS_WATCH_DEV && os(iOS) && !NUPHOS_SHARE_EXTENSION
+        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
         .onChange(of: session.generation, initial: true) { _, _ in
             NuphosWatchBridge.shared.clear()
         }

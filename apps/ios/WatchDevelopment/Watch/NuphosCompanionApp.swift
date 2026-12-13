@@ -1,6 +1,10 @@
 import SwiftUI
 import WatchConnectivity
 
+enum WatchAppName {
+    static let display = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Nuphos"
+}
+
 struct PhoneGuide: View, Identifiable {
     let title, place, detail: String
     var id: String { title + place + detail }
@@ -227,8 +231,8 @@ private struct LiveDirectory: View {
 
     private var instructions: String {
         switch link.problem {
-        case .login: "請先登入 iPhone 的 Nuphos Dev。"
-        case .stopped: "請在 iPhone 的 Nuphos Dev 點頭像 → Apple Watch → 開啟同步。"
+        case .login: "請先登入 iPhone 的 \(WatchAppName.display)。"
+        case .stopped: "請在 iPhone 的 \(WatchAppName.display) 點頭像 → Apple Watch → 開啟同步。"
         case nil: "沒有可用的 Bot 私聊。"
         default: link.problem?.rawValue ?? "請重新整理。"
         }
@@ -236,7 +240,7 @@ private struct LiveDirectory: View {
 
     private var setup: some View {
         VStack(spacing: 4) {
-            Text("Nuphos Dev").font(.system(size: 13, weight: .medium))
+            Text(verbatim: WatchAppName.display).font(.system(size: 13, weight: .medium))
                 .padding(.leading, 8).frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
             if link.checking {
                 WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: "讀取" + link.section.title))

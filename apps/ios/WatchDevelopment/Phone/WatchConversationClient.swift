@@ -60,7 +60,7 @@ final class WatchConversationClient: DirectAPI {
         request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
-        request.setValue("nuphos-ios-watch-dev/" + version, forHTTPHeaderField: "X-Atlas-Client")
+        request.setValue("nuphos-ios-watch/" + version, forHTTPHeaderField: "X-Atlas-Client")
         request.setValue(consentVersion, forHTTPHeaderField: "X-Nuphos-AI-Consent-Version")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
