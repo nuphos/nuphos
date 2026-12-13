@@ -37,7 +37,10 @@ new account gets a free Box (cloud computer) with an AI tool that is ready to ch
 
 ## Sign in
 
-{/* shot: sign-in-options — sign-in screen with Continue with Google, Continue with Apple, "or", and the email field */}
+<Frame caption="Sign in with Google, Apple, or email.">
+  <img className="block dark:hidden" src="/images/shots/sign-in-options-light.avif" alt="The Nuphos sign-in screen showing Continue with Google, Continue with Apple, an email field, and Continue with email" />
+  <img className="hidden dark:block" src="/images/shots/sign-in-options-dark.avif" alt="The Nuphos sign-in screen showing Continue with Google, Continue with Apple, an email field, and Continue with email" />
+</Frame>
 
 The sign-in screen offers these options:
 
@@ -45,8 +48,10 @@ The sign-in screen offers these options:
 - **Continue with Apple**
 - An email field with **Continue with email**
 
-Your company may also show its own single sign-on button. A self-hosted server
-shows only the options it offers. Use the method you signed up with. Signing in with an email code finds an
+Your company may also show its own single sign-on button. **Continue with Google**
+and **Continue with Apple** appear when OAuth is configured (such as on Nuphos
+Cloud); a self-hosted server without OAuth or OIDC configured shows email sign-in
+only (see [Sign-in options](/developers/self-host#sign-in-options)). Use the method you signed up with. Signing in with an email code finds an
 existing account for that address, while Google or Apple sign-in is refused if
 an account with that email already exists. Company single sign-on links by email
 when enabled.
@@ -68,7 +73,10 @@ when enabled.
 
 ### Sign in with an email code
 
-{/* shot: sign-in-email — email entered, then the 6-digit code screen */}
+<Frame caption="Enter the 6-digit email verification code.">
+  <img className="block dark:hidden" src="/images/shots/sign-in-email-light.avif" alt="The email verification screen asking for the 6-digit code sent to ada@example.com with Verify code, Use a different email, and Resend code" />
+  <img className="hidden dark:block" src="/images/shots/sign-in-email-dark.avif" alt="The email verification screen asking for the 6-digit code sent to ada@example.com with Verify code, Use a different email, and Resend code" />
+</Frame>
 
 <Steps>
   <Step title="Enter your email">
@@ -88,7 +96,10 @@ If you typed the wrong address, choose **Use a different email**.
 
 ### Two-factor authentication
 
-{/* shot: sign-in-mfa — the authenticator code step with "Use a recovery code" */}
+<Frame caption="Verify with your authenticator app, a passkey, or a recovery code.">
+  <img className="block dark:hidden" src="/images/shots/sign-in-mfa-light.avif" alt="The two-factor authentication screen asking for a 6-digit authenticator code with Verify code, Use a recovery code, Use a passkey, and Back to sign-in" />
+  <img className="hidden dark:block" src="/images/shots/sign-in-mfa-dark.avif" alt="The two-factor authentication screen asking for a 6-digit authenticator code with Verify code, Use a recovery code, Use a passkey, and Back to sign-in" />
+</Frame>
 
 If your account has two-factor authentication turned on, Nuphos asks for one more
 step after Google, Apple or the email code:
@@ -113,7 +124,10 @@ If you see **That code didn’t work**, wait for the next code and try again. Ch
 
 ## Agree to AI data sharing
 
-{/* shot: onboarding-ai-consent — "Before you use AI agents" with the provider list */}
+<Frame caption="Review and agree to AI data sharing before using Bots.">
+  <img className="block dark:hidden" src="/images/shots/onboarding-ai-consent-light.avif" alt="The Before you use AI agents consent screen listing AI data recipients with Agree and continue and Not now — manage my account" />
+  <img className="hidden dark:block" src="/images/shots/onboarding-ai-consent-dark.avif" alt="The Before you use AI agents consent screen listing AI data recipients with Agree and continue and Not now — manage my account" />
+</Frame>
 
 The first screen after you sign in is **Before you use AI agents**. Bots use AI
 models from other companies. To do your work, Nuphos sends them your prompts,
@@ -151,7 +165,10 @@ you create your Bot.
 
 ### Turn on notifications
 
-{/* shot: onboarding-notifications — "Know when your Bot needs you" with Turn On and Later */}
+<Frame caption="Turn on desktop notifications to see when a Bot finishes or asks a question.">
+  <img className="block dark:hidden" src="/images/shots/onboarding-notifications-light.avif" alt="The Know when your Bot needs you screen previewing sample desktop notifications with Later and Turn On" />
+  <img className="hidden dark:block" src="/images/shots/onboarding-notifications-dark.avif" alt="The Know when your Bot needs you screen previewing sample desktop notifications with Later and Turn On" />
+</Frame>
 
 A Bot sometimes needs you: to answer a question, approve a step, or read a
 result. Notifications tell you when that happens.
