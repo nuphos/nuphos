@@ -1,26 +1,50 @@
-// The GCP clients bundle their own google-auth-library, newer than the one the
-// backend uses to build `authClient`. These tests keep a client bump from
-// silently dropping the token that client carries.
+// The BYOS GCP clients authenticate with an `Impersonated` client from the
+// backend's google-auth-library, while the clients themselves are built on
+// google-gax and its google-auth-library. These tests run that path end to end
+// against a local server, so a version split between the two libraries shows up
+// as a missing or wrong token instead of hiding behind the types.
 import http from 'node:http'
 
 import { InstancesClient } from '@google-cloud/compute'
 import { ClusterManagerClient } from '@google-cloud/container'
 import { OsLoginServiceClient } from '@google-cloud/os-login'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { OAuth2Client } from 'google-auth-library'
+import { Impersonated, OAuth2Client } from 'google-auth-library'
+
+import { clientOptionsFor } from './gcp-compute-shared'
 
 import type { AddressInfo } from 'node:net'
 
+const SERVICE_ACCOUNT = 'byos@customer-project.iam.gserviceaccount.com'
+
 let server: http.Server
 let port = 0
-const authorizations: (string | undefined)[] = []
+const requests: { url: string; authorization: string | undefined }[] = []
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
-    authorizations.push(req.headers.authorization)
-    req.resume()
+    const chunks: Buffer[] = []
+
+    req.on('data', (chunk: Buffer) => chunks.push(chunk))
     req.on('end', () => {
+      const url = req.url ?? ''
+
+      requests.push({ url, authorization: req.headers.authorization })
       res.writeHead(200, { 'Content-Type': 'application/json' })
+      if (url.endsWith(':generateAccessToken')) {
+        // The token depends on the requested lifetime, so the test can tell it
+        // came from this exchange.
+        const { lifetime } = JSON.parse(Buffer.concat(chunks).toString()) as { lifetime: string }
+
+        res.end(
+          JSON.stringify({
+            accessToken: `impersonated-${lifetime}`,
+            expireTime: new Date(Date.now() + 3_600_000).toISOString(),
+          }),
+        )
+
+        return
+      }
       res.end('{}')
     })
   })
@@ -32,18 +56,25 @@ afterAll(() => {
   server.close()
 })
 
-function authClient(token: string): OAuth2Client {
-  const client = new OAuth2Client()
+// Built like impersonateSa, with the source token fixed and IAM Credentials
+// pointed at the local server.
+function impersonated(): Impersonated {
+  const sourceClient = new OAuth2Client()
 
-  client.setCredentials({ access_token: token, expiry_date: Date.now() + 3_600_000 })
+  sourceClient.setCredentials({ access_token: 'source-token', expiry_date: Date.now() + 3_600_000 })
 
-  return client
+  return new Impersonated({
+    sourceClient,
+    targetPrincipal: SERVICE_ACCOUNT,
+    targetScopes: ['https://www.googleapis.com/auth/cloud-platform'],
+    lifetime: 900,
+    endpoint: `http://127.0.0.1:${String(port)}`,
+  })
 }
 
-function options(token: string) {
+function options() {
   return {
-    // Same cast as the production callers: the types differ, the runtime shape does not.
-    authClient: authClient(token) as never,
+    ...clientOptionsFor(impersonated()),
     apiEndpoint: '127.0.0.1',
     port,
     protocol: 'http',
@@ -51,25 +82,30 @@ function options(token: string) {
   } as const
 }
 
-test('compute sends the backend auth client token', async () => {
-  await new InstancesClient(options('compute-token')).get({
-    project: 'p',
-    zone: 'z',
-    instance: 'i',
+function expectImpersonatedCall(apiPath: string): void {
+  const exchange = requests.findLast((r) => r.url.endsWith(':generateAccessToken'))
+  const call = requests.findLast((r) => r.url.includes(apiPath))
+
+  expect(exchange).toEqual({
+    url: `/v1/projects/-/serviceAccounts/${SERVICE_ACCOUNT}:generateAccessToken`,
+    authorization: 'Bearer source-token',
   })
-  expect(authorizations.at(-1)).toBe('Bearer compute-token')
+  expect(call?.authorization).toBe('Bearer impersonated-900s')
+}
+
+test('compute sends the impersonated service account token', async () => {
+  await new InstancesClient(options()).get({ project: 'p', zone: 'z', instance: 'i' })
+  expectImpersonatedCall('/projects/p/zones/z/instances/i')
 })
 
-test('container sends the backend auth client token', async () => {
-  await new ClusterManagerClient(options('container-token')).getCluster({
+test('container sends the impersonated service account token', async () => {
+  await new ClusterManagerClient(options()).getCluster({
     name: 'projects/p/locations/l/clusters/c',
   })
-  expect(authorizations.at(-1)).toBe('Bearer container-token')
+  expectImpersonatedCall('/projects/p/locations/l/clusters/c')
 })
 
-test('os-login sends the backend auth client token', async () => {
-  await new OsLoginServiceClient(options('oslogin-token')).getLoginProfile({
-    name: 'users/u',
-  })
-  expect(authorizations.at(-1)).toBe('Bearer oslogin-token')
+test('os-login sends the impersonated service account token', async () => {
+  await new OsLoginServiceClient(options()).getLoginProfile({ name: 'users/u' })
+  expectImpersonatedCall('/users/u/loginProfile')
 })

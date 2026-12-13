@@ -120,7 +120,7 @@ export async function listGkeClusters(
   try {
     const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId)
     const containerClient = new ClusterManagerClient({
-      authClient: impersonated as never,
+      authClient: impersonated,
     })
     const [response] = await containerClient.listClusters({
       parent: `projects/${handle.projectId}/locations/-`,
@@ -196,7 +196,7 @@ export async function getGkeAdminAccess(
 ): Promise<GkeAdminAccess | null> {
   const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId)
   const containerClient = new ClusterManagerClient({
-    authClient: impersonated as never,
+    authClient: impersonated,
   })
 
   let cluster

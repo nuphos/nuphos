@@ -5,7 +5,7 @@ import { gcpWifConfigured } from './gcp-wif'
 import type { impersonateSa } from './gcp'
 
 export function clientOptionsFor(impersonated: Awaited<ReturnType<typeof impersonateSa>>) {
-  return { authClient: impersonated as never }
+  return { authClient: impersonated }
 }
 
 export function ensureConfigured(): void {
