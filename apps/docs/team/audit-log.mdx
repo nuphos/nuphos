@@ -1,0 +1,122 @@
+---
+title: "Audit log"
+description: "Review what Bots and Tasks did across your team, check that the record wasn’t changed, and export it for compliance."
+---
+
+This page shows you how to use the Audit log to answer “who did what, and when” across your team.
+
+The **Audit log** is a team-wide record of what Bots and Tasks did. A **Bot** is a teammate that remembers your work, and a **Task** is one piece of work you give a Bot. See the [Glossary](/concepts) for other terms.
+
+## Open the Audit log
+
+<Steps>
+  <Step title="Open Settings">
+    Open **Settings** in the Nuphos app.
+  </Step>
+  <Step title="Go to Audit log">
+    Under **Team**, select **Audit log**.
+  </Step>
+</Steps>
+
+You’ll know it worked when you see the **Audit log** page with a list of Tasks.
+
+Every member can open the Audit log, whatever their role: Admin, Editor, or Viewer.
+
+{/* shot: audit-log — The Audit log page with the Tasks list, the Team and Mine switch, and the time range menu */}
+
+## What it records
+
+The Audit log records:
+
+- Each turn a Bot takes, and the messages in it
+- Each tool a Bot uses, such as running a command
+- Each decision on whether an action was allowed
+- Each time a Bot is given access to a connected account
+- Each approval — see [Approvals](/agent/approvals)
+- Changes to team Skills
+- Changes to the runtime image a Bot runs on
+
+## Private Tasks stay private
+
+The Audit log is team-wide, but it doesn’t reveal private work. If you can’t read a Task, its row shows **Private session** instead of its title. You still see the facts, such as who ran which tool and when, but not the content.
+
+{/* shot: audit-log-private-row — A row in the Audit log titled Private session next to normal rows */}
+
+## Filter what you see
+
+Use the controls at the top of the page:
+
+| Control | What it does |
+| --- | --- |
+| **Tasks** / **All events** | Show one row per Task, or every event in order, newest first |
+| **Team** / **Mine** | Show activity from the whole team, or only your own |
+| **Mutations only** | Show only actions that change something: Skill changes, commands, database changes, and Slack messages |
+| Time range | Pick **Last 24h**, **Last 7 days**, **Last 30 days**, or **All time** |
+
+The search box only searches the rows already loaded on the page. Select **Load more** to load older rows.
+
+## See the details of an event
+
+Select a row to open its details on the right. There you can read each event in order, or select **View task** to open the Task itself. Opening the details of a **Private session** row requires read access to that Task, so other members’ private Tasks won’t load their details.
+
+{/* shot: audit-log-event-detail — The details panel of an Audit log row, listing events and the View task button */}
+
+## Check that nothing was changed
+
+Each entry is linked to the one before it with a hash, so changing an old entry breaks the chain.
+
+In the **Tasks** table, each row shows a compact badge (`live`, `sealed`, or `anchored`) from its seal state only — the list does not verify the hash chain and never shows `violated`. Open a Task row to run live hash-chain verification; the **Integrity** badge in the details panel shows the verified result:
+
+- **Live · chain intact** — the active hash chain is intact.
+- **Sealed · WORM** — the record is sealed in write-once storage.
+- **Anchored** — the chain hash has been anchored externally.
+- **Integrity violated** — the chain does not match what was recorded (shown only after you open the Task and its chain is verified). Treat it as a sign that you need to look into it.
+
+Inside the details panel, each individual event also shows a verification mark: **verified** when the event’s content matches its chained hash, or **divergent** when it does not match.
+
+## Export for compliance
+
+Select **Export all** to download a compliance evidence package for the Tasks matching your current filters that you can read. Each included Task is exported with its full hash chain so the package can be checked later to prove it wasn’t changed.
+
+To export only some Tasks, select their rows in the **Tasks** view, then select **Export selected**.
+
+<Note>
+  In **Team** view, exports include only Tasks you have read access to. Other members’ private Tasks (**Private session** rows) are omitted from **Export all** — even their redacted rows aren’t included — and selecting one with **Export selected** fails. Make sure the person exporting has read access to every Task needed for the audit trail.
+</Note>
+
+{/* shot: audit-log-export — The Export all button and the Export selected bar after picking two Tasks */}
+
+## Other records
+
+Two records live outside the Audit log. Nuphos keeps both for 90 days.
+
+- **Access history** lists who changed access to a computer, and how. You find it in the computer’s sharing settings. Only the computer’s owner and people who can manage it can see it. See [Runtimes](/agent/runtime).
+- **Recent activity** lists the commands Bots ran on a computer through local exec. On that computer, go to **Settings** → **This computer** → **Local exec**. See [Local commands](/agent/local-commands).
+
+## What the Audit log doesn’t record yet
+
+<Note>
+  The Audit log doesn’t record these team changes yet:
+
+  - Changing a member’s role
+  - Inviting or removing members
+  - Changing a Bot’s settings
+  - Creating or deleting a Group Chat
+  - Adding, changing, or removing a connector
+
+  **Instead:** agree on a written process for these changes. For example,
+  post each change in a team Group Chat so there is a record, and limit who
+  can make them. Only Admins can manage members and roles — see
+  [Members and roles](/team/members-and-roles).
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="History and files" icon="clock-rotate-left" href="/team/history-and-files">
+    Learn who can read earlier messages and files.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Control who can use each connected account.
+  </Card>
+</CardGroup>
