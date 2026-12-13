@@ -102,10 +102,25 @@ struct ChannelMembersSheet: View {
     private func botLabel(_ agent: ChannelAgent) -> some View {
         HStack(spacing: 10) {
             AgentAvatar(agentId: agent.sessionId, runtime: agent.provider, size: 28)
-            Text(agent.title).foregroundStyle(Theme.heading).lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(agent.title).foregroundStyle(Theme.heading).lineLimit(1)
+                // A usage reset counts down while the sheet stays open.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    if let note = presenceNote(agent, now: context.date) {
+                        Text(note).font(.caption).foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("channel.bot.note.\(agent.sessionId)")
+                    }
+                }
+            }
             Spacer()
             if pending == agent.sessionId { ProgressView() } else if let presence = agent.presence { PresenceTag(presence: presence) }
         }
+    }
+
+    /// Why the Bot cannot reply and what next: its owner fixes it, anyone else asks the owner (#6838).
+    private func presenceNote(_ agent: ChannelAgent, now: Date) -> String? {
+        let owner = access?.participants.first { $0.id == agent.ownerId }?.user.displayName
+        return agent.presence?.note(.init(owner: agent.ownerId == viewerId, ownerName: owner), now: now)
     }
 
     private var peopleSection: some View {

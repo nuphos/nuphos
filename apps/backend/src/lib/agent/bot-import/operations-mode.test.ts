@@ -49,7 +49,7 @@ beforeEach(() => {
   modes = []
 })
 
-function importOf(application: 'nuphos-template' | 'grok-bot') {
+function importOf(application: 'nuphos-template' | 'grok-bot', fullAccess = true) {
   const manifest = botBundleSchema.parse({
     format: 'nuphos-bot-bundle',
     version: 1,
@@ -71,7 +71,11 @@ function importOf(application: 'nuphos-template' | 'grok-bot') {
   return {
     item,
     apply: () =>
-      importOperations(batch, archive, async () => {}).bot(manifest.bots[0]!, item, true),
+      importOperations(batch, archive, async () => {}, fullAccess).bot(
+        manifest.bots[0]!,
+        item,
+        true,
+      ),
   }
 }
 
@@ -85,6 +89,14 @@ test.each(['nuphos-template', 'grok-bot'] as const)(
     expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: true }])
   },
 )
+
+test('a Bot imported without Full Access starts in the mode its importer has', async () => {
+  const { item, apply } = importOf('grok-bot', false)
+
+  await apply()
+
+  expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: false }])
+})
 
 test('a retried import keeps the mode the Bot already has', async () => {
   const { apply } = importOf('nuphos-template')
