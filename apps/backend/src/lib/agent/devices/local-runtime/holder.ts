@@ -5,7 +5,7 @@ import { logEvent } from '@/lib/observability'
 import { reportedAgentsKey } from '../agent-registry'
 
 import { heldTunnels } from './held-tunnels'
-import { RUNTIME_PRESENCE_HEARTBEAT_MS, modelCatalogRecovered } from './presence'
+import { RUNTIME_PRESENCE_HEARTBEAT_MS, publishAtOnce } from './presence'
 import { desktopFrameSchema, holderChannel, parseJson } from './protocol'
 import { signInCheck } from './sign-in-check'
 import { streamRelay } from './stream-relay'
@@ -251,10 +251,10 @@ export async function attachRuntimeTunnel(
           break
         case 'status': {
           const reported = frame.status
-          const recoveredModels = modelCatalogRecovered(status, reported)
+          const atOnce = publishAtOnce(status, reported)
 
           status = reported
-          // Publish a recovered catalog before the picker reads it back.
+          // Publish a recovered catalog or an agent update before it is read back.
           const agents = reportedAgentsKey(reported)
 
           if (deps.recordAgents && agents !== recorded) {
@@ -267,7 +267,7 @@ export async function attachRuntimeTunnel(
               .catch(() => {
                 recorded = undefined
               })
-          } else if (recoveredModels) void refreshPresence()
+          } else if (atOnce) void refreshPresence()
           break
         }
         case 'pong': // Answers the heartbeat; it counts as liveness like every other frame.
