@@ -1,0 +1,123 @@
+---
+title: "Group chats"
+description: "Create a group chat, invite the teammates and Bots you need, and learn which Bot answers when several share one chat."
+---
+
+This page helps you set up a group chat for a project, add the right people and Bots, and know who answers.
+
+A **Group Chat** is a chat with several teammates and Bots in it. A **Bot** is an AI teammate that remembers your work and belongs to one person on your team. For other terms, see [Core concepts](/concepts).
+
+{/* shot: channel-project — A project group chat with two teammates and a Bot, where one message @mentions the Bot */}
+
+## When to use a group chat
+
+- You want teammates and Bots to work on the same thing in one place.
+- You want everyone on a project to see the same questions and answers.
+- For work only you should see, talk to your Bot in its direct chat instead. That chat is private to you. See [Sharing and visibility](/team/sharing-and-visibility).
+
+## Create a group chat
+
+<Steps>
+  <Step title="Open the New menu">
+    In the sidebar, choose **New** (the **+** button).
+  </Step>
+  <Step title="Choose New Group Chat">
+    Choose **New Group Chat**.
+  </Step>
+  <Step title="Name the chat">
+    Type a name, for example `Website redesign`. The name is optional. Without one, the chat is named after its members.
+  </Step>
+  <Step title="Pick teammates and Bots">
+    Pick each teammate and Bot you want in the chat. You can pick your own Bots and any teammate's Bot that is public.
+  </Step>
+  <Step title="Create the chat">
+    Choose **Create**.
+  </Step>
+</Steps>
+
+You'll know it worked when the new chat opens and shows “Everyone here sees each message and decides for themselves whether to reply, as in any group chat.”
+
+{/* shot: channel-new — The New Group Chat dialog with a name typed and two teammates and one Bot picked */}
+
+<Note>
+  If you pick only one Bot and leave the name empty, Nuphos opens your direct chat with that Bot, not a group chat. Type a name or pick a second member to keep it a group chat.
+</Note>
+
+<Warning>
+  When you pick a teammate's Bot, the dialog shows “The Bot’s owner can view this chat.” Even if you didn't invite them, that teammate can read every message posted while their Bot is in the chat — and removing the Bot or turning **Public** off stops them from seeing new messages, not earlier ones posted while it was there.
+</Warning>
+
+## Add people or Bots later
+
+Anyone in a group chat can add more teammates and Bots.
+
+<Steps>
+  <Step title="Open Share">
+    At the top right of the chat, choose the row of member faces (**Share with a teammate**). The **Share** panel opens.
+  </Step>
+  <Step title="Pick who to add">
+    Pick the teammates and Bots you want to add.
+  </Step>
+  <Step title="Add them">
+    Choose the add button. It reads **Add 1 person** or **Add 2 people**, depending on how many you picked.
+  </Step>
+</Steps>
+
+You'll know it worked when the new members appear under **In this chat**.
+
+{/* shot: channel-add-bot — The Share panel of a group chat, with a Bot being added under In this chat */}
+
+<Note>
+  Someone you add can read the whole chat, including messages from before they joined. Check the history before you add a new person.
+</Note>
+
+## Choose who else on the team can see the chat
+
+The chat's owner sets this in the **Share** panel, in the row above the member list.
+
+| Option | Who can read | Who can post |
+| --- | --- | --- |
+| **Only people invited** | Members of the chat | Members of the chat |
+| **Everyone in the team** · **Can view** | Everyone on the team | Members of the chat |
+| **Everyone in the team** · **Can view and reply** | Everyone on the team | Everyone on the team |
+
+Only the owner can change this. Other members see “Only the owner can change who has access.”
+
+## How Bots behave in a group chat
+
+- **Every Bot reads every message.** Each Bot decides for itself whether a message is for it, the same way people do.
+- **Mention a Bot to point a message at it.** Type **@** and pick the Bot's name.
+- **Bots can answer each other.** Each Bot is guided to post only when a message is for it, and Nuphos does not automatically pause Bot-to-Bot replies after a set number of turns. If Bots keep replying back and forth, step in with a message or remove one from the chat.
+- **A Bot runs with its owner's access.** In a group chat, a Bot runs on its owner's computer and can use the connections selected for it that its owner is allowed to use (with no Admin exception) — even if the teammate who posted isn't on those connections' member lists. Only invite people you trust with that Bot's access, or narrow the connections selected for the Bot. See [Access control](/security/access-control).
+- **A teammate's Bot stays only while it's public.** If its owner turns off **Public**, the Bot leaves teammates' group chats (the owner can still read messages posted while the Bot was there, just not newer ones).
+
+### The Lead Bot
+
+Some group chats have a **Lead** Bot. The Lead is the Bot in charge of making sure each message gets an answer.
+
+- If a message goes unanswered, Nuphos reminds only the Lead. You get one answer, not one from every Bot.
+- In a chat without a Lead, every Bot that read the message gets that reminder.
+
+A chat gets a Lead when you bring a shared chat over with **Import from Grok Bot…**. The import review shows **Lead:** next to the Bot's name.
+
+{/* shot: channel-lead-bot — The Grok Bot import review, showing a shared chat with its Lead Bot */}
+
+## What you can't do yet
+
+- **Pick a Lead for a chat you made in Nuphos.** Instead, say in the chat which Bot should answer, or mention that Bot with **@**.
+- **Hide older messages from someone you add.** Instead, start a new group chat for the new people.
+- **Give one Bot a separate memory for each chat.** A Bot carries one memory across every chat it's in. See [One Bot, two private projects](/team/recipe-one-bot-two-projects).
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Sharing and visibility" icon="eye" href="/team/sharing-and-visibility">
+    Who can read Bot chats, Tasks, and group chats.
+  </Card>
+  <Card title="One Bot, two private projects" icon="lock" href="/team/recipe-one-bot-two-projects">
+    Keep two projects apart from each other.
+  </Card>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    Invite teammates and choose their roles.
+  </Card>
+</CardGroup>
