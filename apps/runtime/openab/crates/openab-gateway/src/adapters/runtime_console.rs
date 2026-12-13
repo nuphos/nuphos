@@ -887,7 +887,10 @@ mod tests {
     #[test]
     fn new_hashes_keep_the_stored_format() {
         let hash = hash_password("correct horse battery").unwrap();
-        assert!(hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"), "{hash}");
+        assert!(
+            hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"),
+            "{hash}"
+        );
         assert_ne!(hash, hash_password("correct horse battery").unwrap());
         assert!(verify_password("correct horse battery", &hash));
         assert!(!verify_password("wrong", &hash));
