@@ -17,11 +17,18 @@ for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 let installs = 0
+/** Every updaterCheck call: true for a click on Check for updates. */
+const checks: boolean[] = []
+let state: unknown = { kind: 'ready', version: '2.0.0', installerUrl: null }
 
 // `api` calls through to the preload bridge.
 Reflect.set(dom, 'api', {
   appGetVersion: () => Promise.resolve('1.0.0'),
-  updaterCheck: () => Promise.resolve(),
+  updaterCheck: (manual?: boolean) => {
+    checks.push(manual === true)
+
+    return Promise.resolve()
+  },
   updaterGetAutoInstall: () => Promise.resolve({ enabled: true }),
   updaterInstall: () => {
     installs += 1
@@ -30,7 +37,7 @@ Reflect.set(dom, 'api', {
   },
 })
 mock.module('../../components/useReadyUpdate', () => ({
-  useUpdaterState: () => ({ kind: 'ready', version: '2.0.0', installerUrl: null }),
+  useUpdaterState: () => state,
 }))
 
 const { UpdatesSection } = await import('./UpdatesSection')
@@ -69,6 +76,59 @@ test('Restart asks first, and only Update in the dialog restarts', async () => {
 
     await click(update as unknown as Element)
     assert.equal(installs, 1)
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})
+
+test('on a self-hosted backend, opening the page asks nothing and a click checks', async () => {
+  state = { kind: 'manual' }
+  checks.length = 0
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  try {
+    await act(async () => {
+      root.render(createElement(UpdatesSection))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    assert.match(
+      container.querySelector('[role="status"]')?.textContent ?? '',
+      /self-hosted backend, so it checks for updates only when you ask/,
+    )
+    // The page-open check is a background one, which main skips for a self-hosted backend.
+    assert.deepEqual(checks, [false])
+    const check = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Check for updates',
+    )
+
+    await click(check as unknown as Element)
+    assert.deepEqual(checks, [false, true])
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})
+
+test('a copy that cannot update itself says so beside Check for updates', async () => {
+  state = { kind: 'unavailable' }
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  try {
+    await act(async () => {
+      root.render(createElement(UpdatesSection))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    assert.match(
+      container.querySelector('[role="status"]')?.textContent ?? '',
+      /can't update itself/,
+    )
   } finally {
     await act(() => root.unmount())
     container.remove()

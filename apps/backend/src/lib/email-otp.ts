@@ -14,7 +14,6 @@ import { AppError } from '@/lib/errors'
 import { signInWithVerifiedEmail } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
 import { signInDevice, signInPlace } from '@/lib/request-origin'
-import { redisEnabled } from '@/lib/redis'
 
 const CODE_TTL_MS = 10 * 60 * 1000
 const RESEND_COOLDOWN_MS = 60 * 1000
@@ -93,8 +92,8 @@ export async function requestEmailOtp(
   }
 
   // Counted only once the cooldown let the request through, so rejected
-  // retries never spend the daily quota. Without Redis (some self-hosted
-  // setups) the quota is unavailable; the cooldown and lockout still apply.
+  // retries never spend the daily quota. If Redis is configured but
+  // unreachable the quota is unavailable; the cooldown and lockout still apply.
   const quota = await consumePairQuota(
     {
       key: `email-otp:ip:${sha256(ip ?? 'unknown')}`,
@@ -113,7 +112,7 @@ export async function requestEmailOtp(
     await otps().deleteOne({ email: normalized, codeHash })
     throw new AppError(429, 'otp_cooldown', 'Too many codes requested — try again later')
   }
-  if (quota === 'unavailable' && redisEnabled()) {
+  if (quota === 'unavailable') {
     logEvent('warn', 'auth.email_otp.quota_unavailable', {})
   }
 

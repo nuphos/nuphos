@@ -4,7 +4,7 @@ import { api } from '../../api'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 
-import { roleLabel } from './memberRows'
+import { roleLabel, roleSummary } from './memberRows'
 
 import type { MemberRow } from './memberRows'
 import type { ContextMenuItem } from '../../components/ContextMenu'
@@ -228,9 +228,10 @@ export function useMemberActions({
         icon: ShieldCheck,
         disabled: isSelf || actingRowKey === row.member.id,
         hint: isSelf ? t('you') : undefined,
-        confirm: t('Change {name} to {role}?', {
+        confirm: t('Change {name} to {role}? {summary}', {
           name: row.member.name || row.member.email,
           role: roleLabel(role),
+          summary: roleSummary(role),
         }),
         onSelect: () => updateMemberRole(row.member, role),
       }))

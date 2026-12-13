@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
+import { networkEnv } from './network-env.mjs'
+
 export const VERIFICATION_URI = 'https://accounts.x.ai/oauth2/device'
 // A computer running Grok Build as a local agent names its own CLI and home.
 export const GROK_HOME = join(
@@ -33,6 +35,7 @@ export async function runGrokLogin({
   const child = spawn(executable, ['login', '--device-auth'], {
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
+      ...networkEnv(),
       HOME: process.env.HOME ?? '/home/node',
       GROK_HOME: home,
       GROK_DISABLE_AUTOUPDATER: '1',

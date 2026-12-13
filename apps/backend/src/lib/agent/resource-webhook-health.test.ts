@@ -30,6 +30,12 @@ const linkedBy = (_id: ObjectId, userId: string) => ({
 })
 
 useAgentDb({
+  resourceLinks: () => ({
+    find: () => [],
+    findOne: async () => null,
+    updateMany: async () => ({ modifiedCount: 0 }),
+  }),
+
   agentConversations: () => ({
     // Whether any tag links a PR of the repository, for a status's commit.
     findOne: async () => (linked ? { _id: kept } : null),
@@ -100,7 +106,7 @@ const suite = (conclusion: string) => ({
 })
 const review = (state: string) => ({ user: { login: 'reviewer' }, state })
 const healthUpdate = (health: string | null) => [
-  { _id: { $in: [kept] } },
+  { _id: { $in: [kept] }, 'linkedResources.key': 'github/12/34/56' },
   { $set: { 'linkedResources.$[resource].health': health } },
   { arrayFilters: [{ 'resource.key': 'github/12/34/56' }] },
 ]
@@ -140,7 +146,7 @@ test('a merge stores the state and drops any stale health', async () => {
   )
   expect(updates).toEqual([
     [
-      { _id: { $in: [kept] } },
+      { _id: { $in: [kept] }, 'linkedResources.key': 'github/12/34/56' },
       {
         $set: {
           'linkedResources.$[resource].state': 'merged',

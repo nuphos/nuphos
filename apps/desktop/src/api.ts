@@ -148,7 +148,8 @@ const rawApi = {
 let sessionRejected: (() => void) | null = null
 
 /** Called once when any API call reports that the stored session is no longer
- * accepted (expired or revoked). The app signs out; no retry can succeed. */
+ * accepted (expired or revoked). The app checks the sign-in and signs out if it
+ * ended, or registers again if it did not. */
 export function onSessionRejected(handler: (() => void) | null): void {
   sessionRejected = handler
 }

@@ -1,3 +1,5 @@
+import { configureTurnRunner } from '@/lib/agent/turn-runner'
+
 // Global bun-test preload (bunfig.toml [test].preload) — runs before ANY test
 // file or module is loaded, so env-derived singletons like @/config freeze
 // with these values regardless of which test file happens to import them
@@ -43,3 +45,20 @@ process.env.NUPHOS_RELAY_AGENT_IMAGE ??=
 // reach, so the suite needs a public base for the same reason as the JWT
 // secret: config freezes on first import.
 process.env.NUPHOS_PUBLIC_BACKEND_URL ??= 'https://unit-test.invalid'
+
+// Tests can use real operations without starting index-app. Resolve individual
+// implementations lazily so preloading does not import routes or freeze config.
+configureTurnRunner({
+  runAgentForTrigger: async (...args) =>
+    (await import('@/routes/agent/trigger-run')).runAgentForTrigger(...args),
+  launchQueuedChatTurn: async (...args) =>
+    (await import('@/routes/agent/session-queue-turn')).launchQueuedChatTurn(...args),
+  admitChannelTurn: async (...args) =>
+    (await import('@/routes/agent/run-registry')).admitChannelTurn(...args),
+  claimAgentRunOrEnqueue: async (...args) =>
+    (await import('@/routes/agent/claim-or-enqueue')).claimAgentRunOrEnqueue(...args),
+  claimAgentRunForSession: async (...args) =>
+    (await import('@/lib/agent/run-admission')).claimAgentRunForSession(...args),
+  hasActiveAgentRunForSession: async (...args) =>
+    (await import('@/lib/agent/run-admission')).hasActiveAgentRunForSession(...args),
+})

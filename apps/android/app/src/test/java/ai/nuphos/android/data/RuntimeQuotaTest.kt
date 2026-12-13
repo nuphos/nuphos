@@ -1,7 +1,13 @@
 package ai.nuphos.android.data
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,5 +28,27 @@ class RuntimeQuotaTest {
     @Test fun usedUpOnlyAtHundredLikeDesktop() {
         assertFalse("99.5% used still has a little left", exhausted(99.5))
         assertTrue("100% used is the limit", exhausted(100.0))
+    }
+
+    private fun window(label: String, used: Double) = buildJsonObject { put("label", label); put("usedPercent", used) }
+    private fun decode(vararg windows: JsonObject) = decodeRuntimeQuotas(JsonObject(mapOf("quotas" to JsonArray(listOf(
+        JsonObject(mapOf("runtimeId" to JsonPrimitive("codex"), "available" to JsonPrimitive(true), "windows" to JsonArray(windows.toList()))))))))["codex"]
+
+    /** #6581: an overage past 100% is the limit reached, not a runtime without a quota (iOS keeps it too). */
+    @Test fun aWindowPastHundredIsKeptAsLimitReached() {
+        val tightest = requireNotNull(decode(window("Weekly", 120.0))?.tightest)
+        assertEquals(120.0, tightest.usedPercent, 0.0)
+        assertEquals(0, tightest.leftPercent)
+        assertTrue(tightest.isExhausted)
+    }
+
+    @Test fun aWindowPastHundredDoesNotHideTheOthers() {
+        assertEquals(listOf("Weekly", "5-hour"), decode(window("Weekly", 120.0), window("5-hour", 30.0))?.windows?.map { it.label })
+    }
+
+    @Test fun negativeOrNonFiniteUsageIsDropped() {
+        listOf(-0.5, Double.NaN, Double.POSITIVE_INFINITY).forEach { used ->
+            assertNull("usedPercent $used", decode(window("Weekly", used), window("5-hour", 30.0)))
+        }
     }
 }

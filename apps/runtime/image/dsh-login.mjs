@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { cmdShell } from './cmd-shell.mjs'
 import { pastedAddress } from './opencode-login.mjs'
+import { networkEnv } from './network-env.mjs'
 
 // A computer running DSH as a local agent names its own CLI and the home it runs with.
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
@@ -122,6 +123,7 @@ export async function startSignIn({ method }) {
     shell: command.shell,
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
+      ...networkEnv(),
       HOME,
       DSH_HOME,
       PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',

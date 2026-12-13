@@ -50,6 +50,20 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   ],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
+  // A question card is the person's to answer: what they choose there is their say-so.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/decisions\/[^/]+\/(answer|resolve)\/?$/],
+  // So is a tool call waiting for approval, and Full Access, which approves them all.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
+  [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],
+]
+
+/**
+ * Agent runs only. An agent token reacts as its agent; a run has no name of
+ * its own there and would react as its person, so it reacts with
+ * `message_react`, which names the agent.
+ */
+const RUN_DENIED: [RegExp, RegExp][] = [
+  [/./, /^\/agent\/conversations\/[^/]+\/messages\/[^/]+\/reactions(\/|$)/],
 ]
 
 /** All a Bot's token may do: read and post in a channel (its Bot's: `routes-channels-bot`). */
@@ -72,7 +86,10 @@ export function cliTokenDenied(
 
   if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
   if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents, team membership or billing.'
+    return 'A bot or task cannot manage the account, its tokens, computers, agents, team membership or billing, or answer its person’s questions and tool approvals.'
+  }
+  if (cliToken.kind === 'run' && hit(RUN_DENIED)) {
+    return 'A task reacts with message_react, as itself.'
   }
 
   return null

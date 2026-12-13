@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 import { AppError } from '@/lib/errors'
 
 import { getConversationBySessionId } from '../db'
+import { entityLink } from '../entity-link'
 import { agentTriggers, isRetiredTriggerShape } from '../trigger-db'
 
 import type { TriggerActorContext } from '../trigger-access'
@@ -143,6 +144,7 @@ export function serializeTrigger(trigger: AgentTrigger, exposeSecret = false) {
 
   return {
     id: _id?.toString(),
+    ...(_id ? entityLink('trigger', _id.toString()) : {}),
     ...rest,
     ...(composio ? { composio } : {}),
     ...(exposeSecret && webhookSecret ? { webhookSecret } : {}),

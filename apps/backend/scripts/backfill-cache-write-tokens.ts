@@ -43,6 +43,7 @@ import {
   backfillPatchForRecord,
 } from '@/lib/agent/token-usage-backfill'
 import { refreshConversationTokenUsageSummary } from '@/lib/agent/token-usage-summary'
+import { clearUsageSlots } from '@/lib/agent/usage-slots'
 
 import type { AnyBulkWriteOperation } from 'mongodb'
 import type { AgentTokenUsageRecord } from '@/lib/agent/token-usage-db'
@@ -155,6 +156,8 @@ async function main(): Promise<void> {
     if (batch.length >= BATCH_SIZE) await flush()
   }
   await flush()
+  // The team usage view summed the old counts; it sums the new ones on its next read.
+  if (apply && patched > 0) await clearUsageSlots()
 
   console.log(
     JSON.stringify(

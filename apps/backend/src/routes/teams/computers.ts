@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 import { revokeBoxStreams } from '@/lib/agent/devices/box-access'
-import { dropDeviceShareApprovals } from '@/lib/agent/devices/local-share-store'
 import { dropDeviceShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { removeTeamGrant } from '@/lib/agent/devices/owner-grants'
 import { listDevicesGrantedInTeam } from '@/lib/agent/devices/store'
@@ -59,7 +58,6 @@ export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAut
 
       await revokeBoxStreams([device], memberIds, teamId)
       await removeTeamGrant(teamId, ownerUserId, deviceId, by)
-      await dropDeviceShareApprovals(ownerUserId, deviceId, teamId)
       await dropDeviceShareTrusts(ownerUserId, deviceId, teamId)
       // A person who left has no one to tell; one still here hears their computer was removed.
       if (memberIds.includes(ownerUserId) && ownerUserId !== c.get('userId'))

@@ -14,9 +14,6 @@
     <string name="connectors_search">コネクタを検索</string>
     <string name="connectors_clear_search">コネクタの検索をクリア</string>
     <string name="connectors_none_found">コネクタが見つかりません</string>
-    <string name="connectors_opens_browser">ブラウザで認可を開く</string>
-    <string name="connectors_opens_form">接続フォームを開く</string>
-    <string name="connectors_back_to_add">「コネクタを追加」に戻る</string>
     <string name="connectors_field_optional">%1$s（任意）</string>
     <string name="connectors_connecting">接続中…</string>
     <string name="connectors_connect">接続</string>
@@ -74,9 +71,9 @@
     <string name="connectors_personal_summary_outlook_calendar">Outlook の予定を確認し、イベントを設定します。</string>
     <string name="connectors_personal_summary_onedrive">自分の OneDrive のファイルを検索、読み取り、保存します。</string>
     <string name="connectors_personal_summary_microsoft_teams">チャットとチャネルのメッセージを読み、投稿します。職場または学校のアカウントが必要です。</string>
-    <string name="connectors_personal_connected_as">%1$s として接続済み</string>
     <string name="connectors_personal_reconnect_required">再接続が必要</string>
     <string name="connectors_personal_reconnect">再接続</string>
+    <string name="connectors_reconnect_named">%1$s を再接続</string>
     <string name="connectors_personal_disconnect">接続を解除</string>
     <string name="connectors_personal_disconnect_title">%1$s の接続を解除</string>
     <string name="connectors_personal_connect_another">別のアカウントを接続</string>
@@ -85,4 +82,13 @@
     <string name="connectors_personal_disconnect_account">%1$s の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。%1$s を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。</string>
     <string name="connectors_personal_disconnect_google">ボットやタスクはアクセスできなくなります。Gmail と Google ドライブの両方の接続を解除すると、Google が許可を取り消します。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s の接続を解除します。これを使用していたボットとタスクはアクセスできなくなります。</string>
+    <string name="connectors_category_all">すべて</string>
+    <string name="connectors_status_connected">接続済み</string>
+    <string name="connectors_available_title">利用可能</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="other">%1$d 件接続済み</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="other">%1$d 個のアカウント</item>
+    </plurals>
 </resources>

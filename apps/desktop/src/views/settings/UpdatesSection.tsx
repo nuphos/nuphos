@@ -18,10 +18,16 @@ function statusText(state: UpdaterState): string {
   switch (state.kind) {
     case 'idle':
       return ''
+    case 'manual':
+      return t('This app uses a self-hosted backend, so it checks for updates only when you ask.')
     case 'checking':
       return t('Checking for updates…')
     case 'up-to-date':
       return t("You're up to date.")
+    case 'unavailable':
+      return t(
+        "This copy of Nuphos can't update itself. Install the latest release from nuphos.ai.",
+      )
     case 'downloading':
       return t('Downloading Nuphos {version}…', { version: state.version })
     case 'ready':
@@ -57,7 +63,7 @@ export function UpdatesSection() {
       .then(setVersion)
       .catch(() => null)
     // Opening the page is a request for fresh status; main skips the check
-    // while an update is downloading or ready.
+    // while an update is downloading, and with a self-hosted backend.
     void api.updaterCheck()
   }, [])
 
@@ -89,7 +95,7 @@ export function UpdatesSection() {
               <Button
                 variant="secondary"
                 disabled={state.kind === 'checking'}
-                onClick={() => void api.updaterCheck()}
+                onClick={() => void api.updaterCheck(true)}
               >
                 {t('Check for updates')}
               </Button>

@@ -1,0 +1,137 @@
+---
+title: "Triggers & automation"
+description: "Persist schedules, webhook delivery, email and calendar events, and alert-to-agent workflows."
+---
+
+A trigger starts agent work without a person opening a new turn. Each trigger
+belongs to the conversation it delivers to. Manage a task's triggers in its
+summary panel (**⌘I**) on Desktop or from the conversation title on iOS and
+Android, or ask an agent to create or update one. A Bot's triggers are in its
+**Edit Bot** dialog on Desktop, under **Advanced**, where only the Bot's owner
+can switch them on or off. To add or change one, ask the Bot in chat.
+Check for an existing trigger for the same job before adding another.
+
+## Schedules and timezones
+
+Cron schedules use standard **5-field expressions evaluated in the trigger's
+timezone**, not the computer's local time. A trigger without a timezone uses
+UTC. Desktop has no timezone picker. Ask the agent to set the trigger's
+timezone, an IANA name such as `Asia/Taipei`, or set `timeZone` through the
+API. Review the next runs after you create or change a schedule.
+
+| Expression | Schedule in UTC |
+| --- | --- |
+| `0 9 * * MON` | Monday at 09:00 UTC |
+| `*/15 * * * *` | Every 15 minutes |
+| `0 * * * *` | Every hour, on the hour |
+
+For example, a daily run at 09:00 in Taipei is `0 9 * * *` with the timezone
+`Asia/Taipei`, or `0 1 * * *` in UTC. A trigger in a timezone with daylight
+saving follows the local clock. Invalid expressions and unknown timezones are
+rejected. Self-hosted cron work
+also requires the backend scheduler to be enabled.
+
+## Webhooks
+
+A webhook trigger accepts HTTP POST at its generated URL. Supply its secret in
+**X-Webhook-Secret**; a missing or wrong secret is rejected. Use the values from
+that trigger, not another environment's URL or secret.
+
+```bash
+curl -X POST '<your-trigger-webhook-url>' \
+  -H 'X-Webhook-Secret: <your-trigger-secret>' \
+  -H 'Content-Type: application/json' \
+  -d '{"alert":"high cpu"}'
+```
+
+This is a placeholder example, not an instruction to put a real secret in shell
+history. Configure secrets through your sender's secure fields. Senders unable
+to set headers can use `?secret=`, but URLs are more likely to leak through logs;
+prefer the header and rotate a leaked secret.
+
+A webhook accepts work before the agent finishes. An accepted response is not a
+successful investigation. The default cooldown is 60 seconds per trigger;
+configuration can change it or disable it. It protects against repeated runs,
+not against an unauthorized sender with the secret.
+
+## Email and calendar triggers
+
+An email or calendar trigger wakes a Bot when something happens in its owner's
+own Gmail or Google Calendar, so the Bot does not need to poll. To create one,
+ask the Bot in chat. It watches one of these events:
+
+| Event | Fires when | Options |
+| --- | --- | --- |
+| `gmail.new_message` | A new email arrives | A Gmail search, label IDs |
+| `google-calendar.event_starting_soon` | An event is about to start | Calendar, minutes before start (1–1440) |
+| `google-calendar.event_created` | An event is created | Calendar |
+| `google-calendar.event_updated` | An event changes | Calendar |
+| `google-calendar.event_canceled` | An event is canceled | Calendar |
+
+- **Your own Bot and account.** The trigger must target a Bot you own and watch
+  your own Gmail or Google Calendar Personal Credential connected in that team.
+  With several accounts of the same kind connected, say which one to watch.
+- **IDs only.** The Bot receives the event name and IDs, such as the message
+  and thread ID or the event and calendar ID, never the email or event itself.
+  It reads the content with its own Gmail or Calendar tools when it runs.
+- **Filters.** Payload filters can match the event, those IDs and one extra
+  field per event: the sender's address for new email, the organizer's address
+  for new or upcoming events, and the kind of change for updated events. A
+  Gmail search can narrow new-email triggers, but new mail that does not match
+  is never reported, so leaving it out and letting the Bot decide is safer.
+- **Bursts.** Events are coalesced to at most one turn a minute by default; a
+  burst arrives as one delivery list.
+- **Pause and disconnect.** Pause or resume the trigger at any time. When the
+  account is disconnected or its connection expires, the trigger is paused with
+  the reason shown. After reconnecting, create a new trigger and delete the old
+  one.
+
+The task summary on Desktop shows these triggers with the event they wait for,
+the Gmail search and any sender filters. Runs they start are labeled
+**Event**. Email and calendar triggers need the server to have them set up;
+where they are not, creating one fails.
+
+## Message templates and incidents
+
+Give each trigger a bounded job, intended runtime, credentials and destination.
+Webhook payload fields can be referenced with template variables; treat incoming
+payload text as data, not new permission to do unrelated work. Incident workflows
+can reuse the open incident conversation rather than starting one per retry.
+
+A **Watch** wires an existing provider alert to a trigger and action. A **Watch
+Group** groups 2–50 related members behind one ingress and uses one quota slot.
+A team can have up to 500 enabled triggers.
+
+For Slack delivery, choose the exact supported channel or DM destination. A
+complete Watch needs provider-side notification setup, read-back, delivery
+verification and recorded cleanup. Creating a trigger alone is incomplete.
+
+## Database alerts
+
+A supported database connection can watch a query and fire when its result
+crosses a threshold. Configure it from the database's Monitoring page; validate
+the query, threshold, cadence and access policy before enabling it.
+
+## Permissions for unattended work
+
+Automation conversations initially use Full Access. Events in an existing
+conversation keep its owner's mode. In Auto Mode, a step that needs approval is
+skipped at once, except in the owner's own chat with a Bot, where the owner is
+asked. See [Auto Mode and Full Access](/security/auto-mode).
+
+Do not assume every automated change waits for an
+[approval](/agent/approvals). A trigger may run with nobody available to answer. Restrict provider
+permissions and selected credentials, and specify investigation-only behavior
+when that is what you intend. A prompt is not an IAM restriction.
+
+## Verify, pause and remove
+
+Check the next scheduled run or use a bounded test delivery. Verify the resulting
+session and intended notification, not merely the API's acceptance. Prefer
+**disable/pause** for temporary suspension. Deleting a Watch can require cleaning
+up provider-side resources; remove only the wiring recorded as owned by that
+Watch. Keep a record of any manual cleanup still needed.
+
+A shell process, terminal session or background watcher is not a persisted
+trigger and does not survive every runtime restart. Use a trigger or provider
+monitor for durable future work.

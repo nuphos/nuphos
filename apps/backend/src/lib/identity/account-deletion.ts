@@ -47,9 +47,16 @@ export async function requestAccountDeletion(user: NuphosUser, input: unknown) {
       'Enter DELETE and confirm with your password or an email verification code',
     )
   }
-  const existing = await requests().findOne({ _id: user.id })
+  // A repeat while the request is pending finishes the cleanup below, which may have failed.
+  if (!(await requests().findOne({ _id: user.id }))) await storeRequest(user, body)
+  // Stop acting as this member at GitHub / Linear right away.
+  await deleteAllPersonalCredentials(user.id)
+  await deleteUserAvatars(user.id)
 
-  if (existing) return getDeletionRequest(user.id)
+  return getDeletionRequest(user.id)
+}
+
+async function storeRequest(user: NuphosUser, body: { code?: unknown; password?: unknown }) {
   const verified =
     typeof body.password === 'string'
       ? await signInWithPassword({ email: user.email, password: body.password })
@@ -73,11 +80,6 @@ export async function requestAccountDeletion(user: NuphosUser, input: unknown) {
     },
     { upsert: true },
   )
-  // Stop acting as this member at GitHub / Linear right away.
-  await deleteAllPersonalCredentials(user.id)
-  await deleteUserAvatars(user.id)
-
-  return getDeletionRequest(user.id)
 }
 
 export async function listDeletionRequests() {

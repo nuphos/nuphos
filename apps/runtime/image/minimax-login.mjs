@@ -9,6 +9,7 @@ import { stripVTControlCharacters } from 'node:util'
 
 import { runBrowserLogin } from './browser-login.mjs'
 import { minimaxAuthFile, minimaxSignedIn } from './minimax-auth.mjs'
+import { networkEnv } from './network-env.mjs'
 
 // A computer running MiniMax Code as a local agent names its own CLI and home.
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
@@ -34,6 +35,7 @@ export async function runMinimaxLogin({
     args: ['login', '--no-browser', '--region', 'global'],
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
+      ...networkEnv(),
       HOME: home,
       USERPROFILE: home,
       PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',

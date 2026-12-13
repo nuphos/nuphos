@@ -6,6 +6,8 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
+import { networkEnv } from './network-env.mjs'
+
 export function authorizePrompt(output) {
   for (const [candidate] of stripVTControlCharacters(output).matchAll(
     /https:\/\/[^\s<>]+(?=\s)/gu,
@@ -51,6 +53,7 @@ export async function runAntigravityLogin({
   const home = env.NUPHOS_AGENT_HOME || env.HOME || '/home/node'
   const child = spawn(executable, ['acp', '--login'], {
     env: {
+      ...networkEnv(env),
       ...Object.fromEntries(
         ['PATH', 'SystemRoot', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE'].flatMap((key) =>
           env[key] ? [[key, env[key]]] : [],

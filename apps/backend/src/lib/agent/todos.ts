@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 
 import { getConversationBySessionId } from './db'
 import { attentionInputRequests } from './db/pending-decision'
+import { entityLink } from './entity-link'
 import { createReminder, reminders } from './reminders'
 import { withLabel } from './tools-skilled/labeling'
 
@@ -165,7 +166,7 @@ export function createTodoTools(
               throw error
             }
 
-            return { id: todo._id.toHexString() }
+            return { id: todo._id.toHexString(), ...entityLink('todo', todo._id.toHexString()) }
           }
           if (action === 'done') {
             if (!id || !ObjectId.isValid(id)) throw new Error('done needs the to-do id.')
@@ -194,6 +195,7 @@ export function createTodoTools(
           return {
             todos: (await openTodos(teamId, taskId)).map((todo) => ({
               id: todo._id.toHexString(),
+              ...entityLink('todo', todo._id.toHexString()),
               title: todo.title,
               createdAt: todo.createdAt.toISOString(),
             })),

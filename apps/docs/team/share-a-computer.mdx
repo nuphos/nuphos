@@ -1,0 +1,122 @@
+---
+title: "Share a computer"
+description: "Let teammates run their Tasks on your computer or Box, and understand what sharing gives them."
+---
+
+This page shows you how to let teammates use your computer, and what they can reach
+once you do.
+
+A **computer** is a machine that runs your Bots, such as your laptop, a server, or a
+**Box** (a cloud computer from Nuphos). See the [Glossary](/concepts) for the other
+words used here.
+
+## Team roles don't give computer access
+
+Your team role and your computer access are separate. Being an **Admin**, **Editor** or
+**Viewer** gives no access to anyone else's computer. The only thing that counts is the
+sharing level set on that computer.
+
+An Admin can remove any of the team's Boxes, but can't run work on one unless it is
+shared with them. For what roles do control, see
+[Members and roles](/team/members-and-roles).
+
+## Sharing levels
+
+| Level | Who has it | What they can do |
+| --- | --- | --- |
+| **Owner** | The person whose computer it is, or who created the Box | Everything, including choosing who manages it |
+| **Manage** | Teammates the owner picks | Everything in **Use**, plus open a terminal, sign the computer's agents in or out, add runtimes, rename it, and choose who can use it |
+| **Use** | Teammates the owner or a manager picks, or everyone in the team | Run their Tasks on the computer's agents |
+| **No access** | Everyone else | Nothing. The computer doesn't appear for them |
+
+Only the owner can choose who manages a computer.
+
+## Share your computer
+
+<Steps>
+  <Step title="Open Computers">
+    Go to **Settings** → **Computers**.
+  </Step>
+  <Step title="Open sharing">
+    Find your computer and click **Share**.
+  </Step>
+  <Step title="Pick who can use it">
+    Turn on **Everyone in this team, including people who join later**, or set
+    **Use** or **Manage** next to each person.
+  </Step>
+  <Step title="Save">
+    Click **Save**.
+  </Step>
+</Steps>
+
+You'll know it worked when your teammates see the computer with **Shared by** and your
+name under it.
+
+For a Box, the window is called **Who can use** followed by the Box name. Pick
+**Private**, **Everyone** or **Specific people**, then click **Save**.
+
+{/* shot: computer-sharing — The Share window for a computer, with one teammate on Use and one on Manage */}
+
+The window also shows **Access history**, so you can see who changed access and when.
+
+## What sharing really shares
+
+<Warning>
+  Use access shares this computer's account: its files, sign-ins, desktop and running
+  chats. Only share with people you trust.
+</Warning>
+
+Everyone who can use a computer works inside the same account on that machine. That
+means:
+
+- **Your CLI sign-ins are shared.** If you are signed in to Claude Code, Codex or
+  another tool on that computer, your teammates' Tasks run with your sign-in. Their work
+  counts against your plan and usage limits.
+- **Your files are reachable.** Bots act as the computer's user account. They can read
+  the files and run the commands that account can.
+- **Other people's chats on it are not private from the machine.** Anyone who controls
+  the computer can see the work that runs there.
+
+To keep these risks small:
+
+- Share a dedicated team machine, not a personal laptop with private files.
+- Sign the shared computer in to tools with a team account, not your personal one.
+- Give each group that must stay apart its own computer or Box.
+
+## Stop sharing
+
+Open the same sharing window, change who has access, and click **Save**:
+
+- **Personal computer:** Turn off **Everyone in this team, including people who join
+  later** to remove team-wide access. That switch leaves individual **Use** and
+  **Manage** grants in place — to remove a person or stop all sharing, also set each
+  teammate to **No access** before you click **Save** (only the owner can remove a
+  manager).
+- **Box:** Under **Specific people**, uncheck anyone you want to remove, or choose
+  **Private** to remove team-wide and individual **Use** access (the Box's owner and
+  any managers still keep access).
+
+Anyone who loses access has their open Tasks on that computer closed.
+
+Taking access away can't undo work that already finished. If you think a sign-in on the
+computer was exposed, sign out of that tool and sign in again.
+
+<Note>
+  If you invite a teammate to a chat that runs on a computer they can't use, Nuphos asks
+  whether to give them **Use** on the whole computer. Removing them from the chat later
+  doesn't take that access away. Change it here instead.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    See what each team role can do.
+  </Card>
+  <Card title="Runtimes" icon="server" href="/agent/runtime">
+    Connect the computers your Bots run on.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Choose who can use each connection.
+  </Card>
+</CardGroup>

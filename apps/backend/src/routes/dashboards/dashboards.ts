@@ -167,17 +167,19 @@ export function registerDashboardRoutes(
       resolveLastSuccessfulPanelSnapshots(teamId, panels, view, preset),
     ])
 
+    const canEdit = canEditDashboard(dashboard, viewer, inTeam)
+
     return c.json({
       dashboard: serializeDashboard(dashboard),
       viewTimeRange: serializeDashboard(view).timeRange,
-      canEdit: canEditDashboard(dashboard, viewer, inTeam),
+      canEdit,
       panels: panels.map((p) =>
         serializePanel(
           p,
           dashboard,
           snapshots.get(p._id.toHexString()) ?? null,
           successfulSnapshots.get(p._id.toHexString()) ?? null,
-          viewer.userId,
+          canEdit,
         ),
       ),
     })

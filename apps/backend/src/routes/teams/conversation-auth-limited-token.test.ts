@@ -35,6 +35,7 @@ const token = (limited: boolean) =>
     userId: '64b000000000000000000001',
     sessionId: 'conv-1',
     teamId: 'team-1',
+    apiOrigin: 'https://backend.test',
     ...(limited
       ? { credentialLimit: { awsRoleIds: ['role-1'] }, resources: ['credential:aws/role-1'] }
       : {}),

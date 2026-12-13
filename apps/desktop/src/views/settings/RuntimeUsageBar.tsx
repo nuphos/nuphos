@@ -59,9 +59,18 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
   )
 }
 
-function UsageTooltip({ quota, children }: { quota?: RuntimeQuota; children: ReactNode }) {
+function UsageTooltip({
+  quota,
+  triggerClassName,
+  children,
+}: {
+  quota?: RuntimeQuota
+  triggerClassName?: string
+  children: ReactNode
+}) {
   return (
     <Tooltip
+      triggerClassName={triggerClassName}
       content={
         <span className="flex flex-col gap-0.5">
           {quotaDetailLines(quota).map((line) => (
@@ -121,21 +130,39 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
   )
 }
 
+function columns(
+  rows: { scope?: string }[],
+  wide: boolean | undefined,
+  fluid: boolean | undefined,
+) {
+  if (fluid) return 'grid-cols-[minmax(0,max-content)_minmax(1.5rem,1fr)_auto_max-content]'
+
+  return (wide ?? rows.some((row) => row.scope))
+    ? 'grid-cols-[7rem_4rem_4ch_4rem]'
+    : 'grid-cols-[2.5rem_4rem_4ch_4.5rem]'
+}
+
 /** A runtime's usage as one line per window: name, gauge, share left and when it resets. Columns
- *  are fixed so the gauges of runtimes stacked in a menu end at the same x. */
-export function RuntimeUsageRows({ quota, wide }: { quota?: RuntimeQuota; wide?: boolean }) {
+ *  are fixed so the gauges of runtimes stacked in a menu end at the same x; `fluid`, for a box
+ *  of unknown width, lets the gauge give way first, then the names. */
+export function RuntimeUsageRows({
+  quota,
+  wide,
+  fluid,
+}: {
+  quota?: RuntimeQuota
+  wide?: boolean
+  fluid?: boolean
+}) {
   const rows = quotaRows(quota)
 
   if (rows.length === 0) return null
 
   return (
-    <UsageTooltip quota={quota}>
+    // Fluid, the tooltip's wrapper and the grid fill the box, or the gauge stays at its floor.
+    <UsageTooltip quota={quota} triggerClassName={fluid ? 'w-full min-w-0' : undefined}>
       <span
-        className={`grid ${
-          (wide ?? rows.some((row) => row.scope))
-            ? 'grid-cols-[7rem_4rem_4ch_4rem]'
-            : 'grid-cols-[2.5rem_4rem_4ch_4.5rem]'
-        } items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
+        className={`grid ${columns(rows, wide, fluid)} ${fluid ? 'min-w-0 flex-1 ' : ''}items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
       >
         {rows.map(({ name, window }) => {
           const tone = quotaWindowTone(window)

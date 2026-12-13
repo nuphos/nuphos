@@ -17,34 +17,34 @@ import type { QueryClient, QueryState } from '@tanstack/react-query'
 
 // Only for a backend that predates the push of changes (agentChanges.ts, #3914).
 const POLL_MS = 4_000
+// With the push up, a chat with Bots in it still reads who is here this often: no push says
+// that a Bot's computer came back, only the presence its agents list carries (#6843).
+const PRESENCE_MS = 10_000
 const RETRY_MAX_MS = 60_000
 const TAIL = 200
 
 type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revision: string }
 
 /**
- * With a copy on hand, a cheap probe first and the rest only when it shows a change. A copy
- * known to be behind (a push or a post changed the chat, see refreshChannel) skips the probe.
+ * Who is here on every load, since their presence changes without the chat. With a copy on
+ * hand, a cheap probe next to it and the rest only when it shows a change. A copy known to be
+ * behind (a push or a post changed the chat, see refreshChannel) skips the probe.
  */
 export async function loadChannel(client: QueryClient, teamId: string, channelId: string) {
   const last = client.getQueryData<Channel>(queryKeys.channel(teamId, channelId))
-  const all = async () => {
-    const [detail, listed] = await Promise.all([
-      api.agentGetConversation(channelId, teamId, { tail: TAIL, runtimeState: 'omit' }),
-      api.agentListChannelAgents(channelId, teamId),
-    ])
+  const all = () =>
+    api.agentGetConversation(channelId, teamId, { tail: TAIL, runtimeState: 'omit' })
+  const probe = () =>
+    api.agentGetConversation(channelId, teamId, { tail: 1, messages: 'omit', runtimeState: 'omit' })
+  const [read, listed] = await Promise.all([
+    last?.revision ? probe() : all(),
+    api.agentListChannelAgents(channelId, teamId),
+  ])
 
-    return { detail, agents: listed.agents, revision: channelRevision(detail) }
-  }
+  if (last?.revision === channelRevision(read)) return { ...last, agents: listed.agents }
+  const detail = last?.revision ? await all() : read
 
-  if (!last?.revision) return all()
-  const probe = await api.agentGetConversation(channelId, teamId, {
-    tail: 1,
-    messages: 'omit',
-    runtimeState: 'omit',
-  })
-
-  return last.revision === channelRevision(probe) ? last : all()
+  return { detail, agents: listed.agents, revision: channelRevision(detail) }
 }
 
 /** Loads a Bot chat before it is opened, so it opens from memory. */
@@ -114,9 +114,14 @@ export function channelRetryMs(state: QueryState<Channel>): number {
   return Math.min(RETRY_MAX_MS, Math.max(2 * POLL_MS, failingFor))
 }
 
+/** Where the backend pushes changes, only a chat with Bots in it polls, for their presence. */
+export const presencePollMs = (state: QueryState<Channel>) =>
+  state.data?.agents.length ? PRESENCE_MS : false
+
 /**
  * A channel's messages and agents, read again when the backend says it changed (or polled
- * from a backend that predates that). A failing channel backs off, longer the longer it has failed.
+ * from a backend that predates that), and polled for its Bots' presence. A failing channel
+ * backs off, longer the longer it has failed.
  */
 export function useChannel(teamId: string, channelId: string) {
   const client = useQueryClient()
@@ -131,9 +136,11 @@ export function useChannel(teamId: string, channelId: string) {
     retry: false,
     // Kept for as long as the app runs: a chat opened an hour ago opens from memory too.
     gcTime: Infinity,
-    // No poll where the backend pushes changes; a failing read still retries.
+    // Where the backend pushes changes, a poll only for presence; a failing read still retries.
     refetchInterval: (query) =>
-      query.state.status !== 'error' && pushed(teamId) ? false : channelRetryMs(query.state),
+      query.state.status !== 'error' && pushed(teamId)
+        ? presencePollMs(query.state)
+        : channelRetryMs(query.state),
   })
 
   const refresh = useCallback(

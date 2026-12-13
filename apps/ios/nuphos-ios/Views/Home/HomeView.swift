@@ -41,7 +41,6 @@ struct HomeView: View {
     @State private var showNewGroupChat = false
     @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
-    @State private var titleCollapsed = false
     @State private var store: AgentStore?
     @State private var plans: PlansStore?
     @State private var connectors: ConnectorsStore?
@@ -288,7 +287,6 @@ struct HomeView: View {
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
         .environment(\.desktopBeside, desktopBeside)
         .tint(Theme.heading)
-        .animation(.easeOut(duration: 0.2), value: titleCollapsed)
         .onAppear {
             var token = session.token
             #if DEBUG
@@ -375,6 +373,9 @@ struct HomeView: View {
         }
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
             Analytics.shared.screen(page.rawValue, teamID: teamID)
+            // The polling above replaces the Inbox only when there is a team: with none left, the
+            // last one's questions would stay on its badge and an open question.
+            if inbox?.teamId != teamID { inbox = nil }
         }
         // The widgets show what the Bots page shows, written whenever it changes (#5803).
         .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
@@ -571,7 +572,7 @@ struct HomeView: View {
 
     private func homeList(_ tab: HomePage) -> some View {
         AgentPage(page: .constant(tab),
-                  titleCollapsed: $titleCollapsed, openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
+                  openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
                   insetSelection: usesCompactWorkspaceSwitcher)
 
     }

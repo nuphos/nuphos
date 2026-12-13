@@ -76,8 +76,9 @@ export function registerTailscaleClientScopedRoutes(
     },
   )
 
+  clientScoped.use('*', requireTailscaleMemberAccess())
   clientScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  clientScoped.get('/credentials', requireTailscaleMemberAccess(), async (c) => {
+  clientScoped.get('/credentials', async (c) => {
     const token = await mintTailscaleAccessToken(handleFor(c)).catch((err: unknown) => {
       throw new AppError(502, 'tailscale_api_error', (err as Error).message)
     })
@@ -100,7 +101,6 @@ export function registerTailscaleClientScopedRoutes(
   clientScoped.put(
     '/sandbox-access',
     requireTeamRole('ADMINISTRATOR'),
-    requireTailscaleMemberAccess(),
     zv('json', sandboxAccessSchema),
     async (c) => {
       const teamId = parseObjectId(c.get('teamId'), 'teamId')
@@ -141,29 +141,24 @@ export function registerTailscaleClientScopedRoutes(
 
   // The customer's half of the setup, rendered for them to review and commit.
   // Nuphos never writes the tailnet policy file itself.
-  clientScoped.post(
-    '/acl-snippet',
-    requireTailscaleMemberAccess(),
-    zv('json', aclSnippetSchema),
-    async (c) => {
-      // Turning access off leaves the tag on the binding, so checking only for
-      // presence would keep handing out a working snippet for a tag an admin
-      // has just revoked.
-      const tag = requireTailnetSandboxTag(c.get('tailscaleSandboxAccess'))
-      const { targetTag, sshUsers, recorderTag } = c.req.valid('json')
+  clientScoped.post('/acl-snippet', zv('json', aclSnippetSchema), async (c) => {
+    // Turning access off leaves the tag on the binding, so checking only for
+    // presence would keep handing out a working snippet for a tag an admin
+    // has just revoked.
+    const tag = requireTailnetSandboxTag(c.get('tailscaleSandboxAccess'))
+    const { targetTag, sshUsers, recorderTag } = c.req.valid('json')
 
-      return c.json({
-        snippet: renderTailnetAclSnippet({
-          tag,
-          targetTag,
-          sshUsers: sshUsers ?? [],
-          recorderTag,
-        }),
-      })
-    },
-  )
+    return c.json({
+      snippet: renderTailnetAclSnippet({
+        tag,
+        targetTag,
+        sshUsers: sshUsers ?? [],
+        recorderTag,
+      }),
+    })
+  })
 
-  clientScoped.get('/devices', requireTailscaleMemberAccess(), async (c) => {
+  clientScoped.get('/devices', async (c) => {
     const devices = await listTailscaleDevices(handleFor(c)).catch((err: unknown) => {
       throw new AppError(502, 'tailscale_api_error', (err as Error).message)
     })

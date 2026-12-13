@@ -2,6 +2,7 @@
 import { botChatScenarios, createBotScenario } from '../bot-chat-scenarios.ts'
 import { botPersonalConnectScenarios } from '../bot-personal-connect-scenarios.ts'
 import { chain } from '../chain.ts'
+import { botChatDismissScenarios } from '../chat-dismiss-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 
@@ -10,5 +11,6 @@ chain('bots', [
   createBotScenario,
   ...botChatScenarios,
   ...botPersonalConnectScenarios,
+  ...botChatDismissScenarios,
   runEndTraceScenario,
 ])

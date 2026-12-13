@@ -66,6 +66,16 @@ class ChannelMembersTest {
         assertTrue(members.sharing.invitable("").isEmpty())
     }
 
+    @Test fun aMemberAddsAPerson() = runTest {
+        val fake = Fake(listOf(jordan, riley, sam))
+        val members = ChannelMembers(fake, "sam").apply { load() }
+        assertFalse(members.isOwner)
+        assertEquals(listOf(taylor), members.sharing.invitable(""))
+        members.addPerson(taylor)
+        members.confirmComputer()
+        assertEquals(listOf("jordan", "riley", "sam", "taylor"), members.people.map { it.id })
+    }
+
     @Test fun aMemberLeaves() = runTest {
         val fake = Fake(listOf(jordan, riley, sam))
         val members = ChannelMembers(fake, "sam").apply { load() }

@@ -23,6 +23,7 @@ import { prepareShimHome } from './providers.ts'
 import type { LocalAgentProvider } from './agent-cli.ts'
 
 const CUA_PLUGIN = 'unified-computer-use@openai-bundled'
+const KEYCHAINS = path.join('Library', 'Keychains')
 
 export const CUA_PLUGIN_CACHE = path.join(
   'plugins',
@@ -226,6 +227,7 @@ export function prepareAgentHome(
   const home = prepareOwnHome(provider, userDir)
 
   if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
+  if (home && provider === 'antigravity') linkKeychains(home, env)
 
   return home
 }
@@ -248,6 +250,22 @@ function dropEmptyOpenRouterGift(home: string): void {
     renameSync(`${file}.tmp`, file)
   } catch {
     // Missing or not plain JSON: not the gift's config.
+  }
+}
+
+/**
+ * The computer's own Antigravity signs in with the OS keyring, as its terminal `agy` does
+ * (FILE_LOGIN_ENV). macOS finds the login Keychain through HOME, so this home links the account's,
+ * as a session home does (session-home.mjs). An account without one (Linux, Windows) needs none.
+ * Without the link `agy` keeps its token in a file in this home instead.
+ */
+function linkKeychains(home: string, env: NodeJS.ProcessEnv): void {
+  const ownerHome = env.HOME ?? os.homedir()
+
+  try {
+    if (existsSync(path.join(ownerHome, KEYCHAINS))) linkFrom(ownerHome, home, KEYCHAINS)
+  } catch {
+    // The agent still runs, signed in with its own file.
   }
 }
 

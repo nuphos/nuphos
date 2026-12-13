@@ -50,7 +50,6 @@
     <string name="composer_clear">Hapus</string>
     <string name="composer_retry">Coba lagi</string>
     <string name="composer_loading_iam">Memuat IAM…</string>
-    <string name="composer_no_computers">Tidak ada komputer yang tersedia. Hubungkan komputer di Nuphos untuk menggunakannya di sini.</string>
     <string name="composer_no_computers_or_iam">Tidak ada komputer atau IAM yang tersedia. Hubungkan komputer atau akun cloud di Nuphos untuk menggunakannya di sini.</string>
     <string name="composer_allow_computers">Izinkan agen ini mengoperasikan komputer yang Anda pilih.</string>
     <string name="composer_permission_mode">Mode izin</string>
@@ -116,4 +115,9 @@
     <string name="composer_attachments_expired">Lampiran kedaluwarsa atau tidak tersedia</string>
     <string name="composer_save_failed">Tidak dapat menyimpan file. Coba lagi.</string>
     <string name="composer_retry_attachments">Coba lagi lampiran</string>
+    <string name="composer_no_computers_connected">Tidak ada komputer terhubung</string>
+    <string name="composer_no_credentials_connected">Tidak ada kredensial terhubung</string>
+    <string name="composer_connect_computer">Hubungkan komputer ke tim Anda di Nuphos untuk menggunakannya di sini.</string>
+    <string name="composer_connect_credentials">Hubungkan akun cloud dan integrasi di Nuphos untuk menggunakannya di sini.</string>
+    <string name="composer_loading_credentials">Memuat kredensial…</string>
 </resources>

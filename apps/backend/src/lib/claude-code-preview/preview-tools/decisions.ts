@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
+import { entityLink } from '@/lib/agent/entity-link'
 import {
   createUserDecisionTools,
   withQuestionsInBody,
@@ -198,13 +199,19 @@ function requestHandler(
         ...(about.length ? { about } : {}),
         ...(files.length ? { files } : {}),
         ...(desktop ? { desktop } : {}),
+        ...(typeof args.expiresAt === 'string' ? { expiresAt: new Date(args.expiresAt) } : {}),
         askedAt: new Date(),
       }).catch((err: unknown) => {
         // The card is already in the transcript; only the Inbox misses it.
         logError('agent.pending_decision.persist_failed', err, { session_id: ctx.sessionId })
       })
 
-      return { ...output, ...(desktop ? { desktop } : {}), requestId: toolCallId }
+      return {
+        ...output,
+        ...(desktop ? { desktop } : {}),
+        requestId: toolCallId,
+        ...entityLink('decision', toolCallId),
+      }
     })
   }
 
