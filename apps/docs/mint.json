@@ -134,6 +134,7 @@
         "connectors/hetzner",
         "connectors/tailscale",
         "connectors/zeabur",
+        "connectors/vercel",
         "connectors/huawei",
         "connectors/onprem-kubernetes",
         "connectors/instabox"
@@ -141,7 +142,7 @@
     },
     {
       "group": "Project Management",
-      "pages": ["connectors/linear", "connectors/jira", "connectors/asana"]
+      "pages": ["connectors/linear", "connectors/jira", "connectors/asana", "connectors/trello"]
     },
     {
       "group": "Personal accounts",
@@ -183,7 +184,7 @@
     },
     {
       "group": "Messaging",
-      "pages": ["connectors/slack", "connectors/discord", "connectors/lark"]
+      "pages": ["connectors/slack", "connectors/discord", "connectors/lark", "connectors/telegram"]
     },
     {
       "group": "Developer Tools",
