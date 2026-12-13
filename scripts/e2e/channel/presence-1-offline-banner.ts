@@ -15,6 +15,7 @@ import { artifacts, until } from '../processes.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
+import type { Page } from 'playwright-core'
 
 async function post(stack: Stack, path: string, body: object) {
   const response = await fetch(`${stack.apiUrl}${path}?teamId=${stack.teamId}`, {
@@ -26,6 +27,18 @@ async function post(stack: Stack, path: string, body: object) {
   if (!response.ok) throw new Error(`${path} answered ${String(response.status)}`)
 
   return (await response.json()) as { sessionId?: string }
+}
+
+/** For review: the window in light and then dark, left in light. */
+async function shootBothThemes(page: Page, name: string) {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((on) => {
+      document.documentElement.classList.remove('light', 'dark')
+      document.documentElement.classList.add(on)
+    }, theme)
+    await page.screenshot({ path: `${artifacts}/${name}-${theme}.png` })
+  }
+  await page.evaluate(() => document.documentElement.classList.replace('dark', 'light'))
 }
 
 export default {
@@ -72,7 +85,7 @@ export default {
           { exact: true },
         )
         .waitFor({ timeout: 60_000 })
-      await page.screenshot({ path: `${artifacts}/presence-offline-group-light.png` })
+      await shootBothThemes(page, 'presence-offline-group')
       // Its owner's fix opens the Bot's details, where its runtime is changed.
       await page.getByRole('button', { name: 'Switch runtime', exact: true }).click()
       await page
@@ -80,7 +93,7 @@ export default {
         .getByText(computer)
         .first()
         .waitFor({ timeout: 30_000 })
-      await page.screenshot({ path: `${artifacts}/presence-offline-group-details-light.png` })
+      await shootBothThemes(page, 'presence-offline-group-details')
     } finally {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
