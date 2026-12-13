@@ -16,21 +16,19 @@ struct TeamMembersSheet: View {
     @State private var leavePending = false
     @State private var error: String?
     @State private var notice: String?
-    @State private var email = ""
-    @State private var inviteRole = TeamRole.editor
+    @State private var inviting = false
     @State private var removing: TeamMember?
     @State private var cancelling: SentInvitation?
     @State private var leaving = false
 
     private var isAdmin: Bool { team.isAdministrator }
     private var me: String? { session.user?.id }
-    private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
             List {
-                // The result of a change shows at the top, so scroll back to it from the invite form below.
+                // The result of a change shows at the top, so scroll back to it from a row below.
                 if error != nil || notice != nil {
                     Section {
                         if let error { Text(error).font(.footnote).foregroundStyle(Theme.attention) }
@@ -40,33 +38,29 @@ struct TeamMembersSheet: View {
                 }
                 Section {
                     ForEach(members.filter { !$0.isRemoved }) { member in memberRow(member) }
+                    if isAdmin {
+                        Button { inviting = true } label: {
+                            Label { Text("Invite by email") } icon: { Image("lucide-user-plus").renderingMode(.template) }
+                                .foregroundStyle(Theme.link)
+                        }
+                        .disabled(busy)
+                        .accessibilityIdentifier("invite-by-email")
+                    }
                 } header: { Text("Members") }
                 .listRowBackground(Theme.surface)
-                if isAdmin {
+                if isAdmin, !invitations.isEmpty {
                     Section {
-                        TextField("Email address", text: $email)
-                            .textContentType(.emailAddress).keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .accessibilityIdentifier("invite-email")
-                        Picker("Role", selection: $inviteRole) {
-                            ForEach(TeamRole.allCases) { Text($0.title).tag($0) }
-                        }
-                        Button("Send invitation") { run { try await invite() } }
-                            .disabled(busy || !trimmedEmail.contains("@"))
-                            .accessibilityIdentifier("send-invitation")
-                    } header: { Text("Invite by email") }
+                        ForEach(invitations) { invitation in invitationRow(invitation) }
+                    } header: { Text("Sent invitations") }
                     .listRowBackground(Theme.surface)
-                    if !invitations.isEmpty {
-                        Section {
-                            ForEach(invitations) { invitation in invitationRow(invitation) }
-                        } header: { Text("Sent invitations") }
-                        .listRowBackground(Theme.surface)
-                    }
                 }
                 if me != nil, team.isOwner != true {
                     Section {
-                        Button("Leave team", role: .destructive) { leaving = true }
-                            .disabled(busy).accessibilityIdentifier("leave-team")
+                        Button(role: .destructive) { leaving = true } label: {
+                            Label { Text("Leave team") } icon: { Image("lucide-log-out").renderingMode(.template) }
+                                .foregroundStyle(Theme.attention)
+                        }
+                        .disabled(busy).accessibilityIdentifier("leave-team")
                     }
                     .listRowBackground(Theme.surface)
                 }
@@ -79,12 +73,19 @@ struct TeamMembersSheet: View {
             .navigationTitle("Team members")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }.disabled(leavePending)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.disabled(leavePending)
                 }
             }
             .overlay { if !loaded { ProgressView() } }
             .task { await load() }
+            .sheet(isPresented: $inviting) {
+                InviteByEmailSheet(store: store, team: team) { sent in
+                    error = nil
+                    notice = sent
+                    Task { await load() }
+                }
+            }
             .confirmationDialog("Remove this member?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
                 Button("Remove \(member.displayName)", role: .destructive) { run { try await remove(member) } }
             } message: { member in
@@ -108,6 +109,7 @@ struct TeamMembersSheet: View {
             }
         }
         .interactiveDismissDisabled(leavePending)
+        .presentationDragIndicator(.visible)
     }
 
     private func memberRow(_ member: TeamMember) -> some View {
@@ -132,9 +134,9 @@ struct TeamMembersSheet: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(TeamRole.named(member.role).title).font(.callout)
-                        LucideIcon("chevron-down", size: 14)
+                        LucideIcon("chevrons-up-down", size: 14)
                     }
-                    .foregroundStyle(Theme.body).frame(minHeight: 44)
+                    .foregroundStyle(Theme.muted).frame(minHeight: 44)
                 }
                 .disabled(busy)
                 .accessibilityLabel(Text(member.displayName) + Text(verbatim: ", ") + Text(TeamRole.named(member.role).title))
@@ -144,8 +146,14 @@ struct TeamMembersSheet: View {
             }
         }
         .frame(minHeight: 44)
+        .swipeActions {
+            if isAdmin, member.id != me {
+                Button("Remove", role: .destructive) { removing = member }.tint(.red)
+            }
+        }
     }
 
+    /// Resend and cancel are a swipe away, and in the row's menu for anyone who does not swipe.
     private func invitationRow(_ invitation: SentInvitation) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -153,16 +161,20 @@ struct TeamMembersSheet: View {
                 Text(TeamRole.named(invitation.role).title).font(.footnote).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 8)
-            Button("Resend") { run { try await resend(invitation) } }
-                .font(.callout).foregroundStyle(Theme.link).frame(minHeight: 44)
-                .accessibilityLabel(Text("Resend") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
-                .accessibilityIdentifier("resend-\(invitation.id)")
-            Button("Cancel") { cancelling = invitation }
-                .font(.callout).foregroundStyle(Theme.body).frame(minHeight: 44)
-                .accessibilityLabel(Text("Cancel") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
-                .accessibilityIdentifier("cancel-\(invitation.id)")
+            Menu {
+                Button { run { try await resend(invitation) } } label: { Label("Resend", image: "lucide-rotate-cw") }
+                Button(role: .destructive) { cancelling = invitation } label: { Label("Cancel invitation", image: "lucide-x") }
+            } label: {
+                LucideIcon("ellipsis").foregroundStyle(Theme.muted).frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .disabled(busy)
+            .accessibilityLabel(Text("More") + Text(verbatim: ", ") + Text(invitation.inviteeEmail))
+            .accessibilityIdentifier("invitation-menu-\(invitation.id)")
         }
-        .buttonStyle(.plain).disabled(busy)
+        .swipeActions {
+            Button("Cancel", role: .destructive) { cancelling = invitation }.tint(.red)
+            Button("Resend") { run { try await resend(invitation) } }.tint(.blue)
+        }
     }
 
     // MARK: Actions
@@ -200,23 +212,9 @@ struct TeamMembersSheet: View {
         loaded = true
     }
 
-    private func invite() async throws {
-        let address = trimmedEmail
-        let delivered = try await NuphosAPI.invite(token: store.token, teamId: team.id, email: address, role: inviteRole)
-        notice = delivered ? String(localized: "Invitation sent to \(address).") : undelivered(address)
-        // Keep what the administrator typed while the request was in flight.
-        if trimmedEmail == address { email = "" }
-        await load()
-    }
-
     private func resend(_ invitation: SentInvitation) async throws {
         let delivered = try await NuphosAPI.resendInvitation(token: store.token, teamId: team.id, id: invitation.id)
         notice = delivered ? String(localized: "Invitation sent again to \(invitation.inviteeEmail).") : undelivered(invitation.inviteeEmail)
-    }
-
-    /// The invitation exists but no email went out, so the invitee has to be told another way.
-    private func undelivered(_ address: String) -> String {
-        String(localized: "The invitation for \(address) was created, but its email could not be sent. Tell them to join from the Nuphos app.")
     }
 
     private func cancel(_ invitation: SentInvitation) async throws {
@@ -240,4 +238,80 @@ struct TeamMembersSheet: View {
         // The sheet's onDismiss reloads the teams; doing it here would re-render this sheet under another team.
         dismiss()
     }
+}
+
+/// An address and a role, sent from the top bar as iOS sends a new message. The sheet stays until the
+/// server answers, so a refusal shows under the address it refused.
+private struct InviteByEmailSheet: View {
+    let store: AgentStore
+    let team: Team
+    let sent: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var role = TeamRole.editor
+    @State private var sending = false
+    @State private var failure: String?
+    @FocusState private var focused: Bool
+
+    private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool { address.wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Email address", text: $email)
+                        .textContentType(.emailAddress).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.send).onSubmit { if valid { send() } }
+                        .focused($focused)
+                        .accessibilityIdentifier("invite-email")
+                    Picker("Role", selection: $role) {
+                        ForEach(TeamRole.allCases) { Text($0.title).tag($0) }
+                    }
+                } footer: {
+                    if let failure { Text(failure).foregroundStyle(Theme.attention) }
+                }
+                .listRowBackground(Theme.surface)
+            }
+            .disabled(sending)
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas)
+            .navigationTitle("Invite by email")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(sending) }
+                ToolbarItem(placement: .confirmationAction) {
+                    if sending {
+                        ProgressView()
+                    } else {
+                        Button("Send", action: send).disabled(!valid).accessibilityIdentifier("send-invitation")
+                    }
+                }
+            }
+            .interactiveDismissDisabled(sending)
+            .task { focused = true }
+        }
+    }
+
+    private func send() {
+        let address = address
+        sending = true
+        failure = nil
+        Task {
+            defer { sending = false }
+            do {
+                let delivered = try await NuphosAPI.invite(token: store.token, teamId: team.id, email: address, role: role)
+                sent(delivered ? String(localized: "Invitation sent to \(address).") : undelivered(address))
+                dismiss()
+            } catch {
+                failure = TeamRosterError.message(for: error)
+            }
+        }
+    }
+}
+
+/// The invitation exists but no email went out, so the invitee has to be told another way.
+private func undelivered(_ address: String) -> String {
+    String(localized: "The invitation for \(address) was created, but its email could not be sent. Tell them to join from the Nuphos app.")
 }

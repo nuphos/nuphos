@@ -1,8 +1,9 @@
 import XCTest
 
 /// An administrator opens the members from the team switcher, changes a role, removes a member, invites
-/// by email and resends or cancels an invitation. A refusal is shown in words. Uses a copy of the
-/// fixture, rewritten while the app runs: the app reads it again on every request.
+/// by email from its own sheet and resends or cancels an invitation from its menu or by swiping. A refusal
+/// is shown in words. Uses a copy of the fixture, rewritten while the app runs: the app reads it again on
+/// every request.
 final class TeamMembersUITests: XCTestCase {
     private let team = "64b5f1c2e4b0a1d2c3e4f5a6"
     private var live: URL!
@@ -42,27 +43,29 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons["Remove Selina Kyle"].tap()
         XCTAssertTrue(waitForNo(app.staticTexts["Selina Kyle"]), "The removed member is still listed")
 
-        // Resending too soon is told; cancelling asks first.
-        app.buttons["resend-v2"].tap()
+        // Resending too soon is told, from the row's menu; cancelling, swiped, asks first.
+        app.buttons["invitation-menu-v2"].tap()
+        app.buttons["Resend"].tap()
         XCTAssertTrue(app.staticTexts["This invitation was just sent. Try again in a few minutes."].waitForExistence(timeout: 5))
         try respond("GET /teams/\(team)/invitations", ["invitations": [["id": "v2", "inviteeEmail": "lucius@fox.example", "role": "VIEWER"]]])
-        app.buttons["cancel-v1"].tap()
+        app.staticTexts["alfred@pennyworth.example"].swipeLeft()
+        app.buttons["Cancel"].firstMatch.tap()
         app.buttons["Cancel invitation"].tap()
         XCTAssertTrue(waitForNo(app.staticTexts["alfred@pennyworth.example"]), "The cancelled invitation is still listed")
 
         // Inviting needs an address, then says it went out.
+        let field = openInvite()
         XCTAssertFalse(app.buttons["send-invitation"].isEnabled)
-        let field = app.textFields["invite-email"]
-        field.tap()
-        field.typeText("barbara@gordon.example")
+        field.typeText("barbara")
+        XCTAssertFalse(app.buttons["send-invitation"].isEnabled, "An address without a domain can be sent")
+        field.typeText("@gordon.example")
         app.buttons["send-invitation"].tap()
         XCTAssertTrue(app.staticTexts["Invitation sent to barbara@gordon.example."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Invite by email"].exists, "The sheet stayed after sending")
 
         // An invitation whose email did not go out says so instead.
         try respond("POST /teams/\(team)/invitations", ["invitation": ["id": "v5"], "emailSent": false])
-        field.tap()
-        field.typeText("oracle@gordon.example")
-        app.buttons["send-invitation"].tap()
+        openInvite().typeText("oracle@gordon.example\n")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'could not be sent'")).firstMatch.waitForExistence(timeout: 5))
     }
 
@@ -72,7 +75,7 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons["leave-team"].tap()
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         let bar = app.navigationBars["Team members"]
-        let close = bar.buttons["Close"]
+        let close = bar.buttons["Done"]
         XCTAssertTrue(close.waitForExistence(timeout: 2))
         XCTAssertFalse(close.isEnabled, "Closing early would reload teams before the leave request finishes")
         bar.swipeDown()
@@ -89,7 +92,7 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         XCTAssertTrue(app.staticTexts["You're the only administrator. Make someone else an administrator first."].waitForExistence(timeout: 5))
         let bar = app.navigationBars["Team members"]
-        bar.buttons["Close"].tap()
+        bar.buttons["Done"].tap()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 3))
     }
 
@@ -104,20 +107,28 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Team members"].waitForNonExistence(timeout: 2), "The sheet stayed after leaving")
     }
 
-    func testInviteKeepsEditsWhileSending() throws {
+    func testInviteSheetWaitsForTheServer() throws {
         launch()
+        // A refusal shows in the sheet, which stays with the address.
         try respond("POST /teams/\(team)/invitations", [
-            "invitation": ["id": "v5"], "emailSent": true
-        ], delayMs: 4000)
-        let field = app.textFields["invite-email"]
-        field.tap()
-        field.typeText("barbara@gordon.example")
+            "error": ["code": "invitation_already_exists", "message": "Exists"]
+        ], status: 409)
+        let field = openInvite()
+        field.typeText("alfred@pennyworth.example")
         app.buttons["send-invitation"].tap()
-        field.tap()
-        field.typeText(".org")
-        XCTAssertEqual(field.value as? String, "barbara@gordon.example.org")
-        XCTAssertTrue(app.staticTexts["Invitation sent to barbara@gordon.example."].waitForExistence(timeout: 6))
-        XCTAssertEqual(field.value as? String, "barbara@gordon.example.org")
+        XCTAssertTrue(app.staticTexts["That email already has a pending invitation."].waitForExistence(timeout: 5))
+        let bar = app.navigationBars["Invite by email"]
+        XCTAssertTrue(bar.exists, "The sheet closed after a refusal")
+
+        // While the server answers, nothing can be edited and the sheet cannot be closed.
+        try respond("POST /teams/\(team)/invitations", ["invitation": ["id": "v5"], "emailSent": true], delayMs: 4000)
+        app.buttons["send-invitation"].tap()
+        XCTAssertFalse(bar.buttons["Cancel"].isEnabled, "Cancelling early would hide the answer")
+        XCTAssertFalse(field.isEnabled, "The address can change while it is sent")
+        bar.swipeDown()
+        XCTAssertTrue(bar.exists, "The sheet dismissed while sending")
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 6), "The sheet stayed after sending")
+        XCTAssertTrue(app.staticTexts["Invitation sent to alfred@pennyworth.example."].exists)
     }
 
     func testScreenshotsInLightAndDark() throws {
@@ -127,8 +138,18 @@ final class TeamMembersUITests: XCTestCase {
             sleep(2)
             launch()
             shot("members-\(style)")
-            app.swipeUp()
-            shot("members-scrolled-\(style)")
+            app.buttons["member-menu-m2"].tap()
+            shot("member-menu-\(style)")
+            app.buttons["Editor"].tap()
+            app.staticTexts["alfred@pennyworth.example"].swipeLeft()
+            shot("invitation-swipe-\(style)")
+            app.staticTexts["Selina Kyle"].tap()
+            app.buttons["invitation-menu-v1"].tap()
+            shot("invitation-menu-\(style)")
+            app.buttons["Resend"].tap()
+            XCTAssertTrue(app.staticTexts["Invitation sent again to alfred@pennyworth.example."].waitForExistence(timeout: 5))
+            openInvite().typeText("barbara@gordon.example")
+            shot("invite-\(style)")
             app.terminate()
         }
     }
@@ -145,6 +166,15 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertTrue(app.buttons["team-members"].waitForExistence(timeout: 5))
         app.buttons["team-members"].tap()
         XCTAssertTrue(app.staticTexts["Bruce Wayne (you)"].waitForExistence(timeout: 5), "The members are not listed")
+    }
+
+    /// Opens the invitation sheet and returns its address field, ready to type into.
+    private func openInvite() -> XCUIElement {
+        app.buttons["invite-by-email"].tap()
+        let field = app.textFields["invite-email"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        if !(field.value(forKey: "hasKeyboardFocus") as? Bool ?? false) { field.tap() }
+        return field
     }
 
     private func member(_ id: String, _ name: String, _ role: String) -> [String: Any] {
