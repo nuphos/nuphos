@@ -74,7 +74,7 @@
     "frimousse": "0.4.0",
     "globals": "^17.5.0",
     "happy-dom": "^21.0.4",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^5.0.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.11.0",
     "monaco-editor": "^0.58.0",
