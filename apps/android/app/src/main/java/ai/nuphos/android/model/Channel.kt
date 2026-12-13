@@ -79,6 +79,8 @@ data class ChannelPost(
     val inboxRequest: String? = null,
     /** The emoji people and agents reacted with, grouped by emoji in the order they were first used. */
     val reactions: List<MessageReaction> = emptyList(),
+    /** The Nuphos objects it names, as cards under its words (#6602). */
+    val refs: List<EntityRef> = emptyList(),
 ) {
     fun isMine(viewerId: String?): Boolean = !isAgent && viewerId != null && senderId == viewerId
 
@@ -105,8 +107,9 @@ data class ChannelPost(
                 (part as? ChatPart.Other)?.value?.takeIf { it["type"]?.stringValue == "transfer-download" }
                     ?.get("groupId")?.stringValue?.takeIf { it.isNotEmpty() }
             }.distinct()
+            val refs = message.parts.mapNotNull { (it as? ChatPart.Other)?.value?.let(EntityRef::from) }.distinct()
             val text = display.text.trim()
-            if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty()) return null
+            if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty() && refs.isEmpty()) return null
             val sentAt = metadata["sentAt"]?.stringValue?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: message.createdAt
             val reply = metadata["replyTo"]
             val replyTo = reply?.get("authorName")?.stringValue?.takeIf { it.isNotEmpty() }?.let { author ->
@@ -116,7 +119,7 @@ data class ChannelPost(
                 SenderAvatar.trusted(sender["avatarURL"]?.stringValue), text, display.uploads, downloads, sentAt, replyTo = replyTo, runtime = sender["agentRuntime"]?.stringValue,
                 isRecord = record,
                 inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() },
-                reactions = message.reactions)
+                reactions = message.reactions, refs = refs)
         }
 
         /** The posts still on their way: the chat has not returned them yet. */

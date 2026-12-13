@@ -43,6 +43,8 @@ final class ChannelSession {
     /// Each posted file group's files, read once its post shows, so the chat
     /// shows without waiting on them; a card drawn before then reads its own (#3525).
     private(set) var files: [String: [TransferDownloadGroup.File]] = [:]
+    /// What each Nuphos object the posts name is now, for this viewer (#6602).
+    private(set) var entities: [EntityRef: ResolvedEntity] = [:]
     /// The latest send, so the transcript returns to the end for it.
     private(set) var lastSubmittedRowID: String?
     /// A post that could not be sent goes back into the composer.
@@ -189,6 +191,7 @@ final class ChannelSession {
                 if people != agents { agents = people }
             }
             await resolveFiles(of: stored)
+            await resolveEntities()
         } catch {
             // Cancelled (the chat closed, the app left the foreground): not a
             // failure, and not loaded, so the next poll reads it (#3620).
@@ -255,6 +258,33 @@ final class ChannelSession {
             }
         }
     }
+
+    var entitiesRead = ContinuousClock.now
+
+    /// Reads the objects the posts name, as cards or as links in their text: new ones at once,
+    /// all of them again every 30 s, as the desktop does, so a to-do done elsewhere shows done.
+    private func resolveEntities() async {
+        let refs = Array(Set(stored.flatMap { $0.refs + EntityRef.linked(in: $0.text) }))
+        let stale = ContinuousClock.now - entitiesRead > .seconds(30)
+        guard !refs.isEmpty, stale || refs.contains(where: { entities[$0] == nil }) else { return }
+        entitiesRead = .now
+        for start in stride(from: 0, to: refs.count, by: 50) {
+            let batch = Array(refs[start..<min(start + 50, refs.count)])
+            let body = JSONValue.object(["refs": .array(batch.map { .object(["kind": .string($0.kind.rawValue), "id": .string($0.id)]) })])
+            guard let read: Resolved = try? await WorkspaceAPI.request("teams/\(teamId)/entity-refs/resolve",
+                                                                     token: token, method: "POST", body: body) else {
+                // A failed read keeps what was read before; one never read shows as unavailable, as on the
+                // desktop, until the read 30 s on.
+                if !Task.isCancelled { for ref in batch where entities[ref] == nil { entities[ref] = .unavailable(ref) } }
+                continue
+            }
+            let found = Dictionary(read.refs.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
+            // One the answer leaves out is one the viewer cannot see.
+            for ref in batch { entities[ref] = found[ref] ?? .unavailable(ref) }
+        }
+    }
+
+    private struct Resolved: Decodable { let refs: [ResolvedEntity] }
 
     /// A file posted here, with fresh links, for anyone who can read the chat.
     func transferGroup(_ groupId: String) async throws -> TransferDownloadGroup {
