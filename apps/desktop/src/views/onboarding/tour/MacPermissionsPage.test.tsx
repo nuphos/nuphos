@@ -181,6 +181,11 @@ test('after Allow, Screen Recording still off offers Finder and a restart', asyn
   await act(() => page.buttons()[0].click())
   assert.match(page.container.textContent, /drag Nuphos from Applications into the list/)
   assert.match(page.container.textContent, /click − to remove it/)
+  // Quit and reopen is the main action, next to Later; Finder sits with the help.
+  assert.deepEqual(
+    page.buttons().map((b) => b.textContent),
+    ['Allow', 'Show Nuphos in Finder', 'Later', 'Quit and reopen Nuphos'],
+  )
 
   await page.click('Show Nuphos in Finder')
   await page.click('Quit and reopen Nuphos')
@@ -202,5 +207,6 @@ test('the Finder and restart help goes away once Screen Recording reads on', asy
 
   await wait(1_200)
   assert.doesNotMatch(page.container.textContent, /Show Nuphos in Finder/)
+  assert.doesNotMatch(page.container.textContent, /Quit and reopen Nuphos/)
   await page.unmount()
 })
