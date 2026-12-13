@@ -1,6 +1,6 @@
 // Named to run after bot-settings: it moves the Bot between runtimes, which clears its model.
 // #3308: a Bot whose computer is offline says so above the composer, in its chat and a group's.
-// #6838: in the group it says why and what next, and offers its owner the fix.
+// #6838: the group's composer and Share card say why and what next, and offer the owner the fix.
 import { randomUUID } from 'node:crypto'
 
 import {
@@ -85,6 +85,16 @@ export default {
         )
         .waitFor({ timeout: 60_000 })
       await shootBothThemes(page, 'presence-offline-group')
+      // The Share card's people list gives the Bot the same reason and next step.
+      await page.getByRole('button', { name: 'Share' }).first().click()
+      await page
+        .getByText(
+          'The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 30_000 })
+      await shootBothThemes(page, 'presence-offline-share')
+      await page.keyboard.press('Escape')
       // Its owner's fix opens the Bot's details, where its runtime is changed.
       await page.getByRole('button', { name: 'Switch runtime', exact: true }).click()
       await page
