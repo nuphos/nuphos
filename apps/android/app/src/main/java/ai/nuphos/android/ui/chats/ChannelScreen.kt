@@ -96,9 +96,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.model.EntityRef
+import ai.nuphos.android.model.ResolvedEntity
 import ai.nuphos.android.model.ChatRow
 import ai.nuphos.android.session.RuntimeObservation
 import ai.nuphos.android.ui.chat.ActivityText
+import ai.nuphos.android.ui.chat.ConversationTriggersSheet
 import ai.nuphos.android.model.ChannelPostJump
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
@@ -202,15 +205,21 @@ fun ChannelScreen(
         if (onOpenTask != null && auth.aiAllowed && AiAccess.revision == taskConsent && store.workspaceRevision == taskWorkspace &&
             store.selectedTeam?.id == session.teamId) onOpenTask(id)
     }
+    // A to-do, Inbox card or Trigger a post named, open over the chat (#6602).
+    var shownEntity by remember(session) { mutableStateOf<ResolvedEntity?>(null) }
+    // An object a post names opens where it lives, once read and only if the viewer may see it.
+    val openLink: (String) -> Unit = { url ->
+        val ref = EntityRef.from(url)
+        if (ref == null) onLink(url)
+        else session.entities[ref]?.takeIf { it.opens }?.let { if (ref.kind == EntityRef.Kind.thread) openTask(ref.id) else shownEntity = it }
+    }
     // The Bot's own Task, opened from the title bar and its details card alike, under one visibility check.
     val openBotTask: (() -> Unit)? = if (canOpenTask && onOpenTask != null && bot != null) {
         { openTask(bot.sessionId) }
     } else null
-    // What the Bot dispatched, and the state of conversations its posts link, come from the Tasks list,
-    // read again while the chat is on screen; a group chat that links one reads it too.
-    val linksConversations = session.posts.any { PostLinks.linksAny(it.text) }
-    LaunchedEffect(store, botFace?.id, linksConversations, lifecycle) {
-        if (botFace == null && !linksConversations) return@LaunchedEffect
+    // What the Bot dispatched comes from the Tasks list, read again while its chat is on screen.
+    LaunchedEffect(store, botFace?.id, lifecycle) {
+        if (botFace == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 store.reload()
@@ -386,7 +395,7 @@ fun ChannelScreen(
                     modifier = Modifier.align(Alignment.CenterStart))
                 else -> {
                     val consent = AiAccess.revision
-                    ChannelTranscript(session, items, viewerId, onLink, allowed = {
+                    ChannelTranscript(session, items, viewerId, openLink, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
                     }, viewer = auth.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) },
                         workOf = { id -> openBotTask?.takeIf { id == botFace?.id } })
@@ -440,6 +449,13 @@ fun ChannelScreen(
                 waking = bot?.runtimeId?.takeIf { pausedBox != null }?.let { ChannelSession.BoxWake(it) })
         }
         }
+    }
+    val entity = shownEntity
+    if (entity != null && auth.token != null) {
+        val bot = entity.sessionId
+        if (entity.ref.kind == EntityRef.Kind.trigger && bot != null) {
+            ConversationTriggersSheet(auth.token!!, session.teamId, bot, opening = entity.ref.id) { shownEntity = null }
+        } else EntitySheet(entity, auth.token!!, session.teamId, onOpenTask = ::openTask) { shownEntity = null }
     }
     if (inboxOpen && botFace != null) {
         val consent = AiAccess.revision
@@ -977,7 +993,7 @@ internal fun bubblesMeet(row: ChannelItem?, newer: ChannelItem?, around: AroundP
     if (!sameRun(row, newer)) return false
     val above = (row as ChannelItem.Post).post
     val below = (newer as ChannelItem.Post).post
-    return above.bubbled && below.bubbled && above.downloads.isEmpty() && around.reactions(above).isEmpty() &&
+    return above.bubbled && below.bubbled && above.downloads.isEmpty() && above.refs.isEmpty() && around.reactions(above).isEmpty() &&
         below.uploads.isEmpty() && !around.sendingFiles(above) && !around.sendingFiles(below) && !around.wakeLine(below)
 }
 
@@ -1068,17 +1084,11 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
                     if (post.text.isNotEmpty()) {
                         val store = LocalAgentStore.current
-                        // Links to other conversations on their own closing lines show as cards under the words.
-                        val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
-                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
-                        val body: @Composable () -> Unit = {
-                            if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead)
-                            links.forEach { ConversationLinkRow(it, onLink) }
-                        }
-                        // Selecting takes the cards' titles too, so a post of links alone still has words to select.
+                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
+                        val chips = rememberEntityChips(shown, session.entities, onLink)
                         if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { body() }
-                        } else body()
+                            MarkdownText(shown, onLink = onLink, compact = true, chips = chips)
+                        } else MarkdownText(shown, onLink = onLink, compact = true, chips = chips)
                     }
                 }
             }
@@ -1088,6 +1098,8 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             // An agent's files show below its words, every group in one grid.
             if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
+            // The objects it names, under its words (#6602).
+            if (post.refs.isNotEmpty()) EntityTray(post.refs, session.entities) { onLink(it.ref.url) }
             // Under the bubble on its side, as on Desktop; the add button joins the chips once there are some.
             ai.nuphos.android.ui.chat.ReactionChips(reactions, viewer, if (canReact) setReaction else null,
                 if (canReact) ({ picking = true }) else null, alignEnd = mine)
