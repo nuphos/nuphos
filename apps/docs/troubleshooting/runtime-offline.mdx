@@ -160,7 +160,7 @@ You'll know it worked when Nuphos says **Antigravity is now signed in** and the 
 You don't have to sign in with a Google account. You can give Antigravity a Gemini API key, or use Vertex AI in your Google Cloud project.
 
 <Note>
-  Setting `GEMINI_API_KEY` in your terminal doesn't reach Nuphos. Nuphos runs `agy` with its own settings, so enter the key in Nuphos instead.
+  In the Nuphos desktop app, setting `GEMINI_API_KEY` in your terminal doesn't reach Antigravity, so enter the key in Nuphos under **Custom provider** instead. On a server or Docker container running `nuphos agent`, the operator's `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL` (or Vertex AI variables when `AGY_ADC_AUTH` is set) are passed through from its environment.
 </Note>
 
 <Steps>
