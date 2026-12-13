@@ -136,9 +136,9 @@ final class BotPresenceUITests: XCTestCase {
     /// owner; the viewer's own Bot gets the fix.
     func testGroupChatBotsSayWhyTheyCannotReplyInLightAndDark() throws {
         defer { XCUIDevice.shared.appearance = .light }
-        var shots: [Data] = []
+        var brightness: [CGFloat] = []
         for style in ["light", "dark"] {
-            XCUIDevice.shared.appearance = .light
+            XCUIDevice.shared.appearance = style == "dark" ? .dark : .light
             let app = try launch(groupChat, open: "Launch planning")
             XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
             app.buttons["bot-details-entry"].tap()
@@ -153,24 +153,33 @@ final class BotPresenceUITests: XCTestCase {
                 "This Bot’s runtime was deleted. Ask the Bot’s owner to fix this."))
             XCTAssertFalse(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("This Bot"),
                            "A Bot that can reply carries a note")
-            // Switched while the sheet is open, as a person would from Control Center.
-            if style == "dark" { XCUIDevice.shared.appearance = .dark }
             sleep(2)
-            let screen = XCUIScreen.main.screenshot()
-            shots.append(screen.pngRepresentation)
+            let screen = app.screenshot()
+            brightness.append(meanBrightness(screen.image))
             let attachment = XCTAttachment(screenshot: screen)
             attachment.name = "bot-presence-ios-group-bots-notes-\(style)"
             attachment.lifetime = .keepAlways
             add(attachment)
             app.terminate()
         }
-        XCTAssertNotEqual(shots[0], shots[1], "The dark screenshot is the light one: the appearance did not change")
+        XCTAssertGreaterThan(brightness[0], 0.5, "The light screenshot is not light")
+        XCTAssertLessThan(brightness[1], 0.5, "The dark screenshot is not dark: the appearance did not change")
     }
 
     private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 10) -> Bool {
         let end = Date().addingTimeInterval(timeout)
         while !element.label.contains(text), Date() < end { usleep(200_000) }
         return element.label.contains(text)
+    }
+
+    /// The screen's average brightness, from 0 for black to 1 for white.
+    private func meanBrightness(_ image: UIImage) -> CGFloat {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        context?.interpolationQuality = .medium
+        if let image = image.cgImage { context?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
+        return CGFloat(Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2])) / (3 * 255)
     }
 
     private func shot(_ name: String) {
