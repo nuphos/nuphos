@@ -15,16 +15,21 @@ import java.util.zip.ZipInputStream
  */
 class PhoneRuntimeBundle(context: Context) {
     private val app = context.applicationContext
-    // A split install can move the native libraries without restarting this process.
-    private val nativeDir: File
-        get() = File(app.packageManager.getApplicationInfo(app.packageName, 0).nativeLibraryDir)
+    private val bundledDir = File(app.applicationInfo.nativeLibraryDir)
+
+    private fun executableDir(): File? {
+        if (File(bundledDir, NODE).canExecute()) return bundledDir
+        // A split install can move the native libraries without restarting this process.
+        val updated = app.packageManager.getApplicationInfo(app.packageName, 0).nativeLibraryDir
+        return File(updated).takeIf { File(it, NODE).canExecute() }
+    }
 
     val available: Boolean
-        get() = File(nativeDir, NODE).canExecute() && runCatching { app.assets.open(ASSET).close() }.isSuccess
+        get() = executableDir() != null && runCatching { app.assets.open(ASSET).close() }.isSuccess
 
     /** The runtime started for [account]: Node runs `phone.cjs` from the unpacked bundle, in the account's own directory. */
     fun command(account: PhoneAccount): PhoneRuntimeCommand {
-        val nativeDir = this.nativeDir
+        val nativeDir = checkNotNull(executableDir()) { "The phone runtime executable is unavailable" }
         val bundle = install(nativeDir)
         val certificates = File(bundle, CERTIFICATES).path
         return PhoneRuntimeCommand(

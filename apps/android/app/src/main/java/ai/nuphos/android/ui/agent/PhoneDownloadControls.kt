@@ -71,7 +71,6 @@ internal fun PhoneDownloadControls(status: DownloadStatus, download: RuntimeDown
             if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
         }
-        if (status == DownloadStatus.Failed(Failure.Unsupported)) return@Column
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (status != DownloadStatus.Installing) {
                 TextButton(onClick = cancel, modifier = Modifier.testTag("this-phone-download-cancel")) {
@@ -79,8 +78,10 @@ internal fun PhoneDownloadControls(status: DownloadStatus, download: RuntimeDown
                 }
             }
             when (status) {
-                is DownloadStatus.Failed -> OutlinedButton(onClick = download::retry, modifier = Modifier.testTag("this-phone-download-retry")) {
-                    Text(stringResource(R.string.chat_retry))
+                is DownloadStatus.Failed -> if (status.reason != Failure.Unsupported) {
+                    OutlinedButton(onClick = download::retry, modifier = Modifier.testTag("this-phone-download-retry")) {
+                        Text(stringResource(R.string.chat_retry))
+                    }
                 }
                 DownloadStatus.Metered -> OutlinedButton(onClick = download::approveMetered) { Text(stringResource(R.string.agent_continue)) }
                 is DownloadStatus.Confirm -> OutlinedButton(onClick = {

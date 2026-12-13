@@ -39,6 +39,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,7 @@ import org.junit.runner.RunWith
 class PhoneDownloadFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val play = FakeDelivery()
+    private val store = object : PhoneRuntimeStore { override var enabledFor: String? = null }
     private val host = object : PhoneRuntimeHost {
         override var available = false
         override fun launch(account: PhoneAccount) = object : PhoneRuntimeProcess {
@@ -62,9 +64,7 @@ class PhoneDownloadFixtureDeviceTest {
             val scope = rememberCoroutineScope()
             val controller = remember {
                 PhoneRuntimeController(
-                    scope, Dispatchers.IO, host,
-                    object : PhoneRuntimeStore { override var enabledFor: String? = null },
-                    label = "Test", delivery = play,
+                    scope, Dispatchers.IO, host, store, label = "Test", delivery = play,
                 ) { PhoneAccount("http://127.0.0.1", "test", "") }.also { it.foregroundChanged(true) }
             }
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
@@ -182,6 +182,11 @@ class PhoneDownloadFixtureDeviceTest {
         compose.onNodeWithTag("this-phone-download-retry").assertDoesNotExist()
         compose.onNodeWithTag("this-phone-use").assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, play.starts) }
+        capture("light-unsupported")
+        compose.onNodeWithTag("this-phone-download-cancel").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertNull(store.enabledFor) }
+        compose.onNodeWithTag("this-phone-download").assertDoesNotExist()
+        compose.onNodeWithTag("this-phone-use").assertIsDisplayed()
     }
 
     @Test fun darkThemeAndLargeFontKeepRecoveryActionsVisible() {
