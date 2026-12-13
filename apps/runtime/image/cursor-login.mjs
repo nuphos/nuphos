@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
 import { runBrowserLogin } from './browser-login.mjs'
+import { networkEnv } from './network-env.mjs'
 
 // A computer running Cursor as a local agent names its own CLI and home.
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
@@ -45,6 +46,7 @@ export async function runCursorLogin({
     args: ['login'],
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
+      ...networkEnv(),
       ...cursorEnv(home),
       USERPROFILE: home,
       PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',

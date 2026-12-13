@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 const dockerfile = readFileSync(new URL('../image/Dockerfile', import.meta.url), 'utf8')
@@ -150,4 +150,28 @@ test('a joined container signs Claude in with a login script that reads the URL 
     pinned?.localeCompare('0.9.1', undefined, { numeric: true }) >= 0,
     `NUPHOS_AGENT_VERSION=${pinned}`,
   )
+})
+
+test('every sign-in CLI keeps the proxy and CA settings, wherever its wrapper is shipped', () => {
+  const image = new URL('../image/', import.meta.url)
+  // browser-login.mjs runs whatever environment its caller built.
+  const wrappers = readdirSync(image).filter(
+    (file) => file.endsWith('-login.mjs') && file !== 'browser-login.mjs',
+  )
+  const prepare = readFileSync(
+    new URL('../../desktop/local-runtime/prepare.mjs', import.meta.url),
+    'utf8',
+  )
+  const phone = readFileSync(
+    new URL('../../android/runtime/phone/bundle.mjs', import.meta.url),
+    'utf8',
+  )
+
+  assert.ok(wrappers.length > 10)
+  for (const file of wrappers)
+    assert.match(readFileSync(new URL(file, image), 'utf8'), /\bnetworkEnv\(/u, file)
+  // Its chmod fails the build if the COPY left it out.
+  assert.ok(dockerfile.includes('/opt/nuphos-runtime/network-env.mjs'))
+  assert.ok(prepare.includes(`'network-env.mjs'`))
+  assert.match(phone, /RUNTIME_FILES = \[[^\]]*'network-env\.mjs'/u)
 })
