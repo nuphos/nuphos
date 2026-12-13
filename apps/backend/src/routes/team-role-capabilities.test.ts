@@ -78,7 +78,7 @@ describe('team role capabilities', () => {
   test('every route is gated at the row’s lowest role', () => {
     const wrong = TEAM_ROLE_CAPABILITIES.flatMap((row) =>
       row.routes
-        .filter((route) => !LEVELS[row.minRole].includes(declared[route]))
+        .filter((route) => !LEVELS[row.minRole].includes(declared[route] ?? ''))
         .map((route) => `${row.id}: ${route} is ${declared[route] ?? 'not declared'}`),
     )
 

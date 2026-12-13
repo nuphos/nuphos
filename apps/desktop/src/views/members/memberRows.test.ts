@@ -1,16 +1,25 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { TEAM_ROLE_CAPABILITIES } from '../../types/team-role-capabilities.ts'
+import * as rows from './memberRows.ts'
 
-import { roleCapabilities, roleLabel } from './memberRows.ts'
+import type { TeamRole } from '../../types/team.ts'
 
-test('each role splits the whole capability table into what it can and can’t do', () => {
+/** What a role can and can't do, as the members screens list it (#6839). */
+function capabilities(role: TeamRole) {
+  assert.equal(typeof rows.roleCapabilities, 'function', 'memberRows has no roleCapabilities')
+
+  return rows.roleCapabilities(role)
+}
+
+test('each role splits the same capability list into what it can and can’t do', () => {
+  const all = [...capabilities('ADMINISTRATOR').can].sort()
+
+  assert.ok(all.length > 0)
   for (const role of ['VIEWER', 'EDITOR', 'ADMINISTRATOR'] as const) {
-    const { can, cannot } = roleCapabilities(role)
+    const { can, cannot } = capabilities(role)
 
-    assert.equal(can.length + cannot.length, TEAM_ROLE_CAPABILITIES.length, role)
-    assert.equal(new Set([...can, ...cannot]).size, TEAM_ROLE_CAPABILITIES.length, role)
+    assert.deepEqual([...can, ...cannot].sort(), all, role)
   }
 })
 
@@ -18,21 +27,24 @@ test('a Viewer can’t use credentials, an Editor can but can’t manage members
   const credentials = 'Use the team’s cloud, Kubernetes and Git credentials'
   const members = 'Invite people, change roles and remove members'
 
-  assert.ok(roleCapabilities('VIEWER').cannot.includes(credentials))
-  assert.ok(roleCapabilities('EDITOR').can.includes(credentials))
-  assert.ok(roleCapabilities('EDITOR').cannot.includes(members))
-  assert.deepEqual(roleCapabilities('ADMINISTRATOR').cannot, [])
+  assert.ok(capabilities('VIEWER').cannot.includes(credentials))
+  assert.ok(capabilities('EDITOR').can.includes(credentials))
+  assert.ok(capabilities('EDITOR').cannot.includes(members))
+  assert.deepEqual(capabilities('ADMINISTRATOR').cannot, [])
 })
 
 test('a higher role keeps everything the role below it can do', () => {
-  const viewer = roleCapabilities('VIEWER').can
-  const editor = roleCapabilities('EDITOR').can
-  const administrator = roleCapabilities('ADMINISTRATOR').can
+  const viewer = capabilities('VIEWER').can
+  const editor = capabilities('EDITOR').can
+  const administrator = capabilities('ADMINISTRATOR').can
 
+  assert.ok(viewer.length > 0)
+  assert.ok(editor.length > viewer.length)
+  assert.ok(administrator.length > editor.length)
   for (const item of viewer) assert.ok(editor.includes(item), item)
   for (const item of editor) assert.ok(administrator.includes(item), item)
 })
 
 test('the top role is called Administrator everywhere', () => {
-  assert.equal(roleLabel('ADMINISTRATOR'), 'Administrator')
+  assert.equal(rows.roleLabel('ADMINISTRATOR'), 'Administrator')
 })
