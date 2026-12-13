@@ -132,3 +132,16 @@ test('an install that succeeds but leaves the CLI unfound says so instead of sta
       : 'CodeBuddy installed, but Nuphos could not find it in /home/u/.local/bin.',
   )
 })
+
+test('an added Antigravity keeps its token in its own home, apart from the computer’s own sign-in', async () => {
+  const deps = instanceControllerDeps(
+    {
+      userEnv: () => Promise.resolve({ HOME: '/home/me' }),
+    } as unknown as LocalRuntimeControllerDeps,
+    'instance-dir',
+    'u1',
+    () => undefined,
+  )
+
+  assert.equal((await deps.userEnv()).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
+})

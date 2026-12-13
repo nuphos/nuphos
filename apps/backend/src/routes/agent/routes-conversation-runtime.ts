@@ -5,6 +5,7 @@ import {
   siteAskedFor,
 } from '@/lib/agent/db/pending-decision'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
+import { captureHumanInteraction } from '@/lib/agent/human-interaction'
 import { removePendingUserMessage } from '@/lib/agent/pending-messages'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { SECRET_NAME } from '@/lib/agent/tools-skilled/decision-secrets'
@@ -126,6 +127,9 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
   const removed =
     claimed && (await removePendingUserMessage(conversation.userId, sessionId, claimed.id))
   const answers = claimed?.chat?.decisionReplyTo
+
+  // A message taken from the queue was counted when it queued.
+  if (!queuedId && conversation.teamId) captureHumanInteraction(c, 'chat', conversation.teamId)
 
   // Someone else took it first, as a turn of its own: that turn resolves its request.
   if (claimed && !removed)

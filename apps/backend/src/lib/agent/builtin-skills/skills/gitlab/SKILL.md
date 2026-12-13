@@ -48,7 +48,7 @@ environment.
 
 ```bash
 # Reuse the helper from the nuphos-api skill (loads it if needed):
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}$1" "${@:2}"; }
+ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
 
 ac /teams/$TEAM/gitlab-bindings | python3 -m json.tool
 # → { "bindings": [ { "id": "...", "hostUrl": "https://gitlab.com", "username": "...", ... } ] }

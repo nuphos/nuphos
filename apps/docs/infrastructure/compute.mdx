@@ -1,0 +1,51 @@
+---
+title: "Compute & access"
+description: "Virtual machines, serverless, and direct shell access — across AWS, GCP, and more."
+---
+
+Beyond Kubernetes, Nuphos lets you work with the rest of your compute and get a
+shell where you need one.
+
+## Virtual machines
+
+Browse and inspect your instances — **EC2** and **Lightsail** on AWS, **Compute
+Engine** on GCP, **Linodes**, and **Zeabur** servers — with status, metrics, and
+details in one place.
+
+## Serverless
+
+Inspect **Lambda** functions (and invoke them) on AWS and **Cloud Run** services
+and revisions on GCP.
+
+## SSH terminal
+
+Open a shell directly to a VM — EC2, Lightsail, GCE, or a Zeabur server — from
+inside Nuphos, without managing keys yourself.
+
+## Port forwarding
+
+Forward a local port to a remote service (for example, a database inside a private
+network) and reach it from your machine. Active forwards are shown in the bottom
+bar so you always know what's open.
+
+<Tip>
+  The [agent](/agent/sessions) can use these same capabilities — ask it to check a
+  service over a forwarded port or run a diagnostic on an instance.
+</Tip>
+
+## Other providers and access requirements
+
+The Connect catalog also includes Tencent CVM, Alibaba ECS/SWAS, Volcengine ECS,
+Huawei ECS, Azure and Hetzner. Dedicated resource pages and agent CLI/API reach
+are different: the agent can use authorized operations beyond the resources
+listed in a GUI.
+
+SSH depends on provider IAM, network reachability and the instance's OS access.
+Ask the agent to check those prerequisites before promising a shell. Existing
+local CLI sign-ins are separate from connected-cloud credentials. For interactive
+work use a terminal; a one-off command's output is not a durable shell session.
+
+Before moving a coding task onto another computer, prepare its repository and
+files. See [Agents](/agent/sessions). Port forwarding requires an active tunnel;
+verify its target and close it after use rather than treating it as persistent
+network configuration.

@@ -26,12 +26,12 @@ const TEAM = {
 }
 
 useIdentity({
-  authenticateToken: (async (token: string) => {
+  authenticateSession: (async (token: string) => {
     const user =
       token === 'valid-admin-token' ? ADMIN : token === 'valid-non-admin-token' ? NON_ADMIN : null
 
     return user ? { user, cacheHit: false, provider: 'nuphos' as const } : null
-  }) as typeof identityActual.authenticateToken,
+  }) as typeof identityActual.authenticateSession,
   getTeamMembership: (async (userId: string) =>
     userId === ADMIN.id
       ? { role: 'ADMINISTRATOR' as const, team: TEAM }

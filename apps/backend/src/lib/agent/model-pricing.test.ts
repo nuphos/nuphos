@@ -65,8 +65,9 @@ describe('providerCostUsd', () => {
     expect(cost('gpt-6.2-sol')).toBeCloseTo(2 + 0.1 + 10, 6)
     expect(cost('gpt-6.2-astra')).toBeCloseTo(8 + 0.4 + 40, 6)
     expect(cost('gpt-6-astra')).toBeCloseTo(10 + 1 + 50, 6)
-    // Published only at the Flex tier, not the Standard one Codex runs at.
-    expect(cost('gpt-6.1-terra')).toBeUndefined()
+    expect(cost('gpt-6.3-astra')).toBeCloseTo(8 + 0.4 + 40, 6)
+    expect(cost('gpt-6.1-terra')).toBeCloseTo(1 + 0.05 + 5, 6)
+    expect(cost('gpt-6-luna')).toBeCloseTo(0.1 + 0.01 + 0.5, 6)
   })
 
   test('unknown model returns undefined, not 0', () => {

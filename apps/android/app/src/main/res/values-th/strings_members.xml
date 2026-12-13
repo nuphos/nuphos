@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">สมาชิกทีม</string>
+    <string name="members_entry">สมาชิก</string>
+    <string name="members_section_members">สมาชิก</string>
+    <string name="members_section_invitations">คำเชิญที่รอการตอบรับ</string>
+    <string name="members_invite_title">เชิญทางอีเมล</string>
+    <string name="members_email">ที่อยู่อีเมล</string>
+    <string name="members_role">บทบาท</string>
+    <string name="members_invite">เชิญ</string>
+    <string name="members_owner">เจ้าของ</string>
+    <string name="members_actions">การดำเนินการสำหรับ %1$s</string>
+    <string name="members_resend">ส่งอีกครั้ง</string>
+    <string name="members_cancel_invite">ยกเลิกคำเชิญ</string>
+    <string name="members_remove">นำออกจากทีม</string>
+    <string name="members_remove_confirm">นำ %1$s ออกจากทีมหรือไม่ เขาจะเข้าถึงไม่ได้ทันที</string>
+    <string name="members_cancel_confirm">ยกเลิกคำเชิญสำหรับ %1$s หรือไม่</string>
+    <string name="members_leave">ออกจากทีม</string>
+    <string name="members_leave_confirm">ออกจากทีมนี้หรือไม่ คุณจะเข้าถึงไม่ได้จนกว่าจะมีคนเชิญอีกครั้ง</string>
+    <string name="members_invited">ส่งคำเชิญถึง %1$s แล้ว</string>
+    <string name="members_invited_no_email">สร้างคำเชิญสำหรับ %1$s แล้ว แต่ส่งอีเมลไม่ได้</string>
+    <string name="members_resent">ส่งคำเชิญถึง %1$s อีกครั้งแล้ว</string>
+    <string name="members_resent_no_email">คำเชิญของ %1$s ยังใช้ได้ แต่ส่งอีเมลไม่ได้</string>
+    <string name="members_cancelled">ยกเลิกคำเชิญของ %1$s แล้ว</string>
+    <string name="members_role_changed">%1$s เป็น%2$sแล้ว</string>
+    <string name="members_removed">นำ %1$s ออกจากทีมแล้ว</string>
+    <string name="members_load_failed">โหลดสมาชิกทีมไม่ได้</string>
+    <string name="members_err_invalid_email">กรุณากรอกอีเมลที่ถูกต้อง</string>
+    <string name="members_err_invite">ส่งคำเชิญไม่ได้</string>
+    <string name="members_err_member">อัปเดตสมาชิกไม่ได้</string>
+    <string name="members_err_leave">ออกจากทีมไม่ได้</string>
+    <string name="members_err_owner_role">เปลี่ยนบทบาทของเจ้าของไม่ได้</string>
+    <string name="members_err_self_role">คุณเปลี่ยนบทบาทของตัวเองไม่ได้</string>
+    <string name="members_err_owner_remove">นำเจ้าของออกไม่ได้</string>
+    <string name="members_err_self_remove">คุณนำตัวเองออกไม่ได้ ให้ใช้ \"ออกจากทีม\" แทน</string>
+    <string name="members_err_last_admin">ทีมต้องมีผู้ดูแลอย่างน้อยหนึ่งคน</string>
+    <string name="members_err_owner_leave">เจ้าของออกจากทีมไม่ได้ ให้โอนหรือลบทีมก่อน</string>
+    <string name="members_err_last_admin_leave">คุณเป็นผู้ดูแลคนสุดท้าย ให้ตั้งคนอื่นเป็นผู้ดูแลก่อน</string>
+    <string name="members_err_member_gone">สมาชิกคนนั้นไม่อยู่แล้ว</string>
+    <string name="members_err_invite_gone">คำเชิญนั้นไม่มีอยู่แล้ว</string>
+    <string name="members_err_already_invited">อีเมลนั้นถูกเชิญแล้ว</string>
+    <string name="members_err_resend_too_soon">คำเชิญนี้เพิ่งส่งไป ลองอีกครั้งในอีกไม่กี่นาที</string>
+    <string name="members_err_forbidden">เฉพาะผู้ดูแลทีมเท่านั้นที่ทำได้</string>
+</resources>

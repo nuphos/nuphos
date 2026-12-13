@@ -76,6 +76,27 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
     }
 
+    /// Removed from the last team while away: the relaunch shows that team from the device, and
+    /// once the list comes back empty its questions leave the Inbox and the open one closes.
+    func testLosingTheLastTeamClearsTheInbox() throws {
+        let run = UUID().uuidString
+        app = launch(page: "inbox", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 15), "The Inbox did not load")
+        app.terminate()
+
+        responses["GET /teams"] = ["status": 200, "body": ["teams": [Any]()], "delayMs": 8000]
+        try listQuestions([deploy, notes, staging])
+        app = launch(page: "inbox", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox did not load")
+        openQuestion("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
+
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Ship it"])
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 20), .completed, "The last team's question stayed open")
+        shot("inbox-without-a-team")
+        XCTAssertFalse(listed("Roll out 1.4 to production?").exists, "The last team's question is still listed")
+    }
+
     /// The body of the answer the app sent for a question, once it has gone.
     private func answerBody(session: String, request: String) throws -> [String: Any] {
         try sentBody("POST /agent/conversations/\(session)/decisions/\(request)/answer")
@@ -1147,10 +1168,11 @@ final class InboxUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == %@ AND label == %@", "inbox.row", question)).firstMatch
     }
 
-    private func launch(page: String? = nil, extra: [String] = []) -> XCUIApplication {
+    private func launch(page: String? = nil, extra: [String] = [], env: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push"] + (page.map { ["-page", $0] } ?? []) + extra
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path, "NUPHOS_PREVIEW_REQUESTS": sent.path]
+            .merging(env) { $1 }
         app.launch()
         return app
     }

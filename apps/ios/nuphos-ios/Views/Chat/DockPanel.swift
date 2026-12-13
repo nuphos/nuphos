@@ -199,7 +199,7 @@ struct DockPanel: View {
     private func icon(_ destination: DockDestination, kind: String?) -> some View {
         switch destination {
         case .web(let url):
-            AsyncImage(url: Self.favicon(url)) { image in image.resizable().scaledToFit() } placeholder: {
+            CachedAsyncImage(url: Self.favicon(url)) { image in image.resizable().scaledToFit() } placeholder: {
                 LucideIcon("globe").foregroundStyle(Theme.muted)
             }
             .frame(width: 18, height: 18)

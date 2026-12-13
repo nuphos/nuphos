@@ -1,0 +1,67 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "enabledManagers": ["bun", "npm", "cargo", "gradle", "github-actions"],
+  "timezone": "Asia/Taipei",
+  "schedule": ["* 3-6 * * *"],
+  "updateNotScheduled": false,
+  "labels": ["dependencies"],
+  "commitBody": "Signed-off-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>",
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 3,
+  "vulnerabilityAlerts": { "enabled": false },
+  "automergeType": "pr",
+  "platformAutomerge": true,
+  "major": {
+    "dependencyDashboardApproval": true
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["bun"],
+      "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
+      "groupName": "Bun (non-major)",
+      "automerge": true
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
+      "groupName": "npm (non-major)",
+      "automerge": true
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
+      "groupName": "Cargo (non-major)",
+      "automerge": true
+    },
+    {
+      "matchManagers": ["gradle"],
+      "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
+      "groupName": "Gradle (non-major)",
+      "automerge": true
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
+      "groupName": "GitHub Actions (non-major)",
+      "automerge": true
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/desktop/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "desktop (non-major)"
+    },
+    {
+      "description": "Keep ACP adapters and their SDK pins together with runtime image testing.",
+      "matchFileNames": ["apps/runtime/image/**"],
+      "enabled": false
+    }
+  ]
+}

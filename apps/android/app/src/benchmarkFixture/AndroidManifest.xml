@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Benchmarks launch this by intent. It renders the real conversation screen over a synthetic backend. -->
+        <activity
+            android:name=".benchmark.BenchmarkFixtureActivity"
+            android:exported="true"
+            android:label="Benchmark fixture"
+            android:theme="@style/Theme.Nuphos"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

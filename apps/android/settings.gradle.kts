@@ -24,6 +24,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "nuphos-android"
 include(":app")
+// Performance measurement only; neither ships. See README.md, "Performance benchmarks".
+include(":benchmark")
+include(":baselineprofile")
 
 // Synthetic cross-UID sender is never part of a production build.
 if (providers.gradleProperty("nuphosIsolatedShareFixture").orNull == "true" || providers.gradleProperty("nuphosIsolatedPersistentShareFixture").orNull == "true") include(":share-sender")

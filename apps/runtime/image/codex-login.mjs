@@ -16,6 +16,8 @@ import { createInterface } from 'node:readline'
 import { stripVTControlCharacters } from 'node:util'
 import { pathToFileURL } from 'node:url'
 
+import { networkEnv } from './network-env.mjs'
+
 export function deviceCodePrompt(output) {
   const plain = stripVTControlCharacters(output)
   if (!plain.includes('https://auth.openai.com/codex/device')) return null
@@ -65,24 +67,17 @@ export async function removeApiKey(directory = CODEX_AUTH_DIRECTORY) {
 }
 
 /**
- * What an Android phone running this sign-in keeps from its own environment: the app's
- * library path and temporary directory, and its CA bundle and loopback proxy. Without
- * them the native Codex CLI there cannot load or reach OpenAI.
+ * What an Android phone running this sign-in keeps from its own environment besides its
+ * network settings: the app's library path and temporary directory, and the CA bundle
+ * Codex reads by its own name. Without them the native Codex CLI there cannot load or
+ * reach OpenAI.
  */
-export const ANDROID_LOGIN_ENV = [
-  'LD_LIBRARY_PATH',
-  'TMPDIR',
-  'SSL_CERT_FILE',
-  'CODEX_CA_CERTIFICATE',
-  'HTTPS_PROXY',
-  'HTTP_PROXY',
-  'NO_PROXY',
-]
+export const ANDROID_LOGIN_ENV = ['LD_LIBRARY_PATH', 'TMPDIR', 'CODEX_CA_CERTIFICATE']
 
 /**
  * The environment `codex login` runs with. It starts empty so the sign-in never inherits
- * transport keys, actor tokens, or another Codex login; on Android only the names in
- * `ANDROID_LOGIN_ENV` are added back.
+ * transport keys, actor tokens, or another Codex login; only the proxy and CA settings,
+ * and on Android the names in `ANDROID_LOGIN_ENV`, are added back.
  */
 export function loginEnvironment({
   home,
@@ -91,6 +86,7 @@ export function loginEnvironment({
   platform = process.platform,
 }) {
   return {
+    ...networkEnv(env),
     ...(platform === 'android'
       ? Object.fromEntries(
           ANDROID_LOGIN_ENV.filter((name) => env[name]).map((name) => [name, env[name]]),

@@ -4,6 +4,7 @@
     <string name="signing_in">Connexion…</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="account">Compte</string>
+    <string name="profile_close_account">Fermer la page du compte</string>
     <string name="done">Terminé</string>
     <string name="cancel">Annuler</string>
     <string name="try_again">Réessayer</string>
@@ -23,7 +24,6 @@
     <string name="couldnt_load_teams">Impossible de charger les équipes</string>
     <string name="loading_chats">Chargement des tâches…</string>
     <string name="page_agent">Tâches</string>
-    <string name="page_monitoring">Supervision</string>
     <string name="page_triggers">Déclencheurs</string>
     <string name="switch_page">Changer de page</string>
     <string name="approve">Approuver</string>

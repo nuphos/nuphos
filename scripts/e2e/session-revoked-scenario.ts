@@ -1,5 +1,5 @@
 // A session ended elsewhere (signed out from another device, or expired) while the app is open:
-// an agent route refuses it, and the app signs out instead of asking again and again.
+// an agent route refuses it, and the app signs out instead of asking again and again, saying why.
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
@@ -23,12 +23,17 @@ function revokeSessions(mongoUri: string, email: string): void {
 
 // Last: it signs the app out.
 export const sessionRevokedScenario: Scenario = {
-  name: 'a session revoked mid-use: an agent route refuses it and the app signs out',
+  name: 'a session revoked mid-use: an agent route refuses it and the app signs out, saying why',
   expected: /"status":401/,
   run: async (page, stack) => {
     revokeSessions(stack.mongoUri, stack.email)
     // The Chats list refresh polls every few seconds. The app signs out only if the refusal
     // still reads as `unauthorized` across IPC; it used to arrive as a bare message.
     await page.getByRole('button', { name: 'Continue with email' }).waitFor()
+    // It says why, after the reload that signing out takes.
+    await page.getByRole('heading', { name: 'Sign in again' }).waitFor()
+    await page
+      .getByText('Your session expired or was signed out. Sign in again to continue.')
+      .waitFor()
   },
 }

@@ -1,7 +1,7 @@
 import { getMyTeams } from '@/lib/identity'
 import { getCapabilities, toolResult } from '@/lib/mcp/protocol'
 import { nuphosAsk } from '@/routes/mcp/ask'
-import { botTools } from '@/routes/mcp/bot-scope'
+import { actsForPerson, agentTools, botTools } from '@/routes/mcp/bot-scope'
 import { nuphosCheck } from '@/routes/mcp/check'
 import {
   nuphosArchiveSession,
@@ -58,5 +58,7 @@ function allTools(ctx: McpCallContext): Record<string, ToolHandler> {
 export function toolsForContext(ctx: McpCallContext): Record<string, ToolHandler> {
   const botSessionId = ctx.cliToken?.principal.botSessionId
 
-  return botSessionId ? botTools(allTools(ctx), botSessionId) : allTools(ctx)
+  if (botSessionId) return botTools(allTools(ctx), botSessionId)
+
+  return actsForPerson(ctx) ? agentTools(allTools(ctx)) : allTools(ctx)
 }

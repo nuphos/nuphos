@@ -83,6 +83,15 @@ test('upload failures are visible and retried on a later reply', async (t) => {
   assert.equal(calls.length, 3)
 })
 
+test('without a backend URL the image is not sent anywhere', async (t) => {
+  const { state, calls } = await fixture(t)
+  const { NUPHOS_BACKEND_URL: _, ...rest } = env
+  state.env = rest
+  const source = '![x](%E7%95%AB%E9%9D%A2%20preview.png)'
+  assert.match(await nuphosUploadReplyImages(source, state), /could not be uploaded/)
+  assert.equal(calls.length, 0)
+})
+
 for (const provider of ['claude-code', 'codex'])
   test(`${provider}: split Markdown is uploaded before prompt completion, with plain text still streaming`, async (t) => {
     const { cwd, calls } = await fixture(t)

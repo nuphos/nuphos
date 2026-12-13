@@ -3,7 +3,8 @@ import { withoutBotWork } from './bot-work'
 import { after, decodeCursor, encodeCursor } from './conversations-cursor'
 import { attentionRows } from './one-card-per-desktop'
 import { OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
-import { agentConversations, escapeRegExp } from './shared'
+import { linkSearch, loadLinks } from './resource-links'
+import { agentConversations } from './shared'
 
 import type { AgentConversation } from './shared'
 import type { WithId } from 'mongodb'
@@ -121,22 +122,7 @@ export async function getConversations(
   }
   const search = options.search?.trim()
 
-  if (search) {
-    // Substring match, not full-text: history search targets short titles /
-    // first messages, where regex is predictable. The user/team index prefix
-    // keeps the scan bounded to the viewer's own documents.
-    const pattern = new RegExp(escapeRegExp(search), 'i')
-    // "1831" or "#1831" also finds the conversation a PR with that number is
-    // linked to; a Linear issue's identifier is part of its stored title.
-    const number = /^#?(\d{1,9})$/.exec(search)?.[1]
-
-    query.$or = [
-      { title: pattern },
-      { firstMessage: pattern },
-      { 'linkedResources.title': pattern },
-      ...(number ? [{ 'linkedResources.number': Number(number) }] : []),
-    ]
-  }
+  if (search) query.$or = await linkSearch(options.teamId, search)
   // A row's parents are listed whether or not they wait on anything: a question
   // nests under every conversation above it, as a thread does.
   const filters = { ...query, $and: [...(query.$and as unknown[])] }
@@ -204,6 +190,8 @@ export async function getConversations(
   const parents = options.withParents
     ? await listedParents(viewerUserId, scope, filters, conversations)
     : []
+
+  await loadLinks([...conversations, ...parents])
 
   return {
     conversations:

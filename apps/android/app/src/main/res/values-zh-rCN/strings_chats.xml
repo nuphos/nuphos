@@ -74,7 +74,6 @@
     <string name="chats_members_add_bot">添加 Bot</string>
     <string name="chats_members_your_bots">你的 Bot</string>
     <string name="chats_members_add_bot_note">添加你的 Bot 后，这里的每个人都能和它对话。需要批准的事项仍会在它自己的聊天中等你处理。</string>
-    <string name="chats_members_owner_only">只有所有者可以添加人员。</string>
     <string name="chats_members_you">%1$s（你）</string>
     <string name="chats_members_add">添加 %1$s</string>
     <string name="chats_members_leave">退出聊天</string>

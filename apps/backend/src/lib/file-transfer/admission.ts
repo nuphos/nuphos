@@ -5,8 +5,8 @@ import { fileTransferAdmissions } from '@/models'
 
 // Operational protection for the shared temporary store. Identical for every
 // team: no paid tier, entitlement, wallet or upgrade path. Fixed UTC hours mean
-// at most two windows can be consumed across an hour boundary.
-export const TRANSFER_GROUPS_PER_HOUR = 60
+// at most two windows can be consumed across an hour boundary. The only hourly
+// limit is the transfer volume; the number of transfers is not limited.
 export const TRANSFER_BYTES_PER_HOUR = 5 * 1024 * 1024 * 1024
 const HOUR_MS = 60 * 60 * 1000
 
@@ -25,6 +25,7 @@ export async function admitFileTransfer(
   try {
     await counters.updateOne(
       { _id: key },
+      // `count` is unused; 0 keeps pods that still gate on `count < 60` from refusing during a rolling deploy.
       { $setOnInsert: { count: 0, bytes: 0, expiresAt: new Date((hour + 2) * HOUR_MS) } },
       { upsert: true },
     )
@@ -33,12 +34,8 @@ export async function admitFileTransfer(
     if (!(error instanceof MongoServerError && error.code === 11000)) throw error
   }
   const result = await counters.updateOne(
-    {
-      _id: key,
-      count: { $lt: TRANSFER_GROUPS_PER_HOUR },
-      bytes: { $lte: TRANSFER_BYTES_PER_HOUR - bytes },
-    },
-    { $inc: { count: 1, bytes } },
+    { _id: key, bytes: { $lte: TRANSFER_BYTES_PER_HOUR - bytes } },
+    { $inc: { bytes } },
   )
 
   if (result.modifiedCount !== 1) {
@@ -48,7 +45,7 @@ export async function admitFileTransfer(
     throw new AppError(
       429,
       'file_transfer_rate_limited',
-      `File transfers are temporarily limited for this team. Try again after ${time} UTC.`,
+      `This team reached its hourly file transfer volume limit. Try again after ${time} UTC.`,
       { retryAfter: resetsAt.toISOString() },
     )
   }
@@ -57,14 +54,14 @@ export async function admitFileTransfer(
 }
 
 /**
- * Gives back what a transfer that never delivered its file took. The filter
- * keeps the counters from going below zero; the caller makes sure one transfer
+ * Gives back the bytes a transfer that never delivered its file took. The filter
+ * keeps the counter from going below zero; the caller makes sure one transfer
  * is refunded at most once. The key, not the current hour, picks the counter, so
  * an upload that crosses an hour boundary refunds the hour that admitted it.
  */
 export async function refundFileTransfer({ key, bytes }: AdmittedTransfer): Promise<void> {
   await fileTransferAdmissions().updateOne(
-    { _id: key, count: { $gte: 1 }, bytes: { $gte: bytes } },
-    { $inc: { count: -1, bytes: -bytes } },
+    { _id: key, bytes: { $gte: bytes } },
+    { $inc: { bytes: -bytes } },
   )
 }

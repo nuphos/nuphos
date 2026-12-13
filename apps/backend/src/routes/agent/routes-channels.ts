@@ -20,6 +20,7 @@ import {
 import { addConversationParticipants } from '@/lib/agent/db/participants'
 import { channelUploadPart, resolveChannelFiles } from '@/lib/agent/channel-attachments'
 import { greetFromTask } from '@/lib/agent/bot-onboarding'
+import { captureHumanInteraction } from '@/lib/agent/human-interaction'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { postChannelMessage } from '@/lib/agent/channel-chat'
@@ -274,9 +275,17 @@ channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
   const replyTo = await replyQuote(channel, body.replyTo)
 
   if (replyTo) metadata.replyTo = replyTo
-  await postChannelMessage(channel, { id, text, metadata, files: upload ? [upload] : [] })
+  const posted = await postChannelMessage(channel, {
+    id,
+    text,
+    metadata,
+    files: upload ? [upload] : [],
+  })
+
   // Speaking in a channel is joining it, as it is anywhere else.
   if (userId !== channel.userId) await addConversationParticipants(channel.sessionId, [userId])
+  // A resent id is the same message, counted once.
+  if (posted) captureHumanInteraction(c, 'channel', teamId, channel.group ? 'group' : 'bot_chat')
 
   return c.json({ id }, 201)
 })

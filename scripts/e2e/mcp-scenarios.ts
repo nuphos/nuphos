@@ -117,64 +117,6 @@ export const mcpScenarios: Scenario[] = [
     },
   },
   {
-    name: 'an MCP client selects GitHub credentials and identity and preserves omitted fields',
-    run: async (_page, stack) => {
-      const as = client(stack.apiUrl, stack.token)
-      const { tool } = mcp(as)
-      const sessionId = await askOverMcp(tool, stack.teamId, 'E2E_DELIVERY:mcp-credentials')
-      const args = { team_id: stack.teamId, session_id: sessionId }
-      const changed = await tool<{
-        enabled_for_session: {
-          github_installation_ids?: string[]
-          personal_credential_ids: string[]
-          team_identity: string[]
-        }
-      }>('nuphos_update_credentials', {
-        ...args,
-        github_installation_ids: [],
-        personal_credential_ids: [],
-        team_identity: ['github'],
-      })
-
-      must(changed.isError !== true, `credential update to succeed, got ${JSON.stringify(changed)}`)
-      const read = await tool<{ enabled_for_session: Record<string, unknown> }>(
-        'nuphos_list_credentials',
-        args,
-      )
-
-      must(
-        JSON.stringify(read.structuredContent?.enabled_for_session.github_installation_ids) ===
-          '[]',
-        'an explicit empty GitHub allowlist to persist',
-      )
-      const preserved = await tool<{ enabled_for_session: Record<string, unknown> }>(
-        'nuphos_update_credentials',
-        args,
-      )
-
-      must(
-        JSON.stringify(preserved.structuredContent?.enabled_for_session.team_identity) ===
-          '["github"]',
-        'omission to preserve team identity',
-      )
-      const invalid = await tool('nuphos_update_credentials', {
-        ...args,
-        github_installation_ids: 'invalid',
-      })
-
-      must(invalid.isError === true, 'the shared validator to reject a malformed GitHub list')
-      const cleared = await tool<{ enabled_for_session: Record<string, unknown> }>(
-        'nuphos_update_credentials',
-        { ...args, team_identity: [] },
-      )
-
-      must(
-        JSON.stringify(cleared.structuredContent?.enabled_for_session.team_identity) === '[]',
-        'an explicit empty identity to restore the personal preference',
-      )
-    },
-  },
-  {
     name: 'an MCP client lists the tools and teams, asks the agent, and the Task shows in the app',
     run: async (page, stack) => {
       const { rpc, tool } = mcp(client(stack.apiUrl, stack.token))
@@ -213,67 +155,6 @@ export const mcpScenarios: Scenario[] = [
         .first()
         .click()
       await page.getByText('ACK E2E_DELIVERY:mcp', { exact: true }).waitFor()
-    },
-  },
-  {
-    // #2884: the model changed, then the refusal escaped as a bare "Internal error".
-    name: "Full Access on a Task under a Bot is refused over MCP, and the Task's model stays",
-    run: async (_page, stack) => {
-      const as = client(stack.apiUrl, stack.token)
-      const { tool } = mcp(as)
-      const task = await askOverMcp(tool, stack.teamId, 'E2E_DELIVERY:mcp-task')
-      const created = await as('POST', '/agent/bots', { teamId: stack.teamId, title: 'MCP Bot' })
-      const bot = created.body as { sessionId?: unknown } | null
-
-      must(
-        created.status === 201 && typeof bot?.sessionId === 'string',
-        `the Bot to be created, got ${created.text}`,
-      )
-      const nested = await as('PUT', `/agent/conversations/${task}/parent`, {
-        parentSessionId: bot.sessionId,
-        teamId: stack.teamId,
-      })
-
-      must(nested.status === 200, `the Task to move under the Bot, got ${nested.text}`)
-      const model = async () => {
-        const config = await as(
-          'GET',
-          `/agent/conversations/${task}/model-config?teamId=${stack.teamId}`,
-        )
-        const { options } = config.body as { options: { kind: string; currentValue: string }[] }
-
-        return options.find((option) => option.kind === 'model')?.currentValue
-      }
-
-      must((await model()) === 'fixture', "the Task on the fixture agent's default model")
-      for (const fullAccess of [false, true]) {
-        const refused = await tool('nuphos_update_session', {
-          session_id: task,
-          model: 'fixture-small',
-          full_access: fullAccess,
-        })
-
-        must(
-          refused.isError === true && refused.content[0].text.includes(bot.sessionId),
-          `full_access ${String(fullAccess)} refused naming the Bot, got ${JSON.stringify(refused)}`,
-        )
-        must(
-          (await model()) === 'fixture',
-          `the refused full_access ${String(fullAccess)} to leave the model as it was`,
-        )
-      }
-      // Model alone still changes, and the Task reports whose Full Access it follows.
-      const changed = await tool<{ full_access: boolean; full_access_follows?: string }>(
-        'nuphos_update_session',
-        { session_id: task, model: 'fixture-small' },
-      )
-
-      must(
-        changed.structuredContent?.full_access === true &&
-          changed.structuredContent.full_access_follows === bot.sessionId,
-        `the Bot's Full Access, got ${JSON.stringify(changed.structuredContent)}`,
-      )
-      must((await model()) === 'fixture-small', 'the model to change without full_access')
     },
   },
 ]

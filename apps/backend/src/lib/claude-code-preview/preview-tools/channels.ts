@@ -2,18 +2,19 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { agentFileParts, resolveChannelFiles } from '@/lib/agent/channel-attachments'
+import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
+import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
+import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
 import { toolError } from '@/lib/mcp/protocol'
 
-import { placeOnConversationRuntime } from '../session-execution-state'
-
 import { toolInputJsonSchema } from './ai-sdk-adapter'
+import { withFiles } from './channel-files'
 import {
   addableBots,
   answer,
@@ -25,9 +26,9 @@ import {
   speakerIn,
   teammates,
 } from './channel-members'
+import { requestOwner } from './decision-requests'
 import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
 
-import type { AgentConversation } from '@/lib/agent/db'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
 const read = z
@@ -71,6 +72,13 @@ const post = z
       .describe(
         'The index of the one message you answer: your post quotes it, as in its thread, unless it is the newest message.',
       ),
+    refs: z
+      .array(entityRef)
+      .max(10)
+      .optional()
+      .describe(
+        'Nuphos objects the post is about (a to-do, Trigger, Inbox card, Bot or Task), shown live under it as cards. A `decision` you pass is added for you. To name one mid-sentence instead, link it in `text` as [its title](nuphos://<kind>/<id>).',
+      ),
     decision: ownerDecision.optional(),
   })
   .strict()
@@ -95,49 +103,6 @@ const create = z
   .refine((input) => (input.people?.length ?? 0) + (input.agents?.length ?? 0) > 0, {
     message: 'Invite at least one person or Bot.',
   })
-const FILES_NOTE =
-  'Files posted with a message are already on this runtime at the paths listed with it: open them with your own tools.'
-
-/**
- * Puts the files posted with each message on this agent's runtime, as a
- * conversation's attachments are, and lists their local paths with it.
- */
-async function withFiles(
-  channel: AgentConversation,
-  self: AgentConversation,
-  page: Awaited<ReturnType<typeof readChannelMessages>>,
-) {
-  if (!page.messages.some((message) => message.uploads)) return page
-  const messages = await Promise.all(
-    page.messages.map(async ({ uploads, ...message }) => {
-      if (!uploads) return message
-      try {
-        const groups = await Promise.all(uploads.map((id) => resolveChannelFiles(channel, id)))
-        const files = groups.flatMap((group) =>
-          group.files.flatMap((file) =>
-            file.downloadUrl && file.size != null
-              ? [
-                  {
-                    name: file.fileName,
-                    url: file.downloadUrl,
-                    size: file.size,
-                    ...(file.contentType ? { mimeType: file.contentType } : {}),
-                  },
-                ]
-              : [],
-          ),
-        )
-        const paths = await placeOnConversationRuntime(self, files, self.userId)
-
-        return { ...message, files: files.map((file, i) => ({ name: file.name, path: paths[i] })) }
-      } catch (error) {
-        return { ...message, filesError: error instanceof Error ? error.message : String(error) }
-      }
-    }),
-  )
-
-  return { ...page, messages, note: page.note ? `${page.note} ${FILES_NOTE}` : FILES_NOTE }
-}
 
 /**
  * Opens a channel as the owner would from the app: theirs, with this agent (or
@@ -211,10 +176,9 @@ export function channelToolModule(): PreviewToolModule {
           'including in a turn the channel woke: nothing you write in this conversation is ' +
           'posted for you, and people there do not see your own chat. Write like a person in a ' +
           'group chat: short messages, one idea each, so split a longer answer into several ' +
-          'calls rather than one wall of text. When one or two quick tool calls cannot answer a ' +
-          'person, post one short line saying what you will do before going further, then post ' +
-          'results as they come in instead of staying silent until the end. No headings or long tables; attach images as files, not inside ' +
-          'tables. Post only when it has to do with you. A choice, approval or information ' +
+          'calls rather than one wall of text, and post results as they come in instead of ' +
+          'staying silent until the end. No headings or long tables; attach images as files, ' +
+          'not inside tables. Post only when it has to do with you. A choice, approval or information ' +
           'you need from your owner (the person you work for), even a small choice or an offer ' +
           'of a next step ("Want me to also run the tests?"), goes in a request_user_decision ' +
           'card, with at most one short post pointing to it, never a post that ends on the ' +
@@ -265,18 +229,39 @@ export function channelToolModule(): PreviewToolModule {
         const parsed = post.safeParse(args)
 
         if (!parsed.success) return toolError(parsed.error.message)
-        const { channelId: id, text, files = [], replyTo, decision } = parsed.data
+        const { channelId: id, text, files = [], replyTo, refs = [], decision } = parsed.data
 
         return answer(
           speakerIn(ctx, id).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
+            // Before the post, so it carries the card; the post goes out even if the card fails.
+            const asked = decision && (await askOwner(ctx, decision))
+            const requestId = (asked as { requestId?: unknown } | undefined)?.requestId
+            const cards =
+              typeof requestId === 'string' ? [{ kind: 'decision' as const, id: requestId }] : []
+            // Slack shows no Nuphos objects: an outside channel gets none.
+            const objects = channel.external
+              ? []
+              : [...refs.slice(0, 10 - cards.length), ...cards].map(entityRefPart)
 
-            await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
+            await postAsAgent(
+              id,
+              speaker,
+              text,
+              [...parts, ...objects],
+              replyTo,
+              undefined,
+              self.sessionId,
+            ).catch(async (err: unknown) => {
+              // A card whose post never went out points at nothing.
+              if (typeof requestId === 'string')
+                await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId)
+              throw err
+            })
             const posted = { posted: true, channelId: id, files: files.length }
 
-            // After the post, which points to it; the post stands even if the card fails.
-            if (decision) return { ...posted, decision: await askOwner(ctx, decision) }
+            if (decision) return { ...posted, decision: asked }
             // Only a hint: the post is already out, and a failed check changes nothing.
             const hint = await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined)
 

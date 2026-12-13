@@ -65,7 +65,7 @@ test('both fields of a card are accepted and read back exactly as they were save
     const [root, batch, index, file] = relative(workspace, paths[name]).split(sep)
 
     expect([root, index, file]).toEqual(['.nuphos-attachments', '0', name])
-    expect(batch).toStartWith('nuphos-attachments-')
+    expect(batch).toStartWith('nuphos-secret-')
     expect(fillProblem(fields(paths[name]))).toBeUndefined()
     const { data } = await readSecret(paths[name])
 
@@ -73,6 +73,17 @@ test('both fields of a card are accepted and read back exactly as they were save
   }
   expect(paths.EMAIL).not.toBe(paths.PASSWORD)
   expect(fillProblem(fields(paths.EMAIL, paths.PASSWORD))).toBeUndefined()
+})
+
+test('ordinary file operations cannot open a saved field', async () => {
+  for (const action of ['read', 'stat', 'upload', 'list']) {
+    const result = await ask<{ error?: string }>(new LocalFileStream(workspace), {
+      path: action === 'list' ? dirname(paths.EMAIL) : paths.EMAIL,
+      action,
+    })
+
+    expect(result.error).toBe('forbidden_path')
+  }
 })
 
 test('a file the card did not save is refused, by its path and again on the computer', async () => {

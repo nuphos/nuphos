@@ -1,0 +1,75 @@
+---
+title: "Linear"
+description: "Connect Linear so the agent can open, track, and close issues."
+---
+
+Nuphos connects to Linear through **OAuth** — you authorize once in the browser
+and there's no API key to manage. The agent can then work with issues in your
+workspace: file a ticket for an incident it found, comment progress, and close
+the issue when the fix is verified.
+
+## Connect
+
+<Steps>
+  <Step title="Start the authorization">
+    In **Connectors → Connect → Linear**, click **Authorize Linear**. Your
+    browser opens Linear's consent screen.
+  </Step>
+  <Step title="Approve the request">
+    Nuphos asks for **read and write** access — enough to read issues, teams,
+    and workflow states, and to create and update issues and comments.
+  </Step>
+  <Step title="Return to Nuphos">
+    Linear redirects back to the desktop app and the connection completes
+    automatically — there's nothing to copy and paste.
+  </Step>
+</Steps>
+
+The access token is stored encrypted. Re-authorizing the same workspace updates
+the existing connection instead of creating a duplicate.
+
+## In the Nuphos app
+
+Browse connected Linear teams and issues in Nuphos, or ask an agent to search
+and update them. Issue details and links let you continue work in context. The binding itself lives in
+**Connectors**, where its owner can change its
+[member list](/security/access-control) or remove it while it is
+private. Once it is shared, only an Administrator can.
+
+## What the agent can do for you
+
+The agent can create issues, comment on them, look up and search issues, and
+move them through your workflow states. The pattern that makes this shine is
+pairing it with your infrastructure connectors:
+
+- *"Investigate the elevated error rate — and file a Linear issue with what you
+  find."* — the agent diagnoses via your cloud and observability connectors,
+  then opens a ticket with the evidence.
+- As it works a fix, it **comments progress** on the issue, and when the fix is
+  verified it moves the issue to Done.
+- [Triggers](/agent/triggers) can kick off agents that track their work in
+  Linear without you in the loop for the paperwork.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+<Info>
+  The team connection acts as the Nuphos app. A selected **Personal Credential**
+  can author issues and comments as the member instead. Check the acting identity
+  before publishing; inviting someone into a session does not share your personal
+  Linear account.
+</Info>

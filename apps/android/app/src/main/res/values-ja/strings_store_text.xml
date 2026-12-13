@@ -52,8 +52,6 @@
     <string name="storetext_signin_active_now">現在アクティブ</string>
     <string name="storetext_signin_last_active_just_now">最終アクティブ：たった今</string>
     <string name="storetext_signin_last_active">最終アクティブ：%1$s前</string>
-    <string name="storetext_monitoring_status_unknown">不明</string>
-    <string name="storetext_monitoring_provider_failed">このプロバイダーを読み込めませんでした。更新してもう一度お試しください。</string>
     <string name="storetext_credentials_unavailable">利用不可</string>
     <string name="storetext_credentials_load_failed">IAM を読み込めませんでした。もう一度お試しください。</string>
     <string name="storetext_permission_auto_subtitle">リスクのあるコマンドは承認を求めます</string>

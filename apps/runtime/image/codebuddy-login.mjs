@@ -10,6 +10,8 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
+import { networkEnv } from './network-env.mjs'
+
 // A computer running CodeBuddy as a local agent names its own CLI and home.
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
 const CODEBUDDY = process.env.NUPHOS_AGENT_EXECUTABLE || 'codebuddy'
@@ -52,6 +54,7 @@ export async function runCodeBuddyLogin({
   const child = spawn(executable, ['--acp'], {
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
+      ...networkEnv(),
       HOME: home,
       PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
       TERM: 'dumb',

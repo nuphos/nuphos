@@ -14,7 +14,7 @@ NUPHOS_TOKEN) and configures gcloud to use it for the bound project. The token
 is saved under CLOUDSDK_CONFIG (default: ~/.config/gcloud) and gcloud's
 auth/access_token_file is pointed at it. Token lifetime is ~1h.
 
-Required env: NUPHOS_TOKEN. Optional env: CLOUDSDK_CONFIG, NUPHOS_BACKEND_URL (defaults to https://api.nuphos.ai).
+Required env: NUPHOS_TOKEN, NUPHOS_BACKEND_URL. Optional env: CLOUDSDK_CONFIG.
 EOF
   exit 1
 }
@@ -34,7 +34,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 # The ordinary team API recognizes a conversation token and applies the
 # session's service-account selection and permission-admin prohibition.
