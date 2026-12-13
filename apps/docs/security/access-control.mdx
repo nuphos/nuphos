@@ -21,12 +21,14 @@ or remove team connections, while **Editors** can use shared cloud credentials
 and manage items inside certain tools such as database changes and uptime
 monitors. [Teams & members](/collaboration/teams) lists each role's limits.
 
-A **Viewer** can use only a private connection that lists them, and can never
-receive cloud credentials or kubeconfigs. Those go only to Admins and Editors.
+A **Viewer** can run read-only queries on team databases and use non-cloud
+connections that are private to them alone (except GitHub and GitLab), plus
+their own personal accounts. A Viewer can never receive cloud credentials or
+kubeconfigs; those go only to Admins and Editors.
 
 ## Member lists on a connection
 
-Each connection has a **member list**: the team members who can use it. A
+Most connections have a **member list** (Slack, Discord and Lark installations do not): the team members who can use it. A
 connection is **private** while only the member who connected it, its owner, is
 on the list, and **shared** once it is open to other members or the whole team.
 
@@ -34,10 +36,12 @@ on the list, and **shared** once it is open to other members or the whole team.
   role, key or token or by signing in with OAuth, starts private to its owner
   unless the person connecting it picks who else can use it. No team setting
   shares new connections by default.
-- **The owner manages it while it is private.** While a connection is private,
-  its owner can change its list or remove it. Once it is shared, only an Admin
-  can change who may use it or remove it. An owner who is not an Admin asks
-  one, for example to make it private again.
+- **The owner controls access while it is private.** While a connection is
+  private, its owner can change its member list. Removing a connector still
+  requires the **Admin** role, so a non-Admin owner cannot remove their own
+  private connection. Once it is shared, only an Admin can change who may use
+  it or remove it. An owner who is not an Admin asks an Admin, for example to
+  remove a private connection or make a shared one private again.
 - **A private connection is its owner's alone.** An Admin who is not on the
   list cannot use it, change its list or remove it.
 - **An Admin can manage any shared connection.** An Admin can use, change the
@@ -55,7 +59,7 @@ on the list, and **shared** once it is open to other members or the whole team.
 An agent in a Task gets credentials only when all of these are true:
 
 - **The account is selected for the Task.** A new Task starts on **All**,
-  every credential you can use, including ones added later. Narrow the
+  every credential you can use, including ones added later (custom remote MCP servers stay opt-in). Narrow the
   selection when a Task should reach fewer accounts. See
   [Agents](/agent/sessions).
 - **Everyone it acts for is on the member list.** The person sending the
