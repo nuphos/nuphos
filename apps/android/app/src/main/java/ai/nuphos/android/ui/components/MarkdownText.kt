@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -628,8 +629,9 @@ private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Un
     val label = alt.ifBlank { stringResource(R.string.markdown_image_alt) }
 
     DisableSelection {
-        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            val availableWidth = maxWidth
+        // A channel bubble asks for intrinsic width. Keep every image state measurable without
+        // subcomposition: width and size express preferred dimensions clamped by the parent.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
             when (state) {
                 is AsyncImagePainter.State.Success -> {
                     val intrinsic = painter.intrinsicSize
@@ -638,14 +640,13 @@ private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Un
                     } else {
                         16f / 9f
                     }
-                    val targetWidth = minOf(availableWidth, MARKDOWN_IMAGE_MAX_HEIGHT * ratio)
-                    val targetHeight = (targetWidth / ratio).coerceAtMost(MARKDOWN_IMAGE_MAX_HEIGHT)
                     Image(
                         painter = painter,
                         contentDescription = label,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(width = targetWidth, height = targetHeight)
+                            .width(MARKDOWN_IMAGE_MAX_HEIGHT * ratio)
+                            .aspectRatio(ratio)
                             .clip(shape)
                             .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, shape)
                             .clickable(role = Role.Image) { previewing = true }
@@ -664,10 +665,7 @@ private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Un
                 else -> {
                     Box(
                         modifier = Modifier
-                            .size(
-                                width = minOf(availableWidth, MARKDOWN_IMAGE_PLACEHOLDER_WIDTH),
-                                height = MARKDOWN_IMAGE_PLACEHOLDER_HEIGHT,
-                            )
+                            .size(MARKDOWN_IMAGE_PLACEHOLDER_WIDTH, MARKDOWN_IMAGE_PLACEHOLDER_HEIGHT)
                             .clip(shape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .testTag("markdown-image-loading"),
