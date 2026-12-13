@@ -43,7 +43,7 @@ The tag tells you where to look.
 | **Needs sign-in** | Orange | The runtime on the owner's computer is signed out. | The owner signs in again. |
 | **Out of usage** | Orange | The runtime used up its plan's usage. Messages wait until the usage resets. | The owner waits for the reset or sets a fallback. |
 | **Offline** | Red | Nuphos can't reach the computer. It is off, asleep, offline, or restarting for an update. | The owner wakes or reconnects the computer. |
-| **Unavailable** | Red | The owner left the team, or the runtime the Bot uses was removed or turned off. | The owner, or a new Bot. |
+| **Unavailable** | Red | The owner left the team, or the runtime the Bot uses was removed. | The owner, or a new Bot. |
 
 {/* shot: bot-presence-online — A Bot in a member list tagged Online with a green dot */}
 
@@ -69,7 +69,7 @@ Work through these from the top. Stop at the first one that matches.
   </Step>
   <Step title="Offline: wake the computer">
     The tag says **Offline**. The owner's computer is off, asleep, offline,
-    or restarting.
+    or restarting. If the computer is a Box, see the next step.
 
     1. The owner opens the laptop or turns the computer on.
     2. They check that it has internet and that Nuphos is open on it.
@@ -112,8 +112,8 @@ Work through these from the top. Stop at the first one that matches.
 
     - The owner left the team. The Bot goes quiet for good. Ask someone on
       the team to add their own Bot to the chat.
-    - The runtime the Bot uses was removed or turned off. The owner picks
-      another runtime for the Bot, or turns the runtime back on.
+    - The runtime the Bot uses was removed. The owner picks another runtime
+      for the Bot.
   </Step>
   <Step title="The Bot was made private again">
     A Bot is private by default, and only its owner can make it public. When
@@ -127,8 +127,8 @@ Work through these from the top. Stop at the first one that matches.
   </Step>
   <Step title="Several Bots in one Group Chat">
     With several Bots in a Group Chat, each Bot decides whether a post is for
-    it. If the chat has a lead Bot, the other Bots usually leave general posts
-    to the lead.
+    it. If the chat has a Lead Bot, only the Lead is reminded about unanswered
+    posts — see [The Lead Bot](/team/group-chats#the-lead-bot).
 
     1. @mention the Bot you want an answer from.
     2. If the chat was created in Nuphos (which has no Lead setting), say in
