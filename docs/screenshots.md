@@ -49,15 +49,23 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
 A shot should come out byte for byte the same on every run, so a pull request
 shows only screens that really changed.
 
-- **Time.** `DOCS_SHOTS_NOW` (default `2026-11-02T09:00:00Z`) is "now".
+- **Time.** `DOCS_SHOTS_NOW` (default `2026-11-02T09:00:00Z`) is "now". It is
+  `NOW` in `sets.ts`.
   - The fixture stops the window's clock there with `page.clock`, so relative
     times and dates the app works out read the same.
+  - The seed writes the times no route lets it set, such as a post's or when a
+    computer was last online, relative to `NOW`, straight into the database.
   - Times the backend sends are real, such as when a member joined. Keep them out
     of the frame, or hide them with the `blank` option: their text goes, their
     space stays.
 - **Data.** Only the seeded, made-up team appears: Acme Studio, people at
   `example.com`. Never use real names, customers or accounts. Random ids stay out
   of the frame.
+  - The computer Desktop runs on is renamed, so the machine's host name never
+    shows. Its live CPU, memory and disk figures change, so leave its card out
+    with the `hide` option.
+  - The seed's other computers are fakes: the server stays connected until the
+    run ends, and the laptop goes offline once its Bot is made.
 - **Waiting.** Wait for a role or text to appear, never for a fixed time.
   Reduced motion still leaves CSS transitions running, so `shot` finishes them before capturing.
 - **Background.** `alone: true` covers the page behind a dialog with the
@@ -76,6 +84,7 @@ Run a new shot twice and check that the files match.
    - `pad`: CSS pixels kept around it. The default is 24.
    - `blank`: elements whose text changes between runs.
    - `alone`: hide what is behind it.
+   - `hide`: elements to leave out altogether, as if they were not there.
 4. Run `scripts/docs-shots.sh docs /tmp/shots -- -g <id>`. Look at both images.
 5. Use the shot in a page:
 

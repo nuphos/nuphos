@@ -6,12 +6,12 @@ import { dirname, join } from 'node:path'
 
 import { test as base } from '@playwright/test'
 
+import { NOW } from './sets.ts'
 import { readApp } from './setup.ts'
 
 import type { Locale, Theme } from './sets.ts'
 import type { CDPSession, Locator, Page } from 'playwright-core'
 
-export const NOW = new Date(process.env.DOCS_SHOTS_NOW ?? '2026-11-02T09:00:00Z')
 const OUT = process.env.DOCS_SHOTS_OUT ?? join(process.cwd(), 'target/docs-shots-png')
 const VIEWPORT = { width: 1440, height: 900 }
 
@@ -20,10 +20,13 @@ type Meta = { set: string; locale: Locale; theme: Theme; scale: number }
 export type ShotOptions = {
   /** CSS pixels of the page kept around the element. */
   pad?: number
-  /** Elements whose text changes between runs: their text is hidden, their box kept. */
+  /** Elements whose text changes between runs: their text, and their children's, is hidden,
+   *  their box kept. */
   blank?: Locator[]
   /** Cover the page behind the element, so its padding shows the window's background only. */
   alone?: boolean
+  /** Elements left out of the shot altogether, such as one whose live figures change. */
+  hide?: Locator[]
 }
 export type Shot = (target: Locator, options?: ShotOptions) => Promise<void>
 
@@ -104,12 +107,17 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
   shot: async ({ app: page }, use, testInfo) => {
     const { set, locale, theme, scale } = testInfo.project.metadata as Meta
 
-    await use(async (target, { pad = 24, blank = [], alone = false } = {}) => {
+    await use(async (target, { pad = 24, blank = [], alone = false, hide = [] } = {}) => {
       await target.waitFor()
       await page.evaluate(() => document.fonts.ready)
+      for (const element of hide)
+        await element.evaluate((node) => {
+          node.style.display = 'none'
+        })
       for (const element of blank)
         await element.evaluate((node) => {
-          node.style.color = 'transparent'
+          for (const each of [node, ...node.querySelectorAll<HTMLElement>('*')])
+            each.style.color = 'transparent'
         })
       // The element's top layer, the dialog's overlay say, gets the window's background and
       // loses what else it holds, such as a dimming backdrop, and the page behind it is hidden.

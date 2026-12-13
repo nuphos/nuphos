@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { startDesktop } from '../e2e/desktop.ts'
 import { artifacts, stopAll, until } from '../e2e/processes.ts'
 
-import { scene, seed } from './seed.ts'
+import { nameThisComputer, scene, seed } from './seed.ts'
+import { NOW } from './sets.ts'
 import { startShotsStack } from './stack.ts'
 
 const STATE = join(artifacts, 'shots-app.json')
@@ -30,7 +31,7 @@ export default async function setup() {
 
 async function start() {
   const stack = await startShotsStack()
-  const { teamId } = await seed(stack)
+  const { teamId, ownerToken, stop } = await seed(stack, NOW)
   const shellEnv = Object.fromEntries(
     ['ELECTRON_OVERRIDE_DIST_PATH', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH'].flatMap((key) =>
       process.env[key] ? [[key, process.env[key]]] : [],
@@ -53,10 +54,12 @@ async function start() {
   // Entering the sixth digit submits the form.
   await page.locator('input[placeholder="000000"]').fill(stack.signInCode(email) ?? '')
   await page.locator('input[placeholder="000000"]').waitFor({ state: 'detached' })
+  await nameThisComputer(stack, ownerToken)
 
   writeFileSync(STATE, JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId }))
 
   return async () => {
+    stop()
     await desktop.stop()
     await stopAll()
     rmSync(desktop.profile, { recursive: true, force: true })
