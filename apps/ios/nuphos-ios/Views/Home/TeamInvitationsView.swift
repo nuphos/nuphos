@@ -121,7 +121,8 @@ private struct TeamInvitationCard: View {
 }
 
 /// The role's one-line summary, opening onto what it can and can't do, so the answer is an informed one (#6839).
-private struct RoleCapabilityDisclosure: View {
+/// A received invitation and the invite sheet both show it.
+struct RoleCapabilityDisclosure: View {
     let role: String?
     let summary: String
     @State private var open = false

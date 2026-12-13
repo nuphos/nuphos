@@ -31,9 +31,12 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["old@accepted.example"].exists, "An answered invitation is listed")
         XCTAssertFalse(app.buttons["member-menu-507f1f77bcf86cd799439011"].exists, "The caller can change their own role")
 
-        // Changing a role refused by the backend says why, in words.
+        // Changing a role asks first, with what the role can do; a refusal by the backend says why, in words.
         app.buttons["member-menu-m3"].tap()
         app.buttons["Administrator"].tap()
+        XCTAssertTrue(text("Change Dick Grayson to Administrator?").waitForExistence(timeout: 5), "The role changed without asking")
+        XCTAssertTrue(text("Everything an Editor can do").exists, "The confirmation doesn't say what an Administrator can do")
+        app.buttons["Administrator"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["The owner's role can't be changed."].waitForExistence(timeout: 5))
 
         // Removing asks first, then reads the list again without the person.
@@ -121,14 +124,44 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertTrue(bar.exists, "The sheet closed after a refusal")
 
         // While the server answers, nothing can be edited and the sheet cannot be closed.
-        try respond("POST /teams/\(team)/invitations", ["invitation": ["id": "v5"], "emailSent": true], delayMs: 4000)
+        try respond("POST /teams/\(team)/invitations", ["invitation": ["id": "v5"], "emailSent": true], delayMs: 8000)
         app.buttons["send-invitation"].tap()
         XCTAssertFalse(bar.buttons["Cancel"].isEnabled, "Cancelling early would hide the answer")
         XCTAssertFalse(field.isEnabled, "The address can change while it is sent")
         bar.swipeDown()
         XCTAssertTrue(bar.exists, "The sheet dismissed while sending")
-        XCTAssertTrue(bar.waitForNonExistence(timeout: 6), "The sheet stayed after sending")
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "The sheet stayed after sending")
         XCTAssertTrue(app.staticTexts["Invitation sent to alfred@pennyworth.example."].exists)
+    }
+
+    func testTheInviteSheetAndRoleChangeSayWhatEachRoleCanDo() throws {
+        launch()
+        // The sheet starts on Editor and shows its summary in one line, closed.
+        _ = openInvite()
+        let editor = summary("Edits the team’s shared work")
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "The invite sheet doesn't say what an Editor can do")
+        XCTAssertFalse(row("can.use-credentials").exists, "The list shows before the summary is opened")
+        editor.tap()
+        XCTAssertTrue(row("can.use-credentials").waitForExistence(timeout: 5), "Editor's list lacks the credentials row")
+        XCTAssertTrue(row("cannot.manage-members").exists, "Editor's list doesn't say it can't manage members")
+
+        // Choosing Viewer changes the summary and the list.
+        app.buttons["Role, Editor"].tap()
+        app.buttons["Viewer"].tap()
+        XCTAssertTrue(summary("Sees the team’s work").waitForExistence(timeout: 5), "The summary didn't follow the chosen role")
+        XCTAssertTrue(row("cannot.use-credentials").waitForExistence(timeout: 5), "Viewer's list doesn't say it can't use credentials")
+        XCTAssertTrue(row("can.query-databases").exists, "Viewer's list lacks read-only queries")
+        app.navigationBars["Invite by email"].buttons["Cancel"].tap()
+
+        // Picking another role for a member asks first and says in full what that role can do; tapping away keeps the old one.
+        app.buttons["member-menu-m3"].tap()
+        app.buttons["Editor"].tap()
+        XCTAssertTrue(text("Change Dick Grayson to Editor?").waitForExistence(timeout: 5), "The role changed without asking")
+        XCTAssertTrue(text("Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.").exists,
+                      "The confirmation doesn't say what an Editor can do")
+        dismissPopover()
+        XCTAssertTrue(waitForNo(text("Change Dick Grayson to Editor?")), "The confirmation stays after cancelling")
+        XCTAssertEqual(app.buttons["member-menu-m3"].label, "Dick Grayson, Viewer", "Cancelling changed the role")
     }
 
     func testScreenshotsInLightAndDark() throws {
@@ -141,6 +174,12 @@ final class TeamMembersUITests: XCTestCase {
             app.buttons["member-menu-m2"].tap()
             shot("member-menu-\(style)")
             app.buttons["Editor"].tap()
+            app.buttons["member-menu-m3"].tap()
+            app.buttons["Editor"].tap()
+            XCTAssertTrue(text("Change Dick Grayson to Editor?").waitForExistence(timeout: 5))
+            shot("role-confirm-\(style)")
+            dismissPopover()
+            XCTAssertTrue(waitForNo(text("Change Dick Grayson to Editor?")))
             app.staticTexts["alfred@pennyworth.example"].swipeLeft()
             shot("invitation-swipe-\(style)")
             app.staticTexts["Selina Kyle"].tap()
@@ -150,6 +189,9 @@ final class TeamMembersUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Invitation sent again to alfred@pennyworth.example."].waitForExistence(timeout: 5))
             openInvite().typeText("barbara@gordon.example")
             shot("invite-\(style)")
+            summary("Edits the team’s shared work").tap()
+            XCTAssertTrue(row("can.use-credentials").waitForExistence(timeout: 5))
+            shot("invite-role-open-\(style)")
             app.terminate()
         }
     }
@@ -175,6 +217,25 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         if !(field.value(forKey: "hasKeyboardFocus") as? Bool ?? false) { field.tap() }
         return field
+    }
+
+    /// The role summary that starts with `text`, which opens onto the role's list.
+    private func summary(_ text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+    }
+
+    /// A confirmation shows as a popover with no Cancel button; tapping outside it cancels.
+    private func dismissPopover() {
+        // The empty foot of the members sheet; the popover's own dismiss region covers it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+    }
+
+    private func row(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func text(_ start: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
     private func member(_ id: String, _ name: String, _ role: String) -> [String: Any] {
