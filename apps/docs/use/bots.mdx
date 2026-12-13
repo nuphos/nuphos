@@ -5,7 +5,7 @@ description: "Create a Bot, pick where it runs and which model it uses, chat wit
 
 This page shows you how to create a Bot, chat with it, and decide who else can use it.
 
-A **Bot** is an AI teammate that belongs to you. It has a name and a face, it remembers your chats, and it can start **Tasks** — separate pieces of work with their own chat. See the [Glossary](/concepts) for other terms.
+A **Bot** is a teammate that remembers your work. It has a name and a face, belongs to you, and can start **Tasks** — separate pieces of work with their own chat. See the [Glossary](/concepts) for other terms.
 
 ## Create a Bot
 
@@ -60,7 +60,7 @@ A new Bot runs on the same runtime a new Task would use. You can change it at an
 
 You’ll know it worked when the **Runtime** and **Model** rows show your new choices.
 
-Only you, the Bot’s owner, can change these. Teammates can see them but not change them.
+Only you, the Bot’s owner, can change these. Teammates may see the runtime but can’t change either.
 
 {/* shot: bot-runtime-picker — The Bot details panel with the Runtime and Model rows open */}
 
@@ -96,8 +96,10 @@ You’ll know it worked when teammates can find the Bot and add it to their chat
 
 <Warning>
   A public Bot works with **your** access. When a teammate asks it to do
-  something, it uses your connected accounts and your computers. Only make a
-  Bot public if you’re happy for teammates to use that access.
+  something, it runs on your computer and uses the connections selected for it
+  that both you and that teammate are allowed to use (with no Admin
+  exception). Only make a Bot public if you’re happy for teammates to use that
+  access. See [Access control](/security/access-control).
 </Warning>
 
 When you turn **Public** off again:
