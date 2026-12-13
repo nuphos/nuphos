@@ -5,10 +5,13 @@
 import { randomUUID } from 'node:crypto'
 
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
+import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
 import { registerPreviewWait } from '../decision-waiter'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
+import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
 import { runtimeProvider } from '../runtime-provider'
 import { unattendedDeniedText } from '../unattended-permission'
@@ -24,14 +27,31 @@ export type AppApprovalDeps = {
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
   timeoutMs: number
+  ownerBotChat: (ctx: PreviewToolContext) => Promise<boolean>
+}
+
+/** The channels the conversation's running turn answers. */
+export async function turnChannels(ctx: PreviewToolContext): Promise<string[]> {
+  const userId = ctx.conversationOwnerUserId ?? ctx.userId
+  const run =
+    getLocalActiveAgentRun(userId, ctx.sessionId) ??
+    (await getActiveAgentRunForSession(userId, ctx.sessionId))
+
+  return run ? runChannels({ userId, sessionId: ctx.sessionId, streamId: run.streamId }) : []
 }
 
 const defaultDeps: AppApprovalDeps = {
-  bypass: getSessionBypass,
+  bypass: (...args) => getSessionBypass(...args),
   publish: publishPreviewFrame,
   register: registerPreviewWait,
   await: awaitDecisionOnce,
   timeoutMs: OPENAB_PERMISSION_DECISION_TIMEOUT_MS,
+  ownerBotChat: async (ctx) =>
+    askableInOwnerBotChat({
+      ...ctx,
+      conversationId: ctx.sessionId,
+      run: { channelIds: await turnChannels(ctx) },
+    }),
 }
 
 /** A card of its own, and the wait that parks the turn until someone answers it. */
@@ -116,8 +136,9 @@ async function refusal(
   deps: AppApprovalDeps,
 ): Promise<string | undefined> {
   if (await fullAccess(ctx, deps)) return undefined
-  // Nobody is there to answer an automatic turn's card.
-  if (ctx.turnOrigin === 'trigger') return unattendedDeniedText(`mcp__nuphos-tools__${name}`)
+  // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
+  if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
+    return unattendedDeniedText(`mcp__nuphos-tools__${name}`)
   const card = approvalCard(ctx, deps)
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })

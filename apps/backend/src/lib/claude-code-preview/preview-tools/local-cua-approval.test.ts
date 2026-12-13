@@ -31,6 +31,7 @@ function harness(overrides: Partial<AppApprovalDeps>) {
     },
     await: () => Promise.reject(new Error('unexpected wait')),
     timeoutMs: 1_000,
+    ownerBotChat: () => Promise.resolve(false),
     ...overrides,
   }
 
@@ -135,6 +136,7 @@ describe('approvedFirst', () => {
 
     return handlers[name]!({ command: 'ls' })
   }
+
   test('asks on a card in Auto mode on a runtime that does not ask, and runs once approved', async () => {
     const { deps, frames, waits } = harness({ await: decided('approved') })
     const result = await call(deps, { agentRuntime: 'opencode' })
@@ -176,6 +178,18 @@ describe('approvedFirst', () => {
     expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
     expect(ran).toEqual([])
     expect([frames, waits]).toEqual([[], []])
+  })
+
+  test("still asks an automatic turn in the owner's own Bot chat", async () => {
+    const { deps, waits } = harness({
+      await: decided('approved'),
+      ownerBotChat: () => Promise.resolve(true),
+    })
+    const result = await call(deps, { agentRuntime: 'opencode', turnOrigin: 'trigger' })
+
+    expect(result.isError).toBeUndefined()
+    expect(ran).toEqual(['local_exec ls'])
+    expect(waits).toHaveLength(1)
   })
 
   test('leaves the tools it was not given alone', async () => {

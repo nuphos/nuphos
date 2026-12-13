@@ -1,4 +1,5 @@
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
@@ -107,6 +108,7 @@ const presence = createMemoryPresenceStore()
 
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
 useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 const { localExecToolModule, resolveAvailableLocalExecDevices } = await import('./local-exec')
 
@@ -198,10 +200,10 @@ test('offers a terminal only on a computer whose runtime reports it can open one
 
 describe('approval on a runtime that does not ask', () => {
   const computerTools = {
-    local_upload: { device: 'locked', path: 'notes.txt', fileId: 'f' },
-    local_download: { device: 'locked', path: 'notes.txt' },
-    local_terminal: { device: 'locked', command: 'top' },
-    local_exec: { device: 'locked', command: 'ls' },
+    local_upload: { label: 'upload', device: 'locked', path: 'notes.txt' },
+    local_download: { label: 'download', device: 'locked', groupId: 'g1', path: 'notes.txt' },
+    local_terminal: { label: 'open', device: 'locked', action: 'open' },
+    local_exec: { label: 'list', device: 'locked', command: 'ls' },
     vault_get: { label: 'get', device: 'locked', owner: 'alice', item: 'note' },
   }
   const automatic = { ...ctx, turnOrigin: 'trigger' as const }
@@ -212,10 +214,10 @@ describe('approval on a runtime that does not ask', () => {
       const run = { ...automatic, agentRuntime: 'opencode' }
       const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
 
-      expect(result.isError).toBe(true)
       expect((result.content[0] as { text: string }).text).toStartWith(
         `Not run: nuphos-tools: ${name} needs approval`,
       )
+      expect(result.isError).toBe(true)
     },
   )
 
