@@ -404,7 +404,10 @@ mod tests {
         let homes = root.join(".nuphos/session-homes");
         use sha2::{Digest, Sha256};
         let hash = hex(&Sha256::digest(b"conversation"));
-        assert_eq!(hash, "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b");
+        assert_eq!(
+            hash,
+            "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b"
+        );
         let (out, _frames) = mpsc::unbounded_channel();
         drop(
             unix::start(
