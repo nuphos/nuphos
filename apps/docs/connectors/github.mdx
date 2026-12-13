@@ -15,7 +15,9 @@ copy or rotate.
 ## Before you start
 
 - You need the **Admin** role on your Nuphos team to install the team GitHub
-  App. Editors and Viewers can use it once an Admin shares it with them. See
+  App. Editors can use it once an Admin shares it with them. Viewers cannot use
+  a team GitHub connection; they can connect a personal GitHub account instead.
+  See
   [Teams and roles](/collaboration/teams).
 - On GitHub, you need permission to install apps on the organization or account
   you pick. For an organization, that is usually an organization owner.
@@ -39,9 +41,12 @@ copy or rotate.
 
     {/* manual-shot: github-app-install */}
   </Step>
-  <Step title="Come back to Nuphos">
-    After you approve on GitHub, it sends you back to the Nuphos app and the
-    dialog closes by itself. There is nothing to copy and paste.
+  <Step title="Authorize and confirm in your browser">
+    After you install the app, GitHub asks you to authorize Nuphos so it can
+    verify that you own the installation. Your browser then opens a **Connect
+    GitHub to Nuphos** page — click **Connect** to finish binding the
+    installation to your team. Only after you click **Connect** does the dialog
+    in Nuphos close.
   </Step>
 </Steps>
 
@@ -67,7 +72,7 @@ There are two ways a Bot or Task can act on GitHub:
 | **Who connects it** | An Admin | You |
 | **Where** | **Connectors** → GitHub | **Connectors** → **Personal** → GitHub |
 | **Shows up on GitHub as** | The Nuphos GitHub App | Your own GitHub login |
-| **Who can use it** | Members on its **Who can use it** list | Only you |
+| **Who can use it** | Admins and Editors on its **Who can use it** list | Only you |
 
 Use the team app for shared work like reviewing pull requests, reading CI runs,
 or opening issues for the team. Connect a **personal account** when you want
@@ -84,13 +89,17 @@ leave the organization.
 ## Who can use the connection
 
 - **Admin**: installs the app, and manages or removes any shared connection.
-- **Members on the list**: can select the connection for their Tasks and Bots.
+- **Admins and Editors on the list**: can select the connection for their Tasks and Bots. Viewers cannot use a team GitHub connection.
 - **The person who connected it**: is the only one who can use it while it is
   still private.
 
 A Bot or Task only reaches GitHub through a connection selected for it, and
-Nuphos checks the list again every time access is requested. Risky actions wait
-for your approval — see [Approvals](/agent/approvals).
+Nuphos checks the list again every time access is requested. Destructive or
+high-risk cloud changes wait for your approval; repository edits, pull requests
+and other routine GitHub actions follow
+[Auto Mode and Full Access](/security/auto-mode) and don't ask for approval
+unless you explicitly ask the agent to confirm first. See
+[Approvals](/agent/approvals).
 
 ## What you can ask for
 
@@ -103,13 +112,14 @@ for your approval — see [Approvals](/agent/approvals).
 ## Troubleshooting
 
 - **The dialog keeps waiting.** Finish the install in the browser tab GitHub
-  opened. If you closed it, click **Cancel**, then **Install GitHub App** again.
+  opened. If you closed it, click **Cancel**, reopen **Connect GitHub** from
+  **Connectors**, and click **Install GitHub App** again.
 - **A repository is missing.** Add it to the app's repository access on GitHub.
 - **You can't start the connection.** Only an Admin can install the team app.
   Ask an Admin, or connect your personal account instead.
 - **A Bot says it has no GitHub access.** Check that you are on the connection's
   **Who can use it** list and that the connection is selected for that Bot or
-  Task. See [Permission errors](/security/permission-admin).
+  Task. See [Access control](/security/access-control).
 
 ## Next steps
 

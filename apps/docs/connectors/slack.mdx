@@ -7,7 +7,7 @@ This page helps you add Nuphos to Slack so a **Bot** can answer your team right
 in a Slack channel. A Bot is a long-running helper with its own name, chat and
 connections (see the [Glossary](/concepts)).
 
-Setting up Slack takes two people at most:
+Setting up Slack splits into two roles:
 
 1. An **Admin** installs the Slack app and connects the channels.
 2. Each member chooses which of **their own** Bots answers in a channel.
@@ -44,7 +44,8 @@ Only an Admin can connect channels.
   </Step>
   <Step title="Link it in Nuphos">
     On the Slack connector page, open **Connect a channel** → **Link by ID**.
-    Enter the two IDs the form asks for and click **Link channel**. In Slack,
+    Check the prefilled **Workspace ID**, enter the **Channel ID**, and click
+    **Link channel**. In Slack,
     you can copy the channel ID from the bottom of the channel's details.
   </Step>
 </Steps>
@@ -101,7 +102,10 @@ owner, so it can't unlock the owner's connections.
 
 A Slack message wakes the Bot in its own chat in Nuphos. It uses its own
 connections and its own [permission mode](/security/auto-mode); a Slack message
-can't widen what it may use. Risky actions wait for your approval — see
+can't widen what it may use. Destructive or high-risk cloud changes wait for your
+approval; routine Slack replies and actions follow
+[Auto Mode and Full Access](/security/auto-mode) and don't ask for approval
+unless you explicitly ask the agent to confirm first. See
 [Approvals](/agent/approvals). You answer those in the Nuphos
 [Inbox](/desktop#inbox), not in Slack.
 
