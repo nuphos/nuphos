@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
@@ -30,6 +30,12 @@ const others = (count: number) =>
   Array.from({ length: count }, (_, i) => sent(`https://meet.google.com/other-${String(i)}`))
 
 const status = spyOn(recall, 'meetingBotStatus')
+
+// Test files share a process in CI, so a spy left in place would answer
+// recall.test.ts's own meetingBotStatus calls.
+afterAll(() => {
+  status.mockRestore()
+})
 
 beforeEach(() => {
   recent = []

@@ -1725,7 +1725,11 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           # Only loopback in this network namespace, so nothing the apps call reaches Nuphos Cloud.
-          sudo --preserve-env env PATH="$PATH" unshare -n sh -c \
+          # sudo-rs (Ubuntu 26.04) cannot keep the whole environment with --preserve-env, so
+          # the step's exported variables go through env instead, as GNU sudo -E kept them.
+          vars=()
+          while read -r name; do vars+=("$name=${!name}"); done < <(compgen -e)
+          sudo env "${vars[@]}" unshare -n sh -c \
             'ip link set lo up && exec setpriv --reuid="$1" --regid="$2" --init-groups xvfb-run --auto-servernum bun scripts/e2e/run-desktop-update.ts' \
             sh "$(id -u)" "$(id -g)"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

@@ -82,10 +82,13 @@ describe('local runtime tunnel during a Redis stall', () => {
       tunnel.receive(JSON.stringify({ t: 'pong' }))
       await tick(5)
       stalled = true
-      const before = frames.filter((frame) => frame.t === 'ping').length
+      const pings = () => frames.filter((frame) => frame.t === 'ping').length
+      const before = pings()
 
-      await tick(150)
-      expect(frames.filter((frame) => frame.t === 'ping').length).toBeGreaterThan(before + 5)
+      // Wait for the pings instead of a fixed 150 ms: a busy runner fires fewer
+      // 10 ms timers in that time, and a closed tunnel stops pinging either way.
+      for (let waited = 0; pings() <= before + 5 && waited < 2_000; waited += 10) await tick(10)
+      expect(pings()).toBeGreaterThan(before + 5)
       expect(closed).toBeUndefined()
     } finally {
       stalled = false
