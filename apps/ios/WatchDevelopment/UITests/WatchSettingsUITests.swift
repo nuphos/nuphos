@@ -29,9 +29,11 @@ final class WatchSettingsUITests: XCTestCase {
         let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch.bot.'"))
         let enable = app.buttons["watch.enable"]
         XCTAssertTrue(enable.waitForExistence(timeout: 6))
+        XCTAssertEqual(enable.label, "Enable sync")
         enable.tap()
         let unlink = app.buttons["watch.stop"]
         XCTAssertTrue(unlink.waitForExistence(timeout: 5))
+        XCTAssertEqual(unlink.label, "Stop sync")
         XCTAssertEqual(buttons.count, 0)
         XCTAssertTrue(app.staticTexts["watch.chooseOnWatch"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["watch.unsupportedOrigin"].exists)
