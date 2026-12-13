@@ -126,7 +126,7 @@ try {
 
   await botName.fill('Tour Bot')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.getByRole('button', { name: 'New Bot', exact: true }).waitFor({ timeout: 90_000 })
+  await page.getByText('I work in Claude Code on this computer').waitFor({ timeout: 90_000 })
 
   // The Bot was started on this computer's Claude Code, not the free computer.
   const pinned = (): { agentRuntime?: string; runtimeId?: string } | undefined => {
