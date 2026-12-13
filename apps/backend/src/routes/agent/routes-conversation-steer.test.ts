@@ -9,6 +9,7 @@ import { useConversationComputer } from '@/lib/test/doubles/conversation-compute
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { usePendingMessages } from '@/lib/test/doubles/pending-messages'
+import { usePosthog } from '@/lib/test/doubles/posthog'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 
@@ -24,11 +25,18 @@ const conversation = { sessionId: 'steer-1', userId, teamId, title: 'Chat' }
 let waiting: Record<string, unknown>[] = []
 const removed: string[] = []
 let refuse = false
+let agentRun = false
+let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 const pulled: unknown[] = []
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: userId } }),
+  authenticateToken: async () => ({ user: { id: userId }, ...(agentRun ? { agentRun } : {}) }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
+})
+usePosthog({
+  capture: (event, options) => {
+    events.push({ event, distinctId: options?.distinctId, properties: options?.properties })
+  },
 })
 useAgentDb({ getReadableConversation: async () => conversation })
 useConversationComputer({ canReplyIn: async () => true })
@@ -66,10 +74,10 @@ useDb({
 })
 
 const app = new Hono().route('/agent', agent).onError(errorHandler)
-const steer = (body: Record<string, unknown>) =>
+const steer = (body: Record<string, unknown>, headers: Record<string, string> = {}) =>
   app.request(`/agent/conversations/steer-1/steer?teamId=${teamId}`, {
     method: 'POST',
-    headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer test-token', 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   })
 
@@ -78,6 +86,8 @@ beforeEach(() => {
   pulled.length = 0
   removed.length = 0
   refuse = false
+  agentRun = false
+  events = []
 })
 
 test('a waiting decision answer steered in resolves its request', async () => {
@@ -119,4 +129,33 @@ test('a refused steer leaves the waiting message queued', async () => {
 
   expect(res.status).toBe(409)
   expect(removed).toEqual([])
+})
+
+test('a message a person steers into a running turn is captured as a chat message', async () => {
+  expect((await steer({ text: 'also this' }, { 'x-atlas-client': 'nuphos-ios/3.0' })).status).toBe(
+    200,
+  )
+  expect(events).toEqual([
+    {
+      event: 'user_interaction',
+      distinctId: userId,
+      properties: { surface: 'chat', platform: 'ios', team_id: teamId },
+    },
+  ])
+})
+
+test('a waiting message was captured when it queued, and is not captured again as a steer', async () => {
+  waiting = [{ id: 'q1', source: 'app', actorUserId: userId }]
+  await steer({ text: 'also this', queuedId: 'q1' })
+
+  expect(events).toEqual([])
+})
+
+test('a refused steer and an agent’s steer are not captured', async () => {
+  refuse = true
+  expect((await steer({ text: 'also this' })).status).toBe(409)
+  refuse = false
+  agentRun = true
+  expect((await steer({ text: 'also this' })).status).toBe(200)
+  expect(events).toEqual([])
 })

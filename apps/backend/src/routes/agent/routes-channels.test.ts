@@ -8,6 +8,7 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { usePosthog } from '@/lib/test/doubles/posthog'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -25,6 +26,10 @@ const MEMBERS = [OWNER, TEAMMATE]
 let viewer = OWNER
 // The CLI token the request was signed with, as `requireAuth` sets it.
 let token: CliTokenPrincipal | undefined
+// The request came with a token minted for an agent run.
+let agentRun = false
+// The product events the routes captured.
+let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
@@ -35,6 +40,11 @@ useAgentDb({
     appended.push(data)
 
     return true
+  },
+})
+usePosthog({
+  capture: (event, options) => {
+    events.push({ event, distinctId: options?.distinctId, properties: options?.properties })
   },
 })
 // The channels a Bot token's post woke, and as whose post.
@@ -86,18 +96,19 @@ const app = new Hono<{ Variables: AuthVariables }>()
 app.use('*', async (c, next) => {
   c.set('userId', viewer)
   if (token) c.set('cliToken', token)
+  if (agentRun) c.set('agentRun', true)
   await next()
 })
 app.route('/', channelRoutes)
 app.route('/', conversationParticipantsRoutes)
 app.onError(errorHandler)
 
-function send(method: string, path: string, body?: unknown) {
+function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const join = path.includes('?') ? '&' : '?'
 
   return app.request(`${path}${join}teamId=${TEAM}`, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
 }
@@ -136,6 +147,8 @@ async function agentIds(channelId: string) {
 beforeEach(() => {
   viewer = OWNER
   token = undefined
+  agentRun = false
+  events = []
   memory = portabilityDb()
   appended = []
   running = new Set()
@@ -446,6 +459,75 @@ describe('posting to a channel', () => {
       (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,
     ).toBe(403)
     expect(appended).toHaveLength(0)
+  })
+})
+
+describe('capturing a person posting to a channel', () => {
+  const post = (channelId: string, headers: Record<string, string> = {}) =>
+    send('POST', `/conversations/${channelId}/channel-messages`, { text: 'secret plan' }, headers)
+
+  test('a person in a group channel is captured once, with the app and no content', async () => {
+    const channelId = (
+      (await (await send('POST', '/channels', { group: true })).json()) as { sessionId: string }
+    ).sessionId
+
+    expect((await post(channelId, { 'x-atlas-client': 'nuphos-android/2.0.0' })).status).toBe(201)
+    expect(events).toEqual([
+      {
+        event: 'user_interaction',
+        distinctId: OWNER,
+        properties: {
+          surface: 'channel',
+          platform: 'android',
+          team_id: TEAM,
+          channel_kind: 'group',
+        },
+      },
+    ])
+  })
+
+  test('a 1:1 Bot chat says so, and a browser is the web platform', async () => {
+    const chatId = ((await (await send('POST', '/channels', {})).json()) as { sessionId: string })
+      .sessionId
+
+    await post(chatId, { 'user-agent': 'Mozilla/5.0' })
+    expect(events[0]?.properties).toEqual({
+      surface: 'channel',
+      platform: 'web',
+      team_id: TEAM,
+      channel_kind: 'bot_chat',
+    })
+  })
+
+  test('a Bot token, an agent token and an agent run post as agents and are not captured', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('bot-a', OWNER)
+    await agentConversations().updateOne(
+      { sessionId: channelId },
+      { $set: { agentSessionIds: ['bot-a'] } },
+    )
+    token = { id: 't', kind: 'agent', name: 'Bot', teamId: TEAM, botSessionId: 'bot-a' }
+    expect((await post(channelId)).status).toBe(201)
+    token = { id: 't', kind: 'agent', name: 'Script', teamId: TEAM }
+    expect((await post(channelId)).status).toBe(201)
+    token = undefined
+    agentRun = true
+    expect((await post(channelId)).status).toBe(201)
+    expect(events).toEqual([])
+  })
+
+  test('refused posts are not captured: empty text, no such channel, no reply access', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('agent-a', OWNER)
+    expect((await send('POST', `/conversations/${channelId}/channel-messages`, {})).status).toBe(
+      400,
+    )
+    expect((await post('agent-a')).status).toBe(404)
+    viewer = TEAMMATE
+    expect((await post(channelId)).status).toBe(403)
+    expect(events).toEqual([])
   })
 })
 

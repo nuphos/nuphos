@@ -8,6 +8,7 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { usePosthog } from '@/lib/test/doubles/posthog'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { agent } from './router'
@@ -34,6 +35,15 @@ useAgentDb({
     id === 'session' && team === TEAM ? conversation : null,
 })
 
+// The product events the routes captured.
+const events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
+
+usePosthog({
+  capture: (event, options) => {
+    events.push({ event, distinctId: options?.distinctId, properties: options?.properties })
+  },
+})
+
 // What each woken agent was told.
 const told: string[] = []
 
@@ -50,6 +60,7 @@ const app = new Hono().route('/agent', agent)
 app.onError(errorHandler)
 beforeEach(() => {
   told.length = 0
+  events.length = 0
   viewer = OWNER
   member = true
   agentRun = false
@@ -85,10 +96,10 @@ beforeEach(() => {
   memory.rows('agent_conversations').push(conversation)
 })
 
-function post(path: string, body: unknown, team = TEAM) {
+function post(path: string, body: unknown, team = TEAM, headers: Record<string, string> = {}) {
   return app.request(`/agent/conversations/session/decisions/${path}?teamId=${team}`, {
     method: 'POST',
-    headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer test-token', 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   })
 }
@@ -224,4 +235,49 @@ test('an invalid resolution is refused without changing the question', async () 
   expect((await resolve('question-1', 'navigated-away')).status).toBe(400)
   expect((await resolve('question-1', { $ne: null })).status).toBe(400)
   expect(statusOf('question-1')).toBe('open')
+})
+
+test('a person answering a card is captured once, with the app that sent it and no content', async () => {
+  const response = await post('question-1/answer', { text: 'Left' }, TEAM, {
+    'x-atlas-client': 'nuphos-ios/1.2.3',
+  })
+
+  expect(response.status).toBe(200)
+  expect(events).toEqual([
+    {
+      event: 'user_interaction',
+      distinctId: OWNER,
+      properties: { surface: 'decision', platform: 'ios', team_id: TEAM },
+    },
+  ])
+})
+
+test('an answer from a browser is the web platform', async () => {
+  await post('question-1/answer', { choices: ['Left'] }, TEAM, { 'user-agent': 'Mozilla/5.0' })
+
+  expect(events[0]?.properties).toMatchObject({ surface: 'decision', platform: 'web' })
+})
+
+test('refused answers are not captured: not a reader, not a member, a bad body, an agent run', async () => {
+  const answer = { choices: ['Left'] }
+
+  viewer = TEAMMATE
+  conversation.participantIds = []
+  expect((await post('question-1/answer', answer)).status).toBe(403)
+  member = false
+  expect((await post('question-1/answer', answer)).status).toBe(404)
+  member = true
+  viewer = OWNER
+  expect((await post('question-1/answer', {})).status).toBe(400)
+  agentRun = true
+  expect((await post('question-1/answer', answer)).status).toBe(403)
+  expect(events).toEqual([])
+})
+
+test('resolving, dismissing and snoozing a card are not answers and are not captured', async () => {
+  await resolve('question-1', 'answered')
+  await resolve('question-2', 'dismissed')
+  await snooze(inHours(1).toISOString(), 'question-2')
+
+  expect(events).toEqual([])
 })
