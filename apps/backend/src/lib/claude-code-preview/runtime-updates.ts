@@ -4,6 +4,7 @@ import { requestBoxUpdate } from './box-update'
 import { latestRuntimeRelease, newerRuntimeVersion, RUNTIME_RELEASES_URL } from './runtime-release'
 import { claudeCodePreviewRuntimeStatus } from './runtime-status'
 
+import type { BoxUpdateTarget } from './box-update'
 import type { RuntimeInstance } from './runtime-instances'
 import type { PreviewRuntimeStatus } from './runtime-status'
 
@@ -48,7 +49,9 @@ export async function requestRuntimeUpdate(
   teamId: string,
   instance: RuntimeInstance,
   actorId?: string,
+  target?: BoxUpdateTarget,
 ) {
-  if (instance.kind === 'local' && actorId) return requestBoxUpdate(teamId, instance.id, actorId)
+  if (instance.kind === 'local' && actorId)
+    return requestBoxUpdate(teamId, instance.id, actorId, target)
   throw new AppError(409, 'runtime_not_managed', 'Update this agent on its host.')
 }

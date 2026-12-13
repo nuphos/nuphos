@@ -72,18 +72,23 @@ const AGENTS = [
  * Idempotent, so an update runs it again. One at a time: a run whose request dropped may still
  * be going on the machine, and the next waits for it rather than installing beside it.
  */
-export const BOX_INSTALL_COMMAND = [
-  'set -e',
-  ...oneInstallAtATime([
-    PATHS,
-    `( ${AGENTS.join('\n')}\n) & agents=$!`,
-    // Always the newest CLI, so the same step installs a Box and updates one.
-    'curl -fsSL https://nuphos.ai/install | sh',
-    // So `nuphos` also works in the Box\'s own terminal, not only in the commands run here.
-    'grep -q .local/bin "$HOME/.profile" 2>/dev/null || echo \'export PATH="$HOME/.local/bin:$PATH"\' >> "$HOME/.profile"',
-    'wait $agents',
-  ]),
-].join('\n')
+export const BOX_INSTALL_COMMAND = installCommand(true)
+
+/** The install, with or without the agents: an update of Nuphos alone leaves each agent CLI as it is. */
+function installCommand(agents: boolean) {
+  return [
+    'set -e',
+    ...oneInstallAtATime([
+      PATHS,
+      ...(agents ? [`( ${AGENTS.join('\n')}\n) & agents=$!`] : []),
+      // Always the newest CLI, so the same step installs a Box and updates one.
+      'curl -fsSL https://nuphos.ai/install | sh',
+      // So `nuphos` also works in the Box\'s own terminal, not only in the commands run here.
+      'grep -q .local/bin "$HOME/.profile" 2>/dev/null || echo \'export PATH="$HOME/.local/bin:$PATH"\' >> "$HOME/.profile"',
+      ...(agents ? ['wait $agents'] : []),
+    ]),
+  ].join('\n')
+}
 
 /** Disk layout that takes effect from the next start, so it runs after the host is up. */
 export const BOX_MOUNTS_COMMAND = [
@@ -132,23 +137,30 @@ export const IMAGE_AGENTS_SHA256 = [
  * panels from before the browser launcher go, so each display writes the current one
  * (desktop-session.mjs). Run with `background: true`.
  */
-export const BOX_UPDATE_COMMAND = [
-  // Stopped, not killed: the service would start it again on the old CLI mid-install.
-  'systemctl --user stop nuphos-agent 2>/dev/null',
-  'pkill -f "[h]ost.mjs"; for i in $(seq 30); do pgrep -f "[h]ost.mjs" >/dev/null || break; sleep 1; done',
-  'pkill -9 -f "[h]ost.mjs"',
-  '(',
-  BOX_INSTALL_COMMAND,
-  BOX_MOUNTS_COMMAND,
-  // Only panels from before the browser launcher; ones that have it are the user's.
-  'grep -L web-browser.desktop "$HOME"/.nuphos/session-homes/*/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml | xargs -r rm -f',
-  // The written AGENTS.md (sent agents to /data/workspace and MACHINE.md) is emptied, not
-  // removed: instabox writes it again, links included, wherever it is missing. Only while it
-  // is exactly what was written; an edit keeps it, and the agents' links stay as they are.
-  `case "$(sha256sum "$HOME/AGENTS.md" 2>/dev/null | cut -d' ' -f1)" in ${IMAGE_AGENTS_SHA256.join('|')}) : > "$HOME/AGENTS.md" ;; esac`,
-  ') >> "$HOME/nuphos-update.log" 2>&1',
-  AGENT_COMMAND,
-].join('\n')
+export const BOX_UPDATE_COMMAND = updateCommand(BOX_INSTALL_COMMAND)
+
+/** The same update of Nuphos alone (target `runtime`): every agent CLI stays as it is. */
+export const BOX_RUNTIME_UPDATE_COMMAND = updateCommand(installCommand(false))
+
+function updateCommand(install: string) {
+  return [
+    // Stopped, not killed: the service would start it again on the old CLI mid-install.
+    'systemctl --user stop nuphos-agent 2>/dev/null',
+    'pkill -f "[h]ost.mjs"; for i in $(seq 30); do pgrep -f "[h]ost.mjs" >/dev/null || break; sleep 1; done',
+    'pkill -9 -f "[h]ost.mjs"',
+    '(',
+    install,
+    BOX_MOUNTS_COMMAND,
+    // Only panels from before the browser launcher; ones that have it are the user's.
+    'grep -L web-browser.desktop "$HOME"/.nuphos/session-homes/*/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml | xargs -r rm -f',
+    // The written AGENTS.md (sent agents to /data/workspace and MACHINE.md) is emptied, not
+    // removed: instabox writes it again, links included, wherever it is missing. Only while it
+    // is exactly what was written; an edit keeps it, and the agents' links stay as they are.
+    `case "$(sha256sum "$HOME/AGENTS.md" 2>/dev/null | cut -d' ' -f1)" in ${IMAGE_AGENTS_SHA256.join('|')}) : > "$HOME/AGENTS.md" ;; esac`,
+    ') >> "$HOME/nuphos-update.log" 2>&1',
+    AGENT_COMMAND,
+  ].join('\n')
+}
 
 export function connection(timeoutMs: number) {
   const box = config.box.instabox
