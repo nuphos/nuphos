@@ -65,7 +65,7 @@ export function nextCronRuns(expression: string, count = 3, timeZone = CRON_TIME
   try {
     const interval = parseUtcCron(expression, undefined, timeZone)
 
-    return Array.from({ length: count }, () => interval.next().toISOString())
+    return Array.from({ length: count }, () => interval.next().toDate().toISOString())
   } catch {
     return []
   }
