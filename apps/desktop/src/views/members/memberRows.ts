@@ -37,7 +37,7 @@ export function roleSummary(role: TeamRole): string {
       )
     case 'VIEWER':
       return t(
-        'Sees the team’s work and chats with Bots, but can’t edit shared work or use the team’s credentials.',
+        'Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
       )
   }
 }
@@ -48,6 +48,8 @@ function capabilityLabel(id: TeamRoleCapabilityId): string {
       return t('See the team’s members, Boards, dashboards and connected accounts')
     case 'chat':
       return t('Chat with Bots and work in tasks')
+    case 'query-databases':
+      return t('Run read-only queries on the team’s databases')
     case 'use-credentials':
       return t('Use the team’s cloud, Kubernetes and Git credentials')
     case 'edit-shared-work':

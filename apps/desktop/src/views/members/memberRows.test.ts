@@ -23,7 +23,7 @@ test('each role splits the same capability list into what it can and can’t do'
   }
 })
 
-test('a Viewer can’t use credentials, an Editor can but can’t manage members, an Administrator can do everything', () => {
+test('a Viewer can’t use cloud, Kubernetes or Git credentials, an Editor can but can’t manage members, an Administrator can do everything', () => {
   const credentials = 'Use the team’s cloud, Kubernetes and Git credentials'
   const members = 'Invite people, change roles and remove members'
 
@@ -31,6 +31,14 @@ test('a Viewer can’t use credentials, an Editor can but can’t manage members
   assert.ok(capabilities('EDITOR').can.includes(credentials))
   assert.ok(capabilities('EDITOR').cannot.includes(members))
   assert.deepEqual(capabilities('ADMINISTRATOR').cannot, [])
+})
+
+test('a Viewer can query the team’s databases, and its summary says so', () => {
+  const queries = 'Run read-only queries on the team’s databases'
+
+  assert.ok(capabilities('VIEWER').can.includes(queries))
+  assert.match(rows.roleSummary('VIEWER'), /runs read-only database queries/)
+  assert.doesNotMatch(rows.roleSummary('VIEWER'), /use the team’s credentials/)
 })
 
 test('a higher role keeps everything the role below it can do', () => {
