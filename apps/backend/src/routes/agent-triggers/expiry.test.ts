@@ -100,3 +100,13 @@ describe('PATCH persists expiresAt', () => {
     expect(await readBack()).toMatchObject({ expiresAt: OLD_EXPIRY.toISOString() })
   })
 })
+
+test('a Trigger read or changed names itself, so a post can show it live (#6602)', async () => {
+  const named = {
+    ref: { kind: 'trigger', id: triggerId.toHexString() },
+    uri: `nuphos://trigger/${triggerId.toHexString()}`,
+  }
+
+  expect(await (await patch({ name: 'Release gate' })).json()).toMatchObject(named)
+  expect(await readBack()).toMatchObject(named)
+})

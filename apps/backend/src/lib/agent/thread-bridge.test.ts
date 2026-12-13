@@ -297,6 +297,11 @@ describe('conversation-scoped thread tools', () => {
 
     expect(result.status).toBe('queued')
     expect(result.sourceThreadId).toBe('source')
+    // So a post can show it live (#6602).
+    expect(result).toMatchObject({
+      ref: { kind: 'thread', id: result.threadId },
+      uri: `nuphos://thread/${result.threadId}`,
+    })
     expect(shells[0]).toMatchObject({
       userId: 'owner',
       teamId: 'team',
