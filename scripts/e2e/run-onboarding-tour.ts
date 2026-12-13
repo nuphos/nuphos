@@ -78,15 +78,11 @@ try {
     .filter({ hasText: CLAUDE })
     .getByRole('button', { name: 'Sign in' })
     .click()
-  // Claude Code offers its account, an API key or a Vault token first.
-  await page
-    .getByRole('button', { name: /^Claude account with subscription/u })
-    .click({ timeout: 60_000 })
-  const code = page.getByPlaceholder('Paste code')
+  const code = page.getByLabel('If Claude shows an authorization code, paste it here.')
 
   await code.waitFor({ timeout: 60_000 })
   await code.fill('e2e-code#e2e-state')
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Submit code' }).click()
   await group(page, 'Ready to use')
     .getByRole('listitem')
     .filter({ hasText: CLAUDE })
