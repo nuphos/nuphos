@@ -32,7 +32,7 @@ Assume the reader has never used Nuphos and is not an engineer.
 - **Define terms once per page.** The first time a page uses a Nuphos term,
   explain it in one sentence and link to the Glossary on the
   [Concepts](concepts.mdx) page, for example "A **Bot** is an AI teammate that
-  belongs to you."
+  remembers your work."
 - **Use the same words everywhere.** Write Bot, Task, Group Chat, Inbox,
   computer, Box (cloud computer), runtime, connector, personal account, Admin,
   Editor and Viewer. Do not write device or workspace, and do not write session
@@ -51,7 +51,7 @@ Assume the reader has never used Nuphos and is not an engineer.
   plans.
 - **Link, don't repeat.** Instead of pasting the same explanation on many pages,
   write one sentence and link to the page that owns it, for example
-  `Risky actions wait for your approval. See [Approvals](/agent/approvals).`
+  `Destructive or high-risk cloud changes wait for your approval. See [Approvals](/agent/approvals).`
 - **Use site paths for links.** Link to `/use/bots`, not to a relative path or a
   file with the `.mdx` extension.
 - **Give every page frontmatter.** Each page needs a `title` and a one-sentence
@@ -67,17 +67,15 @@ There are two kinds of images, and they live in different folders.
 
 ### Screens of the Nuphos app
 
-Screenshots of the Nuphos app are captured automatically, in a light and a dark
-version, and saved as:
+Screenshots of the Nuphos app use a light and a dark version saved as:
 
 ```text
 /images/shots/<id>-light.avif
 /images/shots/<id>-dark.avif
 ```
 
-Do not add or edit files in `images/shots/` by hand. The folder is cleared and
-recreated each time the screenshots are captured. Show the pair with a
-`<Frame>`, so readers see the version that matches their theme:
+Show the pair with a `<Frame>`, so readers see the version that matches their
+theme:
 
 ```mdx
 <Frame caption="Pick who can see this Task.">
