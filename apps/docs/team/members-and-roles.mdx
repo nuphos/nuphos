@@ -67,6 +67,7 @@ Every member has exactly one role. Use this table to pick one.
 | Change the team name and picture | Yes | Yes | No |
 | Connect or remove team connections, webhooks and MCP servers | Yes | No | No |
 | Use cloud credentials and kubeconfigs | Yes | Yes | No |
+| Run read-only queries on team databases | Yes | Yes | Yes |
 | Manage database change proposals and uptime monitors | Yes | Yes | No |
 | Create a Box (cloud computer) from Nuphos | Yes | No | No |
 | Edit Boards | Yes | Yes | No |
@@ -74,7 +75,7 @@ Every member has exactly one role. Use this table to pick one.
 | Delete team Skills | Yes | No | No |
 | Write team memory and team Instructions | Yes | Yes | No |
 | Create Triggers | Yes | Yes | No |
-| Use a private non-cloud connection (for example Linear or Jira) that lists them | Yes | Yes | Yes |
+| Use a non-cloud connection that is private to them alone (except GitHub and GitLab) | Yes | Yes | Yes |
 | Use a teammate's computer | Only if shared | Only if shared | Only if shared |
 
 In short:
@@ -85,10 +86,11 @@ In short:
 - **Editor** works with Bots and Tasks, uses shared cloud credentials and
   tokens, manages database changes and uptime monitors on connected tools, and
   edits dashboards and Boards.
-- **Viewer** can see the team's pages but can't change connections, dashboards or
-  settings. A Viewer can't receive cloud credentials or kubeconfigs, even on a private
-  connection that lists them. They can still use private non-cloud connections (such as
-  Linear or Jira) that list them, as well as their own personal accounts.
+- **Viewer** can see the team's pages and run read-only queries on team databases, but
+  can't change connections, dashboards or settings. A Viewer can't receive cloud
+  credentials, kubeconfigs, or GitHub/GitLab tokens, even on a connection private to
+  them. They can still use other non-cloud connections that are private to them alone
+  (such as Linear or Jira), as well as their own personal accounts.
 
 <Warning>
   Being an Admin doesn't let you use other people's computers. Computer access comes
