@@ -10,6 +10,7 @@ import {
   AGENT_COMMAND,
   BOX_INSTALL_COMMAND,
   BOX_MOUNTS_COMMAND,
+  BOX_RUNTIME_UPDATE_COMMAND,
   BOX_UPDATE_COMMAND,
 } from '@/lib/agent/devices/box-instabox-client'
 
@@ -29,15 +30,19 @@ const status = (cliVersion?: string) =>
   }) as unknown as LocalRuntimeStatus
 
 function deps(overrides: Partial<BoxUpdateDeps> = {}) {
-  const calls = { updated: 0, marked: 0 }
+  const calls = { updated: 0, marked: 0, targets: [] as string[], agents: [] as unknown[] }
   const value: BoxUpdateDeps = {
     isBox: async () => true,
     canManage: async (actorId) => actorId === 'admin',
     status: async () => status('0.4.0'),
     latestVersion: async () => ({ version: '0.5.0', url: 'https://example.test/cli-v0.5.0' }),
     latestAgentVersions: async () => ({ 'claude-code': '2.2.0', codex: '0.9.0' }),
-    update: async () => {
+    update: async (_ref, target) => {
       calls.updated++
+      calls.targets.push(target)
+    },
+    updateAgent: async (ref, actor, provider) => {
+      calls.agents.push({ deviceId: ref.deviceId, ...actor, provider })
     },
     markUpdating: async () => {
       // Noted only once the update command started.
@@ -49,6 +54,22 @@ function deps(overrides: Partial<BoxUpdateDeps> = {}) {
 
   return { value, calls }
 }
+
+const host = (agentUpdate: LocalRuntimeStatus['agentUpdate']) =>
+  deps({
+    status: async () =>
+      ({
+        cliVersion: '0.4.0',
+        agents: {
+          'claude-code': { version: 'claude-code 2.1.0' },
+          codex: { version: 'codex 0.8.0' },
+          // Grok updates itself, so no Update names it alone.
+          grok: { version: 'grok 1.0.0' },
+          opencode: {},
+        },
+        agentUpdate,
+      }) as unknown as LocalRuntimeStatus,
+  }).value
 
 describe('Box update', () => {
   test('a Box agent compares the CLI its host reports with the newest CLI release', async () => {
@@ -77,8 +98,12 @@ describe('Box update', () => {
   test('updating restarts the host at once, without asking whether a turn is running', async () => {
     const update = deps()
 
-    expect(await requestBoxUpdate('t1', codex, 'admin', update.value)).toEqual({ version: '0.5.0' })
+    expect(await requestBoxUpdate('t1', codex, 'admin', 'all', update.value)).toEqual({
+      version: '0.5.0',
+    })
     expect(update.calls.updated).toBe(1)
+    // A request without a target updates everything, as before.
+    expect(update.calls.targets).toEqual(['all'])
     // Every viewer of the Box sees it updating rather than offline.
     expect(update.calls.marked).toBe(1)
   })
@@ -90,7 +115,7 @@ describe('Box update', () => {
       },
     })
 
-    expect(await requestBoxUpdate('t1', codex, 'admin', unnoted.value)).toEqual({
+    expect(await requestBoxUpdate('t1', codex, 'admin', 'all', unnoted.value)).toEqual({
       version: '0.5.0',
     })
     expect(unnoted.calls.updated).toBe(1)
@@ -100,11 +125,13 @@ describe('Box update', () => {
     const refused = async (overrides: Partial<BoxUpdateDeps>, actorId = 'admin') => {
       const attempt = deps(overrides)
 
-      await requestBoxUpdate('t1', claude, actorId, attempt.value).catch((error: unknown) => {
-        expect(attempt.calls.updated).toBe(0)
-        expect(attempt.calls.marked).toBe(0)
-        throw error
-      })
+      await requestBoxUpdate('t1', claude, actorId, 'all', attempt.value).catch(
+        (error: unknown) => {
+          expect(attempt.calls.updated).toBe(0)
+          expect(attempt.calls.marked).toBe(0)
+          throw error
+        },
+      )
     }
 
     await expect(refused({ isBox: async () => false })).rejects.toMatchObject({
@@ -126,9 +153,76 @@ describe('Box update', () => {
     const injected = deps()
 
     await expect(
-      requestBoxUpdate('t1', 'local_u1_box-1;reboot', 'admin', injected.value),
+      requestBoxUpdate('t1', 'local_u1_box-1;reboot', 'admin', 'all', injected.value),
     ).rejects.toMatchObject({ code: 'runtime_not_managed' })
     expect(injected.calls.updated).toBe(0)
+  })
+
+  test('a host that updates one CLI by itself names what each Update can install, and its progress', async () => {
+    const updating = await boxUpdateStatus(claude, host({ updating: 'codex' }))
+
+    expect(updating?.targets).toEqual(['runtime', 'claude-code', 'codex'])
+    expect(updating?.agents).toEqual([
+      { provider: 'claude-code', currentVersion: '2.1.0', latestVersion: '2.2.0' },
+      { provider: 'codex', currentVersion: '0.8.0', latestVersion: '0.9.0', updating: true },
+      { provider: 'grok', currentVersion: '1.0.0', latestVersion: undefined },
+    ])
+    const failed = await boxUpdateStatus(
+      claude,
+      host({ error: { provider: 'claude-code', message: 'npm error code EACCES' } }),
+    )
+
+    expect(failed?.agents[0]).toMatchObject({ error: 'npm error code EACCES' })
+    expect(failed?.agents[1]).not.toHaveProperty('updating')
+  })
+
+  test('one agent CLI is updated by the host alone; an older host is told to update everything', async () => {
+    const able = { ...status('0.4.0'), agentUpdate: {} } as LocalRuntimeStatus
+    const one = deps({ status: async () => able, latestVersion: async () => null })
+
+    expect(await requestBoxUpdate('t1', claude, 'admin', 'codex', one.value)).toEqual({
+      target: 'codex',
+    })
+    // As the administrator who asked, and nothing else restarts.
+    expect(one.calls.agents).toEqual([
+      { deviceId: 'box-1', actorId: 'admin', teamId: 't1', provider: 'codex' },
+    ])
+    expect(one.calls.updated).toBe(0)
+    expect(one.calls.marked).toBe(0)
+    const old = deps()
+
+    await expect(requestBoxUpdate('t1', claude, 'admin', 'codex', old.value)).rejects.toMatchObject(
+      { status: 409, code: 'agent_update_unsupported' },
+    )
+    expect(old.calls.agents).toEqual([])
+    const stranger = deps({ status: async () => able })
+
+    await expect(
+      requestBoxUpdate('t1', claude, 'someone-else', 'pi', stranger.value),
+    ).rejects.toMatchObject({ status: 404 })
+    expect(stranger.calls.agents).toEqual([])
+  })
+
+  test('updating Nuphos alone restarts the host and leaves every agent CLI as it is', async () => {
+    const runtime = deps()
+
+    expect(await requestBoxUpdate('t1', claude, 'admin', 'runtime', runtime.value)).toEqual({
+      version: '0.5.0',
+    })
+    expect(runtime.calls.targets).toEqual(['runtime'])
+    expect(runtime.calls.marked).toBe(1)
+    const lines = BOX_RUNTIME_UPDATE_COMMAND.split('\n')
+    const full = BOX_UPDATE_COMMAND.split('\n')
+
+    // The same update, without the agents' step: no npm, no agent installs, nothing to wait for.
+    expect(lines.slice(0, 3)).toEqual(full.slice(0, 3))
+    expect(lines.at(-1)).toBe(AGENT_COMMAND)
+    expect(lines.filter((line) => !full.includes(line))).toEqual([])
+    expect(BOX_RUNTIME_UPDATE_COMMAND).toContain('curl -fsSL https://nuphos.ai/install | sh')
+    expect(BOX_RUNTIME_UPDATE_COMMAND).toContain('exec 9>"$HOME/.nuphos-install.lock" && flock 9')
+    for (const agents of ['npm i -g', '& agents=$!', 'wait $agents', 'command -v grok'])
+      expect(BOX_RUNTIME_UPDATE_COMMAND).not.toContain(agents)
+    expect(BOX_UPDATE_COMMAND).toContain('npm i -g')
   })
 
   test('the update installs the newest CLI, drops generated panels and always restarts the host', () => {
