@@ -606,7 +606,7 @@ impl McpRuntimeManager {
         // Bound the refresh round-trip (driven via `get_access_token`) so the
         // per-tenant lock held across it is provably released before another
         // process's lock deadline — see `crate::auth::REFRESH_HTTP_TIMEOUT`.
-        let http = reqwest::Client::builder()
+        let http = crate::http_client::client_builder()
             .timeout(crate::auth::REFRESH_HTTP_TIMEOUT)
             .build()
             .map_err(|e| anyhow!("mcp server {name:?} oauth http client build failed: {e}"))?;
@@ -1817,7 +1817,7 @@ fn build_device_oauth_client(
 /// closure in `oauth_http_send`, so no oauth2 reqwest feature / version
 /// coupling is needed).
 fn oauth_http_client() -> Result<reqwest::Client> {
-    reqwest::Client::builder()
+    crate::http_client::client_builder()
         .build()
         .context("build reqwest client")
 }

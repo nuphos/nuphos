@@ -2511,6 +2511,7 @@ dependencies = [
  "unicode-width",
  "urlencoding",
  "uuid",
+ "webpki-root-certs",
  "webpki-roots 1.0.8",
  "zip",
 ]
@@ -2548,6 +2549,7 @@ dependencies = [
  "tracing-subscriber",
  "urlencoding",
  "uuid",
+ "webpki-root-certs",
  "wiremock",
 ]
 
@@ -2577,6 +2579,7 @@ dependencies = [
  "tracing",
  "url",
  "urlencoding",
+ "webpki-root-certs",
 ]
 
 [[package]]
