@@ -1,63 +1,91 @@
 ---
 title: "AWS"
-description: "Connect an AWS account so Nuphos agents can operate against it with short-lived, least-privilege credentials."
+description: "Connect your team's own AWS account with guided setup, so Bots and Tasks can work in it with short-lived access."
 ---
 
-Nuphos never stores long-lived AWS keys. To connect, you let it assume an **IAM
-role** in your account through **OIDC web-identity federation**, scoped to your
-team — each agent gets temporary credentials that expire after about an hour.
-The agent can then inspect and operate your AWS resources: EKS, EC2, ECS, Lambda,
-S3, CloudWatch, IAM, and more.
+This page helps you connect an AWS account your team already owns, so your Bots
+and Tasks can look at and work on things like EKS clusters, EC2 instances, S3
+buckets and Lambda functions.
 
-<Info>
-  Connecting an account requires the **Administrator** role on your team. See the
-  [IAM trust model](/security/iam-trust) for the security design behind this flow.
-</Info>
+Nuphos never stores AWS access keys. Instead, you create an **IAM role** in
+your account that only your Nuphos team can use. Each time a Bot or Task needs
+AWS, Nuphos borrows that role for about an hour and then the access expires.
+The role's permissions are the hard limit: nothing a Bot is asked to do can go
+past them.
 
-## Connect
+## Before you start
 
-In your AWS account you create:
+- **You need the Admin role on your Nuphos team.** Connecting AWS lets Bots and
+  Tasks act inside a real cloud account, so only an **Admin** can add or remove
+  one. Only an Admin can save or remove the connection. See
+  [Teams and roles](/collaboration/teams).
+- **You need rights in AWS to create IAM roles and identity providers** in the account you connect.
+- **Pick the account first.** Connect the account you want Bots to work in, not
+  just the one you happen to be signed in to. Many teams connect staging and
+  production as two separate connections so they can share them with different
+  people.
 
-1. An **OpenID Connect identity provider** that trusts Nuphos.
-2. An **IAM role** whose trust policy allows your Nuphos team to assume it.
-3. A **permissions policy** on that role (start read-only).
+## Guided setup (recommended)
 
-Then you paste the role's ARN into Nuphos. There are two ways to do this.
-
-### Option A — Guided setup with the agent (recommended)
-
-If you have the AWS CLI installed and signed in, Nuphos can do the whole thing
-for you. In **Connectors → Connect → AWS**, choose the guided path. Nuphos opens
-an agent that runs the `aws` CLI **on your computer** and walks through
-creating the OIDC provider, the role, and its policies. Review the proposed
-access before authorizing it. When it is done, it binds the role automatically.
-
-<Note>
-  The guided flow runs your signed-in local AWS CLI rather than asking you to
-  paste AWS keys into chat. Actions follow the conversation's
-  [permission mode](/security/auto-mode);
-  Full Access does not pause for runtime permission requests.
-</Note>
-
-### Option B — Manual setup in the AWS console
-
-Prefer to click through it yourself? Create everything in the IAM console, then
-paste the role ARN back into Nuphos.
+If the AWS CLI (`aws`) is installed on your computer (and signed in to the account you want), Nuphos can
+do the setup for you in a new Task.
 
 <Steps>
-  <Step title="Create the OIDC identity provider">
-    In the IAM console go to **Identity providers → Add provider** and choose
+  <Step title="Open the AWS connector">
+    Open **Connectors**, find **AWS**, and start a new connection. Nuphos looks
+    for the AWS CLI on this computer.
+  </Step>
+  <Step title="Start the guided setup">
+    When Nuphos finds the CLI, you see **Let Nuphos take it from here.** with
+    three steps: **Check your account**, **Set up the connection**, and
+    **Verify and connect**. Click **Set up in a task**. A new Task opens on this
+    computer.
+
+    {/* shot: aws-guided-setup */}
+  </Step>
+  <Step title="Confirm the account and access">
+    The Task first checks which AWS account your CLI is signed in to. Make sure
+    it's the account you want. It then asks what the Bots should be allowed to
+    do before it creates anything. Start with read-only access; you can widen it
+    later.
+  </Step>
+  <Step title="Let it finish">
+    The Task creates the identity provider and the role, then saves and tests
+    the connection for you. You don't paste anything into Nuphos.
+  </Step>
+</Steps>
+
+You'll know it worked when the AWS account shows up under your connections and
+its clusters and instances start to appear in Nuphos.
+
+Destructive or high-risk cloud changes wait for your approval, and individual
+actions follow [Auto Mode and Full Access](/security/auto-mode). See
+[Approvals](/agent/approvals).
+
+If Nuphos doesn't find the CLI, or you click **Set up manually instead**, you
+get the step-by-step console guide below.
+
+## Manual setup in the AWS console
+
+The dialog walks you through five steps. Here is what each one does.
+
+<Steps>
+  <Step title="Create the identity provider">
+    In the IAM console, open **Identity providers → Add provider** and choose
     **OpenID Connect**:
 
     - **Provider URL:** `https://nuphos.ai`
     - **Audience:** `sts.amazonaws.com`
 
-    Click **Add provider**.
+    Click **Add provider**. If you already added it in this AWS account, skip
+    ahead with **Next**.
   </Step>
-  <Step title="Create the IAM role with a web-identity trust policy">
-    Create a role and set its **trust policy** to the following. Replace
-    `<your-account-id>` with your 12-digit AWS account ID and `<your-team-id>`
-    with your Nuphos team ID (copy it from **the team’s Settings → General**):
+  <Step title="Create the role & trust">
+    Open **IAM → Create role** and choose **Web identity**. Pick the
+    `nuphos.ai` provider and the `sts.amazonaws.com` audience. Then click
+    **Add condition**: key `nuphos.ai:sub`, condition `StringEquals`, and your
+    team's value, which the dialog shows ready to copy. The finished trust
+    policy looks like this:
 
     ```json
     {
@@ -81,108 +109,81 @@ paste the role ARN back into Nuphos.
     ```
 
     <Warning>
-      Do not remove the `nuphos.ai:sub` condition. It pins the role to **your**
+      Don't remove the `nuphos.ai:sub` condition. It pins the role to your
       team — without it, any Nuphos team could assume the role.
     </Warning>
   </Step>
-  <Step title="Attach a permissions policy">
-    Start least-privilege and widen only as needed. A read-only baseline:
+  <Step title="Add permissions">
+    Choose what Nuphos may do in this account:
 
-    - `AmazonEC2ReadOnlyAccess`
-    - `AmazonS3ReadOnlyAccess`
-    - (other service-specific `…ReadOnlyAccess` policies you need)
-
-    Choose the permissions needed for your work. Broader roles permit broader
-    changes even in Full Access. For a later IAM denial, use an authorized
-    administrator or a selected local CLI; see
-    [Cloud permission errors](/security/permission-admin).
+    - **Start lean** — pick read-only policies for the services you use, such
+      as `AmazonEC2ReadOnlyAccess` and `AmazonS3ReadOnlyAccess`.
+    - **Or just `AdministratorAccess`** — simplest for a fresh or dedicated
+      account, but it lets Bots change anything.
   </Step>
-  <Step title="Paste the role ARN into Nuphos">
-    Copy the role ARN — it looks like
-    `arn:aws:iam::123456789012:role/NuphosRole` — and paste it into the AWS
-    binding dialog in Nuphos. Nuphos parses your account ID from the ARN.
+  <Step title="Name & create the role">
+    Name the role (for example `NuphosRole`). Check that the trust policy shows
+    both the `aud` and `sub` conditions, then click **Create role**.
+  </Step>
+  <Step title="Bind the role">
+    Open the new role, copy its **ARN** from the summary, paste it into
+    **IAM Role ARN** (it looks like `arn:aws:iam::123456789012:role/NuphosRole`),
+    and click **Bind**.
   </Step>
 </Steps>
 
-### Verification
+You'll know it worked when the dialog closes and the account appears under
+your connections. Nuphos tests the role before saving, so a broken trust
+policy fails right away instead of later.
 
-When you submit the role ARN, Nuphos immediately tries to **assume the role**
-before saving the connection. If your trust policy is wrong, you'll get a
-`role_not_assumable` error right away rather than a surprise later. IAM changes
-can take a few seconds to propagate, so Nuphos retries briefly.
+## Who can use the connection
 
-<Tip>
-  If verification fails, double-check that the provider URL is exactly
-  `https://nuphos.ai`, the audience is `sts.amazonaws.com`, and the `sub` value
-  matches `nuphos:team:<your-team-id>` with your real team ID.
-</Tip>
+In the dialog, **Who can use it** decides which teammates may select this
+account for their Bots and Tasks. New connections are private to you. Once you
+share one, only Admins can manage it. See
+[Who can use a connection](/security/access-control).
 
-## In the Nuphos app
+Two more rules apply to cloud accounts:
 
-Once the account is connected, Nuphos discovers what's in it and turns it into
-browsable surfaces:
+- Only **Admins** and **Editors** can use cloud accounts. A Viewer can't, even
+  when listed.
+- In a shared chat, both the person sending the message and the chat's owner
+  must be allowed to use the account.
 
-- **[Kubernetes clusters](/infrastructure/clusters)** — your EKS clusters appear
-  with workloads, networking, config, storage, and RBAC. Open a pod terminal,
-  stream logs, and act on resources in bulk — no `kubeconfig` wrangling.
-- **[Compute & access](/infrastructure/compute)** — EC2 and Lightsail instances
-  with status and metrics, Lambda functions you can inspect and invoke, an SSH
-  terminal to any VM, and port forwarding into private networks.
-- **[Cloud resources](/infrastructure/resources)** — S3 buckets and objects,
-  VPCs, firewall rules and network ACLs, and CloudFormation stacks.
+## Common permission errors
 
-## What the agent can do for you
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| `role_not_assumable` when you click **Bind** | Nuphos couldn't borrow the role. The trust policy is wrong or still updating. | Check the provider URL is `https://nuphos.ai`, the audience is `sts.amazonaws.com`, and `sub` is `nuphos:team:<your-team-id>`. Wait a minute and try again. |
+| You can't start a new AWS connection | You're not an Admin. | Ask an Admin to connect the account. |
+| The account isn't offered to your Bot or Task | You're not on its **Who can use it** list, or you're a Viewer. | Ask an Admin to share it with you. |
+| `AccessDenied` or `aws_role_permission_denied` during a Task | The IAM role doesn't allow that action. | Ask whoever manages the AWS account to add the narrowest missing permission to the role. |
 
-The agent uses the same access to investigate and operate on your behalf. Ask it
-things like:
+For more, see [Permission errors](/security/permission-admin).
 
-- *"Why is the `checkout` deployment crash-looping?"* — it reads events, logs,
-  and config across the EKS cluster and walks you to the cause.
-- *"What's exposing `api-prod` to the internet?"* — it traces ingress, services,
-  security groups, and DNS together.
-- *"Roll the staging ASG to the new AMI"* — it lists the steps,
-  cost, risks, and rollback and asks for your [approval](/agent/approvals)
-  before the disruptive step.
+## How the access works
 
-If a cloud operation returns an IAM denial, ask an authorized administrator
-for the narrowest change. See [Cloud permission errors](/security/permission-admin).
-
-## Permissions & authorization
-
-Two boundaries govern what happens through this connector:
-
-- **Hard boundary — who can use it.** Only team **Administrators** can bind the
-  account. It starts private to the member who connected it, who can share it
-  through its [member list](/security/access-control); an Administrator manages
-  the list, or removes the account, once it is not private. Each agent only
-  holds credentials for accounts selected for its conversation, and the member list is
-  re-checked on **every** credential request.
-- **Soft boundary — what the agent may do with it.** The provider role limits reads and writes.
-  High-risk cloud changes wait for your [approval](/agent/approvals), and
-  at the command level the [permission mode](/security/auto-mode) applies: in
-  Auto Mode, commands the agent runtime treats as risky pause for your approval;
-  in Full Access, they run without asking.
-
-The outer limit is the IAM role itself — the agent can never exceed the
-permissions policy you attached, no matter what it's asked to do.
-
-### How credentials work
-
-| | Value |
+| | |
 | --- | --- |
-| **Trust mechanism** | IAM role assumed via `sts:AssumeRoleWithWebIdentity` (OIDC) |
-| **Per-team isolation** | Enforced by the `sub` claim `nuphos:team:<team-id>` |
-| **Credential lifetime** | ~1 hour, minted on demand for each agent |
-| **What's stored** | Only the role ARN — never your AWS keys |
+| **How Nuphos gets in** | It assumes your IAM role with `sts:AssumeRoleWithWebIdentity` |
+| **What keeps other teams out** | The `sub` condition `nuphos:team:<team-id>` |
+| **How long access lasts** | About one hour, created fresh when needed |
+| **What Nuphos stores** | Only the role ARN — never your AWS keys |
 
-## Good to know
+Every AWS connection uses this OIDC trust policy; roles without it cannot be
+assumed. For the full security design, see the
+[IAM trust model](/security/iam-trust).
 
-<Note>
-  Older connections may use a legacy static-connector trust instead of OIDC.
-  OIDC web-identity federation is the recommended, per-team-isolated method and
-  what new connections use.
-</Note>
+## Next steps
 
-You can connect **multiple AWS accounts** (e.g. staging and production) and give
-each its own allow-list — a common pattern is production restricted to a small
-group with a read-only role, staging open to the whole team.
+<CardGroup cols={2}>
+  <Card title="Kubernetes clusters" icon="dharmachakra" href="/infrastructure/clusters">
+    Browse the EKS clusters Nuphos found in your account.
+  </Card>
+  <Card title="Who can use a connection" icon="users" href="/security/access-control">
+    Share the account with the right teammates.
+  </Card>
+  <Card title="GCP" icon="google" href="/connectors/gcp">
+    Connect a Google Cloud project the same way.
+  </Card>
+</CardGroup>

@@ -1,46 +1,78 @@
 ---
 title: "GCP"
-description: "Connect a GCP project so Nuphos agents can operate against it via service account impersonation."
+description: "Connect your team's own Google Cloud project with guided setup, so Bots and Tasks can work in it with short-lived access."
 ---
 
-Nuphos never stores a service account key. To connect, you create a **connector
-service account** in your project and let Nuphos **impersonate** it, minting
-short-lived access tokens that expire after about an hour. The agent can then
-inspect and operate your Google Cloud resources: GKE, Compute Engine, Cloud Run,
-VPCs, firewalls, IAM, and more.
+This page helps you connect a Google Cloud project your team already owns, so
+your Bots and Tasks can look at and work on things like GKE clusters, Compute
+Engine VMs, Cloud Run services and firewall rules.
 
-<Info>
-  Connecting a project requires the **Administrator** role on your team. See the
-  [IAM trust model](/security/iam-trust) for the security design behind this flow.
-</Info>
+Nuphos never stores a service account key. Instead, you create a **service
+account** (a Google Cloud identity for software, not a person) in your project
+and let your Nuphos team **act as** it. Each time a Bot or Task needs Google
+Cloud, Nuphos gets a token that lasts about an hour. The service account's
+roles are the hard limit: nothing a Bot is asked to do can go past them.
 
-## Connect
+## Before you start
 
-In your GCP project you:
+- **You need the Admin role on your Nuphos team.** Connecting GCP lets Bots and
+  Tasks act inside a real cloud project, so only an **Admin** can add or remove
+  one. Only an Admin can save or remove the connection. See
+  [Teams and roles](/collaboration/teams).
+- **You need rights in the project** to enable APIs, create service accounts
+  and change IAM.
+- **Pick the project first.** One connection covers one project. Connect
+  staging and production separately so you can share them with different
+  people.
 
-1. Enable the Cloud Resource Manager and IAM APIs.
-2. Create a **connector service account** (`nuphos-connector`).
-3. Grant it permission to manage your project.
-4. Grant **Nuphos** permission to impersonate it — the exact principal is shown
-   in the binding dialog, because it is scoped to your team.
+## Guided setup (recommended)
 
-Then you enter the connector's email and your project ID into Nuphos. There are
-two ways to do this.
-
-### Option A — Guided setup with the agent (recommended)
-
-In **Connectors → Connect → GCP**, choose the guided path. Nuphos opens an agent
-that runs `gcloud` **on your computer** and performs the steps below,
-using your selected local CLI identity. Review the proposed access and let the
-agent register the connection when setup succeeds. Runtime prompts follow the
-conversation's [permission mode](/security/auto-mode).
-
-### Option B — Manual setup with gcloud
-
-Run these commands yourself, replacing `PROJECT_ID` with your project:
+If the Google Cloud CLI (`gcloud`) is installed on your computer (and signed in to the project you want),
+Nuphos can do the setup for you in a new Task.
 
 <Steps>
-  <Step title="Enable the required APIs">
+  <Step title="Open the Google Cloud / Firebase connector">
+    Open **Connectors**, find **Google Cloud / Firebase**, and start a new connection. Nuphos looks
+    for the Google Cloud CLI on this computer.
+  </Step>
+  <Step title="Start the guided setup">
+    When Nuphos finds the CLI, you see **Let Nuphos take it from here.** with
+    three steps: **Check your account**, **Set up the connection**, and
+    **Verify and connect**. Click **Set up in a task**. A new Task opens on this
+    computer.
+
+    {/* shot: gcp-guided-setup */}
+  </Step>
+  <Step title="Confirm the project and access">
+    The Task first checks which Google account and project your CLI uses. Make
+    sure it's the project you want. It then asks what the Bots should be
+    allowed to do before it changes any IAM settings.
+  </Step>
+  <Step title="Let it finish">
+    The Task creates the service account, grants the access, and then saves and
+    tests the connection for you. You don't paste anything into Nuphos.
+  </Step>
+</Steps>
+
+You'll know it worked when the project shows up under your connections and its
+clusters and VMs start to appear in Nuphos.
+
+Destructive or high-risk cloud changes wait for your approval, and individual
+actions follow [Auto Mode and Full Access](/security/auto-mode). See
+[Approvals](/agent/approvals).
+
+If Nuphos doesn't find the CLI, or you click **Set up manually instead**, you
+get the step-by-step console guide below.
+
+## Manual setup
+
+The dialog walks you through six steps in the Google Cloud console. The
+equivalent `gcloud` commands where they apply are shown here; replace `PROJECT_ID` with your project ID.
+
+<Steps>
+  <Step title="Enable APIs">
+    Turn on the Cloud Resource Manager API and the IAM API:
+
     ```bash
     gcloud services enable \
       cloudresourcemanager.googleapis.com \
@@ -48,27 +80,34 @@ Run these commands yourself, replacing `PROJECT_ID` with your project:
       --project=PROJECT_ID
     ```
   </Step>
-  <Step title="Create the connector service account">
+  <Step title="Create the service account">
+    Name it `nuphos-connector`:
+
     ```bash
     gcloud iam service-accounts create nuphos-connector --project=PROJECT_ID
     ```
   </Step>
-  <Step title="Let the connector manage your project">
+  <Step title="Grant it project access">
+    The dialog suggests **Infrastructure Admin** (`roles/iam.infrastructureAdmin`):
+
     ```bash
     gcloud projects add-iam-policy-binding PROJECT_ID \
       --member="serviceAccount:nuphos-connector@PROJECT_ID.iam.gserviceaccount.com" \
       --role="roles/iam.infrastructureAdmin"
     ```
 
-    This is a broad infrastructure-management role, not a read-only baseline.
-    For inspection-only work, choose read-only roles appropriate to the services
-    you need instead. Grant additional service permissions deliberately;
-    a successful impersonation check does not validate every operation.
+    This role can change a lot. If you only want Bots to look around, grant
+    read-only roles for the services you use instead.
   </Step>
-  <Step title="Let Nuphos impersonate the connector">
-    Grant Nuphos the **Service Account Token Creator** role on the connector —
-    this is what allows impersonation. The principal to grant it to is shown in
-    the binding dialog; copy it from there, because it is **scoped to your team**:
+  <Step title="Principals with access">
+    The console's create wizard ends with a principals sub-step. Leave both
+    fields empty and click **Done**. The grant Nuphos needs goes on the service
+    account itself, in the next step.
+  </Step>
+  <Step title="Let Nuphos impersonate it">
+    Give your Nuphos team the **Service Account Token Creator** role on the
+    service account. This is the one place you paste Nuphos's identity instead
+    of yours. Copy the principal from the dialog — it is unique to your team:
 
     ```bash
     gcloud iam service-accounts add-iam-policy-binding \
@@ -78,95 +117,68 @@ Run these commands yourself, replacing `PROJECT_ID` with your project:
       --project=PROJECT_ID
     ```
 
-    It has this form:
-
-    ```
-    principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/subject/nuphos:team:YOUR_TEAM_ID
-    ```
-
-    This workload identity principal pins the grant to your team. The former
-    shared platform service account is not a fallback for current connections.
-    A self-hosted backend must configure its own workload identity federation.
-
+    In the console, watch the **Role** field: it opens on
+    **Service Account Admin**, which is a different role.
   </Step>
-  <Step title="Enter the details into Nuphos">
-    In the GCP binding dialog, enter:
-
-    - **Service account email:** `nuphos-connector@PROJECT_ID.iam.gserviceaccount.com`
-    - **Project ID:** `PROJECT_ID`
+  <Step title="Enter details">
+    Enter the **Service Account Email**
+    (`nuphos-connector@PROJECT_ID.iam.gserviceaccount.com`) and the
+    **Project ID**, then click **Bind**.
   </Step>
 </Steps>
 
-<Note>
-  Nuphos verifies WIF impersonation before saving the connection. If it fails,
-  check the principal, service account email and grant. A newly added grant can
-  take time to propagate. Verification of impersonation does not prove that the
-  account has every project or in-cluster permission your task will need.
-</Note>
+You'll know it worked when the dialog closes and the project appears under
+your connections. Nuphos tests that it can act as the service account before
+saving. That test doesn't prove the account has every permission a later Task
+will need.
 
-## In the Nuphos app
+## Who can use the connection
 
-Once the project is connected, Nuphos discovers what's in it and turns it into
-browsable surfaces:
+In the dialog, **Who can use it** decides which teammates may select this
+project for their Bots and Tasks. New connections are private to you. Once you
+share one, only Admins can manage it. See
+[Who can use a connection](/security/access-control).
 
-- **[Kubernetes clusters](/infrastructure/clusters)** — your GKE clusters appear
-  with workloads, networking, config, storage, and RBAC. Open a pod terminal,
-  stream logs, and act on resources in bulk — no `kubeconfig` wrangling.
-- **[Compute & access](/infrastructure/compute)** — Compute Engine instances
-  with status and metrics, Cloud Run services and revisions, an SSH terminal to
-  any VM, and port forwarding into private networks.
-- **[Cloud resources](/infrastructure/resources)** — VPCs, firewall rules, and
-  the networking picture around your compute.
+Two more rules apply to cloud accounts:
 
-## What the agent can do for you
+- Only **Admins** and **Editors** can use cloud accounts. A Viewer can't, even
+  when listed.
+- In a shared chat, both the person sending the message and the chat's owner
+  must be allowed to use the project.
 
-The agent uses the same access to investigate and operate on your behalf. Ask it
-things like:
+## Common permission errors
 
-- *"Why is the `checkout` deployment on GKE crash-looping?"* — it reads events,
-  logs, and config across the cluster and walks you to the cause.
-- *"Which firewall rule is blocking traffic to `api-internal`?"* — it traces
-  services, firewall rules, and routes together.
-- *"Scale the staging node pool down over the weekend"* — it lists the steps,
-  risks, and rollback and asks for your [approval](/agent/approvals) first.
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| `gcp_service_account_not_impersonable` when you click **Bind** | Nuphos can't act as the service account yet. | Check the Token Creator grant uses the exact principal from the dialog. A new grant can take up to a minute; try again. |
+| "One or more users named in the policy do not belong to a permitted customer" | An organization policy (Domain Restricted Sharing) blocked the grant. The principal is not wrong. | Ask your organization policy administrator to allow this one principal on the project. |
+| You can't start a new GCP connection | You're not an Admin. | Ask an Admin to connect the project. |
+| `PERMISSION_DENIED` or `gcp_service_account_permission_denied` during a Task | The service account's roles don't allow that action. | Ask whoever manages the project to add the narrowest missing role. |
+| `gcp_api_disabled` | A Google Cloud API the Task needs is turned off in the project. | Enable it with the command shown in the error, then try again. |
 
-If a cloud operation returns an IAM denial, ask an authorized administrator
-for the narrowest change. See [Cloud permission errors](/security/permission-admin).
+For more, see [Permission errors](/security/permission-admin).
 
-## Permissions & authorization
+## How the access works
 
-Two boundaries govern what happens through this connector:
-
-- **Hard boundary — who can use it.** Only team **Administrators** can bind the
-  project. It starts private to the member who connected it, who can share it
-  through its [member list](/security/access-control); an Administrator manages
-  the list, or removes the project, once it is not private. Each agent only
-  holds credentials for projects selected for its conversation, and the member list is
-  re-checked on **every** credential request.
-- **Soft boundary — what the agent may do with it.** The provider role limits reads and writes.
-  High-risk cloud changes wait for your [approval](/agent/approvals), and
-  at the command level the [permission mode](/security/auto-mode) applies: in
-  Auto Mode, commands the agent runtime treats as risky pause for your approval;
-  in Full Access, they run without asking.
-
-The outer limit is the connector service account's IAM role — the agent can
-never exceed what you granted it in step 3.
-
-### How credentials work
-
-| | Value |
+| | |
 | --- | --- |
-| **Trust mechanism** | Workload identity federation, then impersonation of your `nuphos-connector` service account |
-| **Impersonating principal** | The workload identity principal for your team, shown in the binding dialog: `principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/subject/nuphos:team:YOUR_TEAM_ID` |
-| **Credential lifetime** | ~1 hour, minted on demand for each agent |
-| **What's stored** | Only the service account email and project ID — never a key |
+| **How Nuphos gets in** | Your team's identity acts as `nuphos-connector` through workload identity federation |
+| **What keeps other teams out** | The Token Creator grant names a principal unique to your team |
+| **How long access lasts** | About one hour, created fresh when needed |
+| **What Nuphos stores** | Only the service account email and project ID — never a key |
 
-## Good to know
+For the full security design, see the [IAM trust model](/security/iam-trust).
 
-<Tip>
-  Scope the connector to the work you need. Full Access cannot grant an IAM
-  permission absent from the service account's roles.
-</Tip>
+## Next steps
 
-You can connect **multiple GCP projects** and give each its own allow-list —
-keep production tight while the whole team works with staging.
+<CardGroup cols={2}>
+  <Card title="Kubernetes clusters" icon="dharmachakra" href="/infrastructure/clusters">
+    Browse the GKE clusters Nuphos found in your project.
+  </Card>
+  <Card title="Who can use a connection" icon="users" href="/security/access-control">
+    Share the project with the right teammates.
+  </Card>
+  <Card title="AWS" icon="aws" href="/connectors/aws">
+    Connect an AWS account the same way.
+  </Card>
+</CardGroup>
