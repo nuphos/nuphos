@@ -172,10 +172,11 @@ export function Composer({
       )}
     >
       <div className="relative w-full">
+        {queued}
         <ComposerOverlays
           {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
+          inFlow={Boolean(queued)}
         />
-        {queued}
         <div
           className={clsx(
             'relative',

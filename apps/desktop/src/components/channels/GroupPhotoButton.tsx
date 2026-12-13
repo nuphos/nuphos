@@ -47,7 +47,7 @@ export function GroupPhotoButton({
         type="button"
         aria-label={t('Change photo')}
         title={t('Change photo')}
-        className="titlebar-no-drag shrink-0 rounded-full outline-none hover:ring-2 hover:ring-line-focus focus-visible:ring-2 focus-visible:ring-line-focus"
+        className="titlebar-no-drag shrink-0 rounded-full outline-none hover:ring-2 hover:ring-line-focus focus-visible:ring-1 focus-visible:ring-line-focus"
         onClick={() => setOpen(true)}
       >
         <ChatHeaderIcon

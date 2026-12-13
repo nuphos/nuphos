@@ -41,7 +41,7 @@ export function AgentTile({ agent, onSelect }: { agent: RuntimeInstance; onSelec
         title={label}
         aria-label={t('Open {label} details', { label })}
         onClick={onSelect}
-        className={`flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus ${dimmed ? 'opacity-40 grayscale' : ''}`}
+        className={`flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus ${dimmed ? 'opacity-40 grayscale' : ''}`}
       >
         <AgentProviderIcon provider={agent.provider} className="h-4 w-4" />
       </button>
@@ -64,7 +64,7 @@ export function MoreAgentsMenu({
       <MenuTrigger
         aria-label={more}
         title={more}
-        className="flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected text-[11px] font-medium tabular-nums text-secondary transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
+        className="flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected text-[11px] font-medium tabular-nums text-secondary transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus"
       >
         +{agents.length}
       </MenuTrigger>
@@ -216,7 +216,7 @@ export function ShareButton({ disabled, onClick }: { disabled: boolean; onClick:
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="h-6 shrink-0 rounded-md px-1.5 text-[12px] text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus disabled:opacity-50"
+      className="h-6 shrink-0 rounded-md px-1.5 text-[12px] text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus disabled:opacity-50"
     >
       {t('Share')}
     </button>

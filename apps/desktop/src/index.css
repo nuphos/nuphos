@@ -129,7 +129,7 @@
     [tabindex]:not([tabindex='-1'], input, textarea)
   ):focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px rgb(var(--color-line-focus));
+    box-shadow: inset 0 0 0 1px rgb(var(--color-line-focus));
   }
 
   /* Text-entry controls show focus themselves (a bordered field's focus: border,
@@ -534,7 +534,7 @@
   }
   .atlas-mention:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px rgb(var(--color-line-focus));
+    box-shadow: inset 0 0 0 1px rgb(var(--color-line-focus));
   }
   /* A long paste: click it to read it, × takes it out. */
   .atlas-mention[data-pasted-text],
