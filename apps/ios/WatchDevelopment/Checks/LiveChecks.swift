@@ -19,6 +19,7 @@ final class Fixture: URLProtocol {
     static var writes = 0
     static var denied = false
     static var consent = true
+    static var consentOffline = false
     static var archived = false
     static var group = false
     static var badReceipt = false
@@ -90,7 +91,12 @@ final class Fixture: URLProtocol {
         if Fixture.denied { finish([:],401); return }
         if Fixture.forbidden { finish([:],403); return }
         switch (method, path) {
-        case ("GET","/auth/ai-consent"): finish(["accepted":Fixture.consent,"version":"2026-11-23"])
+        case ("GET","/auth/ai-consent"):
+            if Fixture.consentOffline {
+                client!.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+                return
+            }
+            finish(["accepted":Fixture.consent,"version":"2026-11-23"])
         case ("POST", "/agent/conversations/" + Fixture.bot + "/decisions/nuphos-second/answer"):
             let json = try! JSONDecoder().decode([String:[String]].self, from: rawBody())
             precondition(Set(json.keys) == ["choices"])
@@ -378,17 +384,45 @@ enum LiveChecks {
 
         guard case .failure(.changed) = await router.route(intent, current: { replacement }) else { fatalError("reselected") }
         precondition(Fixture.writes == writesBefore)
-        guard case .accepted = await router.route(intent, current: { s }) else { fatalError("send") }
-        guard case .failure(.delivery) = await router.route(intent, current: { s }) else { fatalError("duplicate") }
+        Fixture.consentOffline = true
+        guard case .failure(.delivery) = await router.route(intent, current: { s }) else { fatalError("preflight") }
+        precondition(Fixture.writes == writesBefore)
+        Fixture.consentOffline = false
+        let deliveredBefore = Fixture.delivered
+        Fixture.badReceipt = true
+        guard case .failure(.delivery) = await router.route(intent, current: { s }) else { fatalError("lost receipt") }
+        Fixture.badReceipt = false
+        let changed = LiveQuery(.send(selection: id, draft: draftID, text: "改寫", confirmed: true))
+        guard case .failure(.delivery) = await router.route(changed, current: { s }) else { fatalError("different draft") }
         precondition(Fixture.writes == writesBefore + 1)
+        Fixture.readonly = true
+        guard case .failure(.readOnly) = await router.route(intent, current: { s }) else { fatalError("retry skipped access check") }
+        Fixture.readonly = false
+        for _ in 1...2 {
+            guard case .accepted(let receipt) = await router.route(intent, current: { s }), receipt == draftID
+            else { fatalError("retry and replay") }
+        }
+        guard case .failure(.delivery) = await router.route(changed, current: { s }) else { fatalError("wrong receipt") }
+        precondition(Fixture.writes == writesBefore + 2 && Fixture.delivered == deliveredBefore + 1)
+        print("PASS failed preflight, lost receipt, access recheck, same-ID retry, one stored message, changed payload refused")
         Fixture.answerStatus = 503
         let previous = Fixture.answers.count
         let attempt = LiveQuery(answer(single, [2]))
-        for _ in 1...2 {
-            guard case .failure(.uncertain) = await router.route(attempt, current: { s }) else { fatalError("unknown result") }
-        }
+        guard case .failure(.uncertain) = await router.route(attempt, current: { s }) else { fatalError("unknown result") }
         precondition(Fixture.answers.count == previous + 1)
-        print("PASS logout, changed target, duplicates and uncertain write do not send again")
+        Fixture.answerStatus = 409
+        guard case .failure(.outdated) = await router.route(attempt, current: { s }) else { fatalError("conflict after retry") }
+        precondition(Fixture.answers.count == previous + 2)
+        Fixture.answerStatus = 200
+        let freshRouter = CompanionRouter(api: api, destination: s)
+        for _ in 1...2 {
+            guard case .answered(let key) = await freshRouter.route(attempt, current: { s }), key == single.id
+            else { fatalError("answer and replay") }
+        }
+        guard case .failure(.outdated) = await freshRouter.route(LiveQuery(answer(single, [0])), current: { s })
+        else { fatalError("different picks") }
+        precondition(Fixture.answers.count == previous + 3)
+        print("PASS logout, changed target, uncertain answer revalidated, exact answer replay, changed choices refused")
         print("PASS explicit send, permission, consent, confirmed replies, no second login")
         let huge = String(repeating:"雨\n🍵",count:12000)
         let pieces = WristPost(id:"one",mine:false,text:huge).fragments()
@@ -456,7 +490,7 @@ enum LiveChecks {
         Fixture.readonly = false
         precondition(Fixture.writes == writes)
         guard case .accepted = await router.route(submit(),current:current),
-              case .failure = await router.route(submit(),current:current) else { fatalError("send once") }
+              case .accepted(let receipt) = await router.route(submit(),current:current), receipt == draft else { fatalError("send once") }
         _ = try await menu.page(nil,section:.bots,fetch:{ _ in ([bot],nil) },valid:{ true })
         guard case .failure(.changed) = await router.route(submit(),current:current) else { fatalError("stale draft") }
         precondition(Fixture.writes == writes + 1)

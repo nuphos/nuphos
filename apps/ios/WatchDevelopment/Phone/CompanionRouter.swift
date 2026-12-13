@@ -1,7 +1,8 @@
+import CryptoKit
 import Foundation
 
-/// Every new selection has its own short-lived handles. Retain only the
-/// outcome of a write, never draft text or selected answers.
+/// Write identifiers are local to one selection. Keep a keyed fingerprint
+/// instead of the draft or answers, so a receipt cannot confirm different input.
 @MainActor
 final class CompanionRouter {
     private enum Write: Hashable {
@@ -9,7 +10,8 @@ final class CompanionRouter {
         case answer(String)
     }
     private var pending: Set<Write> = []
-    private var finished: [Write: LiveReply.Value] = [:]
+    private let key = SymmetricKey(size: .bits256)
+    private var receipts: [Write: (tag: HMAC<SHA256>.MAC, confirmed: Bool)] = [:]
     private let api: DirectAPI
     let destination: DirectSelection
 
@@ -21,27 +23,34 @@ final class CompanionRouter {
     func route(_ query: LiveQuery, current: () -> DirectSelection?) async -> LiveReply.Value {
         guard current() == destination else { return .failure(.changed) }
         let write: Write?
+        let payload: Data
         switch query.live {
         case .directory, .groups, .choose: return .failure(.changed)
         case .status:
             return .target(destination.target)
         case .read, .questions:
             write = nil
+            payload = Data()
         case let .answer(selection, card, indices, confirmed):
             guard selection == destination.selection, confirmed, card.utf8.count == 64,
                   !indices.isEmpty, indices.count <= 10 else { return .failure(.outdated) }
             write = .answer(card)
-        case let .send(selection, draft, _, confirmed, group):
+            payload = Data(indices.map(String.init).joined(separator: ",").utf8)
+        case let .send(selection, draft, text, confirmed, group):
             guard selection == destination.selection, (group == true) == destination.isGroup, confirmed else { return .failure(.changed) }
             write = .message(draft)
+            payload = Data(text.utf8)
         }
-        if let write {
-            if let prior = finished[write] {
-                if case .failure = prior { return prior }
-                // A reused ID with a different payload must not look successful.
+        let tag = write.map { _ in HMAC<SHA256>.authenticationCode(for: payload, using: key) }
+        if let write, let tag {
+            if let prior = receipts[write] {
                 switch write {
-                case .answer: return .failure(.outdated)
-                case .message: return .failure(.delivery)
+                case .message(let id):
+                    guard prior.tag == tag else { return .failure(.delivery) }
+                    if prior.confirmed { return .accepted(id) }
+                case .answer(let card):
+                    guard prior.tag == tag else { return .failure(.outdated) }
+                    if prior.confirmed { return .answered(card) }
                 }
             }
             guard pending.insert(write).inserted else {
@@ -55,7 +64,7 @@ final class CompanionRouter {
         do {
             let result = try await DirectService.handle(query, api: api, current: current)
             guard current() == destination else { return .failure(.changed) }
-            if let write { finished[write] = result }
+            if let write, let tag { receipts[write] = (tag, true) }
             return result
         } catch {
             guard current() == destination else { return .failure(.changed) }
@@ -72,8 +81,10 @@ final class CompanionRouter {
                 default: reason = .offline
                 }
             }
-            if let write, reason == .uncertain || reason == .delivery {
-                finished[write] = .failure(reason)
+            // An ambiguous write binds the ID to this content, never to an
+            // error. A matching explicit retry goes through all checks again.
+            if let write, let tag, reason == .uncertain || reason == .delivery {
+                receipts[write] = (tag, false)
             }
             return .failure(reason)
         }

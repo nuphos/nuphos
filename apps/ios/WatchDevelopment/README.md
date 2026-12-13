@@ -19,6 +19,10 @@ xcodebuild -project NuphosWatchDev.xcodeproj -scheme NuphosDev -configuration De
 bash check-panel.sh
 ```
 
+## Server support
+
+This Debug experiment supports only the default Nuphos API origin. The signed-in account and the active server must both match that origin. With a custom or self-hosted server, Account → Apple Watch explains why sync is unavailable and keeps the switch disabled. The companion does not redirect that account to the hosted service. Isolated simulator previews use the reserved test origin.
+
 ## Interaction
 
 1. Sign in on iPhone. Open Account → Apple Watch and enable syncing. The phone never shows a Bot picker. The choice is held in memory. The standalone prototype and the shipping app keep their own sessions.
@@ -31,4 +35,4 @@ The phone lists owned groups and explicit memberships in the selected team, with
 
 The picker displays the original transparent artwork. The phone omits avatar tints and custom image URLs. Turning the Crown or swiping scales and fades the page with the scroll gesture. The dot highlight eases for 160 ms. Reduce Motion omits both effects. Idle pages stay still. The simulator tests use the same picker and bundled artwork, including a single page, two-line names, returning to a later page and a roster longer than seven items.
 
-The phone scopes every request and rechecks the destination and version of a question immediately before a write. Only an opaque handle, rendered content and the minimum display metadata cross WatchConnectivity. A server-side edit can still race the final check and write. No background send queue or automated approvals. The watch text is currently in Traditional Chinese. Pairing, real dictation, delivery and wrist behavior must be verified separately on a signed development build. The project does not request signing credentials, create provisioning profiles or enroll devices.
+The phone scopes every request and rechecks the destination and version of a question immediately before a write. Only an opaque handle, rendered content and the minimum display metadata cross WatchConnectivity. A server-side edit can still race the final check and write. If delivery is uncertain, refresh the conversation first. If the message is missing, confirm the unchanged draft again to retry with the same ID. A confirmed receipt is reused only for identical input. There is no automatic retry, background send queue or automated approval. The watch text is currently in Traditional Chinese. Pairing, real dictation, delivery and wrist behavior must be verified separately on a signed development build. The project does not request signing credentials, create provisioning profiles or enroll devices.

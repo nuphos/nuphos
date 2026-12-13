@@ -25,13 +25,19 @@ struct WatchSettings: View {
                 Label(bridge.installed ? "已安裝手錶版" : "等待配對的 Apple Watch", systemImage: "applewatch")
                     .foregroundStyle(Theme.muted)
                 if bridge.menu == nil {
+                    if NuphosWatchBridge.supportedOrigin(for: auth.token) == nil {
+                        Text("此開發版僅支援 Nuphos 預設伺服器。使用自架伺服器時無法開啟手錶同步。")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("watch.unsupportedOrigin")
+                    }
                     Button("開啟同步") { bridge.enable() }
                         .disabled(!bridge.available).accessibilityIdentifier("watch.enable")
                 } else {
                     if let target = bridge.selected {
                         LabeledContent(target.isGroup ? "目前群組" : "目前對話") { Text(verbatim: target.name) }
                     } else {
-                        Text(GroupPolicy.access == .off ? "請在手錶上選擇 Bot" : "請在手錶上選擇對話").foregroundStyle(Theme.muted)
+                        Text(GroupPolicy.access == .off ? "請在手錶上選擇 Bot" : "請在手錶上選擇對話")
+                            .foregroundStyle(Theme.muted).accessibilityIdentifier("watch.chooseOnWatch")
                     }
                     Button("停止同步", role: .destructive) { bridge.unlink() }
                         .accessibilityIdentifier("watch.stop")

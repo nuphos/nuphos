@@ -33,7 +33,8 @@ final class WatchSettingsUITests: XCTestCase {
         let unlink = app.buttons["watch.stop"]
         XCTAssertTrue(unlink.waitForExistence(timeout: 5))
         XCTAssertEqual(buttons.count, 0)
-        XCTAssertTrue(app.staticTexts["請在手錶上選擇 Bot"].exists)
+        XCTAssertTrue(app.staticTexts["watch.chooseOnWatch"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["watch.unsupportedOrigin"].exists)
         let screen = XCTAttachment(screenshot: app.screenshot())
         screen.name = "Select on watch"
         screen.lifetime = .keepAlways
