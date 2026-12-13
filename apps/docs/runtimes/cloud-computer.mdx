@@ -25,11 +25,13 @@ size. Its OpenCode is ready to chat without a sign-in. The free Box:
 
 - Has a monthly limit on running hours.
 - Pauses after 30 minutes with no use, and resumes when you use it again.
-- May be deleted after extended inactivity (when none of the team's free Boxes
-  run during the deployment's inactivity window — including a free Box you
-  previously used and paused). You get a fresh free Box the next time you open
-  the app, which does not restore files from the deleted one, so push important
-  work to git.
+- May be deleted if your team's free Box stays unused for an extended period
+  (even if you used and paused it earlier). Files from a deleted Box aren't
+  restored, so push important work to git. If you own only one team, have no
+  paid computer plan, and have no computers left, Nuphos tries (at most once
+  an hour) to create a replacement free Box when you open the app — note that
+  a replacement Box doesn't include the starter OpenRouter key, so you'll need
+  to sign in to a runtime to use it.
 
 For more Boxes or bigger ones, an Admin chooses a computer plan. See
 [Plans & billing](/billing).
@@ -38,8 +40,9 @@ For more Boxes or bigger ones, an Admin chooses a computer plan. See
 
 {/* shot: box-create — the Rent a computer from Nuphos form with Name, Size, Who can use it and Billed to */}
 
-Only team **Admins** can create a Box. Other members see **Administrators
-rent computers from Nuphos.** and can ask an Admin.
+Only team **Admins** can create a Box. Other members see **Ask *name* to rent
+a computer from Nuphos.** (or **Administrators rent computers from Nuphos.**
+when no Admin name is shown).
 
 <Steps>
   <Step title="Open Computers & runtimes">
@@ -56,7 +59,11 @@ rent computers from Nuphos.** and can ask an Admin.
       Sizes your plan can't fit show **Upgrade to unlock**.
     - **Who can use it** — **Private** (owner and managers only), **Everyone**
       (the whole team, including people who join later), or **Specific people**.
-    - **Billed to** — if you see this field, keep **Your Nuphos plan**.
+    - **Billed to** — shown only when your team has connected its own instabox
+      accounts. Pick **Your Nuphos plan** to bill the Box to your Nuphos
+      computer plan, or pick a connected instabox account to have instabox
+      bill it outside your Nuphos plan. See [Bill a Box to your own instabox
+      account](/billing#bill-a-box-to-your-own-instabox-account).
   </Step>
   <Step title="Choose Create computer">
     Choose **Create computer**. Nuphos shows **Starting the computer and its
@@ -108,27 +115,19 @@ Only the Box's owner and the people who manage it see **Pause** and **Resume**.
 
 {/* shot: box-vcpu-limit — Plan capacity meter showing vCPU in use, with a new computer over the limit */}
 
-Your team's computer plan sets how many vCPU your Boxes can use **at the same
-time**. Nuphos adds up the sizes of all running Boxes in the team:
+Running Boxes count toward your team's computer plan vCPU limit at their full
+size (paused Boxes, laptops, and your own servers count zero). When you create
+a Box, **Plan capacity** shows how much you use (for example, **8 of 12 vCPU
+in use**), or how many **vCPU over your plan** a new Box would be.
 
-- It counts the size you chose, even when the Box is idle.
-- Paused Boxes count zero.
-- Your laptop and your own servers never count.
-
-When you create a Box, **Plan capacity** shows how much you use. For example,
-**8 of 12 vCPU in use**. If the new Box doesn't fit, it shows how many **vCPU
-over your plan** you would be.
-
-For example, on a 12 vCPU plan with two running 4 vCPU Boxes, you use 8 vCPU.
-Another 4 vCPU Box fits. An 8 vCPU Box does not, until you pause a Box or upgrade.
-
-To get more room, an Admin chooses **Choose a plan** and picks a computer
-plan. Checkout opens in your browser. Members who aren't Admins see **Only team
-administrators can choose a plan.**
+To get more room, pause another Box or have an Admin choose **Choose a plan**
+(other members see **Only team administrators can choose a plan.**). See
+[When you reach the limit](/billing#when-you-reach-the-limit) for examples and
+full rules.
 
 ## Who owns a Box
 
-- A Box belongs to your **team**, and its cost goes to the team's plan.
+- A Box belongs to your **team**, and its cost goes to the team's plan (or to the connected instabox account you picked under **Billed to**).
 - The person who created it is its **owner**. The owner and the people who
   manage the Box can always use it, pause it, and change who can use it.
 - To change who can use it, open the Box's menu and choose **Manage access…**.
