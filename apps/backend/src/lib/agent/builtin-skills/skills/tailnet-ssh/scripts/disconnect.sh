@@ -5,7 +5,8 @@ set -euo pipefail
 # This just makes that immediate when a turn is finished with the tailnet.
 
 state_dir="${HOME}/.tailnet-ssh"
-sock="${state_dir}/tailscaled.sock"
+. "$(dirname "$0")/sock-path.sh"
+sock="$(nuphos_tailnet_sock_path)"
 
 if [ ! -S "$sock" ]; then
   echo "Not joined to a tailnet."
@@ -15,6 +16,7 @@ fi
 tailscale --socket="$sock" logout || true
 pkill -f "tailscaled --tun=userspace-networking --socket=${sock}" || true
 rm -rf "$state_dir"
+rm -f "$sock"
 
 # Leaving the ssh block behind would point every later tailnet ssh at a
 # ProxyCommand whose socket no longer exists.
