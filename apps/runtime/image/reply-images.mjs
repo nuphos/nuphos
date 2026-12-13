@@ -176,7 +176,8 @@ export async function nuphosUploadReplyImages(text, state) {
           token = (
             await fs.readFile(path.join(state.credentialsDir, 'NUPHOS_TOKEN'), 'utf8')
           ).trim()
-        const base = `${(env.NUPHOS_BACKEND_URL || 'https://api.nuphos.ai').replace(/\/$/, '')}/agent-sessions/${encodeURIComponent(env.NUPHOS_SESSION_ID)}/teams/${encodeURIComponent(env.TEAM || env.NUPHOS_TEAM_ID)}/file-transfers`
+        if (!env.NUPHOS_BACKEND_URL) throw new Error('NUPHOS_BACKEND_URL is not set')
+        const base = `${env.NUPHOS_BACKEND_URL.replace(/\/$/, '')}/agent-sessions/${encodeURIComponent(env.NUPHOS_SESSION_ID)}/teams/${encodeURIComponent(env.TEAM || env.NUPHOS_TEAM_ID)}/file-transfers`
         const signal = uploadSignal
         const request = async (url, options) => {
           const result = await fetch(url, { ...options, signal })

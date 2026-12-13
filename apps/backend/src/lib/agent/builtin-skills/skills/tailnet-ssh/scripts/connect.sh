@@ -43,7 +43,7 @@ fi
 
 command -v tailscaled >/dev/null 2>&1 || bash "$(dirname "$0")/install.sh"
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 url="${base%/}/teams/${team_id}/tailscale-clients/${client_id}/tailnet-sessions"
 
 response="$(mktemp)"

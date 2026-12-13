@@ -41,7 +41,7 @@ ft() {
   curl -fsSL -X "$method" \
     -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") \
     -H "Content-Type: application/json" \
-    "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}/agent-sessions/${NUPHOS_SESSION_ID}/teams/${TEAM}/file-transfers${path}" "$@"
+    "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/agent-sessions/${NUPHOS_SESSION_ID}/teams/${TEAM}/file-transfers${path}" "$@"
 }
 ```
 

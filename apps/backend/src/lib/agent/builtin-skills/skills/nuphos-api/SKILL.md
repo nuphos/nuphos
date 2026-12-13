@@ -49,9 +49,9 @@ bash skills/nuphos-api/scripts/openapi.sh --raw
 bash skills/nuphos-api/scripts/openapi.sh --no-refresh --path clusters
 ```
 
-The script fetches `${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}/openapi.json`, caches it at `/tmp/nuphos-openapi.json`, and prints a compact summary by default so the agent can inspect the live contract without reading a huge JSON blob in every turn. If refresh fails but a cache exists, it falls back to the cached schema.
+The script fetches `$NUPHOS_BACKEND_URL/openapi.json`, caches it at `/tmp/nuphos-openapi.json`, and prints a compact summary by default so the agent can inspect the live contract without reading a huge JSON blob in every turn. If refresh fails but a cache exists, it falls back to the cached schema.
 
-Always call Nuphos backend APIs through the `ac` helper or `${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}`. Do not hard-code `https://api.nuphos.ai`; local dev injects `NUPHOS_BACKEND_URL` so sandbox calls route back through the developer tunnel to the same backend this chat is using.
+Always call Nuphos backend APIs through the `ac` helper or `${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}`. Never hard-code a backend origin such as `https://api.nuphos.ai`: the runtime sets `NUPHOS_BACKEND_URL` to the backend this conversation uses (in local dev, through the developer tunnel), and a call without it must fail rather than go elsewhere.
 
 Do not fetch raw provider credentials from Nuphos credential endpoints just to inspect a third-party provider. For Zeabur, use the documented Nuphos API routes under `/teams/{teamId}/zeabur-providers/...` for providers, projects, and servers. Do not put a Zeabur token into shell commands, logs, or external GraphQL calls.
 
@@ -75,7 +75,7 @@ not available instead of looking for another token or route.
 Reusable helper:
 
 ```bash
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}$1" "${@:2}"; }
+ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
 ```
 
 Call the backend with `curl` (this helper or a skill's scripts), not an HTTP
