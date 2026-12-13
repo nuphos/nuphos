@@ -70,9 +70,13 @@ Each entry is linked to the one before it with a hash, so changing an old entry 
 
 ## Export for compliance
 
-Select **Export all** to download a compliance evidence package for everything that matches your current filters. The package can be checked later to prove it wasn’t changed.
+Select **Export all** to download a compliance evidence package for the Tasks matching your current filters that you can read. Each included Task is exported with its full hash chain so the package can be checked later to prove it wasn’t changed.
 
 To export only some Tasks, select their rows in the **Tasks** view, then select **Export selected**.
+
+<Note>
+  In **Team** view, exports include only Tasks you have read access to. Other members’ private Tasks (**Private session** rows) are omitted from **Export all** — even their redacted rows aren’t included — and selecting one with **Export selected** fails. Make sure the person exporting has read access to every Task needed for the audit trail.
+</Note>
 
 {/* shot: audit-log-export — The Export all button and the Export selected bar after picking two Tasks */}
 
