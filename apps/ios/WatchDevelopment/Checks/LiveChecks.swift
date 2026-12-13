@@ -188,6 +188,16 @@ enum LiveChecks {
         let owner = Fixture.own
         let tenant = WatchScope(team: Fixture.team, account: owner, base: URL(string: "https://wrist.invalid")!)
         precondition(!tenant.allows("wrong"))
+        let custom = URL(string: "https://self.invalid:8443/prefix")!
+        precondition(WatchScope.server(signedIn: custom, active: custom, preview: nil) == custom)
+        precondition(WatchScope.server(signedIn: custom, active: tenant.base, preview: nil) == nil)
+        precondition(WatchScope.server(signedIn: custom, active: custom, preview: tenant.base) == nil)
+        precondition(WatchScope.server(signedIn: tenant.base, active: tenant.base, preview: tenant.base) == tenant.base)
+        for url in ["http://self.invalid", "https://name@self.invalid", "https://self.invalid/?query", "https://self.invalid/#fragment"] {
+            let unsafe = URL(string: url)!
+            precondition(WatchScope.server(signedIn: unsafe, active: unsafe, preview: nil) == nil)
+        }
+        print("PASS self-hosted HTTPS port and path, changed origin, isolated preview and unsafe server rejection")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [Fixture.self]
         let api = WatchConversationClient(tenant: tenant, bearer: Fixture.marker, consentVersion: "2026-11-23", configuration: configuration)

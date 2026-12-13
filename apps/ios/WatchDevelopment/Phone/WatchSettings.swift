@@ -26,7 +26,7 @@ struct WatchSettings: View {
                     .foregroundStyle(Theme.muted)
                 if bridge.menu == nil {
                     if NuphosWatchBridge.supportedOrigin(for: auth.token) == nil {
-                        Text("此開發版僅支援 Nuphos 預設伺服器。使用自架伺服器時無法開啟手錶同步。")
+                        Text("請確認使用 HTTPS，並在目前的伺服器重新登入後開啟同步。")
                             .font(.footnote).foregroundStyle(Theme.muted)
                             .accessibilityIdentifier("watch.unsupportedOrigin")
                     }

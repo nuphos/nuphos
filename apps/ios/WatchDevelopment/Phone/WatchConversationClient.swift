@@ -4,6 +4,16 @@ struct WatchScope: Equatable {
     let team: String
     let account: String
     let base: URL
+    // Keep the phone's signed-in server, including any path prefix and port.
+    // An isolated preview must never fall through to a live server.
+    static func server(signedIn: URL, active: URL, preview: URL?) -> URL? {
+        guard signedIn == active, preview == nil || signedIn == preview,
+              signedIn.scheme == "https", signedIn.host?.isEmpty == false,
+              signedIn.user == nil, signedIn.password == nil,
+              signedIn.query == nil, signedIn.fragment == nil else { return nil }
+        return signedIn
+    }
+
     func allows(_ user: String) -> Bool { account == user && !user.isEmpty }
 }
 

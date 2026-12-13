@@ -27,12 +27,12 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     static func supportedOrigin(for token: String?) -> URL? {
-        var origin = NuphosAPI.defaultBaseURL
+        var preview: URL?
         #if DEBUG && targetEnvironment(simulator)
-        if PreviewIsolation.isActive { origin = PreviewIsolation.apiBase }
+        if PreviewIsolation.isActive { preview = PreviewIsolation.apiBase }
         #endif
-        guard NuphosAPI.baseURL(for: token) == origin, NuphosAPI.baseURL == origin else { return nil }
-        return origin
+        return WatchScope.server(signedIn: NuphosAPI.baseURL(for: token),
+                                 active: NuphosAPI.baseURL, preview: preview)
     }
 
     static func scope(auth: AuthSession, store: AgentStore?) -> WatchScope? {

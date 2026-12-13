@@ -21,7 +21,7 @@ bash check-panel.sh
 
 ## Server support
 
-This Debug experiment supports only the default Nuphos API origin. The signed-in account and the active server must both match that origin. With a custom or self-hosted server, Account → Apple Watch explains why sync is unavailable and keeps the switch disabled. The companion does not redirect that account to the hosted service. Isolated simulator previews use the reserved test origin.
+Sync uses the signed-in iPhone server, including self-hosted HTTPS installations. No separate server setup is needed on the watch. If the active server differs from the one bound to the session, or the address is insecure, the settings screen keeps sync off. Select the correct HTTPS server and sign in there again. The client refuses redirects and never falls back to a different host. Simulator previews remain pinned to their isolated test origin.
 
 ## Interaction
 
