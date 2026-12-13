@@ -39,6 +39,16 @@ struct ProfileSheet: View {
 
                 if store != nil {
                     Section("Integrations") {
+                        #if DEBUG && NUPHOS_WATCH_DEV && os(iOS) && !NUPHOS_SHARE_EXTENSION
+                        if let store {
+                            NavigationLink {
+                                WatchSettings(store: store)
+                            } label: {
+                                Label("Apple Watch", systemImage: "applewatch")
+                            }
+                            .accessibilityIdentifier("watch.settings")
+                        }
+                        #endif
                         NavigationLink {
                             ConnectorsPage().navigationTitle("Connectors")
                         } label: {
