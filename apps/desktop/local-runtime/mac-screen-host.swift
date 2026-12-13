@@ -180,7 +180,20 @@ nonisolated final class Encoder: @unchecked Sendable {
         VTCompressionSessionPrepareToEncodeFrames(made)
     }
 
-    deinit { VTCompressionSessionInvalidate(session) }
+    /// The last reference to an encoder often goes in its own output callback: a viewer that left
+    /// while a frame was in flight. Invalidating the session there frees what VideoToolbox is still
+    /// emitting from, and the host crashed for every viewer (#6876). So the session ends here instead,
+    /// once its frames are out, which also answers every encode still waiting for its frame.
+    private static let teardown = DispatchQueue(label: "mac-screen-host.encoder-teardown")
+
+    deinit {
+        // Only the teardown queue touches it from here on.
+        nonisolated(unsafe) let session = session
+        Self.teardown.async {
+            VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+            VTCompressionSessionInvalidate(session)
+        }
+    }
 
     func encode(_ image: CVPixelBuffer, at time: CMTime, keyframe: Bool, done: @escaping @Sendable ([UInt8]?) -> Void) {
         let options = keyframe ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
@@ -686,7 +699,9 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         resized = false
         let (w, h) = (width, height)
         lock.unlock()
-        encoder.encode(frame.image, at: frame.time, keyframe: key) { [self] data in
+        // Weak: a viewer that has gone is not kept alive, nor freed, by a frame still being encoded.
+        encoder.encode(frame.image, at: frame.time, keyframe: key) { [weak self] data in
+            guard let self else { return }
             if let data {
                 // DesktopSize first when the picture changed size, then the frame (flags 1: a new stream).
                 let size: [UInt8] = announce ? be16(0) + be16(0) + be16(w) + be16(h) + be32(-223) : []
