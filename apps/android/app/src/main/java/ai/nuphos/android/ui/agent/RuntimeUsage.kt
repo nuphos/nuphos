@@ -21,6 +21,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.data.AgentRuntimeApi
 import ai.nuphos.android.data.ComputerPresence
 import ai.nuphos.android.data.RuntimeQuota
+import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.AiAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -111,6 +112,13 @@ internal data class ResetsIn(val days: Long, val hours: Long, val minutes: Long)
         days > 0 -> resources.getString(R.string.agent_resets_in_days, days.toInt(), hours.toInt())
         hours > 0 -> resources.getString(R.string.agent_resets_in_hours, hours.toInt(), minutes.toInt())
         else -> resources.getString(R.string.agent_resets_in_minutes, minutes.toInt())
+    }
+
+    /** The same time on its own, "2d 5h", "3h 20m" or "12m", for a sentence that says the reset its own way. */
+    fun duration(): String = when {
+        days > 0 -> Words(R.string.agent_duration_days, days.toInt(), hours.toInt())
+        hours > 0 -> Words(R.string.agent_duration_hours, hours.toInt(), minutes.toInt())
+        else -> Words(R.string.agent_duration_minutes, minutes.toInt())
     }
 
     companion object {

@@ -68,6 +68,23 @@
     <string name="chats_presence_sign_in">サインインが必要</string>
     <string name="chats_presence_usage">使用量の上限</string>
     <string name="chats_presence_unavailable">利用不可</string>
+    <string name="chats_presence_note">%1$s%2$s</string>
+    <string name="chats_presence_why_computer">この Bot が動作しているコンピューターがスリープ中か、接続が切れています。</string>
+    <string name="chats_presence_why_sign_in">この Bot はコンピューター上でサインアウトしています。</string>
+    <string name="chats_presence_why_usage">この Bot は使用量の上限に達しました。</string>
+    <string name="chats_presence_why_deleted">この Bot のランタイムは削除されました。</string>
+    <string name="chats_presence_why_disabled">この Bot のランタイムは無効になっています。</string>
+    <string name="chats_presence_why_owner_left">この Bot のオーナーはチームを離れました。</string>
+    <string name="chats_presence_next_new_owner">返信するには新しいオーナーが必要です。</string>
+    <string name="chats_presence_next_usage_in">%1$s 後に再び返信できます。</string>
+    <string name="chats_presence_next_usage">使用量がリセットされると再び返信できます。</string>
+    <string name="chats_presence_next_wake">コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を Box や別のランタイムに切り替えることもできます。</string>
+    <string name="chats_presence_next_sign_in">コンピューター上で再度サインインするか、この Bot を別のランタイムに切り替えてください。</string>
+    <string name="chats_presence_next_switch">この Bot を別のランタイムに切り替えてください。</string>
+    <string name="chats_presence_next_ask_owner">Bot のオーナーに対応を依頼してください。</string>
+    <string name="chats_presence_next_ask_reconnect">%1$s にこの Bot の再接続を依頼してください。</string>
+    <string name="chats_presence_next_ask_sign_in">%1$s にこの Bot の再サインインを依頼してください。</string>
+    <string name="chats_presence_next_ask_switch">%1$s にこの Bot を別のランタイムへ切り替えるよう依頼してください。</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">メンバー</string>
     <string name="chats_members_people">ユーザー</string>
