@@ -91,9 +91,12 @@
         "security/access-control",
         "security/iam-trust",
         "security/auto-mode",
-        "security/vault",
-        "security/permission-admin"
+        "security/vault"
       ]
+    },
+    {
+      "group": "Troubleshooting",
+      "pages": ["troubleshooting/permission-errors"]
     },
     {
       "group": "Connectors",
@@ -196,6 +199,10 @@
     {
       "source": "/collaboration/teams",
       "destination": "/team/members-and-roles"
+    },
+    {
+      "source": "/security/permission-admin",
+      "destination": "/troubleshooting/permission-errors"
     }
   ]
 }
