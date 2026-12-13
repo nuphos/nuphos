@@ -5754,6 +5754,7 @@
   "Your running computers can use {n} vCPU in total. Paused computers use none.": "実行中のコンピュータで合計 {n} vCPU まで使用できます。一時停止中のコンピュータは使用しません。",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.": "実行中のコンピュータは {limit} vCPU のうち {used} vCPU を使用しています。実行中のものはそのまま動作しますが、コンピュータを一時停止するかアップグレードするまで、収まらないコンピュータの起動・再開はできません。",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer.": "実行中のコンピュータは {limit} vCPU のうち {used} vCPU を使用しています。実行中のものはそのまま動作しますが、コンピュータを一時停止するまで、収まらないコンピュータの起動・再開はできません。",
+  "Your session expired or was signed out. Sign in again to continue.": "セッションの有効期限が切れたか、サインアウトされました。続行するには再度サインインしてください。",
   "Your sign-in email cannot be changed here.": "サインイン用のメールアドレスはここでは変更できません。",
   "Your team": "あなたのチーム",
   "Your team doesn't have a subscription yet.": "チームにはまだサブスクリプションがありません。",

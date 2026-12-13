@@ -5754,6 +5754,7 @@
   "Your running computers can use {n} vCPU in total. Paused computers use none.": "Tus computadoras en ejecución pueden usar {n} vCPU en total. Las computadoras en pausa no usan ninguna.",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.": "Tus computadoras en ejecución usan {used} de {limit} vCPU. Siguen funcionando, pero no se podrá iniciar ni reanudar una computadora que no quepa hasta que pauses otra o mejores tu plan.",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer.": "Tus computadoras en ejecución usan {used} de {limit} vCPU. Siguen funcionando, pero no se podrá iniciar ni reanudar una computadora que no quepa hasta que pauses otra.",
+  "Your session expired or was signed out. Sign in again to continue.": "Tu sesión caducó o se cerró. Vuelve a iniciar sesión para continuar.",
   "Your sign-in email cannot be changed here.": "Tu correo de inicio de sesión no se puede cambiar aquí.",
   "Your team": "Tu equipo",
   "Your team doesn't have a subscription yet.": "Tu equipo aún no tiene una suscripción.",

@@ -5754,6 +5754,7 @@
   "Your running computers can use {n} vCPU in total. Paused computers use none.": "คอมพิวเตอร์ที่กำลังทำงานใช้ได้รวม {n} vCPU คอมพิวเตอร์ที่หยุดชั่วคราวไม่ใช้เลย",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.": "คอมพิวเตอร์ที่กำลังทำงานใช้ {used} จาก {limit} vCPU เครื่องเหล่านี้จะยังทำงานต่อ แต่จะเริ่มหรือเริ่มต่อคอมพิวเตอร์ที่เกินโควตาไม่ได้จนกว่าคุณจะหยุดคอมพิวเตอร์บางเครื่องชั่วคราวหรืออัปเกรด",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer.": "คอมพิวเตอร์ที่กำลังทำงานใช้ {used} จาก {limit} vCPU เครื่องเหล่านี้จะยังทำงานต่อ แต่จะเริ่มหรือเริ่มต่อคอมพิวเตอร์ที่เกินโควตาไม่ได้จนกว่าคุณจะหยุดคอมพิวเตอร์บางเครื่องชั่วคราว",
+  "Your session expired or was signed out. Sign in again to continue.": "เซสชันของคุณหมดอายุหรือถูกออกจากระบบแล้ว ลงชื่อเข้าใช้อีกครั้งเพื่อดำเนินการต่อ",
   "Your sign-in email cannot be changed here.": "ไม่สามารถเปลี่ยนอีเมลที่ใช้ลงชื่อเข้าใช้ได้ที่นี่",
   "Your team": "ทีมของคุณ",
   "Your team doesn't have a subscription yet.": "ทีมของคุณยังไม่มีการสมัครสมาชิก",

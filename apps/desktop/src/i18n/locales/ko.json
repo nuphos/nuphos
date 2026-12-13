@@ -5754,6 +5754,7 @@
   "Your running computers can use {n} vCPU in total. Paused computers use none.": "실행 중인 컴퓨터는 합계 {n} vCPU까지 사용할 수 있습니다. 일시 중지된 컴퓨터는 사용하지 않습니다.",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.": "실행 중인 컴퓨터가 {limit} vCPU 중 {used} vCPU를 사용하고 있습니다. 실행 중인 컴퓨터는 계속 실행되지만, 컴퓨터를 일시 중지하거나 업그레이드하기 전까지는 한도를 넘는 컴퓨터를 시작하거나 재개할 수 없습니다.",
   "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer.": "실행 중인 컴퓨터가 {limit} vCPU 중 {used} vCPU를 사용하고 있습니다. 실행 중인 컴퓨터는 계속 실행되지만, 컴퓨터를 일시 중지하기 전까지는 한도를 넘는 컴퓨터를 시작하거나 재개할 수 없습니다.",
+  "Your session expired or was signed out. Sign in again to continue.": "세션이 만료되었거나 로그아웃되었습니다. 계속하려면 다시 로그인하세요.",
   "Your sign-in email cannot be changed here.": "로그인 이메일은 여기서 변경할 수 없습니다.",
   "Your team": "내 팀",
   "Your team doesn't have a subscription yet.": "팀에 아직 구독이 없습니다.",
