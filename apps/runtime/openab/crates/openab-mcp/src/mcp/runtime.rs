@@ -596,9 +596,14 @@ impl McpRuntimeManager {
         if let Some(client) = cache.get(name) {
             return Ok(client.clone());
         }
-        let mut manager = AuthorizationManager::new(server_url)
-            .await
-            .map_err(|e| anyhow!("mcp server {name:?} oauth init failed: {e}"))?;
+        // rmcp's own `AuthorizationManager::new` client would verify through the
+        // platform verifier, which panics in the standalone Android binary.
+        let oauth_http = crate::http_client::OAuthHttp::new()
+            .map_err(|e| anyhow!("mcp server {name:?} oauth http client build failed: {e}"))?;
+        let mut manager =
+            AuthorizationManager::new_with_oauth_http_client(server_url, Arc::new(oauth_http))
+                .await
+                .map_err(|e| anyhow!("mcp server {name:?} oauth init failed: {e}"))?;
         manager.set_credential_store(McpCredentialStore::new(
             self.auth_path.clone(),
             name.to_string(),
@@ -2042,7 +2047,12 @@ impl Dial {
                     .with_context(|| format!("mcp handshake with {url:?}"))
                 }
                 None => {
-                    let transport = StreamableHttpClientTransport::from_uri(url.as_str());
+                    // Not `from_uri`: rmcp's default client would skip the pinned roots.
+                    let cfg = StreamableHttpClientTransportConfig::with_uri(url.as_str());
+                    let transport = StreamableHttpClientTransport::with_client(
+                        crate::http_client::mcp_transport_client(),
+                        cfg,
+                    );
                     OpenabClientHandler::new(
                         name.to_string(),
                         tools_cache,

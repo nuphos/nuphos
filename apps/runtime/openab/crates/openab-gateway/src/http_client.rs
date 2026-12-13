@@ -8,6 +8,9 @@
 //! openab process. Passing the bundled roots with `tls_certs_only` keeps the
 //! 0.12 behaviour on every platform. `clippy.toml` rejects building a client
 //! anywhere else.
+//!
+//! core, gateway and mcp do not depend on one another, so each crate keeps its
+//! own copy of this module; keep them in step.
 
 use std::sync::LazyLock;
 
