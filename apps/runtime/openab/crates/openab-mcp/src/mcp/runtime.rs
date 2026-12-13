@@ -474,7 +474,7 @@ pub struct McpRuntimeManager {
     /// refresh_token (which providers like Google cascade-revoke). The outer
     /// `tokio::Mutex` is held only for `HashMap` get/insert, never across the
     /// inner manager's network work.
-    auth_clients: Arc<tokio::sync::Mutex<HashMap<String, AuthClient<reqwest013::Client>>>>,
+    auth_clients: Arc<tokio::sync::Mutex<HashMap<String, AuthClient<reqwest::Client>>>>,
     /// Per-server connect serialization (#969 A2/C3). `connect()` holds the
     /// named server's lock across the whole dial so two concurrent callers
     /// can't both spawn a child / ping loop; the second waiter proceeds after
@@ -591,7 +591,7 @@ impl McpRuntimeManager {
         &self,
         name: &str,
         server_url: &str,
-    ) -> Result<AuthClient<reqwest013::Client>> {
+    ) -> Result<AuthClient<reqwest::Client>> {
         let mut cache = self.auth_clients.lock().await;
         if let Some(client) = cache.get(name) {
             return Ok(client.clone());
@@ -606,7 +606,7 @@ impl McpRuntimeManager {
         // Bound the refresh round-trip (driven via `get_access_token`) so the
         // per-tenant lock held across it is provably released before another
         // process's lock deadline — see `crate::auth::REFRESH_HTTP_TIMEOUT`.
-        let http = reqwest013::Client::builder()
+        let http = reqwest::Client::builder()
             .timeout(crate::auth::REFRESH_HTTP_TIMEOUT)
             .build()
             .map_err(|e| anyhow!("mcp server {name:?} oauth http client build failed: {e}"))?;
@@ -1936,7 +1936,7 @@ enum Dial {
         url: String,
         /// rmcp OAuth client for oauth-protected servers (injects the bearer
         /// per request and refreshes as needed); `None` for anonymous HTTP.
-        client: Option<AuthClient<reqwest013::Client>>,
+        client: Option<AuthClient<reqwest::Client>>,
     },
 }
 

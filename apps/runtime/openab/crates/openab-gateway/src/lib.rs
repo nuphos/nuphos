@@ -1702,3 +1702,33 @@ mod redact_channel_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod http_client_tests {
+    /// reqwest 0.13 moved `form` and `query` behind features; the adapters' token and file
+    /// requests must still encode exactly as they did.
+    #[test]
+    fn forms_and_queries_encode_as_before() {
+        let request = reqwest::Client::new()
+            .post("https://api.example/token")
+            .query(&[("file_id", "a b&c")])
+            .form(&[
+                ("grant_type", "client_credentials"),
+                ("scope", "bot bot.message"),
+            ])
+            .build()
+            .unwrap();
+        assert_eq!(
+            request.url().as_str(),
+            "https://api.example/token?file_id=a+b%26c"
+        );
+        assert_eq!(
+            request.headers()[reqwest::header::CONTENT_TYPE],
+            "application/x-www-form-urlencoded"
+        );
+        assert_eq!(
+            request.body().unwrap().as_bytes().unwrap(),
+            b"grant_type=client_credentials&scope=bot+bot.message"
+        );
+    }
+}
