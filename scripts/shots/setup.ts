@@ -12,7 +12,13 @@ import { startShotsStack } from './stack.ts'
 
 const STATE = join(artifacts, 'shots-app.json')
 
-export type AppState = { cdp: string; vitePort: number; teamId: string }
+/** `storage` is the window's local storage once signed in, which every shot starts from. */
+export type AppState = {
+  cdp: string
+  vitePort: number
+  teamId: string
+  storage: Record<string, string>
+}
 
 export function readApp(): AppState {
   return JSON.parse(readFileSync(STATE, 'utf8')) as AppState
@@ -55,8 +61,13 @@ async function start() {
   await page.locator('input[placeholder="000000"]').fill(stack.signInCode(email) ?? '')
   await page.locator('input[placeholder="000000"]').waitFor({ state: 'detached' })
   await nameThisComputer(stack, ownerToken)
+  await page.getByRole('button', { name: 'Search', exact: true }).waitFor()
+  const storage = await page.evaluate(() => ({ ...localStorage }))
 
-  writeFileSync(STATE, JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId }))
+  writeFileSync(
+    STATE,
+    JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId, storage }),
+  )
 
   return async () => {
     stop()

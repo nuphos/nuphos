@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Takes the screenshots of one image set (docs/screenshots.md), the Playwright tests in
-# scripts/shots/<set>.ts, from the real Desktop app on a loopback backend seeded with a made-up
-# team, in each locale and theme, as AVIF. Run inside `nix develop path:scripts/shots`.
+# scripts/shots/<set>.ts and <set>-*.ts, from the real Desktop app on a loopback backend seeded
+# with a made-up team, in each locale and theme, as AVIF. Run inside
+# `nix develop path:scripts/shots`.
 #   scripts/docs-shots.sh [set] [out] [-- playwright arguments]
 # <set> defaults to docs. <out> defaults to the set's `out`, else target/docs-shots/<set>. Images
 # in <out> that this run does not take stay, unless the set sets `clean`.

@@ -3,7 +3,9 @@
 import { resolve } from 'node:path'
 
 import { assertLoopbackOnly, backendEnv } from '../e2e/backend-env.ts'
+import { startInstaboxStub } from '../e2e/instabox-stub.ts'
 import { freePorts, signInCode, spawn, until } from '../e2e/processes.ts'
+import { startSlackStub } from '../e2e/slack-stub.ts'
 import { initiateReplicaSet, startMongo } from '../e2e/stack.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
@@ -15,14 +17,25 @@ export type ShotsStack = { apiUrl: string; mongoUri: string; signInCode: typeof 
 export async function startShotsStack(): Promise<ShotsStack> {
   const [mongoPort, backendPort] = await freePorts(2)
   const mongoUri = startMongo(mongoPort)
+  // The scene's Boxes and Slack workspace exist only in this process's stand-ins for them.
+  const instabox = await startInstaboxStub()
+  const slack = await startSlackStub()
 
   await until('MongoDB to become primary', async () => initiateReplicaSet(mongoUri))
   const apiUrl = `http://127.0.0.1:${String(backendPort)}`
 
-  // `backend` is the log signInCode reads.
+  // `backend` is the log signInCode reads. The scene is dated weeks before the run, which
+  // the hourly sweep would read as idle and archive. A public URL lets admins add a Box.
   spawn('backend', ['bun', 'run', '--preload', RELEASE_STUB, 'src/index.ts'], {
     cwd: BACKEND_DIR,
-    env: backendEnv(backendPort, apiUrl, mongoUri),
+    env: {
+      ...backendEnv(backendPort, apiUrl, mongoUri),
+      ...instabox,
+      ...slack,
+      NUPHOS_PUBLIC_BACKEND_URL: apiUrl,
+      BOX_DEFAULT_VCPU_LIMIT: '8',
+      AGENT_AUTO_ARCHIVE_IDLE_DAYS: '0',
+    },
   })
   await until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
   await assertLoopbackOnly(backendPort)
