@@ -84,6 +84,11 @@ test('bot-public-toggle', async ({ app, shot }) => {
   const dialog = app.getByRole('dialog', { name: 'Edit Bot' })
 
   await dialog.getByRole('checkbox', { name: /^Public/ }).check()
+  // The Runtime picker pushes Public's description below the panel's fold, and check() scrolls
+  // only as far as the checkbox, so the panel is scrolled to its end to show all of it.
+  await dialog.getByRole('tabpanel').evaluate((panel) => {
+    panel.scrollTop = panel.scrollHeight
+  })
   await shot(dialog, { alone: true })
 })
 
