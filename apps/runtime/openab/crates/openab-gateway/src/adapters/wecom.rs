@@ -1545,6 +1545,18 @@ mod tests {
     }
 
     #[test]
+    fn parse_a_pretty_printed_message_with_mixed_content() {
+        let xml = "<xml>\n  <ToUserName><![CDATA[ww_test_corp]]></ToUserName>\n  <FromUserName><![CDATA[user001]]></FromUserName>\n  <MsgType><![CDATA[text]]></MsgType>\n  <Content><![CDATA[a]]>&amp;<![CDATA[ b ]]>&#x263A;</Content>\n  <MsgId>42</MsgId>\n</xml>\n";
+
+        let msg = parse_message_xml(xml).unwrap();
+        assert_eq!(msg.from_user, "user001");
+        assert_eq!(msg.msg_type, "text");
+        assert_eq!(msg.content, "a& b \u{263A}");
+        assert_eq!(msg.msg_id, "42");
+        assert!(parse_message_xml("<xml><Content>&bogus;</Content></xml>").is_err());
+    }
+
+    #[test]
     fn parse_callback_envelope() {
         let xml = r#"<xml><ToUserName><![CDATA[ww_test_corp]]></ToUserName><Encrypt><![CDATA[some_encrypted_base64]]></Encrypt><AgentID><![CDATA[1000002]]></AgentID></xml>"#;
 

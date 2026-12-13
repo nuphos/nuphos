@@ -3496,6 +3496,41 @@ mod tests {
     use wiremock::matchers::{body_json, header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
+    /// A pbbp2.Frame encoded field by field from the protobuf wire format, independent of prost.
+    const FRAME_BYTES: [u8; 61] = [
+        0x08, 0xac, 0x02, 0x10, 0x07, 0x18, 0x02, 0x20, 0x01, 0x2a, 0x0d, 0x0a, 0x04, 0x74, 0x79,
+        0x70, 0x65, 0x12, 0x05, 0x65, 0x76, 0x65, 0x6e, 0x74, 0x2a, 0x10, 0x0a, 0x0a, 0x6d, 0x65,
+        0x73, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x69, 0x64, 0x12, 0x02, 0x6d, 0x31, 0x3a, 0x04, 0x6a,
+        0x73, 0x6f, 0x6e, 0x42, 0x07, 0x7b, 0x22, 0x61, 0x22, 0x3a, 0x31, 0x7d, 0x4a, 0x02, 0x4c,
+        0x31,
+    ];
+
+    #[test]
+    fn ws_frame_matches_the_wire_format() {
+        let frame = WsFrame {
+            seq_id: 300,
+            log_id: 7,
+            service: 2,
+            method: 1,
+            headers: vec![
+                WsHeader {
+                    key: "type".into(),
+                    value: "event".into(),
+                },
+                WsHeader {
+                    key: "message_id".into(),
+                    value: "m1".into(),
+                },
+            ],
+            payload_encoding: None,
+            payload_type: Some("json".into()),
+            payload: Some(br#"{"a":1}"#.to_vec()),
+            log_id_new: Some("L1".into()),
+        };
+        assert_eq!(WsFrame::decode(&FRAME_BYTES[..]).unwrap(), frame);
+        assert_eq!(frame.encode_to_vec(), FRAME_BYTES);
+    }
+
     fn test_config() -> FeishuConfig {
         FeishuConfig {
             app_id: "cli_test".into(),
