@@ -17,11 +17,15 @@ final class RuntimesDesktopUITests: XCTestCase {
         computers.tap()
 
         XCTAssertTrue(app.staticTexts["Robin's Mac"].waitForExistence(timeout: 10), "The Runtimes page did not load")
-        XCTAssertTrue(app.buttons["desktop-device:macbook"].exists, "Your computer with a runtime has no Desktop button")
-        XCTAssertFalse(app.buttons["desktop-device:teammate-mac"].exists, "A teammate's computer shows a Desktop button")
+        // Open computer desktop is in each computer's menu.
+        app.buttons["actions-device:macbook"].tap()
+        XCTAssertTrue(app.buttons["desktop-device:macbook"].waitForExistence(timeout: 5), "Your computer with a runtime has no Desktop button")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap() // A tap below puts the menu away.
+        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "A teammate's computer has actions")
 
+        app.buttons["actions-device:mac-mini"].tap()
         let agentless = app.buttons["desktop-device:mac-mini"]
-        XCTAssertTrue(agentless.exists, "Your computer with no runtime has no Desktop button")
+        XCTAssertTrue(agentless.waitForExistence(timeout: 5), "Your computer with no runtime has no Desktop button")
         agentless.tap()
         XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "The desktop viewer did not open")
     }

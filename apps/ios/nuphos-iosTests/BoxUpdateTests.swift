@@ -2,31 +2,49 @@ import Foundation
 import Testing
 @testable import nuphos_ios
 
-/// The versions a Box's Versions page shows, and when it offers newer ones (#6794).
+/// The software a Box's sheet shows, which rows it offers to update and which one runs (#6794).
 struct BoxUpdateTests {
     @Test static func run() throws {
-        try listsTheRuntimeThenEachAgentCli()
+        try listsTheRuntimeThenEachCliButGrok()
+        try readsAnUpdateRunningOnOneCli()
         readsAnOlderBackend()
         offersOnlyANewerStableVersion()
         readsTheRestartFromTheDeviceList()
         print("Box update passed")
     }
 
-    private static func listsTheRuntimeThenEachAgentCli() throws {
+    private static func listsTheRuntimeThenEachCliButGrok() throws {
         let json = #"""
         {"runtimeUpdate":{"state":"available","currentVersion":"0.30.0","latestVersion":"0.31.0","releaseUrl":"https://example.com",
-         "agents":[{"provider":"claude-code","currentVersion":"2.1.0","latestVersion":"2.2.0"},{"provider":"grok","currentVersion":"1.0.0"}]}}
+         "targets":["runtime","claude-code"],
+         "agents":[{"provider":"claude-code","currentVersion":"2.1.0","latestVersion":"2.2.0"},{"provider":"codex","currentVersion":"0.177.3","latestVersion":"0.177.3"},{"provider":"grok","currentVersion":"1.0.0"}]}}
         """#
-        let status = try JSONDecoder().decode(BoxUpdate.Status.self, from: Data(json.utf8))
-        let rows = BoxUpdate.rows(try #require(status.runtimeUpdate))
-        #expect(rows.map(\.id) == ["nuphos", "claude-code", "grok"])
-        #expect(rows.map(\.newer) == [true, true, false], "an agent the update does not version shows no newer one")
+        let update = try #require(try JSONDecoder().decode(BoxUpdate.Status.self, from: Data(json.utf8)).runtimeUpdate)
+        let rows = BoxUpdate.rows(update)
+        #expect(rows.map(\.id) == ["runtime", "claude-code", "codex"], "Grok updates itself and has no row")
+        #expect(rows.map(\.newer) == [true, true, false])
+        #expect(BoxUpdate.outdated(update))
+        #expect(update.targets == ["runtime", "claude-code"])
+        #expect(BoxUpdate.updating(update) == nil)
         #expect(BoxUpdate.path(teamId: "t1", runtimeId: "local_u1_box-1_claude-code") == "teams/t1/agent-runtimes/local_u1_box-1_claude-code")
+    }
+
+    private static func readsAnUpdateRunningOnOneCli() throws {
+        let json = #"""
+        {"runtimeUpdate":{"currentVersion":"0.31.0","latestVersion":"0.31.0",
+         "agents":[{"provider":"codex","currentVersion":"0.176.0","latestVersion":"0.177.3","updating":true},{"provider":"pi","currentVersion":"1.9.2","latestVersion":"1.10.0","error":"npm failed"}]}}
+        """#
+        let update = try #require(try JSONDecoder().decode(BoxUpdate.Status.self, from: Data(json.utf8)).runtimeUpdate)
+        #expect(BoxUpdate.updating(update)?.id == "codex")
+        #expect(BoxUpdate.rows(update).last?.error == "npm failed")
+        let current = try #require(try JSONDecoder().decode(BoxUpdate.Status.self, from: Data(#"{"runtimeUpdate":{"currentVersion":"0.31.0","latestVersion":"0.31.0","agents":[{"provider":"codex","currentVersion":"0.177.3","latestVersion":"0.177.3"}]}}"#.utf8)).runtimeUpdate)
+        #expect(!BoxUpdate.outdated(current), "nothing newer, so the header shows no Update")
     }
 
     private static func readsAnOlderBackend() {
         let old = try? JSONDecoder().decode(BoxUpdate.Status.self, from: Data(#"{"runtimeUpdate":{"state":"current","currentVersion":"0.30.0"}}"#.utf8))
-        #expect(old.flatMap(\.runtimeUpdate).map(BoxUpdate.rows)?.map(\.id) == ["nuphos"], "no agents from an older backend")
+        #expect(old.flatMap(\.runtimeUpdate).map(BoxUpdate.rows)?.map(\.id) == ["runtime"], "no agents from an older backend")
+        #expect(old?.runtimeUpdate?.targets == nil, "an older backend updates everything at once")
         let away = try? JSONDecoder().decode(BoxUpdate.Status.self, from: Data(#"{"online":false}"#.utf8))
         #expect(away != nil && away?.runtimeUpdate == nil, "a Box that is away has no versions")
     }
