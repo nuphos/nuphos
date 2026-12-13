@@ -15,10 +15,10 @@ Make **one group chat and one Bot for each project**. Don't share one Bot betwee
   **One Bot in two group chats only keeps the people apart. It does not keep the projects apart.**
 
   - Every message from every group chat goes into the **same Bot conversation**.
-  - The Bot's **memory and context are shared** across both chats. It can repeat something from project one while working on project two.
+  - The Bot's **conversation history and context are shared** across both chats. It can repeat something from project one while working on project two.
   - The Bot's **owner can read the group chats while their Bot is in them**.
 
-  **If the projects must stay private from each other, create a separate Bot for each project.**
+  **Use a separate Bot for each project to keep their chat histories apart — and avoid saving confidential project facts to shared personal or team memory.**
 </Warning>
 
 ## What each setup keeps apart
@@ -27,8 +27,8 @@ Make **one group chat and one Bot for each project**. Don't share one Bot betwee
 | --- | --- | --- |
 | Alex can't read the project two chat | Yes | Yes |
 | Blake can't read the project one chat | Yes | Yes |
-| The Bot keeps project one out of project two | **No** | Yes |
-| Each project's memory stays with that project | **No** | Yes |
+| Each Bot's conversation history stays with its project | **No** | Yes |
+| Saved personal and team memory stay isolated between projects | **No** | **No** (shared across your Bots in the same team) |
 
 ## Set it up
 
@@ -66,15 +66,15 @@ You'll know it worked when:
 - **Don't add the other project's Bot.** One extra Bot in a chat links the two projects again.
 - **Check before you add people.** Someone you add to a group chat can read all of its earlier messages.
 - **Mind your access.** Both Bots work with your access. Alex can ask `Acme website Bot` to use any connector you can use. To limit that, see [Access control](/security/access-control).
-- **Don't save project secrets to team memory.** Team memory and team Skills are shared with your whole team, whichever Bot you use. See [Memory and playbooks](/agent/memory).
+- **Don't save project secrets to saved memory.** Ordinary personal memories saved by your Bots are shared across all of your Bots in the same team, and team memory and team Skills are shared with your whole team. Tell your Bots not to save confidential project details to memory, or use a separate team for strict isolation. See [Memory and playbooks](/agent/memory).
 
 <Tip>
-  If Alex and Blake must not even share your team's connectors and team memory, put each project in its own team.
+  If Alex and Blake's projects need strict isolation — separate chat histories, separate saved personal and team memory, and separate team connectors — put each project in its own team.
 </Tip>
 
 ## What you can't do yet
 
-- **Give one Bot a separate memory for each group chat.** Instead, use one Bot per project, as shown above.
+- **Give one Bot separate conversation history per group chat, or isolate ordinary saved personal memory per Bot within the same team.** Use one Bot per project to keep chat histories apart, don't save confidential project facts to personal or team memory, or use separate teams for strict isolation.
 
 ## Next steps
 
