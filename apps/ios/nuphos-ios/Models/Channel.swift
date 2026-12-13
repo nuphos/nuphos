@@ -44,7 +44,8 @@ struct BotPresence: Codable, Hashable, Sendable {
     /// Why it cannot reply and what to do next, in Desktop's words (#6838); nil while it can.
     func note(_ viewer: Viewer, now: Date = .now) -> String? {
         guard state == "offline", let why else { return nil }
-        return String(localized: "\(why) \(nextStep(viewer, now: now))")
+        // Its own key: "%@ %@" is a chat timestamp, and Japanese and Chinese join these two without a space.
+        return String(localized: "bot.presence.note", defaultValue: "\(why) \(nextStep(viewer, now: now))")
     }
 
     private var why: String? {
