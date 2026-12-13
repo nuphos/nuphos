@@ -45,8 +45,10 @@ The sign-in screen offers these options:
 - **Continue with Apple**
 - An email field with **Continue with email**
 
-Your company may also show its own single sign-on button. A self-hosted server
-shows only the options it offers. Use the method you signed up with. Signing in with an email code finds an
+Your company may also show its own single sign-on button. **Continue with Google**
+and **Continue with Apple** appear when OAuth is configured (such as on Nuphos
+Cloud); a self-hosted server without OAuth or OIDC configured shows email sign-in
+only (see [Sign-in options](/developers/self-host#sign-in-options)). Use the method you signed up with. Signing in with an email code finds an
 existing account for that address, while Google or Apple sign-in is refused if
 an account with that email already exists. Company single sign-on links by email
 when enabled.

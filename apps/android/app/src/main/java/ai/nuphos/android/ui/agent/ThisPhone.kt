@@ -87,12 +87,19 @@ internal fun rememberThisPhone(onRefresh: () -> Unit): ThisPhone? {
 }
 
 @Composable
-private fun ThisPhoneControls(controller: PhoneRuntimeController) {
+internal fun ThisPhoneControls(controller: PhoneRuntimeController) {
     val state by controller.state.collectAsState()
     val codex by controller.codex.collectAsState()
     val running = state !is PhoneRuntimeState.Stopped
     Column(Modifier.padding(start = 60.dp, end = 20.dp, bottom = 8.dp).testTag("this-phone-controls"),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        controller.download?.let { download ->
+            val status by download.status.collectAsState()
+            status?.let {
+                PhoneDownloadControls(it, download, controller::stop)
+                return@Column
+            }
+        }
         Text(stringResource(R.string.phone_runtime_this_phone) + " · " + stringResource(phoneStatusWords(state, codex)),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("this-phone-status"))
