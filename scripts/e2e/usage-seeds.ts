@@ -5,6 +5,11 @@ import { resolve } from 'node:path'
 import type { Stack } from './stack.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
+// The usage view sums a team's settled usage once, so rows written into the past are read only
+// after it forgets what it summed.
+const FORGET_SUMS = `
+    await client.db('nuphos_e2e').collection('agent_token_usage_slot_spans').deleteOne({ _id: teamId })
+    await client.db('nuphos_e2e').collection('agent_token_usage_slots').deleteMany({ '_id.teamId': teamId })`
 
 /** Adds (or removes) one usage row for each of 5,001 models, more groups than a usage query reads. */
 export function tooManyModels(stack: Stack, add: boolean) {
@@ -57,6 +62,7 @@ export function seedUsage(stack: Stack, sessionId: string, owner: string, seeds:
           row('output', { outputTokens: 1000 }),
         ]
       }))
+    ${FORGET_SUMS}
     await client.close()`
 
   execFileSync(
@@ -141,6 +147,7 @@ export function seedCaptureExtras(
       ...turn(sessionId, member, 30000),
       ...(device ? turn(ownerSession, owner, 20000, { deviceId: device.deviceId }) : []),
     ])
+    ${FORGET_SUMS}
     await client.close()`
 
   execFileSync('bun', ['-e', script, stack.mongoUri, stack.teamId, member, owner, ownerSession], {

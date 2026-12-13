@@ -1,0 +1,70 @@
+---
+title: "Zeabur"
+description: "Connect Zeabur to see your projects and servers."
+---
+
+Nuphos authenticates to Zeabur with a **personal access token**, so the agent can
+see your projects and servers.
+
+## Connect
+
+### Create an API token
+
+In the Zeabur dashboard, create a **personal access token** under your account's
+API token settings, and copy it.
+
+### Connect in Nuphos
+
+In **Connectors → Connect → Zeabur**, enter:
+
+| Field | Notes |
+| --- | --- |
+| **API Token** | Your Zeabur personal access token |
+
+On binding, Nuphos uses the token to discover the user and team identities it
+grants, and stores the token encrypted.
+
+## In the Nuphos app
+
+Your Zeabur servers appear in [Compute & access](/infrastructure/compute)
+alongside the rest of your fleet — with status and details, an **SSH terminal**
+straight into a server, and port forwarding when you need to reach something
+private.
+
+## What the agent can do for you
+
+The agent can list your Zeabur projects and the servers across them, and use the
+same SSH access to investigate. Ask it things like:
+
+- *"What's deployed across my Zeabur projects?"* — it enumerates projects and
+  servers and summarizes.
+- *"Check disk usage on the Zeabur server running the docs site"* — it opens a
+  shell and reports back.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+- The token grants whatever **user and team identities** it was created under —
+  Nuphos discovers these at bind time, so what you see in Nuphos mirrors what
+  that Zeabur account can see.
+
+## Services and deployments
+
+The agent can also inspect and manage services, deployments, build/runtime logs
+and environment configuration through the authorized Zeabur API or CLI. Name
+the provider, project, environment and service before changing anything.
+Zeabur PaaS resources are separate from resources in your own AWS or GCP accounts.

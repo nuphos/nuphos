@@ -6,6 +6,7 @@ import {
   localStarterDevice,
   pickLocalStarter,
   plannedLocalProvider,
+  starterChoices,
   waitForLocalStarter,
   withTimeout,
 } from './starterSelection.ts'
@@ -139,4 +140,47 @@ test('waiting for the starter stops when cancelled', async () => {
     waitForLocalStarter(async () => [], HERE, { waitMs: 1_000, pollMs: 5, cancelled: () => true }),
     /Cancelled/,
   )
+})
+
+const signedIn = { installed: true, loggedIn: true }
+
+test('the first Bot always has OpenCode to pick when there is a Box, even with nothing here', () => {
+  assert.deepEqual(starterChoices(null, true), ['opencode'])
+  assert.deepEqual(
+    starterChoices({ deviceId: HERE, agents: {} } as unknown as LocalRuntimeState, true),
+    ['opencode'],
+  )
+})
+
+test('this computer’s usable runtimes come first, best first, then OpenCode', () => {
+  const state = {
+    deviceId: HERE,
+    agents: {
+      'claude-code': { cli: signedIn },
+      codex: { cli: { installed: true, loggedIn: false } },
+      grok: { cli: signedIn },
+    },
+  } as unknown as LocalRuntimeState
+
+  assert.deepEqual(starterChoices(state, true), ['claude-code', 'grok', 'opencode'])
+  assert.deepEqual(starterChoices(state, false), ['claude-code', 'grok'])
+})
+
+test('a picked runtime decides whether the Bot starts on this computer', () => {
+  const state = {
+    deviceId: HERE,
+    agents: { 'claude-code': { cli: signedIn }, codex: { cli: signedIn } },
+  } as unknown as LocalRuntimeState
+
+  assert.equal(localStarterDevice(state, 'codex'), HERE)
+  assert.equal(localStarterDevice(state, 'opencode'), undefined)
+  assert.equal(localStarterDevice(state, 'grok'), undefined)
+})
+
+test('a pick is never swapped for a better runtime that is also usable', () => {
+  const both = [runtime('claude-code'), runtime('codex')]
+
+  assert.equal(pickLocalStarter(both, HERE, 'codex')?.agentRuntime, 'codex')
+  assert.equal(pickLocalStarter(both, HERE)?.agentRuntime, 'claude-code')
+  assert.equal(pickLocalStarter([runtime('claude-code')], HERE, 'codex'), null)
 })

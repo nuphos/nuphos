@@ -1,0 +1,197 @@
+{
+  "$schema": "https://mintlify.com/schema.json",
+  "name": "Nuphos",
+  "logo": {
+    "dark": "/logo/dark.svg",
+    "light": "/logo/light.svg"
+  },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#7D36EC",
+    "light": "#A469FF",
+    "dark": "#7D36EC",
+    "anchors": {
+      "from": "#7D36EC",
+      "to": "#A469FF"
+    }
+  },
+  "analytics": {
+    "posthog": {
+      "apiKey": "phc_tD7X8fho5ug5BcC6zTZRWDn7wKFqGk3t3Y5bVE9Z67a9",
+      "apiHost": "https://us.i.posthog.com"
+    }
+  },
+  "topbarLinks": [
+    {
+      "name": "Support",
+      "url": "mailto:hello@nuphos.com"
+    }
+  ],
+  "topbarCtaButton": {
+    "name": "Get Nuphos",
+    "url": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=topbar_cta"
+  },
+  "anchors": [
+    {
+      "name": "Website",
+      "icon": "globe",
+      "url": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=anchor_website"
+    },
+    {
+      "name": "GitHub",
+      "icon": "github",
+      "url": "https://github.com/nuphos/nuphos?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=anchor_github"
+    }
+  ],
+  "tabs": [
+    {
+      "name": "Connectors",
+      "url": "connectors"
+    }
+  ],
+  "navigation": [
+    {
+      "group": "Get Started",
+      "pages": ["introduction", "quickstart", "desktop", "cli", "self-host", "concepts", "billing"]
+    },
+    {
+      "group": "Agents",
+      "pages": [
+        "agent/runtime",
+        "agent/custom-acp",
+        "agent/sessions",
+        "agent/approvals",
+        "agent/memory",
+        "agent/instructions",
+        "agent/skills",
+        "agent/triggers",
+        "agent/local-commands"
+      ]
+    },
+    {
+      "group": "Infrastructure",
+      "pages": [
+        "infrastructure/clusters",
+        "infrastructure/compute",
+        "infrastructure/resources",
+        "observability/monitoring"
+      ]
+    },
+    {
+      "group": "Collaboration",
+      "pages": ["collaboration/teams"]
+    },
+    {
+      "group": "Migrate",
+      "pages": ["migrate/conductor", "migrate/conductor-cloud"]
+    },
+    {
+      "group": "Security & Access",
+      "pages": [
+        "security/access-control",
+        "security/iam-trust",
+        "security/auto-mode",
+        "security/vault",
+        "security/permission-admin"
+      ]
+    },
+    {
+      "group": "Connectors",
+      "pages": ["connectors/overview"]
+    },
+    {
+      "group": "Cloud Providers",
+      "pages": [
+        "connectors/aws",
+        "connectors/gcp",
+        "connectors/azure",
+        "connectors/tencent",
+        "connectors/aliyun",
+        "connectors/volcengine",
+        "connectors/cloudflare",
+        "connectors/linode",
+        "connectors/hetzner",
+        "connectors/tailscale",
+        "connectors/zeabur",
+        "connectors/huawei",
+        "connectors/onprem-kubernetes",
+        "connectors/instabox"
+      ]
+    },
+    {
+      "group": "Project Management",
+      "pages": ["connectors/linear", "connectors/jira", "connectors/asana"]
+    },
+    {
+      "group": "Personal Credentials",
+      "pages": ["connectors/google-workspace"]
+    },
+    {
+      "group": "Compliance",
+      "pages": ["connectors/vanta", "connectors/secureframe"]
+    },
+    {
+      "group": "Source Control",
+      "pages": ["connectors/github", "connectors/gitlab"]
+    },
+    {
+      "group": "Observability",
+      "pages": [
+        "connectors/grafana",
+        "connectors/betterstack",
+        "connectors/uptime-kuma",
+        "connectors/sentry",
+        "connectors/sonarqube",
+        "connectors/posthog"
+      ]
+    },
+    {
+      "group": "Data, Documents & Email",
+      "pages": [
+        "connectors/mongodb",
+        "connectors/upstash",
+        "connectors/notion",
+        "connectors/plaud",
+        "connectors/resend"
+      ]
+    },
+    {
+      "group": "Messaging",
+      "pages": ["connectors/slack", "connectors/discord", "connectors/lark"]
+    },
+    {
+      "group": "Developer Tools",
+      "pages": ["connectors/mcp"]
+    }
+  ],
+  "footerSocials": {
+    "website": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=footer_website",
+    "github": "https://github.com/nuphos/nuphos?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=footer_github"
+  },
+  "redirects": [
+    {
+      "source": "/collaboration/chat-agent",
+      "destination": "/connectors/slack"
+    },
+    {
+      "source": "/security/approvals",
+      "destination": "/agent/approvals"
+    },
+    {
+      "source": "/agent/plans",
+      "destination": "/agent/approvals"
+    },
+    {
+      "source": "/connectors/capabilities",
+      "destination": "/connectors/overview"
+    },
+    {
+      "source": "/integrations/capabilities",
+      "destination": "/connectors/overview"
+    },
+    {
+      "source": "/integrations/:slug*",
+      "destination": "/connectors/:slug*"
+    }
+  ]
+}

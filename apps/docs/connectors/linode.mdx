@@ -1,0 +1,77 @@
+---
+title: "Linode (Akamai)"
+description: "Connect a Linode / Akamai Cloud account to manage instances and LKE clusters."
+---
+
+Nuphos authenticates to Linode — **Akamai Cloud** — with a **personal access
+token**, which lets the agent work with your Linodes and managed Kubernetes
+(LKE) clusters.
+
+## Connect
+
+### Create a personal access token
+
+In the Linode Cloud Manager, create a **personal access token** (Account → API
+Tokens) with read access for inspection, or read/write access when changes are needed, to:
+
+- **Linodes**
+- **Kubernetes (LKE)**
+
+The token is shown once — copy it.
+
+### Connect in Nuphos
+
+In **Connectors → Connect → Linode**, enter:
+
+| Field | Notes |
+| --- | --- |
+| **Label** | A friendly name, e.g. "My Linode account" |
+| **Personal Access Token** | The token you created |
+
+Nuphos verifies the token before saving; an invalid or revoked token is rejected.
+The token is stored encrypted.
+
+## In the Nuphos app
+
+- **[Kubernetes clusters](/infrastructure/clusters)** — your LKE clusters appear
+  alongside EKS and GKE. Nuphos pulls the kubeconfig for you, so you can browse
+  workloads, open pod terminals, and stream logs without any manual setup.
+- **[Compute & access](/infrastructure/compute)** — your Linode instances show
+  up with status and details next to the rest of your fleet.
+
+## What the agent can do for you
+
+The agent can list your Linodes and LKE clusters and operate the clusters with
+the same Kubernetes tooling it uses everywhere else. Ask it things like:
+
+- *"Why is the `worker` deployment on LKE stuck pending?"* — it reads events,
+  node status, and config to find the cause.
+- *"Which of my Linodes is running out of disk?"* — it inspects the fleet and
+  reports back.
+
+## Permissions & authorization
+
+Team Administrators connect this binding. A private connection can only be
+used, changed or removed by its owner; any other connection can also be used,
+changed and removed by an Administrator. See
+[member lists](/security/access-control). Select the connection for the
+conversation before asking the agent to use it. Provider permissions remain the
+outer limit, regardless of the prompt or permission mode.
+
+Individual actions follow [Auto Mode and Full Access](/security/auto-mode).
+Destructive or high-risk cloud changes wait for your [approval](/agent/approvals);
+a ticket, repository write or routine API action does not ask for one.
+Give explicit instructions about reviewing changes before publishing when that
+is the workflow you need.
+
+## Good to know
+
+- Linode tokens can carry an **expiry date** — a reasonable extra safety net;
+  just remember to rotate the binding before it lapses.
+- To keep environments separate, create one token per purpose and connect them
+  as separate bindings, each with its own allow-list.
+
+A personal access token is a long-lived credential until its configured expiry
+or revocation; it is not automatically made one-hour-only by Nuphos. Agent
+operations can cover other Linode API resources within the token's scopes even
+when the GUI only lists instances and clusters.
