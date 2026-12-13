@@ -68,13 +68,13 @@ grayed out.
 ## Computer errors
 
 A computer is only open to the people it is shared with. Your team role does
-not change this. An Admin can see and remove any computer in the team, but
-can't use one that is not shared with them.
+not change this. An Admin can remove any of the team's Boxes, but can't run
+work on one unless it is shared with them.
 
 A computer's owner and its managers can always use it. They choose who else
 can, in **Who can use it**:
 
-- **Owner and managers only**: nobody else.
+- **Private** (shown as “Owner and managers only”): nobody else.
 - **Specific people**: the members they pick.
 - **Everyone**: the whole team, including people who join later.
 
@@ -100,8 +100,8 @@ Each connection has a list of members who can use it.
   GitLab tokens.
 
 When a Bot or Task works in a chat, two people must both be allowed to use
-the connection: the person who sent the message and the owner of the chat.
-The Admin exception does not apply here.
+the connection: the person who sent the message and the owner of the Bot or
+Task. The Admin exception does not apply here.
 
 {/* shot: connector-access — The member list of a connection, with two members allowed */}
 
@@ -111,7 +111,7 @@ The Admin exception does not apply here.
   </Step>
   <Step title="Ask to be added">
     If it is private, ask its owner to share it with you. If it is shared, ask an
-    Admin. If the chat belongs to a teammate, they must be on the list too.
+    Admin. If the Bot or Task belongs to a teammate, they must be on the list too.
   </Step>
   <Step title="Send the message again">
     Ask the Bot or Task to try again.
@@ -130,7 +130,8 @@ the action. AWS, Google Cloud and Azure say "AccessDenied",
 <Steps>
   <Step title="Check the account">
     Make sure the Bot or Task used the right account, project or
-    subscription. A wrong account can look like a missing permission.
+    subscription, and refresh any expired credential before changing IAM. A
+    wrong account or an expired credential can look like a missing permission.
   </Step>
   <Step title="Ask what is missing">
     Ask the Bot or Task which action was refused, which permission it needs,
