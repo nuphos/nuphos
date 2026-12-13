@@ -197,6 +197,15 @@ class TeamRolesFixtureDeviceTest {
         bothThemes("team-roles-invitation-viewer")
     }
 
+    @Test fun anInvitationToARoleTheAppDoesNotKnowClaimsNothing() {
+        // A role newer than the app: no other role's summary, and no list it would reach none of. iOS does the same.
+        renderInvitation("BILLING")
+        compose.onNodeWithTag("invitation:inv1").assertIsDisplayed()
+        compose.onNodeWithTag("role-summary").assertDoesNotExist()
+        compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
+        assertEquals(0, compose.onAllNodesWithText("Edits the team’s shared work", substring = true).fetchSemanticsNodes().size)
+    }
+
     private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("testTag starts with $prefix") { node ->
         node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
