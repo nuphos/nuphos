@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">使用这台手机</string>
     <string name="phone_runtime_use_body">在这台手机上运行 Agent。在你停止之前，它会和你的电脑一起列出。</string>
     <string name="phone_runtime_stop">停止</string>
+    <string name="phone_dl_check">正在检查下载状态…</string>
+    <string name="phone_dl_wait">正在等待网络连接…</string>
+    <string name="phone_dl_metered">要使用按流量计费的网络下载吗？目前无法获取文件大小。</string>
+    <string name="phone_dl_install">正在安装…</string>
+    <string name="phone_dl_play_size">请在 Google Play 确认下载 %1$s。</string>
+    <string name="phone_dl_play">请在 Google Play 确认下载。</string>
+    <string name="phone_dl_progress">下载中 · %1$d%% · %2$s／%3$s</string>
+    <string name="phone_dl_unknown">下载中 · 已下载 %1$s，总大小未知</string>
+    <string name="phone_dl_network">下载失败，请检查网络连接后重试。</string>
+    <string name="phone_dl_storage">存储空间不足，请释放空间后重试。</string>
+    <string name="phone_dl_unsupported">此手机无法使用该运行环境。</string>
+    <string name="phone_dl_failed">下载失败，请重试。</string>
+    <string name="phone_dl_cancel">取消下载</string>
 </resources>

@@ -11,7 +11,11 @@ a full run empties it and takes every shot again.
 
 Run inside the shots shell, which has Bun, Node, Electron, MongoDB, `avifenc`
 and the fonts. Install the repository's dependencies first (`bun install` at the
-root and in `apps/backend`, `pnpm install` in `apps/desktop`).
+root and in `apps/backend`, `pnpm install` in `apps/desktop`). Then stage
+the local runtime with `pnpm local-runtime:prepare` in `apps/desktop`. It
+builds `openab` with Rust, which the shots shell does not have, so bring a
+toolchain. Without the bundle the onboarding runtime list shows every runtime
+as unavailable instead of offering to install it.
 
 ```sh
 nix develop path:scripts/shots
@@ -32,7 +36,8 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
 
 - `scripts/shots/setup.ts` runs once per run:
   - starts MongoDB and the backend on loopback ports
-  - seeds the team (`seed.ts`)
+  - seeds the team (`seed.ts`), and the people in no team yet whom the
+    first-run shots sign in as (`seed-guests.ts`)
   - starts Desktop and signs in
 - Each test reaches that window over CDP (`fixtures.ts`).
 - Before a test, the fixture fixes the window:
@@ -78,6 +83,11 @@ shows only screens that really changed.
   takes the set's scale before each reload, so the page is laid out and drawn
   at it from the first frame. Set only after, text came out a device pixel off
   on some runs.
+  The first-run shots (`docs-first-run.ts`) sign the window out, or in as a
+  newcomer, through `accounts.ts`, which signs the owner back in after each.
+  Signing the owner back in after a sign-out spends one of the ten email codes
+  the backend allows an address a day. Each run starts a new database, so the
+  count starts over.
 - **Waiting.** Wait for a role or text to appear, never for a fixed time.
   Reduced motion still leaves CSS transitions running, so `shot` jumps each one
   to its end before it takes the picture. Motion run by script, such as the
