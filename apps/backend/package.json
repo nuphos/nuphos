@@ -90,7 +90,7 @@
     "tencentcloud-sdk-nodejs-sts": "^4.1.100",
     "tencentcloud-sdk-nodejs-tke": "^4.1.258",
     "yaml": "^2.8.3",
-    "zod": "^3.23.8",
+    "zod": "^4.0.0",
     "zod-to-json-schema": "^3.25.0"
   },
   "devDependencies": {
