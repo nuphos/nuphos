@@ -481,6 +481,49 @@ describe('what each token kind may call', () => {
     expect(cliTokenDenied(personal, 'PUT', '/agent/devices/d1/share')).toBeNull()
     expect(cliTokenDenied(personal, 'POST', `/teams/${TEAM}/agent-runtimes/pair`)).toBeNull()
   })
+
+  test('a bot or task leaves credential selection, Bot imports and vault changes to its person', () => {
+    for (const [method, path] of [
+      ['PATCH', '/agent/conversations/c1/credentials'],
+      ['POST', '/agent/bot-imports/preview'],
+      ['POST', '/agent/bot-imports/b1/apply'],
+      ['POST', '/vault/devices'],
+      ['POST', '/vault/devices/d1/approve'],
+      ['PUT', '/vault/devices/d1/computer'],
+      ['DELETE', '/vault/devices/d1'],
+      ['PUT', '/vault/items/github-token'],
+      ['DELETE', '/vault/items/github-token'],
+    ]) {
+      for (const kind of [agent, run]) {
+        expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).not.toEqual([
+          kind.kind,
+          method,
+          path,
+          null,
+        ])
+      }
+      expect([method, path, cliTokenDenied(personal, method!, path!)]).toEqual([method, path, null])
+    }
+    // Reading stays open: a task still reads what its person keeps for it.
+    for (const [method, path] of [
+      ['GET', '/vault/devices'],
+      ['GET', '/vault/items'],
+      ['GET', '/vault/items/github-token'],
+      ['GET', '/vault/computer/items/github-token'],
+      ['GET', '/vault/computers/d1/items'],
+      ['GET', '/agent/bot-imports/b1'],
+      ['GET', '/agent/bot-imports/export-skill'],
+    ]) {
+      for (const kind of [agent, run]) {
+        expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).toEqual([
+          kind.kind,
+          method,
+          path,
+          null,
+        ])
+      }
+    }
+  })
 })
 
 describe('an agent edits its own profile, and nothing else', () => {

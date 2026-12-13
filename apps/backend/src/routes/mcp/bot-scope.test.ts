@@ -16,7 +16,7 @@ useAgentDb({
   getConversationBySessionId: async (id) => (conversations[id] as AgentConversation) ?? null,
 })
 
-const { botIsLive, botTools } = await import('./bot-scope')
+const { agentTools, botIsLive, botTools } = await import('./bot-scope')
 
 const calls: [string, Record<string, unknown>][] = []
 const echo = (name: string): ToolHandler =>
@@ -136,6 +136,22 @@ describe('nuphos_ask', () => {
     expect((await ask('q')).isError).toBeUndefined()
     expect((await ask('c')).isError).toBe(true)
     expect((await ask('tool-approval')).isError).toBe(true)
+  })
+})
+
+describe('agentTools', () => {
+  const asAgent = agentTools(Object.fromEntries(NAMES.map((n) => [n, echo(n)])))
+
+  test('leaves a session’s credentials to its person and still lists them', async () => {
+    const update = (await asAgent.nuphos_update_credentials?.({
+      session_id: 'other',
+      team_id: 't1',
+      aws_role_ids: [],
+    })) as { isError?: boolean }
+
+    expect(update.isError).toBe(true)
+    await asAgent.nuphos_list_credentials?.({ session_id: 'other', team_id: 't1' })
+    expect(calls.map(([name]) => name)).toEqual(['nuphos_list_credentials'])
   })
 })
 

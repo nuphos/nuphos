@@ -194,7 +194,7 @@ impl Api {
         Ok((bots, true))
     }
 
-    /// Creates a Bot in Full Access: `{ sessionId, title, avatar }`.
+    /// Creates a Bot: `{ sessionId, title, avatar }`.
     pub async fn create_bot(&self, team: &str, body: &Value) -> Result<Value, ApiError> {
         self.call(Method::POST, "/agent/bots", &[("teamId", team)], Some(body)).await
     }

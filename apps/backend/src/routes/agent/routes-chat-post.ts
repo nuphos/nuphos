@@ -69,7 +69,7 @@ agent.post('/chat', async (c) => {
 
   const kubeContext = sanitizeKubeContextHeader(c.req.header('X-Atlas-Kube-Context'))
   const requestedCredentialAccess =
-    body.credentialAccess !== undefined && !readOnlyResume && runOwnerUserId === userId
+    body.credentialAccess !== undefined && runOwnerUserId === userId && !fromAgent
       ? await resolveAgentCredentialAccess({
           teamId,
           userId,

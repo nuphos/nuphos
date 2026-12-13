@@ -79,7 +79,7 @@ nuphos agents NAME --session ID              # move a task to runtime NAME
 nuphos agents NAME --default                 # start every new task in the team on NAME
 nuphos agents NAME --login                   # sign an existing runtime in
 nuphos bots                                  # list your Bots in the team
-nuphos bots NAME --create [--avatar A]       # create a Bot; it runs with Full Access
+nuphos bots NAME --create [--avatar A]       # create a Bot
 nuphos bots NAME --create --agent RUNTIME    # ... on a chosen runtime
 nuphos bots NAME --token                     # a token that is NAME in its channels and its Tasks over MCP, until NAME is archived
 nuphos model                                 # list the runtime's models
