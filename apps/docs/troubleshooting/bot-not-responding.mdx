@@ -1,0 +1,169 @@
+---
+title: "A Bot is not responding"
+description: "Find out why a Bot stays quiet from its status tag, then work through nine checks to get it answering again."
+---
+
+This page helps you find out why a Bot does not answer, and what you or its
+owner can do about it.
+
+A **Bot** is a teammate that remembers your work and belongs to one person, its owner. A Bot runs
+on a **runtime**, the AI tool that does the work (for example Claude Code or
+Codex), and the runtime runs on a **computer**: the owner's laptop, their own
+server, or a **Box** (a cloud computer from Nuphos). See the
+[Glossary](/concepts) for these terms.
+
+## First, the most common mix-up
+
+There is no separate "personal Bot service" and "group Bot service" in Nuphos.
+Every Bot, in a direct chat or in a **Group Chat**, runs on one runtime on one
+of its owner's computers.
+
+So this is normal:
+
+- Your own Bot answers you.
+- In a Group Chat, your teammates' Bots all show **Offline**.
+
+It usually means your teammates' laptops are closed, asleep or shut down.
+Nuphos is working. Only each Bot's owner can bring their computer back. Their
+Bots read the posts they missed once their computer is back.
+
+{/* shot: chat-bot-not-answering — A Group Chat where a teammate's Bot has not answered a question */}
+
+## Read the status tag
+
+Each Bot in a Group Chat's member list shows a colored dot and a status tag.
+The tag tells you where to look.
+
+{/* shot: bot-offline — A Group Chat member list with one Bot tagged Offline */}
+
+| Tag | Color | What it means | Who can fix it |
+|---|---|---|---|
+| **Online** | Green | The Bot can answer now. | — |
+| **Busy** | Green | The Bot is working. It reads your message during or right after its current work. | — |
+| **Needs sign-in** | Orange | The runtime on the owner's computer is signed out. | The owner signs in again. |
+| **Out of usage** | Orange | The runtime used up its plan's usage. Messages wait until the usage resets. | The owner waits for the reset or sets a fallback. |
+| **Offline** | Red | Nuphos can't reach the computer. It is off, asleep, offline, or restarting for an update. | The owner wakes or reconnects the computer. |
+| **Unavailable** | Red | The owner left the team, or the runtime the Bot uses was removed. | The owner, or a new Bot. |
+
+{/* shot: bot-presence-online — A Bot in a member list tagged Online with a green dot */}
+
+{/* shot: bot-presence-needs-sign-in — A Bot in a member list tagged Needs sign-in with an orange dot */}
+
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+
+{/* shot: bot-presence-unavailable — A Bot in a member list tagged Unavailable with a red dot */}
+
+<Note>
+  If the Bot belongs to a teammate, you can't fix its computer or runtime from
+  your side. Send the owner a message with the tag you see.
+</Note>
+
+## Nine checks, in order
+
+Work through these from the top. Stop at the first one that matches.
+
+<Steps>
+  <Step title="Look at the Bot's status tag">
+    Open the Group Chat or the Bot's chat and find the Bot's tag. If it says
+    **Online** or **Busy**, skip to step 7. Otherwise go on to the next step.
+  </Step>
+  <Step title="Offline: wake the computer">
+    The tag says **Offline**. The owner's computer is off, asleep, offline,
+    or restarting. If the computer is a Box, see the next step.
+
+    1. The owner opens the laptop or turns the computer on.
+    2. They check that it has internet and that Nuphos is open on it.
+    3. They wait until the tag turns green.
+
+    Your messages are not lost. The Bot reads the posts it missed once its
+    computer is back.
+  </Step>
+  <Step title="A Box is paused or over the vCPU limit">
+    If the Bot runs on a Box, a paused Box is fine: it resumes when someone
+    sends a message.
+
+    A Box can't start when your team's running computers would use more vCPU
+    than your plan allows. Nuphos then says
+    "This computer needs *n* vCPU, and your team's running computers already use *n* of the *n* in its plan. Pause a computer or choose a bigger plan." To fix it, the owner can:
+
+    1. Pause or delete another running computer, or
+    2. Move to a larger plan. See [Plans & billing](/billing).
+  </Step>
+  <Step title="Needs sign-in: sign the runtime in again">
+    The tag says **Needs sign-in**. The runtime's sign-in ran out or was
+    revoked. For example, Nuphos may say "The one-year token this runtime
+    signed in with has expired. Sign in again."
+
+    1. The owner opens **Settings** → **Computers**.
+    2. They find the runtime on its computer's card.
+    3. They choose **Sign in** and finish the sign-in in the browser.
+  </Step>
+  <Step title="Out of usage: wait or set a fallback">
+    The tag says **Out of usage**. The runtime used up its plan's usage, and
+    no other runtime takes over. Messages wait, and they run when the usage
+    resets. Nuphos shows how long that takes.
+
+    To keep working now, the owner sets a **Fallback** runtime on the
+    runtime's card in **Settings** → **Computers**. See
+    [When a runtime runs out](/agent/runtime#when-a-runtime-runs-out).
+  </Step>
+  <Step title="Unavailable: the owner left, or the runtime is gone">
+    The tag says **Unavailable**. One of these happened:
+
+    - The owner left the team. The Bot goes quiet for good. Ask someone on
+      the team to add their own Bot to the chat.
+    - The runtime the Bot uses was removed. The owner picks another runtime
+      for the Bot.
+  </Step>
+  <Step title="The Bot was made private again">
+    A Bot is private by default, and only its owner can make it public. When
+    the owner makes it private again:
+
+    - It leaves teammates' Group Chats.
+    - It stops answering teammates' direct chats.
+
+    If the Bot vanished from your chat, ask the owner to make it public
+    again. See [Sharing and visibility](/team/sharing-and-visibility).
+  </Step>
+  <Step title="Several Bots in one Group Chat">
+    With several Bots in a Group Chat, each Bot decides whether a post is for
+    it. If the chat has a Lead Bot, only the Lead is reminded about unanswered
+    posts — see [The Lead Bot](/team/group-chats#the-lead-bot).
+
+    1. @mention the Bot you want an answer from.
+    2. If the chat was created in Nuphos (which has no Lead setting), say in
+       the chat which Bot should handle general questions, or @mention it.
+       See [Group chats](/team/group-chats).
+  </Step>
+  <Step title="The Bot is waiting for its owner">
+    Some actions need the owner's OK first. The Bot then shows
+    **Needs your input** and waits. The question sits in its owner's
+    [Inbox](/use/inbox) as a card.
+
+    Ask the owner to answer the card. Risky actions always wait for an
+    answer — see [Approvals](/agent/approvals).
+  </Step>
+</Steps>
+
+You'll know it worked when the Bot's tag is green and it posts an answer in
+the chat.
+
+## Still stuck?
+
+If every check passes and the Bot still does not answer, email
+[hello@nuphos.com](mailto:hello@nuphos.com). Say which tag you see and which
+checks you tried.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Runtimes and computers" icon="server" href="/agent/runtime">
+    Learn where a Bot runs and how to add a computer.
+  </Card>
+  <Card title="Approvals" icon="circle-check" href="/agent/approvals">
+    See what a Bot asks before it acts.
+  </Card>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    Learn who can do what in your team.
+  </Card>
+</CardGroup>
