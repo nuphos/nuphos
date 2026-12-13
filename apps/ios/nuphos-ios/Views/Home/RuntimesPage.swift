@@ -79,6 +79,14 @@ struct RuntimesPage: View {
             }
         }
         .task(id: softwareKey) { await loadUpdates() }
+        // A CLI's own update shows in its status, read again until it is back, whether its sheet is open or not.
+        .task(id: cliUpdates) {
+            guard !cliUpdates.isEmpty else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                await loadUpdates()
+            }
+        }
         .desktop($desktop)
         .environment(\.desktopBeside, nil)
         .task(id: store.selectedTeam?.id) {
@@ -125,7 +133,8 @@ struct RuntimesPage: View {
             async let agents: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             async let devices: Void = store.loadAgentDevices()
-            _ = await (agents, quotas, devices)
+            async let versions: Void = loadUpdates()
+            _ = await (agents, quotas, devices, versions)
         }
     }
 
@@ -230,18 +239,24 @@ struct RuntimesPage: View {
         }.joined(separator: ",")
     }
 
+    /// The CLIs updating on their own, by Box.
+    private var cliUpdates: [String] {
+        updates.compactMap { deviceId, update in BoxUpdate.updating(update).map { "\(deviceId):\($0.id)" } }.sorted()
+    }
+
     private func loadUpdates() async {
         guard let team = store.selectedTeam else { return }
         let token = store.token
-        await withTaskGroup(of: (String, BoxUpdate.Status.Update?).self) { group in
+        await withTaskGroup(of: (String, BoxUpdate.Status?).self) { group in
             for target in softwareTargets {
                 group.addTask {
                     let status: BoxUpdate.Status? = try? await WorkspaceAPI.request(
                         BoxUpdate.path(teamId: team.id, runtimeId: target.runtimeId) + "/status", token: token)
-                    return (target.deviceId, status?.runtimeUpdate)
+                    return (target.deviceId, status)
                 }
             }
-            for await (deviceId, update) in group { updates[deviceId] = update }
+            // A failed or cancelled read keeps what was last read, as the sheet does.
+            for await (deviceId, status) in group where status != nil { updates[deviceId] = status?.runtimeUpdate }
         }
     }
 

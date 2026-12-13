@@ -24475,6 +24475,58 @@
         }
       }
     },
+    "Installs every CLI update and restarts Nuphos on %@ now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala todas las actualizaciones de CLI y reinicia Nuphos en %@ ahora. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installe toutes les mises à jour des CLI et redémarre Nuphos sur %@ maintenant. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memasang semua pembaruan CLI dan memulai ulang Nuphos di %@ sekarang. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての CLI の更新をインストールし、%@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 CLI 업데이트를 설치하고 지금 %@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้งอัปเดต CLI ทั้งหมด แล้วรีสตาร์ต Nuphos บน %@ ทันที งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装所有 CLI 更新，并立即重启 %@ 上的 Nuphos。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝所有 CLI 更新，並立即重新啟動 %@ 上的 Nuphos。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。"
+          }
+        }
+      }
+    },
     "Installs Nuphos %@ and every CLI update, and restarts Nuphos on %@ now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task." : {
       "localizations" : {
         "es" : {

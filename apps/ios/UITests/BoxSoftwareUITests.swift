@@ -70,6 +70,33 @@ final class BoxSoftwareUITests: XCTestCase {
         XCTAssertTrue(text(app, "0.177.3 · Updated").exists, "Codex's row does not show its new version")
         attach(app, "3 Codex updated")
 
+        // The page follows a CLI's update with the sheet closed, and drops Updating… once it is back.
+        app.buttons["update-claude-code"].tap()
+        let claude = app.alerts["Update Claude Code?"]
+        XCTAssertTrue(claude.waitForExistence(timeout: 5), "No confirmation before Claude Code restarts")
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.177.3", claudeUpdating: true)
+        try write()
+        claude.buttons["Update and restart"].tap()
+        XCTAssertTrue(text(app, "Restarting Claude Code…").waitForExistence(timeout: 10), "Claude Code's restart does not show")
+        // Down by its grabber; an iPad's sheet has none and closes from outside it.
+        let grabber = app.buttons["Sheet Grabber"]
+        if grabber.exists {
+            grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+                forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)), withVelocity: .fast, thenHoldForDuration: 0)
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        }
+        XCTAssertTrue(text(app, "Software on this computer").waitForNonExistence(timeout: 10), "The sheet does not close")
+        XCTAssertTrue(chip.label.contains("Updating"), "The header does not show the update with the sheet closed")
+        // It fails this time, so Claude Code stays outdated beside the runtime.
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.177.3", claudeError: "npm error code EACCES")
+        try write()
+        XCTAssertTrue(chip.wait(for: \.label, toEqual: "Update", timeout: 20), "The header stays on Updating… after the CLI is back")
+        attach(app, "3b Header after Claude Code")
+        chip.tap()
+        XCTAssertTrue(text(app, "Couldn't update Claude Code").waitForExistence(timeout: 10), "The failed update does not show when the sheet opens again")
+        XCTAssertTrue(app.buttons["update-claude-code"].label == "Retry", "A failed CLI offers no Retry")
+
         // Update all restarts Nuphos on the Box.
         app.buttons["update-runtime"].tap()
         let runtimeAlert = app.alerts["Update Nuphos runtime?"]
@@ -114,13 +141,13 @@ final class BoxSoftwareUITests: XCTestCase {
         ]]]
     }
 
-    private func versions(runtime current: String, claude: String, codex: String, codexUpdating: Bool = false) {
+    private func versions(runtime current: String, claude: String, codex: String, codexUpdating: Bool = false, claudeUpdating: Bool = false, claudeError: String? = nil) {
         responses["GET /teams/\(team)/agent-runtimes/\(runtime)/status"] = ["status": 200, "body": ["runtimeUpdate": [
             "state": current == "0.31.0" ? "current" : "available", "currentVersion": current, "latestVersion": "0.31.0",
             "releaseUrl": "https://example.com/releases",
             "targets": ["runtime", "claude-code", "codex"],
             "agents": [
-                ["provider": "claude-code", "currentVersion": claude, "latestVersion": "2.1.346"],
+                ["provider": "claude-code", "currentVersion": claude, "latestVersion": "2.1.346", "updating": claudeUpdating, "error": claudeError.map { $0 as Any } ?? NSNull()],
                 ["provider": "codex", "currentVersion": codex, "latestVersion": "0.177.3", "updating": codexUpdating],
                 ["provider": "grok", "currentVersion": "1.0.0"],
             ],

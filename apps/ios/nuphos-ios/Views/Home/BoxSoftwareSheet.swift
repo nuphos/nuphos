@@ -75,14 +75,6 @@ struct BoxSoftwareSheet: View {
         // As tall as what it shows, as drawn; more than fits scrolls.
         .presentationDetents([.height(height + inset), .large])
         .task { await load() }
-        // A CLI's own update shows in its status, read again until it is back.
-        .task(id: running?.id) {
-            guard running != nil else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3))
-                await load()
-            }
-        }
         .onChange(of: running?.id) { before, now in
             if let before, now == nil, rows.first(where: { $0.id == before })?.error == nil { updated = before }
         }
@@ -176,7 +168,7 @@ struct BoxSoftwareSheet: View {
 
     private func capsule(_ title: LocalizedStringKey, target: String) -> some View {
         Button(title) { confirming = target }
-            .buttonStyle(CapsuleButtonStyle()).disabled(busy)
+            .buttonStyle(CapsuleButtonStyle()).disabled(busy || device?.running != true)
             .accessibilityIdentifier("update-\(target)")
     }
 
@@ -268,6 +260,10 @@ struct BoxSoftwareSheet: View {
         let runtime = rows.first { $0.id == BoxUpdate.runtime }?.latest ?? ""
         switch target {
         case BoxUpdate.all:
+            // Names the Nuphos version only when it changes.
+            guard rows.first(where: { $0.id == BoxUpdate.runtime })?.newer == true else {
+                return String(localized: "Installs every CLI update and restarts Nuphos on \(label) now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task.")
+            }
             return String(localized: "Installs Nuphos \(runtime) and every CLI update, and restarts Nuphos on \(label) now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task.")
         case BoxUpdate.runtime:
             return String(localized: "Restarts Nuphos on \(label) now to install \(latest). Every Task running on this Box stops where it is. Send a message to continue a stopped Task. CLIs are not changed.")
