@@ -142,6 +142,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Board folders on MongoDB', 
       userId: EDITOR.toHexString(),
       sessionId: BOT,
       teamId: TEAM.toHexString(),
+      apiOrigin: 'https://backend.test',
     })
     const viaAgent = await app.request(folderPath, {
       method: 'POST',

@@ -4,7 +4,7 @@ import type { AgentConversation } from './shared'
 /** The sender id a chat's wake notice carries, which also picks its instructions. */
 export const CHANNEL_SENDER_PREFIX = 'channel:'
 /**
- * A Slack channel's notice (#3702) carries this instead: the apps draw `channel:`
+ * A Slack channel's or Telegram chat's notice (#3702) carries this instead: the apps draw `channel:`
  * as a chat to open, and a Slack channel's record is never opened in Nuphos.
  */
 export const SLACK_CHANNEL_SENDER_PREFIX = 'slack-channel:'
@@ -14,7 +14,15 @@ export const SLACK_CHANNEL_SENDER_PREFIX = 'slack-channel:'
  * A Slack channel's record (#3702) is named for what it is, never a Nuphos chat.
  */
 export const channelNotice = (channel: Pick<AgentConversation, 'sessionId' | 'external'>) =>
-  `New messages in ${channel.external === 'slack' ? 'a Slack channel' : 'a Nuphos channel'} (channelId ${channel.sessionId}).`
+  `New messages in ${channelKind(channel)} (channelId ${channel.sessionId}).`
+
+/** What a chat is called to an agent: where its people are. */
+export const channelKind = (channel: Pick<AgentConversation, 'external'>) =>
+  channel.external === 'slack'
+    ? 'a Slack channel'
+    : channel.external === 'telegram'
+      ? 'a Telegram chat'
+      : 'a Nuphos channel'
 
 /** The notice that wakes an agent again for a person's post its turn ended without answering. */
 export const unansweredNotice = (channel: Pick<AgentConversation, 'sessionId' | 'external'>) =>
@@ -29,9 +37,9 @@ export function noticeChannelId(senderId: string | undefined): string | undefine
   return prefix && senderId ? senderId.slice(prefix.length) || undefined : undefined
 }
 
-/** Who may read a Slack channel (#3702). */
+/** Who may read a Slack channel or Telegram chat (#3702). */
 export const EXTERNAL_CHANNEL_NOTE =
-  "A Slack channel's members may be customers or other people outside your team: post there only what they are meant to see, never a pointer to a decision card or other internal work (questions for your owner, Trigger or setting changes, reports to your owner)."
+  "A Slack channel's or Telegram chat's members may be customers or other people outside your team: post there only what they are meant to see, never a pointer to a decision card or other internal work (questions for your owner, Trigger or setting changes, reports to your owner)."
 
 /** How an agent in a channel asks its owner. */
 export const OWNER_DECISION_NOTE =

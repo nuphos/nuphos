@@ -141,6 +141,11 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
     },
   )
 
+  // Compatibility for Desktop < 0.166.0, which still polls these retired approval routes (ref #4664).
+  // They always answer empty. Remove them once those desktops are gone.
+  routes.get('/devices/share-approvals', (c) => c.json({ approvals: [] }))
+  routes.get('/devices/share-approvals/mine', (c) => c.json({ status: null }))
+
   // Teammates the owner trusts on their computer, and taking that back.
   routes.get('/devices/:deviceId/share-trusts', zv('param', deviceParam), async (c) => {
     const userId = c.get('userId')

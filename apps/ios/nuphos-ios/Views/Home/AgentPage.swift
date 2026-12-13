@@ -5,8 +5,6 @@ struct AgentPage: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @Binding var page: HomePage
-    /// True once the large header has scrolled under the bar.
-    @Binding var titleCollapsed: Bool
     /// The chat shown beside (or, when compact, on top of) the list.
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
@@ -264,7 +262,6 @@ struct AgentPage: View {
             }
             // The canvas, as the Inbox's empty state.
             .background(Theme.canvas)
-            .onAppear { titleCollapsed = false }
         }
     }
 
@@ -595,11 +592,6 @@ struct AgentPage: View {
         .listStyle(.plain)
         // Rows set their own height; the line between Tasks is one point.
         .environment(\.defaultMinListRowHeight, 1)
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > PageTitleHeader.collapseThreshold
-        } action: { _, collapsed in
-            titleCollapsed = collapsed
-        }
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
         // Bots always lists, so its "+" can make the first one: an empty one says so, as the Inbox does.
@@ -684,9 +676,8 @@ struct ChannelRow: View {
 #Preview {
     @Previewable @State var newBot = false
     @Previewable @State var page = HomePage.agent
-    @Previewable @State var collapsed = false
     NavigationStack {
-        AgentPage(page: $page, titleCollapsed: $collapsed, openChat: .constant(nil), showNewBot: $newBot)
+        AgentPage(page: $page, openChat: .constant(nil), showNewBot: $newBot)
     }
     .environment(AgentStore(token: ""))
 }

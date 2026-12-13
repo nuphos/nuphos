@@ -54,7 +54,10 @@ async function memberChannel(ctx: PreviewToolContext, id: string) {
     !channel.agentSessionIds?.includes(ctx.sessionId)
   )
     throw new Error('This conversation is not in that channel.')
-  if (channel.external) throw new Error('React to a Slack channel’s messages with slack_react.')
+  if (channel.external)
+    throw new Error(
+      'React to a Slack channel’s messages with slack_react; Telegram chats have no reactions yet.',
+    )
 
   return channel
 }

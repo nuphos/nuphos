@@ -142,7 +142,8 @@ export type WindowAppApi = WindowMacPermissionsApi & {
   getPathForFile(file: File): string
   savePastedAttachments(payload: PastedAttachmentPayload): Promise<string[]>
   updaterGetState(): Promise<UpdaterState>
-  updaterCheck(): Promise<void>
+  /** `manual` for a click: a self-hosted backend's app checks only then. */
+  updaterCheck(manual?: boolean): Promise<void>
   updaterInstall(): Promise<void>
   updaterGetAutoInstall(): Promise<{ enabled: boolean }>
   updaterSetAutoInstall(enabled: boolean): Promise<{ enabled: boolean }>

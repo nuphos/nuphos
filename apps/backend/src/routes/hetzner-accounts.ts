@@ -131,14 +131,15 @@ accountScoped.delete(
   },
 )
 
+accountScoped.use('*', requireHetznerMemberAccess())
 accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/credentials', requireHetznerMemberAccess(), async (c) => {
+accountScoped.get('/credentials', async (c) => {
   const token = decryptHetznerToken(c.get('hetznerEncryptedToken'))
 
   return c.json({ token })
 })
 
-accountScoped.get('/servers', requireHetznerMemberAccess(), async (c) => {
+accountScoped.get('/servers', async (c) => {
   const token = decryptHetznerToken(c.get('hetznerEncryptedToken'))
   const servers = await listHetznerServers({ token }).catch((err: unknown) => {
     throw new AppError(502, 'hetzner_api_error', (err as Error).message)

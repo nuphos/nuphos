@@ -17,7 +17,7 @@ Arguments:
   teamId     Nuphos team id (24-char hex)
   accountId  Cloudflare account id (32-char hex) bound to the team
 
-Required env: NUPHOS_TOKEN. Optional env: NUPHOS_BACKEND_URL (defaults to https://api.nuphos.ai).
+Required env: NUPHOS_TOKEN, NUPHOS_BACKEND_URL.
 EOF
   exit 1
 }
@@ -36,7 +36,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 url="${base}/teams/${team_id}/cloudflare-accounts/${account_id}/credentials"
 

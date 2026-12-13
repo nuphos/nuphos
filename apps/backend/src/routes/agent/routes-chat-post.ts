@@ -134,6 +134,7 @@ agent.post('/chat', async (c) => {
             streamId,
             body,
             snapshot: runtimeSnapshot,
+            fromAgent: Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent',
           })
 
     if (previewWait) {

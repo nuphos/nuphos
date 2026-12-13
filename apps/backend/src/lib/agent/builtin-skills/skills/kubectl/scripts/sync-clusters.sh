@@ -17,7 +17,7 @@ if [ -z "${NUPHOS_TOKEN:-}" ] || [ -z "${NUPHOS_SESSION_ID:-}" ]; then
   exit 1
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 url="${base}/agent-sessions/${NUPHOS_SESSION_ID}/kubeconfig"
 connect_timeout=10

@@ -114,13 +114,25 @@ test(
 )
 
 test(
-  'elsewhere the Codex CLI the sign-in starts still gets only HOME, CODEX_HOME, PATH and TERM',
+  'elsewhere the Codex CLI the sign-in starts gets the proxy and CA settings, and nothing of the phone',
   { skip: (onManagedRuntime || process.platform === 'win32') && 'spawns a sign-in' },
   async () => {
     for (const platform of ['linux', 'darwin']) {
       const { env, directory } = await signInEnvironment(platform)
 
-      assert.deepEqual(Object.keys(env).sort(), ['CODEX_HOME', 'HOME', 'PATH', 'TERM'])
+      assert.deepEqual(
+        Object.keys(env).sort(),
+        [
+          'SSL_CERT_FILE',
+          'HTTPS_PROXY',
+          'HTTP_PROXY',
+          'NO_PROXY',
+          'CODEX_HOME',
+          'HOME',
+          'PATH',
+          'TERM',
+        ].sort(),
+      )
       assert.equal(env.HOME, directory)
       assert.equal(env.PATH, process.env.PATH)
     }

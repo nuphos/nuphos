@@ -500,6 +500,7 @@ const turn = (actor: string, humanTurn: boolean, teamId = TEAM) =>
     conversationOwnerUserId: 'owner',
     sessionId: 'conv-1',
     teamId,
+    apiOrigin: 'https://backend.test',
     humanTurn,
   })
 
@@ -726,6 +727,7 @@ describe('GitHub and Linear handout without a team binding', () => {
       conversationOwnerUserId: 'owner',
       sessionId: 'conv-1',
       teamId: TEAM,
+      apiOrigin: 'https://backend.test',
       humanTurn: true,
       credentialLimit: { github: ['1'] },
     })
