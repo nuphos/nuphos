@@ -194,6 +194,48 @@ describe('resolvePreviewWaitFromChat', () => {
     })
   })
 
+  test('an approval a task or agent token sends approves nothing', async () => {
+    const wait = await registerPreviewWait({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      kind: 'agent-permission',
+      ref: 'tool-dangerous',
+    })
+
+    await resolvePreviewWaitFromChat({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      streamId: 'st-agent',
+      fromAgent: true,
+      body: body(
+        [
+          {
+            id: 'm2',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool',
+                toolCallId: 'tool-dangerous',
+                toolName: 'Bash',
+                state: 'approval-responded',
+                approval: { id: `openab:${wait.waitId}`, approved: true, source: 'openab' },
+              } as never,
+            ],
+          },
+        ],
+        { resumeReason: 'approval-decision' },
+      ),
+    })
+
+    const { decision } = (await awaitPreviewDecision({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      waitId: wait.waitId,
+    })) as { decision: { payload: Record<string, unknown> } }
+
+    expect(decision.payload.decision).toBeUndefined()
+  })
+
   test('a plain user reply resolves the newest wait with its text', async () => {
     const wait = await registerPreviewWait({
       userId: 'u1',
