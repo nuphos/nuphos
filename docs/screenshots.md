@@ -1,6 +1,8 @@
 # Docs screenshots
 
-The Nuphos app screenshots on the docs site live in `apps/docs/images/shots/`.
+The Nuphos app screenshots on the docs site live in `apps/docs/images/shots/`,
+created when `scripts/docs-shots.sh` writes into `apps/docs` (`apps/docs/mint.json`
+now exists; pass `[out]` to write elsewhere).
 `scripts/docs-shots.sh` takes them from the real Desktop app, signed in to a
 backend on loopback that holds a made-up team. Do not edit that folder by hand:
 a full run empties it and takes every shot again.
@@ -18,7 +20,7 @@ bash scripts/docs-shots.sh docs /tmp/shots                  # somewhere else
 bash scripts/docs-shots.sh docs /tmp/shots -- -g members-   # only matching shots
 ```
 
-On Linux without a display, wrap it in `xvfb-run -a -s '-screen 0 1600x1000x24'`.
+On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96'` automatically; if you invoke `xvfb-run` yourself, keep `-dpi 96` so Xvfb does not default to 100 DPI and scale Electron shots.
 
 - Arguments after `--` go to Playwright. A run limited this way leaves the
   other images in place.
@@ -57,6 +59,7 @@ shows only screens that really changed.
   `example.com`. Never use real names, customers or accounts. Random ids stay out
   of the frame.
 - **Waiting.** Wait for a role or text to appear, never for a fixed time.
+  Reduced motion still leaves CSS transitions running, so `shot` finishes them before capturing.
 - **Background.** `alone: true` covers the page behind a dialog with the
   window's background, instead of the dimmed page.
 

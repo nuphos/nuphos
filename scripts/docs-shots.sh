@@ -24,8 +24,7 @@ kept="$(jq -r '.out // ""' <<<"$settings")"
 file="$(jq -r .file <<<"$settings")"
 budget=$(($(jq -r .budget <<<"$settings") * 1024))
 if [[ -z "$out" && -n "$kept" ]]; then
-  # The set's own folder is the Mintlify site. Until the docs live there, say so rather than
-  # write images into the developer notes that folder holds today.
+  # Require a Mintlify config in <out> before writing into the repo's docs folder.
   if [[ ! -f "$root/$kept/docs.json" && ! -f "$root/$kept/mint.json" ]]; then
     echo "error: $kept/ has no docs.json or mint.json yet; pass [out], say /tmp/shots" >&2
     exit 1
@@ -39,7 +38,12 @@ out="$(realpath "$out")"
 (
   cd "$root"
   # The app's database, logs and profile, kept with the run rather than in /tmp.
-  E2E_ARTIFACTS="$work/run" DOCS_SHOTS_OUT="$work/png" ./node_modules/.bin/playwright test \
+  run=()
+  if [[ "$(uname -s)" == Linux && -z "${DISPLAY:-}" ]] && command -v xvfb-run >/dev/null 2>&1; then
+    # Without -dpi 96, Xvfb defaults to 100 DPI and nixpkgs' Electron scales shots by 1.046875.
+    run=(xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96')
+  fi
+  E2E_ARTIFACTS="$work/run" DOCS_SHOTS_OUT="$work/png" "${run[@]}" ./node_modules/.bin/playwright test \
     -c scripts/shots/playwright.config.ts --project "$set/*" \
     --output="$root/target/docs-shots-results" "$@"
 )

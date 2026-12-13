@@ -38,6 +38,19 @@ async function fixWindow(page: Page, cdp: CDPSession, { theme, scale }: Meta) {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
 }
 
+/** Runs in the page. Reduced motion leaves CSS transitions running, such as a hover fading out
+ *  or a row turning selected: jumps every one that ends to its end, as waiting for them hung. */
+function settle() {
+  for (const animation of document.getAnimations()) {
+    if (animation.effect?.getComputedTiming().endTime === Infinity) continue
+    try {
+      animation.finish()
+    } catch {
+      // A transition that can't end, such as one at zero speed, is left as it is.
+    }
+  }
+}
+
 export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
   window: [
     async ({ playwright }, use) => {
@@ -98,8 +111,8 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
         await element.evaluate((node) => {
           node.style.color = 'transparent'
         })
-      // The element's top layer, the dialog's overlay say, gets the window's background, which
-      // covers the page behind it, and loses what else it holds, such as a dimming backdrop.
+      // The element's top layer, the dialog's overlay say, gets the window's background and
+      // loses what else it holds, such as a dimming backdrop, and the page behind it is hidden.
       if (alone)
         await target.evaluate((node) => {
           const layer = node.closest<HTMLElement>('body > *')
@@ -111,10 +124,13 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
             throw new Error('The element has no layer or the window no background')
           layer.style.background = background
           layer.style.backdropFilter = 'none'
+          for (const other of document.body.children)
+            if (other !== layer && other instanceof HTMLElement) other.style.visibility = 'hidden'
           for (const element of layer.querySelectorAll<HTMLElement>('*'))
             if (!element.contains(node) && !node.contains(element))
               element.style.visibility = 'hidden'
         })
+      await page.evaluate(settle)
       const box = await target.boundingBox()
 
       if (!box) throw new Error('The element to shoot has no box')
