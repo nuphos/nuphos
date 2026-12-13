@@ -57,12 +57,17 @@
         "quickstart",
         "get-started/install",
         "get-started/first-bot",
+        "get-started/choose-where-it-runs",
         "desktop",
         "cli",
         "self-host",
         "concepts",
         "billing"
       ]
+    },
+    {
+      "group": "Computers & Runtimes",
+      "pages": ["runtimes/cloud-computer"]
     },
     {
       "group": "Agents",
