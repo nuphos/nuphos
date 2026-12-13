@@ -1,66 +1,126 @@
 ---
 title: "Quickstart"
-description: "Run your first coding task, then bring in teammates and the tools you need."
+description: "Sign in, get your team, meet your first Bot and give it a job in about five minutes."
 ---
 
-Start with a repository or folder you already have. A cloud account is optional.
+In about five minutes you'll install Nuphos, get a team of your own, create
+your first [Bot](/concepts#bot) and give it a small job. You don't need a cloud
+account or any code to follow along.
 
 <Steps>
-  <Step title="Install and sign in">
+  <Step title="Install Nuphos and sign in">
     Download [Nuphos Desktop](https://nuphos.ai/download) for macOS, Windows or
-    Linux. Sign in with Google, Apple, or an email verification code. Create or
-    join the team you want to work in.
+    Linux and open it. Choose **Continue with Google**, **Continue with Apple**
+    or **Continue with email**. With email, Nuphos sends you a code to type in.
+
+    You'll know it worked when Nuphos shows **Before you use AI agents**.
   </Step>
-  <Step title="Choose a runtime and computer">
-    To use a coding CLI on this computer, open **Computers & runtimes** and
-    choose **+** (**New runtime**) on this computer's card. Select a supported
-    runtime and follow its sign-in instructions.
-
-    To work remotely, open **Computers & runtimes → Add computer**. Any member
-    can connect **Your own computer**, a machine they manage; an Administrator
-    can also **Rent a computer from Nuphos**, which has a separate
-    [computer plan](/billing). See [Runtimes and computers](/agent/runtime).
+  <Step title="Read the AI notice">
+    This screen explains which AI providers receive your data. Read it, then
+    click **Agree and continue**.
   </Step>
-  <Step title="Start your first task">
-    Choose **New task** and select the runtime in the composer. For a local
-    runtime, point it at a folder that exists on that computer:
+  <Step title="Take the short tour">
+    A few screens show you around. Click **Continue** or **Next** to move on:
 
-    > Work in ~/code/my-app. Read the README, explain how to run the project,
-    > and identify one small improvement. Show me the proposed change before
-    > committing anything.
-
-    Replace the path with your own. For a cloud or remote computer, first clone
-    the repository there using access you are authorized to use. A path on your
-    laptop is not automatically a path on the remote machine.
+    - **Bots, Tasks, and your Inbox** shows the three tabs of the sidebar.
+    - **Your Bots work with runtimes** lists the AI tools found on this
+      computer, such as Claude Code or Codex. A
+      [runtime](/concepts#runtime) is the AI tool a Bot works with.
+    - On Nuphos Cloud you may see **Nuphos also gives you a computer**. Click
+      **Claim computer** to get a free
+      [Box (cloud computer)](/concepts#box-cloud-computer). It keeps working
+      after you close your laptop.
+    - **What should your Bot be able to reach?** lets you pick tools to connect
+      now. You can click **Skip** and connect them later.
+    - **Know when your Bot needs you** asks to turn on notifications. Click
+      **Turn On**, or **Later** to decide another time.
+    - On a Mac, **Let Nuphos control this Mac** asks for Screen Recording and
+      Accessibility. You can click **Later**.
   </Step>
-  <Step title="Follow and steer the work">
-    The transcript shows progress and tool results. Send a correction while
-    the agent is working to steer it. Answer question cards when it needs input;
-    stop the turn if you need it to halt.
+  <Step title="Name your first Bot">
+    On **Name your first Bot**, type a name in **Bot name**, pick a runtime if
+    prompted, and click **Create**. You can change its face and name anytime.
 
-    Start in [Auto Mode](/security/auto-mode): actions the runtime considers
-    risky ask for approval. A code edit does not ask for an infrastructure
-    approval. Ask explicitly for review before committing or publishing
-    when that is the workflow you want.
+    If you are on a self-hosted server without a free Box and you haven't
+    installed or signed in to a local runtime yet, this screen cannot create a
+    starter Bot yet: the button reads **Continue to your team** instead of
+    **Create**. Click it to enter your team, [set up a runtime](/agent/runtime)
+    and sign in, then click **New Bot** in the sidebar.
+
+    Nuphos puts your Bot in a team of your own. If you don't own a team yet,
+    Nuphos creates one for you.
+
+    You'll know it worked when your Bot's chat opens and your Bot appears on
+    the **Bots** tab.
   </Step>
-  <Step title="Bring your team and tools">
-    Share the session with a teammate when you want them to read or contribute.
-    The teammate also needs access to the computer where work runs.
+  <Step title="Give your Bot a small job">
+    Type a request in your Bot's chat and press Enter. For example:
 
-    Connect [GitHub](/connectors/github), [Linear](/connectors/linear), or another
-    [connector](/connectors/overview) when you need it, then select it for the
-    conversation. For cloud work, add [AWS](/connectors/aws) or [GCP](/connectors/gcp)
-    and start with only the provider permissions the task needs.
+    > Introduce yourself, tell me which computer and AI tool you're using, and
+    > suggest three things you could help me with this week.
+
+    You'll know it worked when your Bot replies. If it asks you something, the
+    question also shows up in your [Inbox](/concepts#inbox).
   </Step>
 </Steps>
 
-## Continue after closing your laptop
+{/* shot: onboarding-team — the first-run screen where you name your first Bot, before it opens in your own team */}
 
-A local runtime needs its computer and Nuphos to stay running. For work that must
-continue independently, move to a remote or cloud runtime using the conversation's
-runtime picker. Read the move confirmation and prepare the repository and its
-files on the destination; conversation history is not a file synchronization tool.
+## Join your company's team
 
-The [Desktop guide](/desktop), [Agents guide](/agent/sessions),
-[permission modes](/security/auto-mode) and [approvals](/agent/approvals) explain the next
-steps. Add [triggers](/agent/triggers) only when you are ready for scheduled work.
+Your own team is a good place to try things. To work with colleagues, join their
+team as well. There are two ways in.
+
+**If a teammate invited you:** a small envelope button appears at the bottom
+left of the sidebar. Click it to open **Team invitations**, then click
+**Accept**.
+
+**If your company allows sign-ups from your email domain:**
+
+<Steps>
+  <Step title="Open the team menu">
+    Click the team name at the top of the sidebar, then choose **Create or join
+    team**.
+  </Step>
+  <Step title="Join the team">
+    Under **Join a team**, find your company's team and click **Join**.
+  </Step>
+</Steps>
+
+You'll know it worked when the team appears in the team menu and you can switch
+to it. If you don't see your company's team either way, ask its Admin to invite
+you.
+
+To bring people into your own team instead, an Admin goes to **Settings** →
+**Members** and clicks **Invite**. See [Teams & members](/collaboration/teams).
+
+## Try a Task
+
+A [Task](/concepts#task) is a one-off job you hand to a runtime, like Claude
+Code or Codex. Open the **Tasks** tab and click **New task**. If the runtime is
+on your own computer, point it at a folder that exists there:
+
+> Work in ~/code/my-app. Read the README, explain how to run the project and
+> suggest one small improvement. Show me the change before you commit anything.
+
+Replace the path with your own. A folder on your laptop is not on a Box or
+another computer. Clone the project there first.
+
+<Note>
+  Work on your own computer stops when that computer sleeps or goes offline. For
+  work that must keep going, use a Box. See [Choose where work runs](/agent/runtime).
+</Note>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Core concepts" icon="book-open" href="/concepts">
+    Learn the words you'll see in Nuphos.
+  </Card>
+  <Card title="Connect your tools" icon="plug" href="/connectors/overview">
+    Let your Bots reach GitHub, Linear, your cloud and more.
+  </Card>
+  <Card title="Approvals" icon="shield-check" href="/agent/approvals">
+    See how your Bots ask before risky changes.
+  </Card>
+</CardGroup>
