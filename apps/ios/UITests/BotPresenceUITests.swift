@@ -74,8 +74,8 @@ final class BotPresenceUITests: XCTestCase {
         shot("bot-presence-ios-bot-back-online")
     }
 
-    /// A group chat with a teammate's Bot whose computer is away, the viewer's own Bot that is
-    /// signed out, and a Bot that is online.
+    /// A group chat with Riley's Bot whose computer is away, the viewer's own Bot that is signed
+    /// out, a Bot whose owner is not in the chat and whose runtime was deleted, and a Bot that is online.
     private func groupChat(_ responses: inout [String: Any]) throws {
         let id = "chat-bot-box"
         var listing = try XCTUnwrap(responses["GET /agent/conversations?kind=channel"] as? [String: Any])
@@ -86,6 +86,7 @@ final class BotPresenceUITests: XCTestCase {
         let faces: [[String: Any]] = [
             ["id": "scribe", "name": "Scribe", "agent": ["avatar": "07-ada", "provider": "claude-code"]],
             ["id": "quill", "name": "Quill", "agent": ["avatar": "09-frida", "provider": "claude-code"]],
+            ["id": "mozart", "name": "Mozart", "agent": ["avatar": "11-mozart", "provider": "claude-code"]],
             ["id": "atlas", "name": "Atlas", "agent": ["avatar": "02-leonardo", "provider": "claude-code"]],
         ]
         rows[index]["faces"] = faces
@@ -100,13 +101,21 @@ final class BotPresenceUITests: XCTestCase {
         channel["body"] = body
         responses["GET /agent/conversations/\(id)"] = channel
         responses["GET /agent/conversations/\(id)/agents"] = ["status": 200, "body": ["agents": [
-            ["sessionId": "scribe", "title": "Scribe", "ownerId": "someone-else", "avatar": "07-ada",
+            ["sessionId": "scribe", "title": "Scribe", "ownerId": "riley", "avatar": "07-ada",
              "provider": "claude-code", "presence": offline],
             ["sessionId": "quill", "title": "Quill", "ownerId": "507f1f77bcf86cd799439011", "avatar": "09-frida",
              "provider": "claude-code", "presence": ["state": "offline", "reason": "sign_in_required"]],
+            ["sessionId": "mozart", "title": "Mozart", "ownerId": "someone-else", "avatar": "11-mozart",
+             "provider": "claude-code", "presence": ["state": "offline", "reason": "runtime_deleted"]],
             ["sessionId": "atlas", "title": "Atlas", "ownerId": "someone-else", "avatar": "02-leonardo",
              "provider": "claude-code", "presence": ["state": "online"]],
         ]]]
+        let people: [[String: Any]] = [
+            ["id": "507f1f77bcf86cd799439011", "name": "Jordan Lee", "email": "jordan@example.com", "avatarURL": "",
+             "isOwner": true, "role": "owner"],
+            ["id": "riley", "name": "Riley Chen", "email": "riley@example.com", "avatarURL": "", "isOwner": false, "role": "reply"],
+        ]
+        responses["GET /agent/conversations/\(id)/participants"] = ["status": 200, "body": ["generalAccess": "none", "participants": people]]
     }
 
     func testGroupChatNamesTheOfflineBotAndListsPresence() throws {
@@ -122,28 +131,46 @@ final class BotPresenceUITests: XCTestCase {
         shot("bot-presence-ios-group-bots")
     }
 
-    /// #6838: each Bot that cannot reply says why and what next under its name. A teammate's
-    /// Bot whose owner is not in the chat sends the viewer to its owner; the viewer's own Bot
-    /// gets the fix.
+    /// #6838: each Bot that cannot reply says why and what next under its name. A teammate in the
+    /// chat is named as the one to ask; a Bot whose owner is not in the chat sends the viewer to its
+    /// owner; the viewer's own Bot gets the fix.
     func testGroupChatBotsSayWhyTheyCannotReplyInLightAndDark() throws {
         defer { XCUIDevice.shared.appearance = .light }
+        var shots: [Data] = []
         for style in ["light", "dark"] {
-            XCUIDevice.shared.appearance = style == "dark" ? .dark : .light
+            XCUIDevice.shared.appearance = .light
             let app = try launch(groupChat, open: "Launch planning")
             XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
             app.buttons["bot-details-entry"].tap()
             let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
             XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
-            XCTAssertTrue(scribe.label.contains("The computer this Bot runs on is asleep or disconnected. Ask the Bot’s owner to fix this."),
-                          scribe.label)
-            let quill = app.descendants(matching: .any)["channel.bot.quill"]
-            XCTAssertTrue(quill.label.contains("This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime."),
-                          quill.label)
+            // The owner's name comes with the chat's people, which load after its Bots.
+            let named = "The computer this Bot runs on is asleep or disconnected. Ask Riley Chen to reconnect this Bot."
+            XCTAssertTrue(waitForLabel(scribe, containing: named), scribe.label)
+            XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains(
+                "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime."))
+            XCTAssertTrue(app.descendants(matching: .any)["channel.bot.mozart"].label.contains(
+                "This Bot’s runtime was deleted. Ask the Bot’s owner to fix this."))
             XCTAssertFalse(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("This Bot"),
                            "A Bot that can reply carries a note")
-            shot("bot-presence-ios-group-bots-notes-\(style)")
+            // Switched while the sheet is open, as a person would from Control Center.
+            if style == "dark" { XCUIDevice.shared.appearance = .dark }
+            sleep(2)
+            let screen = XCUIScreen.main.screenshot()
+            shots.append(screen.pngRepresentation)
+            let attachment = XCTAttachment(screenshot: screen)
+            attachment.name = "bot-presence-ios-group-bots-notes-\(style)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
             app.terminate()
         }
+        XCTAssertNotEqual(shots[0], shots[1], "The dark screenshot is the light one: the appearance did not change")
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 10) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while !element.label.contains(text), Date() < end { usleep(200_000) }
+        return element.label.contains(text)
     }
 
     private func shot(_ name: String) {
