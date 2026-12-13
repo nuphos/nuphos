@@ -91,8 +91,11 @@ An agent token:
 
 - works in one team only;
 - can do in that team what you can do, except manage tokens, approve device
-  codes, change your account or profile, manage members and roles, or change
-  billing;
+  codes, change your account or profile, manage members and roles, change
+  billing, manage the team's agents and computers, import Bots, change the vault's
+  devices or items, or answer your questions, tool approvals and credential
+  choices. Full Access and the credentials a conversation may use stay yours to
+  change too, so a Bot or session it creates starts without Full Access;
 - is recorded as the sender of every message it posts, so you can tell what it
   did.
 
@@ -183,7 +186,7 @@ Later runs need neither. See [Runtimes and computers](/runtimes/overview).
 | `nuphos resume [SESSION]` | Open the TUI on an agent, or pick one |
 | `nuphos team [NAME]` | List teams, or make `NAME` the default. `--create` creates a team named `NAME` |
 | `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a task to it, `--default` makes it the runtime for new tasks you start from this CLI, and `--login` signs the cloud runtime `NAME` in to its provider. `NAME` alone is refused |
-| `nuphos bots [NAME]` | List your Bots in the team. `--create` creates a Bot named `NAME`, which runs with Full Access; `--avatar` picks its face and `--agent <runtime id or label>` its runtime. `NAME --token` prints a token that reads and posts in that Bot's channels only |
+| `nuphos bots [NAME]` | List your Bots in the team. `--create` creates a Bot named `NAME`, which runs with Full Access when you are signed in as yourself, and without it when signed in with an agent token; `--avatar` picks its face and `--agent <runtime id or label>` its runtime. `NAME --token` prints a token that reads and posts in that Bot's channels only |
 | `nuphos model [VALUE]` | List the runtime's models, or set an agent's model. `--effort` sets the reasoning effort, `--session <id>` picks the agent |
 | `nuphos stop --session <id>` | Stop the reply in progress |
 | `nuphos agent` | Run this computer's Claude Code and Codex as local runtimes |
