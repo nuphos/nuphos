@@ -1493,6 +1493,59 @@ message = "b"
     }
 
     #[test]
+    fn update_usercron_job_keeps_comments_and_layout() {
+        // Pinned from toml_edit 0.22: only the touched keys change, comments,
+        // spacing and the multi-line string survive the rewrite.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cronjob.toml");
+        std::fs::write(
+            &path,
+            r#"# my jobs
+[[jobs]]
+id = "goal-a"  # first
+enabled = true
+schedule = "0 9 * * 1-5"
+channel = "123"
+message = "a"
+
+[[jobs]]
+id = "goal-b"
+enabled = true
+schedule = "* * * * *"
+channel = "456"
+message = """
+multi
+line"""
+"#,
+        )
+        .unwrap();
+
+        update_usercron_job(&path, "goal-b", Some(false), Some("thread-456")).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"# my jobs
+[[jobs]]
+id = "goal-a"  # first
+enabled = true
+schedule = "0 9 * * 1-5"
+channel = "123"
+message = "a"
+
+[[jobs]]
+id = "goal-b"
+enabled = false
+schedule = "* * * * *"
+channel = "456"
+message = """
+multi
+line"""
+thread_id = "thread-456"
+"#
+        );
+    }
+
+    #[test]
     fn update_usercron_job_errors_for_missing_id() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("cronjob.toml");

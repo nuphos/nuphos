@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { startDesktop } from '../e2e/desktop.ts'
 import { artifacts, stopAll, until } from '../e2e/processes.ts'
 
+import { seedGuests } from './seed-guests.ts'
 import { nameThisComputer, scene, seed } from './seed.ts'
 import { NOW } from './sets.ts'
 import { startShotsStack } from './stack.ts'
@@ -38,6 +39,8 @@ export default async function setup() {
 async function start() {
   const stack = await startShotsStack()
   const { teamId, ownerToken, stop } = await seed(stack, NOW)
+
+  await seedGuests(stack)
   const shellEnv = Object.fromEntries(
     ['ELECTRON_OVERRIDE_DIST_PATH', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH'].flatMap((key) =>
       process.env[key] ? [[key, process.env[key]]] : [],
