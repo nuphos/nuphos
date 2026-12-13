@@ -20,6 +20,7 @@ import { getConversationPreviewAttachment } from '@/lib/agent/db'
 import { agentTokenUsage } from '@/lib/agent/token-usage-db'
 import { refreshConversationTokenUsageSummary } from '@/lib/agent/token-usage-summary'
 import { resolveModelAlias } from '@/lib/agent/turn-usage-record'
+import { clearUsageSlots } from '@/lib/agent/usage-slots'
 import { connectDb } from '@/lib/db'
 
 import type { ObjectId } from 'mongodb'
@@ -77,6 +78,8 @@ if (apply) {
     await agentTokenUsage().updateMany({ _id: { $in: ids } }, { $set: { modelId: to } })
     await refreshConversationTokenUsageSummary(sessionId, userId, teamId)
   }
+  // The team usage view summed the old names; it sums the new ones on its next read.
+  await clearUsageSlots()
   console.log(
     `renamed ${String(renames.length)} session groups; rollback in ${String(rollbackFile)}`,
   )

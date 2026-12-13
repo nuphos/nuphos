@@ -79,6 +79,8 @@ data class ChannelPost(
     val inboxRequest: String? = null,
     /** The emoji people and agents reacted with, grouped by emoji in the order they were first used. */
     val reactions: List<MessageReaction> = emptyList(),
+    /** The Nuphos objects it names, as cards under its words (#6602). */
+    val refs: List<EntityRef> = emptyList(),
 ) {
     fun isMine(viewerId: String?): Boolean = !isAgent && viewerId != null && senderId == viewerId
 
@@ -101,12 +103,19 @@ data class ChannelPost(
                 ?.takeIf { it.isNotEmpty() } ?: return null
             val name = sender["displayName"]?.stringValue?.takeIf { it.isNotBlank() } ?: return null
             val display = TransferUpload.display(message.parts)
-            val downloads = message.parts.mapNotNull { part ->
+            val attached = message.parts.mapNotNull { part ->
                 (part as? ChatPart.Other)?.value?.takeIf { it["type"]?.stringValue == "transfer-download" }
                     ?.get("groupId")?.stringValue?.takeIf { it.isNotEmpty() }
-            }.distinct()
-            val text = display.text.trim()
-            if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty()) return null
+            }
+            // Only standalone Bot citations are file groups. Resolve them like posted attachments:
+            // the channel endpoint checks that the group was shared here, and Coil cannot read it.
+            val parts = if (type == "agent") ReplyFiles.segments(display.text) else emptyList()
+            val cited = parts.filterIsInstance<ReplyFiles.Segment.Files>().map { it.groupId }
+            val downloads = (attached + cited).distinct()
+            val text = if (cited.isEmpty()) display.text.trim()
+                else parts.filterIsInstance<ReplyFiles.Segment.Text>().joinToString("\n\n") { it.text.trim() }
+            val refs = message.parts.mapNotNull { (it as? ChatPart.Other)?.value?.let(EntityRef::from) }.distinct()
+            if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty() && refs.isEmpty()) return null
             val sentAt = metadata["sentAt"]?.stringValue?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: message.createdAt
             val reply = metadata["replyTo"]
             val replyTo = reply?.get("authorName")?.stringValue?.takeIf { it.isNotEmpty() }?.let { author ->
@@ -116,7 +125,7 @@ data class ChannelPost(
                 SenderAvatar.trusted(sender["avatarURL"]?.stringValue), text, display.uploads, downloads, sentAt, replyTo = replyTo, runtime = sender["agentRuntime"]?.stringValue,
                 isRecord = record,
                 inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() },
-                reactions = message.reactions)
+                reactions = message.reactions, refs = refs)
         }
 
         /** The posts still on their way: the chat has not returned them yet. */

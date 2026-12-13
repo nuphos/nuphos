@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { motion, useReducedMotion } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
@@ -8,14 +8,13 @@ import { t } from '../../../i18n'
 import { isMac, isWindows } from '../../../lib/platform'
 import { useScannedRuntimes } from '../setup/runtimeScan'
 
-import { AddRuntimePopover } from './AddRuntimePopover'
 import { ArrivingBox } from './ArrivingBox'
 import { botRuntimes } from './botRuntimes'
 import { BotSwitch } from './BotSwitch'
 import { BoxGiftModal } from './BoxGiftModal'
 import { ComputerCard } from './ComputerCard'
 import { Crossfade } from './Crossfade'
-import { InstalledRuntimes, RuntimeTiles } from './LocalRuntimes'
+import { RuntimeGroups, RuntimeTiles } from './LocalRuntimes'
 import { FLIGHT, installedRuntimes, runtimeStatuses } from './runtimeStatuses'
 import { useSequence } from './sequence'
 import { TourLayout } from './TourLayout'
@@ -32,6 +31,16 @@ const THIS_COMPUTER: DeskModel = isMac
   ? { form: 'box', brand: 'apple' }
   : { form: 'laptop', brand: isWindows ? 'windows' : 'other' }
 
+/** Fades the list's edges that have more rows past them. */
+function scrollFade({ above, below }: { above: boolean; below: boolean }): CSSProperties {
+  if (!above && !below) return {}
+  const mask = `linear-gradient(to bottom, ${above ? 'transparent, black 36px' : 'black'}, ${
+    below ? 'black calc(100% - 36px), transparent' : 'black'
+  })`
+
+  return { maskImage: mask, WebkitMaskImage: mask }
+}
+
 /** The list's top margin (mt-5), part of the space the machines move into. */
 const LIST_GAP = 20
 
@@ -40,8 +49,8 @@ const SEAT_BEAT = 250
 
 /**
  * Right after what Bots are: what a runtime is, and that it runs on a computer. This
- * computer shows as the Computers page shows it, the runtimes it has in its card and listed
- * underneath, and a square that lays the ones to add over that list. Next offers the computer
+ * computer shows as the Computers page shows it, the runtimes it has in its card, and under it one list of every
+ * runtime by state: ready, needing sign-in, or not installed yet. Next offers the computer
  * from Nuphos; claiming it moves the Box beside this one, for show only. From then on the
  * runtimes go at once, so the Box never flies over them, and it lands beside this computer in
  * the middle of the space the list held. Next then moves on.
@@ -57,8 +66,6 @@ export function RuntimesPage({
   const state = useLocalRuntimeState()
   const scanned = useScannedRuntimes(Boolean(state?.detectionDisabled))
   const statuses = runtimeStatuses(state, scanned)
-  const [adding, setAdding] = useState(false)
-  const nextRef = useRef<HTMLButtonElement>(null)
   const [offer, setOffer] = useState(false)
   // Where the dialog showed the Box, once claimed: the page's Box starts its flight there.
   const [claim, setClaimed] = useState<DOMRect | null>(null)
@@ -74,6 +81,31 @@ export function RuntimesPage({
   // How far the machines move down as the list goes: half the space it held.
   const [drop, setDrop] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  // Which edges of the list have more rows past them; those edges fade out instead of showing a
+  // scrollbar.
+  const [overflow, setOverflow] = useState({ above: false, below: false })
+  const measureOverflow = useCallback(() => {
+    const list = listRef.current
+
+    if (!list) return
+    const above = list.scrollTop > 1
+    const below = list.scrollTop + list.clientHeight < list.scrollHeight - 1
+
+    setOverflow((now) => (now.above === above && now.below === below ? now : { above, below }))
+  }, [])
+
+  useEffect(() => {
+    const list = listRef.current
+
+    if (!list) return
+    const watch = new ResizeObserver(measureOverflow)
+
+    // The list itself changes size with the window; what it holds, with its rows.
+    watch.observe(list)
+    if (list.firstElementChild) watch.observe(list.firstElementChild)
+
+    return () => watch.disconnect()
+  }, [measureOverflow])
   const { revealed } = useSequence(() => [
     // A beat before the page counts as shown.
     [1.6, () => null],
@@ -114,12 +146,10 @@ export function RuntimesPage({
         <>
           {/* Offers the Box until it's claimed, waits while it flies over, then moves on. */}
           <Button
-            ref={nextRef}
             onClick={() => {
               if (!boxAvailable || claimed) {
                 onNext()
               } else {
-                setAdding(false)
                 setOffer(true)
               }
             }}
@@ -157,12 +187,7 @@ export function RuntimesPage({
                 status={t('Online')}
                 detail={systemName}
               >
-                <RuntimeTiles
-                  statuses={statuses}
-                  adding={adding}
-                  locked={Boolean(claimed)}
-                  onAdd={() => setAdding((now) => !now)}
-                />
+                <RuntimeTiles statuses={statuses} />
               </ComputerCard>
             </motion.div>
             {claimed && (
@@ -183,20 +208,16 @@ export function RuntimesPage({
               />
             )}
           </div>
-          {/* As tall as its rows; what can be added lies over it and moves nothing. Once gone, it
-              still holds its space, so nothing below moves. */}
+          {/* Every runtime in one list, by state. Once gone, it still holds its space, so nothing
+              below moves. */}
           <div
             ref={listRef}
-            className="tour-runtime-list relative mt-5 w-[480px]"
+            className="tour-runtime-list relative mt-5 max-h-[max(12rem,calc(100vh-600px))] w-[480px] overflow-y-auto rounded-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={scrollFade(overflow)}
+            onScroll={measureOverflow}
             inert={Boolean(claimed)}
           >
-            <InstalledRuntimes statuses={statuses} />
-            <AddRuntimePopover
-              open={adding && !claimed}
-              statuses={statuses}
-              limitRef={nextRef}
-              onClose={() => setAdding(false)}
-            />
+            <RuntimeGroups statuses={statuses} />
           </div>
         </div>
       }

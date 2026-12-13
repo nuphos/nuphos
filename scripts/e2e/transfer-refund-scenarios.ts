@@ -1,4 +1,4 @@
-// The hourly file-transfer slot of an upload from this computer whose file never arrived.
+// The hourly file-transfer volume of an upload from this computer whose file never arrived.
 // Listed in computerScenarios, after the upload that does arrive.
 import { execFileSync } from 'node:child_process'
 import { chmodSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ import type { Scenario } from './ui.ts'
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const HOUR_MS = 60 * 60 * 1000
 
-type Stored = { count: number; status?: string; key?: string; releasedAt?: string }
+type Stored = { bytes: number; status?: string; key?: string; releasedAt?: string }
 
 /** The group as the database holds it, and the counter it was admitted on (`hourKey`'s without a group). */
 function stored(stack: Stack, hourKey: string, groupId = ''): Stored {
@@ -31,7 +31,7 @@ function stored(stack: Stack, hourKey: string, groupId = ''): Stored {
     const counter = await db.collection('file_transfer_admissions').findOne({ _id: key })
     await client.close()
     console.log(JSON.stringify({
-      count: counter?.count ?? 0,
+      bytes: counter?.bytes ?? 0,
       status: group?.status,
       key: group?.admission?.key,
       releasedAt: group?.admission?.releasedAt,
@@ -47,7 +47,7 @@ function stored(stack: Stack, hourKey: string, groupId = ''): Stored {
 
 export const transferRefundScenarios: Scenario[] = [
   {
-    name: 'a failed upload gives its slot back once',
+    name: 'a failed upload gives its bytes back once',
     run: async (page, stack) => {
       // The computer can see the file but not read it: the transfer is admitted,
       // then the bytes never leave the computer.
@@ -70,18 +70,18 @@ export const transferRefundScenarios: Scenario[] = [
         const groupId = /groupId\W+(\w+)/.exec(answer)?.[1]
 
         if (!groupId) throw new Error(`local_upload answered without a transfer: ${answer}`)
-        let after: Stored = { count: -1 }
+        let after: Stored = { bytes: -1 }
 
-        await until('the failed upload to give its slot back', async () => {
+        await until('the failed upload to give its bytes back', async () => {
           after = stored(stack, hourKey, groupId)
 
           return after.status === 'failed' && after.releasedAt
         })
         // Counted on the hour that admitted it, which is this one unless the hour turned.
-        const expected = after.key === hourKey ? before.count : 0
+        const expected = after.key === hourKey ? before.bytes : 0
 
-        if (after.count !== expected)
-          throw new Error(`The counter holds ${String(after.count)}, not ${String(expected)}`)
+        if (after.bytes !== expected)
+          throw new Error(`The counter holds ${String(after.bytes)}, not ${String(expected)}`)
         // Finalizing it again, as anyone holding the id may, gives nothing more back.
         const finalized = await fetch(
           `${stack.apiUrl}/teams/${stack.teamId}/file-transfers/${groupId}/finalize`,
@@ -96,8 +96,8 @@ export const transferRefundScenarios: Scenario[] = [
         await page.waitForTimeout(2_000)
         const again = stored(stack, hourKey, groupId)
 
-        if (again.count !== expected || again.status !== 'failed')
-          throw new Error(`A second finalize changed the slot: ${JSON.stringify(again)}`)
+        if (again.bytes !== expected || again.status !== 'failed')
+          throw new Error(`A second finalize changed the counter: ${JSON.stringify(again)}`)
       } finally {
         rmSync(path, { force: true })
       }

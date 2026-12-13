@@ -1,0 +1,31 @@
+---
+title: "Upstash"
+description: "Connect the Management API for Redis and Vector administration."
+---
+
+Create a dedicated key in the Upstash console under **Account → Management API**.
+Open **Connectors → Connect → Upstash** as an Administrator and enter a label,
+the Upstash account email and that Management API key. Nuphos verifies the pair
+and stores the key encrypted.
+
+## Management access is broad
+
+This is not an individual Redis database's REST token. The Management API key
+has account-level reach and is not a read-only scoped credential. It can expose
+database connection credentials and therefore data as well as configuration.
+Review who may use the binding before selecting it for an agent.
+
+## Verify and use
+
+Ask for a read-only list of Redis databases or Vector indexes and check the
+expected account and regions. The agent can inspect usage, backups and supported
+management operations. Creating, changing or deleting a database may incur cost
+or destroy data; name the exact target. Deleting a database waits for your
+[approval](/agent/approvals).
+
+## Rotate and remove
+
+If authentication fails, verify the account email and that the key is a
+Management API key, not a database token. Replace a revoked key through the
+connection setup. Remove the Nuphos binding and revoke the key at Upstash when
+ending access; databases are not deleted by disconnecting the account.

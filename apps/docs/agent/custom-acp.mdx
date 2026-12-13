@@ -1,0 +1,53 @@
+---
+title: "Custom ACP"
+description: "Run any program that speaks the Agent Client Protocol (ACP) as a runtime on this computer: what to enter for the command, arguments and environment."
+---
+
+Custom ACP lets a computer run a program of your own as a runtime. Any program
+that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP)
+over standard input and output works, so you can use an agent Nuphos does not
+ship with. It is a preview.
+
+Nuphos runs the program on the computer where you set it, as you. The program
+signs in with its own tools, so Nuphos asks for no account and shows no usage
+for it.
+
+## Add one
+
+1. Open the desktop app on the computer that should run the program.
+2. On that computer's tile, open the **+** menu and choose **Custom ACP**.
+3. Fill in the form and choose **Save**.
+
+The item shows only on the computer the app runs on. A computer holds one
+Custom ACP program; open the dialog again to change or **Remove** it.
+
+## What to enter
+
+| Field | What to enter |
+| --- | --- |
+| **Command (absolute path)** | The full path of the program, such as `/usr/local/bin/my-agent`. A bare name like `my-agent` is refused, so what runs never depends on a `PATH` lookup. |
+| **Arguments (one per line)** | The arguments that make the program speak ACP over standard input and output, one per line. Leave it empty when the program needs none. Up to 64 lines. |
+| **Environment (NAME=value, one per line)** | Variables the program needs, such as `MY_API_KEY=...`. A name is letters, digits and `_`, and does not start with a digit. |
+
+For a program started as `/usr/local/bin/my-agent --acp`, enter
+`/usr/local/bin/my-agent` as the command and `--acp` as the only argument.
+
+<Note>
+  The program starts with an empty home folder, so it does not see your own
+  configuration files. Pass any key it needs as an environment variable.
+</Note>
+
+## Safety
+
+- Set only a program you trust. It runs with your own permissions on that
+  computer whenever a task uses it.
+- The command, arguments and environment are saved in a file only you can read
+  on that computer. Nothing of them is sent to your team.
+- Only the desktop app on that computer can set or remove it.
+
+## Use it
+
+After you save, the program appears on the computer's tile like any other
+runtime. Pick it when you start a task or set it as an agent's runtime. See
+[Runtimes and computers](/agent/runtime) for how runtimes, computers and agents
+fit together.

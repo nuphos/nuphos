@@ -63,6 +63,7 @@ affiliated with xAI.
 | `apps/runtime` | Claude Code / Codex container images, adapters and independent releases |
 | `apps/ios`     | SwiftUI client: pick a session back up away from your desk              |
 | `apps/android` | Jetpack Compose client for Nuphos Cloud or a self-hosted backend        |
+| `apps/docs`    | Mintlify source of the documentation site at docs.nuphos.ai             |
 
 See [`apps/android/README.md`](apps/android/README.md) for Android build and test
 instructions. The Android client defaults to Nuphos Cloud, and **Server
@@ -296,4 +297,5 @@ documented. `src/config.env-sync.test.ts` enforces the rules below in CI.
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE). The documentation in [`apps/docs`](apps/docs) is under
+[CC BY 4.0](apps/docs/LICENSE).

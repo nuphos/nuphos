@@ -78,15 +78,15 @@ beforeEach(() => {
   loaded = undefined
 })
 
-test('a failed group gives back its slot and bytes once, however often it is released', async () => {
+test('a failed group gives back its bytes once, however often it is released', async () => {
   const id = group()
 
   await releaseTransfer(scope, id)
   await releaseTransfer(scope, id)
   expect(refunds).toEqual([
     {
-      filter: { _id: `${teamId.toHexString()}:0`, count: { $gte: 1 }, bytes: { $gte: 10 } },
-      update: { $inc: { count: -1, bytes: -10 } },
+      filter: { _id: `${teamId.toHexString()}:0`, bytes: { $gte: 10 } },
+      update: { $inc: { bytes: -10 } },
     },
   ])
 })

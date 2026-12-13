@@ -1,15 +1,16 @@
 // GET /teams/:teamId/usage/query against a real MongoDB: grouping, filters, the
-// Bot/Task join, and who may see whose usage.
+// Bot/Task join, who may see whose usage, and summed slots reading as their records.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { closeDb, connectDb } from '@/lib/db'
+import { closeDb, connectDb, db } from '@/lib/db'
 
 import { agentConversations } from './db'
 import { agentTokenUsage } from './token-usage'
 import { usageNames } from './usage-names'
 import { OTHERS_PRIVATE, queryTeamUsage } from './usage-query'
+import { sumUsageSlots, usageSlots } from './usage-slots'
 
 import type { UsageQuery } from './usage-query'
 
@@ -49,7 +50,51 @@ function turn(sessionId: string, userId: string, modelId: string, total: number,
   ]
 }
 
+const pick = (values: string[], n: number) => values[n % values.length]!
+
+/** Three days of a team's usage from `start`, a model call every 37 minutes, across members,
+ *  models, providers, runtimes, computers, Triggers, sources, outcomes and conversations, some
+ *  never recorded. */
+function spreadUsage(team: string, start: Date) {
+  return Array.from({ length: 3 * 39 }, (_, n) => {
+    const base = {
+      sessionId: pick(
+        ['a', 'b', 'c', 'd', 'e'].map((c) => `${TEAM}-${c}`),
+        n,
+      ),
+      userId: pick([MEMBER, ADMIN], n),
+      teamId: team,
+      operation: 'agent.turn',
+      source: 'agent-runtime' as const,
+      accounting: 'upstream_reported' as const,
+      provider: pick(['claude-code', 'codex', 'gemini'], n),
+      modelId: pick(['opus', 'haiku', 'gpt-5', 'flash'], n),
+      createdAt: new Date(start.getTime() + n * 37 * 60_000 + (n % 7) * 1000),
+      ...(n % 3 ? { actorUserId: n % 4 ? ADMIN : MEMBER } : {}),
+      ...(n % 4 ? { runtimeId: pick(['rt-0', 'rt-1'], n) } : {}),
+      ...(n % 5 ? { deviceId: pick(['pc-0', 'pc-1', 'pc-2'], n) } : {}),
+      ...(n % 6 ? {} : { triggerId: pick(['tr-0', 'tr-1'], n), turnSource: 'agent.trigger' }),
+      ...(n % 7 ? { finishReason: pick(['max_tokens', 'end_turn'], n) } : {}),
+    }
+    const kinds = [
+      ['step_total', { totalTokens: 1000 + n }],
+      ['input', { inputTokens: 600 + n, cachedInputTokens: 100, cacheWriteTokens: n }],
+      ['output', { outputTokens: 300 }],
+      ['thinking', { reasoningTokens: 100 + n }],
+    ] as const
+
+    return kinds.map(([kind, tokens]) => ({
+      ...base,
+      recordId: new ObjectId().toHexString(),
+      kind,
+      tokens,
+    }))
+  }).flat()
+}
+
 describe.skipIf(!process.env.TEST_MONGODB_URI)('team usage query', () => {
+  const day = { from: new Date('2026-11-17T00:00:00Z'), to: new Date('2026-11-18T00:00:00Z') }
+
   beforeAll(async () => {
     await connectDb()
     await agentConversations().insertMany([
@@ -68,12 +113,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team usage query', () => {
   })
 
   afterAll(async () => {
-    await agentTokenUsage().deleteMany({ teamId: TEAM })
-    await agentConversations().deleteMany({ teamId: TEAM })
+    // Reads sum the slots they find unsummed in the background; let them finish first.
+    await Promise.all(
+      ['', '-private', '-groupings', '-prices'].map((suffix) =>
+        sumUsageSlots(`${TEAM}${suffix}`, day.from, day.to),
+      ),
+    )
+    const ours = { $regex: `^${TEAM}` }
+
+    await agentTokenUsage().deleteMany({ teamId: ours })
+    await agentConversations().deleteMany({ teamId: ours })
+    await usageSlots().deleteMany({ '_id.teamId': ours })
+    await db().collection<{ _id: string }>('agent_token_usage_slot_spans').deleteMany({ _id: ours })
     await closeDb()
   })
 
-  const day = { from: new Date('2026-11-17T00:00:00Z'), to: new Date('2026-11-18T00:00:00Z') }
   const run = async (query: Partial<UsageQuery>) => {
     const rows = await queryTeamUsage(TEAM, {
       ...day,
@@ -256,5 +310,133 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team usage query', () => {
     } finally {
       await agentTokenUsage().deleteMany({ teamId: team })
     }
+  })
+
+  describe('summed slots', () => {
+    const SLOT_MS = 15 * 60_000
+    // From the first slot that starts in the range to the last that ends in it.
+    const slots = (from: Date, to: Date) =>
+      [
+        new Date(Math.ceil(from.getTime() / SLOT_MS) * SLOT_MS),
+        new Date(Math.floor(to.getTime() / SLOT_MS) * SLOT_MS),
+      ] as const
+    let copies = 0
+
+    const shapes: Partial<UsageQuery>[] = [
+      { bucket: 'day', groupBy: ['model'], timeZone: 'Asia/Taipei' },
+      // Hours and days that start on the half and the quarter hour.
+      { bucket: 'hour', groupBy: ['member'], timeZone: 'Asia/Kolkata' },
+      { bucket: 'day', groupBy: ['provider'], timeZone: 'Asia/Kathmandu' },
+      { bucket: 'week', groupBy: ['trigger'], timeZone: 'America/New_York' },
+      { groupBy: ['runtime', 'computer', 'source', 'outcome'] },
+      { bucket: 'day', groupBy: ['conversation'], filters: { computer: ['pc-1'] } },
+      { groupBy: ['member'], filters: { model: ['opus', 'flash'], runtime: ['rt-1'] } },
+    ]
+    // Each shape's rows in one order, costs to the nano-dollar: groups come in any order, and
+    // models' costs add up in it.
+    const read = (team: string, range: { from: Date; to: Date }) =>
+      Promise.all(
+        shapes.map(async (shape) =>
+          (
+            await queryTeamUsage(team, {
+              ...range,
+              groupBy: [],
+              filters: {},
+              viewerId: ADMIN,
+              ...shape,
+            })
+          )
+            .map((row) => ({ ...row, costUsd: row.costUsd?.toFixed(9) }))
+            .sort((a, b) => JSON.stringify(a.keys).localeCompare(JSON.stringify(b.keys))),
+        ),
+      )
+
+    /** What the range reads from records alone: a copy of the usage no read has summed yet. */
+    async function fromRecords(start: Date, range: { from: Date; to: Date }) {
+      const copy = `${TEAM}-copy-${String(copies++)}`
+
+      await agentTokenUsage().insertMany(spreadUsage(copy, start))
+      const rows = await read(copy, range)
+
+      await sumUsageSlots(copy, ...slots(range.from, range.to))
+
+      return rows
+    }
+
+    test('read the same as the records they sum, in any time zone and range, partly summed or not', async () => {
+      const team = `${TEAM}-slots`
+      const start = new Date('2026-11-10T00:00:00Z')
+      // Not on a slot's edge, so its first and last slots are read from records.
+      const inner = { from: new Date('2026-11-10T09:07:00Z'), to: new Date('2026-11-11T20:52:00Z') }
+      const outer = { from: new Date('2026-11-09T00:00:00Z'), to: new Date('2026-11-13T05:33:00Z') }
+      const [innerRecords, outerRecords] = [
+        await fromRecords(start, inner),
+        await fromRecords(start, outer),
+      ]
+
+      await agentTokenUsage().insertMany(spreadUsage(team, start))
+      expect(await read(team, inner)).toEqual(innerRecords)
+      await sumUsageSlots(team, ...slots(inner.from, inner.to))
+      const summed = await usageSlots().countDocuments({ '_id.teamId': team })
+
+      expect(summed).toBeGreaterThan(0)
+      // Summed inside, records outside.
+      expect(await read(team, inner)).toEqual(innerRecords)
+      expect(await read(team, outer)).toEqual(outerRecords)
+      await sumUsageSlots(team, ...slots(outer.from, outer.to))
+      expect(await usageSlots().countDocuments({ '_id.teamId': team })).toBeGreaterThan(summed)
+      expect(await read(team, outer)).toEqual(outerRecords)
+      expect(await read(team, inner)).toEqual(innerRecords)
+    })
+
+    test('a range inside one slot reads only its own records, summed or not', async () => {
+      const team = `${TEAM}-within`
+      const record = (time: string, total: number) =>
+        turn(`${team}-c`, ADMIN, 'opus', total).map((row) => ({
+          ...row,
+          teamId: team,
+          createdAt: new Date(`2026-11-17T${time}:00Z`),
+        }))
+      const total = async (from: string, to: string) =>
+        (
+          await queryTeamUsage(team, {
+            from: new Date(`2026-11-17T${from}:00Z`),
+            to: new Date(`2026-11-17T${to}:00Z`),
+            groupBy: [],
+            filters: {},
+            viewerId: ADMIN,
+          })
+        ).reduce((sum, row) => sum + row.totalTokens, 0)
+
+      await agentTokenUsage().insertMany([...record('09:05', 1), ...record('09:12', 10)])
+      expect(await total('09:03', '09:10')).toBe(1)
+      await sumUsageSlots(team, new Date('2026-11-17T09:00:00Z'), new Date('2026-11-17T10:00:00Z'))
+      expect(await total('09:03', '09:10')).toBe(1)
+      expect(await total('09:03', '09:13')).toBe(11)
+    })
+
+    test('the last hour, not summed yet, is read from records', async () => {
+      const team = `${TEAM}-recent`
+      const now = Date.now()
+      const range = { from: new Date(now - 6 * 3_600_000), to: new Date(now + 60_000) }
+      const record = (minutesAgo: number, total: number) =>
+        turn(`${team}-c`, ADMIN, 'opus', total).map((row) => ({
+          ...row,
+          teamId: team,
+          createdAt: new Date(now - minutesAgo * 60_000),
+        }))
+      const total = async () =>
+        (
+          await queryTeamUsage(team, { ...range, groupBy: [], filters: {}, viewerId: ADMIN })
+        ).reduce((sum, row) => sum + row.totalTokens, 0)
+
+      await agentTokenUsage().insertMany([...record(180, 100), ...record(5, 20)])
+      expect(await total()).toBe(120)
+      await sumUsageSlots(team, ...slots(range.from, new Date(now - 3_600_000)))
+      expect(await total()).toBe(120)
+      await agentTokenUsage().insertMany(record(1, 3))
+      expect(await total()).toBe(123)
+      await sumUsageSlots(team, ...slots(range.from, new Date(now - 3_600_000)))
+    })
   })
 })

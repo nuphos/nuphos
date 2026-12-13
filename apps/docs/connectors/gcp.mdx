@@ -1,0 +1,184 @@
+---
+title: "GCP"
+description: "Connect your team's own Google Cloud project with guided setup, so Bots and Tasks can work in it with short-lived access."
+---
+
+This page helps you connect a Google Cloud project your team already owns, so
+your Bots and Tasks can look at and work on things like GKE clusters, Compute
+Engine VMs, Cloud Run services and firewall rules.
+
+Nuphos never stores a service account key. Instead, you create a **service
+account** (a Google Cloud identity for software, not a person) in your project
+and let your Nuphos team **act as** it. Each time a Bot or Task needs Google
+Cloud, Nuphos gets a token that lasts about an hour. The service account's
+roles are the hard limit: nothing a Bot is asked to do can go past them.
+
+## Before you start
+
+- **You need the Admin role on your Nuphos team.** Connecting GCP lets Bots and
+  Tasks act inside a real cloud project, so only an **Admin** can add or remove
+  one. Only an Admin can save or remove the connection. See
+  [Teams and roles](/collaboration/teams).
+- **You need rights in the project** to enable APIs, create service accounts
+  and change IAM.
+- **Pick the project first.** One connection covers one project. Connect
+  staging and production separately so you can share them with different
+  people.
+
+## Guided setup (recommended)
+
+If the Google Cloud CLI (`gcloud`) is installed on your computer (and signed in to the project you want),
+Nuphos can do the setup for you in a new Task.
+
+<Steps>
+  <Step title="Open the Google Cloud / Firebase connector">
+    Open **Connectors**, find **Google Cloud / Firebase**, and start a new connection. Nuphos looks
+    for the Google Cloud CLI on this computer.
+  </Step>
+  <Step title="Start the guided setup">
+    When Nuphos finds the CLI, you see **Let Nuphos take it from here.** with
+    three steps: **Check your account**, **Set up the connection**, and
+    **Verify and connect**. Click **Set up in a task**. A new Task opens on this
+    computer.
+
+    {/* shot: gcp-guided-setup */}
+  </Step>
+  <Step title="Confirm the project and access">
+    The Task first checks which Google account and project your CLI uses. Make
+    sure it's the project you want. It then asks what the Bots should be
+    allowed to do before it changes any IAM settings.
+  </Step>
+  <Step title="Let it finish">
+    The Task creates the service account, grants the access, and then saves and
+    tests the connection for you. You don't paste anything into Nuphos.
+  </Step>
+</Steps>
+
+You'll know it worked when the project shows up under your connections and its
+clusters and VMs start to appear in Nuphos.
+
+Destructive or high-risk cloud changes wait for your approval, and individual
+actions follow [Auto Mode and Full Access](/security/auto-mode). See
+[Approvals](/agent/approvals).
+
+If Nuphos doesn't find the CLI, or you click **Set up manually instead**, you
+get the step-by-step console guide below.
+
+## Manual setup
+
+The dialog walks you through six steps in the Google Cloud console. The
+equivalent `gcloud` commands where they apply are shown here; replace `PROJECT_ID` with your project ID.
+
+<Steps>
+  <Step title="Enable APIs">
+    Turn on the Cloud Resource Manager API and the IAM API:
+
+    ```bash
+    gcloud services enable \
+      cloudresourcemanager.googleapis.com \
+      iam.googleapis.com \
+      --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="Create the service account">
+    Name it `nuphos-connector`:
+
+    ```bash
+    gcloud iam service-accounts create nuphos-connector --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="Grant it project access">
+    The dialog suggests **Infrastructure Admin** (`roles/iam.infrastructureAdmin`):
+
+    ```bash
+    gcloud projects add-iam-policy-binding PROJECT_ID \
+      --member="serviceAccount:nuphos-connector@PROJECT_ID.iam.gserviceaccount.com" \
+      --role="roles/iam.infrastructureAdmin"
+    ```
+
+    This role can change a lot. If you only want Bots to look around, grant
+    read-only roles for the services you use instead.
+  </Step>
+  <Step title="Principals with access">
+    The console's create wizard ends with a principals sub-step. Leave both
+    fields empty and click **Done**. The grant Nuphos needs goes on the service
+    account itself, in the next step.
+  </Step>
+  <Step title="Let Nuphos impersonate it">
+    Give your Nuphos team the **Service Account Token Creator** role on the
+    service account. This is the one place you paste Nuphos's identity instead
+    of yours. Copy the principal from the dialog — it is unique to your team:
+
+    ```bash
+    gcloud iam service-accounts add-iam-policy-binding \
+      nuphos-connector@PROJECT_ID.iam.gserviceaccount.com \
+      --member="PRINCIPAL_FROM_THE_DIALOG" \
+      --role="roles/iam.serviceAccountTokenCreator" \
+      --project=PROJECT_ID
+    ```
+
+    In the console, watch the **Role** field: it opens on
+    **Service Account Admin**, which is a different role.
+  </Step>
+  <Step title="Enter details">
+    Enter the **Service Account Email**
+    (`nuphos-connector@PROJECT_ID.iam.gserviceaccount.com`) and the
+    **Project ID**, then click **Bind**.
+  </Step>
+</Steps>
+
+You'll know it worked when the dialog closes and the project appears under
+your connections. Nuphos tests that it can act as the service account before
+saving. That test doesn't prove the account has every permission a later Task
+will need.
+
+## Who can use the connection
+
+In the dialog, **Who can use it** decides which teammates may select this
+project for their Bots and Tasks. New connections are private to you. Once you
+share one, only Admins can manage it. See
+[Who can use a connection](/security/access-control).
+
+Two more rules apply to cloud accounts:
+
+- Only **Admins** and **Editors** can use cloud accounts. A Viewer can't, even
+  when listed.
+- In a shared chat, both the person sending the message and the chat's owner
+  must be allowed to use the project.
+
+## Common permission errors
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| `gcp_service_account_not_impersonable` when you click **Bind** | Nuphos can't act as the service account yet. | Check the Token Creator grant uses the exact principal from the dialog. A new grant can take up to a minute; try again. |
+| "One or more users named in the policy do not belong to a permitted customer" | An organization policy (Domain Restricted Sharing) blocked the grant. The principal is not wrong. | Ask your organization policy administrator to allow this one principal on the project. |
+| You can't start a new GCP connection | You're not an Admin. | Ask an Admin to connect the project. |
+| `PERMISSION_DENIED` or `gcp_service_account_permission_denied` during a Task | The service account's roles don't allow that action. | Ask whoever manages the project to add the narrowest missing role. |
+| `gcp_api_disabled` | A Google Cloud API the Task needs is turned off in the project. | Enable it with the command shown in the error, then try again. |
+
+For more, see [Permission errors](/security/permission-admin).
+
+## How the access works
+
+| | |
+| --- | --- |
+| **How Nuphos gets in** | Your team's identity acts as `nuphos-connector` through workload identity federation |
+| **What keeps other teams out** | The Token Creator grant names a principal unique to your team |
+| **How long access lasts** | About one hour, created fresh when needed |
+| **What Nuphos stores** | Only the service account email and project ID — never a key |
+
+For the full security design, see the [IAM trust model](/security/iam-trust).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Kubernetes clusters" icon="dharmachakra" href="/infrastructure/clusters">
+    Browse the GKE clusters Nuphos found in your project.
+  </Card>
+  <Card title="Who can use a connection" icon="users" href="/security/access-control">
+    Share the project with the right teammates.
+  </Card>
+  <Card title="AWS" icon="aws" href="/connectors/aws">
+    Connect an AWS account the same way.
+  </Card>
+</CardGroup>
