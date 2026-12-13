@@ -1,0 +1,207 @@
+---
+title: "Install and sign in"
+description: "Download Nuphos Desktop, sign in, and get through the first-run screens in a few minutes."
+---
+
+This page takes you from a fresh download to the point where Nuphos asks you to
+name your first Bot. A **Bot** is an AI teammate that does work for you. See
+[Core concepts](/concepts) for the other terms you will meet.
+
+## Before you start
+
+- A computer running macOS (12.0 or later), Windows or Linux.
+- An email address. A personal or a work address both work.
+- About five minutes.
+
+You don't need a cloud account or an AI subscription to start. On Nuphos Cloud, a
+new account gets a free Box (cloud computer) with an AI tool that is ready to chat.
+
+## Install the app
+
+<Steps>
+  <Step title="Download Nuphos Desktop">
+    Go to [nuphos.ai/download](https://nuphos.ai/download) and download the app
+    for your system.
+
+    You'll know it worked when the installer file is in your Downloads folder.
+  </Step>
+  <Step title="Install and open it">
+    Run the installer the way you normally install apps on macOS or Windows
+    (on Linux, Nuphos ships an unsigned AppImage rather than an installer: make
+    it executable and run it), then open **Nuphos**.
+
+    You'll know it worked when you see the Nuphos logo and the line **The open
+    source Grok Bot alternative**.
+  </Step>
+</Steps>
+
+## Sign in
+
+{/* shot: sign-in-options — sign-in screen with Continue with Google, Continue with Apple, "or", and the email field */}
+
+The sign-in screen offers these options:
+
+- **Continue with Google**
+- **Continue with Apple**
+- An email field with **Continue with email**
+
+Your company may also show its own single sign-on button. A self-hosted server
+shows only the options it offers. Use the method you signed up with. Signing in with an email code finds an
+existing account for that address, while Google or Apple sign-in is refused if
+an account with that email already exists. Company single sign-on links by email
+when enabled.
+
+### Sign in with Google or Apple
+
+<Steps>
+  <Step title="Choose the button">
+    Choose **Continue with Google** or **Continue with Apple**. Your web browser
+    opens the provider's sign-in page.
+  </Step>
+  <Step title="Finish in the browser">
+    Sign in there and allow Nuphos. Then switch back to the app.
+
+    You'll know it worked when the app moves past the sign-in screen. If you
+    closed the browser too early, choose the button again.
+  </Step>
+</Steps>
+
+### Sign in with an email code
+
+{/* shot: sign-in-email — email entered, then the 6-digit code screen */}
+
+<Steps>
+  <Step title="Enter your email">
+    Type your email address and choose **Continue with email**. Nuphos sends you
+    a 6-digit code.
+  </Step>
+  <Step title="Enter the code">
+    The app shows **Enter the 6-digit code sent to** your address. Type the code
+    from the email and choose **Verify code**.
+
+    You'll know it worked when the app moves past the sign-in screen.
+  </Step>
+</Steps>
+
+If the code does not arrive, check your spam folder and choose **Resend code**.
+If you typed the wrong address, choose **Use a different email**.
+
+### Two-factor authentication
+
+{/* shot: sign-in-mfa — the authenticator code step with "Use a recovery code" */}
+
+If your account has two-factor authentication turned on, Nuphos asks for one more
+step after Google, Apple or the email code:
+
+<Steps>
+  <Step title="Enter your authenticator code">
+    The app says **Enter the 6-digit code from your authenticator app.** Open
+    your authenticator app, type the current code, and choose **Verify code**.
+
+    You'll know it worked when the app moves on to the next screen.
+  </Step>
+</Steps>
+
+You can answer the step in other ways:
+
+- **Use a passkey** — confirm with a passkey in your browser.
+- **Use a recovery code** — type one of the recovery codes you saved when you
+  turned on two-factor authentication.
+
+If you see **That code didn’t work**, wait for the next code and try again. Choose
+**Back to sign-in** to start over.
+
+## Agree to AI data sharing
+
+{/* shot: onboarding-ai-consent — "Before you use AI agents" with the provider list */}
+
+The first screen after you sign in is **Before you use AI agents**. Bots use AI
+models from other companies. To do your work, Nuphos sends them your prompts,
+your conversation history, files and images you upload, and relevant results
+from connected tools. The screen lists every company under **Who receives this
+data**.
+
+- Choose **Agree and continue** to use Bots.
+- Choose **Not now — manage my account** if you don't agree yet. From there you
+  can **Switch account** or **Log out**.
+
+Choose **Read
+the privacy policy** for the details.
+
+You'll know it worked when you see **Bots, Tasks, and your Inbox**. Choose
+**Continue**.
+
+## The first-run tour
+
+A short tour follows. You can go **Back** on steps after the first screen until
+you create your Bot.
+
+1. **Your Bots work with runtimes** — lists the AI tools (Claude Code, Codex and
+   others) for this computer, grouped by whether they are ready to use, need a
+   sign-in, or aren't installed yet. It may also offer you a free cloud
+   computer. See [Choose where your Bot runs](/agent/runtime) for what to pick.
+2. **What should your Bot be able to reach?** — pick the tools you use, such as
+   GitHub, Slack, Linear or Gmail (cloud accounts like AWS connect later in
+   **Connectors**). Your first Bot offers to connect them later. Choose
+   **Continue** (the button reads **Skip** when nothing is picked).
+3. **Know when your Bot needs you** — turns on notifications. See below.
+4. **Let Nuphos control this Mac** (macOS only) — see below.
+5. **Name your first Bot** — name it and pick its runtime. Continue with
+   [Create your first Bot](/get-started/first-bot).
+
+### Turn on notifications
+
+{/* shot: onboarding-notifications — "Know when your Bot needs you" with Turn On and Later */}
+
+A Bot sometimes needs you: to answer a question, approve a step, or read a
+result. Notifications tell you when that happens.
+
+<Steps>
+  <Step title="Choose Turn On">
+    On **Know when your Bot needs you**, choose **Turn On**. Your system asks
+    whether Nuphos may send notifications. Allow it.
+
+    You'll know it worked when your system shows a **Notifications are on**
+    notification and the tour advances automatically.
+  </Step>
+</Steps>
+
+Choose **Later** to skip notifications and move on. If the system refuses or
+doesn't support notifications, the screen shows that notifications are off; on
+macOS and Windows, choose **Open Settings** to turn them on in your system
+settings.
+
+### Let Nuphos control this Mac (macOS only)
+
+This screen asks for two macOS permissions so you can open this Mac from your
+phone or another computer:
+
+- **Screen Recording** — **Shows this Mac’s screen.**
+- **Accessibility** — **Sends clicks and keystrokes to this Mac.**
+
+Choose **Allow** next to each one and turn Nuphos on in the macOS window that
+opens. You'll know it worked when both rows say **On** and the screen says **This
+Mac is ready to be controlled**. Choose **Continue**, or **Later** to skip.
+
+After you allow Screen Recording, quit Nuphos with ⌘Q and open it again for the
+permission to take effect.
+
+## What you can't do yet
+
+- **Switch an existing account to Google or Apple sign-in.** Google or Apple
+  sign-in is refused when an account with that email already exists. Use the
+  sign-in method you started with (email-code sign-in signs into the existing
+  account for that address).
+- **Skip the AI data sharing screen and still use Bots.** Bots need this
+  permission. You can still sign in, switch account or log out.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Create your first Bot" icon="robot" href="/get-started/first-bot">
+    Name your Bot and send it its first message.
+  </Card>
+  <Card title="Choose where your Bot runs" icon="server" href="/agent/runtime">
+    Your laptop, a Box (cloud computer), or your own server.
+  </Card>
+</CardGroup>

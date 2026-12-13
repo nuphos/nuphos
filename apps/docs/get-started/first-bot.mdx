@@ -1,0 +1,153 @@
+---
+title: "Create your first Bot"
+description: "Name your first Bot, pick where it runs, and send it your first message."
+---
+
+A **Bot** is an AI teammate in Nuphos. You chat with it, and it does the work:
+it reads code, writes documents, checks your cloud and more. Each Bot works with
+a **runtime**, the AI tool behind it, such as Claude Code, Codex or OpenCode. See
+[Core concepts](/concepts) for the full list of terms.
+
+This page picks up at the end of [Install and sign in](/get-started/install).
+
+## Name your first Bot
+
+{/* shot: onboarding-first-bot — "Name your first Bot" with the name field, the runtime picker and the face picker */}
+
+<Steps>
+  <Step title="Type a name">
+    On **Name your first Bot**, type a name in the name field (optional — leaving it
+    blank uses the suggested placeholder), such as "Helper" or "Docs buddy".
+  </Step>
+  <Step title="Pick a runtime">
+    Under the name, a small button shows the runtime your Bot will use, such as
+    **Claude Code** or **OpenCode**. Choose it to see every choice:
+
+    - Under **This computer** (**This Mac** on macOS): **Claude Code**, **Codex**
+      or **Grok Build**, if they are installed and signed in here. The best one is
+      listed first.
+    - Under **Computer 1**: **OpenCode** on your free Box (cloud computer).
+
+    Nuphos selects the first choice for you. Keep it, or pick another one. The
+    runtime you pick decides which computer your first Bot works on.
+  </Step>
+  <Step title="Pick a face">
+    Below the runtime button, choose a picture from the face picker. You can change
+    its face and name anytime.
+  </Step>
+  <Step title="Choose Create">
+    Choose **Create**. The button shows **Setting up your Bot…** while Nuphos
+    sets up your team and your Bot. This can take a minute or two.
+
+    You'll know it worked when the tour closes and your new Bot's chat opens
+    automatically.
+  </Step>
+</Steps>
+
+If you see **Could not finish setting up the Bot. Retry to continue.**, choose
+**Retry**. Nuphos picks up where it stopped.
+
+<Note>
+  If your team doesn't have a starter Box (for example on a self-hosted server)
+  and no runtime on this computer is signed in yet, the button reads **Continue
+  to your team** instead of **Create** and opens your team without creating a
+  Bot yet. Set up a runtime in **Settings → Computers**, then create your first
+  Bot from **New → New Bot**.
+</Note>
+
+## Where your first Bot runs
+
+The runtime you picked decides where your Bot works:
+
+- **Claude Code**, **Codex** or **Grok Build** under **This computer**: your Bot
+  works on this computer, with your own sign-in for that tool. It works only
+  while this computer is on and Nuphos is open.
+- **OpenCode** under **Computer 1**: your Bot works on your free **Box (cloud
+  computer)**. A Box is a computer Nuphos runs for you in the cloud, so the Bot
+  keeps working when your laptop is closed. Its OpenCode is ready to chat
+  without a sign-in.
+
+If you picked a runtime on this computer and it isn't ready when you choose
+**Create**, you see the **Retry** message. Nuphos doesn't move your Bot to the
+Box on its own. Sign in to that tool, or pick **OpenCode**, then choose
+**Retry**.
+
+You can move the Bot later. Open the Bot's details and change **Runtime**. Only
+the Bot's owner can change it. To compare the choices, see
+[Runtimes and computers](/agent/runtime).
+
+## Send your first message
+
+Your Bot's chat opens automatically once setup finishes. If you picked tools in the
+tour, the chat offers to connect them.
+
+<Steps>
+  <Step title="Type in the message box">
+    Click the message box at the bottom of the chat. It says **Message** followed
+    by your Bot's name.
+  </Step>
+  <Step title="Ask for something small">
+    Start with a task that is easy to check. For example:
+
+    > Tell me what you can do, then list three small tasks you could help me with
+    > this week.
+
+    Press Enter to send.
+
+    You'll know it worked when the Bot starts replying in the chat. Its steps and
+    tool results appear as it works.
+  </Step>
+  <Step title="Answer when it asks">
+    Sometimes the Bot needs you: a question, a choice, or an approval before a
+    destructive or high-risk cloud change. It shows a card in the chat and in your **Inbox**. Answer it there
+    and the Bot continues.
+  </Step>
+</Steps>
+
+You can send another message while the Bot is still working to correct or steer
+it.
+
+## Create another Bot
+
+{/* shot: bot-create — the New Bot form with the name field, Help me coordinate work, and Create */}
+
+<Steps>
+  <Step title="Open the New menu">
+    In the sidebar, choose **+** (**New**) → **New Bot**.
+  </Step>
+  <Step title="Fill in the form">
+    Type a name, pick a face if you like, and turn on **Public** to let
+    teammates add the Bot to their chats. Select **Help me coordinate work** if
+    this Bot should break down work, delegate tasks to other Bots and follow up
+    on results.
+  </Step>
+  <Step title="Choose Create">
+    Choose **Create**.
+
+    You'll know it worked when the new Bot appears in the sidebar and its chat
+    opens.
+  </Step>
+</Steps>
+
+A new Bot uses the runtime you chose most recently. If a **Connect a runtime**
+dialog opens after **Create**, your team has no usable runtime ready yet.
+Follow the steps on screen, or see [Runtimes and computers](/agent/runtime).
+
+## What you can't do yet
+
+- **Edit someone else's Bot.** Only the Bot's owner can change its name, face and
+  runtime. Ask the owner, or create your own Bot.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Choose where your Bot runs" icon="server" href="/agent/runtime">
+    Your laptop, a Box (cloud computer), or your own server.
+  </Card>
+  <Card title="Connect your tools" icon="plug" href="/connectors/overview">
+    Let your Bot reach GitHub, Slack, AWS and more.
+  </Card>
+  <Card title="Invite your team" icon="users" href="/team/members-and-roles">
+    Bring teammates in to work with your Bots.
+  </Card>
+</CardGroup>
