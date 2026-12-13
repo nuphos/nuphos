@@ -1310,6 +1310,15 @@ mod tests {
         assert!(!verify_signature("secret_x", b"other body", &good));
     }
 
+    /// Base64(HMAC-SHA256(body, secret)), computed outside this crate.
+    #[test]
+    fn signature_matches_a_known_hmac() {
+        let body = br#"{"destination":"U1","events":[]}"#;
+        let expected = "fmce9N04fdSfNsj+lpuWVCS6LeXmVTPRkI+AviUeBL8=";
+        assert_eq!(sign("line-channel-secret", body), expected);
+        assert!(verify_signature("line-channel-secret", body, expected));
+    }
+
     // --- Event mapping ---
 
     fn classify(json: serde_json::Value) -> Option<(GatewayEvent, Option<PendingAttachment>)> {
