@@ -6,13 +6,20 @@ import { join } from 'node:path'
 import { startDesktop } from '../e2e/desktop.ts'
 import { artifacts, stopAll, until } from '../e2e/processes.ts'
 
+import { seedGuests } from './seed-guests.ts'
 import { nameThisComputer, scene, seed } from './seed.ts'
 import { NOW } from './sets.ts'
 import { startShotsStack } from './stack.ts'
 
 const STATE = join(artifacts, 'shots-app.json')
 
-export type AppState = { cdp: string; vitePort: number; teamId: string }
+/** `storage` is the window's local storage once signed in, which every shot starts from. */
+export type AppState = {
+  cdp: string
+  vitePort: number
+  teamId: string
+  storage: Record<string, string>
+}
 
 export function readApp(): AppState {
   return JSON.parse(readFileSync(STATE, 'utf8')) as AppState
@@ -32,6 +39,8 @@ export default async function setup() {
 async function start() {
   const stack = await startShotsStack()
   const { teamId, ownerToken, stop } = await seed(stack, NOW)
+
+  await seedGuests(stack)
   const shellEnv = Object.fromEntries(
     ['ELECTRON_OVERRIDE_DIST_PATH', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH'].flatMap((key) =>
       process.env[key] ? [[key, process.env[key]]] : [],
@@ -55,8 +64,13 @@ async function start() {
   await page.locator('input[placeholder="000000"]').fill(stack.signInCode(email) ?? '')
   await page.locator('input[placeholder="000000"]').waitFor({ state: 'detached' })
   await nameThisComputer(stack, ownerToken)
+  await page.getByRole('button', { name: 'Search', exact: true }).waitFor()
+  const storage = await page.evaluate(() => ({ ...localStorage }))
 
-  writeFileSync(STATE, JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId }))
+  writeFileSync(
+    STATE,
+    JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId, storage }),
+  )
 
   return async () => {
     stop()

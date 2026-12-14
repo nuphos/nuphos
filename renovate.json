@@ -41,10 +41,23 @@
       "automerge": true
     },
     {
+      "description": "kotlinx-datetime also publishes -0.6.x-compat builds for the old API; stay on the main line",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["org.jetbrains.kotlinx:kotlinx-datetime"],
+      "allowedVersions": "!/-compat$/"
+    },
+    {
       "matchManagers": ["gradle"],
       "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
       "groupName": "Gradle (non-major)",
       "automerge": true
+    },
+    {
+      "description": "Compose BOMs after 2026.08.00 need compileSdk 37.1 or later, so review them on their own instead of in the non-major group",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["androidx.compose:compose-bom-alpha"],
+      "groupName": "Compose BOM",
+      "automerge": false
     },
     {
       "matchManagers": ["github-actions"],

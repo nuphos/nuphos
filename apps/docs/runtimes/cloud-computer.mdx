@@ -38,7 +38,10 @@ For more Boxes or bigger ones, an Admin chooses a computer plan. See
 
 ## Create a Box
 
-{/* shot: box-create — the Rent a computer from Nuphos form with Name, Size, Who can use it and Billed to */}
+<Frame caption="Create a Box with a name, size, plan capacity check, and team access setting.">
+  <img className="block dark:hidden" src="/images/shots/box-create-light.avif" alt="The Rent a computer from Nuphos form with Design Box entered, Small size selected under plan capacity, and Who can use it set to Private" />
+  <img className="hidden dark:block" src="/images/shots/box-create-dark.avif" alt="The Rent a computer from Nuphos form with Design Box entered, Small size selected under plan capacity, and Who can use it set to Private" />
+</Frame>
 
 Only team **Admins** can create a Box. Other members see **Ask *name* to rent
 a computer from Nuphos.** (or **Administrators rent computers from Nuphos.**
@@ -111,6 +114,37 @@ Bot a message and the Box starts again.
 
 Only the Box's owner and the people who manage it see **Pause** and **Resume**.
 
+## Update a Box
+
+{/* shot: box-software — the iPhone software sheet of a Box listing the Nuphos runtime, Claude Code and Codex with their versions, and Update all */}
+
+A Box runs Nuphos and the agent CLIs your runtimes use, such as Claude Code and
+Codex. Update them to get new models and fixes. Only Admins who manage the Box
+can update it. Other members see **Ask a team administrator to update this
+computer.**
+
+- **On Desktop**, open the Box's ⋯ menu in **Settings → Computers** and choose
+  **Update to v…**. This updates Nuphos and every CLI together.
+- **On iPhone and iPad**, choose **Update** on the Box's card in **Computers &
+  runtimes**. The sheet lists the **Nuphos runtime** and each CLI with its
+  version. Update one row, or choose **Update all**.
+
+Each choice restarts something different:
+
+| You choose | What is updated | Which Tasks stop |
+| --- | --- | --- |
+| **Update** on a CLI's row | Only that CLI | Only the Tasks running on that CLI. Other Tasks keep running. |
+| **Update** on the **Nuphos runtime** row | Nuphos, not the CLIs | Every Task running on the Box |
+| **Update all**, or **Update to v…** on Desktop | Nuphos and every CLI | Every Task running on the Box |
+
+A Task that stops stays where it is. Send it a message to continue it. The Box
+itself keeps running, and Nuphos on it starts again even if the install fails.
+
+<Note>
+  Updating one row needs a recent Nuphos on the Box. On an older one, iPhone and
+  iPad offer only **Update all**. Grok updates itself, so it has no row.
+</Note>
+
 ## The vCPU limit
 
 {/* shot: box-vcpu-limit — Plan capacity meter showing vCPU in use, with a new computer over the limit */}
@@ -165,7 +199,7 @@ ones that apply.
   <Card title="Plans & billing" icon="credit-card" href="/billing">
     Computer plans, prices, and what counts against the limit.
   </Card>
-  <Card title="Desktop app" icon="desktop" href="/desktop">
+  <Card title="Desktop app" icon="desktop" href="/use/desktop-tour">
     Watch a Bot work on the Box's desktop.
   </Card>
 </CardGroup>

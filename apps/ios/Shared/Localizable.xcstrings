@@ -274,6 +274,58 @@
         }
       }
     },
+    "%@ Tasks on %@ wait until it is back. Other Tasks are not interrupted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tareas de %1$@ en %2$@ esperan hasta que vuelva. Las demás tareas no se interrumpen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Tâches %1$@ sur %2$@ attendent son retour. Les autres Tâches ne sont pas interrompues."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task %1$@ di %2$@ menunggu sampai kembali. Task lain tidak terganggu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ の %1$@ のタスクは戻るまで待ちます。ほかのタスクは中断されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@의 %1$@ 작업은 돌아올 때까지 기다립니다. 다른 작업은 중단되지 않습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "งาน %1$@ บน %2$@ จะรอจนกว่าจะกลับมา งานอื่นไม่ถูกขัดจังหวะ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 上的 %1$@ 任务会等它恢复。其他任务不会中断。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 上的 %1$@ 任務會等它回來。其他任務不會中斷。"
+          }
+        }
+      }
+    },
     "%@ ago" : {
       "localizations" : {
         "es" : {
@@ -593,6 +645,110 @@
         }
       }
     },
+    "%@ can't be reached right now. Try again when it is online." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con %@ ahora. Vuelve a intentarlo cuando esté en línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est injoignable pour le moment. Réessayez quand il sera en ligne."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tidak dapat dijangkau saat ini. Coba lagi saat sudah online."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に今は接続できません。オンラインになったらもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 %@에 연결할 수 없습니다. 온라인 상태가 되면 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถเชื่อมต่อ %@ ได้ในขณะนี้ ลองอีกครั้งเมื่อออนไลน์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在无法连接 %@。请在它上线后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在無法連到 %@。請在它上線後再試一次。"
+          }
+        }
+      }
+    },
+    "%@ didn't come back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no volvió"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas revenu"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tidak kembali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ が戻りませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 돌아오지 않았습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ไม่กลับมา"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有恢复"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有回來"
+          }
+        }
+      }
+    },
     "%@ is getting ready" : {
       "localizations" : {
         "es" : {
@@ -745,6 +901,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已可使用。"
+          }
+        }
+      }
+    },
+    "%@ is still %@. Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sigue en %2$@. Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas. Vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est toujours en %2$@. Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés. Réessayez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ masih %2$@. CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh. Coba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ は %2$@ のままです。ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@은(는) 여전히 %2$@입니다. 다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다. 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ยังเป็น %2$@ CLI อื่น Nuphos และงานบน CLI อื่นไม่ได้รับผลกระทบ ลองอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 仍是 %2$@。其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 仍是 %2$@。其他 CLI、Nuphos 和其他 CLI 上的任務都沒有受到影響。請再試一次。"
           }
         }
       }
@@ -1125,6 +1333,58 @@
         }
       }
     },
+    "%@ updated" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ actualizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mis à jour"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ diperbarui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を更新しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 업데이트됨"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดต %@ แล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已更新"
+          }
+        }
+      }
+    },
     "%@ usage" : {
       "localizations" : {
         "es" : {
@@ -1288,6 +1548,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · 預覽"
+          }
+        }
+      }
+    },
+    "%@ · Updated" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Actualizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Mis à jour"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Diperbarui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 更新済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 업데이트됨"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · อัปเดตแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 已更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 已更新"
           }
         }
       }
@@ -6838,6 +7150,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "問 Nuphos 任何問題…"
+          }
+        }
+      }
+    },
+    "Ask a team administrator to update this computer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a un administrador del equipo que actualice esta computadora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à un administrateur de l’équipe de mettre à jour cet ordinateur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta administrator tim untuk memperbarui komputer ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータの更新はチーム管理者に依頼してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 관리자에게 이 컴퓨터를 업데이트해 달라고 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอให้ผู้ดูแลทีมอัปเดตคอมพิวเตอร์เครื่องนี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请团队管理员更新这台电脑。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請團隊管理員更新這台電腦。"
           }
         }
       }
@@ -12414,6 +12778,58 @@
         }
       }
     },
+    "Computer actions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones de la computadora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions de l’ordinateur"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tindakan komputer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピュータの操作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터 작업"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการของคอมพิวเตอร์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑操作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電腦操作"
+          }
+        }
+      }
+    },
     "Computer notifications" : {
       "localizations" : {
         "es" : {
@@ -17249,6 +17665,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法切換執行環境"
+          }
+        }
+      }
+    },
+    "Couldn't update" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour impossible"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat memperbarui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트할 수 없음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดตไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新"
+          }
+        }
+      }
+    },
+    "Couldn't update %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mettre à jour %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat memperbarui %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を更新できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@을(를) 업데이트할 수 없음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดต %@ ไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更新 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新 %@"
           }
         }
       }
@@ -24118,6 +24638,58 @@
         }
       }
     },
+    "Installing %@…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalando %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installation de %@…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memasang %@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ をインストール中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 설치 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังติดตั้ง %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安装 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安裝 %@…"
+          }
+        }
+      }
+    },
     "Installing OpenCode" : {
       "localizations" : {
         "es" : {
@@ -24166,6 +24738,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在安裝 OpenCode"
+          }
+        }
+      }
+    },
+    "Installs every CLI update and restarts Nuphos on %@ now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala todas las actualizaciones de CLI y reinicia Nuphos en %@ ahora. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installe toutes les mises à jour des CLI et redémarre Nuphos sur %@ maintenant. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memasang semua pembaruan CLI dan memulai ulang Nuphos di %@ sekarang. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての CLI の更新をインストールし、%@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 CLI 업데이트를 설치하고 지금 %@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้งอัปเดต CLI ทั้งหมด แล้วรีสตาร์ต Nuphos บน %@ ทันที งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装所有 CLI 更新，并立即重启 %@ 上的 Nuphos。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝所有 CLI 更新，並立即重新啟動 %@ 上的 Nuphos。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。"
+          }
+        }
+      }
+    },
+    "Installs Nuphos %@ and every CLI update, and restarts Nuphos on %@ now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala Nuphos %1$@ y todas las actualizaciones de CLI, y reinicia Nuphos en %2$@ ahora. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installe Nuphos %1$@ et toutes les mises à jour des CLI, puis redémarre Nuphos sur %2$@ maintenant. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memasang Nuphos %1$@ dan semua pembaruan CLI, lalu memulai ulang Nuphos di %2$@ sekarang. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos %1$@ とすべての CLI の更新をインストールし、%2$@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos %1$@와(과) 모든 CLI 업데이트를 설치하고 지금 %2$@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้ง Nuphos %1$@ และอัปเดต CLI ทั้งหมด แล้วรีสตาร์ต Nuphos บน %2$@ ทันที งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装 Nuphos %1$@ 和所有 CLI 更新，并立即重启 %2$@ 上的 Nuphos。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝 Nuphos %1$@ 和所有 CLI 更新，並立即重新啟動 %2$@ 上的 Nuphos。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。"
           }
         }
       }
@@ -31005,6 +31681,58 @@
         }
       }
     },
+    "Nuphos and its CLIs are on the latest version." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos y sus CLI tienen la última versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos et ses CLI sont à jour."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos dan CLI-nya sudah versi terbaru."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos とその CLI は最新バージョンです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos와 CLI가 최신 버전입니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos และ CLI เป็นเวอร์ชันล่าสุดแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 及其 CLI 都是最新版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 和它的 CLI 都是最新版本。"
+          }
+        }
+      }
+    },
     "Nuphos encrypts it on its way to the runtime, which keeps it; Nuphos does not keep a copy." : {
       "localizations" : {
         "es" : {
@@ -31053,6 +31781,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nuphos 會在傳送至執行環境的過程中加密，並由執行環境保存；Nuphos 不會保留副本。"
+          }
+        }
+      }
+    },
+    "Nuphos has not reconnected 5 minutes after the update started. Resume it to start it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos no se ha reconectado 5 minutos después de iniciar la actualización. Reanúdalo para iniciarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ne s’est pas reconnecté 5 minutes après le début de la mise à jour. Reprenez-le pour le relancer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos belum terhubung kembali 5 menit setelah pembaruan dimulai. Lanjutkan untuk memulainya lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新の開始から 5 分経っても Nuphos が再接続していません。再開して起動し直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 시작한 지 5분이 지났지만 Nuphos가 다시 연결되지 않았습니다. 재개하여 다시 시작하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ยังไม่เชื่อมต่อใหม่หลังเริ่มอัปเดตไป 5 นาที เริ่มต่อเพื่อเปิดใหม่อีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新开始 5 分钟后 Nuphos 仍未重新连接。恢复它以重新启动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新開始 5 分鐘後 Nuphos 還沒重新連線。繼續它以重新啟動。"
           }
         }
       }
@@ -31313,6 +32093,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "由 Nuphos 為你執行，內建 Claude Code、Codex、OpenCode 等。"
+          }
+        }
+      }
+    },
+    "Nuphos runtime" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entorno de ejecución de Nuphos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime Nuphos"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime Nuphos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ランタイム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 런타임"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันไทม์ Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 运行环境"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 執行環境"
           }
         }
       }
@@ -38650,6 +39482,266 @@
         }
       }
     },
+    "Restarting %@…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciando %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrage de %@…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang %@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を再起動中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 다시 시작 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังรีสตาร์ต %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重启 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新啟動 %@…"
+          }
+        }
+      }
+    },
+    "Restarts %@ on %@ now to install %@. A %@ Task running now stops where it is; other Tasks keep running. Send a message to continue a stopped Task." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicia %1$@ en %2$@ ahora para instalar %3$@. Una tarea de %4$@ en ejecución se detiene donde está; las demás tareas siguen. Envía un mensaje para continuar una tarea detenida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarre %1$@ sur %2$@ maintenant pour installer %3$@. Une Tâche %4$@ en cours s’arrête là où elle en est ; les autres Tâches continuent. Envoyez un message pour reprendre une Tâche arrêtée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang %1$@ di %2$@ sekarang untuk memasang %3$@. Task %4$@ yang sedang berjalan berhenti di tempatnya; Task lain tetap berjalan. Kirim pesan untuk melanjutkan Task yang berhenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@ をインストールするため、%2$@ の %1$@ を今すぐ再起動します。実行中の %4$@ のタスクはその場で止まり、ほかのタスクは動き続けます。止まったタスクを続けるにはメッセージを送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@을(를) 설치하기 위해 지금 %2$@에서 %1$@을(를) 다시 시작합니다. 실행 중인 %4$@ 작업은 그 자리에서 멈추고 다른 작업은 계속 실행됩니다. 멈춘 작업을 이어가려면 메시지를 보내세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ต %1$@ บน %2$@ ทันทีเพื่อติดตั้ง %3$@ งาน %4$@ ที่ทำอยู่จะหยุดอยู่ตรงนั้น งานอื่นยังทำต่อ ส่งข้อความเพื่อทำงานที่หยุดไปต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重启 %2$@ 上的 %1$@ 以安装 %3$@。正在运行的 %4$@ 任务会停在原处，其他任务继续运行。发送消息即可继续已停止的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重新啟動 %2$@ 上的 %1$@ 以安裝 %3$@。執行中的 %4$@ 任務會停在原處，其他任務繼續執行。傳送訊息即可繼續已停止的任務。"
+          }
+        }
+      }
+    },
+    "Restarts Nuphos on %@ now to install %@. Every Task running on this Box stops where it is. Send a message to continue a stopped Task. CLIs are not changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicia Nuphos en %1$@ ahora para instalar %2$@. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida. Las CLI no cambian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarre Nuphos sur %1$@ maintenant pour installer %2$@. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée. Les CLI ne changent pas."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang Nuphos di %1$@ sekarang untuk memasang %2$@. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti. CLI tidak diubah."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ をインストールするため、%1$@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。CLI は変更されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@을(를) 설치하기 위해 지금 %1$@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요. CLI는 바뀌지 않습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ต Nuphos บน %1$@ ทันทีเพื่อติดตั้ง %2$@ งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ CLI ไม่มีการเปลี่ยนแปลง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重启 %1$@ 上的 Nuphos 以安装 %2$@。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。CLI 不会变更。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重新啟動 %1$@ 上的 Nuphos 以安裝 %2$@。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。CLI 不會變更。"
+          }
+        }
+      }
+    },
+    "Restarts only %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo reinicia %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarre uniquement %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya memulai ulang %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動するのは %@ だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@만 다시 시작합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ตเฉพาะ %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只会重启 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只會重新啟動 %@。"
+          }
+        }
+      }
+    },
+    "Restarts only %@. %@ and their Tasks keep running." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo reinicia %1$@. %2$@ y sus tareas siguen en ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarre uniquement %1$@. %2$@ et leurs Tâches continuent."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya memulai ulang %1$@. %2$@ dan Task-nya tetap berjalan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動するのは %1$@ だけです。%2$@ とそのタスクは動き続けます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@만 다시 시작합니다. %2$@와(과) 그 작업은 계속 실행됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ตเฉพาะ %1$@ %2$@ และงานของพวกมันยังทำต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只会重启 %1$@。%2$@ 及其任务会继续运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只會重新啟動 %1$@。%2$@ 和它們的任務會繼續執行。"
+          }
+        }
+      }
+    },
     "Restore from archive" : {
       "localizations" : {
         "es" : {
@@ -41092,6 +42184,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要寄出 3 封回信嗎？"
+          }
+        }
+      }
+    },
+    "Send a message to continue a %@ Task that stopped. New Tasks use %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía un mensaje para continuar una tarea de %1$@ que se detuvo. Las tareas nuevas usan %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyez un message pour reprendre une Tâche %1$@ arrêtée. Les nouvelles Tâches utilisent %2$@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirim pesan untuk melanjutkan Task %1$@ yang berhenti. Task baru memakai %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "止まった %1$@ のタスクを続けるにはメッセージを送ってください。新しいタスクは %2$@ を使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멈춘 %1$@ 작업을 이어가려면 메시지를 보내세요. 새 작업은 %2$@을(를) 사용합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ส่งข้อความเพื่อทำงาน %1$@ ที่หยุดไปต่อ งานใหม่จะใช้ %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送消息即可继续已停止的 %1$@ 任务。新任务使用 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳送訊息即可繼續已停止的 %1$@ 任務。新任務使用 %2$@。"
           }
         }
       }
@@ -44739,6 +45883,110 @@
         }
       }
     },
+    "Software" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Software"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logiciels"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perangkat lunak"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトウェア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소프트웨어"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซอฟต์แวร์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "软件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "軟體"
+          }
+        }
+      }
+    },
+    "Software on this computer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Software de esta computadora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logiciels sur cet ordinateur"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perangkat lunak di komputer ini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータのソフトウェア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터의 소프트웨어"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซอฟต์แวร์บนคอมพิวเตอร์เครื่องนี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台电脑上的软件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦上的軟體"
+          }
+        }
+      }
+    },
     "Some people or Bots couldn’t be added. Add them from Members." : {
       "localizations" : {
         "es" : {
@@ -47033,6 +48281,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "任務"
+          }
+        }
+      }
+    },
+    "Tasks on %@ wait until it reconnects." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tareas en %@ esperan hasta que se reconecte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Tâches sur %@ attendent sa reconnexion."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task di %@ menunggu sampai terhubung kembali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のタスクは再接続するまで待ちます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 작업은 다시 연결될 때까지 기다립니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "งานบน %@ จะรอจนกว่าจะเชื่อมต่อใหม่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上的任务会等它重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上的任務會等它重新連線。"
           }
         }
       }
@@ -53709,6 +55009,578 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消關注"
+          }
+        }
+      }
+    },
+    "Up to date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À jour"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terbaru"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최신 상태"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เป็นเวอร์ชันล่าสุด"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已是最新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已是最新"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        }
+      }
+    },
+    "Update %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Actualizar %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour %@ ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を更新しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@을(를) 업데이트할까요?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดต %@ ไหม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 %@？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要更新 %@ 嗎？"
+          }
+        }
+      }
+    },
+    "Update Nuphos runtime?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Actualizar el entorno de ejecución de Nuphos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour le runtime Nuphos ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui runtime Nuphos?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ランタイムを更新しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 런타임을 업데이트할까요?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดตรันไทม์ Nuphos ไหม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 Nuphos 运行环境？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要更新 Nuphos 執行環境嗎？"
+          }
+        }
+      }
+    },
+    "Update all" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar todo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout mettre à jour"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui semua"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 업데이트"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดตทั้งหมด"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部更新"
+          }
+        }
+      }
+    },
+    "Update all on %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Actualizar todo en %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout mettre à jour sur %@ ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui semua di %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のすべてを更新しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 모든 항목을 업데이트할까요?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดตทั้งหมดบน %@ ไหม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 %@ 上的全部内容？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要更新 %@ 上的全部項目嗎？"
+          }
+        }
+      }
+    },
+    "Update and restart" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar y reiniciar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour et redémarrer"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui dan mulai ulang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新して再起動"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 후 다시 시작"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดตและรีสตาร์ต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新并重启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新並重新啟動"
+          }
+        }
+      }
+    },
+    "Updates available" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizaciones disponibles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mises à jour disponibles"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembaruan tersedia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートがあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 있음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีอัปเดต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用的更新"
+          }
+        }
+      }
+    },
+    "Updating one CLI restarts only that CLI: only its running Tasks stop. Nuphos runtime and Update all restart Nuphos and stop every running Task on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar una CLI solo reinicia esa CLI: solo se detienen sus tareas en ejecución. Entorno de ejecución de Nuphos y Actualizar todo reinician Nuphos y detienen todas las tareas en ejecución en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour une CLI ne redémarre que cette CLI : seules ses Tâches en cours s’arrêtent. Runtime Nuphos et Tout mettre à jour redémarrent Nuphos et arrêtent chaque Tâche en cours sur %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memperbarui satu CLI hanya memulai ulang CLI itu: hanya Task-nya yang berjalan yang berhenti. Runtime Nuphos dan Perbarui semua memulai ulang Nuphos dan menghentikan setiap Task yang berjalan di %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI を 1 つ更新すると、その CLI だけが再起動し、止まるのはその実行中のタスクだけです。Nuphos ランタイムとすべて更新は Nuphos を再起動し、%@ で実行中のタスクをすべて止めます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 하나를 업데이트하면 그 CLI만 다시 시작되며 그 CLI의 실행 중인 작업만 멈춥니다. Nuphos 런타임과 모두 업데이트는 Nuphos를 다시 시작하고 %@에서 실행 중인 모든 작업을 멈춥니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การอัปเดต CLI หนึ่งตัวจะรีสตาร์ตเฉพาะ CLI นั้น และหยุดเฉพาะงานที่ทำอยู่ของมัน รันไทม์ Nuphos และอัปเดตทั้งหมดจะรีสตาร์ต Nuphos และหยุดงานทั้งหมดที่ทำอยู่บน %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新一个 CLI 只会重启该 CLI，只有它正在运行的任务会停止。Nuphos 运行环境和全部更新会重启 Nuphos，并停止 %@ 上所有正在运行的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新一個 CLI 只會重新啟動該 CLI，只有它執行中的任務會停止。Nuphos 執行環境和全部更新會重新啟動 Nuphos，並停止 %@ 上所有執行中的任務。"
+          }
+        }
+      }
+    },
+    "Updating, restarting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando y reiniciando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour et redémarrage…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memperbarui, memulai ulang…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新して再起動しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 및 다시 시작 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังอัปเดตและรีสตาร์ต…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新并重启…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新並重新啟動…"
+          }
+        }
+      }
+    },
+    "Updating…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memperbarui…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังอัปเดต…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新…"
           }
         }
       }

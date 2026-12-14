@@ -38,6 +38,8 @@ describe('redis op log', () => {
     const client = new Redis(server.port, '127.0.0.1', {
       lazyConnect: true,
       enableReadyCheck: false,
+      // The stub only answers the RESP2 handshake, which getRedis() also uses.
+      protocol: 2,
     })
 
     try {

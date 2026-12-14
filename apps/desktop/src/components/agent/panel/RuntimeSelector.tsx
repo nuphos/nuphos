@@ -121,7 +121,7 @@ export function RuntimeSelector({
   asRow?: boolean
   /** Under the row, inside its button: lit and opened with it. */
   rowFooter?: ReactNode
-  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
+  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
   asField?: boolean
 }) {
   const owner = useThisComputer()
@@ -236,7 +236,7 @@ export function RuntimeSelector({
           </MenuTrigger>
         )}
         <MenuContent
-          side={asRow ? 'bottom' : 'top'}
+          side={asRow || asField ? 'bottom' : 'top'}
           align={asField ? 'start' : 'end'}
           className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
         >
