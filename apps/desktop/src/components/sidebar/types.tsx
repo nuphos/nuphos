@@ -5,6 +5,7 @@ import { HREF_FAVORITE_PREFIX } from '../../lib/sidebarFavorites'
 import { teamOverviewNavItemFor } from '../../lib/teamOverviewNav'
 
 import type { HistoryTimeline } from './historyRows'
+import type { AgentConversation } from '../../api'
 import type { RowDot } from '../../lib/subAgentState'
 import type { Scope, TeamInvitation, UserInfo } from '../../types'
 import type { AgentProvider } from '../../types/runtime'
@@ -75,6 +76,8 @@ export type Item = {
   botChannelOf?: string
   /** Agents already reachable through this channel, including group chats. */
   channelAgentIds?: string[]
+  /** A group chat whose photo the viewer may change: what its picker starts from. */
+  groupPhotoChat?: Pick<AgentConversation, 'faces' | 'groupPhoto'>
   /** An agent the viewer does not own: no rename or unlink, which are the owner's. */
   readOnlyChat?: boolean
   /** Such an agent the viewer manages, so they may archive it for everyone. */
