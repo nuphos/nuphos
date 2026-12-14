@@ -885,9 +885,13 @@ export function runShim({
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
       if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)
-      if (text && !spec.instruct) {
-        pendingInstructions.set(sessionId, text)
-        givenInstructions.set(sessionId, text)
+      // What this open carries replaces what an earlier open of the session left, and the
+      // context size starts over: the session may have been reloaded with other instructions.
+      if (!spec.instruct) {
+        contextUsed.delete(sessionId)
+        for (const map of [pendingInstructions, givenInstructions])
+          if (text) map.set(sessionId, text)
+          else map.delete(sessionId)
       }
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),

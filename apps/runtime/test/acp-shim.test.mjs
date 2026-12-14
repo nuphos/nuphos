@@ -646,6 +646,34 @@ test('instructions lead the next prompt again after the agent compacts its conte
   )
 })
 
+test('a reopened session is given what that open carries, and its context size starts over', async () => {
+  const leads = (reply) =>
+    reply.result.seen.params.prompt[0].text.startsWith('<nuphos-instructions>')
+
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+
+      assert.ok(leads(await prompt('used:100000')))
+      // Reopened without instructions: a later drop has nothing to give again.
+      await call('session/load', { ...session(''), sessionId: 's1' })
+      assert.ok(!leads(await prompt('used:10000')))
+      // Reopened with some: they lead once, and the size before the open does not count
+      // against the first report after it.
+      await call('session/load', { ...session('Be Nuphos.'), sessionId: 's1' })
+      assert.ok(leads(await prompt('used:90000')))
+      await call('session/load', { ...session('Be Nuphos.'), sessionId: 's1' })
+      assert.ok(leads(await prompt('used:20000')))
+      assert.ok(!leads(await prompt('used:25000')))
+    },
+    USAGE_AGENT,
+  )
+})
+
 test('a session without Nuphos context keeps the first agent', async () => {
   await withShim('grok', async ({ call, children }) => {
     await call('initialize', { protocolVersion: 1 })
