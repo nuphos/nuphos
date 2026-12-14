@@ -3,29 +3,10 @@ import XCTest
 /// Voice input in a chat: Stop puts what was said into the input, and Send
 /// transcribes and posts it. A chat's composer once had no token to
 /// transcribe with, so both buttons did nothing.
-/// Uses a copy of the offline chats fixture with a canned transcription.
+/// Uses a copy of the offline chats fixture with canned answers.
 final class VoiceInputUITests: XCTestCase {
     func testStopAndSendInAChat() throws {
-        let fixture = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "tests/fixtures/channel-responses.json")
-        let live = fixture.deletingLastPathComponent().appending(path: "voice-input-live.json")
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
-        responses["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions"] = ["status": 200, "body": ["text": "Ship it", "language": "english"]]
-        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: live) }
-
-        let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
-        app.resetAuthorizationStatus(for: .microphone)
-        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
-            let allow = alert.buttons["Allow"].firstMatch
-            guard allow.exists else { return false }
-            allow.tap()
-            return true
-        }
-        app.launch()
+        let app = try launch(["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": ["status": 200, "body": ["text": "Ship it", "language": "english"]]])
 
         app.staticTexts["release-planning"].firstMatch.tap()
         let mic = app.buttons["Voice input"]
@@ -42,6 +23,78 @@ final class VoiceInputUITests: XCTestCase {
         // Sent, the take ends and the draft it was added to is gone.
         XCTAssertTrue(mic.waitForExistence(timeout: 10), "Send did not end voice input")
         XCTAssertFalse(input.exists, "Send left the transcription in the input")
+    }
+
+    /// A team without a subscription is told so before recording: the microphone opens a
+    /// sheet, never the microphone prompt or the recording bar. A refusal when a take is sent
+    /// (the plan changed after the check) opens the same sheet, not an alert.
+    func testSubscriptionSheetBeforeRecording() throws {
+        let refused: [String: Any] = ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]]
+        let app = try launch(["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions/access": refused])
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+        app.staticTexts["release-planning"].firstMatch.tap()
+        let mic = app.buttons["Voice input"]
+        XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone in the chat composer")
+        mic.tap()
+
+        let title = app.staticTexts["Voice input needs a subscription"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "The microphone did not open the subscription sheet")
+        XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "Voice input asked for the microphone")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The refusal showed an alert as well")
+        for (name, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
+            XCUIDevice.shared.appearance = appearance
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "voice-subscription-\(name)"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        XCUIDevice.shared.appearance = .light
+
+        app.buttons["voice-subscription-ok"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "OK did not close the sheet")
+        XCTAssertTrue(mic.waitForExistence(timeout: 5), "The composer lost its microphone")
+        XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording after the sheet")
+    }
+
+    func testSubscriptionSheetWhenATakeIsRefused() throws {
+        let refused: [String: Any] = ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]]
+        let app = try launch(["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": refused])
+
+        app.staticTexts["release-planning"].firstMatch.tap()
+        let stop = app.buttons["Finish voice input"]
+        startRecording(app, mic: app.buttons["Voice input"], stop: stop)
+        stop.tap()
+
+        XCTAssertTrue(app.staticTexts["Voice input needs a subscription"].waitForExistence(timeout: 10), "A refused take did not open the subscription sheet")
+        XCTAssertFalse(app.alerts["Voice input failed"].exists, "A refused take showed an alert")
+    }
+
+    /// The offline chats fixture with `responses` added, launched with the microphone prompt
+    /// answered when it comes up.
+    private func launch(_ responses: [String: Any]) throws -> XCUIApplication {
+        let fixture = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/channel-responses.json")
+        let live = fixture.deletingLastPathComponent().appending(path: "voice-input-\(name.filter(\.isLetter)).json")
+        var all = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        all.merge(responses) { $1 }
+        try JSONSerialization.data(withJSONObject: all).write(to: live, options: .atomic)
+        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.resetAuthorizationStatus(for: .microphone)
+        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
+            let allow = alert.buttons["Allow"].firstMatch
+            guard allow.exists else { return false }
+            allow.tap()
+            return true
+        }
+        app.launch()
+        return app
     }
 
     /// Taps the microphone and waits until `ready` takes taps; the first

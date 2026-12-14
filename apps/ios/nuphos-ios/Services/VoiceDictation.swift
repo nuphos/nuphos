@@ -100,15 +100,42 @@ enum Whisper {
 
     struct Failure: LocalizedError {
         let errorDescription: String?
+        /// The team has no subscription (`402 subscription_required`): the subscription
+        /// sheet rather than an alert.
+        var needsSubscription = false
+    }
+
+    /// The backend's refusal of the team, `subscription_required` or `voice_unavailable`,
+    /// which both its routes give; nil for any other answer.
+    static func refusal(_ data: Data) -> Failure? {
+        let error = (try? JSONDecoder().decode(JSONValue.self, from: data))?["error"]
+        let code = error?["code"]?.stringValue
+        guard code == "subscription_required" || code == "voice_unavailable" else { return nil }
+        return Failure(errorDescription: error?["message"]?.stringValue, needsSubscription: code == "subscription_required")
+    }
+
+    /// Asked before recording, so a take the team cannot send is never recorded. Throws the
+    /// backend's refusal; any other answer, such as an older backend's 404 or no answer at
+    /// all, lets the take go ahead and leaves it to `transcribe`.
+    static func checkAccess(token: String, teamId: String) async throws {
+        var request = apiRequest(token: token, teamId: teamId, path: "voice-transcriptions/access")
+        request.timeoutInterval = 5
+        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return }
+        if let refusal = refusal(data) { throw refusal }
+    }
+
+    private static func apiRequest(token: String, teamId: String, path: String) -> URLRequest {
+        var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/\(path)"))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
+        request.setValue("nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")", forHTTPHeaderField: "x-atlas-client")
+        return request
     }
 
     static func transcribe(_ file: URL, token: String, teamId: String) async throws -> String {
         let boundary = UUID().uuidString
-        var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/voice-transcriptions"))
+        var request = apiRequest(token: token, teamId: teamId, path: "voice-transcriptions")
         request.httpMethod = "POST"
         request.timeoutInterval = 90
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-        request.setValue("nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")", forHTTPHeaderField: "x-atlas-client")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "content-type")
 
         var body = Data()
@@ -126,7 +153,7 @@ enum Whisper {
         case 200: break
         case 401: throw NuphosAPI.Failure.unauthorized
         default:
-            throw Failure(errorDescription: json?["error"]?["message"]?.stringValue ?? "Nuphos couldn't be reached. Try again.")
+            throw refusal(data) ?? Failure(errorDescription: json?["error"]?["message"]?.stringValue ?? "Nuphos couldn't be reached. Try again.")
         }
         guard var text = json?["text"]?.stringValue else {
             throw Failure(errorDescription: "The recording couldn't be transcribed.")

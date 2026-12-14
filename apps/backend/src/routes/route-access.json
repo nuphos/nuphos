@@ -648,6 +648,7 @@
   "GET /teams/:teamId/vanta-integrations/:integrationId": "member",
   "GET /teams/:teamId/vanta-integrations/:integrationId/access": "member",
   "GET /teams/:teamId/vanta-integrations/:integrationId/tests": "member",
+  "GET /teams/:teamId/voice-transcriptions/access": "member",
   "GET /teams/:teamId/volcengine-accounts": "member",
   "GET /teams/:teamId/volcengine-accounts/:accountId": "member",
   "GET /teams/:teamId/volcengine-accounts/:accountId/access": "member",

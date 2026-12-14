@@ -45,6 +45,8 @@ struct ChatComposerBar<Controls: View>: View {
     @State private var dictation: VoiceDictation?
     @State private var transcription: Task<Void, Never>?
     @State private var dictationError: String?
+    /// The team has no subscription for voice input.
+    @State private var needsSubscription = false
     /// The `@Title`s picked into the draft, and the links they are sent as.
     @State private var mentionLinks: [String: URL] = [:]
     /// The field's height, animated toward the hidden text's.
@@ -334,6 +336,7 @@ struct ChatComposerBar<Controls: View>: View {
         } message: {
             Text(dictationError ?? "")
         }
+        .sheet(isPresented: $needsSubscription) { VoiceSubscriptionSheet() }
     }
 
     // MARK: Mentions
@@ -462,20 +465,31 @@ struct ChatComposerBar<Controls: View>: View {
     }
 
     private func startDictation() {
-        guard dictation == nil else { return }
+        guard dictation == nil, let token = auth.token, let teamId = voiceTeamId else { return }
         focused = false
         let take = VoiceDictation()
         dictation = take
         Task {
             do {
+                // Before the microphone: a team that can't send a take never records one.
+                try await Whisper.checkAccess(token: token, teamId: teamId)
+                guard dictation === take else { return }
                 try await take.start()
                 // Cancelled while the permission prompt was up.
                 if dictation !== take { take.cancel() }
             } catch {
                 take.cancel()
                 if dictation === take { dictation = nil }
-                dictationError = error.localizedDescription
+                show(error)
             }
+        }
+    }
+
+    private func show(_ error: Error) {
+        if (error as? Whisper.Failure)?.needsSubscription == true {
+            needsSubscription = true
+        } else {
+            dictationError = error.localizedDescription
         }
     }
 
@@ -489,7 +503,7 @@ struct ChatComposerBar<Controls: View>: View {
                     if thenSend { send() }
                 }
             } catch {
-                if !Task.isCancelled { dictationError = error.localizedDescription }
+                if !Task.isCancelled { show(error) }
             }
             if dictation === take { dictation = nil }
         }
