@@ -1,10 +1,11 @@
 import { ReactFlow, Background, Controls, MarkerType, Position } from '@xyflow/react'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
-import type { Edge, Node } from '@xyflow/react'
+import type { Edge, Node, OnNodesChange } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
 import { useTheme } from '../../hooks/useTheme'
+import { DEFAULT_FIT_PADDING, reactFlowProps, selectionAfter } from '../../lib/reactFlow'
 
 import { buildGraph } from './graph'
 
@@ -14,7 +15,7 @@ const COL = 300
 const ROW = 46
 
 // Dependency mind-map. Mirrors the architecture Canvas's ReactFlow usage:
-// `colorMode` from the theme, hidden attribution, uniform pane background.
+// `forceColorMode` from the theme, hidden attribution, uniform pane background.
 export function TokenGraph({
   registry,
   includeIsolated,
@@ -98,12 +99,27 @@ export function TokenGraph({
     return { nodes: rfNodes, edges: rfEdges }
   }, [registry, includeIsolated])
 
+  // The graph is laid out here, so React Flow only reports selection back.
+  // React Flow 12 kept a dragged node selected without this; 13 does not.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const onNodesChange: OnNodesChange = useCallback((changes) => {
+    const selections = changes.getByType('select')
+
+    setSelected((prev) => selectionAfter(prev, selections))
+  }, [])
+  const shownNodes = useMemo(
+    () => nodes.map((n) => (selected.has(n.id) ? { ...n, selected: true } : n)),
+    [nodes, selected],
+  )
+
   return (
     <ReactFlow
-      nodes={nodes}
+      nodes={shownNodes}
       edges={edges}
-      colorMode={colorMode}
+      onNodesChange={onNodesChange}
+      {...reactFlowProps(colorMode)}
       fitView
+      fitViewOptions={{ padding: DEFAULT_FIT_PADDING }}
       proOptions={{ hideAttribution: true }}
       nodesConnectable={false}
       elementsSelectable

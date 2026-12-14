@@ -38,6 +38,8 @@ export class IpcVncChannel {
   onmessage: Handler<{ data: ArrayBuffer }> = null
   onclose: Handler<CloseEvent> = null
   onerror: Handler<Event> = null
+  /** The status the backend answered with instead of the desktop, once closed. */
+  refused: number | undefined
   private readonly id: string
   private readonly stop: () => void
 
@@ -49,7 +51,10 @@ export class IpcVncChannel {
         this.readyState = WebSocket.OPEN
         this.onopen?.(new Event('open'))
       } else if (event.type === 'data') this.onmessage?.({ data: toBytes(event.data) })
-      else this.finish()
+      else {
+        this.refused = event.refused
+        this.finish()
+      }
     })
   }
 

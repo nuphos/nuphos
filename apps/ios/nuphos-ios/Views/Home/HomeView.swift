@@ -285,6 +285,9 @@ struct HomeView: View {
         .environment(plans)
         .environment(connectors)
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
+        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+        .modifier(WatchSessionBinding(store: store))
+        #endif
         .environment(\.desktopBeside, desktopBeside)
         .tint(Theme.heading)
         .onAppear {
