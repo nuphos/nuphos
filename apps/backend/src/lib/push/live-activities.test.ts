@@ -557,6 +557,16 @@ describe('Live Activities for watched conversations', () => {
     })
   })
 
+  test("an end-to-end encrypted team's card names no conversation", async () => {
+    devices.teammate = [phone('teammate', 'phone-t', 'start-t')]
+    await recordLiveActivityState({ ...deps, previews: async () => false }, 'session-5', RUNNING)
+
+    expect(contentOf('start-t')).toMatchObject({
+      'content-state': card([['session-5', 'Nuphos', 'running']], 1),
+      alert: { title: 'Nuphos', body: 'Running' },
+    })
+  })
+
   test("a started card shows the phone's app icon", async () => {
     devices.teammate = [{ ...phone('teammate', 'phone-t', 'start-t'), appIcon: 'C2' }]
     await record('session-5', RUNNING)
