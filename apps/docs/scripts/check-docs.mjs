@@ -3,7 +3,7 @@ import path from 'node:path'
 import { compile } from '@mdx-js/mdx'
 
 const root = process.cwd()
-const config = JSON.parse(await readFile(path.join(root, 'mint.json'), 'utf8'))
+const config = JSON.parse(await readFile(path.join(root, 'docs.json'), 'utf8'))
 const failures = []
 async function files(dir) {
   const result = []
@@ -89,12 +89,33 @@ for (const file of pages) {
     await checkTarget(from, match[1] ?? match[2])
   }
 }
+const navKeys = [
+  'languages',
+  'versions',
+  'products',
+  'tabs',
+  'dropdowns',
+  'anchors',
+  'groups',
+  'pages',
+  'menu',
+]
 function navPages(node) {
   if (typeof node === 'string') return [node]
   if (Array.isArray(node)) return node.flatMap(navPages)
-  return node && typeof node === 'object' ? navPages(node.pages ?? []) : []
+  if (!node || typeof node !== 'object') return []
+  const result = []
+  if (typeof node.root === 'string') result.push(node.root)
+  for (const key of navKeys) {
+    if (key in node) result.push(...navPages(node[key]))
+  }
+  return result
 }
-const listed = new Set(config.navigation.flatMap(navPages))
+const listed = new Set()
+for (const slug of navPages(config.navigation)) {
+  if (listed.has(slug)) failures.push(`navigation: duplicate page ${slug}`)
+  listed.add(slug)
+}
 for (const slug of listed) if (!slugs.has(slug)) failures.push(`navigation: missing page ${slug}`)
 // Historical URLs stay reachable without being recommended to new readers.
 const legacy = new Set(['connectors/imessage'])

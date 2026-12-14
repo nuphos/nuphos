@@ -37,7 +37,10 @@ const text = (value: unknown): CuaToolResult => ({
 })
 
 type Tab = {
+  /** The conversation that drives it and is woken when the person hands it back. */
   conversation: string
+  /** The conversation whose dock holds it: the Bot's chat that asked for it, else its own. */
+  dock: string
   team: string
   /** Where its download notices show: the app window of its dock, or its own as a popup. */
   window: BrowserWindow
@@ -124,6 +127,7 @@ function track(contents: WebContents, tab: Tab): void {
     popup.once('ready-to-show', () => popup.setOpacity(1))
     track(popup.webContents, {
       conversation: tab.conversation,
+      dock: tab.dock,
       team: tab.team,
       window: popup,
       opener: contents,
@@ -134,11 +138,11 @@ function track(contents: WebContents, tab: Tab): void {
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Opens `url` in the conversation's dock in the app window last focused, on the user's browser
+ * Opens `url` in `dock`'s dock in the app window last focused, on the user's browser
  * session so its pages keep the user's sign-ins. With no window open (closing the last one on a
  * Mac), a hidden one holds it. Null if no window's workspace takes it in time.
  */
-async function openTab(url: string, conversation: string, team: string) {
+async function openTab(url: string, conversation: string, dock: string, team: string) {
   const window = focusedAppWindow() ?? createWindow(undefined, { hidden: true })
   const deadline = Date.now() + HOST_TIMEOUT_MS
 
@@ -147,13 +151,13 @@ async function openTab(url: string, conversation: string, team: string) {
     const opened = await ask<{ tab: string; id: number }>(
       window,
       'nuphosOpenAgentTab',
-      [conversation, team, url],
+      [dock, team, url],
       ATTACH_TIMEOUT_MS,
     )
     const contents = opened && webContents.fromId(opened.id)
 
     if (opened && contents) {
-      track(contents, { conversation, team, window, dockTab: opened.tab })
+      track(contents, { conversation, dock, team, window, dockTab: opened.tab })
 
       return contents
     }
@@ -167,10 +171,10 @@ async function openTab(url: string, conversation: string, team: string) {
  * if the person closed its dock tab or moved it out of the conversation's dock.
  */
 async function show(contents: WebContents, tab: Tab): Promise<CuaToolResult | undefined> {
-  const { conversation, team, dockTab } = tab
+  const { conversation, dock, team, dockTab } = tab
 
   if (dockTab) {
-    const focused = await focusDockTab({ action: 'focus', session: conversation, team, dockTab })
+    const focused = await focusDockTab({ action: 'focus', session: dock, team, dockTab })
 
     if (focused.isError) return focused
     awaited.set(dockTab, () => handBack(team, conversation, contents.id))
@@ -187,12 +191,7 @@ async function close(contents: WebContents, tab: Tab): Promise<void> {
     return
   }
   awaited.delete(tab.dockTab)
-  await closeDockTab({
-    action: 'close',
-    session: tab.conversation,
-    team: tab.team,
-    dockTab: tab.dockTab,
-  })
+  await closeDockTab({ action: 'close', session: tab.dock, team: tab.team, dockTab: tab.dockTab })
   // A dock tab the renderer no longer has still leaves the agent's list.
   tabs.delete(contents)
 }
@@ -211,7 +210,7 @@ export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> 
   if (call.action === 'fetch') return proxyFetch(call)
   if (call.action === 'open') {
     if (!isHttp(call.url)) return failed('url must be an http(s) URL.')
-    const contents = await openTab(call.url, call.session, call.team)
+    const contents = await openTab(call.url, call.session, call.dock ?? call.session, call.team)
 
     if (!contents)
       return failed(

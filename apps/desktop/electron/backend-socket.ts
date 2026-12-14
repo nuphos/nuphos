@@ -37,7 +37,11 @@ subscribe('undici:request:headers', (message) => {
   if (refusals.has(dialed)) refusals.set(dialed, response.statusCode)
 })
 
-let lastFailure = ''
+/**
+ * Failures reported since a dial last opened. Several sockets share this, and a dial that
+ * cannot connect moves to the next proxy entry, so two failures can take turns.
+ */
+const reportedFailures = new Set<string>()
 
 /**
  * Chromium's proxy for a URL, as a PAC result such as `PROXY 127.0.0.1:7890; DIRECT`.
@@ -144,7 +148,7 @@ export function dialBackend(
 
   socket.addEventListener('open', () => {
     opened = true
-    lastFailure = ''
+    reportedFailures.clear()
     refusals.delete(dialed)
   })
   socket.addEventListener('error', () => {
@@ -163,8 +167,8 @@ export function dialBackend(
     const signature = JSON.stringify(failure)
 
     // A tunnel redials every few seconds; report each distinct failure once until a dial succeeds.
-    if (signature === lastFailure) return
-    lastFailure = signature
+    if (reportedFailures.has(signature)) return
+    reportedFailures.add(signature)
     console.warn('[backend-socket] dial failed', failure)
     captureMain('backend_socket_dial_failed', { ...failure, $process_person_profile: false })
   })

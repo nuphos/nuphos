@@ -13,11 +13,11 @@ export type McpToolDeclaration = {
 export const ANTIGRAVITY_DECLARATION_BUDGET = 32 * 1024
 
 /**
- * Ceiling for the nuphos servers on Antigravity. It sits under the budget, so per-turn
- * text can grow without crossing it, and a custom server only fits in what remains.
- * The budget test fails when the real declaration grows past this ceiling.
+ * Ceiling for the nuphos servers on Antigravity. They reach their tools through one
+ * dispatcher (#5108), so they declare about 6 KiB; the rest of the budget is left to
+ * custom servers. The budget test fails when the real declaration grows past this ceiling.
  */
-export const ANTIGRAVITY_NUPHOS_RESERVE = ANTIGRAVITY_DECLARATION_BUDGET - 512
+export const ANTIGRAVITY_NUPHOS_RESERVE = 8 * 1024
 
 export function declarationBytes(tools: readonly McpToolDeclaration[], instructions = ''): number {
   const toolsBytes = tools.reduce((sum, tool) => {
@@ -36,9 +36,9 @@ export function declarationBytes(tools: readonly McpToolDeclaration[], instructi
   return toolsBytes + Buffer.byteLength(instructions)
 }
 
-/** True when `extraBytes` still fits beside the bytes the nuphos servers already occupy. */
-export function customDeclarationFits(nuphosBytes: number, extraBytes: number): boolean {
-  return nuphosBytes + extraBytes <= ANTIGRAVITY_NUPHOS_RESERVE
+/** True when `extraBytes` still fits beside the `usedBytes` already declared. */
+export function customDeclarationFits(usedBytes: number, extraBytes: number): boolean {
+  return usedBytes + extraBytes <= ANTIGRAVITY_DECLARATION_BUDGET
 }
 
 /** The notice block appended to a turn's system prompt. Empty when nothing was skipped. */

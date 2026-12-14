@@ -31,6 +31,8 @@ class FakeSocket extends EventTarget {
   send = noop
 }
 const sockets: FakeSocket[] = []
+/** How each dialed socket reports the status the backend refused it with. */
+const refusals: ((status: number) => void)[] = []
 
 const urls: string[] = []
 
@@ -42,19 +44,31 @@ globalThis.WebSocket = class extends FakeSocket {
   }
 } as never
 
+mock.module('./backend-socket.ts', {
+  namedExports: {
+    dialBackend: (url: URL, _headers: unknown, onRefused: (status: number) => void) => {
+      refusals.push(onRefused)
+
+      return new WebSocket(String(url).replace(/^http/u, 'ws'))
+    },
+  },
+})
+
 const { RuntimeDesktopSessions } = await import('./runtime-desktop.ts')
 const target = { teamId: 'team', sessionId: 'session', display: 1 }
 const PAGE_EVENTS = ['destroyed', 'render-process-gone', 'did-start-navigation']
 
 function page() {
+  const sent: unknown[] = []
   const emitter = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
-    send: noop,
+    send: (_channel: string, event: unknown) => sent.push(event),
   })
 
   return {
     emitter,
     owner: emitter as unknown as WebContents,
+    sent,
     listeners: () => PAGE_EVENTS.reduce((n, event) => n + emitter.listenerCount(event), 0),
   }
 }
@@ -124,5 +138,20 @@ test("a computer card's other computer goes along, since display numbers are per
   assert.deepEqual(urls.slice(-2), [
     'wss://api.example.test/teams/team/runtime-desktop/chat/2?device=mac+1',
     'wss://api.example.test/teams/team/runtime-desktop/chat/2',
+  ])
+})
+
+test('the status the backend refused a desktop with reaches the view', async () => {
+  const desktops = new RuntimeDesktopSessions()
+  const { owner, sent } = page()
+
+  await desktops.start(owner, 'refused', target)
+  refusals.at(-1)?.(409)
+  sockets.at(-1)?.dispatchEvent(new Event('close'))
+  await desktops.start(owner, 'dropped', target)
+  sockets.at(-1)?.dispatchEvent(new Event('close'))
+  assert.deepEqual(sent, [
+    { id: 'refused', type: 'close', refused: 409 },
+    { id: 'dropped', type: 'close', refused: undefined },
   ])
 })

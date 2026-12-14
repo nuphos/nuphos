@@ -8,7 +8,7 @@
 
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
-use rand::RngCore;
+use rand::TryRng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -133,7 +133,9 @@ pub struct CredentialStore {
 
 pub fn random_hex(bytes: usize) -> String {
     let mut buf = vec![0u8; bytes];
-    rand::rngs::OsRng.fill_bytes(&mut buf);
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut buf)
+        .expect("the OS random source is available");
     hex(&buf)
 }
 

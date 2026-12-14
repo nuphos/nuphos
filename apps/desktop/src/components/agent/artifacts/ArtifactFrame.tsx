@@ -4,11 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStableCallback } from '../../../hooks/useStableCallback'
 
 import {
+  ACTION_GAP_MS,
+  ARTIFACT_FRAME_NAME,
   ARTIFACT_FRAME_SANDBOX,
   ARTIFACT_THUMBNAIL_SANDBOX,
   artifactSrcDoc,
   parseArtifactClick,
   readArtifactFrameMessage,
+  userIsActingOn,
 } from './artifactSandbox'
 
 import type { ArtifactClick } from './artifactSandbox'
@@ -38,6 +41,7 @@ export function ArtifactFrame({
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const channel = useMemo(() => crypto.randomUUID(), [])
+  const lastOpen = useRef(0)
   const srcDoc = useMemo(() => artifactSrcDoc(html, channel), [html, channel])
   const report = useStableCallback((message: string) => onError?.(message))
   const escape = useStableCallback(() => onEscape?.())
@@ -50,6 +54,15 @@ export function ArtifactFrame({
     if (click) onClickTarget?.(click)
   })
 
+  // The app opens it, so it goes to the browser like any other link in a reply.
+  const openLink = useStableCallback((url: string) => {
+    const now = Date.now()
+
+    if (!userIsActingOn(frame.current) || now - lastOpen.current < ACTION_GAP_MS) return
+    lastOpen.current = now
+    window.open(url, '_blank', 'noopener')
+  })
+
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       const own: MessageEventSource | null = frame.current?.contentWindow ?? null
@@ -60,6 +73,7 @@ export function ArtifactFrame({
       if (message?.type === 'escape') escape()
       else if (message?.type === 'arrow') arrow(message.message)
       else if (message?.type === 'click') clicked(message.message)
+      else if (message?.type === 'open') openLink(message.message)
       else if (message) report(message.message)
     }
 
@@ -68,11 +82,12 @@ export function ArtifactFrame({
     window.addEventListener('message', receive)
 
     return () => window.removeEventListener('message', receive)
-  }, [channel, report, escape, arrow, clicked])
+  }, [channel, report, escape, arrow, clicked, openLink])
 
   return (
     <iframe
       ref={frame}
+      name={ARTIFACT_FRAME_NAME}
       title={title}
       srcDoc={srcDoc}
       sandbox={sandbox}

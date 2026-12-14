@@ -1,7 +1,9 @@
-import { postChannelMessage } from '@/lib/agent/channel-chat'
+import { channelUploadPart } from '@/lib/agent/channel-attachments'
+import { hasChannelPost, postChannelMessage } from '@/lib/agent/channel-chat'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { isChannel } from '@/lib/agent/db/channels'
+import { ingestInboundFiles } from '@/lib/agent/inbound-files'
 import { getTeamMembers } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
 import {
@@ -13,12 +15,14 @@ import {
 import { slackApiGet } from '@/lib/slack/api'
 import { slackPostId } from '@/lib/slack/external-chat-post'
 import { resolveSlackBotForWorkspace } from '@/lib/slack/installations'
+import { downloadSlackFiles, slackFilesNote } from '@/routes/slack/attachments'
 import { resolveSlackMentionNames } from '@/routes/slack/render'
 import { SUBTYPES_WITH_ATTACHMENTS } from '@/routes/slack/shared'
 
+import type { AgentConversation } from '@/lib/agent/db'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
 import type { SlackUserMapping } from '@/lib/slack/agent-bot'
-import type { SlackEventEnvelope, SlackMessageEvent } from '@/routes/slack/types'
+import type { SlackEventEnvelope, SlackFileRef, SlackMessageEvent } from '@/routes/slack/types'
 
 /**
  * A Slack channel that is an external chat (#3702): the Bots talk in Slack, and
@@ -60,7 +64,7 @@ async function postFromSlack(
   const post = bot && personPost(event, bot.botUserId)
 
   if (!bot || !post) return false
-  const { channel: slackChannelId, user: slackUserId, ts, text: raw } = post
+  const { channel: slackChannelId, user: slackUserId, ts, text: raw, files: attached } = post
   const chat = await getConversationBySessionId(externalChatId)
 
   if (!chat || !isChannel(chat) || chat.external !== 'slack' || chat.teamId !== teamId) {
@@ -71,6 +75,11 @@ async function postFromSlack(
 
     return false
   }
+  // Slack's own id for the message, so a redelivery is the same post.
+  const id = slackPostId(slackChannelId, ts)
+
+  // A redelivered message is on the record already: its files are not fetched again.
+  if (await hasChannelPost(chat, id)) return false
   const metadata = await resolveSlackSender({
     botToken: bot.botToken,
     slackWorkspaceId,
@@ -81,12 +90,13 @@ async function postFromSlack(
   const rootId = event.thread_ts && event.thread_ts !== ts ? event.thread_ts : undefined
   const replyTo = rootId && (await replyQuote(chat, slackPostId(slackChannelId, rootId)))
   const text = await resolveSlackMentionNames(bot.botToken, slackWorkspaceId, raw)
+  const files = await storeSlackFiles(bot.botToken, { ...chat, teamId }, slackChannelId, attached)
 
   // Attributed to a teammate it may be, but posting from Slack adds no one to the chat.
   return await postChannelMessage(chat, {
-    // Slack's own id for the message, so a redelivery is the same post.
-    id: slackPostId(slackChannelId, ts),
-    text,
+    id,
+    text: [text, files.note].filter(Boolean).join('\n\n'),
+    files: files.parts,
     metadata: {
       ...metadata,
       ...(replyTo ? { replyTo } : {}),
@@ -95,14 +105,61 @@ async function postFromSlack(
   })
 }
 
-/** A person's words, with what they need to become a post: never this app's, another bot's, an edit or a join. */
+/**
+ * A person's words or files, with what they need to become a post: never this
+ * app's, another bot's, an edit or a join. A screenshot alone is a post too.
+ */
 function personPost(event: SlackMessageEvent, botUserId: string) {
-  const { channel, user, ts, text } = event
+  const { channel, user, ts } = event
+  const text = event.text?.trim() ? event.text : ''
+  const files = event.files ?? []
 
-  if (!channel || !user || !ts || !text?.trim() || event.bot_id || user === botUserId) return null
+  if (!channel || !user || !ts || (!text && files.length === 0)) return null
+  if (event.bot_id || user === botUserId) return null
   if (event.subtype && !SUBTYPES_WITH_ATTACHMENTS.has(event.subtype)) return null
 
-  return { channel, user, ts, text }
+  return { channel, user, ts, text, files }
+}
+
+/**
+ * A Slack message's files as the record's upload part, stored as the record's
+ * owner like the rest of it. What could not be read becomes a note saying why,
+ * so the post still reaches the Bots and they can tell the sender.
+ */
+async function storeSlackFiles(
+  token: string,
+  chat: AgentConversation & { teamId: string },
+  slackChannelId: string,
+  refs: SlackFileRef[],
+): Promise<{ parts: object[]; note: string }> {
+  if (refs.length === 0) return { parts: [], note: '' }
+  const { files, unshared, failed } = await downloadSlackFiles(token, refs, slackChannelId)
+  const ingested = await ingestInboundFiles({
+    teamId: chat.teamId,
+    userId: chat.userId,
+    sessionId: chat.sessionId,
+    files,
+    label: 'Slack attachment',
+  })
+  const part =
+    ingested &&
+    (await channelUploadPart(chat.teamId, chat.userId, ingested.groupId).catch(() => null))
+  const stored = part ? part.files.length : 0
+
+  if (unshared + failed > 0 || stored < files.length)
+    logEvent('warn', 'slack.external_chat.files_unreadable', {
+      team_id: chat.teamId,
+      external_chat_id: chat.sessionId,
+      slack_channel_id: slackChannelId,
+      attached_count: refs.length,
+      unshared_count: unshared,
+      stored_count: stored,
+    })
+
+  return {
+    parts: part ? [part] : [],
+    note: slackFilesNote(unshared, failed + files.length - stored),
+  }
 }
 
 /**

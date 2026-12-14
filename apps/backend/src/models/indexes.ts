@@ -29,6 +29,7 @@ import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime
 import { setupRuntimeLoginIndexes } from '@/lib/claude-code-preview/runtime-login-store'
 import { setupRuntimeMetricIndexes } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { setupRuntimeQuotaHistoryIndexes } from '@/lib/claude-code-preview/runtime-quota-history'
+import { setupCrashReportIndexes } from '@/lib/crash-reports'
 import { setupDiscordIndexes } from '@/lib/discord/store'
 import { setupDownloadLinkEmailIndexes } from '@/lib/download-link-email'
 import { setupEmailOtpIndexes } from '@/lib/email-otp'
@@ -96,6 +97,7 @@ export async function setupIndexes(): Promise<void> {
     ['token-revocation', setupTokenRevocationIndexes],
     ['password-login', setupPasswordIndexes],
     ['download-link-email', setupDownloadLinkEmailIndexes],
+    ['desktop-crash-reports', setupCrashReportIndexes],
     ['native-auth', setupNativeAuthIndexes],
     ['social-auth', setupSocialAuthIndexes],
     ['cli-tokens', setupCliTokenIndexes],

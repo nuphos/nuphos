@@ -9,6 +9,8 @@ import type { DesktopPhase } from '../lib/desktopConnection'
 // noVNC over a stream that opens but never completes the handshake: it neither
 // connects nor disconnects until it is told to.
 const views: { disconnected: boolean }[] = []
+const rfbs: SilentRfb[] = []
+const channels: { refused?: number }[] = []
 
 class SilentRfb extends EventTarget {
   viewOnly = false
@@ -18,6 +20,7 @@ class SilentRfb extends EventTarget {
   constructor() {
     super()
     views.push(this.view)
+    rfbs.push(this)
   }
   disconnect() {
     this.view.disconnected = true
@@ -27,7 +30,10 @@ class SilentRfb extends EventTarget {
 mock.module('@novnc/novnc', () => ({ default: SilentRfb }))
 mock.module('../lib/ipcVncChannel', () => ({
   IpcVncChannel: class {
+    refused: number | undefined
     open() {
+      channels.push(this)
+
       return this
     }
   },
@@ -51,11 +57,12 @@ function setUpDom() {
   return dom
 }
 
-test('a stream whose handshake never completes fails in time and reconnects', async () => {
+/** Renders a live desktop and records each phase it reports. */
+async function renderDesktop() {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const { useLiveDesktop } = await import('./useLiveDesktop')
-  const phases: DesktopPhase['kind'][] = []
+  const phases: DesktopPhase[] = []
 
   function View() {
     const { host, phase } = useLiveDesktop('desktop-1', {
@@ -64,7 +71,7 @@ test('a stream whose handshake never completes fails in time and reconnects', as
       display: 0,
     })
 
-    phases.push(phase.kind)
+    phases.push(phase)
 
     return createElement('div', { ref: host })
   }
@@ -72,6 +79,12 @@ test('a stream whose handshake never completes fails in time and reconnects', as
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
+
+  return { root, phases, View }
+}
+
+test('a stream whose handshake never completes fails in time and reconnects', async () => {
+  const { root, phases, View } = await renderDesktop()
 
   jest.useFakeTimers()
   try {
@@ -86,7 +99,7 @@ test('a stream whose handshake never completes fails in time and reconnects', as
       jest.advanceTimersByTime(8_500)
       await Promise.resolve()
     })
-    assert.equal(phases.at(-1), 'reconnecting')
+    assert.equal(phases.at(-1)?.kind, 'reconnecting')
     assert.equal(views[0]?.disconnected, true)
 
     await act(async () => {
@@ -94,6 +107,41 @@ test('a stream whose handshake never completes fails in time and reconnects', as
       await Promise.resolve()
     })
     assert.equal(views.length, 2)
+  } finally {
+    await act(() => root.unmount())
+    jest.useRealTimers()
+  }
+})
+
+test('a stream the backend refused stops with its reason and does not reconnect', async () => {
+  const { refusalMessage } = await import('../lib/desktopConnection')
+  const { root, phases, View } = await renderDesktop()
+
+  jest.useFakeTimers()
+  try {
+    await act(async () => {
+      root.render(createElement(View))
+      await import('@novnc/novnc')
+    })
+    const attempts = views.length
+
+    await act(async () => {
+      channels.at(-1)!.refused = 409
+      rfbs.at(-1)!.dispatchEvent(new Event('disconnect'))
+      await Promise.resolve()
+    })
+    assert.deepEqual(phases.at(-1), {
+      kind: 'stopped',
+      reason: 'denied',
+      message: refusalMessage(409),
+    })
+
+    await act(async () => {
+      jest.advanceTimersByTime(30_000)
+      await Promise.resolve()
+    })
+    assert.equal(views.length, attempts)
+    assert.ok(!phases.some((phase) => phase.kind === 'reconnecting'))
   } finally {
     await act(() => root.unmount())
     jest.useRealTimers()

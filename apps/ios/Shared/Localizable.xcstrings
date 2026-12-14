@@ -4396,6 +4396,9 @@
         }
       }
     },
+    "Apple Watch" : {
+      "shouldTranslate" : false
+    },
     "Ask %@ to reconnect this Bot." : {
       "localizations" : {
         "es" : {
@@ -10419,6 +10422,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇"
+          }
+        }
+      }
+    },
+    "Choose a chat on your watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un chat en el reloj"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une discussion sur votre montre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih obrolan di jam Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchでチャットを選択してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계에서 채팅을 선택하세요"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกแชทบนนาฬิกา"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在手表上选择对话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在手錶上選擇對話"
           }
         }
       }
@@ -19385,6 +19440,110 @@
         }
       }
     },
+    "Current chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discussion actuelle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrolan saat ini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のチャット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 채팅"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชทปัจจุบัน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前对话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前對話"
+          }
+        }
+      }
+    },
+    "Current group" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grupo actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groupe actuel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grup saat ini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のグループ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 그룹"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กลุ่มปัจจุบัน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前群组"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前群組"
+          }
+        }
+      }
+    },
     "Current team" : {
       "localizations" : {
         "es" : {
@@ -21223,6 +21382,58 @@
         }
       }
     },
+    "Enable sync" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer la synchronisation"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktifkan sinkronisasi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期を有効にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화 켜기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการซิงค์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟同步"
+          }
+        }
+      }
+    },
     "Enabled" : {
       "localizations" : {
         "es" : {
@@ -21791,6 +22002,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這裡的每個人都會看到每則訊息，並自己決定要不要回覆，就像一般的群組聊天。"
+          }
+        }
+      }
+    },
+    "Everyone in the group can see messages you send there. A message may prompt a Bot to start work." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los miembros del grupo pueden ver los mensajes que envíes al grupo. Un mensaje puede hacer que un Bot empiece a trabajar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les membres du groupe peuvent voir les messages que vous y envoyez. Un message peut déclencher le travail d’un Bot."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua anggota grup dapat melihat pesan yang Anda kirim ke grup. Pesan dapat membuat Bot mulai bekerja."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループに送信したメッセージはメンバー全員が閲覧できます。メッセージをきっかけにボットが作業を始めることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그룹에 보낸 메시지는 모든 멤버가 볼 수 있습니다. 메시지를 보내면 봇이 작업을 시작할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สมาชิกทุกคนในกลุ่มจะเห็นข้อความที่คุณส่งในกลุ่ม และข้อความอาจทำให้บอทเริ่มทำงาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群组成员都能看到你发到群组的消息。消息也可能让 Bot 开始工作。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳到群組的訊息會讓群組成員看見，也可能讓 Bot 開始工作。"
           }
         }
       }
@@ -23479,6 +23742,58 @@
         }
       }
     },
+    "Group chats are read-only." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los chats de grupo son de solo lectura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les discussions de groupe sont en lecture seule."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrolan grup hanya dapat dibaca."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループチャットは閲覧のみです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그룹 채팅은 읽기 전용입니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชทกลุ่มอ่านได้อย่างเดียว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群组聊天仅供阅读。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組聊天僅供閱讀。"
+          }
+        }
+      }
+    },
     "Hand back" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -24634,6 +24949,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安裝 Nuphos Desktop"
+          }
+        }
+      }
+    },
+    "Install the watch app to choose a chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala la app del reloj para elegir un chat"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez l’app sur votre montre pour choisir une discussion"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasang app jam untuk memilih obrolan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchアプリをインストールするとチャットを選べます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계 앱을 설치하면 채팅을 선택할 수 있습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้งแอปบนนาฬิกาเพื่อเลือกแชท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装手表版后即可选择对话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手錶版安裝後即可選擇對話"
           }
         }
       }
@@ -34930,6 +35297,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擁有者"
+          }
+        }
+      }
+    },
+    "Pair your Apple Watch. If Nuphos doesn’t install automatically, open the Watch app on your iPhone. Under My Watch, find Nuphos in Available Apps and tap Install." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlaza tu Apple Watch. Si Nuphos no se instala automáticamente, abre la app Watch en el iPhone. En Mi reloj, busca Nuphos en Apps disponibles y toca Instalar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jumelez votre Apple Watch. Si Nuphos ne s’installe pas automatiquement, ouvrez l’app Watch sur votre iPhone. Dans Ma montre, trouvez Nuphos sous Apps disponibles et touchez Installer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasangkan Apple Watch. Jika Nuphos tidak terpasang secara otomatis, buka app Watch di iPhone. Di Jam Saya, cari Nuphos di bagian App yang Tersedia, lalu ketuk Instal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchをペアリングしてください。Nuphosが自動でインストールされない場合は、iPhoneでWatchアプリを開き、「マイウォッチ」の「利用可能なアプリ」でNuphosを探して「インストール」をタップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch를 페어링하세요. Nuphos가 자동으로 설치되지 않으면 iPhone에서 Watch 앱을 여세요. ‘나의 시계’의 ‘사용 가능한 앱’에서 Nuphos를 찾아 ‘설치’를 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จับคู่ Apple Watch หาก Nuphos ไม่ได้ติดตั้งโดยอัตโนมัติ ให้เปิดแอป Watch บน iPhone ไปที่ “นาฬิกาของฉัน” ค้นหา Nuphos ใน “แอปที่มีให้ใช้” แล้วแตะ “ติดตั้ง”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先配对 Apple Watch。如果未自动安装 Nuphos，请在 iPhone 上打开 Watch App，进入“我的手表”，在“可用 App”中找到 Nuphos，轻点“安装”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先配對 Apple Watch。若未自動安裝，請在 iPhone 的 Watch App 打開「我的手錶」，在「可用的 App」找到 Nuphos，點「安裝」。"
           }
         }
       }
@@ -46819,6 +47238,58 @@
         }
       }
     },
+    "Stop sync" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la synchronisation"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hentikan sinkronisasi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期を停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화 중지"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หยุดซิงค์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止同步"
+          }
+        }
+      }
+    },
     "Stop using this iPhone" : {
       "localizations" : {
         "en" : {
@@ -47501,6 +47972,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切換帳號"
+          }
+        }
+      }
+    },
+    "Switch between Bots and group chats on the last page of the watch menu. Messages load when you open a chat. Leaving clears your draft." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia entre Bots y chats de grupo en la última página del menú del reloj. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez des Bots aux discussions de groupe et inversement depuis la dernière page du menu de la montre. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beralih antara Bot dan obrolan grup di halaman terakhir menu jam. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchのメニューの最終ページで、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계 메뉴의 마지막 페이지에서 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สลับระหว่างบอทกับแชทกลุ่มได้ที่หน้าสุดท้ายของเมนูบนนาฬิกา ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手表菜单的最后一页切换 Bot 和群组聊天。打开对话时才会加载消息，离开时会清除草稿。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手錶選單末頁切換 Bot 和群組聊天。點進對話才會讀取文字，離開時會清除草稿。"
           }
         }
       }
@@ -55741,6 +56264,58 @@
         }
       }
     },
+    "Use HTTPS and sign in to the current server again before enabling sync." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa HTTPS y vuelve a iniciar sesión en el servidor actual antes de activar la sincronización."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez HTTPS et reconnectez-vous au serveur actuel avant d’activer la synchronisation."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan HTTPS dan masuk lagi ke server saat ini sebelum mengaktifkan sinkronisasi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPSを使用し、現在のサーバーに再度サインインしてから同期を有効にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS를 사용하고 현재 서버에 다시 로그인한 다음 동기화를 켜세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ HTTPS แล้วลงชื่อเข้าใช้เซิร์ฟเวอร์ปัจจุบันอีกครั้งก่อนเปิดการซิงค์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请确认使用 HTTPS，并重新登录当前服务器后再开启同步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認使用 HTTPS，並在目前的伺服器重新登入後開啟同步。"
+          }
+        }
+      }
+    },
     "Use Nuphos Cloud" : {
       "localizations" : {
         "es" : {
@@ -58053,6 +58628,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "監看"
+          }
+        }
+      }
+    },
+    "Watch app installed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App del reloj instalada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App installée sur la montre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App jam terpasang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchアプリはインストール済みです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계 앱 설치됨"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้งแอปบนนาฬิกาแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装手表版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安裝手錶版"
+          }
+        }
+      }
+    },
+    "Watch app not connected" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app del reloj no está conectada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App de la montre non connectée"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App jam belum terhubung"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchアプリに接続されていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계 앱이 연결되지 않음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้เชื่อมต่อกับแอปบนนาฬิกา"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未连接手表版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未連上手錶版"
           }
         }
       }
@@ -61773,6 +62452,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的登入已過期。請重新登入。"
+          }
+        }
+      }
+    },
+    "Your watch only lists names and portraits of Bots you already chat with. Tap a portrait to load the chat. Sending a message or answering a question can start work." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj solo muestra los nombres y las imágenes de perfil de los Bots con los que ya tienes un chat privado. Toca una imagen para cargar el chat. Enviar un mensaje o responder a una pregunta puede hacer que un Bot empiece a trabajar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La montre affiche uniquement les noms et les photos de profil des Bots avec qui vous avez déjà une discussion privée. Touchez une photo pour charger la discussion. Envoyer un message ou répondre à une question peut déclencher le travail d’un Bot."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jam hanya menampilkan nama dan foto profil Bot yang pernah mengobrol langsung dengan Anda. Ketuk foto untuk memuat obrolan. Mengirim pesan atau menjawab pertanyaan dapat membuat Bot mulai bekerja."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchには、すでに個別にやり取りしたボットの名前とアイコンだけが表示されます。アイコンをタップするとチャットが読み込まれます。メッセージの送信や質問への回答で、ボットが作業を始めることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계에는 이미 일대일 채팅을 나눈 봇의 이름과 프로필 사진만 표시됩니다. 사진을 탭하면 채팅을 불러옵니다. 메시지를 보내거나 질문에 답하면 봇이 작업을 시작할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นาฬิกาจะแสดงเฉพาะชื่อและรูปโปรไฟล์ของบอทที่คุณเคยแชทด้วยโดยตรง แตะรูปเพื่อโหลดแชท การส่งข้อความหรือตอบคำถามอาจทำให้บอทเริ่มทำงาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表只会列出与你有私聊记录的 Bot 的名称和头像。轻点头像才会加载对话。发送消息或回答问题可能会让 Bot 开始工作。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手錶只列出已有私聊的 Bot 名稱和頭像。點頭像才會讀取該對話。傳送訊息或作答可能讓 Bot 開始工作。"
           }
         }
       }

@@ -1,18 +1,74 @@
 // The document an HTML artifact runs as. The frame is sandboxed without
 // allow-same-origin, so the page gets an opaque origin: no app storage, no
-// cookies, no reach into the window around it. What we add runs first: links
-// leave for the user's browser instead of replacing the frame, in-page anchors
-// still move the page's hash, and script errors are reported so the agent can be
-// asked to fix them.
+// cookies, no reach into the window around it. What we add runs first: a
+// content policy that keeps the page off the network except for scripts, styles
+// and fonts from a few CDNs, then links the app opens in the user's browser when
+// the user clicks one (the sandbox has no allow-popups, so the page cannot open
+// a window itself), in-page anchors that still move the page's hash, and script
+// errors reported so the agent can be asked to fix them.
+// Resource hints, which the policy does not cover, are removed from the page
+// (resourceHints.ts), and the main process keeps the frame on its own document
+// (ARTIFACT_FRAME_NAME, electron/main/srcdoc-frame-guard.ts). Inline
+// visualizations run under the same policy.
 
-export const ARTIFACT_FRAME_SANDBOX = 'allow-scripts allow-popups allow-forms allow-modals'
+import { stripResourceHints } from './resourceHints.ts'
+
+import type { HtmlParser } from './resourceHints.ts'
+
+export { ARTIFACT_FRAME_NAME } from './artifactFrameName.ts'
+
+export const ARTIFACT_CDNS = [
+  'https://cdn.jsdelivr.net',
+  'https://unpkg.com',
+  'https://cdnjs.cloudflare.com',
+]
+
+export const ARTIFACT_CSP = [
+  "default-src 'none'",
+  `script-src 'unsafe-inline' 'unsafe-eval' ${ARTIFACT_CDNS.join(' ')}`,
+  `style-src 'unsafe-inline' ${ARTIFACT_CDNS.join(' ')}`,
+  `font-src data: ${ARTIFACT_CDNS.join(' ')}`,
+  'img-src data: blob:',
+  'media-src data: blob:',
+  "connect-src 'none'",
+  'worker-src blob:',
+  "frame-src 'none'",
+  "object-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ')
+
+/** The policy, ahead of anything the page could load, and no DNS prefetching. */
+export const ARTIFACT_POLICY =
+  `<meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}">` +
+  '<meta http-equiv="x-dns-prefetch-control" content="off">'
+
+/** Scripts, forms that the page handles itself, and dialogs; no popups, same-origin or top navigation. */
+export const ARTIFACT_FRAME_SANDBOX = 'allow-scripts allow-forms allow-modals'
 /** A card's thumbnail runs the page so it draws, but nothing it does can reach the user. */
 export const ARTIFACT_THUMBNAIL_SANDBOX = 'allow-scripts'
 
 export type ArtifactFrameMessage = {
   channel: string
-  type: 'error' | 'escape' | 'click' | 'arrow'
+  type: 'error' | 'escape' | 'click' | 'arrow' | 'open'
   message: string
+}
+
+/** Longest link a page may hand the app to open. */
+export const ARTIFACT_LINK_MAX = 2048
+const LINK = /^(?:https?:\/\/|mailto:)/i
+
+/** One action per click at most: a page cannot queue a burst behind one activation. */
+export const ACTION_GAP_MS = 800
+
+/**
+ * A request from the page counts only while the user is acting on its frame:
+ * the click inside it gave the app transient user activation, and focus is in it.
+ */
+export function userIsActingOn(frame: HTMLIFrameElement | null): boolean {
+  const activation = (navigator as { userActivation?: { isActive: boolean } }).userActivation
+
+  return Boolean(frame && activation?.isActive && document.activeElement === frame)
 }
 
 /** What the page reports about a click, so a prototype around it can follow a link. */
@@ -27,7 +83,7 @@ export type ArtifactClick = {
   declared: boolean
 }
 
-/** Error, key and click reporting every sandboxed page runs first; ends with `<base target="_blank">`. */
+/** Error, key, click and link reporting every sandboxed page runs first. */
 export function artifactBootstrap(channel: string): string {
   // Kept ES5 and self-contained: it runs before any of the artifact's own code.
   const script = `(function(){
@@ -45,11 +101,14 @@ if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||(event.ke
 var t=event.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
 try{parent.postMessage({nuphosArtifact:channel,type:'arrow',message:event.key==='ArrowLeft'?'left':'right'},'*')}catch(e){}
 });
+function open(url){var ua=navigator.userActivation;
+if(/^(https?:\\/\\/|mailto:)/i.test(url)&&url.length<=${String(ARTIFACT_LINK_MAX)}&&(!ua||ua.isActive)){try{parent.postMessage({nuphosArtifact:channel,type:'open',message:url},'*')}catch(e){}}}
+window.open=function(url){try{open(String(new URL(String(url),location.href)))}catch(e){}return null};
 document.addEventListener('click',function(event){
 var link=event.target&&event.target.closest?event.target.closest('a[href]'):null;
-if(!link)return;var href=link.getAttribute('href')||'';
-if(href.charAt(0)==='#'){event.preventDefault();try{location.hash=href}catch(e){var el=document.getElementById(decodeURIComponent(href.slice(1)));if(el)el.scrollIntoView()}}
-else if(/^javascript:/i.test(href)){event.preventDefault()}
+if(!link)return;var href=link.getAttribute('href')||'';event.preventDefault();
+if(href.charAt(0)==='#'){try{location.hash=href}catch(e){var el=document.getElementById(decodeURIComponent(href.slice(1)));if(el)el.scrollIntoView()}}
+else open(link.href)
 },true);
 document.addEventListener('click',function(event){
 var t=event.target;if(!t||!t.closest)return;
@@ -60,7 +119,7 @@ try{parent.postMessage({nuphosArtifact:channel,type:'click',message:JSON.stringi
 },true);
 })();`
 
-  return `<base target="_blank"><script>${script}</script>`
+  return `<script>${script}</script>`
 }
 
 // A viewport when the page brought none, and defaults that keep media inside a
@@ -86,9 +145,12 @@ export function withArtifactHead(html: string, head: string): string {
   return `<!doctype html><html><head>${head}<meta charset="utf-8">${viewport}${RESPONSIVE_DEFAULTS}</head>${html}`
 }
 
-/** The artifact's markup with the bootstrap ahead of everything it loads. */
-export function artifactSrcDoc(html: string, channel: string): string {
-  return withArtifactHead(html, artifactBootstrap(channel))
+/** The artifact's markup, without resource hints, with the policy and bootstrap ahead of everything it loads. */
+export function artifactSrcDoc(html: string, channel: string, parse?: HtmlParser): string {
+  return withArtifactHead(
+    stripResourceHints(html, parse),
+    ARTIFACT_POLICY + artifactBootstrap(channel),
+  )
 }
 
 export function readArtifactFrameMessage(
@@ -99,6 +161,11 @@ export function readArtifactFrameMessage(
   const { nuphosArtifact, type, message } = data as Record<string, unknown>
 
   if (nuphosArtifact !== channel || typeof message !== 'string') return null
+  if (type === 'open') {
+    return LINK.test(message) && message.length <= ARTIFACT_LINK_MAX
+      ? { channel, type, message }
+      : null
+  }
   if (type !== 'error' && type !== 'escape' && type !== 'click' && type !== 'arrow') return null
 
   return { channel, type, message }
