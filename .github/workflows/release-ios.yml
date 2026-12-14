@@ -551,7 +551,7 @@ jobs:
           # The localizations are listed because the placement check names one
           # by id and only en-US is uploaded to.
           asc localizations list --version "$VERSION_ID" --output json \
-            | jq -r '(.data // .)[] | "localization \(.id) \(.attributes.locale)"'
+            | jq -r '(.data // .)[] | "localization \(.id) \(.attributes.locale)"' || true
           for _ in $(seq 1 30); do
             asc screenshots list --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US --output json \
               > "$RUNNER_TEMP/shots.json"
@@ -575,11 +575,16 @@ jobs:
             exit 1
           fi
 
-          # A rejected submit leaves a draft submission behind that the next
-          # try reuses, so the attempts are few.
+          # Each rejected submit can leave a draft submission behind, so the
+          # attempts are few.
           for TRY in 1 2 3; do
-            if asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm; then break; fi
-            if [[ "$TRY" == 3 ]]; then exit 1; fi
+            STATUS=0
+            asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm || STATUS=$?
+            if [[ "$STATUS" == 0 ]]; then break; fi
+            if [[ "$TRY" == 3 ]]; then
+              echo "::error::App Store Connect rejected the review submission three times (asc exit code $STATUS)."
+              exit "$STATUS"
+            fi
             sleep 60
           done
           echo "Version $VERSION submitted for App Store review." >> "$GITHUB_STEP_SUMMARY"
