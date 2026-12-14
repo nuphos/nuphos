@@ -112,11 +112,6 @@ Order matters: $(VAR) references only see variables listed before them.
       name: {{ .Values.redis.urlSecret.name }}
       key: {{ .Values.redis.urlSecret.key }}
       {{- end }}
-{{- else if eq $redis "sentinels" }}
-- name: ATLAS_REDIS_SENTINELS
-  value: {{ join "," .Values.redis.sentinels | quote }}
-- name: ATLAS_REDIS_MASTER
-  value: {{ .Values.redis.masterName | quote }}
 {{- end }}
 - name: STORAGE_SECRET_KEY
   valueFrom:

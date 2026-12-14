@@ -192,9 +192,7 @@ redis:
 ```
 
 Without a password in the URL, the backend uses `secrets.redisPassword`
-(`REDIS_PASSWORD`). A Sentinel deployment works too: list its addresses in
-`redis.sentinels` and set `redis.masterName`. Set only one of these; the chart
-refuses more.
+(`REDIS_PASSWORD`). Set only one of these; the chart refuses more.
 
 With Redis the backend rolls out a new pod before it stops an old one, and
 `backend.replicas` can be above 1. Without it (`valkey.enabled: false` and no

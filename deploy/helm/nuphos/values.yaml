@@ -150,10 +150,6 @@ redis:
   urlSecret:
     name: ''
     key: ATLAS_REDIS_URL
-  # Or, for a Sentinel deployment, its addresses, e.g. [redis-sentinel.redis.svc:26379],
-  # with the password in secrets.redisPassword.
-  sentinels: []
-  masterName: mymaster # ATLAS_REDIS_MASTER, with sentinels
 
 storage:
   url: '' # required, e.g. https://storage.nuphos.example.com
