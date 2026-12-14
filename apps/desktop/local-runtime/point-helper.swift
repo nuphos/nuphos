@@ -101,16 +101,24 @@ func finish(_ image: CGImage, display: CGRect, window: [String: Any]?) -> Never 
     context.interpolationQuality = .high
     context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-    // The marker is a placeholder until Point and Ask's visual design lands.
+    // The marker Point and Ask shows on screen, in display points: a 34pt white halo, a 30pt
+    // accent ring with an 18% fill and an 8pt dot. The same in both themes.
     let scale = width / display.width
     let center = CGPoint(x: (point.x - display.minX) * scale, y: height - (point.y - display.minY) * scale)
-    let radius = 14 * scale
-    let ring = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-    context.setFillColor(red: 1, green: 0.23, blue: 0.19, alpha: 0.25)
-    context.fillEllipse(in: ring)
-    context.setStrokeColor(red: 1, green: 0.23, blue: 0.19, alpha: 1)
-    context.setLineWidth(3 * scale)
-    context.strokeEllipse(in: ring)
+    func circle(_ diameter: Double) -> CGRect {
+        let radius = diameter / 2 * scale
+        return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+    }
+    let accent = (red: 244.0 / 255, green: 122.0 / 255, blue: 63.0 / 255)
+    context.setLineWidth(2 * scale)
+    context.setFillColor(red: accent.red, green: accent.green, blue: accent.blue, alpha: 0.18)
+    context.fillEllipse(in: circle(30))
+    context.setStrokeColor(red: 1, green: 1, blue: 1, alpha: 1)
+    context.strokeEllipse(in: circle(32))
+    context.setStrokeColor(red: accent.red, green: accent.green, blue: accent.blue, alpha: 1)
+    context.strokeEllipse(in: circle(28))
+    context.setFillColor(red: accent.red, green: accent.green, blue: accent.blue, alpha: 1)
+    context.fillEllipse(in: circle(8))
 
     let jpeg = NSMutableData()
     guard let marked = context.makeImage(),
