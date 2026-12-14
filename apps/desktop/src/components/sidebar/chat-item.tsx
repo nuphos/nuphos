@@ -12,6 +12,7 @@ import { awaitsToolApproval, rowDot } from '../../lib/subAgentState'
 import { botOfChannel } from '../channels/botChannel'
 import { ChatIcon } from '../channels/channelParts'
 import { canChangeGroupPhoto } from '../channels/canChangeGroupPhoto'
+import { CallingBadge } from '../live-voice/CallPill'
 
 import { chatPreview, chatTime } from './chat-preview'
 import { chatRowAccess } from './chat-row-access'
@@ -123,7 +124,12 @@ export function chatSidebarItem({
     trailing: status,
     // A phone viewing this chat's dock tab shows here too, where the tab itself may be out of
     // sight. Not in the trailing slot: hover swaps that for the row's actions, hiding Stop.
-    note: <PhoneViewingBadge sessionId={conversation.sessionId} />,
+    note: (
+      <>
+        <CallingBadge sessionId={conversation.sessionId} />
+        <PhoneViewingBadge sessionId={conversation.sessionId} />
+      </>
+    ),
     // Only a status that shows: a folded parent shows the first one.
     foldedStatus: chatRowIndicator(runtimeState, false) === 'none' ? undefined : status,
     dot,
