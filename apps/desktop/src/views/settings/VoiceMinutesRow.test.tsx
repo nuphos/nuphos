@@ -112,7 +112,10 @@ test('without a subscription the row stays, with Subscribe for an administrator'
 })
 
 test('a server without billing offers no plan action', async () => {
-  const row = await render({ usedSeconds: 20 * 60, billingUrl: null })
+  for (const isAdmin of [true, false]) {
+    const row = await render({ usedSeconds: 20 * 60, billingUrl: null }, isAdmin)
 
-  assert.deepEqual(row.buttons, [])
+    assert.deepEqual(row.buttons, [])
+    assert.equal(row.title, '')
+  }
 })

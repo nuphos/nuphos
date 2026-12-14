@@ -104,7 +104,11 @@ export function VoiceMinutes({
   return (
     <Row
       icon={<AudioLines className="h-3.5 w-3.5" />}
-      title={action && !canChange ? t('Only team administrators can change the plan.') : undefined}
+      title={
+        action && !isAdmin && usage.billingUrl !== null
+          ? t('Only team administrators can change the plan.')
+          : undefined
+      }
     >
       <QuotaBar
         window={window}
