@@ -4,25 +4,15 @@
 {{- if and (gt $replicas 1) (not $sentinels) }}
 {{- fail "backend.replicas above 1 needs Redis: set redis.enabled or redis.external.sentinels" }}
 {{- end }}
-{{- if and (not .Values.mongo.enabled) (not .Values.mongo.external.uriSecret.name) (not .Values.backend.envFrom) }}
-{{- fail "mongo.enabled is false: set mongo.external.uriSecret, or provide MONGODB_URI through backend.envFrom" }}
-{{- end }}
 {{- /* An entry in extraEnv replaces the chart's variable of the same name, so none is set twice. */}}
 {{- $extraEnv := .Values.backend.extraEnv | default list }}
 {{- $extraEnvNames := dict }}
 {{- range $extraEnv }}
 {{- if .name }}{{ $_ := set $extraEnvNames .name true }}{{ end }}
 {{- end }}
-{{- /* omitEnv leaves a variable to envFrom: an exact name, or a prefix ending in *. An empty
-value is skipped too: the backend treats it as unset, and it would hide envFrom's. */}}
 {{- $env := list }}
 {{- range include "nuphos.backendEnv" . | fromYamlArray }}
-{{- $name := .name }}
-{{- $omit := or (hasKey $extraEnvNames $name) (and (hasKey . "value") (eq (toString .value) "")) }}
-{{- range $.Values.backend.omitEnv }}
-{{- if or (eq . $name) (and (hasSuffix "*" .) (hasPrefix (trimSuffix "*" .) $name)) }}{{ $omit = true }}{{ end }}
-{{- end }}
-{{- if not $omit }}{{ $env = append $env . }}{{ end }}
+{{- if not (hasKey $extraEnvNames .name) }}{{ $env = append $env . }}{{ end }}
 {{- end }}
 apiVersion: v1
 kind: Service
@@ -68,18 +58,8 @@ spec:
       labels:
         {{- include "nuphos.labels" . | nindent 8 }}
         {{- include "nuphos.selectorLabels" (list . "backend") | nindent 8 }}
-        {{- with .Values.backend.podLabels }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
-      {{- with .Values.backend.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
     spec:
-      {{- with include "nuphos.backendServiceAccount" . }}
-      serviceAccountName: {{ . }}
-      {{- end }}
-      automountServiceAccountToken: {{ .Values.backend.serviceAccount.automountToken }}
+      automountServiceAccountToken: false
       # A stopping backend drains its agent runs within this budget (TERMINATION_GRACE_SECONDS).
       terminationGracePeriodSeconds: {{ .Values.backend.terminationGracePeriodSeconds }}
       securityContext:
@@ -89,9 +69,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          {{- with .Values.backend.image }}
-          image: {{ .repository }}{{ if .digest }}@{{ .digest }}{{ else }}:{{ .tag | default (printf "v%s" $.Chart.AppVersion) }}{{ end }}
-          {{- end }}
+          image: {{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag | default (printf "v%s" .Chart.AppVersion) }}
           imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
           env:
             {{- with $env }}
@@ -100,11 +78,6 @@ spec:
             {{- with $extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- with .Values.backend.envFrom }}
-          # A variable listed under env wins over the same one here.
-          envFrom:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
           ports:
             - name: http
               containerPort: 3000
@@ -125,14 +98,6 @@ spec:
               drop: [ALL]
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
-          {{- with .Values.backend.extraVolumeMounts }}
-          volumeMounts:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-      {{- with .Values.backend.extraVolumes }}
-      volumes:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
