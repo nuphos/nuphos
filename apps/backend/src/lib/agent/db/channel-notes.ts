@@ -1,5 +1,6 @@
 import type { MessageMetadata } from '../message-metadata'
 import type { AgentConversation } from './shared'
+import { agentConversations } from './shared'
 
 /** The sender id a chat's wake notice carries, which also picks its instructions. */
 export const CHANNEL_SENDER_PREFIX = 'channel:'
@@ -101,17 +102,38 @@ export function fromOwner(metadata: MessageMetadata | undefined, ownerId: string
 }
 
 /**
- * Whether a Bot of the chat's opener posted this: in their direct chat with a guest Bot,
- * their Bot asks for work as they would. Only the server-authored sender counts.
+ * Whether a Bot the chat's opener owns posted this: in their direct chat with a guest Bot,
+ * their Bot asks for work as they would. Only the server-authored sender counts, and only
+ * a Bot the opener owns: another member's own Bot joining later is not the opener.
  */
 export function fromRequesterBot(
   metadata: MessageMetadata | undefined,
-  channel: Pick<AgentConversation, 'agentSessionIds' | 'guestAgentIds'>,
+  requesterBotIds: ReadonlySet<string>,
 ) {
   return (
     metadata?.source === 'agent.thread' &&
     metadata.sender.type === 'agent' &&
-    Boolean(channel.agentSessionIds?.includes(metadata.sender.id)) &&
-    !channel.guestAgentIds?.includes(metadata.sender.id)
+    requesterBotIds.has(metadata.sender.id)
   )
+}
+
+/** Which of these posters are Bots the chat's opener owns; a later member's own Bot is not (#7046). */
+export async function requesterBots(
+  channel: Pick<AgentConversation, 'agentSessionIds' | 'guestAgentIds'>,
+  requester: string,
+  posterIds: string[],
+) {
+  const candidates = [...new Set(posterIds)].filter(
+    (id) => channel.agentSessionIds?.includes(id) && !channel.guestAgentIds?.includes(id),
+  )
+  const owned = candidates.length
+    ? await agentConversations()
+        .find(
+          { sessionId: { $in: candidates }, userId: requester },
+          { projection: { sessionId: 1 } },
+        )
+        .toArray()
+    : []
+
+  return new Set(owned.map((bot) => bot.sessionId))
 }
