@@ -27,7 +27,7 @@ import { openExternal } from './open-external'
 import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { readLoginItem, writeLoginItem } from './login-item'
 import { writePersistedThemeSource } from './theme'
-import { pointState, setPointEnabled } from './point-and-ask'
+import { pointHud, pointState, setPointEnabled } from './point-and-ask'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
 import { openNotificationSettings, requestNotifications } from './notification-permission'
@@ -57,6 +57,17 @@ export const appChannels = {
   'app:relaunch': () => relaunchApp(),
   'point:state': () => pointState(),
   'point:setEnabled': (_e: unknown, enabled: unknown) => setPointEnabled(enabled === true),
+  'point:hudAsk': () => pointHud.ask(),
+  'point:hudSend': (_e: unknown, question: unknown, teamId: unknown, sessionId: unknown) =>
+    typeof question === 'string' &&
+    typeof teamId === 'string' &&
+    pointHud.send(question, teamId, typeof sessionId === 'string' ? sessionId : null),
+  'point:hudClose': () => pointHud.close(),
+  'point:hudRetry': () => pointHud.retry(),
+  'point:hudMouse': (_e: unknown, captures: unknown) => pointHud.capturesMouse(captures === true),
+  'point:hudOpenNuphos': (_e: unknown, path: unknown) =>
+    pointHud.openNuphos(typeof path === 'string' && path.startsWith('/') ? path : null),
+  'point:hudMicrophoneSettings': () => pointHud.openMicrophoneSettings(),
   'atlas:listPersonalCredentials': () => atlas.listPersonalCredentials(),
   'atlas:startPersonalCredential': (
     _e: unknown,
