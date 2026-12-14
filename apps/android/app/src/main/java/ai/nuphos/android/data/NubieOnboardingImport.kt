@@ -82,7 +82,8 @@ object NubieOnboardingImport {
         picks: List<String>,
     ): OnboardingBotChat {
         val picked = OnboardingConnectors.connectable(picks)
-        val archive = zip(bundle(template, language, picked))
+        // Named before preview: apply starts the Bot's first turn, which introduces it by this name (#7009).
+        val archive = zip(bundle(template, title, language, picked))
         val query = listOf("teamId" to teamId, "runtimeId" to runtime.id, "agentRuntime" to runtime.provider)
         val batch = decode(AgentChatApi.send("POST", "agent/bot-imports/preview", token, query, zip = archive))
         val previewed = batch.items.firstOrNull { it.key == KEY } ?: throw NuphosApi.Failure.InvalidResponse
@@ -119,10 +120,10 @@ object NubieOnboardingImport {
     }
 
     /**
-     * The manifest: the template with the greeting and the language and onboarding notes added to its
-     * instructions, keys sorted as iOS encodes it. [language] is an [OnboardingLanguage] code.
+     * The manifest: the template under the picked [name], with the greeting and the language and onboarding
+     * notes added to its instructions, keys sorted as iOS encodes it. [language] is an [OnboardingLanguage] code.
      */
-    fun bundle(template: String, language: String, connectors: List<OnboardingConnectors.Tool>): String {
+    fun bundle(template: String, name: String, language: String, connectors: List<OnboardingConnectors.Tool>): String {
         val manifest = Json.parseToJsonElement(template).jsonObject
         val bots = manifest["bots"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse
         val index = bots.indexOfFirst { (it as? JsonObject)?.get("key")?.jsonPrimitive?.contentOrNull == KEY }
@@ -136,6 +137,7 @@ object NubieOnboardingImport {
         val original = bot["instructions"]?.jsonPrimitive?.contentOrNull ?: throw NuphosApi.Failure.InvalidResponse
         val instructions = listOf(languageLine, original, OnboardingConnectors.instructions(connectors)).joinToString("\n\n")
         val updated = JsonObject(bot + mapOf(
+            "name" to JsonPrimitive(name),
             "greeting" to JsonPrimitive(OnboardingConnectors.greeting(traditionalChinese, connectors)),
             "instructions" to JsonPrimitive(instructions),
         ))

@@ -1,10 +1,10 @@
 ---
 title: "Migrate from Conductor Cloud"
-description: "Conductor Cloud has shut down. Continue the work you saved from it with your team in Nuphos, on a Box or your own machines."
+description: "Conductor Cloud has shut down. Continue the work you saved from it with your team in Nuphos, on a computer from Nuphos or your own machines."
 ---
 
 This page helps you continue work you saved from Conductor Cloud in
-[Nuphos](https://nuphos.ai), with your team, on a Box (cloud computer) or on
+[Nuphos](https://nuphos.ai), with your team, on a computer from Nuphos or on
 machines you run.
 
 [Conductor announced](https://www.conductor.build/changelog) on November 4, 2026
@@ -26,11 +26,11 @@ that it is joining Meta and that Conductor Cloud would shut down.
 | Conductor Cloud | Nuphos |
 | --- | --- |
 | Organization | [Team](/team/members-and-roles), with Admin, Editor and Viewer roles |
-| Cloud workspace in a Linux sandbox | A [Task](/use/tasks) on a **Box (cloud computer)**, which Nuphos runs for your team |
-| Cloud Computer (shared repos, software and setup) | A Box you share with the whole team or chosen people |
+| Cloud workspace in a Linux sandbox | A [Task](/use/tasks) on a **computer from Nuphos**, which Nuphos runs for your team |
+| Cloud Computer (shared repos, software and setup) | A computer from Nuphos you share with the whole team or chosen people |
 | Repositories from GitHub | The [GitHub connector](/connectors/github), limited to the repositories you choose |
 | Shared chats, following and **Reassign to** | Shared Tasks: invite teammates and steer the same agent together |
-| Local and cloud workspaces | Runtimes on your laptop, your own server or a Box. A Task can move between them |
+| Local and cloud workspaces | Runtimes on your laptop, your own server or a computer from Nuphos. A Task can move between them |
 | Routines | [Triggers](/agent/triggers): cron, webhook and database alert |
 | Open via SSH, sync to a local directory | The computer's [remote desktop](/use/desktop-tour#remote-desktops), opened from a Task |
 | iOS app | [Nuphos iOS app](https://apps.apple.com/app/nuphos/id6812533633) |
@@ -67,9 +67,9 @@ Collect what you took out of Conductor Cloud before it shut down:
   <Step title="Add a computer and a runtime">
     Open **Computers & runtimes → Add computer** and choose where agents run:
 
-    - **Rent a computer from Nuphos** adds a Box. Pick a name, a size and who
-      can use it. Agents keep working when everyone's laptop is closed. Only an
-      Admin can add a Box.
+    - **Rent a computer from Nuphos** adds a computer that Nuphos runs. Pick a
+      name, a size and who can use it. Agents keep working when everyone's
+      laptop is closed. Only an Admin can rent one.
     - **Your own computer** adds a server you manage, for example in your own
       cloud account. See
       [Run this computer as a runtime](/developers/cli#run-this-computer-as-a-runtime).
@@ -102,14 +102,15 @@ You'll know it worked when your runtime shows **Online** under **Settings →
 Computers** and a Task on it can see your repositories.
 
 <Info>
-  A Box is billed through your team's computer plan, which an Admin chooses. The
-  plan limits the total vCPUs of running Boxes, not the number of members. See
+  A computer from Nuphos is billed through your team's computer plan, which an
+  Admin chooses. The plan limits the total vCPUs of running computers, not the
+  number of members. See
   [Plans & billing](/billing).
 </Info>
 
 ## 3. Continue each branch
 
-For each branch you pushed, start a Task on your Box or server and tell it
+For each branch you pushed, start a Task on your computer from Nuphos or server and tell it
 where to pick up:
 
 > "Check out branch `fix-login-redirect` of `acme/web` in a new worktree, read
@@ -120,7 +121,7 @@ If you have your data export, attach the relevant part of a chat to the first
 message with **+** → **Attach** so the agent has the history.
 
 If you transferred a workspace to your Mac, you can keep working on it there,
-then move the Task to a Box or server later from its runtime menu.
+then move the Task to a computer from Nuphos or server later from its runtime menu.
 
 <Note>
   If the branch has an open pull request, keep pushing to the same branch so the
@@ -159,7 +160,7 @@ in `acme/web`, run the tests, and open a pull request if they pass."
     Mac and its Claude Code history appears under **+** → **Continue a Claude
     Code session**, you can continue it in Nuphos.
   </Accordion>
-  <Accordion title="Do I have to use a Box?">
+  <Accordion title="Do I have to rent a computer from Nuphos?">
     No. Agents can run on a server you manage, including one in your own cloud
     account, or on a Mac running the desktop app. You can mix them in one team.
   </Accordion>
@@ -195,7 +196,7 @@ join the [Discord](https://nuphos.ai/dc).
     Move local Conductor workspaces from your Mac.
   </Card>
   <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
-    Choose between a Box, your laptop and your own server.
+    Choose between a computer from Nuphos, your laptop and your own server.
   </Card>
   <Card title="Triggers" icon="clock" href="/agent/triggers">
     Run agents on a schedule or from a webhook.
