@@ -15,8 +15,7 @@ const MAX_INPUT_CHARS = 64 * 1024
 /**
  * The main process holds the authenticated socket of each desktop view, as it
  * does for runtime terminals; the renderer sees frames by view id and feeds its
- * viewer through them. The backend sends the desktop's bytes as binary; input stays
- * base64 text.
+ * noVNC through them. Frames stay base64 text end to end.
  */
 export class RuntimeDesktopSessions {
   private readonly sessions = new Map<string, Session>()
@@ -40,11 +39,8 @@ export class RuntimeDesktopSessions {
     )
 
     if (target.deviceId) url.searchParams.set('device', target.deviceId)
-    url.searchParams.set('binary', '1')
 
     const socket = dialBackend(url, { authorization: `Bearer ${account.token}` })
-
-    socket.binaryType = 'arraybuffer'
     const send = (event: RuntimeDesktopEvent) => {
       if (!owner.isDestroyed()) owner.send('runtime-desktop:event', event)
     }
@@ -56,7 +52,7 @@ export class RuntimeDesktopSessions {
     })
     socket.addEventListener('open', () => send({ id, type: 'open' }))
     socket.addEventListener('message', (event) => {
-      send({ id, type: 'data', data: event.data as string | ArrayBuffer })
+      if (typeof event.data === 'string') send({ id, type: 'data', data: event.data })
     })
     socket.addEventListener('close', () => {
       this.close(owner, id)
