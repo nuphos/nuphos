@@ -1,5 +1,5 @@
 import { routeSlackDestination } from '@/lib/slack/agent-outbound/route-destination'
-import { listSlackHistoryFiles, placeSlackHistoryFiles } from '@/routes/slack/attachments'
+import { listSlackHistoryFiles, placeSlackHistoryFiles } from '@/routes/slack/history-files'
 
 import type {
   SlackOutboundArgs,

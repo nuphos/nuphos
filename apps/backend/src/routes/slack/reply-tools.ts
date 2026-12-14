@@ -4,7 +4,7 @@ import {
   removeSlackReaction,
   searchSlackAssistantContext,
 } from '@/lib/slack/api'
-import { listSlackHistoryFiles, placeSlackHistoryFiles } from '@/routes/slack/attachments'
+import { listSlackHistoryFiles, placeSlackHistoryFiles } from '@/routes/slack/history-files'
 import { normalizeEmojiName } from '@/routes/slack/shared'
 
 import type { InboundFile } from '@/lib/agent/inbound-files'
