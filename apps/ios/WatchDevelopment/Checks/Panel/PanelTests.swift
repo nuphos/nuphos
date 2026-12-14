@@ -21,6 +21,29 @@ final class PanelTests: XCTestCase {
         add(shot)
     }
 
+    /// The portrait (picture and name) is the same size whether or not a pager and its page dots sit below it.
+    @MainActor func testPortraitSizeIgnoresPageDots() {
+        continueAfterFailure = false
+        for size in ["162x197"] {
+            var faces: [CGSize] = []
+            for mode in ["", "switch"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["picker", mode, "dots"] + []
+                app.launch()
+                let face = app.descendants(matching: .any).matching(identifier: "portrait-face").firstMatch
+                XCTAssertTrue(face.waitForExistence(timeout: 6), "\(size) \(mode)")
+                faces.append(face.frame.size)
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "23-PortraitSize-\(size)-" + (mode.isEmpty ? "single" : "pager")
+                shot.lifetime = .keepAlways
+                add(shot)
+                app.terminate()
+            }
+            XCTAssertEqual(faces[0].width, faces[1].width, accuracy: 0.5, "width at \(size)")
+            XCTAssertEqual(faces[0].height, faces[1].height, accuracy: 0.5, "height at \(size)")
+        }
+    }
+
     @MainActor func testPagingPortrait() {
         let app = XCUIApplication()
         let box = picker(app)

@@ -31,6 +31,8 @@ import SwiftUI
                         result = item.id == roster[position.wrappedValue].id ? item.name : "incorrect"
                     }, loadMore: { _ in result = "unexpected" }, section: section)
                 }
+                // The watch pager keeps a strip for its page dots. `dots` makes the panel do the same.
+                .padding(.bottom, args.contains("dots") && switching ? 7 : 0)
                 .frame(width: 162, height: 197)
                 .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
                 .accessibilityElement(children: .contain).accessibilityIdentifier("picker")
