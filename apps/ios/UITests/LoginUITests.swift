@@ -41,16 +41,37 @@ final class LoginUITests: XCTestCase {
         code.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertEqual(code.value as? String, "12")
         code.typeText("3456")
-        XCTAssertEqual(code.value as? String, "123456")
         capture("Six-digit code entered")
         XCTAssertTrue(app.staticTexts["login.error"].waitForExistence(timeout: 5))
         XCTAssertTrue(code.exists)
-        XCTAssertTrue(app.buttons["login.submit"].isEnabled)
+        XCTAssertNotEqual(code.value as? String, "123456", "A refused code is offered again")
+        XCTAssertFalse(app.buttons["login.submit"].isEnabled)
         app.swipeUp()
         app.buttons["login.change-email"].tap()
         XCTAssertTrue(email.waitForExistence(timeout: 5))
         XCTAssertEqual(email.value as? String, "alex@example.com")
         XCTAssertTrue(app.buttons["login.submit"].exists)
+    }
+
+    /// The server takes the code, then the sign-in cannot finish: the code screen says why and drops
+    /// the spent code rather than offer it again (#7035).
+    func testACodeTheServerTookShowsWhySignInDidNotFinish() {
+        let app = launch(fixtureName: "spent-code-responses.json")
+        let email = app.textFields["login.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        email.tap()
+        email.typeText("alex@example.com")
+        app.buttons["login.submit"].tap()
+        let code = app.textFields["login.code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.tap()
+        code.typeText("123456")
+        let error = app.staticTexts["login.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15), "The code screen hides why the sign-in did not finish")
+        XCTAssertTrue(error.label.contains("The server is unavailable"), error.label)
+        XCTAssertNotEqual(code.value as? String, "123456", "The spent code is offered again")
+        XCTAssertFalse(app.buttons["login.submit"].isEnabled)
+        capture("Code screen after a sign-in that could not finish")
     }
 
     func testAddingAccountStartsWithAnEmptyEmailForm() {

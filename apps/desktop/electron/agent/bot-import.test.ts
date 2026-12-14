@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, before, mock, test } from 'node:test'
 
+import { strFromU8, unzipSync } from 'fflate'
+
 let chooseBotImport: typeof import('./bot-import.ts').chooseBotImport
+let previewStarterBot: typeof import('./bot-import.ts').previewStarterBot
 const target = { teamId: 'team', runtimeId: 'runtime-1', agentRuntime: 'claude-code' as const }
 const template = { id: 'starter', version: '1' }
 let picked = ''
@@ -26,7 +29,7 @@ before(async () => {
   mock.module('./bot-templates.ts', {
     namedExports: { botTemplateBundle: () => Promise.resolve(new Uint8Array([80, 75, 5, 6])) },
   })
-  ;({ chooseBotImport } = await import('./bot-import.ts'))
+  ;({ chooseBotImport, previewStarterBot } = await import('./bot-import.ts'))
 })
 
 afterEach(() => mock.restoreAll())
@@ -79,4 +82,21 @@ test('a picked ZIP over 100 MB is refused, and one of exactly 100 MB is sent', a
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('the starter Bot is previewed under the picked name, which its template never overrides', async () => {
+  const sent = mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(Response.json({ id: 'batch', items: [] })),
+  )
+
+  await previewStarterBot(target, { name: 'Ada', locale: 'en', connectorNames: [] })
+
+  const body = sent.mock.calls[0]!.arguments[1]!.body as Uint8Array
+  const manifest = JSON.parse(strFromU8(unzipSync(body)['manifest.json']!)) as {
+    bots: { name: string; instructions: string }[]
+  }
+
+  // Apply starts the Bot's first turn, which introduces it by this name (#7009).
+  assert.equal(manifest.bots[0]!.name, 'Ada')
+  assert.doesNotMatch(manifest.bots[0]!.instructions, /Nubie the First/u)
 })

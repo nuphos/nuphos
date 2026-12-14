@@ -1865,14 +1865,6 @@ jobs:
           npm install -g @openai/codex@0.170.0
           echo "CODEX_BIN=$(npm prefix -g)\\codex.cmd" >> "$GITHUB_ENV"
           "$(npm prefix -g)/codex.cmd" --version
-      # Real Codex saves each login by renaming a new auth.json over the old one (#2653).
-      # Evidence for the change that moved the login to a hard link, so only when its files change.
-      - name: Before (main) Codex cannot save a login over the hard link
-        if: env.CODEX_LOGIN == 'true'
-        working-directory: apps/desktop/electron/main/local-runtime
-        run: |
-          git show origin/main:apps/desktop/electron/main/local-runtime/agent-home.ts > agent-home.main.ts
-          LINK_MODULE=agent-home.main.ts EXPECT=refused node --test ../../../scripts/windows-codex-login-link.ts
       - name: After (this branch) the newer login reaches the owner and stays
         if: env.CODEX_LOGIN == 'true'
         working-directory: apps/desktop/electron/main/local-runtime

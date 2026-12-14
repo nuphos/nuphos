@@ -32,8 +32,8 @@ class RemovedTeamFixtureDeviceTest {
     private val token = "synthetic-removed-team"
     private val teamA = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Team A")
     private val teamB = Team("bbbbbbbbbbbbbbbbbbbbbbbb", "Team B")
-    /** The teams the server lists now; team A refuses its lists either way. */
-    @Volatile private var listed = listOf(teamB)
+    /** The teams the server lists, set before the store reads them; team A refuses its lists either way. */
+    private var listed = emptyList<Team>()
     private val teamReads = CopyOnWriteArrayList<Long>()
     private val listReads = CopyOnWriteArrayList<String>()
     private lateinit var store: AgentStore
@@ -44,11 +44,11 @@ class RemovedTeamFixtureDeviceTest {
 
     private fun team(t: Team) = """{"id":"${t.id}","name":"${t.name}"}"""
 
+    private val context = object : ContextWrapper(inst.targetContext) {
+        override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("removed-team-fixture", mode)
+    }
+
     @Before fun before() {
-        val target = inst.targetContext
-        val context = object : ContextWrapper(target) {
-            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("removed-team-fixture", mode)
-        }
         context.getSharedPreferences("", Context.MODE_PRIVATE).edit().clear().commit()
         val field = Http::class.java.getDeclaredField("client").also { it.isAccessible = true }
         original = field.get(null) as OkHttpClient
@@ -74,6 +74,11 @@ class RemovedTeamFixtureDeviceTest {
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
                 .body(body.toResponseBody(Http.jsonMedia)).build()
         }.build())
+    }
+
+    /** Showing A starts the first read at once, so the server's teams are set first. */
+    private fun start(server: List<Team>) {
+        listed = server
         inst.runOnMainSync {
             savedAccess = access().value
             AiAccess.activate(token); AiAccess.grant(token)
@@ -84,8 +89,8 @@ class RemovedTeamFixtureDeviceTest {
     }
 
     @After fun after() {
-        inst.runOnMainSync {
-            if (::store.isInitialized) store.disposeForConsent()
+        if (::store.isInitialized) inst.runOnMainSync {
+            store.disposeForConsent()
             access().value = savedAccess
         }
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
@@ -102,6 +107,7 @@ class RemovedTeamFixtureDeviceTest {
     }
 
     @Test fun aRefusedHistoryReadMovesToATeamStillListed() {
+        start(listOf(teamB))
         onMain { reload() }
         waitFor(10_000) { selected() == teamB.id }
         assertEquals("The store stayed on the team that refuses its lists", teamB.id, selected())
@@ -112,6 +118,7 @@ class RemovedTeamFixtureDeviceTest {
     }
 
     @Test fun aRefusedChatsReadMovesToATeamStillListed() {
+        start(listOf(teamB))
         onMain { loadChannels() }
         waitFor(10_000) { selected() == teamB.id }
         assertEquals("The store stayed on the team that refuses its lists", teamB.id, selected())
@@ -119,7 +126,7 @@ class RemovedTeamFixtureDeviceTest {
     }
 
     @Test fun aRefusalFromATeamStillListedReadsTheMembershipsOnceIn30Seconds() {
-        listed = listOf(teamA, teamB)
+        start(listOf(teamA, teamB))
         val end = System.currentTimeMillis() + 8_000
         while (System.currentTimeMillis() < end) { onMain { reload(); loadChannels() }; Thread.sleep(500) }
         Thread.sleep(2_000)

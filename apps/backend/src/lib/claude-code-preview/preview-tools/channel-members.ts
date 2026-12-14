@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { getConversationBySessionId } from '@/lib/agent/db'
+import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
 import { isChannel } from '@/lib/agent/db/channels'
@@ -128,6 +128,18 @@ export async function addableBots(
   }
 
   return agents
+}
+
+/** Whether these Bots are one Bot, and a teammate's: asked alone, it is their direct chat. */
+export async function onlyTeammatesBot(ids: string[], userId: string) {
+  if (ids.length !== 1) return false
+
+  return Boolean(
+    await agentConversations().findOne(
+      { sessionId: ids[0], userId: { $ne: userId } },
+      { projection: { _id: 1 } },
+    ),
+  )
 }
 
 // A refusal is the answer the agent needs, so it gets the reason.

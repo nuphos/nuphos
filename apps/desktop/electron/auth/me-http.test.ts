@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, mock, test } from 'node:test'
 
-import yaml from 'js-yaml'
+import * as yaml from 'js-yaml'
 
 // The probe end to end: the real fetch classification, the real sign-in file,
 // and the decision of what that failure does to the saved sign-in.

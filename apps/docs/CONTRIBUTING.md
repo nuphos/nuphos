@@ -34,9 +34,13 @@ Assume the reader has never used Nuphos and is not an engineer.
   [Concepts](concepts.mdx) page, for example "A **Bot** is an AI teammate that
   remembers your work."
 - **Use the same words everywhere.** Write Bot, Task, Group Chat, Inbox,
-  computer, Box (cloud computer), runtime, connector, personal account, Admin,
-  Editor and Viewer. Do not write device or workspace, and do not write session
-  when you mean a chat or a Task.
+  computer, runtime, connector, personal account, Admin, Editor and Viewer. Do
+  not write device or workspace, and do not write session when you mean a chat
+  or a Task.
+- **A computer is a computer.** A laptop, a server and a computer rented from
+  Nuphos are all a computer. When where it came from matters, say "a computer
+  from Nuphos". Do not write Box, and do not use the cloud provider's name as a
+  product name.
 - **Leave out internal words.** Do not use terms such as tunnel, ACP, pong,
   instabox, journal, generalAccess or participantIds. Say what the reader sees
   instead, for example "Nuphos can't reach that computer."

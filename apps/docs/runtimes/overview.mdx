@@ -1,19 +1,18 @@
 ---
 title: "Computers and runtimes"
-description: "Choose where your agents run: a Box (cloud computer), your laptop or your own server, and add Claude Code, Codex and more."
+description: "Choose where your agents run: a computer from Nuphos, your laptop or your own server, and add Claude Code, Codex and more."
 ---
 
 This page helps you decide where your agents run and add the coding tools they
 run with. Read it before you add your first computer, or when you want work to
 keep going while your laptop is closed.
 
-Three words describe where work happens. The [Glossary](/concepts) has the full
+Two words describe where work happens. The [Glossary](/concepts) has the full
 list.
 
-- A **computer** is a machine that runs your agents. It can be a Box, your
-  laptop with the Nuphos desktop app, or a server you run.
-- A **Box (cloud computer)** is a computer Nuphos runs for your team. It stays
-  online 24/7 and has its own desktop. You rent one from Nuphos.
+- A **computer** is a machine that runs your agents. It can be your laptop
+  with the Nuphos desktop app, a server you run, or a computer you rent from
+  Nuphos, which stays online 24/7 and has its own desktop.
 - A **runtime** is one coding tool, such as Claude Code or Codex, installed
   and signed in on a computer. Every Bot and Task runs on one runtime.
 
@@ -21,7 +20,7 @@ list.
 
 | Computer | Stays online when your laptop sleeps | Who can add it | Best for |
 | --- | --- | --- | --- |
-| **Box (cloud computer)** | Yes | An Admin | Bots, triggers and long Tasks that run all day |
+| **A computer from Nuphos** | Yes | An Admin | Bots, triggers and long Tasks that run all day |
 | **Your laptop** | No | Any member | Trying Nuphos, and Tasks on code you have open |
 | **Your own server** | Yes, if the server stays on | Any member | 24/7 work on hardware or a cloud account you already have |
 
@@ -31,8 +30,8 @@ on Windows and Linux). Each computer has a card that lists its runtimes and
 their status.
 
 <Frame caption="Settings → Computers lists each computer, its status, and its installed runtimes.">
-  <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and Studio Box (Running)" />
-  <img className="hidden dark:block" src="/images/shots/computers-overview-dark.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and Studio Box (Running)" />
+  <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and a computer from Nuphos (Running)" />
+  <img className="hidden dark:block" src="/images/shots/computers-overview-dark.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and a computer from Nuphos (Running)" />
 </Frame>
 
 - To use your laptop, see [Use your laptop](/runtimes/your-laptop).
@@ -44,7 +43,7 @@ their status.
 Each runtime signs in with your own account at its provider. Nuphos does not
 replace that account.
 
-| Runtime | Signs in with | On a Box | On your own computer |
+| Runtime | Signs in with | On a computer from Nuphos | On your own computer |
 | --- | --- | --- | --- |
 | **Claude Code** | Your Claude account, or a token from Vault | Yes | Yes |
 | **Codex** | Your ChatGPT account | Yes | Yes |
@@ -66,16 +65,17 @@ Bot's owner can change them.
 
 You need an account with the runtime's provider, such as Claude or ChatGPT.
 Anyone can add a runtime to a computer they manage. Only an **Admin** can rent
-a Box.
+a computer from Nuphos.
 
 <Steps>
   <Step title="Open your computers">
     Open **Settings → Computers** (**⌘⇧E**). If the computer is not listed
     yet, choose **Add computer** and pick one:
 
-    - **Rent a computer from Nuphos** adds a Box. Pick a name, a size and who
-      can use it, then choose **Create computer**. Only Admins see this choice.
-      The first Box asks an Admin to choose a computer plan.
+    - **Rent a computer from Nuphos** adds a computer that Nuphos runs. Pick a
+      name, a size and who can use it, then choose **Create computer**. Only
+      Admins see this choice. The first one asks an Admin to choose a computer
+      plan.
     - **Your own computer** adds a laptop or server you run. See
       [Use your own server](/runtimes/your-server).
 
@@ -148,10 +148,11 @@ they start a Task.
 
 In **Settings → Computers**, you see only the computers you own or that are
 shared with you. **Remove computer** (for a personal laptop or server) and
-**Delete** (confirming **Delete computer**, for a Box) appear only for the
-computer's owner. An Admin cannot run work on a teammate's computer or Box
-unless it is shared with them (the backend API allows an Admin to delete a team
-Box, while personal laptops and servers can only be removed by their owner).
+**Delete** (confirming **Delete computer**, for a computer from Nuphos) appear
+only for the computer's owner. An Admin cannot run work on a teammate's computer
+unless it is shared with them (the backend API allows an Admin to delete a
+computer the team rents from Nuphos, while laptops and servers can only be
+removed by their owner).
 
 ## When a runtime runs out
 
@@ -180,8 +181,8 @@ copying every connected account onto the computer. See
 
 Model usage runs on the account the runtime signs in with, such as your Claude
 or ChatGPT plan. It does not use Nuphos credits. Your provider's terms and
-limits apply, and Nuphos does not exempt you from them. A Box is billed through
-your team's computer plan. See [Plans & billing](/billing).
+limits apply, and Nuphos does not exempt you from them. A computer from Nuphos is
+billed through your team's computer plan. See [Plans & billing](/billing).
 
 ## Move a Task to another computer
 
@@ -196,12 +197,12 @@ computer until the new one has everything the Task needs.
   your laptop is awake. See [Use your laptop](/runtimes/your-laptop).
 - Nuphos does not install the Cursor, CodeBuddy or MiniMax Code CLIs on
   Windows.
-- A self-hosted Nuphos rents Boxes only if `INSTABOX_API_KEY` is set on the
+- A self-hosted Nuphos rents out computers only if `INSTABOX_API_KEY` is set on the
   server or an Admin connects the team's own instabox account (see
   [Bring your own instabox account](/connectors/instabox)). Otherwise use your
   own servers instead — see [Self-host Nuphos](/developers/self-host).
-- The transcript is not a backup of a computer's disk. Deleting a Box deletes
-  its files.
+- The transcript is not a backup of a computer's disk. Deleting a computer from
+  Nuphos deletes its files.
 
 ## Next steps
 
@@ -213,6 +214,6 @@ computer until the new one has everything the Task needs.
     Keep a computer online 24/7 with one command or Docker.
   </Card>
   <Card title="Plans & billing" icon="credit-card" href="/billing">
-    See what a Box costs and how computer plans work.
+    See what a computer from Nuphos costs and how computer plans work.
   </Card>
 </CardGroup>
