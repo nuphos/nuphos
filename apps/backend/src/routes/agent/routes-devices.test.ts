@@ -707,27 +707,30 @@ describe('agent device routes', () => {
     expect(calls).toEqual([])
   })
 
-  test('POST /devices/boxes is 503 without a Box provider', async () => {
-    const response = await buildApp().request('/agent/devices/boxes', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{}',
+  // Older clients create under `/devices/boxes`; both paths answer the same.
+  for (const path of ['/agent/devices', '/agent/devices/boxes']) {
+    test(`POST ${path} is 503 without the provider`, async () => {
+      const response = await buildApp().request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      })
+
+      expect(response.status).toBe(503)
     })
 
-    expect(response.status).toBe(503)
-  })
+    test(`POST ${path} needs a team the caller belongs to`, async () => {
+      const calls: string[] = []
+      const response = await buildApp(fakeBox(calls)).request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ label: 'Build machine' }),
+      })
 
-  test('POST /devices/boxes needs a team the caller belongs to', async () => {
-    const calls: string[] = []
-    const response = await buildApp(fakeBox(calls)).request('/agent/devices/boxes', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ label: 'Build box' }),
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
     })
-
-    expect(response.status).toBe(400)
-    expect(calls).toEqual([])
-  })
+  }
 
   test('Box pause, resume and delete go through the provider for the caller device', async () => {
     const calls: string[] = []
@@ -1058,7 +1061,7 @@ describe('agent device routes', () => {
     const calls: string[] = []
     const app = buildApp(fakeBox(calls))
     const create = (access?: { everyone: boolean; userIds: string[] }) =>
-      app.request('/agent/devices/boxes', {
+      app.request('/agent/devices', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ teamId: 'team-1', label: 'Shared box', vcpus: 4, access }),

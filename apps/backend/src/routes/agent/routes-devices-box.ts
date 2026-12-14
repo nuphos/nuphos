@@ -111,32 +111,35 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     })
   })
 
-  // A Box: a cloud machine made for this user, joined with its own one-time token. With
-  // `instaboxAccountId` it is on that team account, which instabox bills, not the deployment's.
-  routes.post('/devices/boxes', zv('json', boxCreateSchema), async (c) => {
-    const box = requireBoxes()
-    const { label, teamId: requestedTeamId, vcpus, access: requested } = c.req.valid('json')
-    const teamId = readTeamIdCandidate(c, requestedTeamId)
+  // A computer from Nuphos: a cloud machine made for this user, joined with its own one-time
+  // token. With `instaboxAccountId` it is on that team account, which instabox bills, not the
+  // deployment's. Older clients ask under `/devices/boxes`.
+  for (const path of ['/devices', '/devices/boxes']) {
+    routes.post(path, zv('json', boxCreateSchema), async (c) => {
+      const box = requireBoxes()
+      const { label, teamId: requestedTeamId, vcpus, access: requested } = c.req.valid('json')
+      const teamId = readTeamIdCandidate(c, requestedTeamId)
 
-    if (!teamId)
-      throw new AppError(400, 'team_required', 'A computer from Nuphos is made in a team')
-    if ((await deps.access.role(c.get('userId'), teamId)) !== 'ADMINISTRATOR')
-      throw new AppError(
-        403,
-        'forbidden',
-        'Only team administrators can create a computer from Nuphos',
+      if (!teamId)
+        throw new AppError(400, 'team_required', 'A computer from Nuphos is made in a team')
+      if ((await deps.access.role(c.get('userId'), teamId)) !== 'ADMINISTRATOR')
+        throw new AppError(
+          403,
+          'forbidden',
+          'Only team administrators can create a computer from Nuphos',
+        )
+      // Stored with the machine itself, so it is never made without the access asked for.
+      const shared = requested && memberAccess(await deps.teamMembers(teamId), requested)
+      const device = await box.create(
+        c.get('userId'),
+        teamId,
+        label ?? nextBoxLabel((await deps.listDevices(c.get('userId'))).map((d) => d.label)),
+        { vcpus, shared, accountId: c.req.valid('json').instaboxAccountId },
       )
-    // Stored with the Box itself, so a Box is never made without the access asked for.
-    const shared = requested && memberAccess(await deps.teamMembers(teamId), requested)
-    const device = await box.create(
-      c.get('userId'),
-      teamId,
-      label ?? nextBoxLabel((await deps.listDevices(c.get('userId'))).map((d) => d.label)),
-      { vcpus, shared, accountId: c.req.valid('json').instaboxAccountId },
-    )
 
-    return c.json(await viewOrGone(device), 201)
-  })
+      return c.json(await viewOrGone(device), 201)
+    })
+  }
 
   // Desktop 0.130 and older ask here for an instabox link to a Box's desktop, which instabox
   // no longer gives a workspace key (#4100). Whoever manages it now opens it through its host,
