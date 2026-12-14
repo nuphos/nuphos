@@ -2,9 +2,10 @@ import clsx from 'clsx'
 import { useState } from 'react'
 
 import { runtimeAllows } from '../../../lib/runtimeExecution'
+import { CallBar } from '../../live-voice/CallBar'
 
 import { AttachmentChips } from './composerAttachments'
-import { ComposerEditor, ComposerSendControls, ComposerTools } from './composerControls'
+import { ComposerEditor, ComposerTools } from './composerControls'
 import { ComposerOverlays } from './ComposerOverlays'
 import { BypassControlMenu, ComposerAttachmentMenu } from './composerMenus'
 import { CredentialSelectorButton } from './CredentialSelectorButton'
@@ -13,6 +14,7 @@ import { runtimeSendRefusal } from './queuedAutoSend'
 import { ReadOnlyConversationNotice } from './ReadOnlyNotice'
 import { runtimeControlSendBlock, shouldSwitchAgent } from './runtimeControlSignOut'
 import { RuntimeSelector } from './RuntimeSelector'
+import { ComposerSendControls } from './ComposerSendControls'
 import { useComposerActions } from './useComposerActions'
 import { useComposerDraft } from './useComposerDraft'
 import { useComposerMentions } from './useComposerMentions'
@@ -172,6 +174,7 @@ export function Composer({
       )}
     >
       <div className="relative w-full">
+        {modelSession && <CallBar sessionId={modelSession.sessionId} />}
         {queued}
         <ComposerOverlays
           {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
@@ -287,7 +290,7 @@ export function Composer({
               onSubmit={() => actions.submit()}
               onQueue={() => actions.submit('queue')}
               onStop={onStop}
-              voice={{ editor: state.ref, teamId: mentionScope?.teamId }}
+              voice={{ editor: state.ref, teamId: mentionScope?.teamId, call: modelSession }}
             />
           </div>
         </div>

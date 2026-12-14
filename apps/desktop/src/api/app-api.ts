@@ -28,7 +28,8 @@ export const appApi = {
   appRequestNotifications: () => window.api.appRequestNotifications(),
   appOpenNotificationSettings: () => window.api.appOpenNotificationSettings(),
   appMacPermissions: () => window.api.appMacPermissions(),
-  appAskMacPermission: (permission: MacPermission) => window.api.appAskMacPermission(permission),
+  appAskMacPermission: (permission: MacPermission | 'microphone') =>
+    window.api.appAskMacPermission(permission),
   appRevealMacApp: () => window.api.appRevealMacApp(),
   appRelaunch: () => window.api.appRelaunch(),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
