@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${SIMULATOR_ID:?Select an iPhone simulator}"
+mkdir -p build/Panel
+cp Checks/Panel/{Host.swift,PanelTests.swift,project.yml} build/Panel/
+cp Wire/WatchInput.swift build/Panel/Common.swift
+cp Wire/LiveWire.swift build/Panel/
+cp Watch/WatchTheme.swift build/Panel/Design.swift
+cp Watch/BotPicker.swift build/Panel/
+cp -R ../BotAvatars/BotAvatars.xcassets build/Panel/
+python3 - <<'PY'
+from pathlib import Path
+source = Path('Watch/Choices.swift').read_text()
+Path('build/Panel/Panel.swift').write_text('import SwiftUI\n'+source[source.index('struct ChoicePanel:'):])
+PY
+cd build/Panel
+xcodegen generate
+xcodebuild -project Panel.xcodeproj -scheme Panel -configuration Debug \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath "$PWD/Derived" \
+  -jobs 2 -parallel-testing-enabled NO test
