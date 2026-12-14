@@ -185,6 +185,18 @@ struct GwAttachment {
     status: Option<String>,
 }
 
+/// A local audio file the agent may hear as it is (see [`ContentBlock::Audio`]),
+/// unless STT is set up to turn it into a transcript instead.
+fn local_audio(att: &GwAttachment, stt_enabled: bool) -> Option<ContentBlock> {
+    if att.attachment_type != "audio" || stt_enabled {
+        return None;
+    }
+    Some(ContentBlock::Audio {
+        media_type: att.mime_type.clone(),
+        path: att.path.clone()?,
+    })
+}
+
 #[derive(Serialize)]
 struct GatewayReply {
     schema: String,
@@ -1025,6 +1037,11 @@ pub async fn run_gateway_adapter(
                                             continue;
                                         }
 
+                                        if let Some(block) = local_audio(att, stt_config.enabled) {
+                                            extra_blocks.push(block);
+                                            continue;
+                                        }
+
                                         // Read bytes: prefer file path (colocate), fallback to base64
                                         let bytes_result = if let Some(ref path) = att.path {
                                             tokio::fs::read(path).await.map_err(|e| e.to_string())
@@ -1534,6 +1551,11 @@ pub async fn process_gateway_event(
             continue;
         }
 
+        if let Some(block) = local_audio(att, ctx.stt_config.enabled) {
+            extra_blocks.push(block);
+            continue;
+        }
+
         let bytes_result = if let Some(ref path) = att.path {
             tokio::fs::read(path).await.map_err(|e| e.to_string())
         } else if !att.data.is_empty() {
@@ -1756,6 +1778,26 @@ fn format_size(n: u64) -> String {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn local_audio_is_sent_as_audio_unless_stt_transcribes_it() {
+        let att = GwAttachment {
+            attachment_type: "audio".into(),
+            filename: "clip.m4a".into(),
+            mime_type: "audio/mp4".into(),
+            data: String::new(),
+            size: 0,
+            path: Some("/tmp/clip.m4a".into()),
+            status: None,
+        };
+        assert!(matches!(
+            local_audio(&att, false),
+            Some(ContentBlock::Audio { ref path, .. }) if path == "/tmp/clip.m4a"
+        ));
+        assert!(local_audio(&att, true).is_none());
+        let inline = GwAttachment { path: None, ..att };
+        assert!(local_audio(&inline, false).is_none());
+    }
 
     #[test]
     fn line_cannot_stream_and_is_forced_send_once() {

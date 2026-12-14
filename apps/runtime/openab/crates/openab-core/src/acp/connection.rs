@@ -118,27 +118,61 @@ fn expand_env(val: &str) -> String {
 }
 use tokio::time::Instant;
 
-/// A content block for the ACP prompt — either text or image.
+/// The largest audio file sent inline. Base64 grows it by a third, and the whole
+/// prompt travels as one JSON-RPC line.
+pub const AUDIO_INLINE_LIMIT: u64 = 20 * 1024 * 1024;
+
+/// A content block for the ACP prompt.
 #[derive(Debug, Clone)]
 pub enum ContentBlock {
     Text { text: String },
     Image { media_type: String, data: String },
+    /// A local audio file. It is read only for an agent that advertises
+    /// `promptCapabilities.audio`; any other agent never receives it, as the ACP
+    /// spec requires, and still has whatever path the prompt names in text.
+    Audio { media_type: String, path: String },
 }
 
 impl ContentBlock {
-    pub fn to_json(&self) -> Value {
+    /// The block as ACP JSON, or `None` when this agent cannot take it.
+    pub async fn to_json(&self, supports_audio: bool) -> Option<Value> {
         match self {
-            ContentBlock::Text { text } => json!({
+            ContentBlock::Text { text } => Some(json!({
                 "type": "text",
                 "text": text
-            }),
-            ContentBlock::Image { media_type, data } => json!({
+            })),
+            ContentBlock::Image { media_type, data } => Some(json!({
                 "type": "image",
                 "data": data,
                 "mimeType": media_type
-            }),
+            })),
+            ContentBlock::Audio { media_type, path } => {
+                if !supports_audio {
+                    return None;
+                }
+                match read_audio(path).await {
+                    Ok(data) => Some(json!({
+                        "type": "audio",
+                        "data": data,
+                        "mimeType": media_type
+                    })),
+                    Err(e) => {
+                        tracing::warn!(error = %e, "audio block not sent");
+                        None
+                    }
+                }
+            }
         }
     }
+}
+
+async fn read_audio(path: &str) -> Result<String> {
+    let size = tokio::fs::metadata(path).await?.len();
+    if size > AUDIO_INLINE_LIMIT {
+        return Err(anyhow!("audio is {size} bytes, over {AUDIO_INLINE_LIMIT}"));
+    }
+    use base64::Engine;
+    Ok(base64::engine::general_purpose::STANDARD.encode(tokio::fs::read(path).await?))
 }
 
 /// Lock-free view of session activity, readable without the connection mutex.
@@ -516,6 +550,8 @@ pub struct AcpConnection {
     /// the history, which nobody here reads.
     supports_resume_session: bool,
     supports_steering: bool,
+    /// The agent advertises `promptCapabilities.audio`.
+    supports_audio: bool,
     /// Agent name from `initialize` (`agentInfo.name`), e.g. "Kiro CLI Agent".
     /// Used to gate agent-specific extension methods.
     pub agent_name: String,
@@ -985,6 +1021,7 @@ impl AcpConnection {
             supports_load_session: false,
             supports_resume_session: false,
             supports_steering: false,
+            supports_audio: false,
             agent_name: String::new(),
             config_options: Vec::new(),
             last_active: Instant::now(),
@@ -1156,10 +1193,15 @@ impl AcpConnection {
         self.supports_resume_session = result
             .and_then(|r| r.pointer("/agentCapabilities/sessionCapabilities/resume"))
             .is_some_and(|v| !v.is_null());
+        self.supports_audio = result
+            .and_then(|r| r.pointer("/agentCapabilities/promptCapabilities/audio"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         info!(
             agent = agent_name,
             load_session = self.supports_load_session,
             resume_session = self.supports_resume_session,
+            audio = self.supports_audio,
             "initialized"
         );
         Ok(())
@@ -1372,8 +1414,10 @@ impl AcpConnection {
 
         let id = self.next_id();
 
-        // Convert content blocks to JSON
-        let prompt_json: Vec<Value> = content_blocks.iter().map(|b| b.to_json()).collect();
+        let mut prompt_json = Vec::with_capacity(content_blocks.len());
+        for block in &content_blocks {
+            prompt_json.extend(block.to_json(self.supports_audio).await);
+        }
 
         let mut params = json!({
             "sessionId": session_id,
@@ -1957,6 +2001,93 @@ mod request_error_tests {
             }
             other => panic!("expected a closed connection, got {other:?}"),
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod audio_tests {
+    use super::{AcpConnection, ContentBlock, AUDIO_INLINE_LIMIT};
+    use serde_json::Value;
+
+    fn audio(path: &std::path::Path) -> ContentBlock {
+        ContentBlock::Audio {
+            media_type: "audio/mp4".into(),
+            path: path.to_string_lossy().into(),
+        }
+    }
+
+    /// The prompt an agent receives after answering `initialize` with `capabilities`.
+    async fn prompt_sent_to(capabilities: &str, blocks: Vec<ContentBlock>) -> Value {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("prompt");
+        let script = format!(
+            r#"read line; id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p'); printf '{{"jsonrpc":"2.0","id":%s,"result":{{"agentCapabilities":{capabilities}}}}}\n' "$id"; read line; printf '%s' "$line" > {}; sleep 5"#,
+            log.display()
+        );
+        let args = vec!["-c".to_string(), script];
+        let mut conn = AcpConnection::spawn("sh", &args, ".", &Default::default(), &[])
+            .await
+            .unwrap();
+        conn.initialize().await.unwrap();
+        conn.acp_session_id = Some("sid".into());
+        conn.session_prompt(blocks, None).await.unwrap();
+        for _ in 0..50 {
+            if let Ok(line) = std::fs::read_to_string(&log) {
+                if !line.is_empty() {
+                    let request: Value = serde_json::from_str(&line).unwrap();
+                    return request["params"]["prompt"].clone();
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        panic!("the agent never received the prompt")
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_listens_gets_the_audio_inline() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("clip.m4a");
+        std::fs::write(&file, b"abc").unwrap();
+        let prompt = prompt_sent_to(
+            r#"{"promptCapabilities":{"audio":true}}"#,
+            vec![ContentBlock::Text { text: "hi".into() }, audio(&file)],
+        )
+        .await;
+        assert_eq!(
+            prompt,
+            serde_json::json!([
+                {"type": "text", "text": "hi"},
+                {"type": "audio", "data": "YWJj", "mimeType": "audio/mp4"},
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_does_not_listen_gets_no_audio() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("clip.m4a");
+        std::fs::write(&file, b"abc").unwrap();
+        let prompt = prompt_sent_to(
+            r#"{"promptCapabilities":{"image":true}}"#,
+            vec![ContentBlock::Text { text: "hi".into() }, audio(&file)],
+        )
+        .await;
+        assert_eq!(prompt, serde_json::json!([{"type": "text", "text": "hi"}]));
+    }
+
+    #[tokio::test]
+    async fn audio_that_cannot_be_sent_is_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(audio(&dir.path().join("missing.m4a"))
+            .to_json(true)
+            .await
+            .is_none());
+        let large = dir.path().join("large.m4a");
+        std::fs::File::create(&large)
+            .unwrap()
+            .set_len(AUDIO_INLINE_LIMIT + 1)
+            .unwrap();
+        assert!(audio(&large).to_json(true).await.is_none());
     }
 }
 

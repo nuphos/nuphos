@@ -4256,6 +4256,7 @@ async fn handle_session_prompt(
         Vec::new(),
     );
     event.leading_text = blocks;
+    event.content.attachments = local_audio(params);
     let turn_id = event.event_id.clone();
 
     // Create reply channel for this prompt and register it, keyed by channel_id with the
@@ -4537,6 +4538,43 @@ fn extract_prompt_params(params: Option<&Value>) -> Result<(String, Vec<String>)
     }
 
     Ok((session_id, text))
+}
+
+/// The prompt's links to audio files on this machine. Every link already reaches
+/// the agent as text; core also sends these as audio to an agent that can listen.
+fn local_audio(params: Option<&Value>) -> Vec<Attachment> {
+    let Some(blocks) = params.and_then(|p| p["prompt"].as_array()) else {
+        return Vec::new();
+    };
+    blocks
+        .iter()
+        .filter(|b| b["type"] == "resource_link")
+        .filter_map(|b| {
+            let mime = b["mimeType"].as_str()?;
+            if !mime.get(..6)?.eq_ignore_ascii_case("audio/") {
+                return None;
+            }
+            let uri = b["uri"].as_str()?;
+            if !uri.get(..8)?.eq_ignore_ascii_case("file:///") {
+                return None;
+            }
+            let path = urlencoding::decode(&uri[7..]).ok()?;
+            // `file:///C:/…` names a Windows drive.
+            let path = match path.as_bytes() {
+                [b'/', drive, b':', b'/', ..] if drive.is_ascii_alphabetic() => {
+                    path[1..].to_string()
+                }
+                _ => path.into_owned(),
+            };
+            Some(Attachment {
+                attachment_type: "audio".into(),
+                filename: b["name"].as_str()?.into(),
+                mime_type: mime.into(),
+                path: Some(path),
+                ..Default::default()
+            })
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -5070,6 +5108,55 @@ mod acp_conformance {
         // only the real protocol, no bearer entry → None
         h.insert("sec-websocket-protocol", "acp.v1".parse().unwrap());
         assert_eq!(subprotocol_token(&h), None);
+    }
+}
+
+#[cfg(test)]
+mod acp_local_audio {
+    use super::local_audio;
+    use serde_json::json;
+
+    fn link(uri: &str, mime: &str) -> serde_json::Value {
+        json!({"type": "resource_link", "uri": uri, "name": "clip.m4a", "mimeType": mime})
+    }
+
+    fn paths(prompt: serde_json::Value) -> Vec<String> {
+        local_audio(Some(&json!({ "prompt": prompt })))
+            .into_iter()
+            .map(|a| a.path.unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn local_audio_links_become_audio_attachments() {
+        let found = local_audio(Some(&json!({"prompt": [
+            {"type": "text", "text": "listen"},
+            link("file:///tmp/a%20b/clip.m4a", "audio/mp4"),
+        ]})));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].attachment_type, "audio");
+        assert_eq!(found[0].filename, "clip.m4a");
+        assert_eq!(found[0].mime_type, "audio/mp4");
+        assert_eq!(found[0].path.as_deref(), Some("/tmp/a b/clip.m4a"));
+    }
+
+    #[test]
+    fn a_windows_drive_keeps_its_letter() {
+        assert_eq!(
+            paths(json!([link("file:///C:/Users/me/clip.m4a", "audio/mpeg")])),
+            ["C:/Users/me/clip.m4a"]
+        );
+    }
+
+    #[test]
+    fn other_links_are_not_audio() {
+        assert!(paths(json!([
+            link("file:///tmp/a.png", "image/png"),
+            link("https://example.com/clip.m4a", "audio/mp4"),
+            {"type": "audio", "data": "YWJj", "mimeType": "audio/mp4"},
+        ]))
+        .is_empty());
+        assert!(local_audio(None).is_empty());
     }
 }
 

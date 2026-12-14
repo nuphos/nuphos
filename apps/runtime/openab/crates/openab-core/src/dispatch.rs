@@ -922,7 +922,7 @@ pub fn estimate_tokens(prompt: &str, extra_blocks: &[ContentBlock]) -> usize {
         .iter()
         .map(|b| match b {
             ContentBlock::Text { text } => text.len() / CHARS_PER_TOKEN_ESTIMATE + 1,
-            ContentBlock::Image { .. } => TOKENS_PER_IMAGE_ESTIMATE,
+            ContentBlock::Image { .. } | ContentBlock::Audio { .. } => TOKENS_PER_IMAGE_ESTIMATE,
         })
         .sum();
     text_tokens + block_tokens
