@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, statSync, symlinkSync, unlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, readlinkSync, statSync, symlinkSync, unlinkSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -6,10 +6,10 @@ import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
-/** The agents whose own home links the login the user's terminal already has. */
 /** Left in a home signed out from Nuphos, so the terminal's login is not linked back. */
 export const OWNER_LOGIN_OFF = '.nuphos-no-terminal-login'
 
+/** The agents whose own home links the login the user's terminal already has. */
 export const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
   'grok',
   'dsh',
@@ -51,11 +51,15 @@ export function linkOwnerLogin(
       const own = statSync(path.join(ownerHome, file), { throwIfNoEntry: false })?.isFile()
       const existing = lstatSync(link, { throwIfNoEntry: false })
 
-      if (existing?.isSymbolicLink()) unlinkSync(link)
-      else if (existing) continue
+      const target = path.join(ownerHome, file)
+
+      if (existing?.isSymbolicLink()) {
+        if (own && readlinkSync(link) === target) continue
+        unlinkSync(link)
+      } else if (existing) continue
       if (!own) continue
       mkdirSync(path.dirname(link), { recursive: true, mode: 0o700 })
-      symlinkSync(path.join(ownerHome, file), link, 'file')
+      symlinkSync(target, link, 'file')
     } catch {
       // The agent still runs, signed out or with its own login.
     }
