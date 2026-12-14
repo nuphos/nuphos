@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -269,4 +270,27 @@ test('a reset of OpenCode logs out in the agent home, and a logout that fails pr
   )
   // Only OpenCode is logged out; another agent is only checked.
   assert.deepEqual(steps, ['check'])
+})
+
+test('signing out of an agent linked to the terminal’s login removes the link and keeps the terminal’s file', (t) => {
+  const own = home(t, {})
+  const owner = path.join(own.root, 'owner')
+  const files = [
+    '.minimax/auth/prod/en/mcode-public/auth-state.json',
+    '.minimax/auth/prod/en/mcode-public/auth.json',
+  ]
+
+  for (const file of files) {
+    const target = path.join(owner, file)
+
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, '{"status":"authenticated"}')
+    mkdirSync(path.dirname(path.join(own.root, 'agent', file)), { recursive: true })
+    symlinkSync(target, path.join(own.root, 'agent', file))
+  }
+  deleteAgentCredentials('minimax', path.join(own.root, 'agent'))
+  for (const file of files) {
+    assert.equal(existsSync(path.join(own.root, 'agent', file)), false)
+    assert.equal(readFileSync(path.join(owner, file), 'utf8'), '{"status":"authenticated"}')
+  }
 })

@@ -153,7 +153,8 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   readCliCache: (userId) => readCliCache(dataDir, userId),
   writeCliCache: (userId, cli) => writeCliCache(dataDir, userId, cli),
   onChange: report,
-  prepareAgentHome,
+  prepareAgentHome: (provider, userDir, workspace, env) =>
+    prepareAgentHome(provider, userDir, workspace, env, !ownsMachine(deviceCredential)),
   registerDevice: async () => {
     if (deviceCredential) return
     await callJson('PUT', '/agent/devices', {

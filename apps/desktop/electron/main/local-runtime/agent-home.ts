@@ -6,6 +6,7 @@ import {
   readFileSync,
   readlinkSync,
   renameSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -18,7 +19,7 @@ import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
-import { prepareShimHome } from './providers.ts'
+import { LOGIN_FILE, prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -132,6 +133,50 @@ export function prepareCodexHome(
   }
 }
 
+/** The agents whose own home links the login the user's terminal already has. */
+const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
+  'grok',
+  'dsh',
+  'hermes',
+  'pi',
+  'cursor',
+  'codebuddy',
+  'minimax',
+]
+
+/** The login files an agent's CLI writes: its LOGIN_FILE, and MiniMax's token file beside its state. */
+export function ownerLoginFiles(provider: LocalAgentProvider): string[] {
+  const file = LOGIN_FILE[provider]
+
+  if (!file) return []
+
+  return provider === 'minimax' ? [file, path.join(path.dirname(file), 'auth.json')] : [file]
+}
+
+/**
+ * Links the user's own terminal login into an agent's home, as Codex's is, so the agent starts
+ * signed in while its config, MCP servers and sessions stay in the home. Only a file the user
+ * has is linked: a sign-in made from Nuphos then stays in this home and never writes into theirs.
+ * A link whose file is gone is dropped. A login file already here is never replaced.
+ */
+function linkOwnerLogin(provider: LocalAgentProvider, home: string, env: NodeJS.ProcessEnv): void {
+  const ownerHome = env.HOME ?? os.homedir()
+
+  for (const file of ownerLoginFiles(provider)) {
+    try {
+      const link = path.join(home, file)
+
+      if (statSync(path.join(ownerHome, file), { throwIfNoEntry: false })?.isFile()) {
+        mkdirSync(path.dirname(link), { recursive: true, mode: 0o700 })
+        if (process.platform === 'win32') linkOwnerFile(ownerHome, home, file)
+        else linkFrom(ownerHome, home, file)
+      } else if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(link)
+    } catch {
+      // The agent still runs, signed out or with its own login.
+    }
+  }
+}
+
 function ancestorsOf(dir: string): string[] {
   const ancestors: string[] = []
 
@@ -221,6 +266,8 @@ export function prepareAgentHome(
   userDir: string,
   workspace: string,
   env: NodeJS.ProcessEnv = process.env,
+  /** False on a Box, whose agents sign in apart from the machine's own users. */
+  shareLogin = true,
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
@@ -228,6 +275,8 @@ export function prepareAgentHome(
 
   if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
   if (home && provider === 'antigravity') linkKeychains(home, env)
+  if (home && shareLogin && OWNER_LOGIN_PROVIDERS.includes(provider))
+    linkOwnerLogin(provider, home, env)
 
   return home
 }

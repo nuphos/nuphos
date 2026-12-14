@@ -23,6 +23,8 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   antigravity: ['.gemini/antigravity-cli/antigravity-oauth-token'],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
+  // The token file beside MiniMax's LOGIN_FILE state.
+  minimax: ['.minimax/auth/prod/en/mcode-public/auth.json'],
 }
 
 /** What opencode-login.mjs saves in OpenCode's config for Bedrock; its region stays. */
