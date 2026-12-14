@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -54,6 +55,12 @@ class NubieOnboardingImportTest {
         val instructions = bot["instructions"]!!.jsonPrimitive.content
         assertTrue(instructions.startsWith("The user selected English during onboarding. Reply in that language every turn."))
         assertTrue(instructions.contains("Connector interests: none selected."))
+        assertFalse(instructions.contains("Nubie"))
+    }
+
+    @Test fun theBotIsImportedUnderTheChosenName() {
+        val bot = bot(NubieOnboardingImport.bundle(template, "zh-Hans", emptyList(), "小许的法语老师"))
+        assertEquals("小许的法语老师", bot["name"]!!.jsonPrimitive.content)
     }
 
     private fun tools(vararg keys: String) = OnboardingConnectors.connectable(keys.toList())

@@ -28,7 +28,7 @@ enum NubieOnboardingImport {
         connectors picks: [String]
     ) async throws -> PushTarget {
         let connectors = OnboardingConnectors.connectable(picks, connectKeys: CredentialCatalog.connectKeys)
-        let archive = try makeBundle(locale: locale, connectors: connectors)
+        let archive = try makeBundle(name: title, locale: locale, connectors: connectors)
         let query = [
             URLQueryItem(name: "teamId", value: teamId),
             URLQueryItem(name: "runtimeId", value: runtime.id),
@@ -76,7 +76,7 @@ enum NubieOnboardingImport {
     private struct Manifest: Codable {
         struct Bot: Codable {
             let key: String
-            let name: String
+            var name: String
             var instructions: String
             var greeting: String?
             let schedules: [Schedule]
@@ -102,7 +102,7 @@ enum NubieOnboardingImport {
         var bots: [Bot]
     }
 
-    private static func makeBundle(locale: Locale, connectors: [OnboardingConnectors.Tool]) throws -> Data {
+    private static func makeBundle(name: String, locale: Locale, connectors: [OnboardingConnectors.Tool]) throws -> Data {
         guard let url = Bundle.main.url(forResource: "NubieOnboarding", withExtension: "json") else {
             throw NuphosAPI.Failure.invalidResponse
         }
@@ -111,6 +111,8 @@ enum NubieOnboardingImport {
             throw NuphosAPI.Failure.invalidResponse
         }
 
+        // Imported under the name the user chose: the first turn starts during apply, before any rename.
+        manifest.bots[index].name = name
         let traditionalChinese = locale.identifier == "zh-Hant"
         manifest.bots[index].greeting = OnboardingConnectors.greeting(traditionalChinese: traditionalChinese, connectors: connectors)
         let language = traditionalChinese
