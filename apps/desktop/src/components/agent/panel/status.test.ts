@@ -167,6 +167,15 @@ test('a refusal from a try running when its held message was taken back shows no
 
   assert.equal(computeStatus({ ...during, runtimeState: refused }, message), null)
 })
+// The queue can say held before this tab hears of the refusal that held it, which then lands
+// after the take-back.
+test('a refusal this tab hears of only after its held message was taken back shows no failed request', () => {
+  const ahead = { ...refused, phase: 'completed', lastOutcome: { result: 'ok', error: null } }
+  const held = syncQueued(tab('unused'), [], {}, ahead)
+  const after = syncQueued(held, [], undefined, ahead)
+
+  assert.equal(computeStatus({ ...after, runtimeState: refused }, message), null)
+})
 test('a failed request nothing explains still shows, as a failure in the background does', () => {
   assert.equal(
     computeStatus({ ...tab('unused'), runtimeState: refused }, message)?.label,

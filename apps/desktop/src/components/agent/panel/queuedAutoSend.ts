@@ -105,8 +105,9 @@ export function syncQueued(
     messages: stale ? tab.messages.filter((message) => !waits.has(message.id)) : tab.messages,
     queueHeld: held,
     // The refusal that held it; once taken back, that refusal is about nothing (#5430),
-    // including one from a try the server had already started.
-    heldFailure: (held && failureOf(runtime)) || tab.heldFailure,
+    // including one from a try the server had already started. This tab can hear of that
+    // refusal after the queue says held, even after the take-back, so until then it is ''.
+    heldFailure: held || tab.heldFailure === '' ? (failureOf(runtime) ?? '') : tab.heldFailure,
     queued: [
       ...waiting,
       ...(tab.queued ?? []).filter(

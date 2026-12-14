@@ -179,6 +179,7 @@ export type Tab = {
   queueHeld?: { until?: string }
   // The refusal that last held the queue (`failureOf`). The strip explains it while
   // held, and after a take-back it is about nothing; another outcome still shows.
+  // '' until this tab hears of that refusal.
   heldFailure?: string
   // Deterministic-failure detector: the last normalized error that latched and
   // how many times in a row it did. Deliberately NOT cleared when a new turn
