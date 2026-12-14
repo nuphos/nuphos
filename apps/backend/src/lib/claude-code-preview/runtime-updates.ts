@@ -54,6 +54,6 @@ export async function requestRuntimeUpdate(
 ) {
   const ref = instance.kind === 'local' ? parseLocalRuntimeId(instance.id) : undefined
 
-  if (ref && actorId) return requestComputerUpdate(teamId, actorId, ref.deviceId, target)
+  if (ref && actorId) return requestComputerUpdate(teamId, actorId, ref, target)
   throw new AppError(409, 'runtime_not_managed', 'Update this agent on its host.')
 }

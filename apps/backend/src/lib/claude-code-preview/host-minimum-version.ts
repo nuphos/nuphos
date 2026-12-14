@@ -1,4 +1,4 @@
-import { desktopApp } from '@/lib/agent/devices/local-runtime/protocol'
+import { desktopApp } from '@/lib/agent/devices/local-runtime/first-host-version'
 
 import { newerRuntimeVersion, runtimeVersionAtLeast, stableRuntimeVersion } from './runtime-release'
 

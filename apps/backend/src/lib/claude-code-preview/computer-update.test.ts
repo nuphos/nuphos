@@ -53,6 +53,7 @@ function deps(overrides: Partial<ComputerUpdateDeps> = {}) {
   return { value, calls }
 }
 
+const pc1 = { deviceId: 'pc-1' }
 const reporting = (status: Partial<LocalRuntimeStatus>) =>
   deps({ status: async () => ({ agents, ...status }) as LocalRuntimeStatus })
 
@@ -122,11 +123,11 @@ describe('updating a computer', () => {
   test('Update restarts the host into the release it staged, as the person who asked', async () => {
     const { value, calls } = deps()
 
-    expect(await requestComputerUpdate('t1', 'manager', 'pc-1', 'runtime', value)).toEqual({
+    expect(await requestComputerUpdate('t1', 'manager', pc1, 'runtime', value)).toEqual({
       version: '0.41.0',
     })
     // `all`, which clients before `target` send, is the same.
-    expect(await requestComputerUpdate('t1', 'manager', 'pc-1', 'all', value)).toEqual({
+    expect(await requestComputerUpdate('t1', 'manager', pc1, 'all', value)).toEqual({
       version: '0.41.0',
     })
     const to = { userId: 'u1', deviceId: 'pc-1', actorId: 'manager', teamId: 't1' }
@@ -138,7 +139,7 @@ describe('updating a computer', () => {
   test('one CLI is updated by the host itself, which restarts only that agent', async () => {
     const { value, calls } = deps()
 
-    expect(await requestComputerUpdate('t1', 'manager', 'pc-1', 'codex', value)).toEqual({
+    expect(await requestComputerUpdate('t1', 'manager', pc1, 'codex', value)).toEqual({
       target: 'codex',
     })
     expect(calls.agents).toEqual([
@@ -150,24 +151,37 @@ describe('updating a computer', () => {
   test('only whoever manages the computer may', async () => {
     const { value, calls } = deps()
 
+    await expect(requestComputerUpdate('t1', 'stranger', pc1, 'runtime', value)).rejects.toThrow()
+    await expect(requestComputerUpdate('t1', 'stranger', pc1, 'codex', value)).rejects.toThrow()
+    // A runtime id names the computer's owner too; one that names another is not this computer.
     await expect(
-      requestComputerUpdate('t1', 'stranger', 'pc-1', 'runtime', value),
-    ).rejects.toThrow()
-    await expect(requestComputerUpdate('t1', 'stranger', 'pc-1', 'codex', value)).rejects.toThrow()
+      requestComputerUpdate('t1', 'manager', { ...pc1, userId: 'u2' }, 'runtime', value),
+    ).rejects.toMatchObject({ status: 404, code: 'device_not_found' })
     expect([...calls.updated, ...calls.agents]).toEqual([])
+    await requestComputerUpdate('t1', 'manager', { ...pc1, userId: 'u1' }, 'runtime', value)
+    expect(calls.updated).toHaveLength(1)
   })
 
   test('a host from before is told to update on that computer, by what it reports', async () => {
     const old = reporting({ cliVersion: '0.30.0' })
 
+    // Said as what updates it there: the CLI, or Nuphos Desktop.
     await expect(
-      requestComputerUpdate('t1', 'manager', 'pc-1', 'runtime', old.value),
+      requestComputerUpdate('t1', 'manager', pc1, 'runtime', old.value),
     ).rejects.toMatchObject({
       status: 409,
       code: 'app_update_unsupported',
+      message: expect.stringContaining('Run “nuphos update” in a terminal on it'),
     })
     await expect(
-      requestComputerUpdate('t1', 'manager', 'pc-1', 'codex', old.value),
+      requestComputerUpdate('t1', 'manager', pc1, 'runtime', reporting({}).value),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'app_update_unsupported',
+      message: expect.stringContaining('Restart Nuphos on it from its Help menu'),
+    })
+    await expect(
+      requestComputerUpdate('t1', 'manager', pc1, 'codex', old.value),
     ).rejects.toMatchObject({
       status: 409,
       code: 'agent_update_unsupported',
@@ -177,7 +191,7 @@ describe('updating a computer', () => {
     })
 
     await expect(
-      requestComputerUpdate('t1', 'manager', 'pc-1', 'runtime', unstaged.value),
+      requestComputerUpdate('t1', 'manager', pc1, 'runtime', unstaged.value),
     ).rejects.toMatchObject({
       status: 409,
       code: 'app_update_not_ready',
@@ -189,7 +203,7 @@ describe('updating a computer', () => {
     const asleep = deps({ status: async () => undefined, wake: async () => true })
 
     await expect(
-      requestComputerUpdate('t1', 'manager', 'pc-1', 'runtime', asleep.value),
+      requestComputerUpdate('t1', 'manager', pc1, 'runtime', asleep.value),
     ).rejects.toMatchObject({
       status: 409,
       code: 'runtime_offline',
@@ -198,7 +212,7 @@ describe('updating a computer', () => {
     const off = deps({ status: async () => undefined })
 
     await expect(
-      requestComputerUpdate('t1', 'manager', 'pc-1', 'codex', off.value),
+      requestComputerUpdate('t1', 'manager', pc1, 'codex', off.value),
     ).rejects.toMatchObject({
       status: 409,
       code: 'runtime_offline',

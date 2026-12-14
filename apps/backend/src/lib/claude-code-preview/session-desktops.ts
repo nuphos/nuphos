@@ -6,8 +6,8 @@
 
 import { agentConversations } from '@/lib/agent/db/shared'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { desktopApp } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { desktopApp } from '@/lib/agent/devices/local-runtime/protocol'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 
 import { hostOutdated } from './host-minimum-version'

@@ -62,7 +62,7 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
       await requestComputerUpdate(
         c.get('teamId'),
         c.get('userId'),
-        c.req.param('deviceId'),
+        { deviceId: c.req.param('deviceId') },
         'runtime',
       ),
     ),

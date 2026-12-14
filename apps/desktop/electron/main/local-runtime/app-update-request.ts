@@ -1,8 +1,8 @@
-// The owner updating this computer's Nuphos from another of their computers: the
-// tunnel status says which version runs here and which update the updater found,
-// and a `method: 'update'` request restarts into it the way Restart to update does.
+// Whoever manages this computer updating its Nuphos from another computer: the tunnel
+// status says which version runs here and which update the updater found, and a
+// `method: 'update'` request restarts into it the way Restart to update does.
 // Unlike the automatic install (auto-update.ts) it does not wait for running Tasks: the
-// owner asked for the restart, and a turn it ends shows its computer disconnected. It
+// person who asked wanted the restart, and a turn it ends shows its computer disconnected. It
 // still never restarts again into a version whose last install came back old.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
@@ -26,6 +26,18 @@ export function appUpdateStatus(version: string, state: UpdaterState): AppUpdate
   if (state.kind === 'ready') return { version, update: { version: state.version, ready: true } }
 
   return { version }
+}
+
+/** Calls `changed` when the app's update status reads differently, not on every progress tick. */
+export function onAppUpdateChange(read: () => AppUpdateStatus, changed: () => void) {
+  let last = ''
+
+  return () => {
+    const next = JSON.stringify(read())
+
+    if (next !== last) changed()
+    last = next
+  }
 }
 
 /**

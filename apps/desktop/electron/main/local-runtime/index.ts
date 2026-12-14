@@ -35,7 +35,7 @@ import { watchDevBundle } from './dev-bundle.ts'
 import { tunnelUrlFor } from './device-credential.ts'
 import { startDiskMaintenance } from './disk-usage.ts'
 import { npmAgentUpdate } from './agent-update-request.ts'
-import { appUpdateStatus, appUpdateTunnel } from './app-update-request.ts'
+import { appUpdateStatus, appUpdateTunnel, onAppUpdateChange } from './app-update-request.ts'
 import { localLogins } from './local-logins.ts'
 import { askAccessibility, macScreenApp } from './mac-screen-app.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
@@ -90,15 +90,12 @@ function broadcastState(): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('localRuntime:state', state)
 }
 
+const sendStatus = () => tunnel?.sendStatus()
 // On a Mac, its owner can watch the Mac's own screen (mac-screen.ts).
-const macScreen = macScreenApp(dataDir(), bundleRoot, () => tunnel?.sendStatus())
-const memoryGuard = hostMemoryProtection(dataDir, () => tunnel?.sendStatus(), { log: logLocalTool })
+const macScreen = macScreenApp(dataDir(), bundleRoot, sendStatus)
+const memoryGuard = hostMemoryProtection(dataDir, sendStatus, { log: logLocalTool })
 // Whoever manages this computer updates one of its agent CLIs from another (agent-update-request.ts).
-const agentUpdates = npmAgentUpdate(
-  userEnv,
-  { refresh: (restart, providers) => controller.refresh(restart, providers) },
-  () => tunnel?.sendStatus(),
-)
+const agentUpdates = npmAgentUpdate(userEnv, () => controller, sendStatus)
 let tunnel: RuntimeTunnelClient | undefined
 
 const controller: LocalRuntimeController = new LocalRuntimeController({
@@ -129,7 +126,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
       ready: readyUpdate,
       install: installUpdate,
       autoInstall: { read: readAutoInstall, write: writeAutoInstall },
-      changed: () => tunnel?.sendStatus(),
+      changed: sendStatus,
     })
     const [status, instances] = memoryGuard.wrap(runtime, runtimeStatus, upd.status, upd.instances)
 
@@ -175,15 +172,9 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
 })
 
 // The tunnel status names the app's update: announce a change, not every progress tick.
-let announcedApp = ''
-
-watchUpdater(() => {
-  const next = JSON.stringify(appUpdateStatus(app.getVersion(), getUpdaterState()))
-
-  if (next === announcedApp) return
-  announcedApp = next
-  tunnel?.sendStatus()
-})
+watchUpdater(
+  onAppUpdateChange(() => appUpdateStatus(app.getVersion(), getUpdaterState()), sendStatus),
+)
 
 export const adoptLocalAgent = (provider: unknown) =>
   controller.instanceRequest({ method: 'adopt', provider }).then(getLocalRuntimeState)

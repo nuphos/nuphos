@@ -3,8 +3,7 @@
 // whoever manages the computer turned it off, at a check that finds no task running. Unlike the
 // Desktop it does not wait for idle minutes: a computer several agents use is free between turns
 // but never for long (#4210).
-// `nuphos update` installs the release and restarts the service the host runs under, also when
-// whoever manages the computer asks for it from its card.
+// `nuphos update` installs it and restarts the service the host runs under, also for Update.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
@@ -233,14 +232,12 @@ export function cliAutoUpdate(
   const activity = new RuntimeTaskActivity()
   let latest: string | null = null
   const read = async () => {
-    const found = await run.latest()
+    const before = latest
 
-    if (found !== latest) {
-      latest = found
-      changed()
-    }
+    latest = await run.latest()
+    if (latest !== before) changed()
 
-    return found
+    return latest
   }
   /** The newer release Update would install, if any. */
   const staged = () => (self && latest && newerRelease(latest, self.version) ? latest : null)
@@ -261,8 +258,7 @@ export function cliAutoUpdate(
 
   return {
     activity,
-    // Only a host that updates itself shows the switch and takes Update: a foreground one never
-    // would (#4792).
+    // Only a self-updating host has the switch and takes Update: a foreground one never would (#4792).
     wrap: <S extends object>(
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
@@ -285,11 +281,7 @@ export function cliAutoUpdate(
         },
         withAutoInstallRequest(
           withAppUpdate(instances, {
-            ready: () => {
-              const release = staged()
-
-              return release ? { failedBefore: readTried(tried) === release } : null
-            },
+            ready: () => (staged() ? { failedBefore: readTried(tried) === staged() } : null),
             install: () => {
               const release = staged()
 

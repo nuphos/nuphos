@@ -1,7 +1,5 @@
-import { desktopApp } from './protocol'
-
 import type { LocalRuntimePresence } from './presence'
-import type { LocalAgentProvider } from './protocol'
+import type { LocalAgentProvider, LocalRuntimeStatus } from './protocol'
 
 import {
   runtimeVersionAtLeast,
@@ -19,6 +17,10 @@ const FIRST_HOST: Partial<Record<LocalAgentProvider, { desktop: string; cli: str
   // ("shared OS sign-in"). The next release after 0.157.0 / 0.37.2 at the earliest.
   antigravity: { desktop: '0.157.1', cli: '0.37.3' },
 }
+
+/** The Nuphos Desktop a host reports running; a CLI host reports its own Nuphos as `app` too. */
+export const desktopApp = (status: Pick<LocalRuntimeStatus, 'app' | 'cliVersion'> | undefined) =>
+  status?.cliVersion ? undefined : status?.app
 
 const below = (running: string | undefined, floor: string) =>
   stableRuntimeVersion(running) && !runtimeVersionAtLeast(running, floor)

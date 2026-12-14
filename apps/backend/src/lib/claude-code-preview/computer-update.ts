@@ -97,14 +97,19 @@ export async function computerUpdateStatus(runtimeId: string, deps = defaultDeps
   }
 }
 
+/** `computer.userId`, when the request names one (a runtime id does), must be its owner. */
 export async function requestComputerUpdate(
   teamId: string,
   actorId: string,
-  deviceId: string,
+  computer: { deviceId: string; userId?: string },
   target: UpdateTarget = 'all',
   deps = defaultDeps,
 ) {
+  const { deviceId } = computer
   const { userId } = await deps.manage(actorId, teamId, deviceId)
+
+  if (computer.userId && computer.userId !== userId)
+    throw new AppError(404, 'device_not_found', 'Device is not available')
   const status = await deps.status({ userId, deviceId })
 
   if (!status)
@@ -130,14 +135,17 @@ export async function requestComputerUpdate(
   }
   const release = status.app?.update
 
+  if (status.app && !release?.ready)
+    throw new AppError(409, 'app_update_not_ready', 'No update is downloaded on that computer yet.')
   if (!release?.ready)
-    throw status.app
-      ? new AppError(409, 'app_update_not_ready', 'No update is downloaded on that computer yet.')
-      : new AppError(
-          409,
-          'app_update_unsupported',
-          'This computer cannot update Nuphos from here yet. Update it on that computer.',
-        )
+    throw new AppError(
+      409,
+      'app_update_unsupported',
+      // What updates it there: the CLI on a server or a computer from Nuphos, else the Desktop.
+      status.cliVersion
+        ? 'This computer cannot update Nuphos from here yet. Run “nuphos update” in a terminal on it, or turn on Install updates automatically in its Settings.'
+        : 'This computer cannot update Nuphos from here yet. Restart Nuphos on it from its Help menu to update.',
+    )
   await deps.update(to)
 
   return { version: release.version }

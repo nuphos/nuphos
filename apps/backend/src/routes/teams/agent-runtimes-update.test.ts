@@ -28,7 +28,7 @@ useRuntimeCatalog({
   },
 })
 useComputerUpdate({
-  requestComputerUpdate: async (_teamId, actorId, deviceId, target) => {
+  requestComputerUpdate: async (_teamId, actorId, { deviceId }, target) => {
     asked.push(`update:${actorId}:${deviceId}:${target ?? 'none'}`)
 
     return { version: '0.5.0' }

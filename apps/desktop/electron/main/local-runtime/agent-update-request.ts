@@ -137,7 +137,7 @@ export function agentUpdate(deps: AgentUpdateDeps) {
 /** Updates where the agent finds its CLI, in the agent's own environment. */
 export function npmAgentUpdate(
   userEnv: () => Promise<NodeJS.ProcessEnv>,
-  agents: { refresh: (restart: boolean, providers: UpdatableAgent[]) => Promise<unknown> },
+  agents: () => { refresh: (restart: boolean, providers: UpdatableAgent[]) => Promise<unknown> },
   changed: () => void,
 ) {
   return agentUpdate({
@@ -147,7 +147,7 @@ export function npmAgentUpdate(
       return file && realpathSync(file)
     },
     install: async (prefix, pkg) => npmUpdate(prefix, pkg, await userEnv()),
-    restart: (provider) => agents.refresh(true, [provider]),
+    restart: (provider) => agents().refresh(true, [provider]),
     changed,
   })
 }
