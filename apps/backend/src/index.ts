@@ -38,6 +38,7 @@ import {
   publishRuntimeHandoffs,
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
+import { startCrashReportCleanup } from '@/lib/crash-reports'
 import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
@@ -125,6 +126,7 @@ logEvent('info', 'backend.stuck_turn_probe.ready')
 
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
+const stopCrashReportCleanup = startCrashReportCleanup()
 const stopDecisionExpirySweep = startDecisionExpirySweep()
 const stopLiveActivityIdleSweep = startLiveActivityIdleSweep()
 const stopFreeBoxSweep = startFreeBoxSweep()
@@ -213,6 +215,7 @@ async function shutdown(sig: string) {
   conversationAutoArchive.shutdown()
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
+  stopCrashReportCleanup()
   stopDecisionExpirySweep()
   stopLiveActivityIdleSweep()
   stopFreeBoxSweep()

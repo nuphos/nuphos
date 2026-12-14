@@ -46,6 +46,8 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         // Skipping the free computer ("I'll use my own computer") finishes the onboarding.
         try skipTour(app)
         XCTAssertTrue(home(app).waitForExistence(timeout: 20), "skipping the tour did not lead Home")
+        XCTAssertTrue(app.tabBars.buttons["Bots"].isSelected)
+        capture("Bots after onboarding")
 
         app.terminate()
         app.launch()
@@ -91,6 +93,7 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         XCTAssertTrue(waitFor(home(app), timeout: 30, never: [tour(app)]),
                       "an invited account with no workspace was shown the onboarding tour")
 
+        app.tabBars.buttons["Tasks"].tap()
         home(app).tap()
         let add = app.buttons["Add account"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
@@ -103,6 +106,10 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         signIn(app, email: "jared.dunn+\(run)@example.com")
         XCTAssertTrue(waitFor(tour(app), timeout: 30, never: [home(app)]),
                       "a new second account on the same device was not shown the onboarding tour")
+        try skipTour(app)
+        XCTAssertTrue(home(app).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.tabBars.buttons["Bots"].isSelected)
+        capture("Bots after adding a second account")
     }
 
     /// The local backend's free Box is listed but never starts, like a real one stuck starting: a

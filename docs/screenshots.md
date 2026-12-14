@@ -1,8 +1,9 @@
 # Docs screenshots
 
 The Nuphos app screenshots on the docs site live in `apps/docs/images/shots/`,
-created when `scripts/docs-shots.sh` writes into `apps/docs` (`apps/docs/mint.json`
-now exists; pass `[out]` to write elsewhere).
+created when `scripts/docs-shots.sh` writes into `apps/docs` (`apps/docs/docs.json`
+now exists; pass `[out]` to write elsewhere). The Chinese pages' shots go to
+`apps/docs/zh-Hant/images/shots/` and `apps/docs/zh-Hans/images/shots/`.
 `scripts/docs-shots.sh` takes them from the real Desktop app, signed in to a
 backend on loopback that holds a made-up team. Do not edit that folder by hand:
 a full run empties it and takes every shot again.
@@ -28,7 +29,10 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
 
 - Arguments after `--` go to Playwright. A run limited this way leaves the
   other images in place.
-- Every run takes each shot in both themes.
+- Every run takes each shot in both themes and in every locale of the set:
+  `en`, `zh-TW` and `zh-CN`, the app's own locale codes. `DOCS_SHOTS_LOCALES=zh-TW`
+  takes only some of them. The tests find what they press by the app's text in
+  the shot's locale, with `t()` from `scripts/shots/i18n.ts`.
 - A failed run prints `Kept <dir>` and keeps the backend logs and PNGs there.
 - Playwright's own results go to `target/docs-shots-results`.
 

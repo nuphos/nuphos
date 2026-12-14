@@ -90,6 +90,72 @@ export function consentPage(
 </div></body></html>`
 }
 
+// The second step of an email sign-in when the account has two-factor
+// authentication: the code earned only a sign-in challenge (`mfaToken`), which
+// this page trades with an authenticator or recovery code for the grant.
+export function mfaPage(
+  params: AuthorizeParams,
+  opts: { clientName: string | null; mfaToken: string; error?: string },
+): string {
+  const hidden = (name: string, value: string) =>
+    `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
+  const appName = escapeHtml(opts.clientName || 'An application')
+  const errorHtml = opts.error
+    ? `<p style="color:#c0392b;margin:0 0 12px">${escapeHtml(opts.error)}</p>`
+    : ''
+
+  return `<!doctype html>
+<html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Authorize · Nuphos</title>
+<style>
+  body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1115;color:#e6e6e6;display:flex;min-height:100vh;margin:0;align-items:center;justify-content:center}
+  .card{background:#171a21;border:1px solid #262b36;border-radius:12px;padding:28px;width:360px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  h1{font-size:18px;margin:0 0 4px}
+  p.sub{color:#9aa4b2;font-size:13px;margin:0 0 20px}
+  label{display:block;font-size:12px;color:#9aa4b2;margin:14px 0 6px}
+  input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2c333f;background:#0f1115;color:#e6e6e6;font-size:14px}
+  button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#4f7cff;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+  ${NOTICE_CSS}
+  a.switch{display:block;margin-top:12px;font-size:12px;color:#9aa4b2;text-align:center}
+</style></head>
+<body><div class="card">
+  <h1>Two-factor authentication</h1>
+  <p class="sub">Enter the code from your authenticator app, or a recovery code, to let <b>${appName}</b> connect to your Nuphos account.</p>
+  ${redirectNotice(params.redirectUri)}
+  ${errorHtml}
+  <form method="post" action="/oauth/authorize">
+    ${hidden('response_type', 'code')}
+    ${hidden('client_id', params.clientId)}
+    ${hidden('redirect_uri', params.redirectUri)}
+    ${hidden('state', params.state)}
+    ${hidden('scope', params.scope)}
+    ${hidden('code_challenge', params.codeChallenge)}
+    ${hidden('code_challenge_method', 'S256')}
+    ${hidden('resource', params.resource)}
+    ${hidden('mfa_token', opts.mfaToken)}
+    <label for="mfa_code">Authentication code</label>
+    <input id="mfa_code" name="mfa_code" type="text" autocomplete="one-time-code" autofocus required />
+    <button type="submit">Authorize</button>
+  </form>
+  <a class="switch" href="${escapeHtml(signInAgainUrl(params))}">Sign in again</a>
+</div></body></html>`
+}
+
+/** The authorize page with the email form, for another account or a fresh sign-in. */
+function signInAgainUrl(params: AuthorizeParams): string {
+  return `/oauth/authorize?${new URLSearchParams({
+    response_type: 'code',
+    client_id: params.clientId,
+    redirect_uri: params.redirectUri,
+    state: params.state,
+    scope: params.scope,
+    code_challenge: params.codeChallenge,
+    code_challenge_method: 'S256',
+    resource: params.resource,
+    prompt: 'login',
+  }).toString()}`
+}
+
 // Consent page for a browser that already has a valid Nuphos session cookie:
 // no OTP, just an Authorize button. The hidden consent_token is the CSRF guard
 // — see signConsentToken.
@@ -100,17 +166,6 @@ export function oneClickConsentPage(
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
   const appName = escapeHtml(opts.clientName || 'An application')
-  const switchParams = new URLSearchParams({
-    response_type: 'code',
-    client_id: params.clientId,
-    redirect_uri: params.redirectUri,
-    state: params.state,
-    scope: params.scope,
-    code_challenge: params.codeChallenge,
-    code_challenge_method: 'S256',
-    resource: params.resource,
-    prompt: 'login',
-  })
 
   return `<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -144,6 +199,6 @@ export function oneClickConsentPage(
     ${hidden('consent_token', opts.consentToken)}
     <button type="submit">Authorize</button>
   </form>
-  <a class="switch" href="/oauth/authorize?${switchParams.toString()}">Use a different account</a>
+  <a class="switch" href="${escapeHtml(signInAgainUrl(params))}">Use a different account</a>
 </div></body></html>`
 }

@@ -9,7 +9,7 @@ owner can do about it.
 A **Bot** is a teammate that remembers your work and belongs to one person, its owner. A Bot runs
 on a **runtime**, the AI tool that does the work (for example Claude Code or
 Codex), and the runtime runs on a **computer**: the owner's laptop, their own
-server, or a **Box** (a cloud computer from Nuphos). See the
+server, or a computer they rent from Nuphos. See the
 [Glossary](/concepts) for these terms.
 
 ## First, the most common mix-up
@@ -67,7 +67,7 @@ Work through these from the top. Stop at the first one that matches.
   </Step>
   <Step title="Offline: wake the computer">
     The tag says **Offline**. The owner's computer is off, asleep, offline,
-    or restarting. If the computer is a Box, see the next step.
+    or restarting. If it is a computer from Nuphos, see the next step.
 
     1. The owner opens the laptop or turns the computer on.
     2. They check that it has internet and that Nuphos is open on it.
@@ -81,11 +81,11 @@ Work through these from the top. Stop at the first one that matches.
       <img className="hidden dark:block" src="/images/shots/bot-offline-dark.avif" alt="The direct chat composer for Laptop helper with a red banner reading Ada's MacBook is offline. and a Retry button" />
     </Frame>
   </Step>
-  <Step title="A Box is paused or over the vCPU limit">
-    If the Bot runs on a Box, a paused Box is fine: it resumes when someone
-    sends a message.
+  <Step title="A computer from Nuphos is paused or over the vCPU limit">
+    If the Bot runs on a computer from Nuphos, a paused one is fine: it resumes
+    when someone sends a message.
 
-    A Box can't start when your team's running computers would use more vCPU
+    It can't start when your team's running computers would use more vCPU
     than your plan allows. Nuphos then says
     "This computer needs *n* vCPU, and your team's running computers already use *n* of the *n* in its plan. Pause a computer or choose a bigger plan." To fix it, the owner can:
 
@@ -150,6 +150,25 @@ Work through these from the top. Stop at the first one that matches.
 
 You'll know it worked when the Bot's tag is green and it posts an answer in
 the chat.
+
+## The Bot's chat says "Couldn't reply"
+
+When a Bot's last reply failed, a yellow banner above the message box in the
+Bot's own chat says why, in a few words. The provider's full error stays in the
+logs, so no keys or addresses show in the chat.
+
+| The banner says | What to do |
+|---|---|
+| **The conversation is too long for the model** | Start a new conversation, or switch to a model with a larger context. |
+| **The model isn't available** | The owner picks another model, or checks the endpoint's model list. |
+| **The runtime couldn't start** | The owner reinstalls the runtime on its computer, or switches the Bot to another runtime. |
+| **Couldn't reach the model provider** | The owner checks the computer's network, proxy or VPN. |
+| **Usage limit reached** | The owner waits for the usage to reset, adds credits, or switches runtime. |
+| **The API key or sign-in was rejected** | The owner signs the runtime in again, or fixes its API key. |
+| **Something went wrong** | Send the message again. If it keeps failing, the owner switches runtime. |
+
+If you own the Bot, the banner's **Switch runtime** button opens its details,
+where you pick another runtime. The banner goes away once the Bot replies again.
 
 ## Still stuck?
 

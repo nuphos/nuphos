@@ -168,11 +168,12 @@ export default {
         ['not in that Slack channel'],
         ['outsider'],
       )
-      // #4984: a message's screenshot is only Slack metadata the agent cannot open...
-      expectIn(await slackCall(page, stack, 'slack_read', { channelId: 'CSHOT' }), [
-        'The deploy page shows this',
-        screenshot.url_private,
-      ])
+      // #4984: a message's screenshot is listed by name, without the Slack URL the agent cannot open...
+      expectIn(
+        await slackCall(page, stack, 'slack_read', { channelId: 'CSHOT' }),
+        ['The deploy page shows this', '"name":"error.png"', 'files: true'],
+        [screenshot.url_private],
+      )
       // ...until it asks for files: the backend fetches it with the bot token and the agent
       // gets a path on its runtime holding the image, and no Slack URL.
       const withFiles = await slackCall(page, stack, 'slack_read', {

@@ -151,13 +151,21 @@ const refused = {
 }
 
 function takenBack(): Tab {
-  return {
-    ...syncQueued({ ...tab('unused'), queueHeld: {} }, [], undefined, refused),
-    runtimeState: refused,
-  }
+  const held = syncQueued(tab('unused'), [], {}, refused)
+
+  return { ...syncQueued(held, [], undefined, refused), runtimeState: refused }
 }
 test('a refusal whose held message was taken back shows no failed request', () => {
   assert.equal(computeStatus(takenBack(), message), null)
+})
+// The server tries a held message again; a try can be running when it is taken back, and its
+// refusal lands after the take-back.
+test('a refusal from a try running when its held message was taken back shows no failed request', () => {
+  const trying = { ...refused, state: 'active' as const, phase: 'running', lastOutcome: null }
+  const held = syncQueued(tab('unused'), [], {}, refused)
+  const during = syncQueued(held, [], undefined, trying)
+
+  assert.equal(computeStatus({ ...during, runtimeState: refused }, message), null)
 })
 test('a failed request nothing explains still shows, as a failure in the background does', () => {
   assert.equal(

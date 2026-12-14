@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { connect } from 'node:net'
+import { connect, createServer as createTcpServer } from 'node:net'
 import { mock, test } from 'node:test'
 
 import type { AddressInfo } from 'node:net'
@@ -221,5 +221,64 @@ test('a dial that fails through one proxy tries the next proxy in the list', asy
   assert.deepEqual(live.tunneled, [
     `127.0.0.1:${String(backend.port)}`,
     `127.0.0.1:${String(backend.port)}`,
+  ])
+})
+
+/** A port nothing listens on, so a dial to it is refused. */
+async function closedPort(): Promise<number> {
+  const server = createServer().listen(0, '127.0.0.1')
+
+  await new Promise((resolve) => server.once('listening', resolve))
+  const { port } = server.address() as AddressInfo
+
+  server.close()
+
+  return port
+}
+
+test('two failures that take turns are each reported once', async () => {
+  const refused = await closedPort()
+  const rejecting = createServer((_req, res) => res.writeHead(401).end()).listen(0, '127.0.0.1')
+
+  await new Promise((resolve) => rejecting.once('listening', resolve))
+  const { port } = rejecting.address() as AddressInfo
+
+  failures.length = 0
+  for (let round = 0; round < 3; round += 1) {
+    await dial(`http://127.0.0.1:${String(refused)}/agent/devices/d/runtime-tunnel`)
+    await dial(`http://127.0.0.1:${String(port)}/agent/devices/d/control`)
+  }
+  rejecting.close()
+
+  assert.deepEqual(failures, [
+    { host: `127.0.0.1:${String(refused)}`, code: 'ECONNREFUSED', $process_person_profile: false },
+    {
+      host: `127.0.0.1:${String(port)}`,
+      code: 'handshake_rejected',
+      $process_person_profile: false,
+    },
+  ])
+})
+
+test('proxies that fail differently in turn report each failure once', async () => {
+  const refused = await closedPort()
+  const resetting = createTcpServer((socket) => socket.resetAndDestroy())
+
+  await new Promise((resolve) => resetting.listen(0, '127.0.0.1', () => resolve(undefined)))
+  const reset = (resetting.address() as AddressInfo).port
+  const url = 'https://api.example.test/agent/devices/d/runtime-tunnel'
+
+  await routeBackendSocketsThroughSystemProxy(
+    systemProxy(`PROXY 127.0.0.1:${String(refused)}; PROXY 127.0.0.1:${String(reset)}`),
+    url,
+  )
+  failures.length = 0
+  for (let round = 0; round < 6; round += 1) await dial(url)
+  await routeBackendSocketsThroughSystemProxy(systemProxy('DIRECT'), url)
+  resetting.close()
+
+  assert.deepEqual(failures, [
+    { host: 'api.example.test', code: 'ECONNREFUSED', $process_person_profile: false },
+    { host: 'api.example.test', code: 'ECONNRESET', $process_person_profile: false },
   ])
 })

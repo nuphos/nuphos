@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { Reorder, useDragControls, useReducedMotion } from 'framer-motion'
 import { Inbox, MessagesSquare } from 'lucide-react'
+import { Reorder, useDragControls, useReducedMotion } from 'motion/react'
 
 import { api } from '../../api'
 import { comboText } from '../../lib/platform'
@@ -118,14 +118,7 @@ export function SidebarPageTab({
             {shortcutHint}
           </kbd>
         )}
-        {count > 0 && (
-          <CountBadge
-            count={count}
-            size="sm"
-            tone={page === 0 ? 'unread' : 'attention'}
-            className="absolute -right-1 -top-1"
-          />
-        )}
+        {count > 0 && <CountBadge count={count} size="sm" className="absolute -right-1 -top-1" />}
       </Tooltip>
     </Reorder.Item>
   )

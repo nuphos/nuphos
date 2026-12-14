@@ -43,6 +43,7 @@ const launch = async (): Promise<CrashReporterModule> => {
 
   return mod
 }
+const optIn = () => writeFileSync(settingFile, JSON.stringify({ send: true }))
 const syncValue = (channel = 'diagnostics:enabled') => {
   const event: { returnValue?: unknown } = {}
 
@@ -108,6 +109,7 @@ beforeEach(() => {
 })
 
 test('uploads plain minidumps to the backend with non-identifying annotations', async () => {
+  optIn()
   await launch()
 
   assert.equal(started?.submitURL, `${SELF_HOSTED}/desktop/crash-reports`)
@@ -124,6 +126,7 @@ test('uploads plain minidumps to the backend with non-identifying annotations', 
 })
 
 test('a self-hosted backend gets crash reports and never starts usage analytics', async () => {
+  optIn()
   const { setSendDiagnostics } = await launch()
 
   assert.equal(started?.submitURL, `${SELF_HOSTED}/desktop/crash-reports`)
@@ -140,6 +143,7 @@ test('a self-hosted backend gets crash reports and never starts usage analytics'
 
 test('moving to a self-hosted backend stops usage analytics and disables crash uploads until restart', async () => {
   setApiUrl(CLOUD)
+  optIn()
   await launch()
   assert.equal(started?.submitURL, `${CLOUD}/desktop/crash-reports`)
   assert.equal(analytics.at(-1), true)
@@ -158,17 +162,33 @@ test('moving to a self-hosted backend stops usage analytics and disables crash u
   assert.equal(uploads, false)
 })
 
-test('the setting defaults on; turning it off stops analytics and crash uploads', async () => {
+test('the setting defaults off: nothing is sent until the user turns it on', async () => {
   setApiUrl(CLOUD)
-  // Earlier launches are still subscribed to the backend and have flagged their own Crashpad.
-  extra.clear()
   const { setSendDiagnostics } = await launch()
 
-  assert.equal(syncValue('diagnostics:usage'), true)
+  assert.equal(started?.uploadToServer, false)
+  assert.equal(analytics.at(-1), false)
+  assert.equal(syncValue(), false)
+  assert.equal(syncValue('diagnostics:usage'), false)
 
+  assert.equal(setSendDiagnostics(true), true)
   assert.equal(analytics.at(-1), true)
-  assert.equal(extra.get('upload_off'), undefined)
-  assert.equal(syncValue(), true)
+  assert.deepEqual(broadcasts.at(-1), ['diagnostics:changed', true])
+  assert.equal(uploads, false, 'crash uploads start at the next launch')
+  assert.deepEqual(JSON.parse(readFileSync(settingFile, 'utf8')), { send: true })
+  assert.throws(() => setSendDiagnostics('no'))
+
+  await launch()
+  assert.equal(started?.uploadToServer, true)
+})
+
+test('turning the setting off stops analytics and crash uploads at once', async () => {
+  setApiUrl(CLOUD)
+  optIn()
+  const { setSendDiagnostics } = await launch()
+
+  assert.equal(uploads, true)
+  assert.equal(analytics.at(-1), true)
 
   assert.equal(setSendDiagnostics(false), false)
   assert.equal(uploads, false)
@@ -179,7 +199,14 @@ test('the setting defaults on; turning it off stops analytics and crash uploads'
   assert.deepEqual(JSON.parse(readFileSync(settingFile, 'utf8')), { send: false })
   setSendDiagnostics(true)
   assert.equal(uploads, false, 'upload consent is restored only at the next launch')
-  assert.throws(() => setSendDiagnostics('no'))
+})
+
+test('an unreadable setting counts as off', async () => {
+  writeFileSync(settingFile, '{')
+  await launch()
+
+  assert.equal(started?.uploadToServer, false)
+  assert.equal(syncValue(), false)
 })
 
 test('a saved opt-out keeps uploads and analytics off from launch', async () => {

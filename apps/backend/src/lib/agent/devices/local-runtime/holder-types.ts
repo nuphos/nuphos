@@ -36,7 +36,7 @@ export type TunnelHolderDeps = {
 }
 
 export type RuntimeTunnel = {
-  receive(raw: string): void
+  receive(raw: string | Buffer): void
   /** The socket closed, with the WebSocket close code and reason when known. */
   closed(code?: number, reason?: string): void
 }

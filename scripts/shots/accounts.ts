@@ -4,6 +4,7 @@
 import { signInCode, until } from '../e2e/processes.ts'
 
 import { test as base } from './fixtures.ts'
+import { t } from './i18n.ts'
 import { guests } from './seed-guests.ts'
 import { scene } from './seed.ts'
 
@@ -87,7 +88,7 @@ export class Desk {
       await this.requestCode(email)
       await this.enterCode(email)
     }
-    await this.page.getByRole('button', { name: 'Search', exact: true }).waitFor()
+    await this.page.getByRole('button', { name: t('Search'), exact: true }).waitFor()
   }
 
   private async account(email: string) {

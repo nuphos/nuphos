@@ -19,7 +19,7 @@ const WATCHING_MS = 60_000
  * on the device tunnel like the other streams. The first frame names the session,
  * the display and the viewer, and the display is connected only while that session
  * uses the desktop (its record, desktop-session.mjs and mac-screen.ts).
- * From then on frames are RFB bytes in base64 both ways: the viewer is the
+ * From then on frames are RFB bytes, in base64 from the viewer: the viewer is the
  * owner and may always type. A control frame from the viewer hands the desktop
  * to them or back to the agents: while a human holds it, its computer-use
  * proxy refuses input tools. The stream closing hands it back.
@@ -125,7 +125,7 @@ export class VncStream implements SocketLike {
 
     this.socket = socket
     socket.on('data', (chunk: Buffer) => {
-      if (this.stillHeld()) this.emit('message', { data: chunk.toString('base64') })
+      if (this.stillHeld()) this.emit('message', { data: chunk })
     })
     socket.on('close', () => this.close())
     socket.on('error', () => this.close())
