@@ -3,6 +3,12 @@ const FIRST_TASKS: Record<string, string> = {
   Gmail: 'sum up their three most recent emails without sending anything',
   'Google Drive': 'list up to three files they edited recently without changing anything',
   'Google Calendar': 'list their next three events without changing anything',
+  'Google Sheets':
+    'ask them for a link to a spreadsheet, then read its title and first rows without changing anything',
+  'Google Docs':
+    'ask them for a link to a document, then read its title and first paragraph without changing anything',
+  'Google Slides':
+    'ask them for a link to a presentation, then read its title and slide titles without changing anything',
   Linear: 'list up to three of their open issues',
   Jira: 'list up to three tickets assigned to them',
   Asana: 'list up to three of their open tasks',
@@ -12,7 +18,14 @@ const FIRST_TASKS: Record<string, string> = {
   Sentry: 'list up to three recent unresolved errors',
 }
 
-const GOOGLE = new Set(['Gmail', 'Google Drive', 'Google Calendar'])
+const GOOGLE = new Set([
+  'Gmail',
+  'Google Drive',
+  'Google Calendar',
+  'Google Sheets',
+  'Google Docs',
+  'Google Slides',
+])
 
 /** What to do with the picked tools, for any combination of them or none. */
 function connectorGuidance(connectorNames: readonly string[]): string {
