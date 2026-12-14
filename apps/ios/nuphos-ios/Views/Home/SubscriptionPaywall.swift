@@ -446,13 +446,18 @@ struct SubscriptionPaywall: View {
             do {
                 switch try await shop.purchase(selected, for: teamId) {
                 case .purchased(let transaction):
-                    // Billing also learns of it from the App Store, so a purchase it can't
-                    // confirm yet still applies.
-                    if await deliver(transaction) == .applied { return dismiss() }
-                    current = selected
-                    notice = .unconfirmed
+                    switch await deliver(transaction) {
+                    case .applied: dismiss()
+                    case .otherTeam: notice = .otherTeam
+                    case .unconfirmed:
+                        // Billing also learns of it from the App Store, so a purchase it can't
+                        // confirm yet still applies.
+                        current = selected
+                        notice = .unconfirmed
+                    }
                 case .cancelled: notice = .cancelled
                 case .pending: notice = .waiting
+                case .otherTeam: notice = .otherTeam
                 }
             } catch {
                 notice = .failed

@@ -138,6 +138,22 @@ final class VoiceInputUITests: XCTestCase {
         snap(app, "paywall-10-another-teams-plan")
     }
 
+    func testPaywallWhenThisAppleIDPaysForAnotherTeam() throws {
+        let app = try openPaywall(store: ["prices": Self.prices, "purchase": "otherTeam"])
+        let subscribe = waitUntilEnabled(app.buttons["paywall-subscribe"])
+        subscribe.tap()
+        expectNotice(app, "This subscription belongs to another team.")
+        XCTAssertTrue(subscribe.label.contains("Subscribe"), "Another team's plan is taken as this team's: \(subscribe.label)")
+    }
+
+    func testPaywallWhenBillingSaysAPurchaseIsAnotherTeams() throws {
+        let app = try openPaywall(billing: 409)
+        let subscribe = waitUntilEnabled(app.buttons["paywall-subscribe"])
+        subscribe.tap()
+        expectNotice(app, "This subscription belongs to another team.")
+        XCTAssertTrue(subscribe.label.contains("Subscribe"), "Another team's plan is taken as this team's: \(subscribe.label)")
+    }
+
     func testPaywallWhenBillingConfirmsAPurchase() throws {
         let app = try openPaywall()
         waitUntilEnabled(app.buttons["paywall-subscribe"]).tap()

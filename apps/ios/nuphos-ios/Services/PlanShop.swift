@@ -22,8 +22,9 @@ struct TeamPlan: Identifiable {
 /// by billing.
 @Observable
 final class PlanShop {
-    /// `purchased` carries the App Store transaction ID.
-    enum Outcome { case purchased(UInt64), cancelled, pending }
+    /// `purchased` carries the App Store transaction ID; `otherTeam` means nothing was bought, as
+    /// this Apple ID already pays for another team's plan.
+    enum Outcome { case purchased(UInt64), cancelled, pending, otherTeam }
     /// What billing made of a transaction: it applied it, it is another team's, or it couldn't
     /// say, so the transaction stays unfinished and is delivered again at the next launch.
     enum Delivery { case applied, otherTeam, unconfirmed }
@@ -47,7 +48,8 @@ final class PlanShop {
 
     /// Buys plan `id` for the team, whose token Apple signs into the transaction so billing
     /// knows which team it is for; without one nothing is bought. The transaction is left for
-    /// `deliver` to finish.
+    /// `deliver` to finish. All plans share one subscription group, so an Apple ID holds one
+    /// plan: buying while it pays for another team's would move that plan here.
     func purchase(_ id: String, for teamId: String) async throws -> Outcome {
         #if DEBUG
         if let preview = PreviewStore.current {
@@ -56,11 +58,16 @@ final class PlanShop {
             case "pending": return .pending
             case "cancelled": return .cancelled
             case "failed": throw StoreKitError.networkError(URLError(.notConnectedToInternet))
+            case "otherTeam": return .otherTeam
             default: return .purchased(1)
             }
         }
         #endif
         guard let product = products[id], let token = Self.token(teamId) else { throw StoreKitError.notAvailableInStorefront }
+        for await case .verified(let owned) in StoreKit.Transaction.currentEntitlements
+        where TeamPlan.all.contains(where: { $0.id == owned.productID }) && owned.appAccountToken != token {
+            return .otherTeam
+        }
         switch try await product.purchase(options: [.appAccountToken(token)]) {
         case .success(let result): return try .purchased(result.payloadValue.id)
         case .pending: return .pending
@@ -139,8 +146,8 @@ final class PlanShop {
 
 #if DEBUG
 /// UI tests stand in for the App Store with `NUPHOS_PREVIEW_STORE`, a JSON object: `prices` by
-/// product ID (none keeps them loading), `purchase` as `waiting`, `pending`, `cancelled` or
-/// `failed` (else bought), and `restore`, the product ID a restore finds.
+/// product ID (none keeps them loading), `purchase` as `waiting`, `pending`, `cancelled`,
+/// `failed` or `otherTeam` (else bought), and `restore`, the product ID a restore finds.
 private struct PreviewStore: Decodable {
     let prices: [String: String]?
     let purchase: String?
