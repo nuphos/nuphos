@@ -297,11 +297,20 @@ test('only the owner changes managers; a manager may only repeat them', async ()
   expect(repeated.status).toBe(200)
 })
 
-test('a Box or someone else’s computer cannot be shared this way', async () => {
-  const box = app({ device: computer({ box: { provider: 'instabox', teamId: TEAM } }) })
+test('a machine Nuphos made is shared the same way, in its own team only', async () => {
+  const made = computer({ box: { provider: 'instabox', teamId: TEAM } })
+  const { put, calls } = app({ device: made })
+
+  expect((await put({ level: 'full', everyone: false, userIds: ['mate'] })).status).toBe(200)
+  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] }, managers: [] })
+  const elsewhere = app({ device: { ...made, box: { provider: 'instabox', teamId: 'other' } } })
+
+  expect((await elsewhere.put({ level: 'full', everyone: true, userIds: [] })).status).toBe(404)
+})
+
+test('someone else’s computer cannot be shared this way', async () => {
   const someoneElse = app({ userId: 'mate' })
 
-  expect((await box.put({ level: 'approve', everyone: true, userIds: [] })).status).toBe(404)
   expect((await someoneElse.put({ level: 'approve', everyone: true, userIds: [] })).status).toBe(
     404,
   )
