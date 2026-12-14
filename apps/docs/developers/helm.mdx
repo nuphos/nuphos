@@ -239,7 +239,8 @@ Some notes on each part:
   provider hands out. The chart passes it as `ATLAS_REDIS_URL`, which turns
   Redis on and wins over `ATLAS_REDIS_SENTINELS` if both are set. Redis is what
   runs scheduled Triggers and background queues, and what lets replies stream
-  across more than one backend replica.
+  across more than one backend replica. Backend 0.190.0 and earlier don't read
+  `ATLAS_REDIS_URL`, so if you pin `backend.image.tag`, pin a later version.
 - **S3 storage.** Any S3-compatible service works, such as Amazon S3,
   Cloudflare R2 or MinIO. Create the three buckets before you install. Create
   the journal bucket with Object Lock turned on, because the backend writes to
@@ -563,7 +564,7 @@ These are the settings you're most likely to change. Each one is documented in
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `backend.url` | none, required | The public HTTPS address of the backend |
-| `backend.image.tag`, `backend.image.digest` | the chart's app version | Which backend image to run. A digest wins over the tag. |
+| `backend.image.tag`, `backend.image.digest` | the chart's app version | Which backend image to run. A digest wins over the tag. With Redis, use a version after 0.190.0. |
 | `backend.replicas` | `1` | How many backend pods run. More than 1 needs Redis. |
 | `backend.clientIpSource` | `forwarded:1` | Where the client IP for rate limits comes from. See [Client IP](#client-ip). |
 | `backend.terminationGracePeriodSeconds` | `120` | How long a stopping backend lets agent runs finish |
