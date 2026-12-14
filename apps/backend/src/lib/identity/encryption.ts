@@ -31,7 +31,14 @@ export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
   }
 }
 
-/** An `e2e1.` envelope (#7146): ciphertext a member's device or a computer sealed. */
-export function isEnvelope(value: string): boolean {
-  return /^e2e1\.\d+\.[\w-]+$/u.test(value)
+/**
+ * One or more `e2e1.` envelopes (#7146): ciphertext a member's device or a computer sealed.
+ * A computer seals an agent's reply chunk by chunk, so its stored text is envelopes back to
+ * back; a `.` appears only in their prefixes, so a reader splits before each `e2e1.<version>.`.
+ * A payload holds at least salt, nonce and tag: 44 bytes, 59 characters of base64url.
+ */
+export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
+
+export function isEnvelope(value: unknown): value is string {
+  return typeof value === 'string' && ENVELOPES.test(value)
 }

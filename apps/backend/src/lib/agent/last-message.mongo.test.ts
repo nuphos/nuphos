@@ -74,4 +74,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('lastMessage', () => {
 
     expect(await lastMessage(channel, 'viewer')).toEqual({ text: 'Thanks!', mine: true })
   })
+
+  // A computer seals an agent's reply chunk by chunk; the client opens and cuts it (#7147).
+  test('a sealed post previews as its leading whole envelopes, never cut inside one or rewritten', async () => {
+    const envelope = `e2e1.1.${'A_b-'.repeat(30)}`
+    const two = envelope + envelope
+
+    await post(two, { type: 'agent', id: 'bot' })
+
+    expect(await lastMessage(channel, 'viewer')).toEqual({ text: two })
+
+    // Longer than a preview reads: the envelope it would cut is left out.
+    await post(envelope.repeat(40), { type: 'agent', id: 'bot' })
+
+    expect(await lastMessage(channel, 'viewer')).toEqual({
+      text: envelope.repeat(Math.floor(4096 / envelope.length)),
+    })
+  })
 })
