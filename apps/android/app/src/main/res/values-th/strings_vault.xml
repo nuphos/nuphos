@@ -9,7 +9,7 @@
     <string name="vault_remove_title">นำ %1$s ออกจากห้องนิรภัยหรือไม่</string>
     <string name="vault_items">รายการ</string>
     <string name="vault_empty">ห้องนิรภัยของคุณว่างเปล่า</string>
-    <string name="vault_shared_with">แชร์กับ %1$s คน</string>
+    <string name="vault_shared_with">แชร์กับ %1$s</string>
     <string name="vault_edit">แก้ไข</string>
     <string name="vault_save">บันทึก</string>
     <string name="vault_show">แสดง</string>
