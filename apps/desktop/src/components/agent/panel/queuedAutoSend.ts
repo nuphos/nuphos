@@ -118,13 +118,13 @@ export function syncQueued(
   }
 }
 
-/** The strip's status line while the agent's usage limit holds the queue. */
 // This tab can hear of that refusal after the queue says held, even after the take-back
-// (#7095). Until then it waits for the first outcome after the held read: a refusal is it,
-// and a turn that ended well means it never came.
+// (#7095). Until then it waits for the next outcome after the held read: a refusal is it,
+// and a turn that ended well means it never came. A revision moves with any field, so
+// the outcome itself says whether a new one came.
 function heldFailure(was: Tab['heldFailure'], held: unknown, runtime?: RuntimeExecution) {
   const failure = failureOf(runtime)
-  const at = `${runtime?.epoch}:${runtime?.revision}`
+  const at = `${runtime?.epoch}:${JSON.stringify(runtime?.lastOutcome ?? null)}`
 
   if (held) return failure ?? { after: at }
   if (typeof was !== 'object' || at === was.after || (!failure && runtime?.lastOutcome == null))
@@ -132,6 +132,8 @@ function heldFailure(was: Tab['heldFailure'], held: unknown, runtime?: RuntimeEx
 
   return failure
 }
+
+/** The strip's status line while the agent's usage limit holds the queue. */
 
 export function usageHoldNotice(held: { until?: string } | undefined) {
   if (!held) return null
