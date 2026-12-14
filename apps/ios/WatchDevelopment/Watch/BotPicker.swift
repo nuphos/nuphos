@@ -98,7 +98,9 @@ struct BotPicker: View {
     }
 
     private func portrait(_ item: LiveTarget, index: Int, size: CGSize) -> some View {
-        let side = min(size.width * 0.68, size.height * 0.56, 130)
+        // The size follows the width only. The pager keeps a strip for its page dots, so the
+        // height differs by device and with or without the pager, and the portrait must not.
+        let side = min(size.width * 0.47, 130)
         let busy = checking && index == position
         return Button { if !checking && position == index { choose(item) } } label: {
             VStack(spacing: 5) {
@@ -186,7 +188,7 @@ private struct GroupFace: View {
                     .background(Ink.text, in: Capsule())
             }
         }
-        .frame(width: size, height: size).accessibilityHidden(true)
+        .frame(width: size, height: size).accessibilityIdentifier("portrait-face")
     }
 
     @ViewBuilder private var content: some View {
@@ -265,7 +267,7 @@ private struct RealFace: View {
                     .foregroundStyle(Ink.text)
             }
         }
-        .frame(width: size, height: size).accessibilityHidden(true)
+        .frame(width: size, height: size).accessibilityIdentifier("portrait-face")
     }
 }
 

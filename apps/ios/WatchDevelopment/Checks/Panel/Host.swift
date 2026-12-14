@@ -27,6 +27,21 @@ import SwiftUI
         let letters = code.drop(while: { $0 != ":" }).dropFirst()
         return WatchSections(inbox: letters.contains("i"), bots: letters.contains("b"), groups: letters.contains("g")).list
     }
+    /// `waiting:150` sets the Inbox count, `size:184x224` the panel size (the 44 mm watch) and
+    /// `type:xxxLarge` the text size.
+    static func waiting(_ args: [String]) -> Int {
+        args.first(where: { $0.hasPrefix("waiting:") }).flatMap { Int($0.dropFirst(8)) } ?? 3
+    }
+    static func size(_ args: [String]) -> (width: CGFloat, height: CGFloat) {
+        guard let code = args.first(where: { $0.hasPrefix("size:") }) else { return (162, 197) }
+        let parts = code.dropFirst(5).split(separator: "x").compactMap { Double($0) }
+        return parts.count == 2 ? (CGFloat(parts[0]), CGFloat(parts[1])) : (162, 197)
+    }
+    static func typeSize(_ args: [String]) -> DynamicTypeSize {
+        let sizes: [String: DynamicTypeSize] = ["large": .large, "xLarge": .xLarge, "xxLarge": .xxLarge, "xxxLarge": .xxxLarge,
+                                                "accessibility1": .accessibility1, "accessibility3": .accessibility3]
+        return args.first(where: { $0.hasPrefix("type:") }).flatMap { sizes[String($0.dropFirst(5))] } ?? .large
+    }
     @State var left = Set<Int>()
     @State var right = Set<Int>()
     @State var answeredSecond = false
@@ -98,7 +113,7 @@ import SwiftUI
                     if section == .inbox {
                         InboxList(snapshot: args.contains("inboxError") ? nil
                                     : InboxSnapshot(items: args.contains("inboxEmpty") ? [] : sample,
-                                                    waiting: args.contains("inboxEmpty") ? 0 : 3, snoozed: 0),
+                                                    waiting: args.contains("inboxEmpty") ? 0 : Host.waiting(args), snoozed: 0),
                                   problem: args.contains("inboxError") ? .service : nil, busy: false,
                                   open: { item in result = "open-" + item.title }, refresh: { count += 1 })
                             .allowsHitTesting(page == section)
@@ -113,8 +128,11 @@ import SwiftUI
                               photo: { $0.photoTag.flatMap(Host.photo(for:)) }, facePhoto: { Host.photo(for: $0) }, section: section)
                     }
                 }
+                // The watch pager keeps a strip for its page dots. `dots` makes the panel do the same.
+                .padding(.bottom, args.contains("dots") && switching ? 7 : 0)
                 .onChange(of: page) { _, value in if args.contains("persist") { LastPage.save(value) } }
-                .frame(width: 162, height: 197)
+                .frame(width: Host.size(args).width, height: Host.size(args).height)
+                .dynamicTypeSize(Host.typeSize(args))
                 .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
                 .accessibilityElement(children: .contain).accessibilityIdentifier("picker")
                 // Stands in for the phone changing its choice while the watch is open.
