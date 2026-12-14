@@ -102,7 +102,6 @@ fn open(_value: &str) -> std::io::Result<std::fs::File> {
 mod tests {
     use super::*;
     use std::io::Read;
-    use std::os::fd::IntoRawFd;
 
     // One test touches the process-global report slot and environment variable.
     #[test]
@@ -140,13 +139,9 @@ mod tests {
         assert!(!enabled());
         report(addr).unwrap();
 
-        // A value that is not an open descriptor is ignored.
-        let closed = {
-            let f = std::fs::File::open("/dev/null").unwrap();
-            f.into_raw_fd()
-        };
-        unsafe { libc::close(closed) };
-        std::env::set_var(ENV, closed.to_string());
+        // A value that is not an open descriptor is ignored. A number above any descriptor limit
+        // stays unopened; a closed one can be reopened by a test running alongside.
+        std::env::set_var(ENV, i32::MAX.to_string());
         take_from_env();
         assert!(!enabled());
         std::env::set_var(ENV, "1");

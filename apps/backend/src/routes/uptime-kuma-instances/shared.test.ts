@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
+import { ObjectId } from 'mongodb'
 
 import { getRawMonitor } from '@/lib/byos/uptime-kuma-socket'
 import { errorHandler } from '@/lib/errors'
 
-import { uptimeKumaError } from './shared'
+import { publicView, uptimeKumaError, uptimeKumaInstancesView } from './shared'
 
 import type { KumaAck } from '@/lib/byos/uptime-kuma-core'
+import type { UptimeKumaInstanceBinding } from '@/models'
 import type { Socket } from 'socket.io-client'
 
 // A socket whose getMonitor ack is fixed, standing in for an Uptime Kuma server.
@@ -58,5 +60,43 @@ describe('Uptime Kuma GET monitor', () => {
       status: 503,
       code: 'uptime_kuma_api_error',
     })
+  })
+})
+
+describe('Uptime Kuma instance views', () => {
+  const binding: UptimeKumaInstanceBinding = {
+    id: new ObjectId(),
+    label: 'Kuma',
+    baseUrl: 'https://user:pass@kuma.example.com/status?token=t#k',
+    createdAt: new Date(0),
+  }
+
+  async function read(conversation: boolean) {
+    const app = new Hono()
+
+    app.get('/', (c) => {
+      c.set('userId' as never, 'admin-1' as never)
+      c.set('teamRole' as never, 'ADMINISTRATOR' as never)
+      if (conversation)
+        c.set('conversationAgent' as never, { userId: 'admin-1', sessionId: 'conv-1' } as never)
+
+      return c.json({
+        list: uptimeKumaInstancesView([binding], c).map((view) => view.baseUrl),
+        one: publicView(binding, c).baseUrl,
+      })
+    })
+
+    return (await (await app.request('/')).json()) as { list: string[]; one: string }
+  }
+
+  test('an agent conversation reads baseUrl without user info, query or fragment', async () => {
+    expect(await read(true)).toEqual({
+      list: ['https://kuma.example.com/status'],
+      one: 'https://kuma.example.com/status',
+    })
+  })
+
+  test('the app still reads baseUrl as saved, so its Edit form keeps it', async () => {
+    expect(await read(false)).toEqual({ list: [binding.baseUrl], one: binding.baseUrl })
   })
 })

@@ -1,0 +1,130 @@
+name: NuphosWatchDev
+configs:
+  Debug: debug
+options:
+  deploymentTarget:
+    iOS: "18.0"
+    watchOS: "11.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  bundleIdPrefix: dev.localdemo.nuphos
+packages:
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    exactVersion: 3.89.1
+  ChatLayout:
+    url: https://github.com/ekazaev/ChatLayout
+    exactVersion: 2.5.2
+  MarkdownView:
+    url: https://github.com/Lakr233/MarkdownView
+    from: 4.8.5
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.10.1
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: 0.2.4
+    CURRENT_PROJECT_VERSION: 7
+    SWIFT_VERSION: "5.0"
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG NUPHOS_WATCH_DEV"
+    CODE_SIGNING_ALLOWED: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Nuphos Dev
+targets:
+  NuphosDev:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../nuphos-ios
+        excludes: ["Info.plist", "*.entitlements"]
+      - ../Shared
+      - ../ShareSupport
+      - ../BotAvatars
+      - Phone
+      - Wire
+    settings:
+      base:
+        INFOPLIST_FILE: build/DevelopmentInfo.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.localdemo.nuphos.watchdev
+        TARGETED_DEVICE_FAMILY: "1,2"
+        STRING_CATALOG_GENERATE_SYMBOLS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+    dependencies:
+      - package: ChatLayout
+      - package: MarkdownView
+      - package: PostHog
+      - package: SwiftTerm
+      - target: NuphosWatch
+        embed: true
+        link: false
+        copy:
+          destination: wrapper
+          subpath: Watch
+  NuphosWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - Wire
+      - ../BotAvatars/BotAvatars.xcassets
+      - WatchIcon.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.localdemo.nuphos.watchdev.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.localdemo.nuphos.watchdev
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+  WatchSettingsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: NuphosDev
+    settings:
+      base:
+        TEST_TARGET_NAME: NuphosDev
+        PRODUCT_BUNDLE_IDENTIFIER: dev.localdemo.nuphos.watchdev.uitests
+        SUPPORTED_PLATFORMS: iphonesimulator
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+schemes:
+  NuphosDev:
+    build:
+      targets:
+        NuphosDev: all
+    analyze:
+      config: Debug
+    archive:
+      config: Debug
+    profile:
+      config: Debug
+    test:
+      config: Debug
+      targets: [WatchSettingsUITests]
+    run:
+      config: Debug
+  NuphosWatch:
+    build:
+      targets:
+        NuphosWatch: all
+    analyze:
+      config: Debug
+    archive:
+      config: Debug
+    profile:
+      config: Debug
+    test:
+      config: Debug
+    run:
+      config: Debug

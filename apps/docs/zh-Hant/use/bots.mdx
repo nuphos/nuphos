@@ -1,0 +1,145 @@
+---
+title: "Bot"
+description: "建立 Bot、選擇它執行的位置與使用的模型、與它聊天，並決定隊友是否能使用它。"
+---
+
+這一頁會教你如何建立 Bot、與它聊天，以及決定還有誰可以使用它。
+
+**Bot** 是會記得你工作內容的隊友。它有名字和臉孔，屬於你，並且可以啟動**任務**，也就是各自有獨立聊天的工作項目。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## 建立 Bot
+
+<Steps>
+  <Step title="開啟「新 Bot」對話框">
+    在側邊欄中，選取 **Bot** 旁的 **+**，再選取 **新 Bot（New Bot）**。如果你還沒有任何 Bot，請選取 **從第一個 Bot 開始（Start with your first Bot）**。
+  </Step>
+  <Step title="為它取名字並選擇臉孔">
+    在 **名稱（Name）** 輸入名稱。你也可以選擇臉孔與背景。
+  </Step>
+  <Step title="選擇選項">
+    如果你希望 Bot 拆解工作、分派任務並追蹤結果，請開啟 **幫我安排與追蹤工作（Help me coordinate work）**。
+    **公開（Public）** 先保持關閉，之後隨時可以更改。
+  </Step>
+  <Step title="建立">
+    選取 **建立（Create）**。
+  </Step>
+</Steps>
+
+Bot 出現在 **Bot** 底下，且它的聊天開啟時，就代表成功了。
+
+<Frame caption="建立新的 Bot：設定名稱、角色，以及是否對全團隊公開。">
+  <img className="block dark:hidden" src="/images/shots/bot-create-light.avif" alt="新 Bot 對話框，已輸入 Research helper，並顯示「幫我安排與追蹤工作」與「公開」選項、角色與背景選擇器，以及「建立」按鈕" />
+  <img className="hidden dark:block" src="/images/shots/bot-create-dark.avif" alt="新 Bot 對話框，已輸入 Research helper，並顯示「幫我安排與追蹤工作」與「公開」選項、角色與背景選擇器，以及「建立」按鈕" />
+</Frame>
+
+<Tip>
+  在 **新 Bot** 對話框中，你也可以用 **從範本開始…（Start from a template…）** 從現成的 Bot 開始，或用
+  **從 Grok Bot 匯入…（Import from Grok Bot…）** 把你的 Bot 搬過來。你也可以隨時把現有的任務變成 Bot，
+  請見[把任務變成 Bot](/zh-Hant/use/tasks#把任務變成-bot)。
+</Tip>
+
+如果你還沒連接**執行環境**，對話框會先請你 **連接 runtime（Connect a runtime）**。執行環境是在電腦上實際做事的 AI 程式設計代理，例如 Claude Code 或 Codex。請見[執行環境](/zh-Hant/runtimes/overview)。
+
+## 選擇執行環境與模型
+
+新的 Bot 會使用與新任務相同的執行環境。你可以隨時更改。
+
+<Steps>
+  <Step title="開啟 Bot 的詳細資料">
+    開啟 Bot 的聊天，選取最上方的 Bot 名稱。
+  </Step>
+  <Step title="更改執行環境">
+    在 **執行環境（Runtime）** 區段中，開啟 **執行環境** 列並選擇另一個執行環境。如果該執行環境有回報，這一列也會顯示剩餘用量。
+  </Step>
+  <Step title="更改模型">
+    開啟 **模型（Model）** 列並選擇模型。有些執行環境會自行挑選模型，這時該列會說明這一點。
+  </Step>
+</Steps>
+
+**執行環境** 與 **模型** 列顯示你的新選擇時，就代表成功了。
+
+只有身為 Bot 擁有者的你可以更改這些設定。隊友也許能看到執行環境，但兩者都無法更改。
+
+<Frame caption="在 Bot 詳細資料面板中，切換你的 Bot 執行所在的電腦與執行環境。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/bot-runtime-picker-light.avif" alt="已展開的 Bot 詳細資料「執行環境」選單，顯示 Studio server（Claude Code 與 Codex）、Nuphos 提供的電腦，以及離線的 Ada's MacBook" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/bot-runtime-picker-dark.avif" alt="已展開的 Bot 詳細資料「執行環境」選單，顯示 Studio server（Claude Code 與 Codex）、Nuphos 提供的電腦，以及離線的 Ada's MacBook" />
+</Frame>
+
+## 與你的 Bot 聊天
+
+每個 Bot 都有自己的聊天。在 **Bot** 底下選取該 Bot 並輸入訊息即可。你與自己 Bot 的直接聊天只屬於你，隊友看不到。
+
+你可以問它任何你會問隊友的事。比較大的工作，Bot 會啟動任務並回報結果。請見[任務](/zh-Hant/use/tasks)。
+
+<Frame caption="直接與你的 Bot 聊天，並在對話串中回答任何後續問題。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/bot-dm-light.avif" alt="與 Docs helper 的直接聊天，顯示一則訊息、Bot 擬好的回覆與一張輸入卡片" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/bot-dm-dark.avif" alt="與 Docs helper 的直接聊天，顯示一則訊息、Bot 擬好的回覆與一張輸入卡片" />
+</Frame>
+
+當 Bot 需要你做決定時，問題會在你的[收件匣](/zh-Hant/use/inbox)等你。
+
+### 開啟 Bot 的完整工作階段與較早的訊息
+
+Bot 的直接聊天顯示的是你與 Bot 的對話，而 Bot 底層的工作階段則保存著它一步一步的完整工作記錄；如果你是把任務變成這個 Bot，該任務之前的所有訊息也都在裡面。
+
+要開啟它，請選取聊天最上方的 **Bot 名稱**（或在桌面版按 **⌘I** / **Ctrl+I**）開啟 **Bot 詳細資料**，再選取 **任務（Task）**（提示文字為 **開啟工作階段（Open session）**）。
+Bot 正在工作時，選取名稱旁的狀態標籤，也會開啟同一個工作階段。
+
+## 讓隊友使用你的 Bot
+
+新的 Bot 預設是私人的：只有你能和它對話。開啟 **公開** 後，隊友就能找到它，並把它加進他們的群組聊天。**群組聊天**是多位隊友與 Bot 一起交談的聊天。
+
+<Steps>
+  <Step title="開啟 Bot 的設定">
+    開啟 Bot 的詳細資料並選取 **編輯 Bot（Edit Bot）**。
+  </Step>
+  <Step title="開啟「公開」">
+    在 **一般（General）** 底下勾選 **公開**。
+  </Step>
+  <Step title="儲存">
+    選取 **儲存（Save）**。
+  </Step>
+</Steps>
+
+隊友能找到這個 Bot 並把它加進他們的聊天時，就代表成功了。
+
+<Frame caption="Edit Bot 對話框，顯示 Public 選項與其說明。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/bot-public-toggle-light.avif" alt="編輯 Bot 的「一般」面板，捲動後可看到名稱、角色、背景、執行環境，以及已勾選的「公開」選項與其完整的三行說明" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/bot-public-toggle-dark.avif" alt="編輯 Bot 的「一般」面板，捲動後可看到名稱、角色、背景、執行環境，以及已勾選的「公開」選項與其完整的三行說明" />
+</Frame>
+
+<Warning>
+  公開的 Bot 是用**你的**權限在運作。當隊友在群組聊天或直接聊天中請它做事時，
+  它會以你的身分在你的電腦上執行，並且可以使用為它選取、且你本人有權使用的連線
+  （沒有管理員例外），即使該隊友不在那些連線的成員名單上。
+  只有在你願意讓隊友使用這些權限時才把 Bot 設為公開，或是縮小為它選取的連線範圍。
+  請見[存取控制](/security/access-control)。
+</Warning>
+
+當你再次關閉 **公開** 時：
+
+- 該 Bot 會從隊友的群組聊天中移除。
+- 它不再回覆隊友與它的直接聊天。
+
+只有擁有者可以編輯 Bot。儲存的變更會從 Bot 的下一個回合開始生效。
+
+## 目前還做不到的事
+
+<Note>
+  Bot 在它發言的所有聊天中只保有一段對話。它在某個群組聊天中讀到的內容，可能會在它於另一個群組聊天回答時出現。你無法在同一個 Bot 內把各聊天的記錄分開。
+
+  **替代做法：** 每個專案使用一個獨立的 Bot，讓對話記錄彼此分開。請注意，以個人或團隊範圍儲存的一般記憶，
+  仍會在同一個團隊的 Bot 之間共用（你自己的 Bot 共用個人記憶；整個團隊共用團隊記憶），
+  因此請避免把機密的專案資訊存進記憶，或是改用獨立的團隊來做嚴格隔離。
+</Note>
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="收件匣" icon="inbox" href="/zh-Hant/use/inbox">
+    回覆你的 Bot 向你提出的問題。
+  </Card>
+  <Card title="執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    連接你的 Bot 執行所在的電腦與執行環境。
+  </Card>
+</CardGroup>

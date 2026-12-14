@@ -80,7 +80,7 @@ try {
     freeBox: true,
     backendStub: {
       preload: resolve(import.meta.dirname, 'openrouter-stub.ts'),
-      env: { BOX_FREE_DELETE_AFTER_DAYS: '7', OPENROUTER_MANAGEMENT_KEY: 'e2e' },
+      env: { COMPUTER_FREE_DELETE_AFTER_DAYS: '7', OPENROUTER_MANAGEMENT_KEY: 'e2e' },
     },
   })
 

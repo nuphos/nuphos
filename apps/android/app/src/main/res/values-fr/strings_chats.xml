@@ -82,7 +82,7 @@
     <string name="chats_presence_next_new_owner">Il lui faut un nouveau propriétaire pour répondre.</string>
     <string name="chats_presence_next_usage_in">Il pourra répondre à nouveau dans %1$s.</string>
     <string name="chats_presence_next_usage">Il pourra répondre à nouveau une fois son quota réinitialisé.</string>
-    <string name="chats_presence_next_wake">Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur une Box ou un autre environnement d’exécution.</string>
+    <string name="chats_presence_next_wake">Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur un autre environnement d’exécution.</string>
     <string name="chats_presence_next_sign_in">Reconnectez-vous sur son ordinateur, ou passez ce Bot sur un autre environnement d’exécution.</string>
     <string name="chats_presence_next_switch">Passez ce Bot sur un autre environnement d’exécution.</string>
     <string name="chats_presence_next_ask_owner">Demandez au propriétaire du Bot de régler le problème.</string>

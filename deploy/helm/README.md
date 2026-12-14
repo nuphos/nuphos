@@ -118,7 +118,7 @@ The chart generates the JWT secret, Mongo password and storage secret key
 on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY` and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY` and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GEMINI_API_KEY`. Keep the Mongo password
 alphanumeric: it is placed in the connection URI as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment

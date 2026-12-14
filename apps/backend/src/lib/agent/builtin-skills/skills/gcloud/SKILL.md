@@ -151,12 +151,10 @@ gcloud org-policies describe iam.managed.allowedPolicyMembers --project=<project
 
 ### No binding, or a binding on the wrong project
 
-Creating the Nuphos-side binding is a human step. `POST /teams/:teamId/gcp-projects`
-answers `403 conversation_api_forbidden` for every agent conversation, whatever
-the user's team role, so do not present it as missing permissions or ask for the
-API to be opened.
-
-Do the parts you can and leave only the click:
+`POST /teams/:teamId/gcp-projects` answers `403 conversation_api_forbidden` for
+every agent conversation, whatever the user's team role, so do not present it as
+missing permissions or ask for the API to be opened. Create the binding with the
+`create_connector` tool instead:
 
 1. Confirm which project the resources actually live in (a 403 preflight on a
    freshly bound project usually means the binding names a different project).
@@ -164,8 +162,11 @@ Do the parts you can and leave only the click:
    for the team's workload identity principal with the user's own authenticated
    `gcloud` — through `local_exec` when it is available, otherwise by handing the
    user the exact commands.
-3. Tell the user to bind it in the Nuphos app under Settings -> Connectors,
-   giving them the service account email and project id to enter, then retry.
+3. Call `create_connector` with provider `gcp`, the project id and the service
+   account email, then retry. It works for a team Admin. For anyone else, ask an
+   Admin to bind it under Settings -> Connectors with those two values. A
+   binding on the wrong project is removed with `manage_connector` action
+   `delete`, which a team Admin approves on a card.
 
 ## Common operations
 

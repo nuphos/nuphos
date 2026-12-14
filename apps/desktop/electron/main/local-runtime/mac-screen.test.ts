@@ -94,14 +94,14 @@ test('on Windows the app is the screen: nothing is started and the viewer talks 
 
   await deps.instances({ method: 'desktop', sessionId: 's1' })
   const stream = deps.connectVnc()
-  const messages: string[] = []
+  const messages: unknown[] = []
 
-  stream.addEventListener('message', (event) => messages.push(String(event.data)))
+  stream.addEventListener('message', (event) => messages.push(event.data))
   await tick()
   stream.send(JSON.stringify({ t: 'open', sessionId: 's1', display: 0, viewer: 'u1' }))
   await tick()
-  assert.deepEqual(messages, [Buffer.from('RFB 003.008\n').toString('base64')])
   stream.close()
+  assert.deepEqual(messages, [Buffer.from('RFB 003.008\n')])
 })
 
 test('the screen opens on request, and streams only to the account signed in on this Mac', async (t) => {

@@ -6,4 +6,11 @@ export const voiceApi = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => ipcRenderer.invoke('voice:transcribe', teamId, file, prompt),
+  voiceCallStart: (teamId: string, sessionId: string) =>
+    ipcRenderer.invoke('voice:callStart', teamId, sessionId),
+  voiceCallRenew: (teamId: string, callId: string) =>
+    ipcRenderer.invoke('voice:callRenew', teamId, callId),
+  voiceCallEnd: (teamId: string, callId: string, usage?: Record<string, number>) =>
+    ipcRenderer.invoke('voice:callEnd', teamId, callId, usage),
+  voiceUsage: (teamId: string) => ipcRenderer.invoke('voice:usage', teamId),
 }

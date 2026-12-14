@@ -832,11 +832,11 @@ class ChannelTest {
         assertEquals("Check your connection and try again.", ChannelSession.postFailureMessage(java.io.IOException("socket")))
     }
 
-    @Test fun chatsAreTheirOwnListingAndLaunchFollowsTheLastAnswer() {
+    @Test fun chatsAreTheirOwnListingAndLaunchOnBots() {
         val query = NuphosApi.conversationQuery("team", scope = ConversationScope.Shared, channels = true).toMap()
         assertEquals("channel", query["kind"]); assertEquals("shared", query["scope"]); assertEquals("activity", query["sort"])
         assertNull(NuphosApi.conversationQuery("team")["kind"])
-        assertEquals(HomePage.Chats, HomePage.launch(true)); assertEquals(HomePage.Agent, HomePage.launch(false))
+        assertEquals(HomePage.Chats, HomePage.launch)
         assertEquals(HomePage.Chats, HomePage.entries.first())
     }
 

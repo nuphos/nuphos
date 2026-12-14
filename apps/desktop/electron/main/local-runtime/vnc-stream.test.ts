@@ -12,7 +12,7 @@ import type { Socket } from 'node:net'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-test('bridges base64 frames to the display’s own RFB socket and holds the desktop while a human has it', async () => {
+test('bridges frames to the display’s own RFB socket and holds the desktop while a human has it', async () => {
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
 
   mkdirSync(path.join(pool, '2.xdg'))
@@ -38,7 +38,7 @@ test('bridges base64 frames to the display’s own RFB socket and holds the desk
   assert.equal(stream.readyState, 1)
   stream.send(JSON.stringify({ t: 'open', sessionId: 's1', display: 2, viewer: 'u 1' }))
   await tick()
-  assert.deepEqual(messages, [Buffer.from('RFB 003.008\n').toString('base64')])
+  assert.deepEqual(messages, ['RFB 003.008\n'])
   stream.send(Buffer.from('hello').toString('base64'))
   await tick()
   assert.equal(Buffer.concat(received).toString(), 'hello')
@@ -152,7 +152,7 @@ test('the moment the session stops using the desktop, no byte passes either way'
   client?.write('s1')
   await tick()
   assert.equal(Buffer.concat(received).toString(), 'a1')
-  assert.deepEqual(messages, [Buffer.from('s1').toString('base64')])
+  assert.deepEqual(messages, ['s1'])
   // No timer runs: the next byte in either direction finds A's record gone.
   rmSync(record)
   client?.write('s2')
@@ -161,7 +161,7 @@ test('the moment the session stops using the desktop, no byte passes either way'
   await tick()
   assert.equal(closed, true)
   assert.equal(Buffer.concat(received).toString(), 'a1')
-  assert.deepEqual(messages, [Buffer.from('s1').toString('base64')])
+  assert.deepEqual(messages, ['s1'])
   server.close()
 })
 

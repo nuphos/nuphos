@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, CircleDashed } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 
 import { api } from '../../../api'

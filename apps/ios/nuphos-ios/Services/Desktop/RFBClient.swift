@@ -85,9 +85,10 @@ nonisolated final class RFBClient {
     static let maxCursor = 256
     static let maxLength = 64 << 20
 
-    /// ZRLE, CopyRect, Raw, then the pseudo-encodings Cursor, PointerPos, DesktopSize and LastRect.
-    /// Open H.264 first, which a Mac's Nuphos host sends; a Box's Xvnc has no H.264 and sends ZRLE.
-    static let encodings: [Int32] = [50, 16, 1, 0, -239, -232, -223, -224]
+    /// ZRLE, CopyRect, Raw, then the pseudo-encodings Cursor, PointerPos, DesktopSize, LastRect,
+    /// ContinuousUpdates and Fence. Open H.264 first, which a Mac's Nuphos host sends; a Box's
+    /// Xvnc has no H.264 and sends ZRLE.
+    static let encodings: [Int32] = [50, 16, 1, 0, -239, -232, -223, -224, -313, -312]
 
     private let send: @Sendable ([UInt8]) -> Void
     private let handlers: Handlers
@@ -95,6 +96,10 @@ nonisolated final class RFBClient {
     private let zlib = ZlibStream()
     private var requested = Date()
     private var consumedBefore = 0
+    /// The server said it can push updates (EndOfContinuousUpdates).
+    private var offered = false
+    /// It pushes them, paced by the fences this client answers, so none is asked for.
+    private var pushed = false
 
     init(send: @escaping @Sendable ([UInt8]) -> Void, handlers: Handlers) {
         self.send = send
@@ -111,7 +116,7 @@ nonisolated final class RFBClient {
                 handlers.update?(input.consumed - consumedBefore, arrived.timeIntervalSince(requested), Date().timeIntervalSince(arrived), input.consumed)
                 consumedBefore = input.consumed
                 requested = Date()
-                send(Self.updateRequest(incremental: true, width: framebuffer.width, height: framebuffer.height))
+                if !pushed { send(Self.updateRequest(incremental: true, width: framebuffer.width, height: framebuffer.height)) }
             case 1:
                 _ = try await input.read(3)
                 _ = try await input.read(try await input.u16() * 6)
@@ -121,6 +126,18 @@ nonisolated final class RFBClient {
                 _ = try await input.read(3)
                 let text = try await input.read(try await length(input))
                 handlers.clipboard(String(decoding: text.map { UInt16($0) }, as: UTF16.self))
+            case 150:
+                // EndOfContinuousUpdates: the first offers pushed updates; a later one says they stopped.
+                pushed = !offered
+                offered = true
+                send(pushed ? Self.continuousUpdates(width: framebuffer.width, height: framebuffer.height)
+                     : Self.updateRequest(incremental: true, width: framebuffer.width, height: framebuffer.height))
+            case 248:
+                // A fence: answered once everything before it was read, which paces a pushing server.
+                _ = try await input.read(3)
+                let flags = try await input.u32()
+                let payload = try await input.read(try await input.u8())
+                if flags & 1 << 31 != 0 { send(Self.fence(flags: flags & 3, payload: payload)) }
             case let type:
                 throw Failure.unexpected("message \(type)")
             }
@@ -185,6 +202,7 @@ nonisolated final class RFBClient {
                 try check(width: w, height: h)
                 framebuffer.resize(width: w, height: h)
                 handlers.resized?(w, h)
+                if pushed { send(Self.continuousUpdates(width: w, height: h)) }
                 continue
             case -232:
                 handlers.pointer(x, y)
@@ -233,6 +251,16 @@ nonisolated final class RFBClient {
 
     static func updateRequest(incremental: Bool, width: Int, height: Int) -> [UInt8] {
         [3, incremental ? 1 : 0] + be16(0) + be16(0) + be16(width) + be16(height)
+    }
+
+    /// EnableContinuousUpdates for the whole screen.
+    static func continuousUpdates(width: Int, height: Int) -> [UInt8] {
+        [150, 1] + be16(0) + be16(0) + be16(width) + be16(height)
+    }
+
+    /// A fence's answer: the flags it honours, and the payload it came with.
+    static func fence(flags: Int, payload: [UInt8]) -> [UInt8] {
+        [248, 0, 0, 0] + be32(flags) + [UInt8(payload.count)] + payload
     }
 
     /// SetDesktopSize with one screen: a Mac's Nuphos host fits its frontmost window to

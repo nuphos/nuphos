@@ -90,7 +90,7 @@ test('moving off an offline computer closes the banner on the old computer’s w
 })
 
 // A Task whose free Box the cleanup deleted says so, rather than that its share was removed.
-test('a gone runtime on a deleted free Box says the Box was deleted', async () => {
+test('a gone runtime on a deleted free Box says the computer was deleted', async () => {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -104,7 +104,7 @@ test('a gone runtime on a deleted free Box says the Box was deleted', async () =
   assert.match(text(), /removed, or its computer is no longer shared with you/)
   boxDeleted = true
   await render()
-  assert.match(text(), /free Box was shut down because it went unused for several days\./)
+  assert.match(text(), /free computer was shut down because it went unused for several days\./)
   assert.doesNotMatch(text(), /starting/)
   // It is not shown as the error it was, and it promises nothing.
   assert.equal(container.querySelector('[role=status] .animate-spin'), null)

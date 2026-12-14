@@ -5,6 +5,7 @@ import { logError } from '@/lib/observability'
 import { notifyAgent } from './channel-chat'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
+import { lastTurnTooLong } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
@@ -24,7 +25,7 @@ export function wakeOnRuntime(teamId: string, endpoint: TeamRuntimeEndpoint): Pr
 /**
  * Whether the agent may have missed a post in the channel: it is in it and was woken there
  * before (otherwise nothing it was sent went missing), and its last turn there did not fail as
- * too long for its model, as every turn would until it answers there or is moved (#6296).
+ * too long for its model (#6296).
  */
 function missedIn(
   channel: AgentConversation,
@@ -34,12 +35,7 @@ function missedIn(
     channel.teamId !== undefined &&
     channel.agentSessionIds?.includes(sessionId) === true &&
     channel.agentReadIndex?.[sessionId] !== undefined &&
-    !channel.timelineEvents?.some(
-      (event) =>
-        event.kind === 'agent_reply_failed' &&
-        event.agentId === sessionId &&
-        event.cause === 'context_too_long',
-    )
+    !lastTurnTooLong(channel, sessionId)
   )
 }
 

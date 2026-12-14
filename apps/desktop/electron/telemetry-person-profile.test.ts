@@ -21,11 +21,14 @@ mock.module('posthog-node', {
 })
 process.env.POSTHOG_KEY = 'phc_test'
 
-const { initMainAnalytics, setAnalyticsTeam } = await import('./analytics.ts')
+const { initMainAnalytics, setAnalyticsTeam, setMainAnalyticsEnabled } =
+  await import('./analytics.ts')
 const { traceStream } = await import('./agent/chat-shared.ts')
 const { backendFailure } = await import('./fetch-error.ts')
 const { dialBackend } = await import('./backend-socket.ts')
 
+// Analytics is off until the user turns it on.
+setMainAnalyticsEnabled(true)
 initMainAnalytics()
 setAnalyticsTeam('t1')
 

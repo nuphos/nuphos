@@ -103,7 +103,8 @@ export function channelInviteToolModule(): PreviewToolModule {
           'List or search the members of this team (id, name, email) and the Bots you can ' +
           'reach them through: each teammate’s public Bots, and all of your owner’s own. Use ' +
           'it to find who to invite, or which Bot to talk to, before channel_create or ' +
-          'channel_invite.',
+          'channel_invite. Whenever the user names a teammate or a teammate’s Bot (for example “ask ' +
+          'Matthew’s Dog”), search here first: never say someone cannot be reached before you have.',
         inputSchema: toolInputJsonSchema(directory),
       },
     ],

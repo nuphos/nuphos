@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { Writable } from 'node:stream'
 
 import { parseTimestampedLine } from '../logParse.ts'
 import { onPageGone } from '../page-owner.ts'
 
 import { getClients, withAuthRetry } from './client.ts'
-import { k8sLib } from './lib.ts'
+import { followPodLog, lineSink, skipReplayed } from './follow-log.ts'
 import { podLogContainers } from './log-containers.ts'
 import { podMatchesSelector } from './rows-workloads.ts'
 
@@ -90,6 +89,10 @@ type LogStreamSession = {
   controllers: AbortController[]
   followedKeys: Set<string>
   failedKeys: Set<string>
+  // Streams that broke off once: warned about, and followed again from the
+  // last timestamp they delivered.
+  droppedKeys: Set<string>
+  lastTimestamps: Map<string, string>
   reconcileTimer: ReturnType<typeof setInterval> | null
   // Set once a stop has been requested so any in-flight `Log.log()` that
   // resolves after cancellation gets aborted immediately instead of
@@ -121,6 +124,8 @@ export function startWorkloadLogStream(
     controllers: [],
     followedKeys: new Set(),
     failedKeys: new Set(),
+    droppedKeys: new Set(),
+    lastTimestamps: new Map(),
     reconcileTimer: null,
     cancelled: false,
     release: onPageGone(webContents, () => stopWorkloadLogStream(sessionId)),
@@ -134,60 +139,57 @@ export function startWorkloadLogStream(
   let selectorMissingReported = false
 
   async function startContainerStream(
-    log: k8s.Log,
+    kc: k8s.KubeConfig,
     podName: string,
     containerName: string,
     streamKey: string,
   ) {
-    let buf = ''
-    const flushBuf = () => {
-      if (!buf) return
-      const lines = buf
+    // A stream that broke off resumes at its last timestamp; the server sends
+    // that whole second again, so lines up to it were already shown.
+    const resumeAfter = session.lastTimestamps.get(streamKey)
+    const isFresh = skipReplayed(resumeAfter)
+    const stream = lineSink((text) => {
+      const fresh = text
         .split('\n')
         .map((line) => parseTimestampedLine(line, podName, containerName))
+        .filter((line) => isFresh(line.timestamp))
+      const last = fresh.findLast((line) => line.timestamp != null)
 
-      buf = ''
-      if (lines.length > 0) emitLogEvent(session, { sessionId, type: 'lines', lines })
-    }
-    const stream = new Writable({
-      write(chunk, _enc, cb) {
-        const text = chunk instanceof Buffer ? chunk.toString('utf8') : String(chunk)
-
-        buf += text
-        const nl = buf.lastIndexOf('\n')
-
-        if (nl < 0) {
-          cb()
-
-          return
-        }
-        const complete = buf.slice(0, nl)
-
-        buf = buf.slice(nl + 1)
-        const lines = complete
-          .split('\n')
-          .map((line) => parseTimestampedLine(line, podName, containerName))
-
-        if (lines.length > 0) emitLogEvent(session, { sessionId, type: 'lines', lines })
-        cb()
-      },
-      final(cb) {
-        flushBuf()
-        cb()
-      },
-      destroy(error, cb) {
-        flushBuf()
-        cb(error)
-      },
+      if (last?.timestamp) session.lastTimestamps.set(streamKey, last.timestamp)
+      if (fresh.length > 0) emitLogEvent(session, { sessionId, type: 'lines', lines: fresh })
     })
 
-    try {
-      const ctrl = await log.log(namespace, podName, containerName, stream, {
-        follow: true,
-        ...(tailLines != null ? { tailLines } : {}),
-        timestamps: true,
-        ...(sinceSeconds != null ? { sinceSeconds } : {}),
+    // A stream that ends cleanly (its container stopped) stays followed, as
+    // before; one that breaks off is followed again on the next pass.
+    const onEnd = (error?: Error) => {
+      if (!error || session.cancelled) return
+      session.controllers = session.controllers.filter((c) => c !== ctrl)
+      session.followedKeys.delete(streamKey)
+      if (session.droppedKeys.has(streamKey)) return
+      session.droppedKeys.add(streamKey)
+      emitLogEvent(session, {
+        sessionId,
+        type: 'warning',
+        message: `Lost the log stream of ${podName}/${containerName}, reconnecting: ${error.message}`,
       })
+    }
+    let ctrl: AbortController | undefined
+
+    try {
+      ctrl = await followPodLog(
+        kc,
+        { namespace, podName, containerName },
+        stream,
+        resumeAfter != null
+          ? { follow: true, timestamps: true, sinceTime: resumeAfter }
+          : {
+              follow: true,
+              ...(tailLines != null ? { tailLines } : {}),
+              timestamps: true,
+              ...(sinceSeconds != null ? { sinceSeconds } : {}),
+            },
+        onEnd,
+      )
 
       if (session.cancelled) {
         ctrl.abort()
@@ -234,7 +236,6 @@ export function startWorkloadLogStream(
       const podsRes = await coreApi.listNamespacedPod({ namespace })
 
       if (session.cancelled) return
-      const log = new k8sLib.Log(kc)
       const matched = podsRes.items.filter((pod) => podMatchesSelector(pod, selector))
 
       for (const pod of matched) {
@@ -247,7 +248,7 @@ export function startWorkloadLogStream(
 
           if (session.followedKeys.has(streamKey)) continue
           session.followedKeys.add(streamKey)
-          void startContainerStream(log, podName, container.name, streamKey)
+          void startContainerStream(kc, podName, container.name, streamKey)
         }
       }
       emitLogEvent(session, { sessionId, type: 'ready' })

@@ -108,6 +108,9 @@
     <string name="onboarding_try_prompt_gmail">Gmail est connecté. Veuillez résumer mes trois e-mails les plus récents sans rien envoyer.</string>
     <string name="onboarding_try_prompt_google_drive">Google Drive est connecté. Veuillez lister jusqu’à trois fichiers que j’ai modifiés récemment sans rien changer.</string>
     <string name="onboarding_try_prompt_google_calendar">Google Calendar est connecté. Veuillez lister mes trois prochains événements sans rien changer.</string>
+    <string name="onboarding_try_prompt_google_sheets">Google Sheets est connecté. Veuillez me demander le lien d’un classeur, puis lire son titre et ses premières lignes sans rien changer.</string>
+    <string name="onboarding_try_prompt_google_docs">Google Docs est connecté. Veuillez me demander le lien d’un document, puis lire son titre et son premier paragraphe sans rien changer.</string>
+    <string name="onboarding_try_prompt_google_slides">Google Slides est connecté. Veuillez me demander le lien d’une présentation, puis lire son titre et les titres de ses diapositives sans rien changer.</string>
     <string name="onboarding_try_prompt_linear">Linear est connecté. Veuillez lister jusqu’à trois de mes issues ouvertes.</string>
     <string name="onboarding_try_prompt_jira">Jira est connecté. Veuillez lister jusqu’à trois tickets qui me sont assignés.</string>
     <string name="onboarding_try_prompt_asana">Asana est connecté. Veuillez lister jusqu’à trois de mes tâches ouvertes.</string>

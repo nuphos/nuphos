@@ -31,6 +31,11 @@ const overflows = {
     '**Internal Error** (code: -32603)\nInternal error: The total text input size exceeds 8 MB\n> {"errorName":"APIError","service":"session"}',
     -32603,
   ),
+  // The agent's CLI, when even compacting its history would not fit (#6296).
+  compaction: new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
+    -32603,
+  ),
   codex: new CodexTurnFailedError(
     "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.",
   ),
