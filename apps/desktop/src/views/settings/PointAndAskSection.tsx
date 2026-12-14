@@ -20,8 +20,6 @@ import type { ReactNode } from 'react'
 // Settings › This computer › Point and Ask (macOS 14 or later): the switch, then the shortcut
 // and the grants it needs. A shortcut another app holds is said here, where it is changed.
 
-/** The shortcuts main offers (point-and-ask-core.ts), as Electron accelerators. */
-const SHORTCUTS = ['Control+Alt+Space', 'Control+Shift+Space', 'Command+Shift+Space']
 const EXPLAINED = 'nuphos.pointAndAsk.explained'
 
 function Row({ title, detail, children }: { title: string; detail: string; children: ReactNode }) {
@@ -110,10 +108,12 @@ export function PointAndAskSection() {
                   value=""
                   placeholder={t('Change')}
                   ariaLabel={t('Change shortcut')}
-                  options={SHORTCUTS.filter((item) => item !== state.shortcut).map((item) => ({
-                    value: item,
-                    label: comboText(shortcutCombo(item)),
-                  }))}
+                  options={state.shortcuts
+                    .filter((item) => item !== state.shortcut)
+                    .map((item) => ({
+                      value: item,
+                      label: comboText(shortcutCombo(item)),
+                    }))}
                   onValueChange={(shortcut) =>
                     void window.api.pointSetShortcut(shortcut).then(setState)
                   }

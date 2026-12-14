@@ -207,6 +207,7 @@ export function pointState(): PointState {
   return {
     supported,
     ...readPreference(),
+    shortcuts: POINT_SHORTCUTS,
     registered: pointAndAsk.registered,
     screenRecording: readMacPermissions()?.screen ?? false,
     microphone: supported ? systemPreferences.getMediaAccessStatus('microphone') : 'unknown',
@@ -230,6 +231,7 @@ export function setPointShortcut(shortcut: string): PointState {
 
 /** macOS asks only once; after that the grant is changed in System Settings. */
 export async function askPointMicrophone(): Promise<PointState> {
+  if (!supported) return pointState()
   if (systemPreferences.getMediaAccessStatus('microphone') === 'not-determined') {
     await systemPreferences.askForMediaAccess('microphone')
   } else {

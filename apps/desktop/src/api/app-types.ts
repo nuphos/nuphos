@@ -238,6 +238,8 @@ export type PointState = {
   enabled: boolean
   /** The chosen shortcut (an Electron accelerator). */
   shortcut: string
+  /** The shortcuts on offer, the default first. */
+  shortcuts: string[]
   /** False when off, or when another app holds the shortcut. */
   registered: boolean
   screenRecording: boolean
