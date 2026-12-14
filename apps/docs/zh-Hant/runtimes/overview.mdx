@@ -1,29 +1,28 @@
 ---
 title: "電腦與執行環境"
-description: "選擇你的 Agent 在哪裡執行：Box（雲端電腦）、你的筆電或你自己的伺服器，並加入 Claude Code、Codex 等工具。"
+description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你的筆電或你自己的伺服器，並加入 Claude Code、Codex 等工具。"
 ---
 
 這一頁幫助你決定 Agent 要在哪裡執行，以及要加入哪些寫程式工具來搭配它們。第一次新增電腦之前，或想讓工作在筆電闔上後仍持續進行時，請先讀這一頁。
 
-有三個詞用來說明工作發生的地方。完整清單請見[詞彙表](/zh-Hant/concepts)。
+有兩個詞用來說明工作發生的地方。完整清單請見[詞彙表](/zh-Hant/concepts)。
 
-- **電腦**是執行你的 Agent 的機器。它可以是 Box、安裝了 Nuphos 桌面版 App 的筆電，或是你自己維運的伺服器。
-- **Box（雲端電腦）**是 Nuphos 為你的團隊執行的電腦。它全天候 24 小時在線，並且有自己的桌面。你向 Nuphos 租用即可。
+- **電腦**是執行你的 Agent 的機器。它可以是安裝了 Nuphos 桌面版 App 的筆電、你自己維運的伺服器，或你向 Nuphos 租用的電腦。向 Nuphos 租用的電腦全天候 24 小時在線，並且有自己的桌面。
 - **執行環境**是安裝並登入在某台電腦上的一個寫程式工具，例如 Claude Code 或 Codex。每個 Bot 和任務都在其中一個執行環境上運作。
 
 ## 你的 Agent 可以在哪裡執行
 
 | 電腦 | 筆電休眠時是否仍在線 | 誰可以新增 | 最適合 |
 | --- | --- | --- | --- |
-| **Box（雲端電腦）** | 是 | 管理員 | 整天運作的 Bot、觸發條件與長時間任務 |
+| **Nuphos 提供的電腦** | 是 | 管理員 | 整天運作的 Bot、觸發條件與長時間任務 |
 | **你的筆電** | 否 | 任何成員 | 試用 Nuphos，以及處理你已開啟的程式碼的任務 |
 | **你自己的伺服器** | 是，只要伺服器保持開機 | 任何成員 | 在你既有的硬體或雲端帳號上全天候運作 |
 
 這三種都會一起出現在**設定 → 電腦**。你可以從團隊選單的**電腦與執行環境**開啟，或按 **⌘⇧E**（Windows 和 Linux 為 **Ctrl+Shift+E**）。每台電腦都有一張卡片，列出它的執行環境與狀態。
 
 <Frame caption="設定 → 電腦會列出每台電腦、它的狀態，以及已安裝的執行環境。">
-  <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="設定 → 電腦頁面，顯示 Ada's MacBook（離線）、Studio server（執行中…）與 Studio Box（執行中…）" />
-  <img className="hidden dark:block" src="/images/shots/computers-overview-dark.avif" alt="設定 → 電腦頁面，顯示 Ada's MacBook（離線）、Studio server（執行中…）與 Studio Box（執行中…）" />
+  <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="設定 → 電腦頁面，顯示 Ada's MacBook（離線）、Studio server（執行中…）與 Nuphos 提供的電腦（執行中…）" />
+  <img className="hidden dark:block" src="/images/shots/computers-overview-dark.avif" alt="設定 → 電腦頁面，顯示 Ada's MacBook（離線）、Studio server（執行中…）與 Nuphos 提供的電腦（執行中…）" />
 </Frame>
 
 - 想使用你的筆電，請見[使用你的筆電](/zh-Hant/runtimes/your-laptop)。
@@ -33,7 +32,7 @@ description: "選擇你的 Agent 在哪裡執行：Box（雲端電腦）、你�
 
 每個執行環境都用你在其供應商的帳號登入。Nuphos 不會取代那個帳號。
 
-| 執行環境 | 登入方式 | 在 Box 上 | 在你自己的電腦上 |
+| 執行環境 | 登入方式 | 在 Nuphos 提供的電腦上 | 在你自己的電腦上 |
 | --- | --- | --- | --- |
 | **Claude Code** | 你的 Claude 帳號，或保險庫中的權杖 | 支援 | 支援 |
 | **Codex** | 你的 ChatGPT 帳號 | 支援 | 支援 |
@@ -47,13 +46,13 @@ description: "選擇你的 Agent 在哪裡執行：Box（雲端電腦）、你�
 
 ## 新增執行環境
 
-你需要在該執行環境的供應商（例如 Claude 或 ChatGPT）有帳號。任何人都可以為自己管理的電腦新增執行環境，只有**管理員**可以租用 Box。
+你需要在該執行環境的供應商（例如 Claude 或 ChatGPT）有帳號。任何人都可以為自己管理的電腦新增執行環境，只有**管理員**可以向 Nuphos 租用電腦。
 
 <Steps>
   <Step title="開啟你的電腦">
     開啟**設定 → 電腦**（**⌘⇧E**）。如果電腦還沒出現在清單中，請選擇**新增電腦**（Add computer）並挑選其中一項：
 
-    - **向 Nuphos 租一台電腦**（Rent a computer from Nuphos）會新增一個 Box。輸入名稱、選擇大小與可使用的人，然後選擇**建立電腦**（Create computer）。只有管理員看得到這個選項。第一個 Box 會請管理員先選擇電腦方案。
+    - **向 Nuphos 租一台電腦**（Rent a computer from Nuphos）會新增一台由 Nuphos 執行的電腦。輸入名稱、選擇大小與可使用的人，然後選擇**建立電腦**（Create computer）。只有管理員看得到這個選項。租用第一台時，會請管理員先選擇電腦方案。
     - **你自己的電腦**（Your own computer）會新增你維運的筆電或伺服器。請見[使用你自己的伺服器](/runtimes/your-server)。
 
   </Step>
@@ -105,7 +104,7 @@ description: "選擇你的 Agent 在哪裡執行：Box（雲端電腦）、你�
   **使用**權限會共享這台電腦的帳號：包含它的檔案、登入狀態、桌面與進行中的聊天。隊友的 Agent 可以存取你在那台電腦上所有登入所能觸及的一切。請只與你信任的人共享。
 </Warning>
 
-在**設定 → 電腦**中，你只會看到自己擁有或與你共享的電腦。**移除電腦**（個人筆電或伺服器）與**刪除**（Box，需再確認**刪除電腦**（Delete computer））只會出現在該電腦的擁有者面前。管理員無法在隊友的電腦或 Box 上執行工作，除非它有與管理員共享（後端 API 允許管理員刪除團隊的 Box，但個人筆電與伺服器只有擁有者可以移除）。
+在**設定 → 電腦**中，你只會看到自己擁有或與你共享的電腦。**移除電腦**（個人筆電或伺服器）與**刪除**（Nuphos 提供的電腦，需再確認**刪除電腦**（Delete computer））只會出現在該電腦的擁有者面前。管理員無法在隊友的電腦上執行工作，除非它有與管理員共享（後端 API 允許管理員刪除團隊向 Nuphos 租用的電腦，但筆電與伺服器只有擁有者可以移除）。
 
 ## 當執行環境用量耗盡時
 
@@ -124,7 +123,7 @@ Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團
 
 ## 用量與帳單
 
-模型用量算在執行環境登入的帳號上，例如你的 Claude 或 ChatGPT 方案，不會使用 Nuphos 點數。供應商的條款與限制仍然適用，Nuphos 不會讓你豁免。Box 透過你團隊的電腦方案計費。請見[方案與帳單](/zh-Hant/billing)。
+模型用量算在執行環境登入的帳號上，例如你的 Claude 或 ChatGPT 方案，不會使用 Nuphos 點數。供應商的條款與限制仍然適用，Nuphos 不會讓你豁免。Nuphos 提供的電腦透過你團隊的電腦方案計費。請見[方案與帳單](/zh-Hant/billing)。
 
 ## 把任務移到另一台電腦
 
@@ -134,8 +133,8 @@ Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團
 
 - 筆電上的執行環境只有在 Nuphos 桌面版 App 開啟且筆電處於喚醒狀態時才會運作。請見[使用你的筆電](/zh-Hant/runtimes/your-laptop)。
 - Nuphos 不會在 Windows 上安裝 Cursor、CodeBuddy 或 MiniMax Code 的 CLI。
-- 自架的 Nuphos 只有在伺服器上設定了 `INSTABOX_API_KEY`，或管理員連接了團隊自己的 instabox 帳號（請見[使用你自己的 instabox 帳號](/connectors/instabox)）時，才能租用 Box。否則請改用你自己的伺服器，請見[自架 Nuphos](/developers/self-host)。
-- 對話記錄不是電腦磁碟的備份。刪除 Box 就會刪除它的檔案。
+- 自架的 Nuphos 只有在伺服器上設定了 `INSTABOX_API_KEY`，或管理員連接了團隊自己的 instabox 帳號（請見[使用你自己的 instabox 帳號](/connectors/instabox)）時，才能向 Nuphos 租用電腦。否則請改用你自己的伺服器，請見[自架 Nuphos](/developers/self-host)。
+- 對話記錄不是電腦磁碟的備份。刪除 Nuphos 提供的電腦時，Nuphos 會刪除它的檔案。
 
 ## 下一步
 
@@ -147,6 +146,6 @@ Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團
     用一行指令或 Docker 讓電腦全天候在線。
   </Card>
   <Card title="方案與帳單" icon="credit-card" href="/zh-Hant/billing">
-    了解 Box 的費用，以及電腦方案如何運作。
+    了解向 Nuphos 租用電腦的費用，以及電腦方案如何運作。
   </Card>
 </CardGroup>
