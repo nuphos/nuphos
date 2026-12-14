@@ -51,7 +51,7 @@ export function SessionParticipants({
   currentUserId: string
   /** The viewer owns this session, so they decide who has access. */
   canManage: boolean
-  /** A narrow pane header: one avatar and no "Share" label. */
+  /** A narrow pane header: one avatar and no text label. */
   compact?: boolean
   /** A channel: its agents are listed, picked and removed here like any teammate. */
   channel?: { agents: ChannelAgent[]; ownerId: string; onAgentsChange: () => void }
