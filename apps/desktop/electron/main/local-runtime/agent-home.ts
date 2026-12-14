@@ -1,14 +1,9 @@
 import {
   appendFileSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
-  readlinkSync,
   renameSync,
-  statSync,
-  symlinkSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -18,8 +13,9 @@ import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
-import { linkOwnerFile } from './owner-file-link.ts'
-import { LOGIN_FILE, prepareShimHome } from './providers.ts'
+import { linkFrom } from './owner-file-link.ts'
+import { linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
+import { prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -42,25 +38,6 @@ export const CUA_CLIENT = path.join(
   'MacOS',
   'SkyComputerUseClient',
 )
-
-/** False when something other than a link already sits at `file`. */
-function linkFrom(ownerHome: string, home: string, file: string): boolean {
-  const link = path.join(home, file)
-  const existing = lstatSync(link, { throwIfNoEntry: false })
-
-  if (existing) {
-    if (!existing.isSymbolicLink()) return false
-    const target = path.resolve(path.dirname(link), readlinkSync(link))
-
-    if (path.toNamespacedPath(target) === path.toNamespacedPath(path.join(ownerHome, file)))
-      return true
-    unlinkSync(link)
-  }
-  mkdirSync(path.dirname(link), { recursive: true })
-  symlinkSync(path.join(ownerHome, file), link, 'junction')
-
-  return true
-}
 
 /** The computer user's own Codex home, whose login the default Codex agent links to. */
 export function codexOwnerHome(env: NodeJS.ProcessEnv = process.env): string {
@@ -130,50 +107,6 @@ export function prepareCodexHome(
     return home
   } catch {
     return undefined
-  }
-}
-
-/** The agents whose own home links the login the user's terminal already has. */
-const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
-  'grok',
-  'dsh',
-  'hermes',
-  'pi',
-  'cursor',
-  'codebuddy',
-  'minimax',
-]
-
-/** The login files an agent's CLI writes: its LOGIN_FILE, and MiniMax's token file beside its state. */
-export function ownerLoginFiles(provider: LocalAgentProvider): string[] {
-  const file = LOGIN_FILE[provider]
-
-  if (!file) return []
-
-  return provider === 'minimax' ? [file, path.join(path.dirname(file), 'auth.json')] : [file]
-}
-
-/**
- * Links the user's own terminal login into an agent's home, as Codex's is, so the agent starts
- * signed in while its config, MCP servers and sessions stay in the home. Only a file the user
- * has is linked: a sign-in made from Nuphos then stays in this home and never writes into theirs.
- * A link whose file is gone is dropped. A login file already here is never replaced.
- */
-function linkOwnerLogin(provider: LocalAgentProvider, home: string, env: NodeJS.ProcessEnv): void {
-  const ownerHome = env.HOME ?? os.homedir()
-
-  for (const file of ownerLoginFiles(provider)) {
-    try {
-      const link = path.join(home, file)
-
-      if (statSync(path.join(ownerHome, file), { throwIfNoEntry: false })?.isFile()) {
-        mkdirSync(path.dirname(link), { recursive: true, mode: 0o700 })
-        if (process.platform === 'win32') linkOwnerFile(ownerHome, home, file)
-        else linkFrom(ownerHome, home, file)
-      } else if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(link)
-    } catch {
-      // The agent still runs, signed out or with its own login.
-    }
   }
 }
 
