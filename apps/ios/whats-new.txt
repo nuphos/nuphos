@@ -1,1 +1,3 @@
-Feature: Team invitations on Home are redesigned as cards you can accept or reject, and files an agent attaches to a question now show in your Inbox and in Bot question cards, with previews for images and videos.
+Feature: A Team members screen lets everyone see members and leave a team, and lets administrators invite and manage members. Group chats now show why a Bot cannot reply.
+
+Fix: Channel rows and on-device runtime controls adapt to iPad and larger text sizes.

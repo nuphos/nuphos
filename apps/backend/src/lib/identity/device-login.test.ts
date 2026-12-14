@@ -283,6 +283,15 @@ describe('how long a token lasts', () => {
     expect(await authenticateCliToken(token)).toBeNull()
   })
 
+  test('checking a personal token that holds a tunnel open does not push its expiry out', async () => {
+    const { token } = await mintCliToken({ kind: 'personal', userId: USER.id, name: 'laptop' })
+
+    advance(80 * DAY)
+    expect(await authenticateCliToken(token, false)).not.toBeNull()
+    advance(11 * DAY)
+    expect(await authenticateCliToken(token)).toBeNull()
+  })
+
   test('an agent token lasts until it is revoked', async () => {
     const { token } = await mintCliToken({
       kind: 'agent',
@@ -394,6 +403,10 @@ describe('what each token kind may call', () => {
       ['DELETE', `/teams/${TEAM}/codex-runtimes/r1`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/some-new-write`],
       ['PUT', `/teams/${TEAM}/runtime-fallback`],
+      ['POST', '/agent/conversations/c1/decisions/q1/answer'],
+      ['POST', '/agent/conversations/c1/decisions/q1/resolve'],
+      ['POST', '/agent/conversations/c1/tool-approvals/t1'],
+      ['PUT', '/agent/auto-mode/bypass'],
     ]) {
       for (const kind of [agent, run]) {
         expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).not.toEqual([
@@ -403,6 +416,31 @@ describe('what each token kind may call', () => {
           null,
         ])
       }
+    }
+  })
+
+  test('only a person or a personal token answers a question card', () => {
+    const answer = '/agent/conversations/c1/decisions/q1/answer'
+
+    expect(cliTokenDenied(personal, 'POST', answer)).toBeNull()
+    expect(cliTokenDenied(run, 'POST', '/agent/conversations/c1/decisions/q1/snooze')).toBeNull()
+  })
+
+  test('only a person or a personal token approves a tool call or changes Full Access', () => {
+    expect(cliTokenDenied(personal, 'POST', '/agent/conversations/c1/tool-approvals/t1')).toBeNull()
+    expect(cliTokenDenied(personal, 'PUT', '/agent/auto-mode/bypass')).toBeNull()
+    // Reading the mode stays open to them all.
+    expect(cliTokenDenied(run, 'GET', '/agent/auto-mode/bypass')).toBeNull()
+    expect(cliTokenDenied(agent, 'GET', '/agent/auto-mode/bypass')).toBeNull()
+  })
+
+  test('a task reacts as itself with message_react, not through the reactions route', () => {
+    const reaction = '/agent/conversations/c1/messages/m1/reactions/%F0%9F%91%8D'
+
+    for (const method of ['PUT', 'DELETE']) {
+      expect(cliTokenDenied(run, method, reaction)).not.toBeNull()
+      expect(cliTokenDenied(agent, method, reaction)).toBeNull()
+      expect(cliTokenDenied(personal, method, reaction)).toBeNull()
     }
   })
 
@@ -442,6 +480,49 @@ describe('what each token kind may call', () => {
   test('a personal token still manages computers and agents', () => {
     expect(cliTokenDenied(personal, 'PUT', '/agent/devices/d1/share')).toBeNull()
     expect(cliTokenDenied(personal, 'POST', `/teams/${TEAM}/agent-runtimes/pair`)).toBeNull()
+  })
+
+  test('a bot or task leaves credential selection, Bot imports and vault changes to its person', () => {
+    for (const [method, path] of [
+      ['PATCH', '/agent/conversations/c1/credentials'],
+      ['POST', '/agent/bot-imports/preview'],
+      ['POST', '/agent/bot-imports/b1/apply'],
+      ['POST', '/vault/devices'],
+      ['POST', '/vault/devices/d1/approve'],
+      ['PUT', '/vault/devices/d1/computer'],
+      ['DELETE', '/vault/devices/d1'],
+      ['PUT', '/vault/items/github-token'],
+      ['DELETE', '/vault/items/github-token'],
+    ]) {
+      for (const kind of [agent, run]) {
+        expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).not.toEqual([
+          kind.kind,
+          method,
+          path,
+          null,
+        ])
+      }
+      expect([method, path, cliTokenDenied(personal, method!, path!)]).toEqual([method, path, null])
+    }
+    // Reading stays open: a task still reads what its person keeps for it.
+    for (const [method, path] of [
+      ['GET', '/vault/devices'],
+      ['GET', '/vault/items'],
+      ['GET', '/vault/items/github-token'],
+      ['GET', '/vault/computer/items/github-token'],
+      ['GET', '/vault/computers/d1/items'],
+      ['GET', '/agent/bot-imports/b1'],
+      ['GET', '/agent/bot-imports/export-skill'],
+    ]) {
+      for (const kind of [agent, run]) {
+        expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).toEqual([
+          kind.kind,
+          method,
+          path,
+          null,
+        ])
+      }
+    }
   })
 })
 

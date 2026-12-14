@@ -27,9 +27,12 @@ class FakeUpdater extends EventEmitter {
   published = '0.113.1'
   checkFails = false
   stagingFails = false
+  /** False for a copy that cannot update itself: unpacked, or not an AppImage on Linux. */
+  active = true
   log: string[] = []
 
   async checkForUpdates() {
+    if (!this.active) return null
     this.log.push('check')
     this.emit('checking-for-update')
     await new Promise((resolve) => setImmediate(resolve))
@@ -278,27 +281,85 @@ test('a launch on the target or a newer version is not a failed restart', async 
   }
 })
 
-test('a self-hosted launch does not check or download Cloud updates', async () => {
+/** The steps that reach the release feed or install, without what the app shows. */
+const requests = () => fake.log.filter((step) => !step.startsWith('show'))
+
+test('a self-hosted launch makes no request, and says checks wait for a click', async () => {
   cloud = false
   await launch()
-  assert.deepEqual(fake.log, [])
-  assert.equal(updater.getUpdaterState().kind, 'idle')
+  assert.deepEqual(requests(), [])
+  assert.equal(updater.getUpdaterState().kind, 'manual')
 })
 
-test('switching away from Cloud prevents subsequent checks and installs', async () => {
+test('a click on a self-hosted backend checks, downloads, and the restart installs it', async () => {
+  cloud = false
+  await launch()
+  fake.log = []
+  updater.checkForUpdates(true)
+  await settle()
+  updater.installUpdate()
+
+  assert.deepEqual(fake.log, [
+    'show checking',
+    'check',
+    'show downloading',
+    'download 0.113.1',
+    'squirrel staged 0.113.1',
+    'show ready',
+    'quit',
+  ])
+  assert.equal(recordedRestart(), '0.113.1')
+})
+
+test('a click on a self-hosted backend that cannot reach the feed says so', async () => {
+  cloud = false
+  await launch()
+  fake.checkFails = true
+  updater.checkForUpdates(true)
+  await settle()
+
+  assert.equal(updater.getUpdaterState().kind, 'error')
+})
+
+test('a copy that cannot update itself says so, not that it is up to date', async () => {
+  fake = new FakeUpdater()
+  fake.active = false
+  loads += 1
+  updater = (await import(`./updater.ts?launch=${String(loads)}`)) as typeof updater
+  updater.initAutoUpdaterEvents()
+  updater.checkForUpdates(true)
+  await settle()
+
+  assert.equal(updater.getUpdaterState().kind, 'unavailable')
+})
+
+test('switching away from Cloud stops background checks, and the update on disk installs', async () => {
   await launchWithReadyUpdate()
   cloud = false
   updater.checkForUpdates()
   updater.installUpdate()
   await settle()
-  assert.deepEqual(fake.log, [])
+  assert.deepEqual(fake.log, ['quit'])
 })
 
-test('switching away during a check does not start its download', async () => {
+test('switching away during a background check does not start its download', async () => {
   await launchWithReadyUpdate()
   fake.published = '0.113.2'
   updater.checkForUpdates()
   cloud = false
   await settle()
-  assert.deepEqual(fake.log, ['check'])
+  assert.deepEqual(requests(), ['check'])
+  assert.equal(updater.getUpdaterState().kind, 'ready')
+})
+
+test('a background check cut short by a switch to self-hosted says checks wait for a click', async () => {
+  running = '0.113.1'
+  await launch()
+  assert.equal(updater.getUpdaterState().kind, 'up-to-date')
+  fake.published = '0.113.2'
+  fake.log = []
+  updater.checkForUpdates()
+  cloud = false
+  await settle()
+  assert.deepEqual(fake.log, ['show checking', 'check', 'show manual'])
 })

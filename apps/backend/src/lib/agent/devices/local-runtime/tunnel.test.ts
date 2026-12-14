@@ -7,6 +7,7 @@ import {
   attachRuntimeTunnel,
   closeTunnelsForRestart,
   connectedComputerCount,
+  TUNNEL_CLOSE_REVOKED,
   TUNNEL_CLOSE_SUPERSEDED,
 } from './holder'
 import { createMemoryPresenceStore } from './presence'
@@ -69,6 +70,7 @@ async function connectDesktop(
     /** Answers every ping, as an awake computer does. */
     pong?: boolean
     steady?: () => void
+    signedIn?: () => Promise<boolean>
   } = {},
 ): Promise<Desktop> {
   const desktop = { frames: [] as BackendFrame[] } as Desktop
@@ -97,6 +99,7 @@ async function connectDesktop(
       ...(options.idleTimeoutMs ? { idleTimeoutMs: options.idleTimeoutMs } : {}),
       ...(options.recordAgents ? { recordAgents: options.recordAgents } : {}),
       ...(options.steady ? { connectionSteady: options.steady } : {}),
+      ...(options.signedIn ? { signedIn: options.signedIn } : {}),
     },
   )
   desktop.send = (frame) => {
@@ -142,13 +145,40 @@ describe('local runtime tunnel', () => {
     const presence = createMemoryPresenceStore()
 
     await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
-    const { socket, events } = openStream(bus, presence, 't1')
+    // Another replica has a bus of its own, over the same pub/sub.
+    const { socket, events } = openStream({ ...bus }, presence, 't1')
 
     await eventually(() => events.some((event) => event.type === 'open'))
     socket.send('{"jsonrpc":"2.0"}')
     await eventually(() => events.some((event) => event.type === 'message'))
 
     expect(events.find((event) => event.type === 'message')?.data).toBe('echo:{"jsonrpc":"2.0"}')
+  })
+
+  test('a stream and the tunnel on one replica pass data without the bus', async () => {
+    const local = createLocalTunnelBus()
+    const published: string[] = []
+    const bus: TunnelBus = {
+      ...local,
+      publish(channel, message) {
+        published.push(message)
+
+        return local.publish(channel, message)
+      },
+    }
+    const presence = createMemoryPresenceStore()
+
+    await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
+    const { socket, events } = openStream(bus, presence, 't1')
+
+    await eventually(() => events.some((event) => event.type === 'open'))
+    socket.send('hello')
+    await eventually(() => events.some((event) => event.type === 'message'))
+
+    expect(events.find((event) => event.type === 'message')?.data).toBe('echo:hello')
+    // The open still crosses the bus, which every replica hears; the data does not.
+    expect(published.some((message) => message.includes('"open"'))).toBe(true)
+    expect(published.filter((message) => message.includes('"data"'))).toEqual([])
   })
 
   test('a team its owner is not in is refused by the holder', async () => {
@@ -176,6 +206,50 @@ describe('local runtime tunnel', () => {
     await eventually(() => alice.events.some((event) => event.type === 'open'))
     await eventually(() => gone.events.some((event) => event.type === 'close'))
     expect(gone.events.map((event) => event.type)).toEqual(['close'])
+  })
+
+  test('a tunnel closes once what it signed in with has ended, and not before', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    let live = true
+    let checks = 0
+    const desktop = await connectDesktop(bus, presence, new Set(['t1']), {
+      heartbeatMs: 10,
+      signedIn: async () => {
+        checks++
+
+        return live
+      },
+    })
+    const recheck = () =>
+      bus.publish(holderChannel(owner.userId, owner.deviceId), JSON.stringify({ t: 'recheck' }))
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(checks).toBe(0) // Heartbeats right after opening do not look it up again.
+    await recheck()
+    await eventually(() => checks === 1)
+    expect(desktop.closed).toBeUndefined()
+    live = false
+    await recheck()
+    await eventually(() => desktop.closed !== undefined)
+    expect(desktop.closed?.code).toBe(TUNNEL_CLOSE_REVOKED)
+  })
+
+  test('a sign-in lookup that fails leaves the tunnel open', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    let checks = 0
+    const desktop = await connectDesktop(bus, presence, new Set(['t1']), {
+      signedIn: async () => {
+        checks++
+        throw new Error('database unavailable')
+      },
+    })
+
+    await bus.publish(holderChannel(owner.userId, owner.deviceId), JSON.stringify({ t: 'recheck' }))
+    await eventually(() => checks === 1)
+    await tick()
+    expect(desktop.closed).toBeUndefined()
   })
 
   test('revoking one person closes only their streams; the tunnel and others stay', async () => {
@@ -733,6 +807,30 @@ test('a recovered model catalog is published before the next heartbeat', async (
   ])
 })
 
+test('an agent update shows before the next heartbeat', async () => {
+  const presence = createMemoryPresenceStore()
+  const tunnel = await attachRuntimeTunnel(
+    'u1',
+    'd1',
+    { send() {}, close() {} },
+    { bus: createLocalTunnelBus(), presence, isMember: async () => true, heartbeatMs: 60_000 },
+  )
+
+  tunnels.push(tunnel)
+  const report = (agentUpdate: object) =>
+    tunnel.receive(JSON.stringify({ t: 'status', status: { agents: {}, agentUpdate } }))
+
+  report({})
+  await tick()
+  report({ updating: 'codex' })
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agentUpdate).toEqual({ updating: 'codex' })
+
+  report({})
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agentUpdate).toEqual({})
+})
+
 test('a model catalog over its bounds costs the catalog, never the presence', async () => {
   const presence = createMemoryPresenceStore()
   const tunnel = await attachRuntimeTunnel(
@@ -905,15 +1003,16 @@ function gappyBus() {
       deaf.has(channel) ? Promise.resolve(0) : inner.publish(channel, message),
   }
 
-  return { bus, deaf }
+  // The stream is on another replica, which has a bus of its own, so its frames cross this one.
+  return { bus, deaf, elsewhere: { ...bus } }
 }
 
 describe('a frame nobody receives', () => {
   test('from the backend: the stream ends, and the computer still hears the close', async () => {
-    const { bus, deaf } = gappyBus()
+    const { bus, deaf, elsewhere } = gappyBus()
     const presence = createMemoryPresenceStore()
     const desktop = await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
-    const { socket, events } = openStream(bus, presence, 't1')
+    const { socket, events } = openStream(elsewhere, presence, 't1')
 
     await eventually(() => events.some((event) => event.type === 'open'))
     const s = desktop.frames.find((frame) => frame.t === 'open')!.s
@@ -928,10 +1027,10 @@ describe('a frame nobody receives', () => {
   })
 
   test('from the computer: it ends there, and the backend learns on its next frame', async () => {
-    const { bus, deaf } = gappyBus()
+    const { bus, deaf, elsewhere } = gappyBus()
     const presence = createMemoryPresenceStore()
     const desktop = await connectDesktop(bus, presence, new Set(['t1']))
-    const { socket, events } = openStream(bus, presence, 't1')
+    const { socket, events } = openStream(elsewhere, presence, 't1')
 
     await eventually(() => desktop.frames.some((frame) => frame.t === 'open'))
     const s = desktop.frames.find((frame) => frame.t === 'open')!.s

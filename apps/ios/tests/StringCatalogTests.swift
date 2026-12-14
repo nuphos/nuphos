@@ -6,6 +6,29 @@ let reviewedLegal: Set = ["zh-Hant", "zh-Hans"]
 let file = URL(filePath: CommandLine.arguments[1])
 let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
 let strings = catalog["strings"] as! [String: [String: Any]]
+if file.lastPathComponent == "Localizable.xcstrings" {
+    let deviceKeys = [
+        "This iPhone", "Use this iPhone", "Stop using this iPhone",
+        "Works only while Nuphos is open on this iPhone.",
+        "Nuphos signed this iPhone out. Turn it on again to reconnect.",
+        "Close and reopen Nuphos to use this iPhone with this account.",
+        "This iPhone's runtime could not start."
+    ]
+    for key in deviceKeys {
+        let locales = strings[key]?["localizations"] as? [String: Any]
+        for language in languages.union(["en"]) {
+            let locale = locales?[language] as? [String: Any]
+            let variations = locale?["variations"] as? [String: Any]
+            let devices = variations?["device"] as? [String: Any]
+            for (variant, name) in [("ipad", "iPad"), ("other", "iPhone")] {
+                let entry = devices?[variant] as? [String: Any]
+                let unit = entry?["stringUnit"] as? [String: String]
+                precondition(unit?["value"]?.contains(name) == true, "\(key) needs \(name) wording in \(language)")
+            }
+        }
+    }
+}
+
 var translated = 0
 // Every machine is a computer; there is no "cloud computer" (or cloud machine) beside it.
 let cloudComputer = try NSRegularExpression(

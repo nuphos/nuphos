@@ -1,0 +1,127 @@
+---
+title: "Vercel"
+description: "Connect Vercel so your Bot can read projects, deployments, build and runtime logs, and domains."
+---
+
+The Vercel **connector** lets your Bot look into your Vercel projects. A
+connector is a link between Nuphos and another service. See
+[Core concepts](/concepts) for the other terms on this page.
+
+Vercel connects with **OAuth**: you sign in to Vercel in your browser and approve
+access. You never copy or paste a key. Nuphos never sees your Vercel password or
+token; Composio holds the OAuth grant and Nuphos proxies read-only requests
+without handing tokens to the agent.
+
+The connection is **read-only**. Your Bot can find out why a deployment failed,
+but it can't deploy, roll back or change settings.
+
+## Before you start
+
+- You need the **Admin** role in your Nuphos team. Editors and Viewers
+  can't add this connector.
+- You need a Vercel account. During setup you pick one scope: your personal
+  account or one Vercel team. The connection reads only that scope.
+
+## Connect Vercel
+
+<Steps>
+  <Step title="Open Connectors">
+    In the sidebar, choose **Connectors**. Find **Vercel** under **Cloud** and
+    choose **Add**.
+  </Step>
+  <Step title="Choose who can use it">
+    The **Connect Vercel** window opens. Under **Who can use it**, keep only
+    yourself, or add the Admins or Editors who need it (Viewers can't use shared
+    team connectors). New connections are private.
+  </Step>
+  <Step title="Authorize Vercel">
+    Choose **Authorize Vercel**. Your browser opens Vercel. Sign in, choose your
+    personal account or a Vercel team, and approve the request. The app shows
+    **Waiting for Vercel… complete the authorization in your browser.** until you
+    finish.
+
+    You'll know it worked when the window closes and a connection named after
+    your Vercel username and today's date appears in **Connectors**.
+  </Step>
+</Steps>
+
+You have 10 minutes to finish in the browser. After that, start again.
+
+To read another Vercel team, connect again and pick that team. Each time you
+connect, Nuphos adds a separate connection. The date in its name tells them
+apart.
+
+## What your Bot can do
+
+Once the connection is on, your Bot can:
+
+- List your Vercel teams and projects, and read a project's settings.
+- List recent deployments and read a deployment's details.
+- Read build output and runtime logs.
+- List domains, and the domains of a project.
+
+For example:
+
+> My last production deployment of the web project failed. Read the build logs
+> and tell me why.
+
+## Who can use it
+
+- Only Admins can add Vercel. Removing a private connection requires being both
+  its owner and an Admin; once shared, any Admin can manage or remove it.
+- A new connection is private: only the Admin who added it can use it. To share
+  it, edit **Who can use it**. See [Access control](/security/access-control).
+- **Viewers can't use shared team connectors**, even if they are on the
+  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+- New Tasks and Bots start on **All** (automatically including connections you
+  can use), unless narrowed in **Credentials**. In a shared Task, both the
+  sender and Task owner must be allowed to use it; in a Group Chat or
+  teammate's chat with a Bot, the Bot runs with its owner's access (with no
+  Admin exception).
+
+## Fix common problems
+
+- **The Bot says it can't use Vercel.** Check that you are on the connection's
+  **Who can use it** list and that the connection is selected in this chat.
+- **The Bot says Vercel needs to reconnect.** Vercel no longer accepts the
+  connection. An Admin connects Vercel again, then removes the old
+  connection.
+- **Every request on a connection fails.** Someone may have removed the Nuphos
+  integration in Vercel. An Admin connects Vercel again, then removes the
+  old connection.
+- **The Bot can't find a project.** The project may belong to a Vercel team this
+  connection doesn't cover. Connect again and pick that team.
+- **You see "Could not connect Vercel".** Choose **Authorize Vercel** again. If
+  you run your own Nuphos server, it must be reachable over HTTPS with
+  `NUPHOS_COMPOSIO_API_KEY` and your deployment's own Vercel OAuth app configured.
+
+## Remove the connection
+
+To remove a private connection, you must be its owner and an Admin; once shared,
+any Admin can remove it. Open **Connectors** and disconnect it. This deletes it
+from Nuphos. It does not uninstall the integration in Vercel — remove the Nuphos
+integration in Vercel if you want to revoke access there too.
+
+## What you can't do yet
+
+- **Deploy, promote or roll back.** Do these in Vercel, then ask the Bot to read
+  the new deployment's logs.
+- **Read or change environment variables.** Their values are secrets, so they
+  are blocked. Check them in Vercel.
+- **Change domains, DNS or firewall rules.** Do these in Vercel.
+- **Let an Editor add Vercel.** Ask an Admin to add it and share it with
+  you.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Connectors overview" icon="plug" href="/connectors/overview">
+    How connectors work and how Nuphos keeps credentials.
+  </Card>
+  <Card title="GitHub" icon="github" href="/connectors/github">
+    Let your Bot fix the code behind a failed deployment.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Choose who can use each connection.
+  </Card>
+</CardGroup>

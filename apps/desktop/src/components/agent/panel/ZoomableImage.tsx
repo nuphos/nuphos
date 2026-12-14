@@ -90,7 +90,7 @@ export function ZoomableImage({
       role="region"
       aria-label={t('Image viewport')}
       tabIndex={0}
-      className="h-full w-full overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-line-focus group-data-[ending-style]/viewer:ring-0"
+      className="h-full w-full overflow-auto overscroll-contain outline-none focus-visible:ring-1 focus-visible:ring-line-focus group-data-[ending-style]/viewer:ring-0"
       style={{ touchAction: 'none', cursor: enlarged ? 'zoom-out' : 'zoom-in' }}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && zoom.handleViewportKey(event))

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { Window } from 'happy-dom'
+
+import { ARTIFACT_CSP } from '../artifacts/artifactSandbox.ts'
+
 import {
   VISUALIZE_FRAME_SANDBOX,
   VISUALIZE_MAX_HEIGHT,
@@ -129,4 +133,19 @@ test('the frame never shows an empty scrollbar and measures overflow', () => {
 
   assert.match(doc, /:root\{[^}]*overflow-y:hidden/)
   assert.match(doc, /scrollHeight/)
+})
+
+test('a page whose own tags carry a ">" in a quoted value keeps our head first', () => {
+  for (const page of ["<html a='>'><body>x", "<html><head a='>'></head><body>x"]) {
+    const document = new Window().document
+
+    document.write(visualizeSrcDoc(page, 'c', theme))
+    assert.ok(document.head.querySelector('meta[http-equiv="Content-Security-Policy"]'), page)
+  }
+})
+
+test('a visualization runs under the same policy as an artifact', () => {
+  const doc = visualizeSrcDoc('<p>x</p>', 'c', theme)
+
+  assert.ok(doc.includes(`content="${ARTIFACT_CSP}"`))
 })

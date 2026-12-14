@@ -13,6 +13,8 @@ node_modules
 dist
 build
 *.tsbuildinfo
+# scripts/docs-shots.sh results and default output
+/target/
 
 # Logs
 logs

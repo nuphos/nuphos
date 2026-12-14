@@ -187,6 +187,7 @@ export function renderAwsObservabilityPages(ctx: ScopeRenderContext): React.Reac
       'CloudWatch Metrics',
       <UiIcon size={14} icon={ChartLineIcon} className="w-3.5 h-3.5 text-tertiary" />,
       <CloudWatchMetricsExplorerView
+        scope={awsResourceListCacheKey(scope.teamId, scope.accountId, awsRoleId, 'cloudwatch')}
         metricsLoader={(region, namespace) =>
           api.atlasListAwsCloudWatchMetrics(
             scope.teamId,

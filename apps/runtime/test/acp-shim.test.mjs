@@ -182,6 +182,36 @@ test('OpenCode restarts when the session hides other skills, and only then', asy
   })
 })
 
+test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool calls, with or without hidden skills', async () => {
+  await withShim('opencode', async ({ call }) => {
+    const load = (hidden) => {
+      const params = session('Be Nuphos.')
+      const env = { ...params._meta[SESSION_META].env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
+        sessionId: 's1',
+        _meta: { [SESSION_META]: { ...params._meta[SESSION_META], env } },
+      })
+    }
+    await call('initialize', { protocolVersion: 1 })
+    for (const hidden of ['', 'aws']) {
+      const { seen } = (await load(hidden)).result
+      const permission = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission ?? {}
+
+      for (const tool of [
+        'bash',
+        'shell',
+        'edit',
+        'webfetch',
+        'nuphos-tools_*',
+        'nuphos-credentials_*',
+      ])
+        assert.equal(permission[tool], 'ask', `${tool} with hidden skills '${hidden}'`)
+      assert.equal(permission['nuphos-tools_memory_get'], 'allow')
+    }
+  })
+})
+
 test('opencode shares only its own data directory with the runtime home', async () => {
   await withShim('opencode', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -1647,6 +1677,93 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
     },
     failsWithFlags,
   )
+})
+
+// An OpenCode stand-in that tells which requests reached its process, in order.
+const COUNTING_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const methods = []
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  methods.push(m.method)
+  const result = m.method === 'initialize'
+    ? { protocolVersion: 1, agentInfo: { name: 'OpenCode', version: '1.0.0' } }
+    : { ...(m.method === 'session/new' ? { sessionId: 's1', configOptions: [] } : {}),
+        methods, home: process.env.HOME }
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
+})
+`
+
+test('OpenCode starts once for the first session after a shim of the same build answered initialize', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-runtime-'))
+  const shim = (build, run) =>
+    withShim('opencode', run, COUNTING_AGENT, undefined, {
+      runtimeEnv: { HOME: home },
+      agentBuild: () => build,
+    })
+  try {
+    let first
+    await shim('build-1', async ({ call, children }) => {
+      first = await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      // Without a kept answer: one process for initialize, another for the session.
+      assert.equal(children.length, 2)
+    })
+
+    await shim('build-1', async ({ call, children }) => {
+      const init = await call('initialize', { protocolVersion: 1 })
+
+      assert.deepEqual(init.result, first.result)
+      assert.equal(children.length, 0)
+      const opened = await call('session/new', session(''))
+
+      assert.equal(children.length, 1)
+      assert.deepEqual(opened.result.methods, ['initialize', 'session/new'])
+      assert.match(opened.result.home, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+      const prompt = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+
+      assert.deepEqual(prompt.result.methods, ['initialize', 'session/new', 'session/prompt'])
+      assert.equal(children.length, 1)
+    })
+
+    // Another request, or another build, is answered by OpenCode itself.
+    await shim('build-1', async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: {} } })
+      assert.equal(children.length, 1)
+    })
+    await shim('build-2', async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      assert.equal(children.length, 1)
+    })
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('a frame before any session starts OpenCode under the runtime env and initializes it', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-runtime-'))
+  const shim = (run) =>
+    withShim('opencode', run, COUNTING_AGENT, undefined, {
+      runtimeEnv: { HOME: home },
+      agentBuild: () => 'build-1',
+    })
+  try {
+    await shim(({ call }) => call('initialize', { protocolVersion: 1 }))
+    await shim(async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const listed = await call('session/list', {})
+
+      assert.equal(children.length, 1)
+      assert.deepEqual(listed.result.methods, ['initialize', 'session/list'])
+      assert.equal(listed.result.home, home)
+    })
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test('OpenCode shim reads its spawned process status over authenticated HTTP', async () => {

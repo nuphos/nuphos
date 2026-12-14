@@ -34,6 +34,14 @@ struct RootView: View {
         }
         .background(Theme.canvas.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.25), value: isSignedIn)
+        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+        .onChange(of: session.generation, initial: true) { _, _ in
+            NuphosWatchBridge.shared.clear()
+        }
+        .onChange(of: session.aiConsentAccepted && session.user != nil && !session.unverified) { _, valid in
+            if !valid { NuphosWatchBridge.shared.clear() }
+        }
+        #endif
         .task { await session.restore() }
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // This iPhone as a computer follows the signed-in account (off unless the build has the runtime).

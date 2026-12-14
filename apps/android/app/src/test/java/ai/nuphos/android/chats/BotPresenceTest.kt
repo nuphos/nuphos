@@ -6,6 +6,7 @@ import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelAgentsEnvelope
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 
 /** A chat reads each Bot's presence from its agents, as Desktop does (#3308). */
 class BotPresenceTest {
@@ -44,6 +45,30 @@ class BotPresenceTest {
         assertEquals(amber to "Out of usage", BotPresence("offline", "usage_limit", "2026-11-18T18:00:00.000Z").tag)
         for (reason in listOf("runtime_deleted", "runtime_disabled", "owner_removed", "a_reason_this_build_does_not_know")) {
             assertEquals(reason, red to "Unavailable", BotPresence("offline", reason).tag)
+        }
+    }
+
+    @Test fun aBotThatCannotReplySaysWhyAndWhatNextToItsOwnerAndToEveryoneElse() { // #6838
+        val now = Instant.parse("2026-11-18T15:00:00Z")
+        val owner = BotPresence.Viewer(owner = true)
+        val mate = BotPresence.Viewer(owner = false, ownerName = "Mia")
+        fun note(reason: String, viewer: BotPresence.Viewer, resetsAt: String? = null) =
+            BotPresence("offline", reason, resetsAt).note(viewer, now)
+        val asleep = "The computer this Bot runs on is asleep or disconnected."
+        assertEquals("$asleep Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.",
+            note("computer_offline", owner))
+        assertEquals("$asleep Ask Mia to reconnect this Bot.", note("computer_offline", mate))
+        assertEquals("$asleep Ask the Bot’s owner to fix this.", note("computer_offline", BotPresence.Viewer(owner = false)))
+        assertEquals("This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime.",
+            note("sign_in_required", owner))
+        assertEquals("This Bot is signed out on its computer. Ask Mia to sign this Bot in again.", note("sign_in_required", mate))
+        assertEquals("This Bot ran out of usage. It can reply again in 3h 20m.", note("usage_limit", mate, "2026-11-18T18:20:00Z"))
+        assertEquals("This Bot ran out of usage. It can reply again once its usage resets.", note("usage_limit", owner))
+        assertEquals("This Bot’s runtime was deleted. Switch this Bot to another runtime.", note("runtime_deleted", owner))
+        assertEquals("This Bot’s runtime was turned off. Ask Mia to switch this Bot to another runtime.", note("runtime_disabled", mate))
+        assertEquals("This Bot’s owner left the team. It needs a new owner before it can reply.", note("owner_removed", mate))
+        for (presence in listOf(BotPresence("online"), BotPresence("busy"), BotPresence("offline", "a_reason_this_build_does_not_know"))) {
+            assertNull(presence.toString(), presence.note(owner, now))
         }
     }
 

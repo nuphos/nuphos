@@ -9,4 +9,6 @@ export type McpCallContext = {
   // The CLI token the caller signed in with. A run it starts gets this token, not a
   // new one for the person, so a Bot's run stays within the Bot's limits.
   cliToken?: { principal: CliTokenPrincipal; token: string }
+  // The caller is an agent run, with the token the backend gave it, not the person.
+  agentRun?: true
 }

@@ -579,8 +579,9 @@ class AgentStore(
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Keep what was shown; the next refresh tries again.
+            if (current()) recheckTeams(e)
         }
     }
 
@@ -1104,6 +1105,9 @@ class AgentStore(
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** For work that has to finish even when the page that started it is gone. */
+    val workScope: CoroutineScope get() = storeScope
     private var loadGeneration = 0
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
@@ -1205,6 +1209,17 @@ class AgentStore(
         }
     }
 
+    private var teamsRecheckedAt: Long? = null
+
+    /** A refused list read may mean this team was left or deleted: read the memberships again, at most every 30 s, as iOS does. */
+    private fun recheckTeams(e: Exception) {
+        if (e !is NuphosApi.Failure.Unauthorized) return
+        val now = System.nanoTime()
+        if (teamsRecheckedAt?.let { now - it < 30_000_000_000L } == true) return
+        teamsRecheckedAt = now
+        storeScope.launch { loadTeams() }
+    }
+
     fun acceptMemberships(saved: List<Team>, selectId: String? = null): Boolean {
         if (disposed || !hasAiAccess()) return false
         val verified = selectId?.let { id -> saved.firstOrNull { it.id == id } ?: return false }
@@ -1223,6 +1238,8 @@ class AgentStore(
                 unlinkError = null
                 selectedTeam = null
                 resetHistory()
+                savedLists = null
+                launchLists.forget(token)
                 credentials = credentials.reset()
             } else {
                 if (refreshed != old) {
@@ -1338,6 +1355,7 @@ class AgentStore(
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             phase = if (hasLoadedHistory) Phase.Loaded else Phase.Failed
             phaseError = e.message
+            recheckTeams(e)
         } finally {
             if (generation == loadGeneration) {
                 isReloading = false

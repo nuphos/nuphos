@@ -19,7 +19,7 @@ to run and no token to fetch.
 
 ```bash
 # Reuse the helper from the nuphos-api skill (loads it if needed):
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}$1" "${@:2}"; }
+ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
 
 # Stash the instance id from the credential section for the rest of the session.
 GI=<instanceId from the credential section>
@@ -42,7 +42,7 @@ ac /teams/$TEAM/grafana-instances | python3 -m json.tool
 Every Grafana HTTP API path you'd hit on the upstream maps 1:1 onto:
 
 ```
-${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}/teams/$TEAM/grafana-instances/$GI/proxy/<grafana-path>
+${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/teams/$TEAM/grafana-instances/$GI/proxy/<grafana-path>
 ```
 
 - All HTTP methods are forwarded (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`).

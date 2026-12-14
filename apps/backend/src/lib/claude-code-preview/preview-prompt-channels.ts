@@ -24,7 +24,7 @@ export async function channelsLine(sessionId: string): Promise<string | undefine
 
   return [
     `Channels you are in: ${ids(channels)}.`,
-    slack.length ? `Slack channels among them: ${ids(slack)}.` : '',
+    slack.length ? `Slack or Telegram chats among them: ${ids(slack)}.` : '',
     'Only channel_post reaches the people there.',
     // The rule most often lost once the system prompt is compacted or never given (#6575).
     OWNER_QUESTION_LINE,

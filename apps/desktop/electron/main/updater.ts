@@ -47,9 +47,7 @@ export function watchUpdater(changed: () => void) {
 
 /** The staged update, and whether the last restart into it came back on the old version. */
 export function readyUpdate(): { failedBefore: boolean } | null {
-  return isNuphosCloud() && updaterState.kind === 'ready'
-    ? { failedBefore: updaterState.installerUrl !== null }
-    : null
+  return updaterState.kind === 'ready' ? { failedBefore: updaterState.installerUrl !== null } : null
 }
 
 export function getUpdaterState(): UpdaterState {
@@ -61,11 +59,16 @@ let update: Promise<void> | null = null
 
 /** Checks for a release newer than this app and downloads it, unless it is the
  * update already ready. It runs while an update is ready too, so a restart
- * installs the newest release without downloading anything then. electron-updater
- * skips unpacked builds; a failure also emits 'error', which reports telemetry. */
-export function checkForUpdates() {
-  if (!isNuphosCloud()) return
-  update ??= downloadNewest().finally(() => {
+ * installs the newest release without downloading anything then. A failure also
+ * emits 'error', which reports telemetry. With a self-hosted backend the app asks
+ * the Nuphos release feed only when someone clicks Check for updates (`manual`). */
+export function checkForUpdates(manual = false) {
+  if (!manual && !isNuphosCloud()) {
+    if (updaterState.kind === 'idle') setUpdaterState({ kind: 'manual' })
+
+    return
+  }
+  update ??= downloadNewest(manual).finally(() => {
     update = null
   })
 }
@@ -73,7 +76,7 @@ export function checkForUpdates() {
 /** The state follows this flow, not electron-updater's events: those fire for
  * every check, and on macOS 'update-downloaded' fires before Squirrel.Mac has the
  * update, so a restart then would wait on Squirrel with nothing on screen. */
-async function downloadNewest() {
+async function downloadNewest(manual: boolean) {
   const ready = updaterState.kind === 'ready' ? updaterState.version : null
 
   // An update that is ready stays on offer while the check runs.
@@ -81,8 +84,19 @@ async function downloadNewest() {
   try {
     const check = await autoUpdater.checkForUpdates()
 
-    if (!isNuphosCloud()) return
-    const version = check?.isUpdateAvailable ? check.updateInfo.version : null
+    // The backend became self-hosted during a check nobody asked for: no download.
+    if (!manual && !isNuphosCloud()) {
+      if (!ready) setUpdaterState({ kind: 'manual' })
+
+      return
+    }
+    // electron-updater skips a copy that cannot replace itself: unpacked, or not an AppImage.
+    if (!check) {
+      setUpdaterState({ kind: 'unavailable' })
+
+      return
+    }
+    const version = check.isUpdateAvailable ? check.updateInfo.version : null
 
     if (!version) {
       if (!ready) setUpdaterState({ kind: 'up-to-date' })
@@ -114,9 +128,9 @@ function stagedByOs() {
 const restartFile = () => join(app.getPath('userData'), 'update-restart.json')
 
 /** Restarts into the ready update. It is ready only once it is staged, so the
- * restart starts with no update work in flight. */
+ * restart starts with no update work in flight, and asks nothing of the release feed. */
 export function installUpdate() {
-  if (!isNuphosCloud() || updaterState.kind !== 'ready') return
+  if (updaterState.kind !== 'ready') return
   // The installer runs after the app quits and can't report back. If the app
   // comes back on its old version, the next launch says so.
   try {

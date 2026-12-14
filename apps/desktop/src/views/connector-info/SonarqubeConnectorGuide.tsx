@@ -174,7 +174,7 @@ export function SonarqubeConnectorGuide({
               key={title}
               type="button"
               onClick={() => openPrompt(prompt)}
-              className="group flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left outline-none transition-colors hover:bg-state-hover focus-visible:bg-state-hover focus-visible:ring-2 focus-visible:ring-line-focus"
+              className="group flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left outline-none transition-colors hover:bg-state-hover focus-visible:bg-state-hover focus-visible:ring-1 focus-visible:ring-line-focus"
             >
               <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" strokeWidth={1.8} />
               <div className="min-w-0 flex-1">

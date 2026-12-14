@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 
 import { setLocalMemoryProtection } from '@/lib/claude-code-preview/computer-app-update'
 
@@ -210,6 +210,19 @@ test('a commit for the computer’s own agent names only its provider', async ()
 
   await commitLocalAgentInstance(target, { provider: 'codex' }, { deps })
   expect(requests).toEqual([{ method: 'commit', provider: 'codex' }])
+})
+
+test('a commit gives the computer as long as a removal to check the sign-in', async () => {
+  const { deps } = await answering(() => ({ ok: true }))
+  const timers = spyOn(globalThis, 'setTimeout')
+
+  try {
+    // The computer probes the CLI and may start the agent before it answers.
+    await commitLocalAgentInstance(target, { provider: 'antigravity' }, { deps })
+    expect(timers.mock.calls.map(([, ms]) => ms)).toContain(45_000)
+  } finally {
+    timers.mockRestore()
+  }
 })
 
 test('a reply about a different agent is rejected', async () => {

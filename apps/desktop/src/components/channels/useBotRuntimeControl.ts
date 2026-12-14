@@ -20,8 +20,8 @@ export function useBotRuntimeControl(
   owned: boolean,
   user: UserInfo,
   refresh: () => void,
-  /** What the chat lends its composer: the Bot's settings to open, and the chat's agents. */
-  chat?: { manage?: () => void; agents?: ChannelAgent[] },
+  /** What the chat lends its composer: the Bot's settings to open, the chat's agents and its id. */
+  chat?: { manage?: () => void; agents?: ChannelAgent[]; id?: string },
 ) {
   const client = useQueryClient()
   const catalog = useRuntimeInstances(botId ? teamId : undefined)

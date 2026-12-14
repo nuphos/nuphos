@@ -162,9 +162,12 @@ agent.post('/bots', async (c) => {
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
 
+  // A Bot works on its own, so it starts in full access, as a new chat would set it.
+  // That is its person's to give: one a task or agent token makes starts without.
+  const fullAccess = !c.get('agentRun') && c.get('cliToken')?.kind !== 'agent'
+
   return c.json(
-    // A Bot works on its own, so it starts in full access, as a new chat would set it.
-    await createBot(c.get('userId'), teamId, true, {
+    await createBot(c.get('userId'), teamId, fullAccess, {
       source: { via: 'new_bot' },
       onboarding: body.data.onboarding,
       starter: body.data.starter,

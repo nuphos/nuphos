@@ -6,7 +6,7 @@ import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareIsolatedAgentHome } from './agent-home.ts'
 import { userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
-import { agentHomeName, LOCAL_AGENT_NAMES } from './providers.ts'
+import { agentHomeName, FILE_LOGIN_ENV, LOCAL_AGENT_NAMES } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -78,6 +78,7 @@ export function instanceControllerDeps(
     userEnv: async (fresh) => ({
       ...(await deps.userEnv(fresh)),
       ...secureStorageEnv(dir, userId),
+      ...FILE_LOGIN_ENV,
     }),
     prepareAgentHome: prepareIsolatedAgentHome,
     readCliCache: () => ({}),

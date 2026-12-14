@@ -37,6 +37,7 @@ fun decodeRuntimeQuotas(value: JsonObject): Map<String, RuntimeQuota> {
     val entries = value["quotas"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse
     return entries.mapNotNull { entry ->
         runCatching { Http.json.decodeFromJsonElement<RuntimeQuota>(entry) }.getOrNull()
-            ?.takeIf { quota -> quota.runtimeId.isNotBlank() && quota.windows.all { it.usedPercent.isFinite() && it.usedPercent in 0.0..100.0 } }
+            // Past 100% is an overage: the limit is reached, as iOS shows it.
+            ?.takeIf { quota -> quota.runtimeId.isNotBlank() && quota.windows.all { it.usedPercent.isFinite() && it.usedPercent >= 0 } }
     }.associateBy { it.runtimeId }
 }

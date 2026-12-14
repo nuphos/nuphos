@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +56,13 @@ internal object Grouped {
     val margin = 16.dp
     /** A row's content from its card's edges. */
     val inset = 16.dp
-    val rowHeight = 55.dp
+    /**
+     * A row of one line, a row with a trailing pick mark or menu, and a row of a name over an email: iOS 27's
+     * 55.7, 58 and 65.7 pt from separator to separator, less the 0.5 dp [RowDivider].
+     */
+    val rowHeight = 55.2.dp
+    val controlRowHeight = 57.5.dp
+    val twoLineRowHeight = 65.2.dp
     /** A member's face, and the gap to its name (ChannelMembersSheet.swift:110-111, 122-123). */
     val avatar = 28.dp
     val gap = 10.dp
@@ -177,6 +185,11 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     pending: String?, swipes: ConversationRowInteractions, onAddBot: () -> Unit, onAddPeople: () -> Unit, onOpenBot: (String) -> Unit,
     onRemoveBot: (ChannelAgent) -> Unit, onRemovePerson: (SessionAccess.Participant) -> Unit, onLeave: () -> Unit) {
     item(key = "bots") {
+        // A usage reset counts down while the sheet stays open.
+        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence?.resetsAt != null }
+        val now by produceState(java.time.Instant.now(), counting) {
+            while (counting) { kotlinx.coroutines.delay(60_000); value = java.time.Instant.now() }
+        }
         Group(stringResource(R.string.chats_bots), top = Grouped.firstGap) {
             agents.forEach { agent ->
                 key(agent.sessionId) {
@@ -187,7 +200,9 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                         // Your own Bot opens its details, as its post does; anyone else's is only listed.
                         Line(Modifier.testTag("member-row"), onClick = if (yours) { { onOpenBot(agent.sessionId) } } else null) {
                             AgentAvatar(agent.sessionId, agent.provider, Grouped.avatar)
-                            Name(agent.title)
+                            // Why it cannot reply and what next: its owner fixes it, anyone else asks the owner (#6838).
+                            val owner = members.people.firstOrNull { it.id == agent.ownerId }?.displayName
+                            Name(agent.title, agent.presence?.note(BotPresence.Viewer(yours, owner), now))
                             if (pending == agent.sessionId) Spinner() else agent.presence?.let { PresenceTag(it) }
                         }
                     }
@@ -199,8 +214,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     }
     item(key = "people") {
         val access = members.sharing.access
-        Group(stringResource(R.string.chats_members_people),
-            footer = if (access != null && !members.isOwner) stringResource(R.string.chats_members_owner_only) else null) {
+        Group(stringResource(R.string.chats_members_people)) {
             when {
                 access != null -> {
                     members.people.forEach { person ->
@@ -217,10 +231,10 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                                     else if (person.isOwner) Text(stringResource(R.string.chat_share_owner), style = IosText.body, color = LocalMuted.current)
                                 }
                             }
-                            if (members.isOwner || person != members.people.last()) RowDivider(Grouped.avatar + Grouped.gap)
+                            RowDivider(Grouped.avatar + Grouped.gap)
                         }
                     }
-                    if (members.isOwner) ActionLine(R.drawable.members_user_plus, stringResource(R.string.chat_share_add_people), "members-add-people", onClick = onAddPeople)
+                    ActionLine(R.drawable.members_user_plus, stringResource(R.string.chat_share_add_people), "members-add-people", onClick = onAddPeople)
                 }
                 members.sharing.loadError != null -> Line { Text(members.sharing.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
                 else -> Line { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() } }
@@ -248,7 +262,7 @@ private fun addPeople(members: ChannelMembers, teamName: String?, search: String
                 // The invite list's separators run from the face, as iOS draws them there.
                 if (i > 0) RowDivider(0.dp)
                 val add = stringResource(R.string.chats_members_add, member.displayName)
-                Line(Modifier.testTag("add-person-row"), gap = Grouped.inviteGap, enabled = sharing.canInvite && pending == null && !members.busy,
+                Line(Modifier.testTag("add-person-row"), gap = Grouped.inviteGap, minHeight = Grouped.twoLineRowHeight, enabled = sharing.canInvite && pending == null && !members.busy,
                     onClick = { onAdd(member) }) {
                     NuphosAvatar(member.asUser(), Grouped.avatar)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -300,24 +314,30 @@ internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)?
 
 /** iOS 26's glass toolbar button, as a raised capsule. */
 @Composable
-private fun GlassButton(modifier: Modifier, shape: Shape, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun GlassButton(modifier: Modifier, shape: Shape, onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
     Box(modifier.shadow(2.dp, shape).clip(shape).background(sheetColor())
         .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
-        .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { content() }
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center) { content() }
 }
 
-/** `.searchable` in the navigation bar's drawer, always shown: a capsule field with a magnifier. */
+/**
+ * `.searchable` in the navigation bar's drawer, always shown: a capsule field with a magnifier. [filled] draws it as
+ * the grey fill iOS gives it over a grouped List, instead of the raised glass over a sheet.
+ */
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit) {
+internal fun SearchField(value: String, placeholder: String = stringResource(R.string.chat_share_search_teammates), tag: String = "members-search",
+    filled: Boolean = false, enabled: Boolean = true, onChange: (String) -> Unit) {
     val shape = CircleShape
     Row(Modifier.padding(horizontal = Grouped.margin, vertical = 8.dp).fillMaxWidth().height(Grouped.search)
-        .shadow(1.dp, shape).clip(shape).background(sheetColor())
-        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
+        .then(if (filled) Modifier.clip(shape).background(LocalMuted.current.copy(alpha = 0.12f))
+            else Modifier.shadow(1.dp, shape).clip(shape).background(sheetColor())
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape))
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(painterResource(R.drawable.members_search), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text(stringResource(R.string.chat_share_search_teammates), style = IosText.body, color = LocalMuted.current, maxLines = 1)
-            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("members-search"), singleLine = true,
+            if (value.isEmpty()) Text(placeholder, style = IosText.body, color = LocalMuted.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = placeholder }, enabled = enabled, singleLine = true,
                 textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
         }
@@ -356,6 +376,16 @@ internal fun Line(modifier: Modifier = Modifier, gap: Dp = Grouped.gap, enabled:
 @Composable
 private fun RowScope.Name(text: String) =
     Text(text, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+
+/** A name with a [note] under it, in full, when there is one. */
+@Composable
+private fun RowScope.Name(text: String, note: String?) {
+    if (note == null) return Name(text)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+        Text(note, Modifier.testTag("member-presence-note"), style = IosText.caption, color = LocalMuted.current)
+    }
+}
 
 /** iOS's separator: hairline, from the text's start to the card's trailing inset. */
 @Composable
@@ -409,30 +439,5 @@ private fun PresenceTag(presence: BotPresence) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(6.dp).background(color, CircleShape))
         Text(word, style = IosText.caption, color = LocalMuted.current, maxLines = 1)
-    }
-}
-
-@Composable
-internal fun SectionLabel(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun Note(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-internal fun MemberRow(avatar: @Composable () -> Unit, name: String, modifier: Modifier = Modifier, detail: String? = null,
-    trailing: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        avatar()
-        Column(Modifier.weight(1f)) {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-            detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
     }
 }

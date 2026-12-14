@@ -103,6 +103,9 @@
     <string name="agent_resets_in_minutes">%1$d 分後にリセット</string>
     <string name="agent_resets_in_hours">%1$d 時間 %2$d 分後にリセット</string>
     <string name="agent_resets_in_days">%1$d 日 %2$d 時間後にリセット</string>
+    <string name="agent_duration_minutes">%1$d分</string>
+    <string name="agent_duration_hours">%1$d時間%2$d分</string>
+    <string name="agent_duration_days">%1$d日%2$d時間</string>
     <string name="agent_usage_unavailable">使用量を取得できません</string>
     <string name="agent_sign_in">サインイン</string>
     <string name="agent_runtime_unavailable">ランタイムを利用できません</string>

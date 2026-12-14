@@ -26,7 +26,7 @@ const escapeLabel = (s: string) => s.replace(/[\\`*_[\]~<>]/g, String.raw`\$&`)
 const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/
 
 /** Applies `link` to the prose of `text`, leaving fenced code blocks as written. */
-function outsideFences(text: string, link: (prose: string) => string): string {
+export function outsideFences(text: string, link: (prose: string) => string): string {
   const out: string[] = []
   let prose: string[] = []
   let fence = ''

@@ -10,7 +10,6 @@ import { setupForgottenDeviceIndexes } from '@/lib/agent/devices/forgotten-devic
 import { setupDeviceJoinTokenIndexes } from '@/lib/agent/devices/join-tokens'
 import { setupLocalRuntimeActivityIndexes } from '@/lib/agent/devices/local-runtime/activity'
 import { dropOrphanedShareState } from '@/lib/agent/devices/local-share-orphans'
-import { setupShareApprovalIndexes } from '@/lib/agent/devices/local-share-store'
 import { setupShareTrustIndexes } from '@/lib/agent/devices/local-share-trust'
 import { setupAgentDeviceIndexes } from '@/lib/agent/devices/store'
 import { runMemoryProviderSetup } from '@/lib/agent/memory-slots'
@@ -24,11 +23,13 @@ import { setupTodoIndexes } from '@/lib/agent/todos'
 import { setupTokenUsageIndexes } from '@/lib/agent/token-usage'
 import { setupTriggerIndexes } from '@/lib/agent/trigger-db'
 import { setupTriggerHistoryIndexes } from '@/lib/agent/trigger-history'
+import { setupUsageSlotIndexes } from '@/lib/agent/usage-slots'
 import { setupRuntimeAuthRefusalIndexes } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime-image-audit'
 import { setupRuntimeLoginIndexes } from '@/lib/claude-code-preview/runtime-login-store'
 import { setupRuntimeMetricIndexes } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { setupRuntimeQuotaHistoryIndexes } from '@/lib/claude-code-preview/runtime-quota-history'
+import { setupCrashReportIndexes } from '@/lib/crash-reports'
 import { setupDiscordIndexes } from '@/lib/discord/store'
 import { setupDownloadLinkEmailIndexes } from '@/lib/download-link-email'
 import { setupEmailOtpIndexes } from '@/lib/email-otp'
@@ -50,6 +51,7 @@ import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
 import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
 import { setupWebhookIndexes } from '@/lib/webhooks/store'
+import { setupTelegramIndexes } from '@/lib/telegram/store'
 import { setupWhatsAppIndexes } from '@/lib/whatsapp/store'
 import { ensureBoardFolderIndexes } from '@/models/board-folders'
 import { ensureBoardIndexes } from '@/models/boards'
@@ -95,6 +97,7 @@ export async function setupIndexes(): Promise<void> {
     ['token-revocation', setupTokenRevocationIndexes],
     ['password-login', setupPasswordIndexes],
     ['download-link-email', setupDownloadLinkEmailIndexes],
+    ['desktop-crash-reports', setupCrashReportIndexes],
     ['native-auth', setupNativeAuthIndexes],
     ['social-auth', setupSocialAuthIndexes],
     ['cli-tokens', setupCliTokenIndexes],
@@ -109,6 +112,7 @@ export async function setupIndexes(): Promise<void> {
     ['invitations', setupInvitationIndexes],
     ['agent', setupAgentIndexes],
     ['token-usage', setupTokenUsageIndexes],
+    ['usage-slots', setupUsageSlotIndexes],
     ['triggers', setupTriggerIndexes],
     ['trigger-history', setupTriggerHistoryIndexes],
     ['reminders', setupReminderIndexes],
@@ -119,6 +123,7 @@ export async function setupIndexes(): Promise<void> {
     ['slack-agent', setupSlackAgentIndexes],
     ['discord', setupDiscordIndexes],
     ['lark-agent', setupLarkAgentIndexes],
+    ['telegram', setupTelegramIndexes],
     ['whatsapp', setupWhatsAppIndexes],
     // Every registered memory provider's setup(), per-provider fail-soft: a
     // broken provider reports availability {state:'error'}, boot continues.
@@ -135,7 +140,6 @@ export async function setupIndexes(): Promise<void> {
     ['push-live-activities', setupLiveActivityIndexes],
     ['agent-devices', setupAgentDeviceIndexes],
     ['agent-devices-forgotten', setupForgottenDeviceIndexes],
-    ['agent-device-shares', setupShareApprovalIndexes],
     ['agent-device-access', setupDeviceGrantIndexes],
     ['agent-device-share-trusts', setupShareTrustIndexes],
     // Idempotent backfill, not an index: share rows left by a delete from before it

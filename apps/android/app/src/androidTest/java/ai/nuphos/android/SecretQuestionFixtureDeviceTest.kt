@@ -117,8 +117,12 @@ class SecretQuestionFixtureDeviceTest {
         compose.waitUntil(10_000) { shows("secret-value:q-key") || compose.onAllNodesWithText("Answer in the task").fetchSemanticsNodes().isNotEmpty() }
         capture("secret-card-first")
         compose.onNodeWithText("Answer in the task").assertDoesNotExist()
-        compose.onNodeWithTag("secret-value:q-key").assertIsDisplayed()
-        compose.onNodeWithTag("secret-value:q-key").performTextInput(value)
+        val field = compose.onNodeWithTag("secret-value:q-key").assertIsDisplayed()
+        val fieldBounds = field.fetchSemanticsNode().boundsInRoot
+        val sendBounds = compose.onNodeWithText("Send securely").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("Send belongs beside the input", fieldBounds.right <= sendBounds.left)
+        org.junit.Assert.assertTrue("Send and input share a row", sendBounds.center.y in fieldBounds.top..fieldBounds.bottom)
+        field.performTextInput(value)
         capture("secret-card")
         compose.onNodeWithText("Send securely").performClick()
         compose.waitUntil(10_000) { requests.any { it.first.url.encodedPath == "/agent/chat" } }

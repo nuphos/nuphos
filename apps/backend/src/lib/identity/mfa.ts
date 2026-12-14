@@ -12,10 +12,9 @@ import {
   normalizeRecoveryCode,
   otpauthUrl,
 } from '@/lib/identity/mfa-codes'
-import { revokeAllCliTokens } from '@/lib/identity/cli-tokens'
 import { notify } from '@/lib/identity/mfa-notify'
 import { answeredWithPasskey, freshChallenge, publicPasskeys } from '@/lib/identity/mfa-passkeys'
-import { revokeAllUserSessions } from '@/lib/identity/sessions'
+import { signOutEverywhere } from '@/lib/identity/password'
 import { users } from '@/lib/identity/shared'
 import { hashToken } from '@/lib/oauth/tokens'
 import { logEvent } from '@/lib/observability'
@@ -166,9 +165,7 @@ export async function resetMfaForSupport(userId: string): Promise<boolean> {
       $unset: { mfa: '', mfaPending: '', mfaFailures: '' },
     },
   )
-  // `sessionsInvalidBefore` already refuses them; deleting also drops them
-  // from the user's lists of signed-in devices and CLI tokens.
-  await Promise.all([revokeAllUserSessions(userId), revokeAllCliTokens(userId)])
+  await signOutEverywhere(userId)
   void notify(
     account.email,
     'Two-factor authentication was reset',

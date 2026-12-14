@@ -88,6 +88,18 @@ A reviewer will ask for the missing piece rather than approve without it.
 Changes with no behaviour to exercise (documentation, comments, renames,
 dependency bumps covered by CI) can write "not applicable" and one line of why.
 
+## Documentation and self-hosting
+
+The pull request template ends with a checklist. Tick each item, or say why it
+does not apply:
+
+- **Docs updated.** A change people can see or configure updates the matching
+  pages in `apps/docs/` in the same pull request.
+- **Open-source and self-hosted use considered.** Nuphos is also run by people
+  who deploy it themselves. A change must not quietly depend on a hosted Nuphos
+  Cloud service, and its environment variables, configuration, setup and
+  upgrade steps and error messages must make sense on a self-hosted deployment.
+
 ## Developer Certificate of Origin
 
 This project uses the [Developer Certificate of Origin 1.1](DCO). Sign off
@@ -137,14 +149,14 @@ whoever is bisecting this in a year.
 ## Dependencies
 
 Every project commits its lockfile and CI installs from it (`--frozen-lockfile`,
-`--locked`), so a dependency changes only in a reviewed commit.
+`--locked`), so a dependency changes through a pull request.
 
 A new release is not used until it is seven days old. Most compromised packages
 are found and pulled within days of publication, and the delay keeps them out of
 this repository while that happens. The package managers enforce it for anything
 you add or update: `bunfig.toml` (root) and `apps/backend/bunfig.toml` set Bun's
 `minimumReleaseAge`; `apps/desktop/.npmrc` sets pnpm's `minimum-release-age`;
-`deploy/railway/.npmrc` sets npm's `min-release-age` (npm 11 or later; `npm ci`
+`deploy/railway/.npmrc` and `apps/docs/.npmrc` set npm's `min-release-age` (npm 11 or later; `npm ci`
 installs the lockfile either way). Versions already in a lockfile still install.
 
 Two ecosystems have no local delay, so check the release date yourself (crates.io,
@@ -177,14 +189,29 @@ reason in the pull request.
 The iOS app's Swift packages (`apps/ios`) are updated in Xcode; pick a release
 at least seven days old.
 
+### Routine updates
+
+Renovate checks for updates from 03:00 to 07:00 in Taipei. It waits seven
+days after publication and groups minor and patch updates by ecosystem,
+with desktop in a separate group. These groups and GitHub Actions digest
+updates use auto-merge subject to the required checks and review rules.
+Select major upgrades in the Dependency Dashboard to open a PR for review.
+Review new transitive crates in `Cargo.lock` before approving a Cargo PR.
+Renovate checks the age of the crate it updates, not every new transitive crate.
+
+Renovate skips `apps/runtime/image/**`. Update ACP adapters with the runtime
+image so their SDK pins, smoke tests and runtime version can be checked
+together. The runtime workflows still update the Claude Agent SDK and Codex CLI.
+Update Dockerfiles, Compose files, Helm values, the Gradle wrapper, Rust
+toolchains and `.bun-version` by hand.
+
 ### Security updates
 
-Dependabot security updates are the only automated dependency updater. When an
-advisory affects a locked dependency, Dependabot opens a pull request with the
+When an advisory affects a locked dependency, Dependabot opens a pull request with the
 patched version. `.github/dependabot.yml` only declares the Bun projects, which
 Dependabot would otherwise treat as npm, and sets `open-pull-requests-limit: 0`
 so it opens no routine version updates. Security updates still cover every
-project with a supported lockfile; routine version updates are made by hand.
+project with a supported lockfile.
 
 Dependabot cannot update a dependency that a parent package pins below the
 patched version, or a crate in a Cargo workspace member; its run then fails
@@ -203,7 +230,8 @@ before the details are public.
 
 ## Licence and naming
 
-Contributions are under Apache-2.0, the same as the rest of the repository. The
+Contributions are under Apache-2.0, the same as the rest of the repository,
+except the documentation in `apps/docs`, which is under CC BY 4.0. The
 Nuphos name and logo are trademarks and are handled separately — see
 [TRADEMARK.md](TRADEMARK.md). In short: fork freely, rename if you ship it as
 your own product.

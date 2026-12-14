@@ -164,8 +164,8 @@ class MessageAttributionFixtureDeviceTest {
         assertEquals(tag("message").bottom, tag("user-bubble").bottom, 1f)
     }
     @Test fun imagesThatDontFitWrapInsideTheMessage() {
-        // 96 dp images: 4 need 402 dp, so 300 dp fits three and wraps the fourth.
-        message(me, "Four pictures.", images = 4, width = 300)
+        // Three images need 300 dp before pixel rounding. Leave slack at 390 dpi, still below 402 dp for four.
+        message(me, "Four pictures.", images = 4, width = 320)
         val box = tag("message")
         (1..4).forEach { assertTrue("Image $it stays inside", picture(it, 4).left >= box.left - 1f && picture(it, 4).right <= box.right + 1f) }
         assertEquals("Three fit on the first line", picture(1, 4).top, picture(3, 4).top, 1f)

@@ -28,3 +28,14 @@ test("a Bot's row says whether it can reply, in the runtime menu's colours", () 
     assert.ok(html.includes(color) && html.includes(word), html)
   }
 })
+
+test("a Bot that cannot reply carries why in the tag's tooltip", () => {
+  const html = renderToStaticMarkup(
+    createElement(PresenceTag, {
+      presence: { state: 'offline', reason: 'runtime_deleted' },
+      note: 'This Bot’s runtime was deleted.',
+    }),
+  )
+
+  assert.ok(html.includes('title="This Bot’s runtime was deleted."'), html)
+})

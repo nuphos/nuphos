@@ -41,7 +41,7 @@ case "$provider" in
     ;;
 esac
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 url="${base}${path}"
 

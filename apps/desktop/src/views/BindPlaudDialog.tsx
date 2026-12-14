@@ -1,5 +1,5 @@
 import { ExternalLink as ExternalLinkIcon, LoaderCircle as LoaderCircleIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../api'
 import { CloudLogo } from '../components/CloudLogo'
@@ -13,6 +13,7 @@ import { shareFromAllowList } from '../lib/bindingShare'
 import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
+import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
 
 type Props = {
@@ -27,23 +28,9 @@ type Phase = 'idle' | 'waiting'
 export function BindPlaudDialog({ open, teamId, onClose, onBound }: Props) {
   const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
-  const attemptRef = useRef(0)
+  const begin = useOAuthAttempt(open, teamId, api.atlasCancelPlaudOAuth)
 
-  // Single teardown path for every way the dialog can close — the Close/Cancel
-  // button (which calls onClose → open=false) or the parent flipping `open` to
-  // false directly. If an OAuth attempt is still in flight, invalidate it (so a
-  // late-resolving startPlaudOAuth is ignored) and tear down the pending grant
-  // server-side so the authorize URL left open in the browser can't complete
-  // into a ghost binding.
-  useEffect(() => {
-    if (open || phase !== 'waiting') return
-    attemptRef.current += 1
-    void api.atlasCancelPlaudOAuth(teamId).catch(() => {})
-  }, [open, phase, teamId])
-
-  // Reset on open, not on close: the teardown above still has to see the
-  // 'waiting' phase it keys off, and the closed dialog is already fading out.
-  useResetOnKey(String(open), () => {
+  useResetOnKey(open ? teamId : '', () => {
     if (open) setShareList(null)
     if (open) setPhase('idle')
   })
@@ -53,19 +40,17 @@ export function BindPlaudDialog({ open, teamId, onClose, onBound }: Props) {
   }
 
   async function startInstall() {
-    const attempt = ++attemptRef.current
+    const finish = begin()
 
     setPhase('waiting')
     try {
       await api.atlasStartPlaudOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
-      if (attempt !== attemptRef.current) return
-      // Reset before closing so the close effect doesn't see a 'waiting' phase
-      // and cancel the grant we just successfully completed.
+      if (!finish()) return
       setPhase('idle')
       onBound()
       onClose()
     } catch (e) {
-      if (attempt !== attemptRef.current) return
+      if (!finish()) return
       setPhase('idle')
       toast.apiError(t('Could not connect {name}', { name: 'Plaud' }), e)
     }

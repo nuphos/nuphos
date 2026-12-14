@@ -1,5 +1,5 @@
 import { routeSlackDestination } from '@/lib/slack/agent-outbound/route-destination'
-import { placeSlackHistoryFiles } from '@/routes/slack/attachments'
+import { listSlackHistoryFiles, placeSlackHistoryFiles } from '@/routes/slack/history-files'
 
 import type {
   SlackOutboundArgs,
@@ -65,7 +65,8 @@ export function createSlackOutboundRead(setup: Setup): SlackOutboundContext['rea
           })
         : await dependencies.readHistory({ token, channel: channel.id, ...page })
 
-      if (!files || !setup.args.placeFiles) return { ok: true, channel, ...read }
+      if (!files || !setup.args.placeFiles)
+        return { ok: true, channel, ...read, ...listSlackHistoryFiles(read.messages) }
 
       return {
         ok: true,

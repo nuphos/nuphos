@@ -24,6 +24,7 @@ import { usePickerFixes } from './usePickerFixes'
 
 import type { AgentDevice } from '../../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
+import type { ReactNode } from 'react'
 
 export type RuntimeControl = {
   /** Lets the selector ask each agent whether an update is available. */
@@ -39,9 +40,6 @@ export type RuntimeControl = {
   options?: RuntimeInstance[]
   /** The open conversation: a teammate's computer may still be asking its owner about it. */
   sessionId?: string
-  /** Its share approval, already watched by the conversation; null when its queued messages
-   *  say it instead of the composer's banner. */
-  shareApproval?: 'pending' | 'denied' | null
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
   /** The model the selected agent answers with, once known: a Box's free one is warned about. */
@@ -54,8 +52,12 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /** A group chat's: no runtime of its own, only a member Bot whose computer is offline (#3308). */
-  offlineAgent?: string
+  /** A group chat's: no runtime of its own, only member Bots that cannot reply (#3308, #6838). */
+  offlineAgent?: {
+    kind: 'offline' | 'signIn' | 'gone'
+    text: string
+    action: { label: string; run: () => void } | null
+  }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
   statusOnly?: boolean
   loading?: boolean
@@ -103,6 +105,7 @@ export function RuntimeSelector({
   emptyLabel,
   onClear,
   asRow,
+  rowFooter,
   asField,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
@@ -116,7 +119,9 @@ export function RuntimeSelector({
   onClear?: () => void
   /** A row of a details panel, opening the list under it, instead of a composer chip. */
   asRow?: boolean
-  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
+  /** Under the row, inside its button: lit and opened with it. */
+  rowFooter?: ReactNode
+  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
   asField?: boolean
 }) {
   const owner = useThisComputer()
@@ -207,6 +212,7 @@ export function RuntimeSelector({
             title={title}
             icon={<AgentProviderIcon provider={value?.provider} className="size-3.5" />}
             label={t('Runtime')}
+            footer={rowFooter}
             note={
               <SummaryMenuNote>
                 {(value && threadRuntimeName(value.provider, label)) ?? label}
@@ -230,7 +236,7 @@ export function RuntimeSelector({
           </MenuTrigger>
         )}
         <MenuContent
-          side={asRow ? 'bottom' : 'top'}
+          side={asRow || asField ? 'bottom' : 'top'}
           align={asField ? 'start' : 'end'}
           className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
         >

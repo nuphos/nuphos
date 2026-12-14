@@ -3,6 +3,7 @@ import { users } from '@/lib/identity/shared'
 import { teamMcpServers } from '@/lib/mcp/team-servers'
 import { sealerOf } from '@/lib/personal-credentials/seal'
 import { teamWebhooks } from '@/lib/webhooks/store'
+import { telegramBots } from '@/lib/telegram/store'
 import { whatsappAgents } from '@/lib/whatsapp/store'
 import { personalCredentials, teamByosBindings } from '@/models'
 
@@ -174,6 +175,11 @@ export async function rewrapByokSecrets(options: {
     team_webhooks: await rewrapCollection(
       teamWebhooks() as unknown as Collection,
       sealerForFields('webhooks', ['headers']),
+      options.dryRun,
+    ),
+    telegram_bots: await rewrapCollection(
+      telegramBots() as unknown as Collection,
+      sealerForFields('telegram', ['token', 'webhookSecret']),
       options.dryRun,
     ),
     whatsapp_agents: await rewrapCollection(

@@ -4,7 +4,7 @@ import type { AgentConversation } from './shared'
 /** The sender id a chat's wake notice carries, which also picks its instructions. */
 export const CHANNEL_SENDER_PREFIX = 'channel:'
 /**
- * A Slack channel's notice (#3702) carries this instead: the apps draw `channel:`
+ * A Slack channel's or Telegram chat's notice (#3702) carries this instead: the apps draw `channel:`
  * as a chat to open, and a Slack channel's record is never opened in Nuphos.
  */
 export const SLACK_CHANNEL_SENDER_PREFIX = 'slack-channel:'
@@ -14,7 +14,15 @@ export const SLACK_CHANNEL_SENDER_PREFIX = 'slack-channel:'
  * A Slack channel's record (#3702) is named for what it is, never a Nuphos chat.
  */
 export const channelNotice = (channel: Pick<AgentConversation, 'sessionId' | 'external'>) =>
-  `New messages in ${channel.external === 'slack' ? 'a Slack channel' : 'a Nuphos channel'} (channelId ${channel.sessionId}).`
+  `New messages in ${channelKind(channel)} (channelId ${channel.sessionId}).`
+
+/** What a chat is called to an agent: where its people are. */
+export const channelKind = (channel: Pick<AgentConversation, 'external'>) =>
+  channel.external === 'slack'
+    ? 'a Slack channel'
+    : channel.external === 'telegram'
+      ? 'a Telegram chat'
+      : 'a Nuphos channel'
 
 /** The notice that wakes an agent again for a person's post its turn ended without answering. */
 export const unansweredNotice = (channel: Pick<AgentConversation, 'sessionId' | 'external'>) =>
@@ -29,9 +37,9 @@ export function noticeChannelId(senderId: string | undefined): string | undefine
   return prefix && senderId ? senderId.slice(prefix.length) || undefined : undefined
 }
 
-/** Who may read a Slack channel (#3702). */
+/** Who may read a Slack channel or Telegram chat (#3702). */
 export const EXTERNAL_CHANNEL_NOTE =
-  "A Slack channel's members may be customers or other people outside your team: post there only what they are meant to see, never a pointer to a decision card or other internal work (questions for your owner, Trigger or setting changes, reports to your owner)."
+  "A Slack channel's or Telegram chat's members may be customers or other people outside your team: post there only what they are meant to see, never a pointer to a decision card or other internal work (questions for your owner, Trigger or setting changes, reports to your owner)."
 
 /** How an agent in a channel asks its owner. */
 export const OWNER_DECISION_NOTE =
@@ -41,6 +49,14 @@ export const OWNER_DECISION_NOTE =
 /** The same rule as `OWNER_DECISION_NOTE`, short enough to lead every turn (#6575). */
 export const OWNER_QUESTION_LINE =
   "Ask your owner, even a next-step offer, in a request_user_decision card or channel_post's `decision`, not in a post."
+
+/** How a post names a Nuphos object, so the chat shows it live (#6602). */
+export const ENTITY_REF_NOTE =
+  "In a post, name a to-do, Trigger, Inbox card, Bot or Task by passing it in channel_post's `refs` or by linking it as [its title](nuphos://<kind>/<id>), never by its bare id or web link: the chat then shows it live. The kind is todo, trigger, decision for an Inbox card, or thread for a Bot or Task; a tool that made or listed one returns its `ref` and `uri`. A to-do or Inbox card opens for your owner alone, a Trigger or Task only for those who can read its chat."
+
+/** What channel_post answers when someone in the chat cannot open a ref it names (#6602). */
+export const UNAVAILABLE_REFS_HINT =
+  'Someone in this chat cannot open what you named, so they see it as unavailable. The post went out; carry on.'
 
 /** What channel_post answers when a post to the owner ends on a question no card asks (#6575). */
 export const OWNER_QUESTION_HINT =
@@ -59,7 +75,7 @@ export const CHANNEL_STYLE_NOTE =
   'Anything else you read and let pass, even when you could add a comment. ' +
   'Every post you make wakes every other Bot in the channel, so ending your turn without posting is a normal, complete answer. ' +
   'Even when a message has to do with you, do not reply only to acknowledge, thank, agree, greet or sign off to another Bot, and do not send these to a Bot yourself. ' +
-  'A person who asks you something one or two quick tool calls cannot answer is different: post one short line saying what you will do before going further, then post results as they come in; a quick question gets only its answer. ' +
+  'A person who asks you something one or two quick tool calls cannot answer is different: your first tool call is one short post saying what you will do, then post results as they come in; a quick question gets only its answer. ' +
   'If someone already answered, add only what is new or wrong, without restating the rest. ' +
   'If you and another Bot disagree, state your view once and leave the decision to the people in the channel. ' +
   'When a reaction says all you would, such as thanks or a small request done, react to the person’s message with message_react instead of posting; it wakes no one. Never react in place of an answer, result or choice someone waits for. ' +

@@ -1,0 +1,119 @@
+---
+title: "创建你的第一个 Bot"
+description: "为你的第一个 Bot 命名、选择它运行的位置，并发送第一条消息。"
+---
+
+**Bot** 是 Nuphos 里的 AI 队友。你和它聊天，它负责做事：阅读代码、撰写文档、检查你的云环境等等。每个 Bot 都搭配一个**运行环境**，也就是它背后的 AI 工具，例如 Claude Code、Codex 或 OpenCode。完整的术语列表请见[核心概念](/concepts)。
+
+本页接续[安装与登录](/zh-Hans/get-started/install)的最后一步。
+
+## 为你的第一个 Bot 命名
+
+<Frame caption="为你的第一个 Bot 命名、选择它的运行环境，并挑选一个头像。">
+  <img className="block dark:hidden" src="/images/shots/onboarding-first-bot-light.avif" alt="「为第一个 Bot 取名」界面，显示名称输入框、OpenCode 运行环境选择器、头像网格和「创建」按钮" />
+  <img className="hidden dark:block" src="/images/shots/onboarding-first-bot-dark.avif" alt="「为第一个 Bot 取名」界面，显示名称输入框、OpenCode 运行环境选择器、头像网格和「创建」按钮" />
+</Frame>
+
+<Steps>
+  <Step title="输入名称">
+    在 **为第一个 Bot 取名（Name your first Bot）** 界面，在名称输入框中输入名称（选填，留空会使用建议的默认名称），例如“Helper”或“Docs buddy”。
+  </Step>
+  <Step title="选择运行环境">
+    在名称下方，有一个小按钮显示你的 Bot 将使用的运行环境，例如 **Claude Code** 或 **OpenCode**。选择它即可查看所有选项：
+
+    - 在 **本机（This computer）**（macOS 上为 **这台 Mac（This Mac）**）下：**Claude Code**、**Codex** 或 **Grok Build**，前提是它们已安装并已在这台电脑上登录。最佳选项会排在最前面。
+    - 在 **Computer 1** 下：你免费 Box（云端电脑）上的 **OpenCode**。
+
+    Nuphos 会自动为你选好第一个选项。你可以保留它，也可以改选别的。你选择的运行环境，决定了你的第一个 Bot 在哪台电脑上工作。
+  </Step>
+  <Step title="挑选头像">
+    在运行环境按钮下方，从头像选择器中挑一张图片。之后随时都可以更换它的头像和名称。
+  </Step>
+  <Step title="选择“创建（Create）”">
+    选择 **创建（Create）**。在 Nuphos 设置你的团队和 Bot 时，按钮会显示 **正在设置你的 Bot…（Setting up your Bot…）**。这可能需要一到两分钟。
+
+    当引导关闭，并且新 Bot 的聊天窗口自动打开，就说明成功了。
+  </Step>
+</Steps>
+
+如果你看到 **无法完成 Bot 设置，请重试以继续。**，请选择 **重试（Retry）**，Nuphos 会从中断的地方继续。
+
+<Note>
+  如果你的团队没有入门用的 Box（例如在自行部署的服务器上），而且这台电脑上也没有已登录的运行环境，按钮会显示 **前往你的团队（Continue to your team）**，而不是 **创建（Create）**，并且只会打开你的团队，暂时不会创建 Bot。请先在**设置 → 电脑**中设置运行环境，再从 **新（New）→ 新 Bot（New Bot）** 创建你的第一个 Bot。
+</Note>
+
+## 你的第一个 Bot 在哪里运行
+
+你所选的运行环境，决定了 Bot 在哪里工作：
+
+- 在 **本机（This computer）** 下的 **Claude Code**、**Codex** 或 **Grok Build**：你的 Bot 在这台电脑上工作，并使用你自己对该工具的登录身份。只有在这台电脑开机且 Nuphos 打开时，它才会工作。
+- 在 **Computer 1** 下的 **OpenCode**：你的 Bot 在你免费的 **Box（云端电脑）**上工作。Box 是 Nuphos 在云端为你运行的电脑，所以即使你合上笔记本电脑，Bot 也会继续工作。它的 OpenCode 无需登录就可以直接开始对话。
+
+如果你选了这台电脑上的运行环境，但在你选择 **创建（Create）** 时它还没准备好，你会看到 **重试（Retry）** 消息。Nuphos 不会自动把你的 Bot 迁移到 Box 上。请先登录该工具，或改选 **OpenCode**，然后选择 **重试（Retry）**。
+
+之后你还可以迁移 Bot：打开 Bot 的详情并更改 **运行环境（Runtime）**。只有 Bot 的所有者可以更改。想比较各种选择，请见[运行环境与电脑](/runtimes/overview)。
+
+## 发送第一条消息
+
+设置完成后，你的 Bot 聊天窗口会自动打开。如果你在引导中选择了工具，聊天窗口会建议帮你连接它们。
+
+<Steps>
+  <Step title="在消息框中输入">
+    点击聊天窗口底部的消息框，上面会显示 **消息（Message）** 和你的 Bot 名称。
+  </Step>
+  <Step title="请它做件小事">
+    从容易检查的工作开始。例如：
+
+    > 请告诉我你能做什么，然后列出三件这周你可以帮我做的小事。
+
+    按 Enter 发送。
+
+    当 Bot 开始在聊天窗口中回复，就说明成功了。它工作时，执行的步骤和工具结果会陆续出现。
+  </Step>
+  <Step title="在它提问时回应">
+    有时 Bot 需要你：一个问题、一个选择，或是进行破坏性或高风险的云端变更前的审批。它会在聊天窗口和你的**收件箱**中显示一张卡片。在那里回复，Bot 就会继续进行。
+  </Step>
+</Steps>
+
+Bot 还在工作时，你也可以再发送一条消息来纠正或引导它。
+
+## 创建另一个 Bot
+
+<Frame caption="创建新的 Bot：设置名称、角色，以及是否对全团队公开。">
+  <img className="block dark:hidden" src="/images/shots/bot-create-light.avif" alt="「新 Bot」对话框，已输入 Research helper，显示「帮我安排与跟进工作」和「公开」选项、角色和背景选择器，以及「创建」按钮" />
+  <img className="hidden dark:block" src="/images/shots/bot-create-dark.avif" alt="「新 Bot」对话框，已输入 Research helper，显示「帮我安排与跟进工作」和「公开」选项、角色和背景选择器，以及「创建」按钮" />
+</Frame>
+
+<Steps>
+  <Step title="打开“新（New）”菜单">
+    在侧边栏中，选择 **+**（**新（New）**）→ **新 Bot（New Bot）**。
+  </Step>
+  <Step title="填写表单">
+    输入名称，需要的话可以挑选头像，并打开 **公开（Public）**，让队友能把这个 Bot 加入他们的聊天。如果希望这个 Bot 负责拆解工作、把任务委派给其他 Bot 并跟进结果，请勾选 **帮我安排与跟进工作（Help me coordinate work）**。
+  </Step>
+  <Step title="选择“创建（Create）”">
+    选择 **创建（Create）**。
+
+    当新 Bot 出现在侧边栏，并且它的聊天窗口打开，就说明成功了。
+  </Step>
+</Steps>
+
+新的 Bot 会使用你最近一次选择的运行环境。如果在选择 **创建（Create）** 后打开了 **连接 runtime（Connect a runtime）** 对话框，说明你的团队目前还没有可用的运行环境。请按照界面上的步骤操作，或见[运行环境与电脑](/runtimes/overview)。
+
+## 目前还无法做到的事
+
+- **编辑别人的 Bot。** 只有 Bot 的所有者可以更改它的名称、头像和运行环境。请联系所有者，或创建你自己的 Bot。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="选择 Bot 运行的位置" icon="server" href="/runtimes/overview">
+    你的笔记本电脑、Box（云端电脑），或你自己的服务器。
+  </Card>
+  <Card title="连接你的工具" icon="plug" href="/connectors/overview">
+    让你的 Bot 能使用 GitHub、Slack、AWS 等服务。
+  </Card>
+  <Card title="邀请你的团队" icon="users" href="/team/members-and-roles">
+    邀请队友一起与你的 Bot 协作。
+  </Card>
+</CardGroup>

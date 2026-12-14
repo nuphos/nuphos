@@ -16,7 +16,7 @@ if [ "$#" -lt 2 ]; then
 fi
 
 team_id="$1"; shift
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 token="${NUPHOS_TOKEN:-}"
 session="${NUPHOS_SESSION_ID:-}"

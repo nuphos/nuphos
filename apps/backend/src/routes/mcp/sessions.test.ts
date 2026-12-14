@@ -15,6 +15,7 @@ import { useThreadRuntime } from '@/lib/test/doubles/thread-runtime'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
+import type { McpCallContext } from '@/routes/mcp/types'
 
 const question = {
   id: 'q1',
@@ -108,6 +109,7 @@ useAgentDb({
 
 const { nuphosListSessions, nuphosUpdateSession } = await import('./sessions')
 const { nuphosCheck } = await import('./check')
+const { toolsForContext } = await import('./tools')
 const ctx = { userId: 'u1' }
 const body = (result: { structuredContent?: unknown }) =>
   result.structuredContent as Record<string, any>
@@ -189,18 +191,75 @@ describe('nuphos_update_session', () => {
   })
 })
 
-describe('nuphos_update_session on a Task under a Bot', () => {
-  test('Full Access is refused, naming the Bot, and nothing else changes', async () => {
-    bot = 'bot1'
-    const result = await nuphosUpdateSession(
-      { session_id: 's1', model: 'opus', full_access: true },
-      ctx,
-    )
+// Through the tool registry, as `/mcp` calls it.
+const update = (args: Record<string, unknown>, caller: McpCallContext) =>
+  toolsForContext(caller).nuphos_update_session!(args)
 
-    expect(result.isError).toBe(true)
-    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('bot1') })
+describe('nuphos_update_session from a task or an agent token', () => {
+  const agentToken = {
+    userId: 'u1',
+    cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
+  } as never
+
+  test.each([
+    ['a task', { userId: 'u1', agentRun: true } as const],
+    ['an agent token', agentToken],
+  ])('%s cannot change Full Access, and nothing changes', async (_who, caller) => {
+    for (const fullAccess of [true, false]) {
+      const result = await update(
+        { session_id: 's1', model: 'opus', full_access: fullAccess },
+        caller,
+      )
+
+      expect(result.isError).toBe(true)
+    }
+    expect(bypass).toBe(false)
     expect(picked).toBeUndefined()
     expect(events).toEqual([])
+  })
+
+  test('a task still changes the model', async () => {
+    await update({ session_id: 's1', model: 'opus' }, { userId: 'u1', agentRun: true })
+
+    expect(picked).toEqual({ model: 'opus' })
+  })
+
+  test('a personal token changes Full Access as its person does', async () => {
+    const personal = {
+      userId: 'u1',
+      cliToken: { principal: { id: 'k2', kind: 'personal', name: 'Laptop' }, token: 'nup_me' },
+    } as never
+    const result = body(await update({ session_id: 's1', full_access: true }, personal))
+
+    expect(result).toMatchObject({ full_access: true })
+    expect(bypass).toBe(true)
+  })
+})
+
+describe('nuphos_update_session on a Task under a Bot', () => {
+  test.each([false, true])(
+    'Full Access %s is refused, naming the Bot, and nothing else changes',
+    async (fullAccess) => {
+      bot = 'bot1'
+      const result = await nuphosUpdateSession(
+        { session_id: 's1', model: 'opus', full_access: fullAccess },
+        ctx,
+      )
+
+      expect(result.isError).toBe(true)
+      expect(result.content[0]).toMatchObject({ text: expect.stringContaining('bot1') })
+      expect(picked).toBeUndefined()
+      expect(events).toEqual([])
+    },
+  )
+
+  test('model alone changes without overriding the Bot permission mode', async () => {
+    bot = 'bot1'
+    bypass = true
+    const result = body(await nuphosUpdateSession({ session_id: 's1', model: 'opus' }, ctx))
+
+    expect(picked).toEqual({ model: 'opus' })
+    expect(result).toMatchObject({ full_access: true, full_access_follows: 'bot1' })
   })
 
   test('model and effort still change, and the result says whose mode it runs in', async () => {
@@ -244,6 +303,25 @@ describe('nuphos_check', () => {
         asked_at: '1970-01-01T00:00:00.000Z',
       },
     ])
+  })
+
+  test("a task does not see its person's tool approvals: they are not its to decide", async () => {
+    running = true
+    runtimeRequests.records.set('s1:w1', {
+      wait: {
+        waitId: 'w1',
+        userId: 'u1',
+        sessionId: 's1',
+        kind: 'agent-permission',
+        ref: 'call-1',
+        createdAt: 0,
+      },
+      decision: null,
+    })
+    const result = body(await nuphosCheck({ session_id: 's1' }, { userId: 'u1', agentRun: true }))
+
+    expect(result).toMatchObject({ status: 'running', session_id: 's1' })
+    expect(result.requests).toBeUndefined()
   })
 
   test('a session stopped on a question is waiting_for_input, with the question', async () => {
