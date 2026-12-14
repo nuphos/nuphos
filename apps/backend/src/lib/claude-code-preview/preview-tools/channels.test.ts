@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
@@ -905,6 +905,46 @@ test('a post can carry its question as a card, opened in the same call', async (
     kind: 'decision',
     id: self?.inputRequests?.[0]?.id,
   })
+})
+
+test('a card opened with a post shows the post’s files', async () => {
+  const team = '000000000000000000000001'
+  const chat = '00000000-0000-4000-8000-000000000011'
+
+  await seed(chat, { kind: 'channel', agentSessionIds: ['agent-p'], teamId: team })
+  await seed('agent-p', { teamId: team })
+  const get = spyOn(transfers, 'getTransferGroup').mockResolvedValue({
+    groupId: 'shot',
+    status: 'ready',
+    direction: 'download',
+  } as Awaited<ReturnType<typeof transfers.getTransferGroup>>)
+  const ask = mock(() => Promise.resolve({ structuredContent: { requestId: 'card-1' } }))
+  const module = spyOn(decisions, 'decisionToolModule').mockReturnValue({
+    definitions: [],
+    handlers: () => ({ request_user_decision: ask as never }),
+  })
+
+  try {
+    await channelToolModule()
+      .handlers({
+        userId: 'teammate',
+        teamId: team,
+        sessionId: 'agent-p',
+        locale: 'en',
+      } as PreviewToolContext)
+      .channel_post?.({
+        label: 'x',
+        channelId: chat,
+        text: 'The screenshot is in the card below.',
+        files: ['shot'],
+        decision: { category: 'preference', question: 'Ship it?', body: 'See the screenshot.' },
+      })
+  } finally {
+    module.mockRestore()
+    get.mockRestore()
+  }
+
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ files: ['shot'] }))
 })
 
 test('a post carries the objects it is about, up to ten with its card; a Slack post none', async () => {
