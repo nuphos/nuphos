@@ -207,6 +207,7 @@
                 "group": "Data, Documents & Email",
                 "pages": [
                   "connectors/mongodb",
+                  "connectors/monid",
                   "connectors/upstash",
                   "connectors/notion",
                   "connectors/plaud",
