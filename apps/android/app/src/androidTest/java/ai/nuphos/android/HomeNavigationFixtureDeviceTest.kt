@@ -865,20 +865,28 @@ class HomeNavigationFixtureDeviceTest {
         assertEquals(16f, dp(check.width), 0.5f)
         assertEquals(8f, dp(first.right - check.right), 0.5f)
         compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
-        // One hairline under each team, 48 in from the row's start to its end.
+        // One hairline under each team and one above Team members, 48 in from the row's start to its end.
         val dividers = compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        assertEquals(2, dividers.size)
+        assertEquals(3, dividers.size)
         assertEquals(first.bottom, dividers[0].top, 1f)
         assertEquals(48f, dp(dividers[0].left - first.left), 0.5f)
         assertEquals(first.right, dividers[0].right, 1f)
         assertTrue(dividers[0].height <= 1f)
-        // The last row: a 28 box holding a 16 plus, as tall as a team's row.
-        val setup = compose.onNodeWithTag("team-setup").assertHasClickAction().fetchSemanticsNode().boundsInRoot
-        assertEquals(52f, dp(setup.height), 0.5f)
-        assertEquals(dividers[1].top, setup.top, 1f)
-        val mark = compose.onNodeWithTag("team-setup-mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(28f, dp(mark.width), 0.5f)
-        assertEquals(avatar.left, mark.left, 1f)
+        // Create team, then Team members under its own hairline: each a 28 box holding a 16 glyph, as tall as a team's row.
+        val create = compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.shell_create_workspace)))
+            .assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(52f, dp(create.height), 0.5f)
+        assertEquals(dividers[1].top, create.top, 1f)
+        assertEquals(create.bottom, dividers[2].top, 1f)
+        val members = compose.onNode(hasTestTag("team-members") and hasText(app.getString(R.string.members_title)))
+            .assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(52f, dp(members.height), 0.5f)
+        assertTrue(members.top >= dividers[2].top)
+        listOf("team-create-mark", "team-members-mark").forEach {
+            val mark = compose.onNodeWithTag(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals(28f, dp(mark.width), 0.5f)
+            assertEquals(avatar.left, mark.left, 1f)
+        }
         shot("team-switcher")
         noWrites()
     }

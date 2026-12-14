@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.session.InvitationsStore
+import ai.nuphos.android.session.WorkspaceSetupState
 import ai.nuphos.android.session.WorkspaceSetupStore
 import ai.nuphos.android.ui.invitations.InvitationRows
 import androidx.compose.ui.res.stringResource
@@ -39,7 +40,7 @@ fun WorkspaceSetupSheet(store: WorkspaceSetupStore, invitations: InvitationsStor
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.shell_workspace_name)) },
                 enabled = !state.busy && !state.reviewRequired && !answering, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { store.create(name) }, enabled = !state.busy && !state.reviewRequired && !answering && name.trim().length in 1..80) {
+            Button(onClick = { store.create(name) }, enabled = !state.busy && !state.reviewRequired && !answering && WorkspaceSetupStore.isValidName(name)) {
                 Text(stringResource(R.string.shell_create_workspace))
             }
             Text(stringResource(R.string.shell_workspaces_to_join), style = MaterialTheme.typography.titleMedium)
@@ -52,18 +53,27 @@ fun WorkspaceSetupSheet(store: WorkspaceSetupStore, invitations: InvitationsStor
                 }
             }
             OutlinedButton(onClick = { store.refresh() }, enabled = !state.busy && !answering) { Text(stringResource(R.string.shell_refresh_workspaces)) }
-            if (state.reviewRequired) {
-                Text(stringResource(R.string.shell_workspace_may_have_completed))
-                Text(stringResource(R.string.shell_saved_workspaces), style = MaterialTheme.typography.titleMedium)
-                state.memberships.forEach { team ->
-                    TextButton(onClick = { store.reviewSaved(team.id) }, enabled = !state.busy && state.reconciled) { Text(stringResource(R.string.shell_use_workspace, team.name)) }
-                }
-                OutlinedButton(onClick = { store.confirmReviewed() }, enabled = !state.busy && state.reconciled) {
-                    Text(stringResource(R.string.shell_reviewed_workspaces))
-                }
-            }
+            WorkspaceReview(store)
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.shell_close)) }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/**
+ * After a create or join whose result is unknown, the saved teams to pick from or confirm, since writes stay blocked
+ * until one is reviewed. Shown only while [WorkspaceSetupState.reviewRequired]; shared by setup and Create team.
+ */
+@Composable
+internal fun ColumnScope.WorkspaceReview(store: WorkspaceSetupStore) {
+    val state = store.state
+    if (!state.reviewRequired) return
+    Text(stringResource(R.string.shell_workspace_may_have_completed))
+    Text(stringResource(R.string.shell_saved_workspaces), style = MaterialTheme.typography.titleMedium)
+    state.memberships.forEach { team ->
+        TextButton(onClick = { store.reviewSaved(team.id) }, enabled = !state.busy && state.reconciled) { Text(stringResource(R.string.shell_use_workspace, team.name)) }
+    }
+    OutlinedButton(onClick = { store.confirmReviewed() }, enabled = !state.busy && state.reconciled) {
+        Text(stringResource(R.string.shell_reviewed_workspaces))
     }
 }

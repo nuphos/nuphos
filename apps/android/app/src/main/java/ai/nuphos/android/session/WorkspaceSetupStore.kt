@@ -88,13 +88,17 @@ class WorkspaceSetupStore(
         }
     }
     fun create(name: String) {
-        if (name.trim().length !in 1..80) {
+        if (!isValidName(name)) {
             if (!state.busy) state = state.copy(error = text(R.string.shell_workspace_name_length))
             return
         }
         write(null) { api.create(name.trim()) }
     }
     fun join(id: String) = write(id) { api.join(id) }
+    companion object {
+        /** A team name the server accepts: 1 to 80 characters once trimmed. */
+        fun isValidName(name: String) = name.trim().length in 1..80
+    }
     private fun write(joinId: String?, action: suspend () -> Team) {
         if (state.busy || state.reviewRequired || review.required || !active || !sourceCurrent()) return
         val ticket = ++generation
