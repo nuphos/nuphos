@@ -158,7 +158,7 @@ export async function startStack(
         ...backendEnv(port, url, mongoUri),
         ...(options.boxes ? { NUPHOS_PUBLIC_BACKEND_URL: apiUrl } : {}),
         ...(options.freeBox
-          ? { BOX_DEFAULT_MONTHLY_HOURS: '50', BOX_DEFAULT_VCPU_LIMIT: '2' }
+          ? { COMPUTER_DEFAULT_MONTHLY_HOURS: '50', COMPUTER_DEFAULT_VCPU_LIMIT: '2' }
           : {}),
         ...fakes,
         ...options.backendStub?.env,
