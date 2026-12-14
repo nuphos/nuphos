@@ -9,7 +9,8 @@ import type { FunctionResponse, LiveEvent } from './protocol.ts'
  * One live voice call (#7096): the backend grants it in stretches of a few minutes,
  * each with its own Gemini Live token, and the call reconnects for each stretch,
  * resuming the same Live session from the latest handle the server gave. It also
- * reconnects when the server announces it is closing or the connection drops.
+ * reconnects when the server announces it is closing or the connection drops. When
+ * the backend grants no more time, the call runs until its last token expires.
  */
 
 /** What the call needs from the backend, the IPC routes in production. */
@@ -70,9 +71,11 @@ export function createLiveCall({
   let grant: VoiceCallGrant | undefined
   let socket: LiveSocket | undefined
   let handle: string | undefined
-  let renewal: ReturnType<typeof setTimeout> | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
   let drops = 0
   let renewing = false
+  // Why the call ends once its current token expires, when the backend grants no more.
+  let last: LiveCallEnd | undefined
   let ended = false
   // Tool results that came in while the call was between connections.
   const outbox: string[] = []
@@ -87,13 +90,13 @@ export function createLiveCall({
     if (ended || !grant) return
     ended = true
     api.end(grant.callId, Object.keys(usage).length ? usage : undefined).catch(() => {
-      // The unused time stays charged until the call's lease runs out.
+      // The call's time was charged when its tokens were minted; there is nothing to undo.
     })
   }
 
   const finish = (end: LiveCallEnd) => {
     if (state === 'ended') return
-    clearTimeout(renewal)
+    clearTimeout(timer)
     const open = socket
 
     socket = undefined
@@ -102,13 +105,25 @@ export function createLiveCall({
     endOnServer()
   }
 
+  const at = (time: number, run: () => void) => {
+    clearTimeout(timer)
+    timer = setTimeout(run, Math.max(0, time - Date.now()))
+  }
+
+  // No more time is coming: talk on until the current token expires, then end.
+  const runOut = (end: LiveCallEnd) => {
+    last = end
+    if (socket && grant) at(Date.parse(grant.expiresAt), () => finish(end))
+    else finish(end)
+  }
+
   const handleEvent = (event: LiveEvent) => {
     if (event.type === 'ready') {
       drops = 0
       enter('live')
       for (const message of outbox.splice(0)) socket?.send(message)
     } else if (event.type === 'resumable') handle = event.handle
-    else if (event.type === 'goAway') reconnect()
+    else if (event.type === 'goAway') renew()
     else if (event.type === 'usage')
       for (const [key, value] of Object.entries(event.usage)) usage[key] = (usage[key] ?? 0) + value
     onEvent?.(event)
@@ -125,31 +140,46 @@ export function createLiveCall({
         if (ws !== socket) return
         socket = undefined
         if (++drops > MAX_DROPS) finish({ reason: 'failed' })
-        else reconnect()
+        else if (last) finish(last)
+        else {
+          if (state !== 'reconnecting') enter('reconnecting')
+          renew()
+        }
       },
     })
 
     socket = ws
-    clearTimeout(renewal)
-    renewal = setTimeout(reconnect, Date.parse(next.expiresAt) - RENEW_LEAD_MS - Date.now())
+    at(Date.parse(next.expiresAt) - RENEW_LEAD_MS, renew)
   }
 
-  // A new token, then a new connection that resumes the session. The old one closes
-  // first: the server refuses a second connection on the same handle.
-  function reconnect() {
-    if (state === 'ended' || renewing || !grant) return
+  // A new token first, while the current connection carries on. Only a token that
+  // extends the call replaces it, and the old connection closes before the new one
+  // opens: the server refuses a second connection on the same handle.
+  function renew() {
+    if (state === 'ended' || renewing || last || !grant) return
     renewing = true
-    if (state !== 'reconnecting') enter('reconnecting')
-    const old = socket
+    const current = grant
 
-    socket = undefined
-    old?.close(1000)
-    api.renew(grant.callId).then(
+    api.renew(current.callId).then(
       (next) => {
         renewing = false
-        if (state !== 'ended') connect(next)
+        if (state === 'ended') return
+        if (Date.parse(next.expiresAt) <= Date.parse(current.expiresAt)) {
+          runOut({ reason: 'limit' })
+
+          return
+        }
+        const old = socket
+
+        socket = undefined
+        old?.close(1000)
+        if (state !== 'reconnecting') enter('reconnecting')
+        connect(next)
       },
-      (error: unknown) => finish(endOf(error)),
+      (error: unknown) => {
+        renewing = false
+        if (state !== 'ended') runOut(endOf(error))
+      },
     )
   }
 
