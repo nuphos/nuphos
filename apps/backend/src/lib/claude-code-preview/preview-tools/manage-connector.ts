@@ -50,7 +50,7 @@ export const manageConnectorInput = z
 type Input = z.infer<typeof manageConnectorInput>
 
 export const MANAGE_CONNECTOR_DESCRIPTION =
-  "Create, update or delete a connector of the current team, through the same route and checks as the Nuphos app: team Admins only. Kinds: aws, gcp, azure, tencent, aliyun, volcengine, huawei (create, delete; create takes create_connector's fields), betterstack, uptime-kuma, mcp-servers (create, update, delete). " +
+  "Create, update or delete a connector of the current team, through the same route and checks as the Nuphos app: team Admins only. Cloud kinds take create_connector's fields. Only betterstack, uptime-kuma and mcp-servers can be updated. Kinds added by a sign-in in the app can only be deleted. " +
   'List them first with GET /teams/<teamId>/connectors and /teams/<teamId>/mcp-servers. ' +
   'Never pass a secret: ask for each with request_user_decision, category `credential`, a `secretName` and `forConnector: true`, and pass the `nuphos-sealed:` handle its answer gives where the value goes. A handle works once, in this conversation, for 15 minutes. ' +
   'A delete, an update of a URL, header, secret or `share`, and a create with a handle or `share` return `confirmation_required` and a `requestId`, and show a team Admin a card. After they approve, call again with the same arguments and `confirm: <requestId>`. An approval works once, even if that call fails.'
@@ -145,11 +145,11 @@ async function approvalCard(
 
   if (action === 'create') {
     const name = fields?.name ?? fields?.label
-    const what = `a ${kind} connector “${typeof name === 'string' ? name : ''}”`
+    const what = typeof name === 'string' ? `a ${kind} connector “${name}”` : `a ${kind} connector`
 
     return {
       question: `Add ${what}?`,
-      body: `The agent asks to add ${what} to this team:\n\n${changes.join('\n')}\n\nApproving adds it once. Any secret listed is sent to the URL shown.`,
+      body: `The agent asks to add ${what} to this team:\n\n${changes.join('\n')}\n\nApproving adds it once. Any secret listed is sent to the URL shown, or to ${kind}'s own API when no URL is listed.`,
     }
   }
 
@@ -186,8 +186,10 @@ async function connectorName(
         item.projectId,
         item.integrationId,
         item.instanceId,
-      ]
-      const name = item.label ?? item.name ?? item.accountLabel
+        item.installationId,
+        item.zeaburId,
+      ].map(String)
+      const name = item.label ?? item.name ?? item.accountLabel ?? item.accountLogin
 
       if (ids.includes(id) && typeof name === 'string') return name
     }

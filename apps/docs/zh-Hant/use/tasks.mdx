@@ -1,0 +1,161 @@
+---
+title: "任務"
+description: "啟動任務、選擇它的執行環境與模型、在它工作時引導它、與隊友分享，以及之後再回來查看。"
+---
+
+這一頁會教你如何啟動任務、在它工作時引導它，並與團隊分享。
+
+**任務**是你交給 AI 代理的一項工作，有自己的聊天。**Bot** 是會記得你工作內容的隊友，Bot 也可以啟動任務。**執行環境**是在**電腦**上實際做事的 AI 程式設計代理，例如 Claude Code 或 Codex。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## 啟動任務
+
+<Steps>
+  <Step title="開啟新任務">
+    在側邊欄中，選取 **任務（Tasks）** 旁的 **新增任務（New task）**。
+  </Step>
+  <Step title="選擇執行環境">
+    在訊息輸入框中，開啟執行環境選單並選擇一個在線的執行環境。每個執行環境都會顯示它的電腦是否在線且已登入。
+  </Step>
+  <Step title="選擇模型">
+    開啟旁邊的模型選單並選擇模型。有些執行環境會自行挑選模型。
+  </Step>
+  <Step title="描述工作內容">
+    在訊息輸入框中描述這項工作。請指明要處理的儲存庫或資料夾。資料夾必須存在於執行環境所在的電腦上。
+  </Step>
+</Steps>
+
+任務出現在 **任務** 底下、代理開始回覆時，就代表成功了。
+
+<Frame caption="啟動新任務：選擇存取權限、電腦與執行環境，並描述工作內容。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/task-new-light.avif" alt="「新增任務」畫面，已輸入提示，下方有電腦、「完整存取」、Studio server 上的 Claude Code 執行環境，以及「模型設定」控制項" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/task-new-dark.avif" alt="「新增任務」畫面，已輸入提示，下方有電腦、「完整存取」、Studio server 上的 Claude Code 執行環境，以及「模型設定」控制項" />
+</Frame>
+
+{/* shot: composer-model-picker — The model menu open in the message box, with Select model and Select effort */}
+
+清單裡沒有執行環境嗎？請先連接一個，請見[執行環境](/zh-Hant/runtimes/overview)。
+
+## 給它正確的存取權限
+
+在訊息輸入框中，用 **憑證（Credentials）** 選擇器選出任務需要的已連接帳號。**連接器**把 Nuphos 與其他服務（例如 GitHub 或 AWS）連起來。新任務預設為 **全部（All）**（你可以使用的每個已連接帳號，包括之後新增的）。
+
+- 由 Bot 啟動的任務會使用該 Bot 的帳號與電腦。請在 Bot 上更改。
+- 團隊帳號仍然依照它的成員名單：在共享的任務中，傳送訊息的人與任務的擁有者都必須獲准使用它（沒有管理員例外）。請見[存取控制](/security/access-control)。
+- 你的個人帳號仍然屬於你。分享任務並不會讓隊友取得你的個人帳號。
+
+如果你希望代理查看某個特定的帳號、叢集或議題，請在訊息中指名。
+
+## 引導與停止
+
+代理工作時，你可以在聊天中看到它的每一個步驟。
+
+- **引導它：** 在它工作時傳送訊息。代理會在下一個步驟讀取。
+- **回答它：** 當代理需要你做決定時，卡片會在聊天的 **需要你的回覆（Needs your input）** 底下，以及你的[收件匣](/zh-Hant/use/inbox)等你。
+- **停止它：** 選取 **停止（Stop）**。停止並不會復原已經執行的指令。
+
+有風險的動作會等你核准，請見[核准](/zh-Hant/use/approvals)。
+
+## 分享任務
+
+新任務預設不分享。在私人電腦或託管的執行環境上，只有你能讀取；在共用電腦上，能使用該電腦的隊友即使沒有被邀請，也可以透過連結開啟任務並回覆（請把私人任務放在私人電腦上執行）。分享任務可以把它加到隊友的清單中，或讓他們閱讀。
+
+<Steps>
+  <Step title="開啟「分享」">
+    在任務中，選取 **分享（Share）**。
+  </Step>
+  <Step title="新增成員">
+    新增你想加入的隊友。如果對方已經能使用任務所在的電腦，會顯示 **可回覆（Can reply）**；在他們能使用之前則顯示 **可檢視（Can view）**。
+  </Step>
+  <Step title="選擇還有誰可以看到">
+    開啟一般存取選單。選擇 **僅限受邀者（Only people invited）** 只讓你新增的人看到，或選擇 **團隊中的所有人（Everyone in the team）** 讓每位隊友都能閱讀。
+  </Step>
+  <Step title="完成">
+    選取 **完成（Done）**。
+  </Step>
+</Steps>
+
+隊友能從連結或他們的側邊欄開啟任務時，就代表成功了。
+
+<Frame caption="與隊友分享任務，並選擇他們只能檢視還是也能回覆。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/task-share-light.avif" alt="任務的「分享」對話框，顯示「團隊中的所有人」設為「可檢視」、Ada Park 為「擁有者」、Ben Ortiz 為「可檢視」，以及「新增隊友」" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/task-share-dark.avif" alt="任務的「分享」對話框，顯示「團隊中的所有人」設為「可檢視」、Ada Park 為「擁有者」、Ben Ortiz 為「可檢視」，以及「新增隊友」" />
+</Frame>
+
+{/* shot: task-general-access-menu — The general access menu with Only people invited and Everyone in the team */}
+
+你分享的對象可以從第一則訊息開始看到整個任務。
+
+<Note>
+  回覆會在任務所在的電腦上執行工作，所以隊友必須先能使用那台電腦才能回覆。
+  要讓某人能回覆，請開啟他們的存取選單並選取 **允許回覆（Let them reply）**，這也會同時把那台電腦提供給他們。
+  請先閱讀[分享電腦](/team/share-a-computer)：登入在那台電腦上的應用程式權限很大。
+</Note>
+
+要停止分享，請開啟該成員的存取選單並選取 **移除（Remove）**，或把一般存取改回 **僅限受邀者**。
+把某人從任務中移除，並不會移除他們對電腦或任何連接器的存取權。如果他們仍然能使用任務所在的共用電腦，仍然可以透過連結開啟任務並回覆。
+
+## 把任務移到另一個執行環境
+
+開啟訊息輸入框中的執行環境選單，選擇另一個執行環境，並確認搬移。
+
+新的電腦不會取得舊電腦上的檔案。請把你的工作放在 git 中，或把檔案複製過去，然後請代理在繼續之前先檢查它的資料夾。
+
+## 繼續 Claude Code 或 Codex 的聊天
+
+你可以把電腦上現有的 Claude Code 或 Codex 聊天帶進 Nuphos。
+
+<Steps>
+  <Step title="啟動新任務">
+    選取 **新增任務**。
+  </Step>
+  <Step title="選擇要繼續的聊天">
+    選取 **+**，再選取 **繼續 Claude Code 工作階段（Continue a Claude Code session）** 或 **繼續 Codex 工作階段（Continue a Codex session）**，然後選擇該聊天。
+  </Step>
+  <Step title="確認">
+    檢視匯入內容並確認。
+  </Step>
+</Steps>
+
+較早的訊息出現在新任務中時，就代表成功了。很長的聊天可能會省略最舊的幾輪對話。匯入聊天並不會複製它的儲存庫。
+
+## 把任務變成 Bot
+
+當一次性的工作變成長期的工作時，你可以把自己的任何頂層任務變成 [Bot](/zh-Hant/use/bots)。子任務無法變成 Bot。
+
+<Steps>
+  <Step title="把任務變成 Bot">
+    在桌面版，右鍵按一下側邊欄中的任務並選取 **變成 Bot（Make this a Bot）**，或開啟任務的 **⋯**（**更多動作（More actions）**）選單並選取 **變成 Bot**，或把任務拖曳到側邊欄的 **Bot** 上。在手機上，開啟任務的選單並選取 **變成 Bot**。
+  </Step>
+  <Step title="讓它自行設定">
+    任務會離開 **任務**、出現在 **Bot** 底下，並開啟一個全新的空白直接聊天。在幕後，Bot 會根據你先前的對話挑選一個簡短的名稱與長期指示。
+  </Step>
+</Steps>
+
+Bot 出現在 **Bot** 底下並有自己的直接聊天時，就代表成功了。
+
+你先前的訊息不會被複製到新的直接聊天，但也不會遺失。原本的任務會作為底層的工作階段，繼續附在 Bot 背後，所以 Bot 保有它之前的所有脈絡。
+
+- **閱讀較早的訊息：** 當 Bot 的直接聊天還是空的時候，選取介紹下方的 **查看先前與 \{name\} 的對話**。隨時都可以選取**最上方的 Bot 名稱**（或在桌面版按 **⌘I** / **Ctrl+I**）開啟 **Bot 詳細資料**，再選取 **任務（Task）**。
+- **變回任務：** 開啟 **Bot 詳細資料** → **任務**，開啟 **⋯**（**更多動作**）選單並選取 **變回任務（Turn into a Task）**（在手機上請使用 Bot 的選單）。
+  它的直接聊天會被封存，對話回到 **任務**；之後再把它變成 Bot，會還原它最新的直接聊天。
+
+## 之後再回來
+
+- Nuphos 會儲存每個任務。你可以用搜尋找到較早的任務。
+- 選取 **封存（Archive）** 來整理已完成的任務。之後可以在側邊欄的 **已封存（Archived）** 或 **設定** → **已封存** 找到它們。
+- 在雲端電腦上的任務，在你關上筆電之後仍會繼續工作。在你自己電腦上的任務，則需要那台電腦開機並執行 Nuphos。
+
+## 其他開始工作的方式
+
+你連接的 Slack 與其他聊天應用程式，可以在各自的討論串中啟動並繼續任務。排程的工作則使用[觸發條件](/agent/triggers)。在正式環境使用之前，請先檢查它們的權限模式與帳號。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="核准" icon="circle-check" href="/zh-Hant/use/approvals">
+    了解代理在進行有風險的變更之前會問你什麼。
+  </Card>
+  <Card title="執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    連接你的任務執行所在的電腦與執行環境。
+  </Card>
+</CardGroup>
