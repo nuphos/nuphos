@@ -153,8 +153,8 @@ async function approvalCard(
     }
   }
 
-  const name = (await connectorName(request, actor, kind, id ?? '')) ?? id
-  const what = `the ${kind} connector “${name}”`
+  const name = await connectorName(request, actor, kind, id ?? '')
+  const what = name ? `the ${kind} connector “${name}”` : `the ${kind} connector`
 
   return action === 'delete'
     ? {
@@ -188,7 +188,9 @@ async function connectorName(
         item.instanceId,
         item.installationId,
         item.zeaburId,
-      ].map(String)
+      ]
+        .filter((value) => value !== undefined && value !== null)
+        .map(String)
       const name = item.label ?? item.name ?? item.accountLabel ?? item.accountLogin
 
       if (ids.includes(id) && typeof name === 'string') return name
