@@ -48,6 +48,9 @@ export type PreviewAgentUpdate =
   // (`_meta["ai.nuphos/turnTiming"]` on a session_info_update). Logged, never shown.
   | { kind: 'turn-timing'; timing: TurnTiming }
 
+/** What a prompt's sink sees: turn timing is logged on the way and stops there. */
+export type ShownAgentUpdate = Exclude<PreviewAgentUpdate, { kind: 'turn-timing' }>
+
 export type TurnTiming = {
   phase: 'first' | 'end'
   model?: string

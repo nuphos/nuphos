@@ -5,7 +5,12 @@ import { isAdapterWarning } from './openab-acp-timers'
 import { previewTextMetadata } from './preview-text-metadata'
 import { redactStreamedUpdates } from './streamed-token-redaction'
 
-import type { PreviewAgentUpdate, PreviewTextMetadata, TurnTiming } from './preview-agent-update'
+import type {
+  PreviewAgentUpdate,
+  PreviewTextMetadata,
+  ShownAgentUpdate,
+  TurnTiming,
+} from './preview-agent-update'
 
 type PromptTarget = { conversationId: string; provider: string; runtimeId?: string }
 
@@ -33,7 +38,7 @@ function timingFields(timing: TurnTiming | undefined) {
 /** Keep the prompt's text metadata attached after streaming token redaction. */
 export function redactedPromptUpdates(
   onText: (text: string, metadata?: PreviewTextMetadata) => void,
-  onAgent?: (update: PreviewAgentUpdate) => void,
+  onAgent?: (update: ShownAgentUpdate) => void,
   target?: PromptTarget,
 ) {
   // How long the model takes to start answering, per agent (#4859).
@@ -67,7 +72,8 @@ export function redactedPromptUpdates(
   const text = lastTextChunkTracker(onText)
   const live = redactStreamedUpdates((update) => {
     if (update.kind === 'text') text.onTextDelta(update.text, previewTextMetadata(update))
-    else if (update.kind === 'agent') onAgent?.(update.update)
+    else if (update.kind === 'agent' && update.update.kind !== 'turn-timing')
+      onAgent?.(update.update)
   })
 
   return {
