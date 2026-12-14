@@ -144,3 +144,37 @@ test('OpenCode events are followed over loopback with authentication until stopp
     server.close()
   }
 })
+
+test('following OpenCode events ends when the stream closes or is refused', async () => {
+  let refuse = false
+  const server = createServer((req, res) => {
+    if (refuse) {
+      res.writeHead(503).end()
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.end('data: {"type":"server.connected","properties":{}}\n\n')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const endpoint = { port: server.address().port, password: 'secret' }
+  const follow = () =>
+    new Promise((resolve) => {
+      const events = []
+      openCodeEvents(
+        endpoint,
+        '/work',
+        (event) => events.push(event.type),
+        () => resolve(events),
+      )
+    })
+  try {
+    assert.deepEqual(await follow(), ['server.connected'])
+    refuse = true
+    assert.deepEqual(await follow(), [])
+    server.close()
+    assert.deepEqual(await follow(), [])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})

@@ -1738,8 +1738,10 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
         },
       })
       onEvent({ type: 'server.connected', properties: {} })
+      // Two retries of the first model request, then one of the next.
       onEvent(status(1))
       onEvent(status(2))
+      onEvent(status(1))
       onEvent({ ...status(9), properties: { ...status(9).properties, sessionID: 'other' } })
       const reply = await prompt
 
@@ -1775,12 +1777,12 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
 
       assert.equal(first.model, 'provider/model-b')
       assert.equal(first.firstEventKind, 'agent_thought_chunk')
-      assert.equal(first.retries, 2)
+      assert.equal(first.retries, 3)
       assert.equal(first.retryMessage, 'Rate limited')
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
-      assert.equal(end.retries, 2)
+      assert.equal(end.retries, 3)
       assert.equal(end.promptToFirstEventMs, first.promptToFirstEventMs)
       assert.ok(end.promptToFirstToolCallMs > end.promptToFirstEventMs)
       assert.ok(end.promptToFirstToolRunningMs > end.promptToFirstToolCallMs)
@@ -1794,6 +1796,40 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       watchOpenCodeEvents: (endpoint, directory, onEvent) => {
         watchers.push({ endpoint, directory, onEvent })
         return () => {}
+      },
+    },
+  )
+})
+
+test('a prompt follows OpenCode events again once the last stream for its directory ended', async () => {
+  const watchers = []
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = () =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      await prompt()
+      await prompt()
+      assert.equal(watchers.length, 1)
+
+      watchers[0].onEnd()
+      await prompt()
+
+      assert.equal(watchers.length, 2)
+      assert.equal(watchers[1].directory, '/workspace')
+      assert.equal(watchers[0].stopped, false)
+    },
+    TIMED_AGENT,
+    undefined,
+    {
+      watchOpenCodeEvents: (endpoint, directory, onEvent, onEnd) => {
+        const watcher = { directory, onEnd, stopped: false }
+        watchers.push(watcher)
+        return () => {
+          watcher.stopped = true
+        }
       },
     },
   )

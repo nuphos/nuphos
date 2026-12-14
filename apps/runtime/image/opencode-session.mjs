@@ -140,10 +140,11 @@ export function openCodeTurnEvent(event, sessionId) {
 }
 
 /**
- * Follows OpenCode's event stream for a directory until `stop` is called or the stream ends.
- * Whatever cannot be read leaves the turn as it is.
+ * Follows OpenCode's event stream for a directory until `stop` is called or the stream ends,
+ * then calls `onEnd`, also when it could not connect. Whatever cannot be read leaves the turn
+ * as it is.
  */
-export function openCodeEvents(endpoint, directory, onEvent) {
+export function openCodeEvents(endpoint, directory, onEvent, onEnd = () => {}) {
   const controller = new AbortController()
   void (async () => {
     const query = directory ? `?directory=${encodeURIComponent(directory)}` : ''
@@ -170,6 +171,8 @@ export function openCodeEvents(endpoint, directory, onEvent) {
         }
       }
     }
-  })().catch(() => {})
+  })()
+    .catch(() => {})
+    .finally(onEnd)
   return () => controller.abort()
 }

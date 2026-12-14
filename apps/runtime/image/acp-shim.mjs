@@ -487,14 +487,20 @@ export function runShim({
   const followEvents = (sessionId) => {
     const directory = sessionDirectories.get(sessionId)
     if (!agentEndpoint || !directory || eventStreams.has(directory)) return
-    eventStreams.set(
+    // A stream that ends or never connects is dropped, so the directory's next prompt follows
+    // it again.
+    const follower = {}
+    follower.stop = watchOpenCodeEvents(
+      agentEndpoint,
       directory,
-      watchOpenCodeEvents(agentEndpoint, directory, (event) => {
+      (event) => {
         for (const [session, timing] of timings) {
           const seen = openCodeTurnEvent(event, session)
           if (!seen) continue
+          // OpenCode numbers attempts per model request and announces each retry once, so a
+          // turn's retries are the announcements, not the highest attempt.
           if (seen.retry) {
-            timing.retries = Math.max(timing.retries ?? 0, seen.retry.attempt)
+            timing.retries = (timing.retries ?? 0) + 1
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
@@ -502,8 +508,13 @@ export function runShim({
             `model request ${seen.retry ? 'retry' : 'error'}: ${JSON.stringify({ session, model: timing.model, ...seen })}`,
           )
         }
-      }),
+      },
+      () => {
+        follower.ended = true
+        if (eventStreams.get(directory) === follower) eventStreams.delete(directory)
+      },
     )
+    if (!follower.ended) eventStreams.set(directory, follower)
   }
   // Prompts held, by session, while the agent connects the session's MCP servers.
   const mcpWaiting = new Map()
@@ -559,7 +570,7 @@ export function runShim({
 
     agent = undefined
     previous?.kill('SIGTERM')
-    for (const stop of eventStreams.values()) stop()
+    for (const { stop } of eventStreams.values()) stop()
     eventStreams.clear()
     let endpoint
     if (provider === 'opencode' && !withoutStatus) {
