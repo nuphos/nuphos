@@ -8,29 +8,31 @@ enum PersonalConnector {
         let title: String
         let logo: String
         let summary: LocalizedStringResource
+        /// Where the Connectors catalog lists it, beside the team's connectors of the same kind.
+        let category: Connector.Category
         var id: String { key }
     }
 
     /// Every provider, in the desktop's order.
     static let providers: [Provider] = [
         Provider(key: "github", title: "GitHub", logo: "logo-github",
-                 summary: "Commits, PRs and comments authored by you."),
+                 summary: "Commits, PRs and comments authored by you.", category: .sourceControl),
         Provider(key: "linear", title: "Linear", logo: "logo-linear",
-                 summary: "Issues and comments authored by you."),
+                 summary: "Issues and comments authored by you.", category: .projectManagement),
         Provider(key: "gmail", title: "Gmail", logo: "logo-gmail",
-                 summary: "Read, draft and send your mail."),
+                 summary: "Read, draft and send your mail.", category: .email),
         Provider(key: "google-drive", title: "Google Drive", logo: "logo-google-drive",
-                 summary: "Find, read and save your own files."),
+                 summary: "Find, read and save your own files.", category: .document),
         Provider(key: "google-calendar", title: "Google Calendar", logo: "logo-google-calendar",
-                 summary: "Check your schedule and set up events."),
+                 summary: "Check your schedule and set up events.", category: .projectManagement),
         Provider(key: "outlook", title: "Outlook", logo: "logo-outlook",
-                 summary: "Read, draft and send your Outlook mail."),
+                 summary: "Read, draft and send your Outlook mail.", category: .email),
         Provider(key: "outlook-calendar", title: "Outlook Calendar", logo: "logo-outlook",
-                 summary: "Check your Outlook schedule and set up events."),
+                 summary: "Check your Outlook schedule and set up events.", category: .projectManagement),
         Provider(key: "onedrive", title: "OneDrive", logo: "logo-onedrive",
-                 summary: "Find, read and save your own OneDrive files."),
+                 summary: "Find, read and save your own OneDrive files.", category: .document),
         Provider(key: "microsoft-teams", title: "Microsoft Teams", logo: "logo-microsoft-teams",
-                 summary: "Read and post your chats and channel messages. Work or school account."),
+                 summary: "Read and post your chats and channel messages. Work or school account.", category: .messaging),
     ]
 
     static let google: Set<String> = ["gmail", "google-drive", "google-calendar"]

@@ -13,10 +13,21 @@ final class ConnectorsStore {
 
     private(set) var inventory: ConnectorInventory?
     private(set) var phase: Phase = .idle
-    /// The connector a connect flow is currently running for.
+    /// The connector a connect flow is currently running for: a team connector's key, or
+    /// `personalKey(_:)` for the member's own account, so GitHub's two rows spin apart.
     private(set) var connecting: String?
     /// Last connect failure, surfaced as an alert. Cancellation is not an error.
     var connectError: String?
+
+    /// The member's own accounts, in every team; nil until loaded.
+    private(set) var personal: [PersonalCredential]?
+    private(set) var personalPhase: Phase = .idle
+    /// The selected team's Google OAuth client; nil while unknown.
+    private(set) var googleClient: TeamGoogleClient?
+    /// The account a disconnect is running for.
+    private(set) var disconnecting: String?
+    /// Last disconnect failure: the provider's name and why, surfaced as an alert.
+    var disconnectError: (name: String, message: String)?
 
     private let token: String
     private var loadedTeamId: String?
@@ -26,6 +37,10 @@ final class ConnectorsStore {
     /// one is re-read on appearance; a recent one is not re-fetched on every
     /// push/pop. The explicit "Try again" and connect flows always force.
     static let freshFor: TimeInterval = 60
+    /// The team `googleClient` belongs to.
+    private var googleClientTeamId: String?
+
+    static func personalKey(_ provider: String) -> String { "personal:\(provider)" }
 
     init(token: String) {
         self.token = token
@@ -45,6 +60,43 @@ final class ConnectorsStore {
             guard !Task.isCancelled else { return }
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Loads the member's own accounts and whether the team can connect Google ones, as the
+    /// desktop's My connections reads them. Any member can read both.
+    func loadPersonal(teamId: String) async {
+        if personal == nil { personalPhase = .loading }
+        // Another team's client would gate Google Connect until this one arrives.
+        if googleClientTeamId != teamId {
+            googleClient = nil
+            googleClientTeamId = teamId
+        }
+        async let credentials = ConnectorsAPI.personalCredentials(token: token)
+        async let client = try? ConnectorsAPI.teamGoogleClient(token: token, teamId: teamId)
+        do {
+            personal = try await credentials
+            personalPhase = .loaded
+        } catch {
+            guard !Task.isCancelled else { return }
+            personalPhase = .failed(error.localizedDescription)
+        }
+        let fetched = await client
+        // A load for a team switched away from must not overwrite the new team's client.
+        if googleClientTeamId == teamId { googleClient = fetched }
+    }
+
+    /// Disconnects one of the member's own accounts and reloads the list.
+    func disconnectPersonal(_ account: PersonalCredential, teamId: String) async {
+        guard disconnecting == nil else { return }
+        disconnecting = account.id
+        defer { disconnecting = nil }
+        do {
+            try await ConnectorsAPI.deletePersonalCredential(token: token, account: account, teamId: teamId)
+        } catch {
+            let name = PersonalConnector.provider(account.provider)?.title ?? account.provider
+            disconnectError = (name, error.localizedDescription)
+        }
+        await loadPersonal(teamId: teamId)
     }
 
     /// Runs `connector`'s connect flow end to end and refreshes the inventory.
@@ -109,7 +161,7 @@ final class ConnectorsStore {
     @discardableResult
     func connectPersonal(provider: String, teamId: String) async -> Bool {
         guard connecting == nil else { return false }
-        connecting = provider
+        connecting = Self.personalKey(provider)
         defer { connecting = nil }
 
         do {
