@@ -332,7 +332,7 @@ struct BoxSoftwareSheet: View {
 }
 
 /// One line under the rows: an icon or spinner, a title and what it means.
-private struct StateLine: View {
+struct StateLine: View {
     enum Icon { case spinner, image(String, Color) }
     let icon: Icon?
     let title: String?
@@ -355,8 +355,8 @@ private struct StateLine: View {
     }
 }
 
-/// A row's Update: drawn here rather than `.bordered`, whose disabled capsule all but disappears.
-private struct CapsuleButtonStyle: ButtonStyle {
+/// A row's Update or Restart: drawn here rather than `.bordered`, whose disabled capsule all but disappears.
+struct CapsuleButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

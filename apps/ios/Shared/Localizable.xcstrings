@@ -17253,6 +17253,58 @@
         }
       }
     },
+    "Couldn't restart" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo reiniciar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de redémarrer"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat memulai ulang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시작할 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ตไม่สำเร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重新启动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法重新啟動"
+          }
+        }
+      }
+    },
     "Couldn't save. Try again." : {
       "localizations" : {
         "zh-Hant" : {
@@ -20542,6 +20594,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在電腦上從 nuphos.ai 下載並開啟 Nuphos。"
+          }
+        }
+      }
+    },
+    "Downloading Nuphos Desktop %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando Nuphos Desktop %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de Nuphos Desktop %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengunduh Nuphos Desktop %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ をダウンロード中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ 다운로드 중"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังดาวน์โหลด Nuphos Desktop %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载 Nuphos Desktop %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載 Nuphos Desktop %@"
           }
         }
       }
@@ -31681,6 +31785,110 @@
         }
       }
     },
+    "Nuphos Desktop %@ is ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ está lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ est prêt"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ siap"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ の準備ができました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ 준비됨"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ พร้อมแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ 已就绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop %@ 已就緒"
+          }
+        }
+      }
+    },
+    "Nuphos Desktop is on the latest version." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop tiene la versión más reciente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop est à la dernière version."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop sudah versi terbaru."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop は最新バージョンです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop이 최신 버전입니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop เป็นเวอร์ชันล่าสุดแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop 已是最新版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop 已是最新版本。"
+          }
+        }
+      }
+    },
     "Nuphos and its CLIs are on the latest version." : {
       "localizations" : {
         "es" : {
@@ -31885,6 +32093,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nuphos 標誌"
+          }
+        }
+      }
+    },
+    "Nuphos on it has not reconnected 5 minutes after the update started. Open Nuphos on that computer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos no se ha vuelto a conectar 5 minutos después de iniciar la actualización. Abre Nuphos en esa computadora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ne s’est pas reconnecté 5 minutes après le début de la mise à jour. Ouvrez Nuphos sur cet ordinateur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos di sana belum terhubung kembali 5 menit setelah pembaruan dimulai. Buka Nuphos di komputer tersebut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新開始から 5 分経っても Nuphos が再接続していません。そのコンピュータで Nuphos を開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 시작한 지 5분이 지나도 Nuphos가 다시 연결되지 않았습니다. 해당 컴퓨터에서 Nuphos를 여세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos บนเครื่องนั้นยังไม่เชื่อมต่อใหม่หลังเริ่มอัปเดตไป 5 นาที เปิด Nuphos บนคอมพิวเตอร์เครื่องนั้น"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新开始 5 分钟后，那台电脑上的 Nuphos 仍未重新连接。请在那台电脑上打开 Nuphos。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新開始 5 分鐘後，那台電腦上的 Nuphos 仍未重新連線。請在那台電腦上開啟 Nuphos。"
           }
         }
       }
@@ -33316,6 +33576,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只有擁有者可以變更存取權。"
+          }
+        }
+      }
+    },
+    "Only the owner of %@ can update Nuphos on it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el propietario de %@ puede actualizar Nuphos en ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul le propriétaire de %@ peut y mettre à jour Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya pemilik %@ yang dapat memperbarui Nuphos di sana."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の Nuphos を更新できるのは所有者だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 Nuphos는 소유자만 업데이트할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีเพียงเจ้าของ %@ ที่อัปเดต Nuphos บนเครื่องนั้นได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 %@ 的所有者可以更新上面的 Nuphos。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 %@ 的擁有者可以更新上面的 Nuphos。"
           }
         }
       }
@@ -37229,6 +37541,58 @@
         }
       }
     },
+    "Quit Nuphos fully on it (⌘Q on a Mac) and reopen it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra Nuphos por completo en ella (⌘Q en una Mac) y vuelve a abrirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quittez complètement Nuphos dessus (⌘Q sur un Mac) et rouvrez-le."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutup Nuphos sepenuhnya di sana (⌘Q di Mac) lalu buka lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのコンピュータで Nuphos を完全に終了し（Mac では ⌘Q）、もう一度開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해당 컴퓨터에서 Nuphos를 완전히 종료한 다음(Mac에서는 ⌘Q) 다시 여세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปิด Nuphos บนเครื่องนั้นให้สนิท (⌘Q บน Mac) แล้วเปิดใหม่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台电脑上完全退出 Nuphos（Mac 上按 ⌘Q），然后重新打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台電腦上完全結束 Nuphos（Mac 上按 ⌘Q），然後重新開啟。"
+          }
+        }
+      }
+    },
     "Re: Q3 kickoff" : {
       "localizations" : {
         "zh-Hant" : {
@@ -39482,6 +39846,214 @@
         }
       }
     },
+    "Restart Nuphos on %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Reiniciar Nuphos en %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer Nuphos sur %@ ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai ulang Nuphos di %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の Nuphos を再起動しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 Nuphos를 다시 시작할까요?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ต Nuphos บน %@ ไหม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新启动 %@ 上的 Nuphos 吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新啟動 %@ 上的 Nuphos 嗎？"
+          }
+        }
+      }
+    },
+    "Restart installs Nuphos Desktop %@ on %@. It does not change the CLIs: update those on that computer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciar instala Nuphos Desktop %1$@ en %2$@. No cambia las CLI: actualízalas en esa computadora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer installe Nuphos Desktop %1$@ sur %2$@. Les CLI ne changent pas : mettez-les à jour sur cet ordinateur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai ulang memasang Nuphos Desktop %1$@ di %2$@. CLI tidak berubah: perbarui di komputer tersebut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動すると %2$@ に Nuphos Desktop %1$@ がインストールされます。CLI は変わりません。CLI はそのコンピュータで更新してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시작하면 %2$@에 Nuphos Desktop %1$@이(가) 설치됩니다. CLI는 바뀌지 않으니 해당 컴퓨터에서 업데이트하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การรีสตาร์ตจะติดตั้ง Nuphos Desktop %1$@ บน %2$@ โดยไม่เปลี่ยน CLI ให้อัปเดต CLI บนคอมพิวเตอร์เครื่องนั้น"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动会在 %2$@ 上安装 Nuphos Desktop %1$@。CLI 不会变动：请在那台电脑上更新它们。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新啟動會在 %2$@ 上安裝 Nuphos Desktop %1$@。CLI 不會變動：請在那台電腦上更新它們。"
+          }
+        }
+      }
+    },
+    "Restart is offered once it is downloaded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciar aparece cuando termine la descarga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer est proposé une fois le téléchargement terminé."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai ulang tersedia setelah unduhan selesai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードが終わると再起動できるようになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다운로드가 끝나면 다시 시작할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จะรีสตาร์ตได้เมื่อดาวน์โหลดเสร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载完成后即可重新启动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載完成後即可重新啟動。"
+          }
+        }
+      }
+    },
+    "Restart to update" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciar y actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer pour mettre à jour"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai ulang untuk memperbarui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動して更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시작하여 업데이트"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ตเพื่ออัปเดต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动以更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新啟動以更新"
+          }
+        }
+      }
+    },
     "Restarting %@…" : {
       "localizations" : {
         "es" : {
@@ -39534,6 +40106,110 @@
         }
       }
     },
+    "Restarting Nuphos…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciando Nuphos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrage de Nuphos…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang Nuphos…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos を再起動中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos를 다시 시작하는 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังรีสตาร์ต Nuphos…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新启动 Nuphos…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新啟動 Nuphos…"
+          }
+        }
+      }
+    },
+    "Restarting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrage…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시작하는 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังรีสตาร์ต…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新启动…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新啟動…"
+          }
+        }
+      }
+    },
     "Restarts %@ on %@ now to install %@. A %@ Task running now stops where it is; other Tasks keep running. Send a message to continue a stopped Task." : {
       "localizations" : {
         "es" : {
@@ -39582,6 +40258,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即重新啟動 %2$@ 上的 %1$@ 以安裝 %3$@。執行中的 %4$@ 任務會停在原處，其他任務繼續執行。傳送訊息即可繼續已停止的任務。"
+          }
+        }
+      }
+    },
+    "Restarts Nuphos Desktop on %@ now to install %@. CLIs are not changed. Every Task running on it stops where it is, and its other Tasks wait until it reconnects." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicia Nuphos Desktop en %1$@ ahora para instalar %2$@. Las CLI no cambian. Cada tarea en curso en ella se detiene donde está, y sus demás tareas esperan hasta que se vuelva a conectar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarre Nuphos Desktop sur %1$@ maintenant pour installer %2$@. Les CLI ne changent pas. Chaque Tâche en cours dessus s’arrête où elle en est, et ses autres Tâches attendent qu’il se reconnecte."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang Nuphos Desktop di %1$@ sekarang untuk memasang %2$@. CLI tidak berubah. Setiap Task yang berjalan di sana berhenti di tempatnya, dan Task lainnya menunggu sampai terhubung kembali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ の Nuphos Desktop を今すぐ再起動して %2$@ をインストールします。CLI は変わりません。実行中のタスクはその場で止まり、ほかのタスクは再接続まで待ちます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 %1$@의 Nuphos Desktop을 다시 시작해 %2$@을(를) 설치합니다. CLI는 바뀌지 않습니다. 실행 중인 작업은 그 자리에서 멈추고, 다른 작업은 다시 연결될 때까지 기다립니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ต Nuphos Desktop บน %1$@ ตอนนี้เพื่อติดตั้ง %2$@ โดยไม่เปลี่ยน CLI งานที่กำลังทำงานอยู่จะหยุดค้างไว้ และงานอื่นจะรอจนกว่าจะเชื่อมต่อใหม่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重新启动 %1$@ 上的 Nuphos Desktop 以安装 %2$@。CLI 不会变动。正在运行的任务会停在原处，其他任务会等它重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重新啟動 %1$@ 上的 Nuphos Desktop 以安裝 %2$@。CLI 不會變動。執行中的任務會停在原處，其他任務會等它重新連線。"
           }
         }
       }
@@ -57221,6 +57949,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在驗證…"
+          }
+        }
+      }
+    },
+    "Version not shown" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión no visible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version non affichée"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi tidak ditampilkan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョンは表示されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전이 표시되지 않음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่แสดงเวอร์ชัน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不显示版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不顯示版本"
           }
         }
       }
