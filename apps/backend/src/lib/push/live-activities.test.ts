@@ -723,6 +723,20 @@ describe('Live Activity registration', () => {
     expect(tokensOf('session-3')).toEqual(['new'])
   })
 
+  test("an end-to-end encrypted team's registered row names no conversation, then or later", async () => {
+    const hidden = { ...deps, previews: () => Promise.resolve(false) }
+
+    await registerLiveActivityToken(hidden, 'session-3', token('new'), row('Three'), RUNNING)
+    expect(contentOf('new')).toMatchObject({
+      'content-state': card([['session-3', 'Nuphos', 'running']], 1),
+    })
+
+    await recordLiveActivityState(hidden, 'session-3', IDLE)
+    expect(contentOf('new')).toMatchObject({
+      'content-state': card([['session-3', 'Nuphos', 'done']], 0),
+    })
+  })
+
   test('a second phone joins a conversation already waiting for approval', async () => {
     await record('session-1', APPROVAL)
     sent = []

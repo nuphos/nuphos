@@ -7,7 +7,7 @@ import { beginLiveActivityStart, pushDeviceStore, takeLiveActivityPending } from
 import { isActive, liveActivityCard } from './live-activity-card'
 import { cardIcon, idleWindow, scheduleIdleEnd } from './live-activity-idle'
 import { liveActivityStore } from './live-activity-store'
-import { pushPreviews, pushTitle } from './previews'
+import { pushPreviews, pushTitle, shownRow } from './previews'
 import { watcherCanRead } from './watchers'
 
 import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
@@ -160,7 +160,8 @@ export async function registerLiveActivityToken(
   row: LiveActivityRow,
   state: SessionExecutionState | null,
 ): Promise<void> {
-  const added = await deps.liveActivities.addToken(sessionId, token, row)
+  // The phone sends the row's title: an encrypted team's is hidden, as on a card `join` starts.
+  const added = await deps.liveActivities.addToken(sessionId, token, await shownRow(deps, row))
   // A card the backend started: conversations that ran while it came up join it.
   const pending = token.deviceId
     ? (await deps.pendingRows(token.userId, token.deviceId)).filter(
