@@ -15,11 +15,11 @@ import {
   diag,
   DiagConsoleLogger,
   DiagLogLevel,
+  logs,
   metrics,
   propagation,
   trace,
 } from '@opentelemetry/api'
-import { logs } from '@opentelemetry/api-logs'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import {
   CompositePropagator,
@@ -32,11 +32,11 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs'
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
 import {
-  BasicTracerProvider,
   BatchSpanProcessor,
   ParentBasedSampler,
   TraceIdRatioBasedSampler,
-} from '@opentelemetry/sdk-trace-base'
+  TracerProvider,
+} from '@opentelemetry/sdk-trace'
 
 import { config } from '@/config'
 import { errorMessage } from '@/lib/observability'
@@ -67,6 +67,14 @@ function diagLevel(name: string): DiagLogLevel {
     default:
       return DiagLogLevel.ERROR
   }
+}
+
+// SDK 3 no longer reads OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT itself. Pass it on
+// only when it is set, so an unset variable still means no length limit.
+function spanLimitsFromEnv(): { attributeValueLengthLimit?: number } {
+  return config.otel.traces.attributeValueLengthLimitSet
+    ? { attributeValueLengthLimit: config.otel.traces.maxAttributeValueLength }
+    : {}
 }
 
 // Idempotent boot. Returns the shutdown handle from the original call on
@@ -124,7 +132,7 @@ function startTelemetryInner(): { shutdown: TelemetryShutdown } {
   const resource = buildResource()
 
   // ── Traces ───────────────────────────────────────────────────────────────
-  let tracerProvider: BasicTracerProvider | undefined
+  let tracerProvider: TracerProvider | undefined
 
   if (o.traces.enabled) {
     const sampler = new ParentBasedSampler({
@@ -140,11 +148,13 @@ function startTelemetryInner(): { shutdown: TelemetryShutdown } {
       }),
     )
 
-    tracerProvider = new BasicTracerProvider({
+    tracerProvider = new TracerProvider({
       resource,
       sampler,
+      spanLimits: spanLimitsFromEnv(),
       spanProcessors: [
-        new BatchSpanProcessor(exporter, {
+        new BatchSpanProcessor({
+          exporter,
           maxQueueSize: 4_096,
           maxExportBatchSize: 512,
           scheduledDelayMillis: 5_000,

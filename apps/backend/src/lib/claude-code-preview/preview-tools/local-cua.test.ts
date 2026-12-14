@@ -1,10 +1,12 @@
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
+import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import type { AgentConversation } from '@/lib/agent/db'
 import type { TeamMembership } from '@/lib/identity/types'
 import { describe, expect, test } from 'bun:test'
 
-import { createLocalCuaHandler } from './local-cua'
+import { createLocalCuaHandler, localCuaToolModule } from './local-cua'
 
 import type { LocalCuaDeps } from './local-cua'
 import type { PreviewToolContext } from '../preview-tool-context'
@@ -19,6 +21,8 @@ useAgentDb({
     } as AgentConversation),
 })
 useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'EDITOR' } as TeamMembership) })
+useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 type Listener = (event: { data?: unknown }) => void
 
@@ -286,4 +290,28 @@ describe('local_cua', () => {
     expect(seen).toEqual(['host-owner'])
     expect(audits[0]).toMatchObject({ ownerUserId: 'host-owner', actorUserId: ctx.userId })
   })
+})
+
+describe('approval on a runtime that does not ask', () => {
+  const automatic = { ...ctx, turnOrigin: 'trigger' as const }
+
+  test('an automatic OpenCode turn in Auto mode does not use Computer Use', async () => {
+    const run = { ...automatic, agentRuntime: 'opencode' }
+    const result = await localCuaToolModule.handlers(run).local_cua!({ tool: 'list_apps' })
+
+    expect((result.content[0] as { text: string }).text).toStartWith(
+      'Not run: nuphos-tools: local_cua needs approval',
+    )
+    expect(result.isError).toBe(true)
+  })
+
+  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
+    'runs local_cua as before on %p, whose own request already reaches the permission bridge',
+    async (agentRuntime) => {
+      const run = { ...automatic, agentRuntime }
+      const result = await localCuaToolModule.handlers(run).local_cua!({})
+
+      expect(result.content[0]).toMatchObject({ text: 'Pass either tool or code.' })
+    },
+  )
 })

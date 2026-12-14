@@ -74,6 +74,11 @@ function buildOptions(): RedisOptions {
     maxRetriesPerRequest: 1,
     retryStrategy: (times: number) => Math.min(times * 200, 2_000),
     socketTimeout: REDIS_SOCKET_TIMEOUT_MS,
+    // ioredis 6 defaults to RESP3 (a HELLO on every connect) and a 30s TCP
+    // keep-alive delay. Keep the RESP2 handshake and the ioredis 5 delay of 0,
+    // which enables keep-alive with the OS default idle time.
+    protocol: 2,
+    keepAlive: 0,
   }
 }
 
