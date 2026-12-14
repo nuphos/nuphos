@@ -22,7 +22,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
-import { openCodeEndpoint, openCodePermissions, openCodeRefusal } from './opencode-session.mjs'
+import {
+  openCodeBuild,
+  openCodeEndpoint,
+  openCodeInitializeCache,
+  openCodePermissions,
+  openCodeRefusal,
+} from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
@@ -122,6 +128,9 @@ export const PROVIDERS = {
     serialPrompts: true,
     // A refused turn never ends on its own: see opencode-session.mjs.
     refusal: true,
+    // Its `initialize` answer is kept, so only the session's own process starts: see
+    // openCodeInitializeCache.
+    cachedInitialize: true,
   },
   hermes: {
     name: 'Hermes Agent',
@@ -382,9 +391,18 @@ export function runShim({
   stallLogMs = 300_000,
   stallCheckMs = 60_000,
   listProcesses,
+  // Which installed build the agent's executable is (spec.cachedInitialize).
+  agentBuild = openCodeBuild,
 }) {
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
+  const initializeCache =
+    spec.cachedInitialize && platform !== 'win32'
+      ? openCodeInitializeCache(
+          runtimeEnv.HOME || homedir(),
+          agentBuild(runtimeEnv.NUPHOS_AGENT_EXECUTABLE || spec.command[0], runtimeEnv),
+        )
+      : undefined
   const write = (message) => output.write(`${JSON.stringify(message)}\n`)
   const pendingInstructions = new Map()
   // session/prompt ids in flight, by session, and the sessions running a turn the
@@ -557,6 +575,7 @@ export function runShim({
       ungroup(message.params?.update?.configOptions)
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
+        if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
         pendingInitialize = undefined
       }
       fromAgent(message)
@@ -815,6 +834,15 @@ export function runShim({
       send({ jsonrpc: '2.0', id, method, params })
     })
 
+  // Starts the agent under the runtime's env when a frame needs one and no session has started
+  // it yet, as happens after `initialize` was answered from the cache.
+  const ensureAgent = async (initializeIt = true) => {
+    if (agent) return
+    await start(agentEnv(provider, undefined, runtimeEnv))
+    if (restarting) await restarting
+    if (initializeIt && initialize) await request('initialize', initialize.params)
+  }
+
   // Gives the warm agent the session's env and cwd; false when it cannot take them.
   const adopt = async (env, cwd) => {
     const channel = handoff
@@ -853,6 +881,7 @@ export function runShim({
         if (initialize) await request('initialize', initialize.params)
       }
     }
+    await ensureAgent()
     await nuphosSyncRuntimeSkills(message.params)
     let meta = openMeta
     const text = typeof context?.systemPrompt === 'string' ? context.systemPrompt : ''
@@ -936,11 +965,17 @@ export function runShim({
           }
         })
       }
+      if (!agent) {
+        const cached = initializeCache?.read(message.params)
+        if (cached) return forward({ jsonrpc: '2.0', id: message.id, result: cached })
+        await ensureAgent(false)
+      }
     }
     if (spec.loadAsResume && message.method === 'session/load')
       message = { ...message, method: 'session/resume' }
     if (['session/new', 'session/load', 'session/resume'].includes(message.method))
       return openSession(message)
+    await ensureAgent()
     const sessionId = message.params?.sessionId
     if (spec.promptSteering && message.method === '_session/steering') {
       const prompt = message.params?.prompt
@@ -1035,7 +1070,10 @@ export function runShim({
   }, stallCheckMs).unref?.()
 
   // Frames are handled in order: a prompt must not overtake the session it belongs to.
-  let queue = start(agentEnv(provider, undefined, runtimeEnv))
+  // With `initialize` answered from the cache, the first session starts the agent.
+  let queue = initializeCache?.has()
+    ? Promise.resolve()
+    : start(agentEnv(provider, undefined, runtimeEnv))
   createInterface({ input }).on('line', (line) => {
     let message
     try {
@@ -1050,7 +1088,10 @@ export function runShim({
       }),
     )
   })
-  input.on('end', () => agent?.stdin.end())
+  input.on('end', () => {
+    if (agent) return agent.stdin.end()
+    void queue.then(() => (agent ? agent.stdin.end() : onExit(0)))
+  })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
