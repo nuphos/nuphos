@@ -43,13 +43,7 @@ test('a value moved, changed or from a later format does not open', () => {
     assert.throws(() => openField(key, at, value))
   assert.throws(() => openField(() => Buffer.alloc(32, 0x66), AT, value))
   assert.throws(() => openField(key, AT, value.slice(0, -4)))
-  for (const bad of [
-    'e2e2.1.AAAA',
-    'e2e1.01.AAAA',
-    'e2e1.1001.AAAA',
-    'e2e1.1.AA=A',
-    'e2e1.1.AAAA',
-  ])
+  for (const bad of ['e2e2.1.AAAA', 'e2e1.01.AAAA', 'e2e1.1001.AAAA', 'e2e1.1.AA=A', 'e2e1.1.AAAA'])
     assert.throws(() => openField(key, AT, bad), bad)
   assert.throws(() => sealField(TEAM_KEY, 0, AT, 'hi'))
   assert.throws(() => sealField(TEAM_KEY, 1, { ...AT, recordId: 'a|b' }, 'hi'))
