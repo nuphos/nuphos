@@ -71,6 +71,24 @@
     <string name="chats_presence_sign_in">Needs sign-in</string>
     <string name="chats_presence_usage">Out of usage</string>
     <string name="chats_presence_unavailable">Unavailable</string>
+    <!-- Why a Bot cannot reply, then what to do next, as on Desktop (#6838). -->
+    <string name="chats_presence_note">%1$s %2$s</string>
+    <string name="chats_presence_why_computer">The computer this Bot runs on is asleep or disconnected.</string>
+    <string name="chats_presence_why_sign_in">This Bot is signed out on its computer.</string>
+    <string name="chats_presence_why_usage">This Bot ran out of usage.</string>
+    <string name="chats_presence_why_deleted">This Bot’s runtime was deleted.</string>
+    <string name="chats_presence_why_disabled">This Bot’s runtime was turned off.</string>
+    <string name="chats_presence_why_owner_left">This Bot’s owner left the team.</string>
+    <string name="chats_presence_next_new_owner">It needs a new owner before it can reply.</string>
+    <string name="chats_presence_next_usage_in">It can reply again in %1$s.</string>
+    <string name="chats_presence_next_usage">It can reply again once its usage resets.</string>
+    <string name="chats_presence_next_wake">Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.</string>
+    <string name="chats_presence_next_sign_in">Sign in again on its computer, or switch this Bot to another runtime.</string>
+    <string name="chats_presence_next_switch">Switch this Bot to another runtime.</string>
+    <string name="chats_presence_next_ask_owner">Ask the Bot’s owner to fix this.</string>
+    <string name="chats_presence_next_ask_reconnect">Ask %1$s to reconnect this Bot.</string>
+    <string name="chats_presence_next_ask_sign_in">Ask %1$s to sign this Bot in again.</string>
+    <string name="chats_presence_next_ask_switch">Ask %1$s to switch this Bot to another runtime.</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Members</string>
     <string name="chats_members_people">People</string>

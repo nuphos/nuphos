@@ -780,6 +780,30 @@ test('a recovered model catalog is published before the next heartbeat', async (
   ])
 })
 
+test('an agent update shows before the next heartbeat', async () => {
+  const presence = createMemoryPresenceStore()
+  const tunnel = await attachRuntimeTunnel(
+    'u1',
+    'd1',
+    { send() {}, close() {} },
+    { bus: createLocalTunnelBus(), presence, isMember: async () => true, heartbeatMs: 60_000 },
+  )
+
+  tunnels.push(tunnel)
+  const report = (agentUpdate: object) =>
+    tunnel.receive(JSON.stringify({ t: 'status', status: { agents: {}, agentUpdate } }))
+
+  report({})
+  await tick()
+  report({ updating: 'codex' })
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agentUpdate).toEqual({ updating: 'codex' })
+
+  report({})
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agentUpdate).toEqual({})
+})
+
 test('a model catalog over its bounds costs the catalog, never the presence', async () => {
   const presence = createMemoryPresenceStore()
   const tunnel = await attachRuntimeTunnel(

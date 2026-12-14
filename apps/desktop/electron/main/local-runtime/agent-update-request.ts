@@ -1,0 +1,164 @@
+// A Box's administrator updating one agent CLI on it, through the backend: `method: 'agentUpdate'`
+// installs that CLI's newest release where npm installed it and restarts only that agent and the
+// ones added beside it, so only their Tasks stop. Not `method: 'update'`, which restarts this
+// computer into a new Nuphos (app-update-request.ts). The status says the host takes it
+// (`agentUpdate`), which CLI is updating, and why the last update failed. Only a Box offers it:
+// Nuphos installed its CLIs, and elsewhere they are the owner's own to update.
+//
+// Runtime imports stay free of Electron so this loads under plain `node --test`.
+
+import { execFile } from 'node:child_process'
+import { realpathSync } from 'node:fs'
+import path from 'node:path'
+
+import { findAgentCli } from './agent-cli-find.ts'
+import { LOCAL_AGENT_NAMES } from './providers.ts'
+
+const UPDATE_TIMEOUT_MS = 10 * 60_000
+
+/** The CLIs an update can name and the npm package each is, as a Box installs them. Grok updates itself. */
+export const UPDATABLE_AGENTS = {
+  'claude-code': '@anthropic-ai/claude-code',
+  codex: '@openai/codex',
+  opencode: 'opencode-ai',
+  pi: '@earendil-works/pi-coding-agent',
+} as const
+
+export type UpdatableAgent = keyof typeof UPDATABLE_AGENTS
+
+export type AgentUpdateStatus = {
+  updating?: UpdatableAgent
+  error?: { provider: UpdatableAgent; message: string }
+}
+
+/** The npm prefix the CLI at `file` (its real path) was installed into; null when npm did not install it. */
+export function npmPrefix(file: string, pkg: string): string | null {
+  const marker = path.join(path.sep, 'lib', 'node_modules', ...pkg.split('/'), path.sep)
+  const at = file.indexOf(marker)
+
+  return at > 0 ? file.slice(0, at) : null
+}
+
+/**
+ * Installs the newest `pkg` into `prefix`, holding the install lock a Box's own install and update
+ * hold (box-instabox-client.ts), so the two never install side by side. Both reach the shell as
+ * arguments, never as script text.
+ */
+export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): Promise<void> {
+  const script = [
+    'if command -v flock >/dev/null; then exec 9>"$HOME/.nuphos-install.lock" && flock 9; fi',
+    // npm in the shell's place, holding the lock: a timeout stops the install and frees it at once.
+    'exec npm install -g --prefix "$1" "$2@latest"',
+  ].join('\n')
+
+  return new Promise((resolve, reject) => {
+    execFile(
+      '/bin/sh',
+      ['-c', script, 'sh', prefix, pkg],
+      { env, timeout: UPDATE_TIMEOUT_MS },
+      (error, _stdout, stderr) => {
+        if (!error) return resolve()
+        const lines = stderr
+          .split('\n')
+          .filter((line) => line.trim() && !/^npm error\s*$|complete log of this run/u.test(line))
+
+        reject(new Error(lines.slice(0, 3).join('\n') || error.message))
+      },
+    )
+  })
+}
+
+export type AgentUpdateDeps = {
+  /** Whether this computer is a Box; anywhere else the status and requests pass through untouched. */
+  ownsMachine?: boolean
+  /** The real path of the CLI the agent runs now, or null when there is none. */
+  locate: (provider: UpdatableAgent) => Promise<string | null>
+  install: (prefix: string, pkg: string) => Promise<void>
+  /** Restarts the agent and the ones added beside it on the new CLI. */
+  restart: (provider: UpdatableAgent) => Promise<unknown>
+  /** The status changed. */
+  changed: () => void
+}
+
+export function agentUpdate(deps: AgentUpdateDeps) {
+  const state: AgentUpdateStatus = {}
+
+  async function run(provider: UpdatableAgent): Promise<void> {
+    const pkg = UPDATABLE_AGENTS[provider]
+
+    try {
+      const file = await deps.locate(provider)
+      const prefix = file && npmPrefix(file, pkg)
+
+      if (!prefix)
+        throw new Error(
+          `${LOCAL_AGENT_NAMES[provider]} here was not installed with npm. Update it where it was installed.`,
+        )
+      await deps.install(prefix, pkg)
+      await deps.restart(provider)
+    } catch (error) {
+      state.error = { provider, message: (error as Error).message.slice(0, 500) }
+    } finally {
+      delete state.updating
+      deps.changed()
+    }
+  }
+
+  return {
+    wrap: <S extends object>(
+      status: () => S,
+      instances?: (request: unknown) => Promise<unknown>,
+    ): [() => S & { agentUpdate?: AgentUpdateStatus }, typeof instances] =>
+      deps.ownsMachine
+        ? [
+            () => ({ ...status(), agentUpdate: { ...state } }),
+            (request) => {
+              const { method, provider } = (request ?? {}) as {
+                method?: unknown
+                provider?: unknown
+              }
+
+              if (method !== 'agentUpdate')
+                return (
+                  instances?.(request) ??
+                  Promise.reject(new Error('Instance management unavailable'))
+                )
+              if (typeof provider !== 'string' || !Object.hasOwn(UPDATABLE_AGENTS, provider))
+                return Promise.reject(new Error('That agent does not update this way.'))
+              if (state.updating)
+                return Promise.reject(
+                  new Error(
+                    `${LOCAL_AGENT_NAMES[state.updating]} is updating. Try again when it is done.`,
+                  ),
+                )
+              state.updating = provider as UpdatableAgent
+              delete state.error
+              deps.changed()
+              void run(state.updating)
+
+              return Promise.resolve({})
+            },
+          ]
+        : [status, instances],
+  }
+}
+
+/** Updates where the agent finds its CLI, in the agent's own environment. */
+export function npmAgentUpdate(
+  ownsMachine: boolean | undefined,
+  userEnv: () => Promise<NodeJS.ProcessEnv>,
+  agents: { refresh: (restart: boolean, providers: UpdatableAgent[]) => Promise<unknown> },
+  changed: () => void,
+) {
+  return agentUpdate({
+    ownsMachine,
+    locate: async (provider) => {
+      const file = findAgentCli(provider, await userEnv())
+
+      return file && realpathSync(file)
+    },
+    install: async (prefix, pkg) => npmUpdate(prefix, pkg, await userEnv()),
+    restart: (provider) => agents.refresh(true, [provider]),
+    changed,
+  })
+}

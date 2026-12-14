@@ -27,6 +27,10 @@ export type ShotOptions = {
   alone?: boolean
   /** Elements left out of the shot altogether, such as one whose live figures change. */
   hide?: Locator[]
+  /** Elements shot along with it, such as the menu it opened beside it, kept by `alone` too. */
+  with?: Locator[]
+  /** Leave the pointer where the test put it, on what it hovers on purpose. */
+  hover?: boolean
 }
 export type Shot = (target: Locator, options?: ShotOptions) => Promise<void>
 
@@ -54,6 +58,84 @@ function settle() {
   }
 }
 
+/** Runs in the page. Resolves true once nothing in it has changed for `quiet` ms, as script-driven
+ *  motion (a greeting's words rising in) and timers (a computer turning open) leave it alone,
+ *  or false after `limit` ms, if something keeps changing. */
+async function still({ quiet, limit }: { quiet: number; limit: number }) {
+  return new Promise<boolean>((resolve) => {
+    const timers = { quiet: 0, limit: 0 }
+    const observer = new MutationObserver(() => {
+      window.clearTimeout(timers.quiet)
+      timers.quiet = window.setTimeout(() => end(true), quiet)
+    })
+    const end = (calm: boolean) => {
+      observer.disconnect()
+      window.clearTimeout(timers.quiet)
+      window.clearTimeout(timers.limit)
+      resolve(calm)
+    }
+
+    observer.observe(document.body, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    })
+    timers.quiet = window.setTimeout(() => end(true), quiet)
+    timers.limit = window.setTimeout(() => end(false), limit)
+  })
+}
+
+/** Runs in the page. Resolves after two frames, by when Chromium has drawn what came before. */
+async function frames() {
+  for (const _ of [1, 2])
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve)
+    })
+}
+
+type Box = { x: number; y: number; width: number; height: number }
+
+/** The smallest box that holds all of `boxes`. */
+function union(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((box) => box.x))
+  const y = Math.min(...boxes.map((box) => box.y))
+  const right = Math.max(...boxes.map((box) => box.x + box.width))
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height))
+
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+/** The window's `clip` at its scale, which Playwright's clipped screenshot drops, as a PNG shot
+ *  until two in a row agree, as Chromium may still be redrawing what the last steps changed. */
+async function capture(page: Page, clip: Box & { scale: number }, title: string) {
+  const cdp = await page.context().newCDPSession(page)
+  const once = async () => {
+    const { data } = (await cdp.send('Page.captureScreenshot', { format: 'png', clip })) as {
+      data: string
+    }
+
+    return Buffer.from(data, 'base64')
+  }
+  let png = await once()
+
+  for (let tries = 1; ; tries++) {
+    await page.evaluate(frames)
+    await page.evaluate(settle)
+    const again = await once()
+
+    if (again.equals(png)) break
+    png = again
+    if (tries === 5) {
+      console.warn(`${title}: the window kept redrawing; shot as it was`)
+      break
+    }
+  }
+  await cdp.detach()
+
+  return png
+}
+
 export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
   window: [
     async ({ playwright }, use) => {
@@ -74,14 +156,22 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
     const meta = testInfo.project.metadata as Meta
     const { locale, theme, scale } = meta
 
-    // The locale is read once as the renderer loads, so set both, then reload.
+    // Storage is read once as the renderer loads, so set it, then reload. It starts as it was once
+    // signed in, whatever the shot before left in it, such as the chat it opened or bot details.
     await page.clock.setFixedTime(NOW)
+    const cdp = await page.context().newCDPSession(page)
+
+    // Before the reload too, so the renderer lays the page out and draws its text at the set's
+    // scale from the first frame, rather than at the window's own and then again.
+    await fixWindow(page, cdp, meta)
     await page.evaluate(
-      ([l, t]) => {
+      ({ storage, l, t }) => {
+        localStorage.clear()
+        for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value)
         localStorage.setItem('nuphos.locale', l)
         localStorage.setItem('atlas.theme', t)
       },
-      [locale, theme],
+      { storage: readApp().storage, l: locale, t: theme },
     )
     await page.reload({ waitUntil: 'load' })
     const now = await page.evaluate(() => Date.now())
@@ -90,9 +180,7 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
       throw new Error(
         `The window's clock reads ${new Date(now).toISOString()}, not ${NOW.toISOString()}`,
       )
-    // A reload drops the emulated metrics, and detaching the session that set them would too.
-    const cdp = await page.context().newCDPSession(page)
-
+    // And again after it, should the reload have dropped them. Detaching the session would.
     await fixWindow(page, cdp, meta)
     const dpr = await page.evaluate(() => window.devicePixelRatio)
 
@@ -107,9 +195,22 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
   shot: async ({ app: page }, use, testInfo) => {
     const { set, locale, theme, scale } = testInfo.project.metadata as Meta
 
-    await use(async (target, { pad = 24, blank = [], alone = false, hide = [] } = {}) => {
+    await use(async (target, options = {}) => {
+      const {
+        pad = 24,
+        blank = [],
+        alone = false,
+        hide = [],
+        with: also = [],
+        hover = false,
+      } = options
+
+      // Off what the last click or the page under it left hovered, which Chromium updates late.
+      if (!hover) await page.mouse.move(0, 0)
       await target.waitFor()
       await page.evaluate(() => document.fonts.ready)
+      if (!(await page.evaluate(still, { quiet: 500, limit: 5000 })))
+        console.warn(`${testInfo.title}: the window kept changing; shot as it was`)
       for (const element of hide)
         await element.evaluate((node) => {
           node.style.display = 'none'
@@ -121,8 +222,12 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
         })
       // The element's top layer, the dialog's overlay say, gets the window's background and
       // loses what else it holds, such as a dimming backdrop, and the page behind it is hidden.
+      const kept = await Promise.all(also.map(async (each) => each.elementHandle()))
+
       if (alone)
-        await target.evaluate((node) => {
+        await target.evaluate((node, others) => {
+          const shown = [node, ...others]
+          const layers = new Set(others.map((other) => other.closest('body > *')))
           const layer = node.closest<HTMLElement>('body > *')
           const background = [document.body, document.documentElement]
             .map((element) => getComputedStyle(element).backgroundColor)
@@ -133,15 +238,19 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
           layer.style.background = background
           layer.style.backdropFilter = 'none'
           for (const other of document.body.children)
-            if (other !== layer && other instanceof HTMLElement) other.style.visibility = 'hidden'
+            if (other !== layer && !layers.has(other) && other instanceof HTMLElement)
+              other.style.visibility = 'hidden'
           for (const element of layer.querySelectorAll<HTMLElement>('*'))
-            if (!element.contains(node) && !node.contains(element))
+            if (!shown.some((each) => element.contains(each) || each.contains(element)))
               element.style.visibility = 'hidden'
-        })
+        }, kept)
+      // Chromium's capture draws a blinking caret, so the shot would catch it or not.
+      await page.addStyleTag({ content: '* { caret-color: transparent !important; }' })
       await page.evaluate(settle)
-      const box = await target.boundingBox()
+      const boxes = await Promise.all([target, ...also].map(async (each) => each.boundingBox()))
 
-      if (!box) throw new Error('The element to shoot has no box')
+      if (boxes.some((each) => !each)) throw new Error('An element to shoot has no box')
+      const box = union(boxes.filter((each) => each !== null))
       const x = Math.max(0, Math.floor(box.x - pad))
       const y = Math.max(0, Math.floor(box.y - pad))
       const clip = {
@@ -152,17 +261,8 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
       }
       const path = join(OUT, set, locale, theme, `${testInfo.title}.png`)
 
-      // A clipped shot comes out at one pixel per CSS pixel even at the emulated device scale,
-      // in Playwright's screenshot and Chromium's alike, so ask Chromium to scale the clip.
-      const cdp = await page.context().newCDPSession(page)
-      const { data } = (await cdp.send('Page.captureScreenshot', {
-        format: 'png',
-        clip: { ...clip, scale },
-      })) as { data: string }
+      const png = await capture(page, { ...clip, scale }, testInfo.title)
 
-      await cdp.detach()
-
-      const png = Buffer.from(data, 'base64')
       const width = png.readUInt32BE(16)
 
       if (width !== clip.width * scale)

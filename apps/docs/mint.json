@@ -47,6 +47,10 @@
     {
       "name": "Connectors",
       "url": "connectors"
+    },
+    {
+      "name": "Developers",
+      "url": "developers"
     }
   ],
   "navigation": [
@@ -58,9 +62,6 @@
         "get-started/install",
         "get-started/first-bot",
         "get-started/choose-where-it-runs",
-        "desktop",
-        "cli",
-        "self-host",
         "concepts",
         "billing"
       ]
@@ -71,7 +72,8 @@
         "runtimes/overview",
         "runtimes/cloud-computer",
         "runtimes/your-laptop",
-        "runtimes/your-server"
+        "runtimes/your-server",
+        "runtimes/usage-and-fallback"
       ]
     },
     {
@@ -87,7 +89,14 @@
     },
     {
       "group": "Everyday use",
-      "pages": ["use/bots", "use/inbox", "use/tasks", "use/approvals"]
+      "pages": [
+        "use/desktop-tour",
+        "use/bots",
+        "use/inbox",
+        "use/tasks",
+        "use/approvals",
+        "use/mobile"
+      ]
     },
     {
       "group": "Infrastructure",
@@ -129,7 +138,9 @@
         "troubleshooting/permission-errors",
         "troubleshooting/bot-not-responding",
         "troubleshooting/runtime-offline",
-        "troubleshooting/macos-permissions"
+        "troubleshooting/macos-permissions",
+        "troubleshooting/is-it-nuphos-or-my-computer",
+        "troubleshooting/faq"
       ]
     },
     {
@@ -205,6 +216,10 @@
     {
       "group": "Developer Tools",
       "pages": ["connectors/mcp"]
+    },
+    {
+      "group": "Developers",
+      "pages": ["developers/cli", "developers/self-host"]
     }
   ],
   "footerSocials": {
@@ -255,6 +270,18 @@
     {
       "source": "/agent/runtime",
       "destination": "/runtimes/overview"
+    },
+    {
+      "source": "/desktop",
+      "destination": "/use/desktop-tour"
+    },
+    {
+      "source": "/cli",
+      "destination": "/developers/cli"
+    },
+    {
+      "source": "/self-host",
+      "destination": "/developers/self-host"
     }
   ]
 }

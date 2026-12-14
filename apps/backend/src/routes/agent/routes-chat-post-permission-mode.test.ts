@@ -1,10 +1,12 @@
 // The mode a new conversation starts in, as `POST /agent/chat` sets it on the
 // first turn. Full Access is its person's to give: an agent run or an agent token
-// that starts a conversation starts it without.
+// that starts a conversation starts it without. So is its credential selection:
+// one such a caller sends is not applied.
 import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
+import { options } from '@/lib/test/credential-options-fixture'
 import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
@@ -14,6 +16,7 @@ import { useChatPreviewTurn } from '@/lib/test/doubles/chat-preview-turn'
 import { useChatSlackBound } from '@/lib/test/doubles/chat-slack-bound'
 import { useChatValidate } from '@/lib/test/doubles/chat-validate'
 import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
+import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useSessionQueueSignIn } from '@/lib/test/doubles/session-queue-sign-in'
 import { useSessionQueueTurn } from '@/lib/test/doubles/session-queue-turn'
 import { useTeamScope } from '@/lib/test/doubles/team-scope'
@@ -24,6 +27,8 @@ let caller: Record<string, unknown>
 // Full Access as each new conversation was given it.
 let modes: boolean[]
 let prompted: number
+// The credential selection each turn was stored with.
+let selections: unknown[]
 
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
@@ -63,14 +68,25 @@ useChatPreviewTurn({
     return Promise.resolve()
   },
 })
-useAgentTranscript({ persistAcceptedConversationTurn: async () => ({ isNew: true }) })
+useAgentTranscript({
+  persistAcceptedConversationTurn: async (turn) => {
+    selections.push(turn.credentialAccess)
+
+    return { isNew: true }
+  },
+})
+useCredentialOptions({ getAgentCredentialOptions: () => Promise.resolve(options) })
 
 await import('./routes-chat-post')
 const { agent } = await import('./router')
 
 const app = new Hono().route('/agent', agent).onError(errorHandler)
 
-async function start(id: string, permissionMode: 'auto' | 'bypass') {
+async function start(
+  id: string,
+  permissionMode: 'auto' | 'bypass',
+  extra: Record<string, unknown> = {},
+) {
   const response = await app.request('/agent/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -79,6 +95,7 @@ async function start(id: string, permissionMode: 'auto' | 'bypass') {
       streamId: `stream-${id}`,
       teamId: 'team-1',
       permissionMode,
+      ...extra,
       messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
     }),
   })
@@ -97,6 +114,7 @@ beforeEach(() => {
   caller = {}
   modes = []
   prompted = 0
+  selections = []
 })
 
 test.each([
@@ -127,4 +145,31 @@ test('an agent run still starts one in Auto Mode', async () => {
   await start('agent-auto', 'auto')
 
   expect(modes).toEqual([false])
+})
+
+// What the conversation picker sends: everything the person may use, computers included.
+const everything = { allCredentials: true, allDevices: true }
+
+test.each([
+  ['an agent run', { agentRun: true }],
+  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
+])('%s cannot choose the credentials a conversation uses', async (_who, as) => {
+  caller = as
+  await start(`agent-credentials-${String(Object.keys(as)[0])}`, 'auto', {
+    credentialAccess: everything,
+  })
+
+  expect(selections).toEqual([undefined])
+})
+
+test.each([
+  ['the person', {}],
+  ['a personal token', { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } }],
+])('%s chooses the credentials a conversation uses', async (_who, as) => {
+  caller = as
+  await start(`person-credentials-${Object.keys(as).length}`, 'auto', {
+    credentialAccess: everything,
+  })
+
+  expect(selections).toEqual([expect.objectContaining({ ...everything, updatedBy: USER })])
 })

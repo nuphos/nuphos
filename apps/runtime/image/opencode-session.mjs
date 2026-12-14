@@ -5,16 +5,38 @@ import { createServer } from 'node:net'
 
 // OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
 // conversation's approval rules (Full Access answers it without a card). So the shell
-// (`bash` in OpenCode 1.x, `shell` in 2.x), file edits and web fetches always ask; a path
-// outside the working directory already does. The provider skills the backend names as
-// unselected for this conversation (NUPHOS_HIDDEN_SKILLS) are denied, which also leaves them
-// out of OpenCode's skill list, as the Claude Code session already does. OpenCode applies the
-// last rule that matches, with the permission keys in the order each first appears across its
-// config layers, this one read last. A wildcard key such as `*` that follows these keys in a
-// config read before (the global opencode.json) still decides them. Each skill name is an
-// OpenCode pattern, and a numeric one sorts before the other skill rules; provider skill
-// names are plain words.
-const ASK = ['bash', 'shell', 'edit', 'webfetch']
+// (`bash` in OpenCode 1.x, `shell` in 2.x), file edits, web fetches and the `nuphos-tools` and
+// `nuphos-credentials` calls always ask; a path outside the working directory already does.
+// OpenCode names an MCP tool `<server>_<tool>`. The `nuphos-tools` ones the Claude Code session
+// runs without asking (its settings.json allowlist) run here too, and so do the computer and
+// Vault tools, which the backend asks about itself for a runtime like this one, so that each
+// call gets one card. The provider skills the backend names as unselected for this
+// conversation (NUPHOS_HIDDEN_SKILLS) are denied, which also leaves them out of OpenCode's
+// skill list, as the Claude Code session already does. OpenCode applies the last rule that
+// matches, with the permission keys in the order each first appears across its config layers,
+// this one read last. These rules set only the top-level map: a wildcard key such as `*` that
+// follows them in a config read before (the global or the workspace opencode.json) still
+// decides them, and so does an agent's own `permission`. Each skill name is an OpenCode
+// pattern, and a numeric one sorts before the other skill rules; provider skill names are
+// plain words.
+const RULES = {
+  bash: 'ask',
+  shell: 'ask',
+  edit: 'ask',
+  webfetch: 'ask',
+  'nuphos-tools_*': 'ask',
+  'nuphos-credentials_*': 'ask',
+  'nuphos-tools_memory_get': 'allow',
+  'nuphos-tools_channel_read': 'allow',
+  'nuphos-tools_channel_post': 'allow',
+  'nuphos-tools_message_react': 'allow',
+  'nuphos-tools_local_exec': 'allow',
+  'nuphos-tools_local_terminal': 'allow',
+  'nuphos-tools_local_upload': 'allow',
+  'nuphos-tools_local_download': 'allow',
+  'nuphos-tools_local_browser': 'allow',
+  'nuphos-tools_vault_get': 'allow',
+}
 
 export function openCodePermissions(env, hiddenSkills = '') {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
@@ -26,9 +48,9 @@ export function openCodePermissions(env, hiddenSkills = '') {
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  for (const key of ASK) {
+  for (const [key, action] of Object.entries(RULES)) {
     delete permission[key]
-    permission[key] = 'ask'
+    permission[key] = action
   }
   if (hidden.length) {
     const skill =

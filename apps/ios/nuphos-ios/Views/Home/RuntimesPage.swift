@@ -15,6 +15,17 @@ struct RuntimesPage: View {
     /// The Box its owner asked to delete, until they confirm.
     @State private var deleting: AgentDevice?
     @State private var deleteFailure: String?
+    /// Each Box's software by device, for its header's chip and its sheet.
+    @State private var updates: [String: BoxUpdate.Status.Update] = [:]
+    /// The Box whose software sheet is open.
+    @State private var software: SoftwareTarget?
+
+    struct SoftwareTarget: Identifiable {
+        let deviceId: String
+        /// Any runtime on the Box: each reports the same host.
+        let runtimeId: String
+        var id: String { deviceId }
+    }
 
     struct NewRuntimeTarget: Identifiable {
         let device: AgentDevice
@@ -59,6 +70,21 @@ struct RuntimesPage: View {
             if let team = store.selectedTeam {
                 NewRuntimeSheet(team: team, device: target.device, existing: target.existing)
                     .environment(store)
+            }
+        }
+        .sheet(item: $software) { target in
+            if let team = store.selectedTeam {
+                BoxSoftwareSheet(team: team, deviceId: target.deviceId, runtimeId: target.runtimeId, update: $updates[target.deviceId])
+                    .environment(store)
+            }
+        }
+        .task(id: softwareKey) { await loadUpdates() }
+        // A CLI's own update shows in its status, read again until it is back, whether its sheet is open or not.
+        .task(id: cliUpdates) {
+            guard !cliUpdates.isEmpty else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                await loadUpdates()
             }
         }
         .desktop($desktop)
@@ -107,7 +133,8 @@ struct RuntimesPage: View {
             async let agents: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             async let devices: Void = store.loadAgentDevices()
-            _ = await (agents, quotas, devices)
+            async let versions: Void = loadUpdates()
+            _ = await (agents, quotas, devices, versions)
         }
     }
 
@@ -148,8 +175,9 @@ struct RuntimesPage: View {
             #endif
             ForEach(orderedBoxes) { box in
                 Section {
-                    SelectorBoxHeader(box: box, current: false, expanded: true, metricsUnavailable: store.agentDevicesError, showsChevron: false)
-                        .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                    SelectorBoxHeader(box: box, current: false, expanded: true, metricsUnavailable: store.agentDevicesError, showsChevron: false,
+                                      accessory: AnyView(HStack(spacing: 4) { softwareChip(box); actions(box) }))
+                        .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 12))
                     #if os(iOS) && !NUPHOS_SHARE_EXTENSION
                     // This iPhone's own state and Stop, above its runtimes as a Box's are.
                     if box.id == thisIPhoneBox?.id { ThisIPhoneRows() }
@@ -161,51 +189,21 @@ struct RuntimesPage: View {
                     // This iPhone's runtimes, and their sign-in, come after Use this iPhone: until it is
                     // on and online they could not answer, so they stay out of sight.
                     if !waitsForThisIPhone(box) {
-                        // The backend names it only for a computer the viewer may open; it needs no runtime.
-                        if let runtimeId = box.device?.desktopRuntimeId, let team = store.selectedTeam {
-                            Button {
-                                desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
-                            } label: {
-                                Label { Text("Open computer desktop") } icon: { LucideIcon("monitor") }
-                                    .font(.system(size: 15)).foregroundStyle(Theme.heading)
-                            }
-                            .accessibilityIdentifier("desktop-\(box.id)")
-                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                        }
                         ForEach(box.agents) { runtime in
                             NavigationLink {
                                 RuntimeDestination(runtime: runtime).environment(store)
                             } label: {
-                                SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false)
+                                SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false, updating: updating(runtime, in: box))
                             }
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
-                        // Adding a runtime configures the computer, so it is for its managers,
-                        // exactly as Desktop's + is (canAddRuntime).
-                        if let device = box.device, device.canAddRuntime {
-                            Button {
-                                adding = .init(device: device, existing: box.agents)
-                            } label: {
-                                Label { Text("New runtime") } icon: { LucideIcon("plus") }
-                                    .font(.system(size: 15)).foregroundStyle(Theme.heading)
-                            }
-                            .accessibilityIdentifier("new-runtime-\(box.id)")
-                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                        } else if box.agents.isEmpty, let device = box.device, device.box == nil {
+                        if box.agents.isEmpty, let device = box.device, device.box == nil, !device.canAddRuntime {
                             Text(device.access == "use"
                                 ? "No runtime yet. Ask its owner to add one."
                                 : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
                                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
                                 .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
-                    }
-                    if let device = box.device, NewBox.deletable(isBox: device.box != nil, access: device.access) {
-                        Button(role: .destructive) { deleting = device } label: {
-                            Label { Text("Delete computer") } icon: { LucideIcon("trash-2") }
-                                .font(.system(size: 15)).foregroundStyle(Theme.attention)
-                        }
-                        .accessibilityIdentifier("delete-\(box.id)")
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                     }
                 }
                 .listRowBackground(Theme.surface)
@@ -224,6 +222,114 @@ struct RuntimesPage: View {
             }
         }
         #endif
+    }
+
+    /// The Boxes whose software can be read, by any of their runtimes.
+    private var softwareTargets: [SoftwareTarget] {
+        boxes.compactMap { box in
+            guard let device = box.device, device.box != nil, let runtime = box.agents.first else { return nil }
+            return SoftwareTarget(deviceId: device.deviceId, runtimeId: runtime.id)
+        }
+    }
+
+    /// Read again when a Box's runtimes change or its restart begins or ends.
+    private var softwareKey: String {
+        "\(store.selectedTeam?.id ?? "")|" + softwareTargets.map { target in
+            "\(target.runtimeId)\(store.agentDevices.first { $0.deviceId == target.deviceId }?.box?.updateStartedAt ?? "")"
+        }.joined(separator: ",")
+    }
+
+    /// The CLIs updating on their own, by Box.
+    private var cliUpdates: [String] { BoxUpdate.updating(updates, on: softwareTargets.map(\.deviceId)) }
+
+    private func loadUpdates() async {
+        guard let team = store.selectedTeam else { return }
+        let token = store.token
+        await withTaskGroup(of: (String, BoxUpdate.Status?).self) { group in
+            for target in softwareTargets {
+                group.addTask {
+                    let status: BoxUpdate.Status? = try? await WorkspaceAPI.request(
+                        BoxUpdate.path(teamId: team.id, runtimeId: target.runtimeId) + "/status", token: token)
+                    return (target.deviceId, status)
+                }
+            }
+            // A failed or cancelled read keeps what was last read, as the sheet does.
+            for await (deviceId, status) in group where status != nil { updates[deviceId] = status?.runtimeUpdate }
+        }
+    }
+
+    /// A runtime whose CLI, or the Nuphos on its Box, is restarting for an update.
+    private func updating(_ runtime: RuntimeInstance, in box: SelectorBox) -> Bool {
+        guard let device = box.device else { return false }
+        return device.box?.updateStartedAt != nil || BoxUpdate.updating(updates[device.deviceId])?.id == runtime.provider.rawValue
+    }
+
+    /// A Box's software: Update while anything is outdated, Updating… while it runs, a chevron otherwise.
+    @ViewBuilder private func softwareChip(_ box: SelectorBox) -> some View {
+        if let target = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id }), let device = box.device {
+            let update = updates[target.deviceId]
+            Button { software = target } label: {
+                if device.box?.updateStartedAt != nil || BoxUpdate.updating(update) != nil {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini).tint(Theme.muted)
+                        Text("Updating…")
+                    }
+                    .modifier(SoftwareChip(tint: Theme.muted))
+                } else if let update, BoxUpdate.outdated(update) {
+                    HStack(spacing: 6) {
+                        LucideIcon("rotate-cw").font(.system(size: 14))
+                        Text("Update")
+                    }
+                    .modifier(SoftwareChip(tint: Theme.link))
+                } else {
+                    LucideIcon(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
+                        .frame(width: 32, height: 44).contentShape(.rect)
+                        .accessibilityLabel("Software")
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("software-\(box.id)")
+        }
+    }
+
+    /// The computer's own actions, in its header's menu; no menu when it would be empty.
+    @ViewBuilder private func actions(_ box: SelectorBox) -> some View {
+        if let device = box.device {
+            // The backend names it only for a computer the viewer may open; it needs no runtime.
+            let desktopRuntimeId = waitsForThisIPhone(box) ? nil : device.desktopRuntimeId
+            // Adding a runtime configures the computer, so it is for its managers, exactly as Desktop's + is.
+            let addsRuntime = device.canAddRuntime && !waitsForThisIPhone(box)
+            let deletable = NewBox.deletable(isBox: device.box != nil, access: device.access)
+            if desktopRuntimeId != nil || addsRuntime || deletable {
+                Menu {
+                    if let desktopRuntimeId, let team = store.selectedTeam {
+                        Button {
+                            desktop = .computer(teamId: team.id, runtimeId: desktopRuntimeId, token: store.token)
+                        } label: { Label("Open computer desktop", image: "lucide-monitor") }
+                        .accessibilityIdentifier("desktop-\(box.id)")
+                    }
+                    if addsRuntime {
+                        Button { adding = .init(device: device, existing: box.agents) } label: {
+                            Label("New runtime", image: "lucide-plus")
+                        }
+                        .accessibilityIdentifier("new-runtime-\(box.id)")
+                    }
+                    if deletable {
+                        Divider()
+                        Button(role: .destructive) { deleting = device } label: {
+                            Label("Delete computer", image: "lucide-trash-2")
+                        }
+                        .accessibilityIdentifier("delete-\(box.id)")
+                    }
+                } label: {
+                    LucideIcon("ellipsis").foregroundStyle(Theme.muted).frame(width: 44, height: 44).contentShape(.rect)
+                }
+                // Restarting Nuphos stops everything on the computer: nothing else starts meanwhile.
+                .disabled(device.box?.updateStartedAt != nil)
+                .accessibilityLabel("Computer actions")
+                .accessibilityIdentifier("actions-\(box.id)")
+            }
+        }
     }
 
     /// This iPhone's computer, once Nuphos lists it.
@@ -350,5 +456,19 @@ private struct BoxStateRow: View {
         } catch {
             failure = .init(code: nil, message: error.localizedDescription)
         }
+    }
+}
+
+/// The header's Update chip: a small tinted capsule with a full-height target.
+private struct SoftwareChip: ViewModifier {
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 15, weight: .medium)).foregroundStyle(tint).lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Theme.sunken, in: Capsule())
+            .frame(minHeight: 44).contentShape(.rect)
+            .fixedSize()
     }
 }
