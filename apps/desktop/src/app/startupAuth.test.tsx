@@ -13,7 +13,11 @@ function storage() {
   }
 }
 
-Object.assign(globalThis, { window: globalThis, localStorage: storage(), sessionStorage: storage() })
+Object.assign(globalThis, {
+  window: globalThis,
+  localStorage: storage(),
+  sessionStorage: storage(),
+})
 let active = 'alex'
 
 mock.module('../api', () => ({
