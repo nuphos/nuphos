@@ -167,10 +167,34 @@ export async function findSecrets(
     }
   }
 
-  return mergeFindings(findings)
+  return mergeFindings(text, findings)
 }
 
-function mergeFindings(findings: SecretFinding[]): SecretFinding[] {
+// Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design: nothing inside one
+// is a secret, and redacting it would destroy it. Its payload holds no `.`, so one envelope ends
+// where the next `e2e1.` begins.
+const ENVELOPE = /e2e1\.\d+\.(?:(?!e2e1\.)[\w-])+/gu
+
+/** Where `text` holds ciphertext: runs of back-to-back envelopes. */
+function sealedRuns(text: string): [number, number][] {
+  const runs: [number, number][] = []
+
+  for (const { index, 0: envelope } of text.matchAll(ENVELOPE)) {
+    const last = runs.at(-1)
+
+    if (last?.[1] === index) last[1] += envelope.length
+    else runs.push([index, index + envelope.length])
+  }
+
+  return runs
+}
+
+function mergeFindings(text: string, all: SecretFinding[]): SecretFinding[] {
+  const sealed = sealedRuns(text)
+  const findings = all.filter(
+    ({ range: [from, to] }) => !sealed.some(([start, end]) => from >= start && to <= end),
+  )
+
   findings.sort((a, b) => a.range[0] - b.range[0])
   const merged: SecretFinding[] = []
 
@@ -229,12 +253,12 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
  * already covers the key shapes, assignments, auth headers and entropy sweep.
  */
 export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, mergeFindings(findNuphosSecrets(text, PROFILES.everything)))
+  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.everything)))
 }
 
 /** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
 export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, mergeFindings(findNuphosSecrets(text, PROFILES.tokenShapes)))
+  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.tokenShapes)))
 }
 
 /** Replaces only well-known token shapes; leaves everything else readable. */

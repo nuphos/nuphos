@@ -258,6 +258,11 @@ describe('redactTokenShapes', () => {
 })
 
 // Keys are generated per run so no real-looking credential sits in the repo.
+/** An `e2e1.` envelope of an end-to-end encrypted team (#7146): salt, nonce, ciphertext, tag. */
+function envelope(): string {
+  return `e2e1.1.${Buffer.from(crypto.getRandomValues(new Uint8Array(140))).toString('base64url')}`
+}
+
 function randomAlnum(length: number): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
   const bytes = crypto.getRandomValues(new Uint8Array(length))
@@ -295,6 +300,25 @@ describe('findSecrets', () => {
   test('token shapes only skips assignments and entropy', async () => {
     expect(await findSecrets(`password=hunter22 blob ${randomAlnum(40)}`, 'tokenShapes')).toEqual(
       [],
+    )
+  })
+})
+
+describe('ciphertext', () => {
+  test('an envelope, or back-to-back envelopes, is left whole', async () => {
+    for (const text of [envelope(), envelope() + envelope() + envelope()]) {
+      expect((await redactSecrets(text)).redacted).toBe(text)
+      expect(redactSecretsSync(text)).toBe(text)
+      expect(await findEmbeddedSecret(text)).toBeNull()
+    }
+  })
+
+  test('a secret beside one is still found', async () => {
+    const token = `nup_${randomAlnum(40)}`
+    const sealed = envelope()
+
+    expect((await redactSecrets(`${sealed} ${token}`)).redacted).toBe(
+      `${sealed} [REDACTED:nuphos-token]`,
     )
   })
 })
