@@ -76,4 +76,22 @@ describe('nativeSkillFiles', () => {
       config.agent.ragApiKey = original
     }
   })
+
+  test('ships monid only where the deployment has a Monid key', () => {
+    const original = config.monid
+    const paths = () =>
+      nativeSkillFiles([
+        { relPath: 'monid/SKILL.md', content: Buffer.from('# monid') },
+        { relPath: 'github/SKILL.md', content: Buffer.from('# github') },
+      ]).map((file) => file.path)
+
+    try {
+      config.monid = { ...original, apiKey: undefined }
+      expect(paths()).toEqual(['github/SKILL.md'])
+      config.monid = { ...original, apiKey: 'configured' }
+      expect(paths()).toEqual(['monid/SKILL.md', 'github/SKILL.md'])
+    } finally {
+      config.monid = original
+    }
+  })
 })
