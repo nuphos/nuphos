@@ -48,7 +48,7 @@ const callsCollection = {
   },
   updateOne(
     filter: { _id: ObjectId; leaseUntil: Date; endedAt?: unknown },
-    update: { $set: Partial<Call>; $inc: { chargedMs: number } },
+    update: { $set: Partial<Call>; $inc?: { chargedMs: number } },
   ) {
     const call = calls.get(filter._id.toHexString())
     const matches =
@@ -57,7 +57,7 @@ const callsCollection = {
 
     if (call && matches) {
       Object.assign(call, update.$set)
-      call.chargedMs += update.$inc.chargedMs
+      call.chargedMs += update.$inc?.chargedMs ?? 0
     }
 
     return Promise.resolve({ matchedCount: matches ? 1 : 0 })
@@ -299,7 +299,7 @@ describe('monthly limit', () => {
 })
 
 describe('renew and end', () => {
-  test('a renewal extends the lease, within the longest a call may last', async () => {
+  test('a renewal extends the call, within the longest a call may last', async () => {
     config.voice.live!.callMaxMinutes = 12
     const { callId } = await started()
 
@@ -311,29 +311,43 @@ describe('renew and end', () => {
       token: 'auth_tokens/t2',
       expiresAt: iso(12),
     })
-    expect(calls.get(callId)?.chargedMs).toBe(12 * MINUTE)
-    later(3)
+    // The new token is charged for all of its time, the minute it shares with the last one too.
+    expect(calls.get(callId)?.chargedMs).toBe(13 * MINUTE)
+    later(2)
     const refused = await post(`/voice-calls/${callId}/renew`)
 
     expect(refused.status).toBe(409)
     expect(await code(refused)).toBe('voice_call_too_long')
+    expect(minted).toHaveLength(2)
   })
 
-  test('ending gives back the unused lease and keeps the reported totals', async () => {
+  test('a renewal whose token cannot be minted charges nothing', async () => {
     const { callId } = await started()
 
-    later(3)
+    later(9)
+    mintFails = true
+    expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(503)
+    expect(calls.get(callId)).toMatchObject({
+      chargedMs: 10 * MINUTE,
+      leaseUntil: new Date(iso(10)),
+    })
+    mintFails = false
+    expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(200)
+  })
+
+  test('ending keeps the whole lease charged, since its token stays valid, and the reported totals', async () => {
+    const { callId } = await started()
     const ended = await post(`/voice-calls/${callId}/end`, {
       usage: { totalTokenCount: 1200, promptTokensDetails: [{ modality: 'AUDIO' }] },
     })
 
-    expect(await ended.json()).toEqual({ chargedSeconds: 180 })
+    expect(await ended.json()).toEqual({ chargedSeconds: 600 })
     expect(calls.get(callId)).toMatchObject({
-      chargedMs: 3 * MINUTE,
+      chargedMs: 10 * MINUTE,
       usage: { totalTokenCount: 1200 },
     })
     later(1)
-    expect(await (await post(`/voice-calls/${callId}/end`)).json()).toEqual({ chargedSeconds: 180 })
+    expect(await (await post(`/voice-calls/${callId}/end`)).json()).toEqual({ chargedSeconds: 600 })
     expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(409)
   })
 
@@ -359,7 +373,7 @@ describe('GET /teams/:teamId/voice-usage', () => {
     expect(await (await app.request('/voice-usage')).json()).toEqual({
       available: true,
       subscribed: true,
-      usedSeconds: 120,
+      usedSeconds: 600,
       limitSeconds: 45 * 60,
       resetsAt: '2027-01-01T00:00:00.000Z',
       billingUrl: 'https://billing.example.com',

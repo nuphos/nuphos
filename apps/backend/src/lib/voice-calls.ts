@@ -3,10 +3,10 @@
 // and the audio never passes through it. The token locks the model, the prompt and
 // the single `ask_nuphos` tool, and expires when the call's lease ends.
 //
-// Time is granted in leases of at most ten minutes. A lease counts in full until
-// the call ends and gives back what it did not use, so a client that vanishes is
-// charged its lease. A team's use in a month is the sum of its calls that started
-// in it, read from the calls themselves, with no counter beside them to drift.
+// Time is granted in leases of at most ten minutes, each charged in full when its
+// token is minted: a token can't be revoked, so ending a call early gives nothing
+// back. A team's use in a month is the sum of its calls that started in it, read
+// from the calls themselves, with no counter beside them to drift.
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
@@ -31,7 +31,7 @@ type VoiceCallDoc = {
   startedAt: Date
   /** The end of the time granted so far; the call's token expires then. */
   leaseUntil: Date
-  /** Time charged to the team: each lease in full, less what the call did not use. */
+  /** Time charged to the team: all the time each of its tokens is valid. */
   chargedMs: number
   endedAt?: Date
   /** The Live session's own usage totals, as the client reported them; for cost reports only. */
@@ -96,57 +96,62 @@ const exhausted = () =>
   new AppError(402, 'voice_minutes_exhausted', "This month's voice minutes are used up.")
 
 /**
- * Extends the call's lease by up to ten minutes, within its own maximum length and the
- * team's minutes left, and mints a token that expires with it.
+ * A token for the next stretch of the call: up to ten minutes from now, within the
+ * call's own maximum length and the team's minutes left. A token can't be revoked,
+ * so it is charged for all the time it is valid, even where it overlaps the last
+ * one, and a renewal that would not extend the call is refused before one is minted.
  */
 async function grant(call: VoiceCallDoc, now = Date.now()) {
   const { live, limitMs } = await liveFor(call.teamId)
-  const from = Math.max(call.leaseUntil.getTime(), now)
+  const floor = Math.max(call.leaseUntil.getTime(), now)
   let until = Math.min(now + LEASE_MS, call.startedAt.getTime() + live.callMaxMinutes * MINUTE_MS)
 
-  if (until <= now)
+  if (until <= floor)
     throw new AppError(409, 'voice_call_too_long', 'This call has reached its maximum length.')
   const usedMs = limitMs === undefined ? 0 : await monthUsedMs(call.teamId, call.month)
 
-  if (limitMs !== undefined) until = Math.min(until, from + limitMs - usedMs)
-  let grantedMs = Math.max(0, until - from)
+  if (limitMs !== undefined) until = Math.min(until, now + limitMs - usedMs)
+  if (until <= floor) throw exhausted()
+  const extended = await voiceCalls().updateOne(
+    { _id: call._id, leaseUntil: call.leaseUntil, endedAt: { $exists: false } },
+    { $set: { leaseUntil: new Date(until) }, $inc: { chargedMs: until - now } },
+  )
 
-  if (grantedMs > 0) {
-    const extended = await voiceCalls().updateOne(
-      { _id: call._id, leaseUntil: call.leaseUntil, endedAt: { $exists: false } },
-      { $set: { leaseUntil: new Date(from + grantedMs) }, $inc: { chargedMs: grantedMs } },
+  if (!extended.matchedCount)
+    throw new AppError(409, 'voice_call_changed', 'This call changed meanwhile. Try again.')
+  const takeBack = (from: number, to: number, ms: number) =>
+    voiceCalls().updateOne(
+      { _id: call._id, leaseUntil: new Date(from) },
+      { $set: { leaseUntil: new Date(to) }, $inc: { chargedMs: -ms } },
     )
+  // Two calls granted at once may both have counted the same minutes: give back the excess.
+  const overMs = limitMs === undefined ? 0 : (await monthUsedMs(call.teamId, call.month)) - limitMs
+  const expiresAt = until - Math.max(0, overMs)
 
-    if (!extended.matchedCount)
-      throw new AppError(409, 'voice_call_changed', 'This call changed meanwhile. Try again.')
-    // Two calls granted at once may both have counted the same minutes: give back the excess.
-    const overMs =
-      limitMs === undefined ? 0 : (await monthUsedMs(call.teamId, call.month)) - limitMs
-
-    if (overMs > 0) {
-      const backMs = Math.min(overMs, grantedMs)
-
-      await voiceCalls().updateOne(
-        { _id: call._id, leaseUntil: new Date(from + grantedMs) },
-        { $set: { leaseUntil: new Date(from + grantedMs - backMs) }, $inc: { chargedMs: -backMs } },
-      )
-      grantedMs -= backMs
-    }
+  if (expiresAt <= floor) {
+    await takeBack(until, call.leaseUntil.getTime(), until - now)
+    throw exhausted()
   }
-  const expiresAt = from + grantedMs
-
-  if (expiresAt <= now) throw exhausted()
+  if (overMs > 0) await takeBack(until, expiresAt, overMs)
+  const chargedMs = expiresAt - now
+  // No token, no charge.
+  const token = await mintLiveToken(live.geminiApiKey, live.model, expiresAt, now).catch(
+    async (error: unknown) => {
+      await takeBack(expiresAt, call.leaseUntil.getTime(), chargedMs)
+      throw error
+    },
+  )
 
   return {
     callId: call._id.toHexString(),
-    token: await mintLiveToken(live.geminiApiKey, live.model, expiresAt, now),
+    token,
     websocketUrl: LIVE_SOCKET,
     /** The Live setup the client sends must name it; the token's own setup wins anyway. */
     model: `models/${live.model}`,
     expiresAt: new Date(expiresAt).toISOString(),
-    /** The team's time left this month beyond this lease; null when unlimited. */
+    /** The team's time left this month beyond this token; null when unlimited. */
     remainingSeconds:
-      limitMs === undefined ? null : Math.max(0, Math.floor((limitMs - usedMs - grantedMs) / 1000)),
+      limitMs === undefined ? null : Math.max(0, Math.floor((limitMs - usedMs - chargedMs) / 1000)),
   }
 }
 
@@ -193,7 +198,7 @@ export async function renewVoiceCall(teamId: string, userId: string, callId: str
   return grant(call)
 }
 
-/** Ends the call and gives back the rest of its lease; ending it again changes nothing. */
+/** Ends the call, which keeps its charge; ending it again changes nothing. */
 export async function endVoiceCall(
   teamId: string,
   userId: string,
@@ -201,29 +206,18 @@ export async function endVoiceCall(
   usage?: Record<string, number>,
 ) {
   const call = await ownCall(teamId, userId, callId)
-  const now = Date.now()
-  const unusedMs = Math.max(0, call.leaseUntil.getTime() - now)
 
   if (!call.endedAt) {
     const ended = await voiceCalls().updateOne(
       { _id: call._id, leaseUntil: call.leaseUntil, endedAt: { $exists: false } },
-      {
-        $set: {
-          endedAt: new Date(now),
-          leaseUntil: new Date(Math.min(call.leaseUntil.getTime(), now)),
-          ...(usage ? { usage } : {}),
-        },
-        $inc: { chargedMs: -unusedMs },
-      },
+      { $set: { endedAt: new Date(), ...(usage ? { usage } : {}) } },
     )
 
     if (!ended.matchedCount)
       throw new AppError(409, 'voice_call_changed', 'This call changed meanwhile. Try again.')
   }
 
-  return {
-    chargedSeconds: Math.round((call.endedAt ? call.chargedMs : call.chargedMs - unusedMs) / 1000),
-  }
+  return { chargedSeconds: Math.round(call.chargedMs / 1000) }
 }
 
 /** What Settings shows: this month's use against the limit, and where to change plans. */
