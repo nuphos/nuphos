@@ -161,7 +161,7 @@ useAgentDb({
           titleManuallySet: false,
         } as never)
       : null,
-  updateConversationTitle: async (sessionId, userId, title) => {
+  updateConversationTitle: async (sessionId, userId, _teamId, title) => {
     named.push(title)
 
     return sessionId === 'c' && userId === 'u' && !userRenamed

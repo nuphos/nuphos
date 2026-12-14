@@ -7,7 +7,7 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 
-import { renameConversation } from './maintenance'
+import { renameConversation, updateConversationTitle } from './maintenance'
 import { agentConversations } from './shared'
 import { syncConversationTranscriptUnlocked } from './transcript'
 
@@ -83,5 +83,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('titles in an encrypted team', ()
     )
     expect(await renameConversation(sessionId, USER, teamId, `${SEALED}Zw`)).toBe(true)
     expect((await stored(ENCRYPTED))?.title).toBe(`${SEALED}Zw`)
+  })
+
+  test('an agent naming a conversation from before encryption keeps it unnamed', async () => {
+    const sessionId = 'titles-before-encryption'
+    const teamId = ENCRYPTED.toHexString()
+
+    await agentConversations().insertOne({ sessionId, userId: USER, teamId, title: '' } as never)
+
+    expect(await updateConversationTitle(sessionId, USER, teamId, 'Rotate the password')).toBe(
+      false,
+    )
+    expect((await agentConversations().findOne({ sessionId }))?.title).toBe('')
+    expect(await updateConversationTitle(sessionId, USER, teamId, SEALED)).toBe(true)
+    expect((await agentConversations().findOne({ sessionId }))?.title).toBe(SEALED)
   })
 })
