@@ -1,0 +1,200 @@
+import { MongoServerError, ObjectId } from 'mongodb'
+
+import { config } from '@/config'
+import { AppError } from '@/lib/errors'
+import { teams } from '@/lib/identity/shared'
+import { monidRuns, monidSpend } from '@/models/monid'
+
+export const MICRO_USD = 1_000_000
+// Long enough for a late cost report to still find the month it settles into.
+const KEEP_MS = 62 * 24 * 60 * 60 * 1000
+
+/** What a run reserved: the month it came from and how much it may spend. */
+export type MonidHold = { teamId: string; period: string; microUsd: number }
+
+const periodOf = (now: Date) => now.toISOString().slice(0, 7)
+const spendId = (teamId: string, period: string) => `${teamId}:${period}`
+
+function resetsAt(period: string): Date {
+  // The 1-based month of `YYYY-MM` is, as a 0-based month, the next one.
+  return new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 1))
+}
+
+/** The team's monthly Monid budget in micro-USD; the deployment default when the team has none. */
+export async function monidMonthlyBudget(teamId: string): Promise<number> {
+  const team = await teams().findOne(
+    { _id: new ObjectId(teamId) },
+    { projection: { monidMonthlyIncludedUsd: 1 } },
+  )
+
+  return Math.floor(
+    (team?.monidMonthlyIncludedUsd ?? config.monid.defaultMonthlyIncludedUsd) * MICRO_USD,
+  )
+}
+
+export async function monidUsage(teamId: string, now = new Date()) {
+  const period = periodOf(now)
+  const [budget, spend] = await Promise.all([
+    monidMonthlyBudget(teamId),
+    monidSpend().findOne({ _id: spendId(teamId, period) }),
+  ])
+
+  return {
+    period,
+    includedUsd: budget / MICRO_USD,
+    spentUsd: (spend?.spentMicroUsd ?? 0) / MICRO_USD,
+    heldUsd: (spend?.heldMicroUsd ?? 0) / MICRO_USD,
+    resetsAt: resetsAt(period).toISOString(),
+  }
+}
+
+/**
+ * Holds up to `wantMicroUsd` of what is left of this month's budget for one run.
+ * The hold is the run's `maxCost`, so a run cannot be sent for more than remains;
+ * the conditional `$inc` keeps concurrent runs from holding more than the budget.
+ */
+export async function reserveMonidBudget(
+  teamId: string,
+  wantMicroUsd: number,
+  now = new Date(),
+): Promise<MonidHold> {
+  const budget = await monidMonthlyBudget(teamId)
+
+  if (budget <= 0) {
+    throw new AppError(402, 'monid_not_included', "Monid is not included in this team's plan.")
+  }
+  const period = periodOf(now)
+  const _id = spendId(teamId, period)
+  const exhausted = () => {
+    const resets = resetsAt(period).toISOString()
+
+    return new AppError(
+      402,
+      'monid_budget_exhausted',
+      `This team has used its included Monid budget for ${period}. It resets on ${resets.slice(0, 10)} UTC.`,
+      { resetsAt: resets },
+    )
+  }
+
+  try {
+    await monidSpend().updateOne(
+      { _id },
+      {
+        $setOnInsert: {
+          teamId,
+          period,
+          spentMicroUsd: 0,
+          heldMicroUsd: 0,
+          expiresAt: new Date(resetsAt(period).getTime() + KEEP_MS),
+        },
+      },
+      { upsert: true },
+    )
+  } catch (error) {
+    // Another request may insert the same month concurrently.
+    if (!(error instanceof MongoServerError && error.code === 11000)) throw error
+  }
+  const spend = await monidSpend().findOne({ _id })
+  const left = budget - (spend?.spentMicroUsd ?? 0) - (spend?.heldMicroUsd ?? 0)
+
+  if (left <= 0) throw exhausted()
+  const microUsd = Math.min(Math.max(0, Math.floor(wantMicroUsd)), left)
+
+  if (microUsd > 0) {
+    const held = await monidSpend().updateOne(
+      {
+        _id,
+        $expr: { $lte: [{ $add: ['$spentMicroUsd', '$heldMicroUsd', microUsd] }, budget] },
+      },
+      { $inc: { heldMicroUsd: microUsd } },
+    )
+
+    if (held.modifiedCount !== 1) throw exhausted()
+  }
+
+  return { teamId, period, microUsd }
+}
+
+/** Gives back a hold whose run was never created. */
+export async function releaseMonidHold({ teamId, period, microUsd }: MonidHold): Promise<void> {
+  if (microUsd <= 0) return
+  await monidSpend().updateOne(
+    { _id: spendId(teamId, period), heldMicroUsd: { $gte: microUsd } },
+    { $inc: { heldMicroUsd: -microUsd } },
+  )
+}
+
+/**
+ * Records the run a hold was sent for, so its cost settles against that hold
+ * whenever it is reported. A run already recorded keeps its first hold.
+ */
+export async function trackMonidRun(runId: string, hold: MonidHold, now = new Date()) {
+  try {
+    await monidRuns().insertOne({
+      _id: runId,
+      teamId: hold.teamId,
+      period: hold.period,
+      heldMicroUsd: hold.microUsd,
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + KEEP_MS),
+    })
+  } catch (error) {
+    if (!(error instanceof MongoServerError && error.code === 11000)) throw error
+    await releaseMonidHold(hold)
+  }
+}
+
+/**
+ * Moves a run's hold to its reported cost, once. A run that is unknown or
+ * already settled changes nothing, so every report of the same run is safe.
+ */
+export async function settleMonidRun(teamId: string, runId: string, costMicroUsd: number) {
+  const run = await monidRuns().findOneAndUpdate(
+    { _id: runId, teamId, settledAt: { $exists: false } },
+    { $set: { settledAt: new Date(), costMicroUsd } },
+  )
+
+  if (!run) return false
+  await monidSpend().updateOne(
+    { _id: spendId(teamId, run.period) },
+    { $inc: { heldMicroUsd: -run.heldMicroUsd, spentMicroUsd: costMicroUsd } },
+  )
+
+  return true
+}
+
+const UNIT_MICRO_USD: Record<string, number> = {
+  MICRO_DOLLAR: 1,
+  CENT: 10_000,
+  DOLLAR: MICRO_USD,
+}
+const FINISHED = new Set(['COMPLETED', 'FAILED', 'BLOCKED', 'STOPPED', 'TIMED_OUT'])
+
+/**
+ * A run Monid reports as finished, with the cost it billed in micro-USD; null
+ * while it is still going or when its cost is missing.
+ */
+export function finishedMonidRun(body: unknown): { runId: string; costMicroUsd: number } | null {
+  const run = body as {
+    runId?: unknown
+    status?: unknown
+    billing?: { reportedCost?: { currency?: unknown; value?: unknown; unit?: unknown } }
+  } | null
+  const cost = run?.billing?.reportedCost
+  const scale = typeof cost?.unit === 'string' ? UNIT_MICRO_USD[cost.unit] : undefined
+
+  if (
+    typeof run?.runId !== 'string' ||
+    typeof run.status !== 'string' ||
+    !FINISHED.has(run.status) ||
+    cost?.currency !== 'USD' ||
+    !scale ||
+    typeof cost.value !== 'number' ||
+    !Number.isSafeInteger(cost.value) ||
+    cost.value < 0
+  ) {
+    return null
+  }
+
+  return { runId: run.runId, costMicroUsd: cost.value * scale }
+}
