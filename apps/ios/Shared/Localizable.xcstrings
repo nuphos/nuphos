@@ -4188,6 +4188,58 @@
         }
       }
     },
+    "Add, change and pause uptime monitors" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir, cambiar y pausar monitores de disponibilidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter, modifier et mettre en pause des moniteurs de disponibilité"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menambah, mengubah, dan menjeda monitor uptime"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稼働監視モニターを追加、変更、一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가동 시간 모니터 추가, 변경, 일시 중지"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่ม แก้ไข และหยุดการตรวจสอบสถานะออนไลน์ชั่วคราว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加、更改和暂停可用性监控"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增、變更和暫停可用性監控"
+          }
+        }
+      }
+    },
     "Active" : {
       "localizations" : {
         "es" : {
@@ -4392,6 +4444,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autorisez l'accès à Photos dans Réglages."
+          }
+        }
+      }
+    },
+    "Ask an administrator" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta a un administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander à un administrateur"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanya administrator"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者に依頼"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자에게 요청"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอผู้ดูแลระบบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请管理员处理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請管理員處理"
           }
         }
       }
@@ -7209,58 +7313,6 @@
         }
       }
     },
-    "Ask an admin" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pídelo a un administrador"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demander à un admin"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta admin"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理者に依頼"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "관리자에게 요청"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอผู้ดูแล"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请管理员处理"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請管理員處理"
-          }
-        }
-      }
-    },
     "Ask an administrator to sign in" : {
       "localizations" : {
         "es" : {
@@ -9281,6 +9333,58 @@
         }
       }
     },
+    "Can" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peut"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "できること"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "할 수 있는 작업"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以"
+          }
+        }
+      }
+    },
     "Can reply" : {
       "localizations" : {
         "es" : {
@@ -9698,6 +9802,58 @@
         }
       }
     },
+    "Can’t" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne peut pas"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak bisa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "できないこと"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "할 수 없는 작업"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不可以"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不可以"
+          }
+        }
+      }
+    },
     "Change" : {
       "localizations" : {
         "es" : {
@@ -9746,6 +9902,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "變更"
+          }
+        }
+      }
+    },
+    "Change %@ to %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cambiar a %1$@ a %2$@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer %1$@ en %2$@ ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubah %1$@ menjadi %2$@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ を%2$@に変更しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님을 %2$@(으)로 변경할까요?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปลี่ยน %1$@ เป็น%2$@ใช่ไหม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 %1$@ 更改为%2$@？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要將 %1$@ 變更為%2$@嗎？"
           }
         }
       }
@@ -10006,6 +10214,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chart"
+          }
+        }
+      }
+    },
+    "Chat with Bots and work in tasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chatear con los Bots y trabajar en tareas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discuter avec les Bots et travailler dans les tâches"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengobrol dengan Bot dan bekerja di tugas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボットとチャットし、タスクで作業"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "봇과 대화하고 태스크에서 작업"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชตกับบอทและทำงานในงานต่างๆ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与 Bot 对话并在任务中工作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與 Bot 對話並在任務中工作"
           }
         }
       }
@@ -14286,6 +14546,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先在 Nuphos Desktop 的「連接器」中連接。"
+          }
+        }
+      }
+    },
+    "Connect or remove cloud accounts, clusters, databases and other integrations" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar o quitar cuentas de nube, clústeres, bases de datos y otras integraciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecter ou retirer des comptes cloud, clusters, bases de données et autres intégrations"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghubungkan atau menghapus akun cloud, kluster, database, dan integrasi lain"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラウドアカウント、クラスター、データベースなどの連携を接続・削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클라우드 계정, 클러스터, 데이터베이스 및 기타 연동 연결 또는 제거"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อหรือนำบัญชีคลาวด์ คลัสเตอร์ ฐานข้อมูล และการเชื่อมต่ออื่นๆ ออก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接或移除云账号、集群、数据库和其他集成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連接或移除雲端帳號、叢集、資料庫和其他整合"
           }
         }
       }
@@ -18868,6 +19180,58 @@
         }
       }
     },
+    "Create and edit Boards, designs, architecture diagrams and team dashboards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear y editar Tableros, diseños, diagramas de arquitectura y paneles del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer et modifier des Boards, des designs, des diagrammes d’architecture et des tableaux de bord d’équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuat dan mengedit Boards, desain, diagram arsitektur, dan dasbor tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボード、デザイン、アーキテクチャ図、チームダッシュボードを作成・編集"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보드, 디자인, 아키텍처 다이어그램, 팀 대시보드 만들기 및 편집"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างและแก้ไข Boards ดีไซน์ แผนภาพสถาปัตยกรรม และแดชบอร์ดของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建和编辑看板、设计、架构图和团队仪表盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立和編輯看板、設計、架構圖和團隊儀表板"
+          }
+        }
+      }
+    },
     "Create computer" : {
       "localizations" : {
         "es" : {
@@ -19072,6 +19436,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立團隊"
+          }
+        }
+      }
+    },
+    "Create Triggers that start work on a schedule or an event" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear Disparadores que inician trabajo según un horario o un evento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer des Déclencheurs qui lancent du travail selon un horaire ou un événement"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuat Pemicu yang memulai pekerjaan sesuai jadwal atau peristiwa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュールやイベントで作業を開始するトリガーを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정이나 이벤트에 따라 작업을 시작하는 트리거 만들기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างทริกเกอร์ที่เริ่มงานตามกำหนดเวลาหรือเหตุการณ์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建按计划或事件启动工作的触发器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立依排程或事件啟動工作的觸發條件"
           }
         }
       }
@@ -20705,6 +21121,58 @@
         }
       }
     },
+    "Draft, approve and run database changes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactar, aprobar y ejecutar cambios en bases de datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédiger, approuver et exécuter des modifications de base de données"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menyusun, menyetujui, dan menjalankan perubahan database"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データベースの変更を作成、承認、実行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터베이스 변경 사항 작성, 승인, 실행"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ร่าง อนุมัติ และเรียกใช้การเปลี่ยนแปลงฐานข้อมูล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起草、批准和执行数据库变更"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "草擬、核准和執行資料庫變更"
+          }
+        }
+      }
+    },
     "Drafted replies to 3 emails" : {
       "localizations" : {
         "es" : {
@@ -21221,6 +21689,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯者"
+          }
+        }
+      }
+    },
+    "Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edita el trabajo compartido del equipo y usa sus credenciales, pero no puede conectar integraciones ni gestionar miembros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifie le travail partagé de l’équipe et utilise ses identifiants, mais ne peut pas connecter d’intégrations ni gérer les membres."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengedit pekerjaan bersama tim dan memakai kredensialnya, tetapi tidak bisa menghubungkan integrasi atau mengelola anggota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームの共有コンテンツを編集し、認証情報を使用できますが、連携の接続やメンバーの管理はできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 공유 작업을 편집하고 자격 증명을 사용할 수 있지만, 연동을 연결하거나 멤버를 관리할 수는 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แก้ไขงานที่ทีมแชร์และใช้ข้อมูลรับรองของทีมได้ แต่เพิ่มการเชื่อมต่อหรือจัดการสมาชิกไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可编辑团队共享的内容并使用团队凭据，但不能连接集成或管理成员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可編輯團隊共用的內容並使用團隊憑證，但不能連接整合或管理成員。"
           }
         }
       }
@@ -22002,6 +22522,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這裡的每個人都會看到每則訊息，並自己決定要不要回覆，就像一般的群組聊天。"
+          }
+        }
+      }
+    },
+    "Everything an Editor can do, plus members, integrations and team settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que puede hacer un Editor, además de gestionar miembros, integraciones y la configuración del equipo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ce que peut faire un Éditeur, plus la gestion des membres, des intégrations et des paramètres de l’équipe."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua yang bisa dilakukan Editor, ditambah mengelola anggota, integrasi, dan pengaturan tim."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編集者ができることすべてに加え、メンバー、連携、チーム設定を管理できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집자가 할 수 있는 모든 작업과 함께 멤버, 연동, 팀 설정을 관리합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำได้ทุกอย่างที่ผู้แก้ไขทำได้ พร้อมจัดการสมาชิก การเชื่อมต่อ และการตั้งค่าทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可执行编辑者的所有操作，并管理成员、集成和团队设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可執行編輯者的所有操作，並管理成員、整合和團隊設定。"
           }
         }
       }
@@ -25369,6 +25941,58 @@
         }
       }
     },
+    "Invite people, change roles and remove members" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitar personas, cambiar roles y quitar miembros"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter des personnes, changer les rôles et retirer des membres"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengundang orang, mengubah peran, dan menghapus anggota"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ユーザーの招待、ロールの変更、メンバーの削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사람 초대, 역할 변경, 멤버 제거"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชิญผู้คน เปลี่ยนบทบาท และนำสมาชิกออก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请他人、更改角色和移除成员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀請他人、變更角色和移除成員"
+          }
+        }
+      }
+    },
     "Invitation sent again to %@." : {
       "localizations" : {
         "es" : {
@@ -28026,6 +28650,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "管理電腦與執行環境"
+          }
+        }
+      }
+    },
+    "Manage webhooks, MCP servers, runtimes and allowed email domains" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar webhooks, servidores MCP, entornos de ejecución y dominios de correo permitidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer les webhooks, serveurs MCP, environnements d’exécution et domaines e-mail autorisés"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengelola webhook, server MCP, runtime, dan domain email yang diizinkan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook、MCP サーバー、ランタイム、許可するメールドメインを管理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹훅, MCP 서버, 런타임, 허용된 이메일 도메인 관리"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จัดการ Webhook เซิร์ฟเวอร์ MCP รันไทม์ และโดเมนอีเมลที่อนุญาต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理 Webhook、MCP servers、运行环境和允许的电子邮件域名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理 Webhook、MCP servers、執行環境和允許的電子郵件網域"
           }
         }
       }
@@ -38803,6 +39479,58 @@
         }
       }
     },
+    "Rename the team and change its picture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el nombre y la imagen del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer l’équipe et changer son image"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengganti nama dan gambar tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チーム名と画像を変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀 이름과 사진 변경"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปลี่ยนชื่อและรูปภาพของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名团队并更换图片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名團隊並更換圖片"
+          }
+        }
+      }
+    },
     "Rent a computer from Nuphos" : {
       "localizations" : {
         "es" : {
@@ -40733,6 +41461,58 @@
         }
       }
     },
+    "Run read-only queries on the team’s databases" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar consultas de solo lectura en las bases de datos del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécuter des requêtes en lecture seule sur les bases de données de l’équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menjalankan kueri hanya-baca di database tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームのデータベースに読み取り専用のクエリを実行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 데이터베이스에 읽기 전용 쿼리 실행"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เรียกใช้คิวรีแบบอ่านอย่างเดียวกับฐานข้อมูลของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对团队的数据库执行只读查询"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對團隊的資料庫執行唯讀查詢"
+          }
+        }
+      }
+    },
     "Role" : {
       "localizations" : {
         "es" : {
@@ -42395,6 +43175,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看先前與 %@ 的對話"
+          }
+        }
+      }
+    },
+    "See the team’s members, Boards, dashboards and connected accounts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver los miembros, Tableros, paneles y cuentas conectadas del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les membres, Boards, tableaux de bord et comptes connectés de l’équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melihat anggota, Boards, dasbor, dan akun terhubung tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームのメンバー、ボード、ダッシュボード、接続済みアカウントを閲覧"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 멤버, 보드, 대시보드, 연결된 계정 보기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูสมาชิก Boards แดชบอร์ด และบัญชีที่เชื่อมต่อของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看团队的成员、看板、仪表盘和已连接的账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看團隊的成員、看板、儀表板和已連接的帳號"
+          }
+        }
+      }
+    },
+    "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve el trabajo del equipo, chatea con los Bots y ejecuta consultas de solo lectura en bases de datos, pero no puede editar el trabajo compartido ni usar credenciales de nube, Kubernetes o Git."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voit le travail de l’équipe, discute avec les Bots et exécute des requêtes en lecture seule sur les bases de données, mais ne peut pas modifier le travail partagé ni utiliser les identifiants cloud, Kubernetes ou Git."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melihat pekerjaan tim, mengobrol dengan Bot, dan menjalankan kueri database hanya-baca, tetapi tidak bisa mengedit pekerjaan bersama atau memakai kredensial cloud, Kubernetes, atau Git."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームのコンテンツを閲覧し、ボットとチャットし、データベースに読み取り専用のクエリを実行できますが、共有コンテンツの編集やクラウド、Kubernetes、Git の認証情報の使用はできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 작업을 보고 봇과 대화하며 데이터베이스에 읽기 전용 쿼리를 실행할 수 있지만, 공유 작업을 편집하거나 클라우드, Kubernetes, Git 자격 증명을 사용할 수는 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูงานของทีม แชตกับบอท และเรียกใช้คิวรีฐานข้อมูลแบบอ่านอย่างเดียวได้ แต่แก้ไขงานที่แชร์หรือใช้ข้อมูลรับรองคลาวด์ Kubernetes หรือ Git ไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以查看团队的内容、与 Bot 对话，并对数据库执行只读查询，但不能编辑共享内容，也不能使用云、Kubernetes 或 Git 凭据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以查看團隊的內容、與 Bot 對話，並對資料庫執行唯讀查詢，但不能編輯共用內容，也不能使用雲端、Kubernetes 或 Git 憑證。"
           }
         }
       }
@@ -56940,6 +57824,58 @@
         }
       }
     },
+    "Use the team’s cloud, Kubernetes and Git credentials" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar las credenciales de nube, Kubernetes y Git del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les identifiants cloud, Kubernetes et Git de l’équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memakai kredensial cloud, Kubernetes, dan Git tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームのクラウド、Kubernetes、Git の認証情報を使用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 클라우드, Kubernetes, Git 자격 증명 사용"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ข้อมูลรับรองคลาวด์ Kubernetes และ Git ของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用团队的云、Kubernetes 和 Git 凭据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用團隊的雲端、Kubernetes 和 Git 憑證"
+          }
+        }
+      }
+    },
     "Use this iPhone" : {
       "localizations" : {
         "en" : {
@@ -57817,7 +58753,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Penampil"
+            "value" : "Peninjau"
           }
         },
         "ja" : {
@@ -57829,7 +58765,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "열람자"
+            "value" : "뷰어"
           }
         },
         "th" : {
@@ -60492,6 +61428,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寫入檔案"
+          }
+        }
+      }
+    },
+    "Write the team’s skills, instructions and memories" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribir las habilidades, instrucciones y memorias del equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédiger les compétences, instructions et mémoires de l’équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menulis skill, instruksi, dan memori tim"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームのスキル、指示、メモリを書き込み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 스킬, 지침, 메모리 작성"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เขียนทักษะ คำสั่ง และความจำของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编写团队的技能、指令和记忆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撰寫團隊的技能、指示和記憶"
           }
         }
       }
