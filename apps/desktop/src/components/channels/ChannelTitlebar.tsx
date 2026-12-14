@@ -70,7 +70,6 @@ export function ChannelTitlebar({
           key={channelId}
           sessionId={channelId}
           teamId={teamId}
-          title={title}
           currentUserId={user.id}
           canManage={detail?.isOwner === true || detail?.canManage === true}
           onOpenComputers={onOpenComputers}
