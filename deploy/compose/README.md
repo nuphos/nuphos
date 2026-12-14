@@ -227,8 +227,9 @@ delivered is retried twice, then dropped with one `backend.telemetry.send_failed
 log line; it never blocks a request.
 
 The Desktop and iOS apps send usage analytics only while they are connected to
-Nuphos Cloud. Connected to your instance they send none, and Desktop crash
-reports go to your own backend.
+Nuphos Cloud. Connected to your instance they send none. Desktop crash reports
+are off until a user turns them on, go to your own backend, and are deleted
+from storage 7 days after they arrive.
 
 ## Reset
 
