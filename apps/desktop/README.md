@@ -63,14 +63,14 @@ screenshots, through each tab's `webContents` (`local-runtime/browser-tabs.ts`).
 It is gated like `local_exec` — the owner's own conversations, on a selected
 device with local exec allowed — and opens no debugging port.
 
-### Box desktops
+### Desktops on computers from Nuphos
 
-On a Linux Box every conversation gets a `nuphos-desktop` MCP server
-(`local-runtime/desktop-session.mjs`). They all share the Box's one desktop,
+On a Linux computer from Nuphos every conversation gets a `nuphos-desktop` MCP server
+(`local-runtime/desktop-session.mjs`). They all share the computer's one desktop,
 which the first tool call brings up if it is not running yet, not when a session
 starts. Agents open apps from the XFCE panel's launchers; their desktop guidance
-is in the backend runtime prompt, so a
-Box's `AGENTS.md` needs none. A Box starts from instabox's `agent-browser`
+is in the backend runtime prompt, so its
+`AGENTS.md` needs none. It starts from instabox's `agent-browser`
 template, and its install adds grok and the newest CLI, which fetches the
 newest runtime bundle, so nothing is built or kept by hand.
 

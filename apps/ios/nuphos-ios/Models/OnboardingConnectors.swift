@@ -133,15 +133,15 @@ enum OnboardingConnectors {
         return names.count == 2 ? "\(head[0]) and \(last)" : "\(head.joined(separator: ", ")), and \(last)"
     }
 
-    /// The first message: who the Bot is, that the Box is a trial, then what to do first. Every
+    /// The first message: who the Bot is, that the computer is a trial, then what to do first. Every
     /// picked tool is named with its button; one pick says what the Bot will do with it.
     static func greeting(traditionalChinese zh: Bool, connectors: [Tool]) -> String {
         let introduction = zh
-            ? "歡迎！這是 Nuphos 送你的第一台 Box，也就是一台雲端電腦。它附有免費 AI 試用額度，讓你先交給我一件小事，看看 Bot 能怎麼幫你。"
-            : "Welcome! This is your first Box, a cloud computer from Nuphos. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do."
+            ? "歡迎！這是 Nuphos 送你的第一台雲端電腦。它附有免費 AI 試用額度，讓你先交給我一件小事，看看 Bot 能怎麼幫你。"
+            : "Welcome! This is your first computer from Nuphos, running in the cloud. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do."
         let trial = zh
-            ? "這台 Box 是暫時給你試用的。等你想繼續使用，我再帶你連接自己的 AI 訂閱或電腦。"
-            : "This Box is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer."
+            ? "這台雲端電腦是暫時給你試用的。等你想繼續使用，我再帶你連接自己的 AI 訂閱或電腦。"
+            : "This computer is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer."
         return [introduction, trial, invitation(zh: zh, connectors: connectors)].joined(separator: "\n\n")
     }
 
@@ -175,7 +175,7 @@ enum OnboardingConnectors {
         let selected = connectors.map { "\($0.title) (\($0.key))" }.joined(separator: ", ")
         var lines = [
             "iOS onboarding:",
-            "The user has a temporary starter Box with free AI trial credit. Do not quote a dollar amount or push them to connect their own subscription or computer before trying it.",
+            "The user has a temporary free computer with free AI trial credit. Do not quote a dollar amount or push them to connect their own subscription or computer before trying it.",
             "Connector interests: \(selected.isEmpty ? "none selected" : selected).",
             "These are interests only. The iOS onboarding chat offers buttons that start authorization and give this Bot access. If they ask to connect an onboarding connector, point them to its button and wait for confirmation. Never claim access until verified.",
         ]

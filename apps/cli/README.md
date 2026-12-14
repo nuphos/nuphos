@@ -53,14 +53,14 @@ change the name and avatar its messages show, and nothing else, with
 
 The first run
 signs in through the browser and, if you are not in a team yet, asks for a
-name and creates one. Add a Box or connect your own computer in Nuphos, then sign in an existing runtime:
+name and creates one. Rent a computer from Nuphos or connect your own in Nuphos, then sign in an existing runtime:
 
 ```sh
 nuphos team "Acme" --create           # create a team and make it the default
 nuphos agents "Claude Code" --login   # sign a Cloud runtime in again
 ```
 
-Add a Box or connect your own computer in Nuphos. Signing in
+Rent a computer from Nuphos or connect your own in Nuphos. Signing in
 opens the provider's page; paste the code it shows back into the terminal.
 
 Every TUI action is also a command that needs no terminal, for scripts and
@@ -347,7 +347,7 @@ Every computer running local runtimes monitors host memory every five seconds by
   processes spawned by runtimes largest RSS first (verifying PID identity before `SIGTERM` and
   `SIGKILL`, and keeping `openab`, agent cores, adapters, and MCP servers online). If the
   separate **Also stop all Docker containers above 90%** switch is enabled (on by default on
-  Nuphos Boxes, off by default on personal computers) and memory stays above 90%, runs
+  computers from Nuphos, off by default on other computers) and memory stays above 90%, runs
   `docker stop --time 5` on every running Docker container on the computer.
 - **Above 95% host memory**: if memory still stays above 95%, sends `SIGTERM` (then `SIGKILL`
   after a 5-second grace) to all `openab` runtimes so they save session state and restart clean
