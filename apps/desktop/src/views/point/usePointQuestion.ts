@@ -215,11 +215,11 @@ export function usePointQuestion() {
 
   async function send() {
     if (!ask || !team || !question.trim()) return
-    const into = target === 'current' ? ask.sessionId : null
+    const current = target === 'current'
 
-    if (!(await window.api.pointHudSend(question, team.id, into))) return
+    if (!(await window.api.pointHudSend(question, team.id, current))) return
     live.current = 0
-    setStage({ kind: 'sent', into: into ? (task ?? '') : null })
+    setStage({ kind: 'sent', into: current ? (task ?? '') : null })
   }
 
   // Main's keys: a new question, Escape, and the shortcut again, which stops the recording.

@@ -22,6 +22,7 @@ import { focusedAppWindow, showMainWindow } from './windows'
 
 import type { PointAsk, PointHudEvent, PointState } from '../../src/api/app-types'
 import type { PointCapture } from './point-and-ask-core.ts'
+import type { IpcMainInvokeEvent } from 'electron'
 
 // Point and Ask's switch, shortcut and HUD (point-and-ask-core.ts). The HUD is one transparent
 // panel over the display the pointer was on: it draws the marker, the outline and the card, and
@@ -141,30 +142,40 @@ const pointAndAsk = createPointAndAsk({
   remove: (file) => void fs.promises.rm(file, { force: true }),
 })
 
-/** The HUD's calls: read the question on screen, send it, or let it go. */
-export const pointHud = {
-  ask: () => ask,
-  send(question: string, teamId: string, sessionId: string | null) {
-    if (ask) ask.teamId = teamId
+/** Ends the question, or the Sent notice; an unsent picture is discarded. */
+function closeHud() {
+  pointAndAsk.cancel()
+  ask = null
+  hud?.hide()
+}
 
-    return pointAndAsk.send(question, sessionId)
-  },
-  /** Ends the question, or the Sent notice; an unsent picture is discarded. */
-  close() {
-    pointAndAsk.cancel()
-    ask = null
-    hud?.hide()
-  },
-  retry: () => pointAndAsk.retry(),
+/** A HUD call, answered only when the HUD makes it: no other page sees the picture. */
+function fromHud<A extends unknown[], R>(call: (...args: A) => R) {
+  return (e: IpcMainInvokeEvent, ...args: A) =>
+    hud && !hud.isDestroyed() && e.sender === hud.webContents ? call(...args) : undefined
+}
+
+/** The HUD's calls: read the question on screen, send it, or let it go. */
+export const pointHudChannels = {
+  'point:hudAsk': fromHud(() => ask),
+  /** Into the task open when the question was asked (`current`), or a new one. */
+  'point:hudSend': fromHud((question: unknown, teamId: unknown, current: unknown) => {
+    if (!ask || typeof question !== 'string' || typeof teamId !== 'string') return false
+    ask.teamId = teamId
+
+    return pointAndAsk.send(question, current === true ? ask.sessionId : null)
+  }),
+  'point:hudClose': fromHud(closeHud),
+  'point:hudRetry': fromHud(() => pointAndAsk.retry()),
   /** The HUD takes clicks only over its card; everywhere else they reach the app below. */
-  capturesMouse(captures: boolean) {
-    hud?.setIgnoreMouseEvents(!captures, { forward: true })
-  },
-  openNuphos(appPath: string | null) {
-    if (appPath) void openAppPath(appPath)
+  'point:hudMouse': fromHud((captures: unknown) =>
+    hud?.setIgnoreMouseEvents(captures !== true, { forward: true }),
+  ),
+  'point:hudOpenNuphos': fromHud((appPath: unknown) => {
+    if (typeof appPath === 'string' && appPath.startsWith('/')) void openAppPath(appPath)
     else showMainWindow()
-  },
-  openMicrophoneSettings: () => shell.openExternal(MICROPHONE_SETTINGS),
+  }),
+  'point:hudMicrophoneSettings': fromHud(() => shell.openExternal(MICROPHONE_SETTINGS)),
 }
 
 function readEnabled() {
@@ -193,7 +204,7 @@ export function setPointEnabled(enabled: boolean): PointState {
   if (supported) {
     fs.writeFileSync(preferenceFile(), JSON.stringify({ enabled }), 'utf8')
     pointAndAsk.setEnabled(enabled)
-    if (!enabled) pointHud.close()
+    if (!enabled) closeHud()
   }
 
   return pointState()

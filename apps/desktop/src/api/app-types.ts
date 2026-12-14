@@ -222,8 +222,9 @@ export type PointAsk = {
 export type WindowPointHudApi = {
   pointHudAsk(): Promise<PointAsk | null>
   onPointHud(listener: (event: PointHudEvent) => void): () => void
-  /** False when there is no picture or no question to send. */
-  pointHudSend(question: string, teamId: string, sessionId: string | null): Promise<boolean>
+  /** Into the task open when it was asked (`current`), or a new one. False when there is no
+   * picture or no question to send. */
+  pointHudSend(question: string, teamId: string, current: boolean): Promise<boolean>
   pointHudClose(): Promise<void>
   pointHudRetry(): Promise<void>
   pointHudCapturesMouse(captures: boolean): Promise<void>
