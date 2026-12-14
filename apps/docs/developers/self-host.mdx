@@ -126,7 +126,9 @@ deployment. See the [IAM trust model](/security/iam-trust).
 
 - A self-hosted server cannot rent a Box (cloud computer). Run your runtimes on
   your own machines instead.
-- The guides deploy without Redis, so scheduled Triggers do not run.
+- The Docker Compose and Railway guides deploy without Redis, so scheduled
+  Triggers do not run there. The Helm chart runs Valkey, or connects to your
+  own Redis. See the [Helm guide](/developers/helm#more-than-one-backend-replica).
 - The backend's own model calls, such as Task titles and starter suggestions,
   need model credentials the guides do not set up. Chat on a runtime works
   without them.

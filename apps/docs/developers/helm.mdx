@@ -232,9 +232,14 @@ Some notes on each part:
   `backend.extraVolumes` and `backend.extraVolumeMounts` and name it in the
   connection string with `tlsCAFile`.
 - **Redis.** Use any Valkey, Redis or Dragonfly server. The URL looks like
-  `redis://[user:password@]host:port/db`, or `rediss://` for TLS. Set only one
-  of `valkey.enabled`, `redis.url` and `redis.urlSecret.name`. There is no
-  Sentinel option: give the backend the single address your provider hands out.
+  `redis://[user:password@]host:port/db`, or `rediss://` for TLS. Without a
+  password in the URL, the backend uses `REDIS_PASSWORD`. Set only one of
+  `valkey.enabled`, `redis.url` and `redis.urlSecret.name`. There is no
+  Sentinel option in the chart: give the backend the single address your
+  provider hands out. The chart passes it as `ATLAS_REDIS_URL`, which turns
+  Redis on and wins over `ATLAS_REDIS_SENTINELS` if both are set. Redis is what
+  runs scheduled Triggers and background queues, and what lets replies stream
+  across more than one backend replica.
 - **S3 storage.** Any S3-compatible service works, such as Amazon S3,
   Cloudflare R2 or MinIO. Create the three buckets before you install. Create
   the journal bucket with Object Lock turned on, because the backend writes to
@@ -352,8 +357,8 @@ kubectl -n nuphos create secret generic nuphos-connectors \
   --from-literal=GITHUB_APP_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
   --from-literal=GITHUB_APP_SETUP_REDIRECT=nuphos://github-callback \
   --from-literal=GITHUB_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-  --from-literal=SLACK_CLIENT_ID='<client id>' \
-  --from-literal=SLACK_CLIENT_SECRET='<client secret>' \
+  --from-literal=SLACK_OAUTH_CLIENT_ID='<client id>' \
+  --from-literal=SLACK_OAUTH_CLIENT_SECRET='<client secret>' \
   --from-literal=SLACK_SIGNING_SECRET='<signing secret>' \
   --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://api.example.com/slack-app/setup \
   --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
@@ -407,7 +412,7 @@ Create a Slack app. Turn on **Agents & AI Apps** first, because the
 
 | Variable | Needed | Value |
 | --- | --- | --- |
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Yes | From **Basic Information** |
+| `SLACK_OAUTH_CLIENT_ID`, `SLACK_OAUTH_CLIENT_SECRET` | Yes | From **Basic Information** |
 | `SLACK_SIGNING_SECRET` | Yes | From **Basic Information** |
 | `SLACK_OAUTH_SETUP_REDIRECT` | Yes | `https://api.example.com/slack-app/setup` |
 | `SLACK_TOKEN_ENCRYPTION_KEY` | Yes | An encryption key. Falls back to `LINEAR_TOKEN_ENCRYPTION_KEY`. |
@@ -540,7 +545,7 @@ Microsoft app to create.
 | Variable | Needed | Value |
 | --- | --- | --- |
 | `NUPHOS_COMPOSIO_API_KEY` | Yes | Your Composio API key. It turns all of these connectors on. |
-| `COMPOSIO_WEBHOOK_SECRET` | For triggers | The `whsec_...` secret Composio shows for a webhook sent to `https://api.example.com/webhooks/composio` |
+| `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | For triggers | The `whsec_...` secret Composio shows for a webhook sent to `https://api.example.com/webhooks/composio` |
 
 ### Meetings
 
