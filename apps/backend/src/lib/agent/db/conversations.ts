@@ -1,6 +1,7 @@
 // Import the registry-free stamp to avoid a runtime → identity → conversations cycle.
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
+import { isEnvelope } from '@/lib/identity/encryption'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { canReplyIn } from '../devices/conversation-computer'
@@ -33,8 +34,10 @@ export async function upsertConversationShell(
   data: ConversationShellInput,
 ): Promise<{ isNew: boolean }> {
   const now = new Date()
-  // An end-to-end encrypted team's first message is not the server's to keep or name it after.
+  // An end-to-end encrypted team's first message is not the server's to keep or name it after,
+  // and a title it is given is kept only as ciphertext.
   const { serverTitles: titles } = await teamCapabilities(data.teamId)
+  const title = titles || isEnvelope(data.title) ? data.title : undefined
   // MongoDB rejects one field in both $setOnInsert and $set (error code 40): a
   // truthy title is $set, so only an empty one is defaulted in $setOnInsert.
   const setOnInsert: Record<string, unknown> = {
@@ -76,11 +79,11 @@ export async function upsertConversationShell(
     },
   }
 
-  if (!data.title && titles) setOnInsert.title = fallbackTitle(data.firstMessage)
+  if (!title) setOnInsert.title = titles ? fallbackTitle(data.firstMessage) : ''
   const set = {
     lastActiveAt: now,
     ...(data.teamId ? { teamId: data.teamId } : {}),
-    ...(data.title ? { title: data.title } : {}),
+    ...(title ? { title } : {}),
     ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
   }
   const result = await agentConversations().updateOne(

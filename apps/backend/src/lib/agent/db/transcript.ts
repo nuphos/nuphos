@@ -1,3 +1,4 @@
+import { isEnvelope } from '@/lib/identity/encryption'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { fallbackTitle } from '../title-fallback'
@@ -69,7 +70,7 @@ async function recordTranscript(
     ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
   }
 
-  if (!data.preserveTitle && (data.title || titles))
+  if (!data.preserveTitle && (titles || isEnvelope(data.title)))
     set.title = data.title || fallbackTitle(data.firstMessage)
 
   await agentConversations().updateOne(
