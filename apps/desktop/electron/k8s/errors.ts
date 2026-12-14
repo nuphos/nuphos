@@ -88,10 +88,11 @@ export function emptyListOnMissingOrForbidden<T>(err: unknown): { items: T[] } {
 
 // Backstop deadline for every request the API clients issue.
 //
-// @kubernetes/client-node ships node-fetch v2, which applies NO timeout of its
-// own — not on connect, not on headers. An endpoint that stops responding
-// therefore leaves the promise pending forever: no error is ever thrown, so
-// none of the retry/refresh logic below ever runs and the caller simply hangs.
+// @kubernetes/client-node sends requests through undici, whose own limits are
+// per stage (connect, headers, gaps between body chunks) and end in undici's
+// generic errors. This deadline bounds the request as a whole, so an endpoint
+// that stops responding always ends in a timeout the retry/refresh logic below
+// and the user can act on, instead of a hang or an opaque socket error.
 //
 // This is deliberately generous. Its only job is to break an infinite hang, NOT
 // to decide how long a request may legitimately take: an unpaginated LIST on a
@@ -170,9 +171,10 @@ export function isPreRequestConnError(err: unknown): boolean {
   )
 }
 
-// A deadline hit by `DeadlineHttpLibrary` surfaces as node-fetch's generic
-// AbortError ("The user aborted a request") — useless to a user who aborted
-// nothing. Translate it at the boundary so callers get an actionable message.
+// A deadline hit by `DeadlineHttpLibrary` surfaces as fetch's generic
+// TimeoutError ("The operation was aborted due to timeout") — useless to a
+// user who aborted nothing. Translate it at the boundary so callers get an
+// actionable message.
 function isDeadlineAbort(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false
   const e = err as { name?: unknown; type?: unknown }
@@ -186,8 +188,8 @@ function isDeadlineAbort(err: unknown): boolean {
  * Exported because not every failure reaches a caller through `withAuthRetry`:
  * the shared informer's initial LIST rejects inside `ListWatch`, which reports
  * it via an 'error' listener rather than by rejecting `start()`. Untranslated,
- * that surfaces as node-fetch's "The user aborted a request" — meaningless to a
- * user who aborted nothing, and it also fails the renderer's
+ * that surfaces as fetch's "The operation was aborted due to timeout" —
+ * meaningless to a user who aborted nothing, and it also fails the renderer's
  * unreachable-vs-forbidden classification.
  */
 export function translateK8sError(err: unknown): unknown {

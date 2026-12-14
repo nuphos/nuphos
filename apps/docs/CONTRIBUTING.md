@@ -2,7 +2,7 @@
 
 This directory is the source of the documentation site at
 [docs.nuphos.ai](https://docs.nuphos.ai), built with
-[Mintlify](https://mintlify.com). Configuration lives in `mint.json`; content
+[Mintlify](https://mintlify.com). Configuration lives in `docs.json`; content
 lives in the `.mdx` files.
 
 Thank you for taking the time to improve it. Typo fixes, clearer wording,
@@ -136,9 +136,25 @@ reads the quoted form, so the braced form hides a broken image from it.
 Write captions and `alt` text in English. The `alt` text says what is on the
 screen.
 
+### Localized pages (`zh-Hant` and `zh-Hans`)
+
+Translated pages live under the matching locale folder at `apps/docs/zh-Hant/`
+(Traditional Chinese) and `apps/docs/zh-Hans/` (Simplified Chinese), mirroring
+the English folder structure and slug paths:
+
+- List each translated page in its matching `navigation.languages` block inside
+  `docs.json`.
+- Copy UI labels from `apps/desktop/src/i18n/locales/zh-TW.json` (`zh-Hant`)
+  and `apps/desktop/src/i18n/locales/zh-CN.json` (`zh-Hans`) so buttons and
+  menu names match the localized app.
+- Store localized Nuphos app screenshots under
+  `/zh-Hant/images/shots/<id>-{light,dark}.avif` and
+  `/zh-Hans/images/shots/<id>-{light,dark}.avif`. Pages without localized
+  screenshots yet may temporarily keep `/images/shots/...`.
+
 ## Preview your change
 
-Install the Mintlify CLI and run it from `apps/docs`, where `mint.json` lives:
+Install the Mintlify CLI and run it from `apps/docs`, where `docs.json` lives:
 
 ```sh
 npm i -g mintlify
@@ -146,7 +162,7 @@ mintlify dev
 ```
 
 If `mintlify dev` does not start, run `mintlify install`. If a page loads as a
-404, check that you are running in the folder that contains `mint.json`.
+404, check that you are running in the folder that contains `docs.json`.
 
 ## Validate your change
 
@@ -177,17 +193,17 @@ request.
    ```
 
 2. **Add it to the navigation.** List the page, without the `.mdx` extension, in
-   the right group of `navigation` in `mint.json`. `npm run check` fails for a
+   the right group of `navigation` in `docs.json`. `npm run check` fails for a
    page that is not in the navigation.
 3. **Move pages with `git mv`.** When you move or rename a page, add a redirect
    from the old path to the new one in the same pull request. Point every
    redirect straight at the final page, never at another redirect. Delete the
    old file instead of keeping a copy.
-4. **Format `mint.json`.** Run Prettier from the root of the repository. CI
-   checks the format of `mint.json`. `.mdx` files are not formatted by Prettier.
+4. **Format `docs.json`.** Run Prettier from the root of the repository. CI
+   checks the format of `docs.json`. `.mdx` files are not formatted by Prettier.
 
    ```sh
-   npx prettier --write apps/docs/mint.json
+   npx prettier --write apps/docs/docs.json
    ```
 
 5. **Run the check.** From `apps/docs`, run `npm ci --ignore-scripts` and then
@@ -208,7 +224,7 @@ request.
   not verify. A documentation change with no behaviour to exercise can say so in
   one line.
 - **Keep URLs working.** When you move or rename a page, add a redirect in
-  `mint.json` or leave a short legacy notice, so existing links keep working.
+  `docs.json` or leave a short legacy notice, so existing links keep working.
 - **Use the right words.** Call the Nuphos team a team, never a workspace.
   "Workspace" is only for a third-party service's own workspace, such as Slack
   or Notion, and for the local working directory.

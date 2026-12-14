@@ -11,7 +11,7 @@ import {
   customDeclarationFits,
   declarationBytes,
 } from './declaration-budget'
-import { listRemoteMcpDeclaration } from './remote-declaration'
+import { listRemoteMcpDeclaration, mcpListFailure } from './remote-declaration'
 import { mcpServerUrlReason, reservedMcpServerName, teamMcpServers } from './team-servers'
 
 import type { McpToolDeclaration } from './declaration-budget'
@@ -57,8 +57,6 @@ export type AssembleMcpServersArgs = {
     headers: { name: string; value: string }[]
     maxBytes?: number
   }) => Promise<Declaration>
-  /** Bytes the nuphos servers already occupy. Measured when omitted on Antigravity. */
-  reservedBytes?: number
   log?: (fields: Record<string, unknown>) => void
 }
 
@@ -117,10 +115,10 @@ function sizeNotice(name: string, bytes: number): string {
   )
 }
 
-function unreadNotice(name: string): string {
+function unreadNotice(name: string, err: unknown): string {
   return (
-    `${name} was not added: its tool list could not be read. Antigravity drops tools that do not ` +
-    'fit its budget, with no error, so an unread server is left out.'
+    `${name} was not added: its tool list could not be read: ${mcpListFailure(err)}. ` +
+    'Antigravity drops tools that do not fit its budget, with no error, so an unread server is left out.'
   )
 }
 
@@ -151,10 +149,10 @@ async function antigravityRoom(
     declared = await listDeclaration({
       url: server.url,
       headers,
-      maxBytes: Math.max(0, ANTIGRAVITY_NUPHOS_RESERVE - used),
+      maxBytes: ANTIGRAVITY_DECLARATION_BUDGET - used,
     })
-  } catch {
-    return { used, notice: unreadNotice(server.name) }
+  } catch (err) {
+    return { used, notice: unreadNotice(server.name, err) }
   }
   const bytes = declarationBytes(declared.tools, declared.instructions)
 
@@ -186,7 +184,7 @@ export async function assembleConversationMcpServers(
   const byId = new Map(args.servers.map((server) => [server._id.toHexString(), server]))
   const notices: string[] = []
   const servers: AcpHttpMcpServer[] = []
-  let used = antigravity ? (args.reservedBytes ?? ANTIGRAVITY_NUPHOS_RESERVE) : args.reservedBytes
+  let used = ANTIGRAVITY_NUPHOS_RESERVE
 
   for (const id of args.selectedIds) {
     const server = byId.get(id.toLowerCase())
@@ -215,7 +213,7 @@ export async function assembleConversationMcpServers(
       continue
     }
     if (antigravity) {
-      const room = await antigravityRoom(server, headers, used ?? 0, listDeclaration)
+      const room = await antigravityRoom(server, headers, used, listDeclaration)
 
       if (room.notice) {
         notices.push(room.notice)

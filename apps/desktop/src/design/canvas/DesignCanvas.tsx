@@ -11,6 +11,7 @@ import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'reac
 import '@xyflow/react/dist/style.css'
 
 import { useTheme } from '../../hooks/useTheme'
+import { reactFlowProps } from '../../lib/reactFlow'
 import { FRAME_PRESETS } from '../schema'
 import { useDesignSync } from '../useDesignSync'
 
@@ -212,7 +213,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
         <ReactFlow
           nodes={graph.rfNodes}
           edges={graph.rfEdges}
-          colorMode={colorMode}
+          {...reactFlowProps(colorMode)}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={graph.onNodesChange}
