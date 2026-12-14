@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 
 import { defaultCredentialAccess } from '../../apps/desktop/src/components/agent/panel/credentialAccess.ts'
 
+import { agentLog } from './agent-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { askOverMcp, mcp } from './mcp-scenarios.ts'
 import { until } from './processes.ts'
@@ -162,6 +163,57 @@ export const mcpCredentialDefaultsScenarios: Scenario[] = [
           cwd: new URL('../../apps/backend', import.meta.url),
           input: original,
         })
+      }
+    },
+  },
+  {
+    // All covers the team's own MCP servers for an administrator, like every other connector.
+    name: "an administrator's new Task on All is handed the team's custom MCP server",
+    run: async (_page, stack) => {
+      const as = client(stack.apiUrl, stack.token)
+      const created = await as('POST', `/teams/${stack.teamId}/mcp-servers`, {
+        name: 'e2e-all',
+        url: 'https://127.0.0.1:9/mcp',
+        headers: [],
+      })
+
+      must(created.status === 201, `the MCP server to be added, got ${created.text}`)
+      const server = (created.body as { mcpServer: { id: string } }).mcpServer.id
+
+      try {
+        const options = await as('GET', `/agent/credential-options?teamId=${stack.teamId}`)
+        const app = randomUUID()
+        const sent = await as('POST', '/agent/chat', {
+          id: app,
+          teamId: stack.teamId,
+          credentialAccess: defaultCredentialAccess(options.body as AgentCredentialOptions),
+          messages: [
+            {
+              id: randomUUID(),
+              role: 'user',
+              parts: [{ type: 'text', text: 'E2E_DELIVERY:all-mcp' }],
+            },
+          ],
+        })
+
+        must(sent.status === 200, `the Task to start, got ${sent.text}`)
+        const { tool } = mcp(as)
+
+        await until('the Task to answer', async () => {
+          const result = await tool<{ answer?: string }>('nuphos_check', { session_id: app })
+
+          return result.structuredContent?.answer?.includes('ACK E2E_DELIVERY:all-mcp')
+        })
+        const log = agentLog(stack)
+        const turn = log.find((entry) => entry.marker === 'E2E_DELIVERY:all-mcp')
+        const opened = log.find(
+          (entry) => entry.event === 'session' && entry.sessionId === turn?.sessionId,
+        )
+
+        console.log('MCP servers the Task opened with:', JSON.stringify(opened?.mcpServers))
+        must(opened?.mcpServers?.includes('e2e-all') === true, 'the runtime to get the MCP server')
+      } finally {
+        await as('DELETE', `/teams/${stack.teamId}/mcp-servers/${server}`)
       }
     },
   },

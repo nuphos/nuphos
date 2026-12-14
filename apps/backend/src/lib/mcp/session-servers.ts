@@ -4,6 +4,7 @@ import { credentialSourceOf } from '@/lib/agent/db/credential-source'
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { OutboundBlockedError, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError, logEvent } from '@/lib/observability'
+import { withAllExpanded } from '@/routes/agent/credential-access'
 
 import {
   ANTIGRAVITY_DECLARATION_BUDGET,
@@ -268,7 +269,8 @@ export async function selectedConversationMcpServers(args: {
     return { servers: [], notices: [LOAD_NOTICE] }
   }
   if (source?.teamId !== args.teamId) return empty
-  const selectedIds = source.credentialAccess?.mcpServerIds ?? []
+  const access = await withAllExpanded(source.credentialAccess, args.teamId, source.userId)
+  const selectedIds = access?.mcpServerIds ?? []
 
   if (selectedIds.length === 0) return empty
   const ids = objectIds(selectedIds)
