@@ -67,7 +67,10 @@ export const BANNER = {
 } as const
 
 export type BannerKind = keyof typeof BANNER
-/** The agent cannot take a message; the other kinds only say something about its computer. */
+/**
+ * Said about the agent itself: it cannot take a message, or (`failed`) its last reply failed.
+ * The other kinds only say something about its computer.
+ */
 export type BlockedKind = Exclude<BannerKind, ComputerNotice['kind']>
 
 export function bannerCopy(
@@ -77,9 +80,6 @@ export function bannerCopy(
   fixes: BannerFixes,
   onSwitchAgent?: () => void,
 ): BannerCopy {
-  // Its words and fix come with the notice (#7045).
-  if (reachability === 'failed')
-    return { text: control.offlineAgent?.text ?? '', action: control.offlineAgent?.action ?? null }
   if (reachability === 'gone')
     return {
       text: runtimeGoneText(control),

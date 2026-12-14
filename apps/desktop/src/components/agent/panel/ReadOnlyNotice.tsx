@@ -143,11 +143,16 @@ export function AgentStatusBanner({
   onSwitchAgent?: () => void
 }) {
   const unreachable = unreachableOf(control)
-  // Its agent is gone: nothing else about it matters until the conversation moves.
-  const blocked: BlockedKind | null =
-    (runtimeGone(control) ? 'gone' : null) ?? unreachable ?? control.offlineAgent?.kind ?? null
   // An agent that can take the message, on a computer about to fail it: said, without blocking.
   const { notice, device, reload } = useComputerNotice({ ...control, model })
+  // Spent credits are the likelier cause of a failed reply, and come with their fix.
+  const offlineKind =
+    control.offlineAgent?.kind === 'failed' && notice?.kind === 'creditOut'
+      ? null
+      : control.offlineAgent?.kind
+  // Its agent is gone: nothing else about it matters until the conversation moves.
+  const blocked: BlockedKind | null =
+    (runtimeGone(control) ? 'gone' : null) ?? unreachable ?? offlineKind ?? null
   const [noticed, setNoticed] = useState(notice)
   const active: BannerKind | null = blocked ?? notice?.kind ?? null
   // The words stay while the banner leaves, so it closes on what it said: about the agent it was
@@ -199,7 +204,7 @@ export function AgentStatusBanner({
   // Read before the guards: runtimeGone narrows what it is handed.
   const offline = spoken.offlineAgent
 
-  if (offline && !unreachableOf(spoken) && !runtimeGone(spoken))
+  if (offline && !unreachableOf(spoken) && !runtimeGone(spoken) && !(shown && isNotice(shown)))
     copy = { text: offline.text, action: offline.action }
   const { text, action } = copy
   const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
@@ -242,10 +247,7 @@ export function AgentStatusBanner({
             {/* A long reason wraps and the tab grows upward, never under the input. */}
             <div className="relative flex min-h-8 min-w-0 items-center gap-2 px-3 py-1 text-[12.5px] leading-snug text-secondary">
               <Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
-              {/* A failed reply says its cause in a few words; the provider's own error is on hover. */}
-              <span className="min-w-0 flex-1" title={offline?.detail}>
-                {text}
-              </span>
+              <span className="min-w-0 flex-1">{text}</span>
               {credit && <CreditMeter credit={credit} />}
               {action && (
                 <Button

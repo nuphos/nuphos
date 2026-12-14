@@ -125,43 +125,47 @@ const failed = (message: string | undefined, extra: object = {}) => ({
   ...extra,
 })
 
-test("a Bot's own chat says why its last reply failed, in the runtime's words", () => {
-  const notice = failedReplyNotice(
-    failed("You've hit your 5-hour limit\n · resets 3pm"),
-    false,
-    noop,
-  )
+const said = (message?: string) => failedReplyNotice(failed(message), false)?.text
 
-  assert.equal(notice?.kind, 'failed')
-  assert.equal(notice?.text, "Couldn’t reply: You've hit your 5-hour limit · resets 3pm")
-  assert.equal(notice?.action, null)
-  assert.equal(failedReplyNotice(failed(undefined), false)?.text, 'Couldn’t reply: Request failed')
-  assert.equal(
-    failedReplyNotice(failed('**Internal Error** `401`'), false)?.text,
-    'Couldn’t reply: Internal Error 401',
-  )
+test("a Bot's own chat names why its last reply failed, never in the provider's words", () => {
+  const cases: [string | undefined, string][] = [
+    [
+      'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}',
+      'The conversation is too long for the model',
+    ],
+    ['Conversation history too large to compact', 'The conversation is too long for the model'],
+    ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
+    [
+      'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
+      'The model isn’t available',
+    ],
+    ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
+    ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    [
+      '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses',
+      'The API key or sign-in was rejected',
+    ],
+    ['Authentication required', 'The API key or sign-in was rejected'],
+    // Anything else is not guessed at, and its text stays out of the chat.
+    ['upstream request req_123 failed at https://proxy.internal', 'Something went wrong'],
+    ['model gpt-x: tool use not supported', 'Something went wrong'],
+    [undefined, 'Something went wrong'],
+  ]
+
+  for (const [message, reason] of cases)
+    assert.equal(said(message), `Couldn’t reply: ${reason}`, message)
+  assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test('a long provider error is said in a few words, and kept whole on hover', () => {
-  const error =
-    '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses'
-  const notice = failedReplyNotice(failed(error), false)
-
-  assert.equal(notice?.text, 'Couldn’t reply: The API key or sign-in was rejected')
-  assert.equal(notice?.detail?.startsWith('Internal Error (code: -32603)'), true)
-  assert.equal(
-    failedReplyNotice(failed('x'.repeat(200)), false)?.text,
-    `Couldn’t reply: ${'x'.repeat(80)}…`,
-  )
-})
-
-test("the Bot's owner can switch its runtime from the notice", () => {
+test("the Bot's owner can switch its runtime from the notice, unless the chat is too long", () => {
   let opened = 0
   const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
 
   assert.equal(notice?.action?.label, 'Switch runtime')
   notice?.action?.run()
   assert.equal(opened, 1)
+  assert.equal(failedReplyNotice(failed('Authentication required'), false, noop)?.action, null)
+  assert.equal(failedReplyNotice(failed('prompt is too long'), true, noop)?.action, null)
 })
 
 test('a resting, working or unreachable Bot gets no failure notice', () => {

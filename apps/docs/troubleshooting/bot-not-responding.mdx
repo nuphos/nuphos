@@ -151,6 +151,25 @@ Work through these from the top. Stop at the first one that matches.
 You'll know it worked when the Bot's tag is green and it posts an answer in
 the chat.
 
+## The Bot's chat says "Couldn't reply"
+
+When a Bot's last reply failed, a yellow banner above the message box in the
+Bot's own chat says why, in a few words. The provider's full error stays in the
+logs, so no keys or addresses show in the chat.
+
+| The banner says | What to do |
+|---|---|
+| **The conversation is too long for the model** | Start a new conversation, or switch to a model with a larger context. |
+| **The model isn't available** | The owner picks another model, or checks the endpoint's model list. |
+| **The runtime couldn't start** | The owner reinstalls the runtime on its computer, or switches the Bot to another runtime. |
+| **Couldn't reach the model provider** | The owner checks the computer's network, proxy or VPN. |
+| **Usage limit reached** | The owner waits for the usage to reset, adds credits, or switches runtime. |
+| **The API key or sign-in was rejected** | The owner signs the runtime in again, or fixes its API key. |
+| **Something went wrong** | Send the message again. If it keeps failing, the owner switches runtime. |
+
+If you own the Bot, the banner's **Switch runtime** button opens its details,
+where you pick another runtime. The banner goes away once the Bot replies again.
+
 ## Still stuck?
 
 If every check passes and the Bot still does not answer, email
