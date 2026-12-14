@@ -1,15 +1,15 @@
-// The owner updating this computer's Nuphos from another of their computers: the
-// tunnel status says which version runs here and which update the updater found,
-// and a `method: 'update'` request restarts into it the way Restart to update does.
+// Whoever manages this computer updating its Nuphos from another computer: the tunnel
+// status says which version runs here and which update the updater found, and a
+// `method: 'update'` request restarts into it the way Restart to update does.
 // Unlike the automatic install (auto-update.ts) it does not wait for running Tasks: the
-// owner asked for the restart, and a turn it ends shows its computer disconnected. It
+// person who asked wanted the restart, and a turn it ends shows its computer disconnected. It
 // still never restarts again into a version whose last install came back old.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
 import pkg from '../../../package.json' with { type: 'json' }
 
-import { withAutoInstallRequest } from './cli-auto-update.ts'
+import { withAppUpdate, withAutoInstallRequest } from './cli-auto-update.ts'
 
 import type { AutoInstallPreferences } from '../auto-update.ts'
 import type { UpdaterState } from '../updater-state.ts'
@@ -28,31 +28,15 @@ export function appUpdateStatus(version: string, state: UpdaterState): AppUpdate
   return { version }
 }
 
-/** Gives the backend's `update` request to the updater, and every other request to `handle`. */
-export function withAppUpdate(
-  handle: ((request: unknown) => Promise<unknown>) | undefined,
-  update: {
-    ready: () => { failedBefore: boolean } | null
-    install: () => void
-    /** Lets the answer reach the backend before the app quits. */
-    defer?: (run: () => void) => void
-  },
-): (request: unknown) => Promise<unknown> {
-  return (request) => {
-    if ((request as { method?: unknown } | null)?.method !== 'update')
-      return handle?.(request) ?? Promise.reject(new Error('Instance management unavailable'))
-    const ready = update.ready()
+/** Calls `changed` when the app's update status reads differently, not on every progress tick. */
+export function onAppUpdateChange(read: () => AppUpdateStatus, changed: () => void) {
+  let last = ''
 
-    if (!ready) return Promise.reject(new Error('No update is downloaded on this computer yet.'))
-    if (ready.failedBefore)
-      return Promise.reject(
-        new Error('The last update did not install on this computer. Install it there.'),
-      )
-    const defer = update.defer ?? ((run) => setTimeout(run, 1_000))
+  return () => {
+    const next = JSON.stringify(read())
 
-    defer(update.install)
-
-    return Promise.resolve({})
+    if (next !== last) changed()
+    last = next
   }
 }
 

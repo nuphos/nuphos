@@ -41,7 +41,7 @@ export function registerUptimeKumaInstanceRoutes(
   instanceScoped: Hono<{ Variables: UptimeKumaInstanceVariables }>,
 ) {
   instanceScoped.get('/', requireUptimeKumaMemberAccess(), (c) => {
-    return c.json(publicView(c.get('uptimeKumaBinding')))
+    return c.json(publicView(c.get('uptimeKumaBinding'), c))
   })
 
   instanceScoped.patch(

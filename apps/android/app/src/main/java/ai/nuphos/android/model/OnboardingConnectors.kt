@@ -45,6 +45,15 @@ object OnboardingConnectors {
         Tool("google-calendar", "Google Calendar", R.string.onboarding_tools_personal, Kind.Personal,
             "see what’s coming up on your calendar", "看看接下來的行程", "list their next three events without changing anything",
             R.string.onboarding_try_prompt_google_calendar),
+        Tool("google-sheets", "Google Sheets", R.string.onboarding_tools_personal, Kind.Personal,
+            "read a spreadsheet you share a link to", "讀取你貼上連結的試算表", "ask them for a link to a spreadsheet, then read its title and first rows without changing anything",
+            R.string.onboarding_try_prompt_google_sheets),
+        Tool("google-docs", "Google Docs", R.string.onboarding_tools_personal, Kind.Personal,
+            "read a document you share a link to", "讀取你貼上連結的文件", "ask them for a link to a document, then read its title and first paragraph without changing anything",
+            R.string.onboarding_try_prompt_google_docs),
+        Tool("google-slides", "Google Slides", R.string.onboarding_tools_personal, Kind.Personal,
+            "read a presentation you share a link to", "讀取你貼上連結的簡報", "ask them for a link to a presentation, then read its title and slide titles without changing anything",
+            R.string.onboarding_try_prompt_google_slides),
         Tool("linear", "Linear", R.string.onboarding_tools_projects, Kind.Team,
             "see what’s on your to-do list", "看看手上有哪些待辦", "list up to three of their open issues",
             R.string.onboarding_try_prompt_linear),
@@ -109,15 +118,15 @@ object OnboardingConnectors {
     }
 
     /**
-     * The first message: who the Bot is, that the Box is a trial, then what to do first. Every
+     * The first message: who the Bot is, that the computer is a trial, then what to do first. Every
      * picked tool is named with its button; one pick says what the Bot will do with it.
      */
     fun greeting(traditionalChinese: Boolean, connectors: List<Tool>): String {
         val introduction = if (traditionalChinese)
-            "歡迎！這是 Nuphos 送你的第一台 Box，也就是一台雲端電腦。它附有免費 AI 試用額度，讓你先交給我一件小事，看看 Bot 能怎麼幫你。"
-        else "Welcome! This is your first Box, a cloud computer from Nuphos. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do."
-        val trial = if (traditionalChinese) "這台 Box 是暫時給你試用的。等你想繼續使用，我再帶你連接自己的 AI 訂閱或電腦。"
-        else "This Box is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer."
+            "歡迎！這是 Nuphos 送你的第一台雲端電腦。它附有免費 AI 試用額度，讓你先交給我一件小事，看看 Bot 能怎麼幫你。"
+        else "Welcome! This is your first computer from Nuphos, running in the cloud. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do."
+        val trial = if (traditionalChinese) "這台雲端電腦是暫時給你試用的。等你想繼續使用，我再帶你連接自己的 AI 訂閱或電腦。"
+        else "This computer is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer."
         return listOf(introduction, trial, invitation(traditionalChinese, connectors)).joinToString("\n\n")
     }
 
@@ -145,7 +154,7 @@ object OnboardingConnectors {
         val selected = connectors.joinToString(", ") { "${it.title} (${it.key})" }
         val lines = mutableListOf(
             "Android onboarding:",
-            "The user has a temporary starter Box with free AI trial credit. Do not quote a dollar amount or push them to connect their own subscription or computer before trying it.",
+            "The user has a temporary free computer with free AI trial credit. Do not quote a dollar amount or push them to connect their own subscription or computer before trying it.",
             "Connector interests: ${selected.ifEmpty { "none selected" }}.",
             "These are interests only. The Android onboarding chat offers buttons that start authorization and give this Bot access. If they ask to connect an onboarding connector, point them to its button and wait for confirmation. Never claim access until verified.",
         )

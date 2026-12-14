@@ -247,21 +247,29 @@ internal class DesktopSession(
         val bufferedBytes=java.util.concurrent.atomic.AtomicInteger()
         val url = if (browserTab == null) base.newBuilder().addPathSegment(opened.toString())
             // Display numbers are per computer, so another computer's is named.
-            .apply { if (device != null) addQueryParameter("device", device) }.build()
+            .apply { if (device != null) addQueryParameter("device", device) }
+            // The desktop's bytes come as binary messages; an older backend ignores this and sends base64 text.
+            .addQueryParameter("binary", "1").build()
         else endpoint.toHttpUrl().newBuilder().addPathSegment("teams").addPathSegment(team)
             .addPathSegment("browser-tabs").addPathSegment(conversation).addPathSegment(browserTab.id)
             .addPathSegment("view")
             .addQueryParameter("w", browserTab.viewport.width.toString())
-            .addQueryParameter("h", browserTab.viewport.height.toString()).build()
+            .addQueryParameter("h", browserTab.viewport.height.toString())
+            .addQueryParameter("binary", "1").build()
         val ws=calls.newBuilder().pingInterval(15,java.util.concurrent.TimeUnit.SECONDS).build().newWebSocket(authorize(Request.Builder().url(url)).build(),object: WebSocketListener() {
             override fun onMessage(webSocket: WebSocket,text: String) {
                 if(!active(owner) || text.length>RfbProtocol.MAX_BYTES*4/3+4) { webSocket.cancel(); chunks.close(IOException("Invalid desktop frame")); return }
-                val bytes=text.decodeBase64()?.toByteArray()
-                if(bytes!=null && bytes.isEmpty()) return
-                if(bytes==null || bytes.size>RfbProtocol.MAX_BYTES || bufferedBytes.addAndGet(bytes.size)>RfbProtocol.MAX_BYTES*2 || chunks.trySend(bytes).isFailure) { webSocket.cancel(); chunks.close(IOException("Desktop stream cannot keep up")) }
+                received(webSocket,text.decodeBase64())
+            }
+            override fun onMessage(webSocket: WebSocket,bytes: okio.ByteString) {
+                if(!active(owner)) { webSocket.cancel(); chunks.close(IOException("Invalid desktop frame")); return }
+                received(webSocket,bytes)
+            }
+            private fun received(webSocket: WebSocket,frame: okio.ByteString?) {
+                if(frame!=null && frame.size==0) return
+                if(frame==null || frame.size>RfbProtocol.MAX_BYTES || bufferedBytes.addAndGet(frame.size)>RfbProtocol.MAX_BYTES*2 || chunks.trySend(frame.toByteArray()).isFailure) { webSocket.cancel(); chunks.close(IOException("Desktop stream cannot keep up")) }
             }
             override fun onClosing(webSocket: WebSocket,code: Int,reason: String) { webSocket.close(code,null); chunks.close() }
-            override fun onMessage(webSocket: WebSocket,bytes: okio.ByteString) { webSocket.cancel(); chunks.close(IOException("Invalid desktop frame")) }
             override fun onFailure(webSocket: WebSocket,t: Throwable,response: Response?) { chunks.close(IOException("Desktop connection ended")) }
             override fun onClosed(webSocket: WebSocket,code: Int,reason: String) { chunks.close() }
         })

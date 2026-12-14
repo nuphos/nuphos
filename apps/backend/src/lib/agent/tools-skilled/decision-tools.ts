@@ -117,7 +117,7 @@ export function integrationTargetProblem(input: {
 }): string | null {
   if (input.credentials === undefined) return null
   if (!Array.isArray(input.credentials) || !input.credentials.every(isPersonalCredentialRef)) {
-    return "`credentials` names only the member's own credential, {provider: 'personal', id} with id one of github, linear, gmail, google-drive, google-calendar, outlook, outlook-calendar, onedrive, microsoft-teams; ask for team access with `providers`."
+    return "`credentials` names only the member's own credential, {provider: 'personal', id} with id one of github, linear, gmail, google-drive, google-calendar, google-sheets, google-docs, google-slides, outlook, outlook-calendar, onedrive, microsoft-teams; ask for team access with `providers`."
   }
   if (input.providers !== undefined) {
     return "Pass either `providers` (any access of that kind, a team binding included) or `credentials` (only the member's own), not both: ask one question per target."
@@ -258,7 +258,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
               : providers || credentials
                 ? 'The user sees a Connect card for these below your message; point to it in one short sentence that refers to "the card below" (never "above"). Once one is selected for this conversation, you are told so in a new message and continue from there.'
                 : secretName
-                  ? secretInstruction(fields)
+                  ? secretInstruction(fields, input.forConnector === true)
                   : 'Do not choose on their behalf or do the work that depends on the answer. Continue only with work that does not depend on it, or end your turn; the answer arrives as a new message.',
         }
       },

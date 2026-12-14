@@ -1,13 +1,15 @@
 import { config } from '@/config'
+import { parseRedisUrl } from '@/lib/redis-url'
 
 export const AGENT_TRIGGER_QUEUE = 'atlas-agent-triggers'
 
 export function buildBullMQConnection() {
   // Mirror lib/redis.ts buildOptions() and fail loudly when Redis is enabled
-  // but sentinels are missing, so the misconfiguration shows up at startup
-  // instead of silently disabling cron triggers.
+  // but neither a URL nor sentinels are set, so the misconfiguration shows up
+  // at startup instead of silently disabling cron triggers.
+  if (config.redis.url) return parseRedisUrl(config.redis.url, config.redis.password)
   if (config.redis.sentinels.length === 0) {
-    throw new Error('ATLAS_REDIS_SENTINELS must list at least one host:port')
+    throw new Error('Set ATLAS_REDIS_URL, or list at least one host:port in ATLAS_REDIS_SENTINELS')
   }
   const sentinels = config.redis.sentinels.map((entry) => {
     const [host, portStr] = entry.split(':')

@@ -122,7 +122,7 @@ export function FreeCreditCard({
       {tone === 'warning' && (
         <p className="flex items-center gap-2 text-warning">
           <AlertTriangle size={14} className="shrink-0" />
-          {t('Running low. Connect a model of your own to keep the Box’s OpenCode answering.')}
+          {t('Running low. Connect a model of your own to keep the computer’s OpenCode answering.')}
         </p>
       )}
       {tone === 'exhausted' && (

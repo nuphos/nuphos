@@ -33,7 +33,7 @@ export function baseExclusions(): Exclusion[] {
     },
     {
       category: 'runtimes',
-      reason: 'Devices, managed Boxes, provider sessions and running work are not migrated',
+      reason: 'Computers, provider sessions and running work are not migrated',
       nextAction: 'Connect a destination runtime and explicitly start new work',
     },
     {

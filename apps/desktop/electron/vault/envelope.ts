@@ -1,0 +1,91 @@
+// The envelope of an end-to-end encrypted team field (nuphos/nuphos#7146), byte for byte the
+// CLI's (`apps/cli/src/envelope.rs`): `e2e1.<keyVersion>.<base64url(salt ‖ nonce ‖ ct ‖ tag)>`,
+// sealed with AES-256-GCM under a key derived per value from the team key with HKDF-SHA256.
+
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+
+const KINDS = ['message', 'event', 'memory', 'title'] as const
+
+export type Kind = (typeof KINDS)[number]
+/** Where a value lives, bound as associated data so it opens nowhere else. */
+export type Place = { teamId: string; kind: Kind; recordId: string; field: string }
+
+const PREFIX = /^e2e(\d+)\./
+const SALT = 16
+const NONCE = 12
+const TAG = 16
+/** The team key's own bound on versions (`MAX_TEAM_KEY_VERSIONS` in the backend). */
+const MAX_VERSION = 1000
+
+/** Encryption adds this many bytes before base64. */
+export const OVERHEAD = SALT + NONCE + TAG
+
+function associated({ teamId, kind, recordId, field }: Place): Buffer {
+  const parts = [teamId, kind, recordId, field]
+
+  if (!KINDS.includes(kind) || parts.some((p) => !p || p.includes('|')))
+    throw new Error('invalid place')
+
+  return Buffer.from(['nuphos-e2e/v1', ...parts].join('|'))
+}
+
+const recordKey = (teamKey: Buffer, salt: Buffer, kind: Kind) =>
+  Buffer.from(hkdfSync('sha256', teamKey, salt, `nuphos-e2e/v1 ${kind}`, 32))
+
+/** Whether a stored value is an envelope; anything else is legacy plaintext. */
+export const isEnvelope = (value: string) => PREFIX.test(value)
+
+export function sealField(teamKey: Buffer, version: number, at: Place, plain: string): string {
+  if (!Number.isInteger(version) || version < 1 || version > MAX_VERSION)
+    throw new Error('invalid key version')
+  const salt = randomBytes(SALT)
+  const nonce = randomBytes(NONCE)
+  const cipher = createCipheriv('aes-256-gcm', recordKey(teamKey, salt, at.kind), nonce)
+
+  cipher.setAAD(associated(at))
+  const body = Buffer.concat([
+    salt,
+    nonce,
+    cipher.update(plain, 'utf-8'),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ])
+
+  return `e2e1.${String(version)}.${body.toString('base64url')}`
+}
+
+/** The team key version a value was sealed under, to find the key before opening it. */
+export function keyVersion(value: string): number {
+  const match = /^e2e1\.([1-9]\d{0,3})\.[A-Za-z0-9_-]+$/.exec(value)
+  const version = Number(match?.[1])
+
+  if (!match || version > MAX_VERSION) throw new Error('not an envelope this version reads')
+
+  return version
+}
+
+/** Opens a value with the team key of its version; a legacy value comes back as it is. */
+export function openField(teamKey: (version: number) => Buffer, at: Place, value: string): string {
+  if (!isEnvelope(value)) return value
+  const version = keyVersion(value)
+  const encoded = value.slice(value.lastIndexOf('.') + 1)
+  const body = Buffer.from(encoded, 'base64url')
+
+  // Node ignores stray trailing bits; refuse them as the CLI does, so both read the same values.
+  if (body.toString('base64url') !== encoded) throw new Error('envelope not canonical')
+  if (body.length < OVERHEAD) throw new Error('envelope too short')
+  const salt = body.subarray(0, SALT)
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    recordKey(teamKey(version), salt, at.kind),
+    body.subarray(SALT, SALT + NONCE),
+  )
+
+  decipher.setAAD(associated(at))
+  decipher.setAuthTag(body.subarray(body.length - TAG))
+
+  return Buffer.concat([
+    decipher.update(body.subarray(SALT + NONCE, body.length - TAG)),
+    decipher.final(),
+  ]).toString('utf-8')
+}

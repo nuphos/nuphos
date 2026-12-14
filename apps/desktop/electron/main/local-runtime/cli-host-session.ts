@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import yaml from 'js-yaml'
-
+import { loadYaml } from '../../../src/lib/yaml.ts'
 import { CLI_CONFIG_PATH } from '../../cli-config-path.ts'
 
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
@@ -14,7 +13,7 @@ export type CliConfig = { token?: string; keychainAccount?: string } | null
 
 export function readCliConfig(): CliConfig {
   try {
-    return yaml.load(readFileSync(CLI_CONFIG_PATH, 'utf8')) as CliConfig
+    return loadYaml(readFileSync(CLI_CONFIG_PATH, 'utf8')) as CliConfig
   } catch {
     return null
   }

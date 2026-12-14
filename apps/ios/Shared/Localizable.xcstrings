@@ -645,110 +645,6 @@
         }
       }
     },
-    "%@ can't be reached right now. Try again when it is online." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede conectar con %@ ahora. Vuelve a intentarlo cuando esté en línea."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ est injoignable pour le moment. Réessayez quand il sera en ligne."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ tidak dapat dijangkau saat ini. Coba lagi saat sudah online."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ に今は接続できません。オンラインになったらもう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금은 %@에 연결할 수 없습니다. 온라인 상태가 되면 다시 시도하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ไม่สามารถเชื่อมต่อ %@ ได้ในขณะนี้ ลองอีกครั้งเมื่อออนไลน์"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "现在无法连接 %@。请在它上线后重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在無法連到 %@。請在它上線後再試一次。"
-          }
-        }
-      }
-    },
-    "%@ didn't come back" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no volvió"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n’est pas revenu"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ tidak kembali"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ が戻りませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@이(가) 돌아오지 않았습니다"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ไม่กลับมา"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 没有恢复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 沒有回來"
-          }
-        }
-      }
-    },
     "%@ is getting ready" : {
       "localizations" : {
         "es" : {
@@ -1011,52 +907,166 @@
     },
     "%@ isn't on iPhone yet. It's open on your Mac." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ isn't on iPad yet. It's open on your Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ isn't on iPhone yet. It's open on your Mac."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ aún no está en iPhone. Se abrió en tu Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ aún no está en iPad. Se abrió en tu Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ aún no está en iPhone. Se abrió en tu Mac."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n’est pas encore disponible sur iPhone. Ouverture sur votre Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ n’est pas encore disponible sur iPad. Ouverture sur votre Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ n’est pas encore disponible sur iPhone. Ouverture sur votre Mac."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ belum tersedia di iPhone. Sudah dibuka di Mac Anda."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ belum tersedia di iPad. Sudah dibuka di Mac Anda."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ belum tersedia di iPhone. Sudah dibuka di Mac Anda."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ はまだ iPhone に対応していません。Mac で開きました。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ はまだ iPad に対応していません。Mac で開きました。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ はまだ iPhone に対応していません。Mac で開きました。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@은(는) 아직 iPhone에서 지원되지 않습니다. Mac에서 열었습니다."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@은(는) 아직 iPad에서 지원되지 않습니다. Mac에서 열었습니다."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@은(는) 아직 iPhone에서 지원되지 않습니다. Mac에서 열었습니다."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ยังไม่รองรับบน iPhone เปิดบน Mac ของคุณแล้ว"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ ยังไม่รองรับบน iPad เปิดบน Mac ของคุณแล้ว"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ ยังไม่รองรับบน iPhone เปิดบน Mac ของคุณแล้ว"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未支持 iPhone，已在你的 Mac 上打开。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支持 iPad，已在你的 Mac 上打开。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支持 iPhone，已在你的 Mac 上打开。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未支援 iPhone，已在你的 Mac 上開啟。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支援 iPad，已在你的 Mac 上開啟。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支援 iPhone，已在你的 Mac 上開啟。"
+                }
+              }
+            }
           }
         }
       }
@@ -7261,58 +7271,6 @@
         }
       }
     },
-    "Ask a team administrator to update this computer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pide a un administrador del equipo que actualice esta computadora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez à un administrateur de l’équipe de mettre à jour cet ordinateur."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta administrator tim untuk memperbarui komputer ini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコンピュータの更新はチーム管理者に依頼してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 관리자에게 이 컴퓨터를 업데이트해 달라고 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอให้ผู้ดูแลทีมอัปเดตคอมพิวเตอร์เครื่องนี้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请团队管理员更新这台电脑。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請團隊管理員更新這台電腦。"
-          }
-        }
-      }
-    },
     "Ask an administrator to sign in" : {
       "localizations" : {
         "es" : {
@@ -7621,6 +7579,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請擁有者處理"
+          }
+        }
+      }
+    },
+    "Ask whoever manages this computer to update it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a quien administra esta computadora que la actualice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à la personne qui gère cet ordinateur de le mettre à jour."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta orang yang mengelola komputer ini untuk memperbaruinya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータの更新は、管理している人に依頼してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터를 관리하는 사람에게 업데이트를 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอให้ผู้ที่จัดการคอมพิวเตอร์เครื่องนี้อัปเดต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请管理这台电脑的人更新它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請管理這台電腦的人更新它。"
           }
         }
       }
@@ -8941,6 +8951,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到 Bot"
+          }
+        }
+      }
+    },
+    "Restarts Nuphos on %@ now to install %@. Every Task running on it stops where it is. Send a message to continue a stopped Task. CLIs are not changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicia Nuphos en %1$@ ahora para instalar %2$@. Todas las tareas en ejecución en ella se detienen donde están. Envía un mensaje para continuar una tarea detenida. Las CLI no cambian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarre Nuphos sur %1$@ maintenant pour installer %2$@. Chaque Tâche en cours dessus s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée. Les CLI ne changent pas."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memulai ulang Nuphos di %1$@ sekarang untuk memasang %2$@. Setiap Task yang berjalan di sana berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti. CLI tidak diubah."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ をインストールするため、%1$@ の Nuphos を今すぐ再起動します。そこで実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。CLI は変更されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@을(를) 설치하기 위해 지금 %1$@에서 Nuphos를 다시 시작합니다. 그곳에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요. CLI는 바뀌지 않습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีสตาร์ต Nuphos บน %1$@ ทันทีเพื่อติดตั้ง %2$@ งานทั้งหมดที่ทำอยู่บนเครื่องนี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ CLI ไม่มีการเปลี่ยนแปลง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重启 %1$@ 上的 Nuphos 以安装 %2$@。它上面正在运行的任务都会停在原处。发送消息即可继续已停止的任务。CLI 不会变更。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重新啟動 %1$@ 上的 Nuphos 以安裝 %2$@。它上面執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。CLI 不會變更。"
+          }
+        }
+      }
+    },
+    "Updating one CLI restarts only that CLI: only its running Tasks stop. Nuphos runtime restarts Nuphos and stops every running Task on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar una CLI solo reinicia esa CLI: solo se detienen sus tareas en ejecución. Entorno de ejecución de Nuphos reinicia Nuphos y detiene todas las tareas en ejecución en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour une CLI ne redémarre que cette CLI : seules ses Tâches en cours s’arrêtent. Runtime Nuphos redémarre Nuphos et arrête chaque Tâche en cours sur %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memperbarui satu CLI hanya memulai ulang CLI itu: hanya Task-nya yang berjalan yang berhenti. Runtime Nuphos memulai ulang Nuphos dan menghentikan setiap Task yang berjalan di %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI を 1 つ更新すると、その CLI だけが再起動し、止まるのはその実行中のタスクだけです。Nuphos ランタイムは Nuphos を再起動し、%@ で実行中のタスクをすべて止めます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 하나를 업데이트하면 그 CLI만 다시 시작되며 그 CLI의 실행 중인 작업만 멈춥니다. Nuphos 런타임은 Nuphos를 다시 시작하고 %@에서 실행 중인 모든 작업을 멈춥니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การอัปเดต CLI หนึ่งตัวจะรีสตาร์ตเฉพาะ CLI นั้น และหยุดเฉพาะงานที่ทำอยู่ของมัน รันไทม์ Nuphos จะรีสตาร์ต Nuphos และหยุดงานทั้งหมดที่ทำอยู่บน %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新一个 CLI 只会重启该 CLI，只有它正在运行的任务会停止。Nuphos 运行环境会重启 Nuphos，并停止 %@ 上所有正在运行的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新一個 CLI 只會重新啟動該 CLI，只有它執行中的任務會停止。Nuphos 執行環境會重新啟動 Nuphos，並停止 %@ 上所有執行中的任務。"
           }
         }
       }
@@ -10478,54 +10592,54 @@
         }
       }
     },
-    "Checking your Box access…" : {
+    "Checking your computer access…" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobando tu acceso a Box…"
+            "value" : "Comprobando tu acceso a la computadora…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vérification de votre accès à la Box…"
+            "value" : "Vérification de votre accès à l’ordinateur…"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memeriksa akses Box Anda…"
+            "value" : "Memeriksa akses komputer Anda…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box へのアクセスを確認しています…"
+            "value" : "コンピュータへのアクセスを確認しています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box 액세스 확인 중…"
+            "value" : "컴퓨터 액세스 확인 중…"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "กำลังตรวจสอบสิทธิ์ Box…"
+            "value" : "กำลังตรวจสอบสิทธิ์คอมพิวเตอร์…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在检查你的 Box 权限…"
+            "value" : "正在检查你的电脑权限…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在檢查你的 Box 權限…"
+            "value" : "正在檢查你的電腦權限…"
           }
         }
       }
@@ -15174,54 +15288,54 @@
         }
       }
     },
-    "Continue when your Box’s runtime connects." : {
+    "Continue when your computer’s runtime connects." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continúa cuando se conecte el entorno de ejecución de tu Box."
+            "value" : "Continúa cuando se conecte el entorno de ejecución de tu computadora."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuez une fois l’environnement d’exécution de votre Box connecté."
+            "value" : "Continuez une fois l’environnement d’exécution de votre ordinateur connecté."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lanjutkan setelah runtime Box Anda terhubung."
+            "value" : "Lanjutkan setelah runtime komputer Anda terhubung."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box のランタイムが接続されたら続行します。"
+            "value" : "コンピュータのランタイムが接続されたら続行します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box의 런타임이 연결되면 계속합니다."
+            "value" : "컴퓨터의 런타임이 연결되면 계속합니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ดำเนินการต่อเมื่อรันไทม์ของ Box เชื่อมต่อแล้ว"
+            "value" : "ดำเนินการต่อเมื่อรันไทม์ของคอมพิวเตอร์เชื่อมต่อแล้ว"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等 Box 的运行环境连接后再继续。"
+            "value" : "等电脑的运行环境连接后再继续。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等 Box 的執行環境連線後再繼續。"
+            "value" : "等電腦的執行環境連線後再繼續。"
           }
         }
       }
@@ -19076,54 +19190,54 @@
         }
       }
     },
-    "Create a Box" : {
+    "Create a computer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crear un Box"
+            "value" : "Crear una computadora"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créer une Box"
+            "value" : "Créer un ordinateur"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buat Box"
+            "value" : "Buat komputer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box を作成"
+            "value" : "コンピュータを作成"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box 만들기"
+            "value" : "컴퓨터 만들기"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "สร้าง Box"
+            "value" : "สร้างคอมพิวเตอร์"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创建 Box"
+            "value" : "创建电脑"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建立 Box"
+            "value" : "建立電腦"
           }
         }
       }
@@ -19596,54 +19710,54 @@
         }
       }
     },
-    "Creating your Box…" : {
+    "Creating your computer…" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creando tu Box…"
+            "value" : "Creando tu computadora…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Création de votre Box…"
+            "value" : "Création de votre ordinateur…"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Membuat Box Anda…"
+            "value" : "Membuat komputer Anda…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box を作成しています…"
+            "value" : "コンピュータを作成しています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box를 만드는 중…"
+            "value" : "컴퓨터를 만드는 중…"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "กำลังสร้าง Box…"
+            "value" : "กำลังสร้างคอมพิวเตอร์…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在创建你的 Box…"
+            "value" : "正在创建你的电脑…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在建立你的 Box…"
+            "value" : "正在建立你的電腦…"
           }
         }
       }
@@ -24261,6 +24375,59 @@
         }
       }
     },
+    "Google Docs is connected. Please ask me for a link to a document, then read its title and first paragraph without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs está conectado. Pídeme el enlace de un documento y luego lee su título y el primer párrafo sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs est connecté. Veuillez me demander le lien d’un document, puis lire son titre et son premier paragraphe sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs sudah terhubung. Tolong minta tautan sebuah dokumen dari saya, lalu baca judul dan paragraf pertamanya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs を接続しました。ドキュメントのリンクを私に尋ねて、何も変更せずにタイトルと最初の段落を読んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs를 연결했어요. 문서 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 첫 문단을 읽어 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Docs แล้ว ช่วยขอลิงก์เอกสารจากฉัน แล้วอ่านชื่อและย่อหน้าแรกโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs 已连接。请向我索取一份文档的链接，然后读取它的标题和第一段，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs 已連接。請向我索取一份文件的連結，再讀取它的標題和第一段，不做任何修改。"
+          }
+        }
+      }
+    },
     "Google Drive is connected. Please list up to three files I edited recently without changing anything." : {
       "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
       "localizations" : {
@@ -24310,6 +24477,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Sheets is connected. Please ask me for a link to a spreadsheet, then read its title and first rows without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets está conectado. Pídeme el enlace de una hoja de cálculo y luego lee su título y las primeras filas sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets est connecté. Veuillez me demander le lien d’un classeur, puis lire son titre et ses premières lignes sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets sudah terhubung. Tolong minta tautan sebuah spreadsheet dari saya, lalu baca judul dan beberapa baris pertamanya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets を接続しました。スプレッドシートのリンクを私に尋ねて、何も変更せずにタイトルと最初の数行を読んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets를 연결했어요. 스프레드시트 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 첫 몇 행을 읽어 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Sheets แล้ว ช่วยขอลิงก์สเปรดชีตจากฉัน แล้วอ่านชื่อและแถวแรก ๆ โดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets 已连接。请向我索取一份电子表格的链接，然后读取它的标题和前几行，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets 已連接。請向我索取一份試算表的連結，再讀取它的標題和前幾列，不做任何修改。"
           }
         }
       }
@@ -25677,110 +25897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在安裝 OpenCode"
-          }
-        }
-      }
-    },
-    "Installs every CLI update and restarts Nuphos on %@ now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instala todas las actualizaciones de CLI y reinicia Nuphos en %@ ahora. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installe toutes les mises à jour des CLI et redémarre Nuphos sur %@ maintenant. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memasang semua pembaruan CLI dan memulai ulang Nuphos di %@ sekarang. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべての CLI の更新をインストールし、%@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 CLI 업데이트를 설치하고 지금 %@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ติดตั้งอัปเดต CLI ทั้งหมด แล้วรีสตาร์ต Nuphos บน %@ ทันที งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装所有 CLI 更新，并立即重启 %@ 上的 Nuphos。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安裝所有 CLI 更新，並立即重新啟動 %@ 上的 Nuphos。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。"
-          }
-        }
-      }
-    },
-    "Installs Nuphos %@ and every CLI update, and restarts Nuphos on %@ now. Every Task running on this Box stops where it is. Send a message to continue a stopped Task." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instala Nuphos %1$@ y todas las actualizaciones de CLI, y reinicia Nuphos en %2$@ ahora. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installe Nuphos %1$@ et toutes les mises à jour des CLI, puis redémarre Nuphos sur %2$@ maintenant. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memasang Nuphos %1$@ dan semua pembaruan CLI, lalu memulai ulang Nuphos di %2$@ sekarang. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos %1$@ とすべての CLI の更新をインストールし、%2$@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos %1$@와(과) 모든 CLI 업데이트를 설치하고 지금 %2$@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ติดตั้ง Nuphos %1$@ และอัปเดต CLI ทั้งหมด แล้วรีสตาร์ต Nuphos บน %2$@ ทันที งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装 Nuphos %1$@ 和所有 CLI 更新，并立即重启 %2$@ 上的 Nuphos。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安裝 Nuphos %1$@ 和所有 CLI 更新，並立即重新啟動 %2$@ 上的 Nuphos。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。"
           }
         }
       }
@@ -32828,58 +32944,6 @@
         }
       }
     },
-    "Nuphos has not reconnected 5 minutes after the update started. Resume it to start it again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos no se ha reconectado 5 minutos después de iniciar la actualización. Reanúdalo para iniciarlo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos ne s’est pas reconnecté 5 minutes après le début de la mise à jour. Reprenez-le pour le relancer."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos belum terhubung kembali 5 menit setelah pembaruan dimulai. Lanjutkan untuk memulainya lagi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新の開始から 5 分経っても Nuphos が再接続していません。再開して起動し直してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "업데이트를 시작한 지 5분이 지났지만 Nuphos가 다시 연결되지 않았습니다. 재개하여 다시 시작하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos ยังไม่เชื่อมต่อใหม่หลังเริ่มอัปเดตไป 5 นาที เริ่มต่อเพื่อเปิดใหม่อีกครั้ง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新开始 5 分钟后 Nuphos 仍未重新连接。恢复它以重新启动。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新開始 5 分鐘後 Nuphos 還沒重新連線。繼續它以重新啟動。"
-          }
-        }
-      }
-    },
     "Nuphos logo" : {
       "localizations" : {
         "es" : {
@@ -34779,107 +34843,54 @@
         }
       }
     },
-    "Open Nuphos on your computer to add a Box or connect your own computer, or ask a team administrator to connect one." : {
-      "extractionState" : "stale",
+    "Open Nuphos on your computer to rent a computer from Nuphos or connect your own." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Nuphos en tu computadora para añadir un Box o conectar tu propia computadora, o pide a un administrador del equipo que conecte una."
+            "value" : "Abre Nuphos en tu computadora para alquilar una computadora de Nuphos o conectar la tuya."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez Nuphos sur votre ordinateur pour ajouter une Box ou connecter votre propre ordinateur, ou demandez à un administrateur de l’équipe d’en connecter un."
+            "value" : "Ouvrez Nuphos sur votre ordinateur pour louer un ordinateur à Nuphos ou connecter le vôtre."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka Nuphos di komputer Anda untuk menambahkan Box atau menghubungkan komputer Anda sendiri, atau minta administrator tim untuk menghubungkannya."
+            "value" : "Buka Nuphos di komputer Anda untuk menyewa komputer dari Nuphos atau menghubungkan komputer Anda sendiri."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンピュータで Nuphos を開いて Box を追加するか自分のコンピュータを接続するか、チームの管理者に接続を依頼してください。"
+            "value" : "コンピュータで Nuphos を開いて、Nuphos からコンピュータを借りるか、自分のコンピュータを接続してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "컴퓨터에서 Nuphos를 열어 Box를 추가하거나 자신의 컴퓨터를 연결하거나, 팀 관리자에게 연결을 요청하세요."
+            "value" : "컴퓨터에서 Nuphos를 열어 Nuphos에서 컴퓨터를 빌리거나 자신의 컴퓨터를 연결하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเพิ่ม Box หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง หรือขอให้ผู้ดูแลทีมเชื่อมต่อให้"
+            "value" : "เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเช่าคอมพิวเตอร์จาก Nuphos หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在你的电脑上打开 Nuphos 添加 Box 或连接你自己的电脑，或请团队管理员连接一台。"
+            "value" : "在你的电脑上打开 Nuphos，向 Nuphos 租一台电脑，或连接你自己的电脑。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在你的電腦上開啟 Nuphos 新增 Box 或連接你自己的電腦，或請團隊管理員連接一台。"
-          }
-        }
-      }
-    },
-    "Open Nuphos on your computer to add a Box or connect your own computer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Nuphos en tu computadora para añadir un Box o conectar tu propia computadora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Nuphos sur votre ordinateur pour ajouter une Box ou connecter votre propre ordinateur."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka Nuphos di komputer Anda untuk menambahkan Box atau menghubungkan komputer Anda sendiri."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータで Nuphos を開いて、Box を追加するか自分のコンピュータを接続してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컴퓨터에서 Nuphos를 열어 Box를 추가하거나 자신의 컴퓨터를 연결하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเพิ่ม Box หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你的电脑上打开 Nuphos，添加 Box 或连接你自己的电脑。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你的電腦上開啟 Nuphos，新增 Box 或連接你自己的電腦。"
+            "value" : "在你的電腦上開啟 Nuphos，向 Nuphos 租一台電腦，或連接你自己的電腦。"
           }
         }
       }
@@ -35352,54 +35363,54 @@
         }
       }
     },
-    "OpenCode · Box" : {
+    "OpenCode · My computer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · Mi ordenador"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · Mon ordinateur"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · Komputer saya"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · 自分のコンピュータ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · 내 컴퓨터"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · คอมพิวเตอร์ของฉัน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · 我的电脑"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · 我的電腦"
           }
         }
       }
@@ -40733,58 +40744,6 @@
         }
       }
     },
-    "Restarts Nuphos on %@ now to install %@. Every Task running on this Box stops where it is. Send a message to continue a stopped Task. CLIs are not changed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reinicia Nuphos en %1$@ ahora para instalar %2$@. Todas las tareas en ejecución en este Box se detienen donde están. Envía un mensaje para continuar una tarea detenida. Las CLI no cambian."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redémarre Nuphos sur %1$@ maintenant pour installer %2$@. Chaque Tâche en cours sur cette Box s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée. Les CLI ne changent pas."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memulai ulang Nuphos di %1$@ sekarang untuk memasang %2$@. Setiap Task yang berjalan di Box ini berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti. CLI tidak diubah."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ をインストールするため、%1$@ の Nuphos を今すぐ再起動します。この Box で実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。CLI は変更されません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@을(를) 설치하기 위해 지금 %1$@에서 Nuphos를 다시 시작합니다. 이 Box에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요. CLI는 바뀌지 않습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "รีสตาร์ต Nuphos บน %1$@ ทันทีเพื่อติดตั้ง %2$@ งานทั้งหมดที่ทำอยู่บน Box นี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ CLI ไม่มีการเปลี่ยนแปลง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即重启 %1$@ 上的 Nuphos 以安装 %2$@。这个 Box 上正在运行的任务都会停在原处。发送消息即可继续已停止的任务。CLI 不会变更。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即重新啟動 %1$@ 上的 Nuphos 以安裝 %2$@。這台 Box 上執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。CLI 不會變更。"
-          }
-        }
-      }
-    },
     "Restarts only %@." : {
       "localizations" : {
         "es" : {
@@ -44688,54 +44647,54 @@
         }
       }
     },
-    "Set up your Box" : {
+    "Set up your computer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configura tu Box"
+            "value" : "Configura tu computadora"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configurer votre Box"
+            "value" : "Configurer votre ordinateur"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siapkan Box Anda"
+            "value" : "Siapkan komputer Anda"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box を設定"
+            "value" : "コンピュータを設定"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box 설정"
+            "value" : "컴퓨터 설정"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ตั้งค่า Box ของคุณ"
+            "value" : "ตั้งค่าคอมพิวเตอร์ของคุณ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置你的 Box"
+            "value" : "设置你的电脑"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定你的 Box"
+            "value" : "設定你的電腦"
           }
         }
       }
@@ -56628,110 +56587,6 @@
         }
       }
     },
-    "Update all" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar todo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout mettre à jour"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perbarui semua"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべて更新"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모두 업데이트"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อัปเดตทั้งหมด"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部更新"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部更新"
-          }
-        }
-      }
-    },
-    "Update all on %@?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Actualizar todo en %@?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout mettre à jour sur %@ ?"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perbarui semua di %@?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ のすべてを更新しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@의 모든 항목을 업데이트할까요?"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อัปเดตทั้งหมดบน %@ ไหม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新 %@ 上的全部内容？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要更新 %@ 上的全部項目嗎？"
-          }
-        }
-      }
-    },
     "Update and restart" : {
       "localizations" : {
         "es" : {
@@ -56832,58 +56687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有可用的更新"
-          }
-        }
-      }
-    },
-    "Updating one CLI restarts only that CLI: only its running Tasks stop. Nuphos runtime and Update all restart Nuphos and stop every running Task on %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar una CLI solo reinicia esa CLI: solo se detienen sus tareas en ejecución. Entorno de ejecución de Nuphos y Actualizar todo reinician Nuphos y detienen todas las tareas en ejecución en %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre à jour une CLI ne redémarre que cette CLI : seules ses Tâches en cours s’arrêtent. Runtime Nuphos et Tout mettre à jour redémarrent Nuphos et arrêtent chaque Tâche en cours sur %@."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memperbarui satu CLI hanya memulai ulang CLI itu: hanya Task-nya yang berjalan yang berhenti. Runtime Nuphos dan Perbarui semua memulai ulang Nuphos dan menghentikan setiap Task yang berjalan di %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI を 1 つ更新すると、その CLI だけが再起動し、止まるのはその実行中のタスクだけです。Nuphos ランタイムとすべて更新は Nuphos を再起動し、%@ で実行中のタスクをすべて止めます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI 하나를 업데이트하면 그 CLI만 다시 시작되며 그 CLI의 실행 중인 작업만 멈춥니다. Nuphos 런타임과 모두 업데이트는 Nuphos를 다시 시작하고 %@에서 실행 중인 모든 작업을 멈춥니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การอัปเดต CLI หนึ่งตัวจะรีสตาร์ตเฉพาะ CLI นั้น และหยุดเฉพาะงานที่ทำอยู่ของมัน รันไทม์ Nuphos และอัปเดตทั้งหมดจะรีสตาร์ต Nuphos และหยุดงานทั้งหมดที่ทำอยู่บน %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新一个 CLI 只会重启该 CLI，只有它正在运行的任务会停止。Nuphos 运行环境和全部更新会重启 Nuphos，并停止 %@ 上所有正在运行的任务。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新一個 CLI 只會重新啟動該 CLI，只有它執行中的任務會停止。Nuphos 執行環境和全部更新會重新啟動 Nuphos，並停止 %@ 上所有執行中的任務。"
           }
         }
       }
@@ -58513,52 +58316,166 @@
     },
     "Uses this iPhone's sign-ins, not your Mac's." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Uses this iPad's sign-ins, not your Mac's."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Uses this iPhone's sign-ins, not your Mac's."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa los inicios de sesión de este iPhone, no los de tu Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa los inicios de sesión de este iPad, no los de tu Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa los inicios de sesión de este iPhone, no los de tu Mac."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilise les connexions de cet iPhone, pas celles de votre Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Utilise les connexions de cet iPad, pas celles de votre Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Utilise les connexions de cet iPhone, pas celles de votre Mac."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menggunakan info masuk iPhone ini, bukan Mac Anda."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Menggunakan info masuk iPad ini, bukan Mac Anda."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Menggunakan info masuk iPhone ini, bukan Mac Anda."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac ではなく、この iPhone のサインイン情報を使います。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac ではなく、この iPad のサインイン情報を使います。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac ではなく、この iPhone のサインイン情報を使います。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac이 아니라 이 iPhone의 로그인 정보를 사용합니다."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac이 아니라 이 iPad의 로그인 정보를 사용합니다."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac이 아니라 이 iPhone의 로그인 정보를 사용합니다."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ใช้การลงชื่อเข้าใช้ของ iPhone เครื่องนี้ ไม่ใช่ของ Mac"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ใช้การลงชื่อเข้าใช้ของ iPad เครื่องนี้ ไม่ใช่ของ Mac"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ใช้การลงชื่อเข้าใช้ของ iPhone เครื่องนี้ ไม่ใช่ของ Mac"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用这台 iPhone 的登录信息，而不是你 Mac 的。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用这台 iPad 的登录信息，而不是你 Mac 的。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用这台 iPhone 的登录信息，而不是你 Mac 的。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用這支 iPhone 的登入資訊，而不是你 Mac 的。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用這台 iPad 的登入資訊，而不是你 Mac 的。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用這支 iPhone 的登入資訊，而不是你 Mac 的。"
+                }
+              }
+            }
           }
         }
       }
@@ -59464,54 +59381,54 @@
         }
       }
     },
-    "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime." : {
+    "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa o vuelve a conectar el ordenador, o abre de nuevo Nuphos después de una actualización. También puedes cambiar este Bot a un Box o a otro entorno de ejecución."
+            "value" : "Activa o vuelve a conectar el ordenador, o abre de nuevo Nuphos después de una actualización. También puedes cambiar este Bot a otro entorno de ejecución."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur une Box ou un autre environnement d’exécution."
+            "value" : "Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur un autre environnement d’exécution."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke Box atau runtime lain."
+            "value" : "Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke runtime lain."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を Box や別のランタイムに切り替えることもできます。"
+            "value" : "コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を別のランタイムに切り替えることもできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 Box나 다른 런타임으로 전환할 수도 있습니다."
+            "value" : "컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 다른 런타임으로 전환할 수도 있습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ปลุกหรือเชื่อมต่อคอมพิวเตอร์ใหม่ หรือเปิด Nuphos อีกครั้งหลังอัปเดต คุณยังสลับ Bot นี้ไปใช้ Box หรือรันไทม์อื่นได้"
+            "value" : "ปลุกหรือเชื่อมต่อคอมพิวเตอร์ใหม่ หรือเปิด Nuphos อีกครั้งหลังอัปเดต คุณยังสลับ Bot นี้ไปใช้รันไทม์อื่นได้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到 Box 或其他运行环境。"
+            "value" : "唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到其他运行环境。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "喚醒或重新連線這台電腦，或在更新後重新開啟 Nuphos。也可以把這個 Bot 切換到 Box 或其他執行環境。"
+            "value" : "喚醒或重新連線這台電腦，或在更新後重新開啟 Nuphos。也可以把這個 Bot 切換到其他執行環境。"
           }
         }
       }
@@ -62682,58 +62599,6 @@
         }
       }
     },
-    "Your Box is ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu Box está listo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre Box est prête"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box Anda sudah siap"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box の準備ができました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box가 준비되었습니다"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box ของคุณพร้อมแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Box 已就绪"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Box 已就緒"
-          }
-        }
-      }
-    },
     "Your Inbox will show requests from your team once you join one." : {
       "localizations" : {
         "es" : {
@@ -64261,52 +64126,166 @@
     },
     "Add this iPhone to your Vault" : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add this iPad to your Vault"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add this iPhone to your Vault"
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir este iPhone a tu bóveda"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Añadir este iPad a tu bóveda"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Añadir este iPhone a tu bóveda"
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter cet iPhone à votre coffre-fort"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ajouter cet iPad à votre coffre-fort"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ajouter cet iPhone à votre coffre-fort"
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tambahkan iPhone ini ke Vault Anda"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tambahkan iPad ini ke Vault Anda"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tambahkan iPhone ini ke Vault Anda"
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この iPhone を Vault に追加"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPad を Vault に追加"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPhone を Vault に追加"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 iPhone을 Vault에 추가"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPad를 Vault에 추가"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPhone을 Vault에 추가"
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เพิ่ม iPhone เครื่องนี้ใน Vault ของคุณ"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เพิ่ม iPad เครื่องนี้ใน Vault ของคุณ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เพิ่ม iPhone เครื่องนี้ใน Vault ของคุณ"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将这台 iPhone 添加到你的保险库"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "将这台 iPad 添加到你的保险库"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "将这台 iPhone 添加到你的保险库"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將這台 iPhone 加入你的保險庫"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "將這台 iPad 加入你的保險庫"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "將這台 iPhone 加入你的保險庫"
+                }
+              }
+            }
           }
         }
       }
@@ -64521,52 +64500,166 @@
     },
     "Copied values are removed from the clipboard after a minute and never leave this iPhone." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied values are removed from the clipboard after a minute and never leave this iPad."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied values are removed from the clipboard after a minute and never leave this iPhone."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los valores copiados se borran del portapapeles al cabo de un minuto y nunca salen de este iPhone."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Los valores copiados se borran del portapapeles al cabo de un minuto y nunca salen de este iPad."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Los valores copiados se borran del portapapeles al cabo de un minuto y nunca salen de este iPhone."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les valeurs copiées sont effacées du presse-papiers après une minute et ne quittent jamais cet iPhone."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Les valeurs copiées sont effacées du presse-papiers après une minute et ne quittent jamais cet iPad."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Les valeurs copiées sont effacées du presse-papiers après une minute et ne quittent jamais cet iPhone."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nilai yang disalin dihapus dari papan klip setelah satu menit dan tidak pernah keluar dari iPhone ini."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nilai yang disalin dihapus dari papan klip setelah satu menit dan tidak pernah keluar dari iPad ini."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nilai yang disalin dihapus dari papan klip setelah satu menit dan tidak pernah keluar dari iPhone ini."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピーした値は1分後にクリップボードから消去され、この iPhone の外には出ません。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "コピーした値は1分後にクリップボードから消去され、この iPad の外には出ません。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "コピーした値は1分後にクリップボードから消去され、この iPhone の外には出ません。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복사한 값은 1분 뒤 클립보드에서 지워지며 이 iPhone 밖으로 나가지 않습니다."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "복사한 값은 1분 뒤 클립보드에서 지워지며 이 iPad 밖으로 나가지 않습니다."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "복사한 값은 1분 뒤 클립보드에서 지워지며 이 iPhone 밖으로 나가지 않습니다."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ค่าที่คัดลอกจะถูกลบออกจากคลิปบอร์ดหลังหนึ่งนาทีและจะไม่ออกจาก iPhone เครื่องนี้"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ค่าที่คัดลอกจะถูกลบออกจากคลิปบอร์ดหลังหนึ่งนาทีและจะไม่ออกจาก iPad เครื่องนี้"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ค่าที่คัดลอกจะถูกลบออกจากคลิปบอร์ดหลังหนึ่งนาทีและจะไม่ออกจาก iPhone เครื่องนี้"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制的值会在一分钟后从剪贴板清除，且不会离开这台 iPhone。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "复制的值会在一分钟后从剪贴板清除，且不会离开这台 iPad。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "复制的值会在一分钟后从剪贴板清除，且不会离开这台 iPhone。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複製的值會在一分鐘後從剪貼簿清除，且不會離開這台 iPhone。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "複製的值會在一分鐘後從剪貼簿清除，且不會離開這台 iPad。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "複製的值會在一分鐘後從剪貼簿清除，且不會離開這台 iPhone。"
+                }
+              }
+            }
           }
         }
       }
@@ -65301,52 +65394,166 @@
     },
     "Set a passcode on this iPhone to keep Vault keys on it." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Set a passcode on this iPad to keep Vault keys on it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Set a passcode on this iPhone to keep Vault keys on it."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configura un código en este iPhone para guardar claves de la bóveda en él."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Configura un código en este iPad para guardar claves de la bóveda en él."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Configura un código en este iPhone para guardar claves de la bóveda en él."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Définissez un code sur cet iPhone pour y conserver les clés du coffre-fort."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Définissez un code sur cet iPad pour y conserver les clés du coffre-fort."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Définissez un code sur cet iPhone pour y conserver les clés du coffre-fort."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atur kode sandi di iPhone ini untuk menyimpan kunci Vault di dalamnya."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Atur kode sandi di iPad ini untuk menyimpan kunci Vault di dalamnya."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Atur kode sandi di iPhone ini untuk menyimpan kunci Vault di dalamnya."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この iPhone に Vault の鍵を保存するには、パスコードを設定してください。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPad に Vault の鍵を保存するには、パスコードを設定してください。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPhone に Vault の鍵を保存するには、パスコードを設定してください。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 iPhone에 Vault 키를 보관하려면 암호를 설정하세요."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPad에 Vault 키를 보관하려면 암호를 설정하세요."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPhone에 Vault 키를 보관하려면 암호를 설정하세요."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ตั้งรหัสผ่านบน iPhone เครื่องนี้เพื่อเก็บกุญแจ Vault ไว้ในเครื่อง"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ตั้งรหัสผ่านบน iPad เครื่องนี้เพื่อเก็บกุญแจ Vault ไว้ในเครื่อง"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ตั้งรหัสผ่านบน iPhone เครื่องนี้เพื่อเก็บกุญแจ Vault ไว้ในเครื่อง"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在这台 iPhone 上设置密码，以便在其中保存保险库密钥。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "请在这台 iPad 上设置密码，以便在其中保存保险库密钥。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "请在这台 iPhone 上设置密码，以便在其中保存保险库密钥。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在這台 iPhone 上設定密碼，以便在其中保存保險庫金鑰。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "請在這台 iPad 上設定密碼，以便在其中保存保險庫金鑰。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "請在這台 iPhone 上設定密碼，以便在其中保存保險庫金鑰。"
+                }
+              }
+            }
           }
         }
       }
@@ -65769,52 +65976,166 @@
     },
     "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This Nuphos server is too old to share new Vault items from iPad. Try again after it updates."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este servidor de Nuphos es demasiado antiguo para compartir nuevos elementos de la bóveda desde el iPhone. Inténtalo de nuevo cuando se actualice."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Este servidor de Nuphos es demasiado antiguo para compartir nuevos elementos de la bóveda desde el iPad. Inténtalo de nuevo cuando se actualice."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Este servidor de Nuphos es demasiado antiguo para compartir nuevos elementos de la bóveda desde el iPhone. Inténtalo de nuevo cuando se actualice."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce serveur Nuphos est trop ancien pour partager de nouveaux éléments du coffre-fort depuis l’iPhone. Réessayez après sa mise à jour."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ce serveur Nuphos est trop ancien pour partager de nouveaux éléments du coffre-fort depuis l’iPad. Réessayez après sa mise à jour."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ce serveur Nuphos est trop ancien pour partager de nouveaux éléments du coffre-fort depuis l’iPhone. Réessayez après sa mise à jour."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server Nuphos ini terlalu lama untuk membagikan item Vault baru dari iPhone. Coba lagi setelah diperbarui."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Server Nuphos ini terlalu lama untuk membagikan item Vault baru dari iPad. Coba lagi setelah diperbarui."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Server Nuphos ini terlalu lama untuk membagikan item Vault baru dari iPhone. Coba lagi setelah diperbarui."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Nuphos サーバーは古いため、iPhone から新しい Vault 項目を共有できません。更新後にもう一度お試しください。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この Nuphos サーバーは古いため、iPad から新しい Vault 項目を共有できません。更新後にもう一度お試しください。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この Nuphos サーバーは古いため、iPhone から新しい Vault 項目を共有できません。更新後にもう一度お試しください。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Nuphos 서버가 오래되어 iPhone에서 새 Vault 항목을 공유할 수 없습니다. 업데이트된 후 다시 시도하세요."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 Nuphos 서버가 오래되어 iPad에서 새 Vault 항목을 공유할 수 없습니다. 업데이트된 후 다시 시도하세요."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 Nuphos 서버가 오래되어 iPhone에서 새 Vault 항목을 공유할 수 없습니다. 업데이트된 후 다시 시도하세요."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เซิร์ฟเวอร์ Nuphos นี้เก่าเกินไปที่จะแชร์รายการ Vault ใหม่จาก iPhone ลองอีกครั้งหลังอัปเดต"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เซิร์ฟเวอร์ Nuphos นี้เก่าเกินไปที่จะแชร์รายการ Vault ใหม่จาก iPad ลองอีกครั้งหลังอัปเดต"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เซิร์ฟเวอร์ Nuphos นี้เก่าเกินไปที่จะแชร์รายการ Vault ใหม่จาก iPhone ลองอีกครั้งหลังอัปเดต"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Nuphos 服务器版本过旧，无法从 iPhone 共享新的保险库项目。请在其更新后重试。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 服务器版本过旧，无法从 iPad 共享新的保险库项目。请在其更新后重试。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 服务器版本过旧，无法从 iPhone 共享新的保险库项目。请在其更新后重试。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Nuphos 伺服器版本過舊，無法從 iPhone 共享新的保險庫項目。請在其更新後重試。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 伺服器版本過舊，無法從 iPad 共享新的保險庫項目。請在其更新後重試。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 伺服器版本過舊，無法從 iPhone 共享新的保險庫項目。請在其更新後重試。"
+                }
+              }
+            }
           }
         }
       }
@@ -66222,6 +66543,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 則團隊邀請"
+          }
+        }
+      }
+    },
+    "Google Slides is connected. Please ask me for a link to a presentation, then read its title and slide titles without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides está conectado. Pídeme el enlace de una presentación y luego lee su título y los títulos de las diapositivas sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides est connecté. Veuillez me demander le lien d’une présentation, puis lire son titre et les titres de ses diapositives sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides sudah terhubung. Tolong minta tautan sebuah presentasi dari saya, lalu baca judul dan judul setiap slidenya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides を接続しました。プレゼンテーションのリンクを私に尋ねて、何も変更せずにタイトルと各スライドのタイトルを読んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides를 연결했어요. 프레젠테이션 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 각 슬라이드 제목을 읽어 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Slides แล้ว ช่วยขอลิงก์งานนำเสนอจากฉัน แล้วอ่านชื่อและชื่อสไลด์แต่ละหน้าโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides 已连接。请向我索取一份演示文稿的链接，然后读取它的标题和各张幻灯片的标题，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides 已連接。請向我索取一份簡報的連結，再讀取它的標題和各張投影片的標題，不做任何修改。"
           }
         }
       }

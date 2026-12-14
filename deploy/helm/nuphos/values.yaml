@@ -54,6 +54,14 @@ oidc:
   clientSecret: '' # OIDC_CLIENT_SECRET, or put it in secrets.existingSecret
   name: SSO # OIDC_DISPLAY_NAME
 
+# Optional. With a Gemini API key set, Desktop can hold live voice calls with
+# an agent: the backend issues short-lived Gemini Live API tokens with the key,
+# and Google bills its project for every call. Add VOICE_CALL_MAX_MINUTES (30
+# by default) or GEMINI_LIVE_MODEL to backend.extraEnv to change those.
+voice:
+  geminiApiKey: '' # GEMINI_API_KEY, or put it in secrets.existingSecret
+  monthlyMinutes: '' # VOICE_CALL_MONTHLY_MINUTES per team; empty is unlimited
+
 # Left empty, each value is generated on first install and kept on upgrade.
 # Tools that render without cluster access (helm template, Argo CD) regenerate
 # them on every render, so set them explicitly or use existingSecret there.

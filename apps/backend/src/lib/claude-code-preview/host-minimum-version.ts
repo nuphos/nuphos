@@ -1,3 +1,5 @@
+import { desktopApp } from '@/lib/agent/devices/local-runtime/first-host-version'
+
 import { newerRuntimeVersion, runtimeVersionAtLeast, stableRuntimeVersion } from './runtime-release'
 
 import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
@@ -25,10 +27,11 @@ export function hostOutdated(
   presence: Pick<LocalRuntimePresence, 'client' | 'status'> | null,
 ): OutdatedHost | undefined {
   const [app = '', version] = presence?.client?.split('/') ?? []
+  const desktop = desktopApp(presence?.status)?.version
   const running: Partial<Record<OutdatedHost, string>> = {
     ...(app in APP ? { [APP[app] ?? 'cli']: version } : {}),
     ...(presence?.status?.cliVersion ? { cli: presence.status.cliVersion } : {}),
-    ...(presence?.status?.app ? { desktop: presence.status.app.version } : {}),
+    ...(desktop ? { desktop } : {}),
   }
 
   return (Object.keys(MINIMUM_HOST_VERSION) as OutdatedHost[]).find((host) => {
@@ -57,7 +60,7 @@ export function hostUpdateHint(
   label?: string,
 ): string | undefined {
   if (!hostOutdated(presence)) return
-  const app = presence?.status?.app
+  const app = desktopApp(presence?.status)
 
   if (!app && !presence?.client?.startsWith('nuphos-desktop/')) return OUTDATED_HOST_HINT
 
