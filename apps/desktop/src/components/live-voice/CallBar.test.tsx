@@ -9,6 +9,7 @@ import type { CallSnapshot } from '../../lib/live-voice/callStore'
 import type { VoiceUsage } from '../../types/voice-call'
 
 let current: CallSnapshot | null = null
+let role = 'ADMINISTRATOR'
 const actions: string[] = []
 
 mock.module('../../lib/live-voice/callStore', () => ({
@@ -19,7 +20,7 @@ mock.module('../../lib/live-voice/callStore', () => ({
   setCallMuted: (muted: boolean) => actions.push(muted ? 'mute' : 'unmute'),
   dismissCall: () => actions.push('dismiss'),
 }))
-mock.module('../../hooks/useTeamRole', () => ({ useTeamRole: () => 'ADMINISTRATOR' }))
+mock.module('../../hooks/useTeamRole', () => ({ useTeamRole: () => role }))
 mock.module('../../app/workspace/openInApp', () => ({
   openInApp: (href: string) => actions.push(href),
 }))
@@ -40,7 +41,7 @@ const { CallBar } = await import('./CallBar')
 const { createRoot } = await import('react-dom/client')
 const { queryKeys } = await import('../../lib/query/keys')
 
-const usage: VoiceUsage = {
+let usage: VoiceUsage = {
   available: true,
   subscribed: true,
   usedSeconds: 0,
@@ -187,4 +188,32 @@ test('says how the call ended', async () => {
     assert.ok(bar.labels.includes(label), `${label} in ${bar.labels.join(', ')}`)
     await bar.unmount()
   }
+})
+
+test('only a server with billing says who can change the plan', async () => {
+  const used = call({ end: { reason: 'minutes', at: Date.now() } })
+  const billing = usage
+  const cases: [string, string | null, string[], RegExp | null][] = [
+    ['ADMINISTRATOR', billing.billingUrl, ['Change plan'], null],
+    ['MEMBER', billing.billingUrl, [], /Only team administrators/],
+    ['ADMINISTRATOR', null, [], null],
+    ['MEMBER', null, [], null],
+  ]
+
+  for (const [who, billingUrl, buttons, note] of cases) {
+    role = who
+    usage = { ...billing, billingUrl }
+    const bar = await render(used)
+
+    assert.deepEqual(
+      bar.labels.filter((label) => label !== 'Close'),
+      buttons,
+      who,
+    )
+    if (note) assert.match(bar.text, note)
+    else assert.doesNotMatch(bar.text, /Only team administrators/)
+    await bar.unmount()
+  }
+  role = 'ADMINISTRATOR'
+  usage = billing
 })

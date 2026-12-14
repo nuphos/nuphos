@@ -61,15 +61,16 @@ function MinutesNotice({ call, end }: { call: CallSnapshot; end: CallEnd }) {
           : t('Call ended at {time}', { time })
       }
     >
-      {isAdmin && usage?.billingUrl ? (
-        <Button size="sm" onClick={() => openInApp(voiceBillingPath(call.teamId))}>
-          {t('Change plan')}
-        </Button>
-      ) : (
-        <span className="shrink-0 text-[12px] text-secondary">
-          {t('Only team administrators can change the plan.')}
-        </span>
-      )}
+      {usage?.billingUrl &&
+        (isAdmin ? (
+          <Button size="sm" onClick={() => openInApp(voiceBillingPath(call.teamId))}>
+            {t('Change plan')}
+          </Button>
+        ) : (
+          <span className="shrink-0 text-[12px] text-secondary">
+            {t('Only team administrators can change the plan.')}
+          </span>
+        ))}
       <DismissButton />
     </CallFrame>
   )

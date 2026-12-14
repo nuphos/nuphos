@@ -22,6 +22,8 @@ const SPEAKING_LEVEL = 0.1
 const QUIET_RECONNECT_MS = 2_000
 /** How long a call that was hung up stays on the bar. */
 const ENDED_SHOWN_MS = 8_000
+/** What `getUserMedia` rejects with when the microphone is missing, refused or busy. */
+const MIC_ERRORS = new Set<unknown>(['NotAllowedError', 'NotFoundError', 'NotReadableError'])
 
 export type CallEnd = {
   /** `microphone`: the call never started, for want of a microphone or its permission. */
@@ -125,6 +127,8 @@ export async function startCall({
       teamId,
       sessionId,
       onState(state, end) {
+        // A replaced call's late news would clear the next call's timers.
+        if (current !== call) return
         clearTimeout(timer)
         if (state === 'ended') finish(call, { ...(end ?? { reason: 'hangup' }), at: Date.now() })
         else if (state === 'live')
@@ -156,7 +160,9 @@ export async function startCall({
       },
     })
   } catch (error) {
-    finish(call, { reason: 'microphone', error, at: Date.now() })
+    const name = (error as { name?: unknown } | undefined)?.name
+
+    finish(call, { reason: MIC_ERRORS.has(name) ? 'microphone' : 'failed', error, at: Date.now() })
 
     return
   }
