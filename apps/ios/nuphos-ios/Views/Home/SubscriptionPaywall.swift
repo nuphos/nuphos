@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// The paywall for a team without a subscription: over the whole screen on a phone, a form
+    /// The paywall for a team without a subscription: over the whole screen on a phone, a page
     /// sheet on an iPad.
     func subscriptionPaywall(isPresented: Binding<Bool>, teamId: String) -> some View {
         modifier(PaywallPresentation(isPresented: isPresented, teamId: teamId))
@@ -15,7 +15,7 @@ private struct PaywallPresentation: ViewModifier {
     func body(content: Content) -> some View {
         if UIDevice.current.userInterfaceIdiom == .pad {
             content.sheet(isPresented: $isPresented) {
-                SubscriptionPaywall(teamId: teamId).presentationSizing(.form)
+                SubscriptionPaywall(teamId: teamId).presentationSizing(.page)
             }
         } else {
             content.fullScreenCover(isPresented: $isPresented) { SubscriptionPaywall(teamId: teamId) }
@@ -52,7 +52,7 @@ struct SubscriptionPaywall: View {
     @State private var purchasing = false
     @State private var restoring = false
     @State private var notice: Notice?
-    @State private var width: CGFloat = 402
+    @State private var size = CGSize(width: 402, height: 874)
 
     private var canBuy: Bool { team?.isAdministrator ?? true }
     private var busy: Bool { purchasing || restoring }
@@ -61,7 +61,8 @@ struct SubscriptionPaywall: View {
         ZStack(alignment: .topLeading) {
             ScrollView {
                 VStack(spacing: 0) {
-                    hero(height: min(width * 0.74, 420))
+                    // Short enough to leave the plans in view above the footer.
+                    hero(height: min(size.width * 0.74, size.height * 0.34, 420))
                     VStack(spacing: Theme.Space.medium) {
                         if let webVcpus, let team {
                             title("You’re already", "subscribed")
@@ -96,7 +97,7 @@ struct SubscriptionPaywall: View {
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaInset(edge: .bottom, spacing: 0) { footer }
             .ignoresSafeArea(edges: .top)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
 
             Button { dismiss() } label: {
                 LucideIcon("x", size: 16)
@@ -412,7 +413,7 @@ struct SubscriptionPaywall: View {
         Image("OnboardingSharedWork")
             .resizable()
             .scaledToFill()
-            .frame(width: width, height: height / 0.86)
+            .frame(width: size.width, height: height / 0.86)
             .frame(height: height, alignment: .top)
             .clipped()
             .overlay(alignment: .bottom) {
