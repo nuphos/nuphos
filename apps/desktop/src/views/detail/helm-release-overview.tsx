@@ -1,8 +1,8 @@
-import yaml from 'js-yaml'
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { t } from '../../i18n'
+import { dumpYaml, loadYaml, loadYamlAll } from '../../lib/yaml.ts'
 
 import { decodeHelmRelease } from './helm-release-model'
 import { helmValuesAreVisible } from './helm-release-visibility'
@@ -25,13 +25,8 @@ type DecodedRelease = Awaited<ReturnType<typeof decodeHelmRelease>>
 
 function countManifestResources(manifest: string | undefined): number {
   if (!manifest) return 0
-  let count = 0
 
-  yaml.loadAll(manifest, (document) => {
-    if (document) count += 1
-  })
-
-  return count
+  return loadYamlAll(manifest).filter(Boolean).length
 }
 
 export function HelmReleaseOverview({
@@ -41,7 +36,7 @@ export function HelmReleaseOverview({
   target: DetailTarget
   yamlText: string
 }) {
-  const doc = (yaml.load(yamlText) ?? {}) as HelmStorageObject
+  const doc = (loadYaml(yamlText) ?? {}) as HelmStorageObject
   const labels = doc.metadata?.labels ?? {}
   const payloadKey = `${doc.kind ?? ''}\0${doc.data?.release ?? ''}`
   const [decoded, setDecoded] = useState<{
@@ -131,7 +126,7 @@ export function HelmReleaseOverview({
           </div>
           {showValues ? (
             <pre className="max-h-72 overflow-auto rounded-md border border-line-control bg-surface-sheet p-3 text-[11.5px] text-secondary">
-              {yaml.dump(release.config, { noRefs: true })}
+              {dumpYaml(release.config, { noRefs: true })}
             </pre>
           ) : (
             <div className="rounded-md border border-line-control bg-surface-sheet p-3 text-[12px] text-tertiary">

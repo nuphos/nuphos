@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { localRuntimeUrl } from './address'
 import { createLocalTunnelBus, guardedReconnect } from './bus'
-import { holderChannel, streamChannel } from './protocol'
+import { desktopFrameSchema, holderChannel, streamChannel } from './protocol'
 import {
   attachRuntimeTunnel,
   closeTunnelsForRestart,
@@ -12,7 +12,7 @@ import {
 } from './holder'
 import { createMemoryPresenceStore } from './presence'
 import { processSingleton } from './singleton'
-import { openLocalRuntimeSocket } from './socket'
+import { DeviceRuntimeSocket, openLocalRuntimeSocket } from './socket'
 
 import type { TunnelBus } from './bus'
 import type { RuntimeTunnel } from './holder'
@@ -179,6 +179,52 @@ describe('local runtime tunnel', () => {
     // The open still crosses the bus, which every replica hears; the data does not.
     expect(published.some((message) => message.includes('"open"'))).toBe(true)
     expect(published.filter((message) => message.includes('"data"'))).toEqual([])
+  })
+
+  test('a desktop’s bytes come in binary frames: as bytes on the tunnel’s replica, base64 on another', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(bus, presence, new Set(['t1']))
+    const view = (replica: TunnelBus) => {
+      const socket = new DeviceRuntimeSocket(
+        { ...owner, actorId: owner.userId, teamId: 't1', purpose: 'vnc' },
+        { bus: replica, presence, livenessMs: 60_000 },
+      )
+      const data: unknown[] = []
+
+      socket.addEventListener('message', (event) => data.push(event.data))
+      void socket.connect()
+
+      return { socket, data }
+    }
+    const here = view(bus)
+    const there = view({ ...bus })
+    const opens = () => desktop.frames.filter((frame) => frame.t === 'open')
+
+    await eventually(() => opens().length === 2)
+    for (const frame of opens()) {
+      expect(frame).toMatchObject({ purpose: 'vnc', binary: true })
+      desktop.send({ t: 'opened', s: frame.s })
+      desktop.tunnel.receive(
+        Buffer.concat([Buffer.from([frame.s.length]), Buffer.from(frame.s), Buffer.from([0, 255])]),
+      )
+    }
+    await eventually(() => here.data.length > 0 && there.data.length > 0)
+
+    expect(here.data).toEqual([Buffer.from([0, 255])])
+    expect(there.data).toEqual(['AP8='])
+    here.socket.close()
+    there.socket.close()
+  })
+
+  test('a data frame holds at most 8 MiB, in text or in binary', () => {
+    const cap = 8 * 1024 * 1024
+    const valid = (d: string | Buffer) =>
+      desktopFrameSchema.safeParse({ t: 'data', s: 's1', d }).success
+
+    expect(valid(Buffer.alloc(cap))).toBe(true)
+    expect(valid(Buffer.alloc(cap + 1))).toBe(false)
+    expect(valid('a'.repeat(cap + 1))).toBe(false)
   })
 
   test('a team its owner is not in is refused by the holder', async () => {

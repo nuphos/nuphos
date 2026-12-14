@@ -108,3 +108,63 @@ test('a turn_usage update with no usage object is ignored', () => {
 
   expect(updates).toEqual([])
 })
+
+test("the shim's turn timing reaches the prompt sink with only the fields it defines", () => {
+  const updates: unknown[] = []
+  const notified: unknown[] = []
+  const deliver = (pending: { onAgentUpdate: (update: unknown) => void }[]) =>
+    deliverOpenAbSessionUpdate({
+      cancelledSessions: new Set(),
+      pending,
+      notify: (_id, update) => {
+        notified.push(update)
+      },
+      params: {
+        sessionId: 'session',
+        update: {
+          sessionUpdate: 'session_info_update',
+          _meta: {
+            'ai.nuphos/turnTiming': {
+              phase: 'end',
+              model: 'openrouter/model-b',
+              promptToFirstEventMs: 1200,
+              promptToFirstToolCallMs: 1300,
+              promptToFirstToolRunningMs: 56_900,
+              turnMs: 61_000,
+              retries: 2,
+              retryMessage: 'Rate limited',
+              error: { name: 'APIError', statusCode: 429, token: 'never kept' },
+              prompt: 'never kept',
+            },
+          },
+        },
+      },
+    })
+
+  deliver([
+    {
+      onAgentUpdate: (update) => {
+        updates.push(update)
+      },
+    },
+  ])
+  deliver([])
+
+  expect(updates).toEqual([
+    {
+      kind: 'turn-timing',
+      timing: {
+        phase: 'end',
+        model: 'openrouter/model-b',
+        promptToFirstEventMs: 1200,
+        promptToFirstToolCallMs: 1300,
+        promptToFirstToolRunningMs: 56_900,
+        turnMs: 61_000,
+        retries: 2,
+        retryMessage: 'Rate limited',
+        error: { name: 'APIError', statusCode: 429 },
+      },
+    },
+  ])
+  expect(notified).toEqual([])
+})

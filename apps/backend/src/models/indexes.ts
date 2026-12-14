@@ -29,6 +29,7 @@ import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime
 import { setupRuntimeLoginIndexes } from '@/lib/claude-code-preview/runtime-login-store'
 import { setupRuntimeMetricIndexes } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { setupRuntimeQuotaHistoryIndexes } from '@/lib/claude-code-preview/runtime-quota-history'
+import { setupConnectorGrantIndexes } from '@/lib/byos/connector-grants'
 import { setupCrashReportIndexes } from '@/lib/crash-reports'
 import { setupDiscordIndexes } from '@/lib/discord/store'
 import { setupDownloadLinkEmailIndexes } from '@/lib/download-link-email'
@@ -57,6 +58,7 @@ import { ensureBoardFolderIndexes } from '@/models/board-folders'
 import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
 import { agentInstructions } from '@/models/instructions'
+import { ensureMonidIndexes } from '@/models/monid'
 import {
   teamHomeLayouts,
   teamInvitations,
@@ -91,6 +93,7 @@ export async function setupIndexes(): Promise<void> {
     ['core', setupCoreIndexes],
     ['boards', ensureBoardIndexes],
     ['board-folders', ensureBoardFolderIndexes],
+    ['monid', ensureMonidIndexes],
     ['identity', setupIdentityIndexes],
     ['email-otp', setupEmailOtpIndexes],
     ['vault', setupVaultIndexes],
@@ -153,6 +156,7 @@ export async function setupIndexes(): Promise<void> {
     ['runtime-auth-refusals', setupRuntimeAuthRefusalIndexes],
     ['agent-instructions', setupAgentInstructionIndexes],
     ['team-mcp-servers', setupTeamMcpServerIndexes],
+    ['connector-grants', setupConnectorGrantIndexes],
     ['team-webhooks', setupWebhookIndexes],
     // Idempotent cleanup, not an index; remove once every deployment ran it.
     ['slack-external-chats-unwatched', unwatchExternalChats],

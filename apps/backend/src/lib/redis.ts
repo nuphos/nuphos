@@ -9,6 +9,7 @@ import { logEvent } from '@/lib/observability'
 import { instrumentRedis } from '@/otel/instrumentation/redis'
 
 import { trackRedisOp } from './redis-op-log'
+import { parseRedisUrl } from './redis-url'
 import { anyClientEnded, forceReconnect } from './redis-wedge'
 
 import type { RedisOptions } from 'ioredis'
@@ -32,8 +33,14 @@ let _client: Redis | null = null
 let _subscriber: Redis | null = null
 
 function buildOptions(): RedisOptions {
+  return { ...redisTarget(), ...connectionOptions() }
+}
+
+/** One server from ATLAS_REDIS_URL when set, otherwise the Sentinels' master. */
+function redisTarget(): RedisOptions {
+  if (config.redis.url) return parseRedisUrl(config.redis.url, config.redis.password)
   if (config.redis.sentinels.length === 0) {
-    throw new Error('ATLAS_REDIS_SENTINELS must list at least one host:port')
+    throw new Error('Set ATLAS_REDIS_URL, or list at least one host:port in ATLAS_REDIS_SENTINELS')
   }
   const sentinels = config.redis.sentinels.map((entry) => {
     const [host, portStr] = entry.split(':')
@@ -67,6 +74,11 @@ function buildOptions(): RedisOptions {
     sentinelPassword: config.redis.password,
     db: config.redis.db,
     ...(Object.keys(natMap).length > 0 ? { natMap } : {}),
+  }
+}
+
+function connectionOptions(): RedisOptions {
+  return {
     // Per-op fail-fast is enforced by the withRedis() timeout wrapper. The
     // offline queue covers the brief window between client construction and
     // first connection; maxRetriesPerRequest stops commands from looping

@@ -1,4 +1,4 @@
-import yaml from 'js-yaml'
+import { loadYaml } from '../src/lib/yaml.ts'
 
 // Pure, dependency-light risk classifier for an applied manifest. Kept free of
 // any `electron` import so it can be unit-tested directly (see
@@ -71,7 +71,7 @@ export function dangerousManifestReason(yamlText: string): string | null {
   let doc: unknown
 
   try {
-    doc = yaml.load(yamlText)
+    doc = loadYaml(yamlText)
   } catch {
     return null
   }

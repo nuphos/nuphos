@@ -54,7 +54,7 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add team connectors, team MCP servers, webhooks and Box computers, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
+| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
 | **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are private to them alone (except GitHub and GitLab), and use their own personal accounts. |
 
@@ -107,6 +107,20 @@ Task is using before you ask it to publish anything.
 
 Gmail, Google Drive and Google Calendar may need a one-time setup by an Admin.
 See [Gmail, Google Drive & Google Calendar](/connectors/google-workspace).
+
+### Multiple accounts for the same tool
+
+For **GitHub** and **Linear**, you can keep more than one personal account
+connected at the same time. Open **Connectors → Manage connections → My
+connections**, click the connected tool, then click **Connect another account**.
+
+<Note>
+  For **Gmail**, **Google Drive**, **Google Calendar**, **Outlook**, **Outlook
+  Calendar**, **OneDrive** and **Microsoft Teams**, you can connect one account
+  per Nuphos team. To switch to a different account in the same team, click
+  **Disconnect** on the current one and connect the other account. If you belong
+  to several Nuphos teams, you can connect a different account in each team.
+</Note>
 
 ## Choose what a Task can use
 
