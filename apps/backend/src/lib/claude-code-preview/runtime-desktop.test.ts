@@ -455,7 +455,10 @@ test('a viewer that asks for binary gets the host’s bytes as binary messages',
 
     if (message.t === 'open') {
       void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'opened', s: message.s }))
-      void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'data', s: message.s, d: handshake }))
+      void bus.publish(
+        streamChannel(message.s),
+        JSON.stringify({ t: 'data', s: message.s, d: handshake }),
+      )
     }
   })
   events.onOpen(new Event('open'), ws)
