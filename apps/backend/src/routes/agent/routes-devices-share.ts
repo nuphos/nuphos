@@ -153,7 +153,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
       readTeamIdCandidate(c),
       c.req.valid('param').deviceId,
     )
-    const trusts = await deps.listTrusts(userId, device.deviceId, teamId)
+    const trusts = await deps.listTrusts(device.userId, device.deviceId, teamId)
 
     return c.json({
       trusts: trusts.map((trust) => ({
@@ -168,7 +168,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
     const { deviceId, actorId } = c.req.valid('param')
     const { device, teamId } = await ownComputer(userId, readTeamIdCandidate(c), deviceId)
 
-    await deps.dropTrusts(userId, device.deviceId, teamId, [actorId])
+    await deps.dropTrusts(device.userId, device.deviceId, teamId, [actorId])
 
     return c.json({ ok: true })
   })
