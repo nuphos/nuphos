@@ -100,7 +100,7 @@ impl StatusReactionController {
         self.finish(&emoji).await;
         // Add a random mood face
         let faces = ["😊", "😎", "🫡", "🤓", "😏", "✌️", "💪", "🦾"];
-        let face = faces[rand::random::<usize>() % faces.len()];
+        let face = faces[rand::random_range(0..faces.len())];
         let inner = self.inner.lock().await;
         let _ = inner.adapter.add_reaction(&inner.message, face).await;
     }

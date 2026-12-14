@@ -1,12 +1,10 @@
 import { t } from '../i18n/index.ts'
 
-// Keeps a desktop view connected. Nothing short-lived is held between attempts:
-// every connect, the first and each reconnect, starts by asking the backend for
-// the link afresh (`mint`), so an expired link is never retried. A dropped
-// connection reconnects with backoff; only the backend refusing the desktop
-// (no access, the Box offline) stops the loop, and so does a desktop that
-// cannot be reached at all after a few tries, so a refusal the transport
-// cannot name still ends rather than spins.
+// Keeps a desktop view connected. A dropped connection reconnects with backoff;
+// only the backend refusing the desktop (no access, a computer that cannot open
+// its screen) stops the loop, and so does a desktop that cannot be reached at
+// all after a few tries, so a refusal the transport cannot name still ends
+// rather than spins.
 
 export type DesktopStop = 'denied' | 'offline' | 'unreachable'
 
@@ -16,20 +14,26 @@ export type DesktopPhase =
   | { kind: 'reconnecting' }
   | { kind: 'stopped'; reason: DesktopStop; message: string }
 
-/** Thrown by `mint` when the backend refuses the desktop: retrying would not help. */
-export class DesktopRefusal extends Error {
-  readonly reason: Exclude<DesktopStop, 'unreachable'>
-  constructor(reason: Exclude<DesktopStop, 'unreachable'>, message: string) {
-    super(message)
-    this.reason = reason
-  }
+/**
+ * What the backend's answer instead of a desktop means for the person, or undefined
+ * when trying again may help (a token to renew, a server error, no answer at all).
+ */
+export function refusalMessage(status: number | undefined): string | undefined {
+  if (status === 403 || status === 404) return t('This desktop isn’t available to you right now.')
+  if (status === 409)
+    return t(
+      'The computer couldn’t open its screen. Check that it’s online, and on a Mac that Nuphos has Screen Recording and Accessibility.',
+    )
 }
 
-/** Connects with a fresh link; reports the connection opening and closing, and returns how to drop it. */
-export type DesktopAttach<L> = (
-  link: L,
-  events: { opened: () => void; closed: () => void },
-) => () => void
+/**
+ * Connects; reports the connection opening and closing, with what the backend said
+ * when it refused, and returns how to drop it.
+ */
+export type DesktopAttach = (events: {
+  opened: () => void
+  closed: (refused?: string) => void
+}) => () => void
 
 type Timers = {
   set: (run: () => void, ms: number) => unknown
@@ -49,14 +53,12 @@ export const reconnectDelay = (failures: number) => Math.min(15_000, 1000 * 2 **
 const STABLE_MS = 10_000
 const MAX_FAILURES = 6
 
-export function keepDesktopConnected<L>({
-  mint,
+export function keepDesktopConnected({
   attach,
   onPhase,
   timers = realTimers,
 }: {
-  mint: () => Promise<L>
-  attach: DesktopAttach<L>
+  attach: DesktopAttach
   onPhase: (phase: DesktopPhase) => void
   timers?: Timers
 }): { stop: () => void; restart: () => void } {
@@ -83,26 +85,10 @@ export function keepDesktopConnected<L>({
       return
     }
     onPhase({ kind: 'reconnecting' })
-    timer = timers.set(() => void connect(run), reconnectDelay(failures))
+    timer = timers.set(() => connect(run), reconnectDelay(failures))
     failures++
   }
-  const connect = async (run: number) => {
-    let link: L
-
-    try {
-      link = await mint()
-    } catch (error) {
-      if (run !== generation) return
-      if (error instanceof DesktopRefusal) {
-        onPhase({ kind: 'stopped', reason: error.reason, message: error.message })
-
-        return
-      }
-      retry(run)
-
-      return
-    }
-    if (run !== generation) return
+  const connect = (run: number) => {
     let openedAt: number | undefined
     let closed = false
     let dropped = false
@@ -111,17 +97,22 @@ export function keepDesktopConnected<L>({
       dropped = true
       undo()
     }
-    const undo = attach(link, {
+    const undo = attach({
       opened: () => {
         if (run !== generation || closed) return
         openedAt = timers.now()
         onPhase({ kind: 'connected' })
       },
-      closed: () => {
+      closed: (refused) => {
         if (run !== generation || closed) return
         closed = true
         // Torn down off this call stack: the view may still be dispatching the close.
         queueMicrotask(drop)
+        if (refused) {
+          onPhase({ kind: 'stopped', reason: 'denied', message: refused })
+
+          return
+        }
         if (openedAt !== undefined && timers.now() - openedAt >= STABLE_MS) failures = 0
         retry(run)
       },
@@ -133,7 +124,7 @@ export function keepDesktopConnected<L>({
     halt()
     failures = 0
     onPhase({ kind: 'connecting' })
-    void connect(generation)
+    connect(generation)
   }
 
   restart()

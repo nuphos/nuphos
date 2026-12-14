@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 
 import { test as base } from '@playwright/test'
 
+import { t } from './i18n.ts'
 import { NOW } from './sets.ts'
 import { readApp } from './setup.ts'
 
@@ -187,7 +188,7 @@ export const test = base.extend<{ app: Page; shot: Shot }, { window: Page }>({
     if (dpr !== scale)
       throw new Error(`The window's device scale is ${String(dpr)}, not ${String(scale)}`)
     // The renderer paints the signed-in shell a few seconds after load.
-    await page.getByRole('button', { name: 'Search', exact: true }).waitFor({ timeout: 60_000 })
+    await page.getByRole('button', { name: t('Search'), exact: true }).waitFor({ timeout: 60_000 })
     await use(page)
     await cdp.detach().catch(() => {})
   },

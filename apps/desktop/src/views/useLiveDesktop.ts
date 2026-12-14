@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { keepDesktopConnected } from '../lib/desktopConnection'
+import { keepDesktopConnected, refusalMessage } from '../lib/desktopConnection'
 import { IpcVncChannel } from '../lib/ipcVncChannel'
 
 import type { DesktopAttach, DesktopPhase } from '../lib/desktopConnection'
@@ -56,8 +56,8 @@ export function useLiveDesktop(
     if (!element || !sessionId || !id) return
     // The main process signs each stream with the current token; nothing is held here.
     const attach =
-      (Rfb: typeof RFB): DesktopAttach<null> =>
-      (_link, { opened, closed }) => {
+      (Rfb: typeof RFB): DesktopAttach =>
+      ({ opened, closed }) => {
         const channel = new IpcVncChannel(id).open({ teamId, sessionId, display, deviceId })
         const rfb = new Rfb(element, channel as unknown as WebSocket, { shared: true })
 
@@ -69,15 +69,19 @@ export function useLiveDesktop(
         // attempt, not the handshake: a stream that opens and then never answers would
         // otherwise leave it waiting forever.
         const stopWaiting = awaitPicture(element, opened, closed)
+        // A refusal says why, and ends the retrying; any other close tries again.
+        const disconnected = () => {
+          closed(refusalMessage(channel.refused))
+        }
 
-        rfb.addEventListener('disconnect', closed)
+        rfb.addEventListener('disconnect', disconnected)
         rfbRef.current = rfb
         channelRef.current = channel
         setHolding(false)
 
         return () => {
           stopWaiting()
-          rfb.removeEventListener('disconnect', closed)
+          rfb.removeEventListener('disconnect', disconnected)
           rfb.disconnect()
           if (rfbRef.current === rfb) rfbRef.current = null
           if (channelRef.current === channel) channelRef.current = null
@@ -90,7 +94,6 @@ export function useLiveDesktop(
     void import('@novnc/novnc').then(({ default: Rfb }) => {
       if (stopped) return
       const started = keepDesktopConnected({
-        mint: () => Promise.resolve(null),
         attach: attach(Rfb),
         onPhase: setPhase,
       })

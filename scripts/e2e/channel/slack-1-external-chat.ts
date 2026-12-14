@@ -8,6 +8,7 @@ import { artifacts, until } from '../processes.ts'
 import { joinTeam } from '../dashboard-scenarios.ts'
 import { addSlackUser, sealSlackToken, sendSlackEvent, slackPosts } from '../slack-stub.ts'
 import { verifyConversationMapping } from '../slack-conversation-auth.ts'
+import { verifySlackFileShare } from '../slack-file-share.ts'
 import { shootSettings, verifySlackReplyLocations } from '../slack-reply-locations.ts'
 import { startMemberComputer } from '../second-computer.ts'
 
@@ -205,6 +206,7 @@ export default {
         botPosts,
         asked,
       )
+      await verifySlackFileShare(stack, CHANNEL, mongo, slackMessage, botPosts)
       // The settings screen as Yuanlin reviews it, in light: one Bot per channel. The
       // viewer has a spare Bot, so the picker shows, closed while their own Bot is there.
       await settings(stack, 'POST', '/agent/bots', { title: 'Spare Bot', avatar: '02-leonardo' })
