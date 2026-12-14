@@ -127,13 +127,16 @@ useFileTransferService({
     ({ groupId, direction: 'upload', status: 'ready', files: groups[groupId] }) as never,
 })
 useSlackApi({
-  // A Slack file as the bot token fetches it; one whose URL says so cannot be.
-  downloadSlackFile: async (args: { token: string; urlPrivate: string }) => {
+  // A Slack file as the bot token fetches it, up to maxBytes; one whose URL says so cannot be.
+  downloadSlackFile: async (args: { token: string; urlPrivate: string; maxBytes: number }) => {
     downloads.push(`${args.token} ${args.urlPrivate}`)
+    const bytes = args.urlPrivate.includes('big')
+      ? new Uint8Array(20 * 1024 * 1024)
+      : new Uint8Array([137, 80, 78, 71])
 
-    return args.urlPrivate.includes('broken')
+    return args.urlPrivate.includes('broken') || bytes.byteLength > args.maxBytes
       ? null
-      : { bytes: new Uint8Array([137, 80, 78, 71]), contentType: 'image/png' }
+      : { bytes, contentType: 'image/png' }
   },
   // The Bot's answers, as Slack takes them.
   slackApi: async (_token: string, _method: string, body: Record<string, unknown>) => {
@@ -434,6 +437,22 @@ describe('files posted in an external chat', () => {
 
     expect(words?.text).toStartWith('Two shots.\n\n[1 attached file(s) could not be fetched')
     expect(upload?.files).toHaveLength(1)
+  })
+
+  test('files past the message’s 50 MB budget are not held in memory, and say why', async () => {
+    const big = (id: string) => ({
+      ...screenshot,
+      id,
+      url_private: `https://files.slack.com/big-${id}`,
+    })
+
+    await routeSlackToExternalChat(shared({ files: [big('F1'), big('F2'), big('F3')] }))
+    const [words, upload] = (await stored()).parts as { text?: string; files?: unknown[] }[]
+
+    expect(words?.text).toStartWith(
+      '[1 attached file(s) could not be fetched or stored, or are too large',
+    )
+    expect(upload?.files).toHaveLength(2)
   })
 
   test('a file the store refuses still posts, saying why', async () => {

@@ -18,8 +18,9 @@ import type { SlackFileRef, SlackMessageEvent, SlackRuntime } from '@/routes/sla
 // store's own ceilings still apply on top (config.fileTransfer).
 const MAX_SLACK_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
-// One slack_channel_history call buffers every file it fetches in this process
-// before handing them on, so a page is bounded in count and in total bytes.
+// A message or a slack_channel_history call buffers every file it fetches in
+// this process before handing them on, so it is bounded in total bytes, and a
+// history page in count too.
 const MAX_HISTORY_FILES = 10
 const MAX_HISTORY_FILE_BYTES = 50 * 1024 * 1024
 
@@ -137,7 +138,8 @@ export async function placeSlackHistoryFiles(
 /**
  * Fetches a Slack message's files with the bot token. Never throws: a file
  * Slack did not share (no url_private, when the token lacks files:read or the
- * file is another organization's) or could not fetch is counted instead.
+ * file is another organization's) or could not fetch is counted instead, as
+ * is one past the message's byte budget.
  */
 export async function downloadSlackFiles(
   token: string,
@@ -146,20 +148,24 @@ export async function downloadSlackFiles(
 ): Promise<{ files: InboundFile[]; unshared: number; failed: number }> {
   const files: InboundFile[] = []
   let failed = 0
+  let bytesLeft = MAX_HISTORY_FILE_BYTES
 
   for (const ref of refs) {
     if (!ref.url_private) continue
     try {
-      const file = await downloadSlackFile({
-        token,
-        urlPrivate: ref.url_private,
-        maxBytes: MAX_SLACK_ATTACHMENT_BYTES,
-      })
+      const file =
+        bytesLeft > 0 &&
+        (await downloadSlackFile({
+          token,
+          urlPrivate: ref.url_private,
+          maxBytes: Math.min(MAX_SLACK_ATTACHMENT_BYTES, bytesLeft),
+        }))
 
       if (!file) {
         failed++
         continue
       }
+      bytesLeft -= file.bytes.byteLength
       files.push({
         fileName: slackFileName(ref),
         contentType: file.contentType ?? ref.mimetype ?? null,
@@ -183,7 +189,7 @@ export function slackFilesNote(unshared: number, failed: number): string {
     unshared > 0 &&
       `Slack did not share ${String(unshared)} attached file(s) with the Nuphos app: it may lack the files:read scope, which reinstalling the app grants, or the files belong to another organization.`,
     failed > 0 &&
-      `${String(failed)} attached file(s) could not be fetched or stored, or are larger than 25 MB.`,
+      `${String(failed)} attached file(s) could not be fetched or stored, or are too large (25 MB each, 50 MB per message).`,
   ].filter(Boolean)
 
   return reasons.length > 0
@@ -213,12 +219,8 @@ export async function ingestSlackAttachments(args: {
     failed,
   } = await downloadSlackFiles(args.runtime.botToken, attached, args.event.channel)
 
-  // Files were attached but none of them is fetchable. Slack drops
-  // url_private from the file object when the bot token lacks files:read —
-  // a workspace installed before that scope was added still has such a token.
-  // Returning silently here made that case indistinguishable from "no
-  // attachment": the agent saw a message with no text and no explanation, so
-  // it could not even tell the user it had missed the file.
+  // None is fetchable: a workspace installed before files:read still has such a
+  // token. A note, not silence, so the agent can tell the user it missed them.
   if (unshared === attached.length) {
     logEvent('warn', 'slack.agent.attachments_unreadable', {
       team_id: args.teamId,
