@@ -1,3 +1,5 @@
+import { desktopApp } from './protocol'
+
 import type { LocalRuntimePresence } from './presence'
 import type { LocalAgentProvider } from './protocol'
 
@@ -31,7 +33,8 @@ export function tooOldFor(
 
   if (!first) return false
   const [app, version] = presence.client?.split('/') ?? []
-  const desktop = presence.status?.app?.version ?? (app === 'nuphos-desktop' ? version : undefined)
+  const desktop =
+    desktopApp(presence.status)?.version ?? (app === 'nuphos-desktop' ? version : undefined)
   const cli = presence.status?.cliVersion ?? (app === 'nuphos-cli' ? version : undefined)
 
   return below(desktop, first.desktop) || below(cli, first.cli)

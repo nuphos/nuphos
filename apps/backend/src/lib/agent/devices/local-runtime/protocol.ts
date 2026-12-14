@@ -207,6 +207,10 @@ export const localRuntimeStatusSchema = z.object({
 
 export type LocalRuntimeStatus = z.infer<typeof localRuntimeStatusSchema>
 
+/** The Nuphos Desktop a host reports running; a CLI host reports its own Nuphos as `app` too. */
+export const desktopApp = (status: Pick<LocalRuntimeStatus, 'app' | 'cliVersion'> | undefined) =>
+  status?.cliVersion ? undefined : status?.app
+
 const streamIdSchema = z.string().min(1).max(64)
 // One ACP frame; openab caps a session/update well below this.
 const payload = z.string().max(8 * 1024 * 1024)

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { appUpdateStatus, appUpdateTunnel, withAppUpdate } from './app-update-request.ts'
+import { appUpdateStatus, appUpdateTunnel } from './app-update-request.ts'
+import { withAppUpdate } from './cli-auto-update.ts'
 
 function updater(over: { ready?: { failedBefore: boolean } | null } = {}) {
   const calls = { installed: 0, handled: [] as unknown[] }
