@@ -1011,52 +1011,166 @@
     },
     "%@ isn't on iPhone yet. It's open on your Mac." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ isn't on iPad yet. It's open on your Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ isn't on iPhone yet. It's open on your Mac."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ aún no está en iPhone. Se abrió en tu Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ aún no está en iPad. Se abrió en tu Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ aún no está en iPhone. Se abrió en tu Mac."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n’est pas encore disponible sur iPhone. Ouverture sur votre Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ n’est pas encore disponible sur iPad. Ouverture sur votre Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ n’est pas encore disponible sur iPhone. Ouverture sur votre Mac."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ belum tersedia di iPhone. Sudah dibuka di Mac Anda."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ belum tersedia di iPad. Sudah dibuka di Mac Anda."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ belum tersedia di iPhone. Sudah dibuka di Mac Anda."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ はまだ iPhone に対応していません。Mac で開きました。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ はまだ iPad に対応していません。Mac で開きました。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ はまだ iPhone に対応していません。Mac で開きました。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@은(는) 아직 iPhone에서 지원되지 않습니다. Mac에서 열었습니다."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@은(는) 아직 iPad에서 지원되지 않습니다. Mac에서 열었습니다."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@은(는) 아직 iPhone에서 지원되지 않습니다. Mac에서 열었습니다."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ยังไม่รองรับบน iPhone เปิดบน Mac ของคุณแล้ว"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ ยังไม่รองรับบน iPad เปิดบน Mac ของคุณแล้ว"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ ยังไม่รองรับบน iPhone เปิดบน Mac ของคุณแล้ว"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未支持 iPhone，已在你的 Mac 上打开。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支持 iPad，已在你的 Mac 上打开。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支持 iPhone，已在你的 Mac 上打开。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未支援 iPhone，已在你的 Mac 上開啟。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支援 iPad，已在你的 Mac 上開啟。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ 尚未支援 iPhone，已在你的 Mac 上開啟。"
+                }
+              }
+            }
           }
         }
       }
@@ -58513,52 +58627,166 @@
     },
     "Uses this iPhone's sign-ins, not your Mac's." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Uses this iPad's sign-ins, not your Mac's."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Uses this iPhone's sign-ins, not your Mac's."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa los inicios de sesión de este iPhone, no los de tu Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa los inicios de sesión de este iPad, no los de tu Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa los inicios de sesión de este iPhone, no los de tu Mac."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilise les connexions de cet iPhone, pas celles de votre Mac."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Utilise les connexions de cet iPad, pas celles de votre Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Utilise les connexions de cet iPhone, pas celles de votre Mac."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menggunakan info masuk iPhone ini, bukan Mac Anda."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Menggunakan info masuk iPad ini, bukan Mac Anda."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Menggunakan info masuk iPhone ini, bukan Mac Anda."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac ではなく、この iPhone のサインイン情報を使います。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac ではなく、この iPad のサインイン情報を使います。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac ではなく、この iPhone のサインイン情報を使います。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac이 아니라 이 iPhone의 로그인 정보를 사용합니다."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac이 아니라 이 iPad의 로그인 정보를 사용합니다."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mac이 아니라 이 iPhone의 로그인 정보를 사용합니다."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ใช้การลงชื่อเข้าใช้ของ iPhone เครื่องนี้ ไม่ใช่ของ Mac"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ใช้การลงชื่อเข้าใช้ของ iPad เครื่องนี้ ไม่ใช่ของ Mac"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ใช้การลงชื่อเข้าใช้ของ iPhone เครื่องนี้ ไม่ใช่ของ Mac"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用这台 iPhone 的登录信息，而不是你 Mac 的。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用这台 iPad 的登录信息，而不是你 Mac 的。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用这台 iPhone 的登录信息，而不是你 Mac 的。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用這支 iPhone 的登入資訊，而不是你 Mac 的。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用這台 iPad 的登入資訊，而不是你 Mac 的。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "使用這支 iPhone 的登入資訊，而不是你 Mac 的。"
+                }
+              }
+            }
           }
         }
       }
@@ -64261,52 +64489,166 @@
     },
     "Add this iPhone to your Vault" : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add this iPad to your Vault"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add this iPhone to your Vault"
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir este iPhone a tu bóveda"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Añadir este iPad a tu bóveda"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Añadir este iPhone a tu bóveda"
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter cet iPhone à votre coffre-fort"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ajouter cet iPad à votre coffre-fort"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ajouter cet iPhone à votre coffre-fort"
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tambahkan iPhone ini ke Vault Anda"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tambahkan iPad ini ke Vault Anda"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tambahkan iPhone ini ke Vault Anda"
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この iPhone を Vault に追加"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPad を Vault に追加"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPhone を Vault に追加"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 iPhone을 Vault에 추가"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPad를 Vault에 추가"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPhone을 Vault에 추가"
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เพิ่ม iPhone เครื่องนี้ใน Vault ของคุณ"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เพิ่ม iPad เครื่องนี้ใน Vault ของคุณ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เพิ่ม iPhone เครื่องนี้ใน Vault ของคุณ"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将这台 iPhone 添加到你的保险库"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "将这台 iPad 添加到你的保险库"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "将这台 iPhone 添加到你的保险库"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將這台 iPhone 加入你的保險庫"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "將這台 iPad 加入你的保險庫"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "將這台 iPhone 加入你的保險庫"
+                }
+              }
+            }
           }
         }
       }
@@ -64521,52 +64863,166 @@
     },
     "Copied values are removed from the clipboard after a minute and never leave this iPhone." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied values are removed from the clipboard after a minute and never leave this iPad."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied values are removed from the clipboard after a minute and never leave this iPhone."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los valores copiados se borran del portapapeles al cabo de un minuto y nunca salen de este iPhone."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Los valores copiados se borran del portapapeles al cabo de un minuto y nunca salen de este iPad."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Los valores copiados se borran del portapapeles al cabo de un minuto y nunca salen de este iPhone."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les valeurs copiées sont effacées du presse-papiers après une minute et ne quittent jamais cet iPhone."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Les valeurs copiées sont effacées du presse-papiers après une minute et ne quittent jamais cet iPad."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Les valeurs copiées sont effacées du presse-papiers après une minute et ne quittent jamais cet iPhone."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nilai yang disalin dihapus dari papan klip setelah satu menit dan tidak pernah keluar dari iPhone ini."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nilai yang disalin dihapus dari papan klip setelah satu menit dan tidak pernah keluar dari iPad ini."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nilai yang disalin dihapus dari papan klip setelah satu menit dan tidak pernah keluar dari iPhone ini."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピーした値は1分後にクリップボードから消去され、この iPhone の外には出ません。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "コピーした値は1分後にクリップボードから消去され、この iPad の外には出ません。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "コピーした値は1分後にクリップボードから消去され、この iPhone の外には出ません。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복사한 값은 1분 뒤 클립보드에서 지워지며 이 iPhone 밖으로 나가지 않습니다."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "복사한 값은 1분 뒤 클립보드에서 지워지며 이 iPad 밖으로 나가지 않습니다."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "복사한 값은 1분 뒤 클립보드에서 지워지며 이 iPhone 밖으로 나가지 않습니다."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ค่าที่คัดลอกจะถูกลบออกจากคลิปบอร์ดหลังหนึ่งนาทีและจะไม่ออกจาก iPhone เครื่องนี้"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ค่าที่คัดลอกจะถูกลบออกจากคลิปบอร์ดหลังหนึ่งนาทีและจะไม่ออกจาก iPad เครื่องนี้"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ค่าที่คัดลอกจะถูกลบออกจากคลิปบอร์ดหลังหนึ่งนาทีและจะไม่ออกจาก iPhone เครื่องนี้"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制的值会在一分钟后从剪贴板清除，且不会离开这台 iPhone。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "复制的值会在一分钟后从剪贴板清除，且不会离开这台 iPad。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "复制的值会在一分钟后从剪贴板清除，且不会离开这台 iPhone。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複製的值會在一分鐘後從剪貼簿清除，且不會離開這台 iPhone。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "複製的值會在一分鐘後從剪貼簿清除，且不會離開這台 iPad。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "複製的值會在一分鐘後從剪貼簿清除，且不會離開這台 iPhone。"
+                }
+              }
+            }
           }
         }
       }
@@ -65301,52 +65757,166 @@
     },
     "Set a passcode on this iPhone to keep Vault keys on it." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Set a passcode on this iPad to keep Vault keys on it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Set a passcode on this iPhone to keep Vault keys on it."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configura un código en este iPhone para guardar claves de la bóveda en él."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Configura un código en este iPad para guardar claves de la bóveda en él."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Configura un código en este iPhone para guardar claves de la bóveda en él."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Définissez un code sur cet iPhone pour y conserver les clés du coffre-fort."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Définissez un code sur cet iPad pour y conserver les clés du coffre-fort."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Définissez un code sur cet iPhone pour y conserver les clés du coffre-fort."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atur kode sandi di iPhone ini untuk menyimpan kunci Vault di dalamnya."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Atur kode sandi di iPad ini untuk menyimpan kunci Vault di dalamnya."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Atur kode sandi di iPhone ini untuk menyimpan kunci Vault di dalamnya."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この iPhone に Vault の鍵を保存するには、パスコードを設定してください。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPad に Vault の鍵を保存するには、パスコードを設定してください。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この iPhone に Vault の鍵を保存するには、パスコードを設定してください。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 iPhone에 Vault 키를 보관하려면 암호를 설정하세요."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPad에 Vault 키를 보관하려면 암호를 설정하세요."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 iPhone에 Vault 키를 보관하려면 암호를 설정하세요."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ตั้งรหัสผ่านบน iPhone เครื่องนี้เพื่อเก็บกุญแจ Vault ไว้ในเครื่อง"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ตั้งรหัสผ่านบน iPad เครื่องนี้เพื่อเก็บกุญแจ Vault ไว้ในเครื่อง"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ตั้งรหัสผ่านบน iPhone เครื่องนี้เพื่อเก็บกุญแจ Vault ไว้ในเครื่อง"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在这台 iPhone 上设置密码，以便在其中保存保险库密钥。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "请在这台 iPad 上设置密码，以便在其中保存保险库密钥。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "请在这台 iPhone 上设置密码，以便在其中保存保险库密钥。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在這台 iPhone 上設定密碼，以便在其中保存保險庫金鑰。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "請在這台 iPad 上設定密碼，以便在其中保存保險庫金鑰。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "請在這台 iPhone 上設定密碼，以便在其中保存保險庫金鑰。"
+                }
+              }
+            }
           }
         }
       }
@@ -65769,52 +66339,166 @@
     },
     "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates." : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This Nuphos server is too old to share new Vault items from iPad. Try again after it updates."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates."
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este servidor de Nuphos es demasiado antiguo para compartir nuevos elementos de la bóveda desde el iPhone. Inténtalo de nuevo cuando se actualice."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Este servidor de Nuphos es demasiado antiguo para compartir nuevos elementos de la bóveda desde el iPad. Inténtalo de nuevo cuando se actualice."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Este servidor de Nuphos es demasiado antiguo para compartir nuevos elementos de la bóveda desde el iPhone. Inténtalo de nuevo cuando se actualice."
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce serveur Nuphos est trop ancien pour partager de nouveaux éléments du coffre-fort depuis l’iPhone. Réessayez après sa mise à jour."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ce serveur Nuphos est trop ancien pour partager de nouveaux éléments du coffre-fort depuis l’iPad. Réessayez après sa mise à jour."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ce serveur Nuphos est trop ancien pour partager de nouveaux éléments du coffre-fort depuis l’iPhone. Réessayez après sa mise à jour."
+                }
+              }
+            }
           }
         },
         "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server Nuphos ini terlalu lama untuk membagikan item Vault baru dari iPhone. Coba lagi setelah diperbarui."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Server Nuphos ini terlalu lama untuk membagikan item Vault baru dari iPad. Coba lagi setelah diperbarui."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Server Nuphos ini terlalu lama untuk membagikan item Vault baru dari iPhone. Coba lagi setelah diperbarui."
+                }
+              }
+            }
           }
         },
         "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Nuphos サーバーは古いため、iPhone から新しい Vault 項目を共有できません。更新後にもう一度お試しください。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この Nuphos サーバーは古いため、iPad から新しい Vault 項目を共有できません。更新後にもう一度お試しください。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "この Nuphos サーバーは古いため、iPhone から新しい Vault 項目を共有できません。更新後にもう一度お試しください。"
+                }
+              }
+            }
           }
         },
         "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Nuphos 서버가 오래되어 iPhone에서 새 Vault 항목을 공유할 수 없습니다. 업데이트된 후 다시 시도하세요."
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 Nuphos 서버가 오래되어 iPad에서 새 Vault 항목을 공유할 수 없습니다. 업데이트된 후 다시 시도하세요."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 Nuphos 서버가 오래되어 iPhone에서 새 Vault 항목을 공유할 수 없습니다. 업데이트된 후 다시 시도하세요."
+                }
+              }
+            }
           }
         },
         "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เซิร์ฟเวอร์ Nuphos นี้เก่าเกินไปที่จะแชร์รายการ Vault ใหม่จาก iPhone ลองอีกครั้งหลังอัปเดต"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เซิร์ฟเวอร์ Nuphos นี้เก่าเกินไปที่จะแชร์รายการ Vault ใหม่จาก iPad ลองอีกครั้งหลังอัปเดต"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "เซิร์ฟเวอร์ Nuphos นี้เก่าเกินไปที่จะแชร์รายการ Vault ใหม่จาก iPhone ลองอีกครั้งหลังอัปเดต"
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Nuphos 服务器版本过旧，无法从 iPhone 共享新的保险库项目。请在其更新后重试。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 服务器版本过旧，无法从 iPad 共享新的保险库项目。请在其更新后重试。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 服务器版本过旧，无法从 iPhone 共享新的保险库项目。请在其更新后重试。"
+                }
+              }
+            }
           }
         },
         "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Nuphos 伺服器版本過舊，無法從 iPhone 共享新的保險庫項目。請在其更新後重試。"
+          "variations" : {
+            "device" : {
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 伺服器版本過舊，無法從 iPad 共享新的保險庫項目。請在其更新後重試。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Nuphos 伺服器版本過舊，無法從 iPhone 共享新的保險庫項目。請在其更新後重試。"
+                }
+              }
+            }
           }
         }
       }
