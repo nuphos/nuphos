@@ -88,3 +88,29 @@ test('a moving pointer goes on at once, and only its newest position waits for t
     process.kill(Number(readFileSync(`${driver}.pid`, 'utf8')), 'SIGKILL')
   }
 })
+
+test('a click drops the move still waiting, so it never lands at a stale position', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cua-driver-'))
+  const driver = path.join(dir, 'cua-driver.exe')
+
+  writeFileSync(driver, FAKE_DRIVER, { mode: 0o755 })
+  const input = new WindowsInput(driver)
+  const told = () =>
+    existsSync(`${driver}.log`) ? readFileSync(`${driver}.log`, 'utf8').trim().split('\n') : []
+
+  try {
+    input.pointer(0, 1, 1)
+    input.pointer(0, 2, 2)
+    input.pointer(0, 3, 3)
+    // Pressed and released where the pointer is now, while moves 2 and 3 waited behind the first.
+    input.pointer(1, 3, 3)
+    input.pointer(0, 3, 3)
+    for (let i = 0; i < 500 && told().length < 2; i++) await wait(10)
+    // Longer than the driver takes to answer, so a waiting move would have gone by now.
+    await wait(600)
+    assert.deepEqual(told(), ['move_cursor 1', 'click'])
+  } finally {
+    input.close()
+    process.kill(Number(readFileSync(`${driver}.pid`, 'utf8')), 'SIGKILL')
+  }
+})
