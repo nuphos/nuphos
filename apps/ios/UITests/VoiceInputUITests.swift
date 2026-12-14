@@ -6,7 +6,11 @@ import XCTest
 /// Uses a copy of the offline chats fixture with canned answers.
 final class VoiceInputUITests: XCTestCase {
     func testStopAndSendInAChat() throws {
-        let app = try launch(["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": ["status": 200, "body": ["text": "Ship it", "language": "english"]]])
+        // A team that may use voice input: the check before recording answers 204.
+        let app = try launch([
+            "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions/access": ["status": 204],
+            "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": ["status": 200, "body": ["text": "Ship it", "language": "english"]],
+        ])
 
         app.staticTexts["release-planning"].firstMatch.tap()
         let mic = app.buttons["Voice input"]
@@ -60,6 +64,7 @@ final class VoiceInputUITests: XCTestCase {
 
     func testSubscriptionSheetWhenATakeIsRefused() throws {
         let refused: [String: Any] = ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]]
+        // The check is not answered (404, as from a backend without the route), so the take goes ahead.
         let app = try launch(["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": refused])
 
         app.staticTexts["release-planning"].firstMatch.tap()

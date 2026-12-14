@@ -425,18 +425,21 @@ struct ChatComposerBar<Controls: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Cancel voice input")
 
-            if dictation.phase == .transcribing {
-                ProgressView().controlSize(.small)
-                Text("Transcribing…")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.muted)
-                Spacer(minLength: 0)
-            } else {
+            if dictation.phase == .recording {
                 DictationWaveform(levels: dictation.levels)
                 Text(dictation.startedAt, style: .timer)
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Theme.muted)
                     .fixedSize()
+            } else {
+                // Starting (the access check and the microphone prompt) or transcribing.
+                ProgressView().controlSize(.small)
+                if dictation.phase == .transcribing {
+                    Text("Transcribing…")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
             }
 
             Button { finishDictation(thenSend: false) } label: {
