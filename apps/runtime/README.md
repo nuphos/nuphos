@@ -15,7 +15,7 @@ available from `ghcr.io/zeabur/nuphos-runtime`.
 ## Shared with the desktop local runtime
 
 Most of [`image/`](image) is not specific to the container. The local runtime
-that the desktop app and the CLI run on a person's computer or a Box ships the
+that the desktop app and the CLI run on any computer ships the
 same adapters, patches and helpers in its bundle, and some desktop code imports
 them directly. Removing the managed runtime must keep these files.
 
@@ -755,7 +755,7 @@ requests. On a person's computer the computer's own Antigravity runtime uses the
 sign-in the computer's `agy` keeps in the OS keyring (the macOS login Keychain, which
 its home links, or the Windows Credential Manager), so a computer already signed in
 to `agy` needs no second sign-in. Every added Antigravity runtime, and every one on a
-Box, is started with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so its token is a file in
+computer from Nuphos, is started with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so its token is a file in
 its own home (`.gemini/antigravity-cli/antigravity-oauth-token`) instead. On Linux,
 where Nuphos does not hand the agent the desktop session bus, the CLI cannot reach
 the keyring and keeps the computer's own runtime's token in that file too. Existing standalone ACP-server
@@ -811,7 +811,7 @@ Antigravity authentication boundary: on desktop hosts each added Antigravity run
 its sign-in as a file in its own home, so one computer can run several independently
 signed-in Antigravity runtimes beside its own. Nuphos on that computer must be Desktop
 0.157.1 or CLI 0.37.3 or newer to add one; an older host is refused. Signing out, removing
-or resetting an added runtime, or any Antigravity runtime on a Box, deletes that file, under
+or resetting an added runtime, or any Antigravity runtime on a computer from Nuphos, deletes that file, under
 the same rules as the other agents. Nuphos never deletes the OS keyring sign-in: the
 computer's own runtime on a person's computer shares it with the computer's `agy` and other
 Antigravity apps, as the computer's own Claude Code shares its terminal's Keychain entry.

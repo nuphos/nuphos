@@ -68,7 +68,7 @@
     <string name="agent_working">Procesando…</string>
     <string name="agent_ok">Aceptar</string>
     <string name="agent_first_runtime_title">Conecta tu primer entorno de ejecución</string>
-    <string name="agent_first_runtime_body">Abre Nuphos en tu computadora para añadir un Box o conectar tu propia computadora, o pide a un administrador del equipo que conecte uno.</string>
+    <string name="agent_first_runtime_body">Abre Nuphos en tu computadora para alquilar una computadora de Nuphos o conectar la tuya, o pide a un administrador del equipo que conecte una.</string>
     <string name="agent_first_runtime_starting_title">%1$s se está preparando</string>
     <string name="agent_first_runtime_starting_body">Aparecerá aquí en cuanto esté en línea. Puede tardar uno o dos minutos.</string>
     <string name="agent_cloud">Nube</string>

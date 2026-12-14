@@ -10218,54 +10218,54 @@
         }
       }
     },
-    "Checking your Box access…" : {
+    "Checking your computer access…" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobando tu acceso a Box…"
+            "value" : "Comprobando tu acceso a la computadora…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vérification de votre accès à la Box…"
+            "value" : "Vérification de votre accès à l’ordinateur…"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memeriksa akses Box Anda…"
+            "value" : "Memeriksa akses komputer Anda…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box へのアクセスを確認しています…"
+            "value" : "コンピュータへのアクセスを確認しています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box 액세스 확인 중…"
+            "value" : "컴퓨터 액세스 확인 중…"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "กำลังตรวจสอบสิทธิ์ Box…"
+            "value" : "กำลังตรวจสอบสิทธิ์คอมพิวเตอร์…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在检查你的 Box 权限…"
+            "value" : "正在检查你的电脑权限…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在檢查你的 Box 權限…"
+            "value" : "正在檢查你的電腦權限…"
           }
         }
       }
@@ -14862,54 +14862,54 @@
         }
       }
     },
-    "Continue when your Box’s runtime connects." : {
+    "Continue when your computer’s runtime connects." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continúa cuando se conecte el entorno de ejecución de tu Box."
+            "value" : "Continúa cuando se conecte el entorno de ejecución de tu computadora."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuez une fois l’environnement d’exécution de votre Box connecté."
+            "value" : "Continuez une fois l’environnement d’exécution de votre ordinateur connecté."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lanjutkan setelah runtime Box Anda terhubung."
+            "value" : "Lanjutkan setelah runtime komputer Anda terhubung."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box のランタイムが接続されたら続行します。"
+            "value" : "コンピュータのランタイムが接続されたら続行します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box의 런타임이 연결되면 계속합니다."
+            "value" : "컴퓨터의 런타임이 연결되면 계속합니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ดำเนินการต่อเมื่อรันไทม์ของ Box เชื่อมต่อแล้ว"
+            "value" : "ดำเนินการต่อเมื่อรันไทม์ของคอมพิวเตอร์เชื่อมต่อแล้ว"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等 Box 的运行环境连接后再继续。"
+            "value" : "等电脑的运行环境连接后再继续。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等 Box 的執行環境連線後再繼續。"
+            "value" : "等電腦的執行環境連線後再繼續。"
           }
         }
       }
@@ -18764,54 +18764,54 @@
         }
       }
     },
-    "Create a Box" : {
+    "Create a computer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crear un Box"
+            "value" : "Crear una computadora"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créer une Box"
+            "value" : "Créer un ordinateur"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buat Box"
+            "value" : "Buat komputer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box を作成"
+            "value" : "コンピュータを作成"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box 만들기"
+            "value" : "컴퓨터 만들기"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "สร้าง Box"
+            "value" : "สร้างคอมพิวเตอร์"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创建 Box"
+            "value" : "创建电脑"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建立 Box"
+            "value" : "建立電腦"
           }
         }
       }
@@ -19180,54 +19180,54 @@
         }
       }
     },
-    "Creating your Box…" : {
+    "Creating your computer…" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creando tu Box…"
+            "value" : "Creando tu computadora…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Création de votre Box…"
+            "value" : "Création de votre ordinateur…"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Membuat Box Anda…"
+            "value" : "Membuat komputer Anda…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box を作成しています…"
+            "value" : "コンピュータを作成しています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box를 만드는 중…"
+            "value" : "컴퓨터를 만드는 중…"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "กำลังสร้าง Box…"
+            "value" : "กำลังสร้างคอมพิวเตอร์…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在创建你的 Box…"
+            "value" : "正在创建你的电脑…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在建立你的 Box…"
+            "value" : "正在建立你的電腦…"
           }
         }
       }
@@ -34103,107 +34103,54 @@
         }
       }
     },
-    "Open Nuphos on your computer to add a Box or connect your own computer, or ask a team administrator to connect one." : {
-      "extractionState" : "stale",
+    "Open Nuphos on your computer to rent a computer from Nuphos or connect your own." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Nuphos en tu computadora para añadir un Box o conectar tu propia computadora, o pide a un administrador del equipo que conecte una."
+            "value" : "Abre Nuphos en tu computadora para alquilar una computadora de Nuphos o conectar la tuya."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez Nuphos sur votre ordinateur pour ajouter une Box ou connecter votre propre ordinateur, ou demandez à un administrateur de l’équipe d’en connecter un."
+            "value" : "Ouvrez Nuphos sur votre ordinateur pour louer un ordinateur à Nuphos ou connecter le vôtre."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka Nuphos di komputer Anda untuk menambahkan Box atau menghubungkan komputer Anda sendiri, atau minta administrator tim untuk menghubungkannya."
+            "value" : "Buka Nuphos di komputer Anda untuk menyewa komputer dari Nuphos atau menghubungkan komputer Anda sendiri."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンピュータで Nuphos を開いて Box を追加するか自分のコンピュータを接続するか、チームの管理者に接続を依頼してください。"
+            "value" : "コンピュータで Nuphos を開いて、Nuphos からコンピュータを借りるか、自分のコンピュータを接続してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "컴퓨터에서 Nuphos를 열어 Box를 추가하거나 자신의 컴퓨터를 연결하거나, 팀 관리자에게 연결을 요청하세요."
+            "value" : "컴퓨터에서 Nuphos를 열어 Nuphos에서 컴퓨터를 빌리거나 자신의 컴퓨터를 연결하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเพิ่ม Box หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง หรือขอให้ผู้ดูแลทีมเชื่อมต่อให้"
+            "value" : "เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเช่าคอมพิวเตอร์จาก Nuphos หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在你的电脑上打开 Nuphos 添加 Box 或连接你自己的电脑，或请团队管理员连接一台。"
+            "value" : "在你的电脑上打开 Nuphos，向 Nuphos 租一台电脑，或连接你自己的电脑。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在你的電腦上開啟 Nuphos 新增 Box 或連接你自己的電腦，或請團隊管理員連接一台。"
-          }
-        }
-      }
-    },
-    "Open Nuphos on your computer to add a Box or connect your own computer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Nuphos en tu computadora para añadir un Box o conectar tu propia computadora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Nuphos sur votre ordinateur pour ajouter une Box ou connecter votre propre ordinateur."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka Nuphos di komputer Anda untuk menambahkan Box atau menghubungkan komputer Anda sendiri."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータで Nuphos を開いて、Box を追加するか自分のコンピュータを接続してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컴퓨터에서 Nuphos를 열어 Box를 추가하거나 자신의 컴퓨터를 연결하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเพิ่ม Box หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你的电脑上打开 Nuphos，添加 Box 或连接你自己的电脑。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你的電腦上開啟 Nuphos，新增 Box 或連接你自己的電腦。"
+            "value" : "在你的電腦上開啟 Nuphos，向 Nuphos 租一台電腦，或連接你自己的電腦。"
           }
         }
       }
@@ -34676,54 +34623,54 @@
         }
       }
     },
-    "OpenCode · Box" : {
+    "OpenCode · InstaBox" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · Box"
+            "value" : "OpenCode · InstaBox"
           }
         }
       }
@@ -43804,54 +43751,54 @@
         }
       }
     },
-    "Set up your Box" : {
+    "Set up your computer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configura tu Box"
+            "value" : "Configura tu computadora"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configurer votre Box"
+            "value" : "Configurer votre ordinateur"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siapkan Box Anda"
+            "value" : "Siapkan komputer Anda"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box を設定"
+            "value" : "コンピュータを設定"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Box 설정"
+            "value" : "컴퓨터 설정"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ตั้งค่า Box ของคุณ"
+            "value" : "ตั้งค่าคอมพิวเตอร์ของคุณ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置你的 Box"
+            "value" : "设置你的电脑"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定你的 Box"
+            "value" : "設定你的電腦"
           }
         }
       }
@@ -58528,54 +58475,54 @@
         }
       }
     },
-    "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime." : {
+    "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa o vuelve a conectar el ordenador, o abre de nuevo Nuphos después de una actualización. También puedes cambiar este Bot a un Box o a otro entorno de ejecución."
+            "value" : "Activa o vuelve a conectar el ordenador, o abre de nuevo Nuphos después de una actualización. También puedes cambiar este Bot a otro entorno de ejecución."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur une Box ou un autre environnement d’exécution."
+            "value" : "Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur un autre environnement d’exécution."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke Box atau runtime lain."
+            "value" : "Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke runtime lain."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を Box や別のランタイムに切り替えることもできます。"
+            "value" : "コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を別のランタイムに切り替えることもできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 Box나 다른 런타임으로 전환할 수도 있습니다."
+            "value" : "컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 다른 런타임으로 전환할 수도 있습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ปลุกหรือเชื่อมต่อคอมพิวเตอร์ใหม่ หรือเปิด Nuphos อีกครั้งหลังอัปเดต คุณยังสลับ Bot นี้ไปใช้ Box หรือรันไทม์อื่นได้"
+            "value" : "ปลุกหรือเชื่อมต่อคอมพิวเตอร์ใหม่ หรือเปิด Nuphos อีกครั้งหลังอัปเดต คุณยังสลับ Bot นี้ไปใช้รันไทม์อื่นได้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到 Box 或其他运行环境。"
+            "value" : "唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到其他运行环境。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "喚醒或重新連線這台電腦，或在更新後重新開啟 Nuphos。也可以把這個 Bot 切換到 Box 或其他執行環境。"
+            "value" : "喚醒或重新連線這台電腦，或在更新後重新開啟 Nuphos。也可以把這個 Bot 切換到其他執行環境。"
           }
         }
       }
@@ -61690,58 +61637,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Bot 的最新貼文，需要你處理的排在前面。"
-          }
-        }
-      }
-    },
-    "Your Box is ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu Box está listo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre Box est prête"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box Anda sudah siap"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box の準備ができました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box가 준비되었습니다"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Box ของคุณพร้อมแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Box 已就绪"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Box 已就緒"
           }
         }
       }
