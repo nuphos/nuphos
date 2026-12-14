@@ -1,4 +1,4 @@
-import yaml from 'js-yaml'
+import { dumpYaml, loadYaml } from '../../src/lib/yaml.ts'
 
 import { getClients, withAuthRetry } from './client'
 import { is404 } from './errors'
@@ -152,7 +152,7 @@ export function getResourceYaml(
         throw new Error(`Unsupported kind: ${kind}`)
     }
 
-    return yaml.dump(obj, { skipInvalid: true })
+    return dumpYaml(obj, { skipInvalid: true })
   })
 }
 
@@ -169,7 +169,7 @@ export function applyResourceYaml(
   expected: ApplyResourceIdentity,
 ) {
   return withAuthRetry(context, async () => {
-    const doc = yaml.load(yamlText) as k8s.KubernetesObject | null
+    const doc = loadYaml(yamlText) as k8s.KubernetesObject | null
 
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
       throw new Error('YAML must contain a single Kubernetes object.')

@@ -1,4 +1,4 @@
-import yaml from 'js-yaml'
+import { loadYaml } from '../../lib/yaml.ts'
 
 export type K8sYamlObject = {
   apiVersion?: string
@@ -74,7 +74,7 @@ export function decodedSecretByteLength(value: string): number {
 
 export function parseK8sYamlObject(text: string): K8sYamlObject {
   try {
-    const loaded = yaml.load(text)
+    const loaded = loadYaml(text)
 
     if (loaded && typeof loaded === 'object' && !Array.isArray(loaded)) {
       return loaded

@@ -1,7 +1,6 @@
 /* eslint-disable max-lines -- Kubernetes volume and reference variants are kept together as one exhaustive projection. */
-import yaml from 'js-yaml'
-
 import { t } from '../../i18n/index.ts'
+import { loadYaml } from '../../lib/yaml.ts'
 
 import type { DetailTarget } from './target'
 
@@ -401,7 +400,7 @@ export function parseResourceTopology(yamlText: string, target: DetailTarget): R
   let parsed: unknown
 
   try {
-    parsed = yaml.load(yamlText)
+    parsed = loadYaml(yamlText)
   } catch {
     parsed = null
   }
