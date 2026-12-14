@@ -749,6 +749,19 @@ describe('agent device routes', () => {
     expect(devices[key('user-1', 'b1')]).toBeUndefined()
   })
 
+  test('Pause and resume are also on the computer itself', async () => {
+    const calls: string[] = []
+    const app = buildApp(fakeBox(calls))
+    const post = (path: string) =>
+      app.request(`/agent/devices/${path}?teamId=team-1`, { method: 'POST' })
+
+    devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
+
+    expect(await (await post('b1/pause')).json()).toMatchObject({ box: { state: 'paused' } })
+    expect(await (await post('b1/resume')).json()).toMatchObject({ box: { state: 'running' } })
+    expect(calls).toEqual(['pause b1', 'resume b1'])
+  })
+
   test('DELETE deletes a Box whose machine instabox would not kill, and says it may still run', async () => {
     devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
     const box: BoxDeps = { ...fakeBox([]), delete: async () => false }

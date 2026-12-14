@@ -177,31 +177,34 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     },
   )
 
-  routes.post('/devices/:deviceId/box/pause', zv('param', deviceParam), async (c) => {
-    const target = await requireDeviceAccess(
-      c.get('userId'),
-      readTeamIdCandidate(c),
-      c.req.valid('param').deviceId,
-      'manage',
-      deps.access,
-    )
-    const device = await requireBoxes().pause(target.userId, target.deviceId)
+  // Only a machine Nuphos made pauses and wakes. Older clients ask under `/box`.
+  for (const prefix of ['/devices/:deviceId', '/devices/:deviceId/box']) {
+    routes.post(`${prefix}/pause`, zv('param', deviceParam), async (c) => {
+      const target = await requireDeviceAccess(
+        c.get('userId'),
+        readTeamIdCandidate(c),
+        c.req.valid('param').deviceId,
+        'manage',
+        deps.access,
+      )
+      const device = await requireBoxes().pause(target.userId, target.deviceId)
 
-    return c.json(await viewOrGone(device, false))
-  })
+      return c.json(await viewOrGone(device, false))
+    })
 
-  routes.post('/devices/:deviceId/box/resume', zv('param', deviceParam), async (c) => {
-    const target = await requireDeviceAccess(
-      c.get('userId'),
-      readTeamIdCandidate(c),
-      c.req.valid('param').deviceId,
-      'manage',
-      deps.access,
-    )
-    const device = await requireBoxes().resume(target.userId, target.deviceId)
+    routes.post(`${prefix}/resume`, zv('param', deviceParam), async (c) => {
+      const target = await requireDeviceAccess(
+        c.get('userId'),
+        readTeamIdCandidate(c),
+        c.req.valid('param').deviceId,
+        'manage',
+        deps.access,
+      )
+      const device = await requireBoxes().resume(target.userId, target.deviceId)
 
-    return c.json(await viewOrGone(device))
-  })
+      return c.json(await viewOrGone(device))
+    })
+  }
 
   // Who may use a Box: its owner and managers decide. Whoever loses access has their open
   // terminal, CUA and chat streams on it closed; a one-shot exec already sent finishes.
