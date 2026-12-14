@@ -4,9 +4,9 @@ import type { DesktopTarget } from '../api/local-terminal-types'
 
 type Handler<E> = ((event: E) => void) | null
 
-function toBytes(data: string | Uint8Array): ArrayBuffer {
-  if (typeof data !== 'string')
-    return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer
+/** An older backend still sends base64 text. */
+function toBytes(data: string | ArrayBuffer): ArrayBuffer {
+  if (typeof data !== 'string') return data
   const binary = atob(data)
   const bytes = new Uint8Array(binary.length)
 

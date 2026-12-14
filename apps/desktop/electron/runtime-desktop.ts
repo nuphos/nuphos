@@ -56,10 +56,7 @@ export class RuntimeDesktopSessions {
     })
     socket.addEventListener('open', () => send({ id, type: 'open' }))
     socket.addEventListener('message', (event) => {
-      // An older backend still sends base64 text.
-      const data = event.data as string | ArrayBuffer
-
-      send({ id, type: 'data', data: typeof data === 'string' ? data : new Uint8Array(data) })
+      send({ id, type: 'data', data: event.data as string | ArrayBuffer })
     })
     socket.addEventListener('close', () => {
       this.close(owner, id)

@@ -15,7 +15,7 @@ export type DesktopTarget = TerminalTarget & { display: number; deviceId?: strin
 /** Frames of a desktop stream, RFB bytes (base64 from an older backend); `open` once the backend accepted the viewer. */
 export type RuntimeDesktopEvent =
   | { id: string; type: 'open' }
-  | { id: string; type: 'data'; data: string | Uint8Array }
+  | { id: string; type: 'data'; data: string | ArrayBuffer }
   | { id: string; type: 'close' }
 
 export type DockTerminalRequest = { id: string; teamId: string; sessionId: string }

@@ -140,7 +140,7 @@ test('binary frames reach the page as bytes; an older backend’s base64 text as
   socket.dispatchEvent(new MessageEvent('message', { data: new Uint8Array([1, 2, 3]).buffer }))
   socket.dispatchEvent(new MessageEvent('message', { data: 'AQID' }))
   assert.deepEqual(sent, [
-    { id: 'view', type: 'data', data: new Uint8Array([1, 2, 3]) },
+    { id: 'view', type: 'data', data: new Uint8Array([1, 2, 3]).buffer },
     { id: 'view', type: 'data', data: 'AQID' },
   ])
   desktops.close(owner, 'view')
