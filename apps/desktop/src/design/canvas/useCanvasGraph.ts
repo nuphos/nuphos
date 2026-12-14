@@ -1,4 +1,4 @@
-import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
+import { NodeChangeset } from '@xyflow/react'
 import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'react'
 
 import { insideSection } from '../schema'
@@ -8,7 +8,7 @@ import { boxOf, genId } from './helpers'
 
 import type { DesignFrame, DesignLink, DesignObject, DesignPage, DesignSection } from '../schema'
 import type { useDesignHistory } from './useDesignHistory'
-import type { Connection, Edge, EdgeChange, Node, NodeChange } from '@xyflow/react'
+import type { Connection, Edge, EdgeChangeset, Node } from '@xyflow/react'
 import type { RefObject } from 'react'
 
 type Args = {
@@ -97,9 +97,9 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
   }, [])
 
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      setRfNodes((ns) => applyNodeChanges(changes, ns))
-      const removed = changes.filter((c) => c.type === 'remove').map((c) => c.id)
+    (changes: NodeChangeset<Node>) => {
+      setRfNodes((ns) => changes.applyTo(ns))
+      const removed = changes.getByType('remove').map((c) => c.id)
 
       if (removed.length === 0) return
       record()
@@ -113,9 +113,9 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
   )
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
-      setRfEdges((es) => applyEdgeChanges(changes, es))
-      const removed = changes.filter((c) => c.type === 'remove').map((c) => c.id)
+    (changes: EdgeChangeset<Edge>) => {
+      setRfEdges((es) => changes.applyTo(es))
+      const removed = changes.getByType('remove').map((c) => c.id)
 
       if (removed.length === 0) return
       record()
@@ -157,7 +157,8 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
   const deleteSelection = useCallback(() => {
     const ids = [...selectedIds]
 
-    if (ids.length) onNodesChange(ids.map((id) => ({ type: 'remove', id })))
+    if (ids.length)
+      onNodesChange(new NodeChangeset<Node>(ids.map((id) => ({ type: 'remove', id }))))
   }, [selectedIds, onNodesChange])
 
   // --- drag: a section carries what sits inside it ---------------------------
