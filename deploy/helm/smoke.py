@@ -33,7 +33,7 @@ def kubectl(*args):
 values = json.loads(run('helm', 'get', 'values', release, '-n', namespace, '--all', '-o', 'json'))
 base = values['backend']['url'].rstrip('/')
 r = values['redis']
-redis = values['valkey']['enabled'] or bool(r['url'] or r['urlSecret']['name'] or r['sentinels'])
+redis = values['valkey']['enabled'] or bool(r['url'] or r['urlSecret']['name'])
 # Ignore host proxy settings: every request in this test goes straight to the release.
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 token = None

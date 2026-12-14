@@ -2,7 +2,7 @@
 {{- $redis := include "nuphos.redisSource" . }}
 {{- $replicas := int .Values.backend.replicas }}
 {{- if and (gt $replicas 1) (not $redis) }}
-{{- fail "backend.replicas above 1 needs Redis: set valkey.enabled, or redis.url, redis.urlSecret.name or redis.sentinels" }}
+{{- fail "backend.replicas above 1 needs Redis: set valkey.enabled, redis.url or redis.urlSecret.name" }}
 {{- end }}
 {{- /* An entry in extraEnv replaces the chart's variable of the same name in its place, so
 $(VAR) references to it still resolve; the rest follow the chart's. */}}
