@@ -87,7 +87,6 @@ describe('conversation team API capabilities', () => {
       'upstash-accounts',
       'slack-installations',
       'lark-installations',
-      'mcp-servers',
     ]
 
     expect(conversationCanonicalTeamApiPathAllowed('GET', '/connectors')).toBe(true)
@@ -335,29 +334,13 @@ describe('conversation connector selection scope', () => {
 })
 
 describe('conversation denial message', () => {
-  test('denies binding management and points at manage_connector where it covers the kind', () => {
-    for (const [method, path] of [
-      ['POST', '/gcp-projects'],
-      ['DELETE', '/aws-accounts/role-1'],
-      ['PATCH', '/mcp-servers/server-1'],
-      ['POST', '/betterstack-integrations'],
-    ] as const) {
-      expect(conversationTeamApiRoute(method, path), path).toBeNull()
-      const message = conversationDenialMessage(method, path)
+  test('denies cloud binding management and points at the human surface', () => {
+    expect(conversationTeamApiRoute('POST', '/gcp-projects')).toBeNull()
+    const message = conversationDenialMessage('POST', '/gcp-projects')
 
-      expect(message).toContain(`${method} on /${path.split('/')[1]}`)
-      expect(message).toContain('Use the manage_connector tool instead')
-      expect(message).not.toContain('Settings -> Connectors')
-    }
-  })
-
-  test('sends a person to the app for a kind manage_connector does not cover', () => {
-    expect(conversationTeamApiRoute('POST', '/slack-installations')).toBeNull()
-    const message = conversationDenialMessage('POST', '/slack-installations')
-
-    expect(message).toContain('slack-installations binding is deliberately reserved for a person')
+    expect(message).toContain('POST on /gcp-projects')
+    expect(message).toContain('gcp-projects binding is deliberately reserved for a person')
     expect(message).toContain('Settings -> Connectors')
-    expect(message).not.toContain('manage_connector')
   })
 
   test('sends a denied connector read to the connector skill, not to a rebind', () => {
