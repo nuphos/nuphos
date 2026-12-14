@@ -60,7 +60,7 @@ internal class RfbProtocol(
             }
         }
     }
-    private fun continuous() = send(byteArrayOf(150,1) + be16(0) + be16(0) + be16(width) + be16(height))
+    private fun continuous() = send(byteArrayOf(150.toByte(),1) + be16(0) + be16(0) + be16(width) + be16(height))
     fun request(incremental: Boolean) { if (width > 0) send(byteArrayOf(3, if (incremental) 1 else 0) + be16(0) + be16(0) + be16(width) + be16(height)) }
     private fun inside(x: Int, y: Int, w: Int, h: Int) = w > 0 && h > 0 && x >= 0 && y >= 0 && x.toLong()+w <= width && y.toLong()+h <= height
     private suspend fun update() {
