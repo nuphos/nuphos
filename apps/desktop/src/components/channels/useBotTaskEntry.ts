@@ -10,11 +10,7 @@ import { useBotTaskAccess } from './useBotTaskAccess'
  * The Task opens during setup too, so its owner can see or stop a turn that
  * stalls (#5660). A Bot still being set up has no earlier conversation to link.
  */
-export function useBotTaskEntry(
-  teamId: string,
-  bot: string | undefined,
-  owned: boolean,
-) {
+export function useBotTaskEntry(teamId: string, bot: string | undefined, owned: boolean) {
   const row = useAgentSessions(teamId).data?.find((session) => session.sessionId === bot)
   const settingUp = row ? botIsOnboarding(row) : false
   const canOpenTask = useBotTaskAccess(teamId, bot, owned)

@@ -866,7 +866,13 @@ test("#6996: a Task just made a Bot leads its empty chat back to the Task's mess
   const face = { id: 'helper', name: 'Helper', agent: { provider: 'claude' as const } }
 
   queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
-    row({ sessionId: 'helper-chat', kind: 'channel', title: 'Helper', faces: [face], createdAt: made }),
+    row({
+      sessionId: 'helper-chat',
+      kind: 'channel',
+      title: 'Helper',
+      faces: [face],
+      createdAt: made,
+    }),
     // The Task's messages came first; its naming turn then ran after the chat was made.
     row({
       sessionId: 'helper',
@@ -878,7 +884,14 @@ test("#6996: a Task just made a Bot leads its empty chat back to the Task's mess
     }),
   ])
   queryClient.setQueryData(queryKeys.channel('team', 'helper-chat'), {
-    detail: { sessionId: 'helper-chat', kind: 'channel', title: 'Helper', isOwner: true, faces: [face], messages: [] },
+    detail: {
+      sessionId: 'helper-chat',
+      kind: 'channel',
+      title: 'Helper',
+      isOwner: true,
+      faces: [face],
+      messages: [],
+    },
     agents: [{ ...face, sessionId: 'helper', title: 'Helper', ownerId: 'me' }],
     revision: '1',
   })
