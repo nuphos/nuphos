@@ -762,6 +762,24 @@ describe('agent device routes', () => {
     expect(calls).toEqual(['pause b1', 'resume b1'])
   })
 
+  test('A computer Nuphos did not make is refused the same with or without the provider', async () => {
+    const calls: string[] = []
+    const { box: _box, access: _access, ...laptop } = boxDevice('user-1', 'laptop')
+
+    devices[key('user-1', 'laptop')] = laptop
+
+    for (const app of [buildApp(fakeBox(calls)), buildApp()])
+      for (const path of ['pause', 'resume', 'box/pause', 'box/resume']) {
+        const response = await app.request(`/agent/devices/laptop/${path}?teamId=team-1`, {
+          method: 'POST',
+        })
+
+        expect(response.status).toBe(409)
+        expect(await response.json()).toMatchObject({ error: { code: 'not_pausable' } })
+      }
+    expect(calls).toEqual([])
+  })
+
   test('DELETE deletes a Box whose machine instabox would not kill, and says it may still run', async () => {
     devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
     const box: BoxDeps = { ...fakeBox([]), delete: async () => false }

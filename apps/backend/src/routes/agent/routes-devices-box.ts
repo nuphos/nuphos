@@ -177,15 +177,23 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     },
   )
 
-  // Only a machine Nuphos made pauses and wakes. Older clients ask under `/box`.
+  // Only a machine Nuphos made pauses and wakes; any other computer hears so on every deployment,
+  // with or without the provider. Older clients ask under `/box`.
+  const pausable = async (userId: string, teamId: string | undefined, deviceId: string) => {
+    const device = await requireDeviceAccess(userId, teamId, deviceId, 'manage', deps.access)
+
+    if (!device.box)
+      throw new AppError(409, 'not_pausable', 'Only a computer from Nuphos pauses and wakes')
+
+    return device
+  }
+
   for (const prefix of ['/devices/:deviceId', '/devices/:deviceId/box']) {
     routes.post(`${prefix}/pause`, zv('param', deviceParam), async (c) => {
-      const target = await requireDeviceAccess(
+      const target = await pausable(
         c.get('userId'),
         readTeamIdCandidate(c),
         c.req.valid('param').deviceId,
-        'manage',
-        deps.access,
       )
       const device = await requireBoxes().pause(target.userId, target.deviceId)
 
@@ -193,12 +201,10 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     })
 
     routes.post(`${prefix}/resume`, zv('param', deviceParam), async (c) => {
-      const target = await requireDeviceAccess(
+      const target = await pausable(
         c.get('userId'),
         readTeamIdCandidate(c),
         c.req.valid('param').deviceId,
-        'manage',
-        deps.access,
       )
       const device = await requireBoxes().resume(target.userId, target.deviceId)
 
