@@ -4,15 +4,21 @@
 {{- if and (gt $replicas 1) (not $sentinels) }}
 {{- fail "backend.replicas above 1 needs Redis: set redis.enabled or redis.external.sentinels" }}
 {{- end }}
-{{- /* An entry in extraEnv replaces the chart's variable of the same name, so none is set twice. */}}
+{{- /* An entry in extraEnv replaces the chart's variable of the same name in its place, so
+$(VAR) references to it still resolve; the rest follow the chart's. */}}
 {{- $extraEnv := .Values.backend.extraEnv | default list }}
-{{- $extraEnvNames := dict }}
+{{- $extraEnvByName := dict }}
 {{- range $extraEnv }}
-{{- if .name }}{{ $_ := set $extraEnvNames .name true }}{{ end }}
+{{- if .name }}{{ $_ := set $extraEnvByName .name . }}{{ end }}
 {{- end }}
 {{- $env := list }}
+{{- $chartNames := dict }}
 {{- range include "nuphos.backendEnv" . | fromYamlArray }}
-{{- if not (hasKey $extraEnvNames .name) }}{{ $env = append $env . }}{{ end }}
+{{- $_ := set $chartNames .name true }}
+{{- $env = append $env (get $extraEnvByName .name | default .) }}
+{{- end }}
+{{- range $extraEnv }}
+{{- if not (hasKey $chartNames (.name | default "")) }}{{ $env = append $env . }}{{ end }}
 {{- end }}
 apiVersion: v1
 kind: Service
@@ -73,9 +79,6 @@ spec:
           imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
           env:
             {{- with $env }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
-            {{- with $extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           ports:
