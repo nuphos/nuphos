@@ -28,12 +28,16 @@ tools. Nuphos uses it in two directions:
   </Step>
   <Step title="Approve">
     Click **Authorize**. If you aren't signed in to Nuphos yet, sign in with
-    your email and the code Nuphos sends you first.
+    your email and the code Nuphos sends you first. If your account has
+    two-factor authentication, also enter the code from your authenticator app
+    or a recovery code.
   </Step>
 </Steps>
 
 You'll know it worked when `/mcp` lists **nuphos** as connected. Claude Code
-keeps you signed in after that.
+keeps you signed in after that, until your account is signed out everywhere,
+for example when you reset your password. Then run `/mcp` and authenticate
+again.
 
 Now try it. Ask Claude Code something like *"Ask Nuphos why the staging deploy
 is failing."* It starts a Task in your team, waits for the answer and shows it
