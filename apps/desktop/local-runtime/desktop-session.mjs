@@ -123,8 +123,10 @@ export const xvncArgs = (pool, display) => [
   `nuphos-${String(display)}`,
   '-nolisten',
   'tcp',
+  // A viewer on a slow link gets fewer, fresher updates, since it asks for each one or fences
+  // them, so the cap only bounds the server's work for a viewer on a fast one.
   '-FrameRate',
-  '10',
+  '30',
 ]
 
 /** The records of the sessions that used the desktop, newest first by when each was last touched. */

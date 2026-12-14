@@ -38,7 +38,7 @@ export const agentCredentialSelectionSchema = z.object({
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).default([]),
-  mcpServerIds: z.array(objectIdStringSchema).optional(), // opt-in remote MCP servers
+  mcpServerIds: z.array(objectIdStringSchema).optional(),
   allCredentials: z.boolean().optional(), // everything the owner can use when read
   allDevices: z.boolean().optional(),
 })

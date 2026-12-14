@@ -10,8 +10,11 @@
 // points, VideoToolbox in real time with no frame reordering, a keyframe at
 // least every 4 s, and only the newest frame kept, so a slow link shows the
 // present rather than a queue. Unlike Sill it uses H.264, which noVNC in the
-// Desktop app also decodes, and it encodes a frame only when the viewer has
-// asked for one, so exactly one frame is ever in flight.
+// Desktop app also decodes. It encodes a frame when the viewer asks for one,
+// or, once a viewer that answers fences enables continuous updates, whenever
+// the screen changes: a fence follows each pushed frame, and no more than
+// UNANSWERED pushed frames wait for the viewer's answer, so pushing never
+// builds a queue on a slow link either.
 //
 // Needs Screen Recording (capture) and Accessibility (input) for the app that
 // launches it, or for this host itself with --own-permissions.
@@ -544,6 +547,14 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
     private var wanted = false
     private var keyframe = true
     private var encoding = false
+    /// The viewer answers fences, so it was offered continuous updates.
+    private var fenced = false
+    /// It enabled them: frames are pushed as the screen changes.
+    private var continuous = false
+    /// Pushed frames whose fence the viewer has not answered yet.
+    private var unanswered = 0
+    /// Enough for 30 frames a second over a round trip of about 130 ms.
+    private static let UNANSWERED = 4
     private let queue = DispatchQueue(label: "mac-screen-host.capture")
 
     init(connection: Connection, display: SCDisplay) {
@@ -570,9 +581,37 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
             switch type {
             case 0: guard connection.read(19) != nil else { return finish() }
             case 2:
-                guard let head = connection.read(3) else { return finish() }
-                let count = Int(head[1]) << 8 | Int(head[2])
-                if count > 0, connection.read(count * 4) == nil { return finish() }
+                guard let head = connection.read(3), let list = connection.read((Int(head[1]) << 8 | Int(head[2])) * 4) else { return finish() }
+                let encodings = stride(from: 0, to: list.count, by: 4).map { at in
+                    Int32(bitPattern: list[at..<at + 4].reduce(0) { $0 << 8 | UInt32($1) })
+                }
+                lock.lock()
+                // Fence and ContinuousUpdates: EndOfContinuousUpdates, once, says the viewer may enable them.
+                let offer = !fenced && encodings.contains(-312) && encodings.contains(-313)
+                if offer { fenced = true }
+                lock.unlock()
+                if offer { connection.send([150]) }
+            case 150:
+                guard let enable = connection.read(9) else { return finish() }
+                lock.lock()
+                continuous = fenced && enable[0] != 0
+                if !continuous { unanswered = 0 }
+                let stopped = !continuous
+                lock.unlock()
+                if stopped { connection.send([150]) }
+                pump()
+            case 248:
+                guard let head = connection.read(8), let payload = connection.read(Int(head[7])) else { return finish() }
+                let flags = UInt32(head[3]) << 24 | UInt32(head[4]) << 16 | UInt32(head[5]) << 8 | UInt32(head[6])
+                if flags & 1 << 31 != 0 {
+                    // Messages are handled in order, so blocking before and after holds already.
+                    connection.send([248, 0, 0, 0] + be32(Int(flags & 3)) + [head[7]] + payload)
+                } else {
+                    lock.lock()
+                    unanswered = max(unanswered - 1, 0)
+                    lock.unlock()
+                    pump()
+                }
             case 3:
                 guard let request = connection.read(9) else { return finish() }
                 lock.lock()
@@ -688,10 +727,11 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         pump()
     }
 
-    /// Encodes the newest frame when the viewer wants one and none is in flight.
+    /// Encodes the newest frame when the viewer wants one, or takes pushed ones, and none is being encoded.
     private func pump() {
         lock.lock()
-        guard wanted, fresh, !encoding, let frame = latest, let encoder else { return lock.unlock() }
+        guard wanted || continuous && unanswered < Self.UNANSWERED, fresh, !encoding, let frame = latest, let encoder else { return lock.unlock() }
+        let fence = continuous
         wanted = false
         fresh = false
         encoding = true
@@ -707,8 +747,14 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
             if let data {
                 // DesktopSize first when the picture changed size, then the frame (flags 1: a new stream).
                 let size: [UInt8] = announce ? be16(0) + be16(0) + be16(w) + be16(h) + be32(-223) : []
+                if fence {
+                    lock.lock()
+                    unanswered += 1
+                    lock.unlock()
+                }
+                // A pushed frame is followed by a fence the viewer answers once it has read the frame.
                 connection.send([0, 0] + be16(announce ? 2 : 1) + size + be16(0) + be16(0) + be16(w) + be16(h) + be32(50)
-                                + be32(data.count) + be32(announce ? 1 : 0) + data)
+                                + be32(data.count) + be32(announce ? 1 : 0) + data + (fence ? [248, 0, 0, 0] + be32(1 << 31) + [0] : []))
             } else if announce {
                 lock.lock()
                 resized = true

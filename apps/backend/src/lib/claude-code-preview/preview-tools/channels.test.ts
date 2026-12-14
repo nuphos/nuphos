@@ -518,6 +518,34 @@ test('a teammate’s public Bot can be brought into a chat, a private one cannot
   })
 })
 
+async function openChat(input: Record<string, unknown>) {
+  const result = await tools('agent-a').channel_create?.({ label: 'x', name: 'Chat', ...input })
+
+  if ((result as { isError?: boolean }).isError) throw new Error(JSON.stringify(result))
+
+  return agentConversations().findOne({
+    sessionId: (content(result) as { channelId: string }).channelId,
+  })
+}
+
+test('a chat with only a teammate’s Bot is their direct chat, not a group', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+
+  expect(await openChat({ agents: ['alice-public'] })).not.toHaveProperty('group')
+})
+
+test('a chat with a teammate’s Bot and a person is a group', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+
+  expect(await openChat({ agents: ['alice-public'], people: ['alice'] })).toMatchObject({
+    group: true,
+  })
+})
+
+test('a chat with only the owner’s own Bot stays a group', async () => {
+  expect(await openChat({ agents: ['agent-b'] })).toMatchObject({ group: true })
+})
+
 test('channel_invite adds teammates and public Bots to a chat the agent is in', async () => {
   await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
   await seed('alice-private', { userId: 'alice', avatar: '02-ada' })

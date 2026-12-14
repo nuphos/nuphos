@@ -23,6 +23,11 @@ let login: Login = { busy: false, retry: false }
 let started = 0
 let rescans = 0
 let deviceId: string | undefined = 'device-here'
+const defaultInstances = [
+  { id: 'grok@elsewhere', provider: 'grok', local: { deviceId: 'device-elsewhere' } },
+  { id: 'grok@here', provider: 'grok', local: { deviceId: 'device-here' } },
+]
+let instances = defaultInstances
 const dialogs: { teamId: string; instanceId: string; onClose: () => void }[] = []
 
 mock.module('../../settings/InstallAgentButton', () => ({
@@ -40,10 +45,7 @@ mock.module('../../../api', () => ({
       { id: 'team-hooli', isOwner: false },
       { id: 'team-pied-piper', isOwner: true },
     ],
-    atlasListRuntimeInstances: async () => [
-      { id: 'grok@elsewhere', provider: 'grok', local: { deviceId: 'device-elsewhere' } },
-      { id: 'grok@here', provider: 'grok', local: { deviceId: 'device-here' } },
-    ],
+    atlasListRuntimeInstances: async () => instances,
   },
 }))
 mock.module('../../../components/agent/panel/icons', () => ({ AgentProviderIcon: () => null }))
@@ -189,16 +191,51 @@ test('another runtime signs in through this computer’s instance in the owned w
   }
 })
 
-test('before this computer is registered, another runtime only says it needs signing in', async () => {
+test('before this computer is registered, Sign in says where to go and can try again', async () => {
   deviceId = undefined
+  dialogs.length = 0
+  const row = await render({ provider: 'grok', status: 'signed-out' })
+
+  try {
+    assert.match(row.text(), /Sign in to use your subscription/)
+    await act(() => row.button('Sign in')?.click())
+    assert.equal(dialogs.length, 0)
+    assert.match(row.text(), /Connect or enable a runtime in Settings → Computers\./)
+    deviceId = 'device-here'
+    await row.unmount()
+    const again = await render({ provider: 'grok', status: 'signed-out' })
+
+    try {
+      await act(() => again.button('Sign in')?.click())
+      assert.equal(
+        dialogs.at(-1)?.instanceId,
+        'grok@here',
+        'once registered, the same button finds it',
+      )
+    } finally {
+      await again.unmount()
+    }
+  } finally {
+    deviceId = 'device-here'
+  }
+})
+
+test('Sign in finds the instance even when it appears after the row was shown', async () => {
+  dialogs.length = 0
+  instances = []
   const row = await render({ provider: 'grok', status: 'signed-out' })
 
   try {
     await act(async () => {})
-    assert.match(row.text(), /Sign in to use your subscription/)
-    assert.equal(row.button('Sign in'), undefined)
+    await act(() => row.button('Sign in')?.click())
+    assert.equal(dialogs.length, 0)
+    assert.ok(row.button('Try again'))
+    instances = defaultInstances
+    await act(() => row.button('Try again')?.click())
+    assert.equal(dialogs.at(-1)?.instanceId, 'grok@here')
+    assert.doesNotMatch(row.text(), /Settings → Computers/)
   } finally {
-    deviceId = 'device-here'
+    instances = defaultInstances
     await row.unmount()
   }
 })
