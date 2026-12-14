@@ -77,6 +77,11 @@ export default defineRailway(() => {
         RESEND_API_KEY: required('RESEND_API_KEY'),
         NUPHOS_EMAIL_FROM: required('NUPHOS_EMAIL_FROM'),
       }),
+      // Optional: without a key, live voice calls in Desktop are off.
+      ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
+      ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
+        VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
+      }),
       ATLAS_REDIS_ENABLED: 'false',
       NUPHOS_FILE_TRANSFER_S3_BUCKET: 'nuphos-file-transfers',
       NUPHOS_FILE_TRANSFER_S3_REGION: 'us-east-1',

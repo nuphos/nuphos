@@ -1,0 +1,145 @@
+---
+title: "Bot"
+description: "创建 Bot、选择它运行的位置和使用的模型、与它聊天，并决定队友是否能使用它。"
+---
+
+这一页会教你如何创建 Bot、与它聊天，以及决定还有谁可以使用它。
+
+**Bot** 是会记住你工作内容的队友。它有名字和头像，属于你，并且可以启动**任务**，也就是各自有独立聊天的工作项。其他名词请见[术语表](/zh-Hans/concepts)。
+
+## 创建 Bot
+
+<Steps>
+  <Step title="打开“新 Bot”对话框">
+    在侧边栏中，选择 **Bot** 旁的 **+**，再选择 **新 Bot（New Bot）**。如果你还没有任何 Bot，请选择 **从第一个 Bot 开始（Start with your first Bot）**。
+  </Step>
+  <Step title="为它取名字并选择头像">
+    在 **名称（Name）** 输入名称。你也可以选择头像和背景。
+  </Step>
+  <Step title="选择选项">
+    如果你希望 Bot 拆解工作、分派任务并跟进结果，请打开 **帮我安排与跟进工作（Help me coordinate work）**。
+    **公开（Public）** 先保持关闭，之后随时可以更改。
+  </Step>
+  <Step title="创建">
+    选择 **创建（Create）**。
+  </Step>
+</Steps>
+
+Bot 出现在 **Bot** 下面，且它的聊天打开时，就说明成功了。
+
+<Frame caption="创建新的 Bot：设置名称、角色，以及是否对全团队公开。">
+  <img className="block dark:hidden" src="/images/shots/bot-create-light.avif" alt="新 Bot 对话框，已输入 Research helper，并显示“帮我安排与跟进工作”和“公开”选项、角色和背景选择器，以及“创建”按钮" />
+  <img className="hidden dark:block" src="/images/shots/bot-create-dark.avif" alt="新 Bot 对话框，已输入 Research helper，并显示“帮我安排与跟进工作”和“公开”选项、角色和背景选择器，以及“创建”按钮" />
+</Frame>
+
+<Tip>
+  在 **新 Bot** 对话框中，你也可以用 **从模板开始…（Start from a template…）** 从现成的 Bot 开始，或用
+  **从 Grok Bot 导入…（Import from Grok Bot…）** 把你的 Bot 迁移过来。你也可以随时把现有的任务变成 Bot，
+  请见[把任务变成 Bot](/zh-Hans/use/tasks#把任务变成-bot)。
+</Tip>
+
+如果你还没连接**运行环境**，对话框会先请你 **连接 runtime（Connect a runtime）**。运行环境是在电脑上实际干活的 AI 编程代理，例如 Claude Code 或 Codex。请见[运行环境](/zh-Hans/runtimes/overview)。
+
+## 选择运行环境和模型
+
+新的 Bot 会使用与新任务相同的运行环境。你可以随时更改。
+
+<Steps>
+  <Step title="打开 Bot 的详情">
+    打开 Bot 的聊天，选择最上方的 Bot 名称。
+  </Step>
+  <Step title="更改运行环境">
+    在 **运行环境（Runtime）** 部分中，打开 **运行环境** 行并选择另一个运行环境。如果该运行环境有上报，这一行也会显示剩余用量。
+  </Step>
+  <Step title="更改模型">
+    打开 **模型（Model）** 行并选择模型。有些运行环境会自行挑选模型，这时该行会说明这一点。
+  </Step>
+</Steps>
+
+**运行环境** 和 **模型** 行显示你的新选择时，就说明成功了。
+
+只有身为 Bot 所有者的你可以更改这些设置。队友也许能看到运行环境，但两者都无法更改。
+
+<Frame caption="在 Bot 详情面板中，切换你的 Bot 运行所在的电脑和运行环境。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-runtime-picker-light.avif" alt="已展开的 Bot 详情“运行环境”菜单，显示 Studio server（Claude Code 和 Codex）、Nuphos 提供的电脑，以及离线的 Ada's MacBook" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-runtime-picker-dark.avif" alt="已展开的 Bot 详情“运行环境”菜单，显示 Studio server（Claude Code 和 Codex）、Nuphos 提供的电脑，以及离线的 Ada's MacBook" />
+</Frame>
+
+## 与你的 Bot 聊天
+
+每个 Bot 都有自己的聊天。在 **Bot** 下面选择该 Bot 并输入消息即可。你与自己 Bot 的直接聊天只属于你，队友看不到。
+
+你可以问它任何你会问队友的事。比较大的工作，Bot 会启动任务并汇报结果。请见[任务](/zh-Hans/use/tasks)。
+
+<Frame caption="直接与你的 Bot 聊天，并在对话串中回答任何后续问题。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-dm-light.avif" alt="与 Docs helper 的直接聊天，显示一条消息、Bot 拟好的回复和一张输入卡片" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-dm-dark.avif" alt="与 Docs helper 的直接聊天，显示一条消息、Bot 拟好的回复和一张输入卡片" />
+</Frame>
+
+当 Bot 需要你做决定时，问题会在你的[收件箱](/zh-Hans/use/inbox)等你。
+
+### 打开 Bot 的完整会话和较早的消息
+
+Bot 的直接聊天显示的是你与 Bot 的对话，而 Bot 底层的会话则保存着它一步一步的完整工作日志；如果你是把任务变成这个 Bot，该任务之前的所有消息也都在里面。
+
+要打开它，请选择聊天最上方的 **Bot 名称**（或在桌面版按 **⌘I** / **Ctrl+I**）打开 **Bot 详情**，再选择 **任务（Task）**（提示文字为 **打开会话（Open session）**）。
+Bot 正在工作时，选择名称旁的状态标签，也会打开同一个会话。
+
+## 让队友使用你的 Bot
+
+新的 Bot 默认是私有的：只有你能和它对话。打开 **公开** 后，队友就能找到它，并把它加入他们的群聊。**群聊**是多位队友和 Bot 一起交谈的聊天。
+
+<Steps>
+  <Step title="打开 Bot 的设置">
+    打开 Bot 的详情并选择 **编辑 Bot（Edit Bot）**。
+  </Step>
+  <Step title="打开“公开”">
+    在 **通用（General）** 下面勾选 **公开**。
+  </Step>
+  <Step title="保存">
+    选择 **保存（Save）**。
+  </Step>
+</Steps>
+
+队友能找到这个 Bot 并把它加入他们的聊天时，就说明成功了。
+
+<Frame caption="Edit Bot 对话框，显示 Public 选项及其说明。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-public-toggle-light.avif" alt="编辑 Bot 的“通用”面板，滚动后可看到名称、角色、背景、运行环境，以及已勾选的“公开”选项及其完整的三行说明" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-public-toggle-dark.avif" alt="编辑 Bot 的“通用”面板，滚动后可看到名称、角色、背景、运行环境，以及已勾选的“公开”选项及其完整的三行说明" />
+</Frame>
+
+<Warning>
+  公开的 Bot 是用**你的**权限在运行。当队友在群聊或直接聊天中请它做事时，
+  它会以你的身份在你的电脑上运行，并且可以使用为它选择、且你本人有权使用的连接
+  （没有管理员例外），即使该队友不在那些连接的成员名单上。
+  只有在你愿意让队友使用这些权限时才把 Bot 设为公开，或是缩小为它选择的连接范围。
+  请见[访问控制](/security/access-control)。
+</Warning>
+
+当你再次关闭 **公开** 时：
+
+- 该 Bot 会从队友的群聊中移除。
+- 它不再回复队友与它的直接聊天。
+
+只有所有者可以编辑 Bot。保存的更改会从 Bot 的下一个回合开始生效。
+
+## 目前还做不到的事
+
+<Note>
+  Bot 在它发言的所有聊天中只保有一段对话。它在某个群聊中读到的内容，可能会在它于另一个群聊回答时出现。你无法在同一个 Bot 内把各聊天的记录分开。
+
+  **替代做法：** 每个项目使用一个独立的 Bot，让对话记录彼此分开。请注意，以个人或团队范围保存的普通记忆，
+  仍会在同一个团队的 Bot 之间共享（你自己的 Bot 共享个人记忆；整个团队共享团队记忆），
+  因此请避免把机密的项目信息存进记忆，或是改用独立的团队来做严格隔离。
+</Note>
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="收件箱" icon="inbox" href="/zh-Hans/use/inbox">
+    答复你的 Bot 向你提出的问题。
+  </Card>
+  <Card title="运行环境" icon="microchip" href="/zh-Hans/runtimes/overview">
+    连接你的 Bot 运行所在的电脑和运行环境。
+  </Card>
+</CardGroup>

@@ -85,6 +85,15 @@ Order matters: $(VAR) references only see variables listed before them.
       name: {{ $secret }}
       key: OIDC_CLIENT_SECRET
       optional: true
+# Optional: without a key, live voice calls are off.
+- name: GEMINI_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret }}
+      key: GEMINI_API_KEY
+      optional: true
+- name: VOICE_CALL_MONTHLY_MINUTES
+  value: {{ .Values.voice.monthlyMinutes | toString | quote }}
 # Cron triggers, background thread queues, journal sealing and more than one
 # replica need Redis; without it they are off.
 - name: ATLAS_REDIS_ENABLED

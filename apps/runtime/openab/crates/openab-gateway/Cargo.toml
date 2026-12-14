@@ -23,10 +23,10 @@ base64 = "0.22"
 jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 aes = "0.9"
 cbc = "0.2"
-prost = "0.13"
+prost = "0.14"
 subtle = "2"
 sha1 = "0.11"
-quick-xml = "0.41"
+quick-xml = "0.42"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 parking_lot = "0.12"
 libc = "0.2"

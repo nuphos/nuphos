@@ -1,9 +1,33 @@
 import { sendHere } from './bus'
-import { streamChannel } from './protocol'
+import { parseJson, streamChannel } from './protocol'
 
 import type { TunnelBus } from './bus'
 import type { TunnelConnection } from './holder-types'
-import type { StreamMessage } from './protocol'
+
+/** The holder → the replica that opened one stream. Bytes stay bytes only on the holder's replica. */
+export type StreamMessage =
+  | { t: 'opened' }
+  | { t: 'data'; d: string | Buffer }
+  | { t: 'close'; code?: number; reason?: string }
+
+/**
+ * A frame from the computer: JSON, or a binary frame with one stream's bytes, which are a byte
+ * with the stream id's length, the id, then the bytes. An older computer sends them in base64.
+ */
+export function parseFrame(raw: string | Buffer): unknown {
+  if (typeof raw === 'string') return parseJson(raw)
+  const end = 1 + (raw[0] ?? 0)
+
+  return raw.length < end
+    ? undefined
+    : { t: 'data', s: raw.toString('latin1', 1, end), d: raw.subarray(end) }
+}
+
+/** Bytes cross the bus in base64, as the computer sent them before binary frames. */
+const onTheBus = (message: StreamMessage) =>
+  message.t === 'data' && typeof message.d !== 'string'
+    ? { ...message, d: message.d.toString('base64') }
+    : message
 
 /**
  * Stream frames go straight to a stream on this replica, and otherwise cross Redis
@@ -22,7 +46,7 @@ export function streamRelay(
   const publish = async (s: string, message: StreamMessage) =>
     sendHere(bus, s, message)
       ? 1
-      : bus.publish(streamChannel(s), JSON.stringify(message)).catch(() => 0)
+      : bus.publish(streamChannel(s), JSON.stringify(onTheBus(message))).catch(() => 0)
   let usedAt = Date.now()
   const use = (s: string) => {
     const purpose = streams.get(s)?.purpose

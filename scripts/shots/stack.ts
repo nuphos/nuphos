@@ -26,7 +26,7 @@ export async function startShotsStack(): Promise<ShotsStack> {
   const apiUrl = `http://127.0.0.1:${String(backendPort)}`
 
   // `backend` is the log signInCode reads. The scene is dated weeks before the run, which
-  // the hourly sweep would read as idle and archive. A public URL lets admins add a Box.
+  // the hourly sweep would read as idle and archive. A public URL lets admins rent a computer from Nuphos.
   spawn('backend', ['bun', 'run', '--preload', RELEASE_STUB, 'src/index.ts'], {
     cwd: BACKEND_DIR,
     env: {

@@ -1,7 +1,6 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.ui.chat.AskedSecretCard
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
@@ -60,7 +59,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.DecisionQuestion
@@ -119,7 +117,7 @@ internal fun BotQuestionCard(
     /** Each option is a row led by its letter, as a Bot's inbox panel lists them. */
     lettered: Boolean = false,
 ) {
-    // In a chat or a Task, #2879's head leads the card. The Inbox, which alone answers in place and snoozes, keeps its one-line title.
+    // In a chat or a Task, #2879's head leads the card. The Inbox and a Bot's inbox panel, which answer in place or snooze, keep their own title.
     val chat = !answersInPlace && onSnooze == null
     val replies = cardReplies(question)
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("bot-question"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -132,11 +130,9 @@ internal fun BotQuestionCard(
                 else {
                     // Who asked sits inside the card, as on iOS.
                     if (showsFrom) QuestionSourceRow(question, onOpen)
-                    // One line, cut with an ellipsis, as on Desktop and iOS; a tap shows it in full.
-                    var open by rememberSaveable(question.id) { mutableStateOf(false) }
+                    // Wrapped in full with no line limit, as on iOS (#6313).
                     Text(question.request.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface, maxLines = if (open) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { open = !open }.semantics { heading() }.testTag("bot-question-title"))
+                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() }.testTag("bot-question-title"))
                     question.ownBody?.let { Spacer(Modifier.height(4.dp)); QuestionBody(question.id, it, onLink) }
                     QuestionFiles(question, Modifier.padding(top = 12.dp))
                 }

@@ -36,6 +36,7 @@ import ai.nuphos.android.ui.chats.BotQuestionCard
 import ai.nuphos.android.ui.inbox.InboxPage
 import ai.nuphos.android.ui.theme.NuphosTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -229,30 +230,31 @@ class QuestionOtherFixtureDeviceTest {
         assertEquals(listOf("Use the other Codex for now"), answers)
     }
 
-    @Test fun aLongQuestionIsOneLineUntilTapped() {
-        val long = BotQuestion("agent-ops", "Release ops", InputRequest("q-long", "approval",
-            "Delete the staging cluster now? It has been idle for thirty days, costs about forty dollars a day, and nobody has deployed to it since the migration.",
+    @Test fun aLongQuestionWrapsInFull() {
+        // As long as the server lets a question be: 64 wide.
+        val text = "Delete the idle staging cluster that nobody has used in a month?"
+        val long = BotQuestion("agent-ops", "Release ops", InputRequest("q-long", "approval", text,
             listOf("Delete", "Keep"), body = "Idle since the migration."))
         screen {
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 BotQuestionCard(long, onOpen = {}, onConnect = {}, onAnswer = {}, answersInPlace = true)
             }
         }
-        // One line, cut, with the body under it.
+        // The whole question over several lines, with no tap to open it, and the body under it.
         val title = compose.onNodeWithTag("bot-question-title")
         assertTrue(title.fetchSemanticsNode().config.contains(SemanticsProperties.Heading))
         // No category label under it, as on iOS (#6156).
         compose.onNodeWithTag("bot-question-category").assertDoesNotExist()
         compose.onNodeWithText("Approval needed").assertDoesNotExist()
-        assertEquals(1, layout(title).lineCount)
-        assertTrue(layout(title).hasVisualOverflow)
-        compose.onNodeWithText("Idle since the migration.", substring = true).assertExists()
-        artifact("long-question-cut")
-        // A tap shows it in full.
-        title.performClick()
-        compose.waitForIdle()
-        assertTrue(layout(title).lineCount > 1)
-        artifact("long-question-open")
+        val wrapped = layout(title)
+        assertEquals(text, wrapped.layoutInput.text.text)
+        assertTrue("Wraps onto more than one line", wrapped.lineCount > 1)
+        assertFalse("Shows the whole question", wrapped.hasVisualOverflow)
+        assertFalse("No ellipsis on its last line", wrapped.isLineEllipsized(wrapped.lineCount - 1))
+        assertFalse("No tap to open it", title.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        val body = compose.onNodeWithText("Idle since the migration.", substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("The body is under the title", body.top >= title.fetchSemanticsNode().boundsInRoot.bottom)
+        artifact("long-question-full")
     }
 
     private fun layout(node: SemanticsNodeInteraction): TextLayoutResult {

@@ -209,7 +209,9 @@ export type LocalRuntimeStatus = z.infer<typeof localRuntimeStatusSchema>
 
 const streamIdSchema = z.string().min(1).max(64)
 // One ACP frame; openab caps a session/update well below this.
-const payload = z.string().max(8 * 1024 * 1024)
+const maxPayload = 8 * 1024 * 1024
+const bytes = z.instanceof(Buffer).refine((data) => data.length <= maxPayload)
+const payload = z.string().max(maxPayload).or(bytes)
 
 /** Desktop → backend over the tunnel WebSocket. */
 export const desktopFrameSchema = z.discriminatedUnion('t', [
@@ -243,6 +245,8 @@ export type BackendFrame =
       purpose: TunnelPurpose
       provider?: LocalAgentProvider
       instanceId?: string
+      /** The computer may send this stream's bytes in binary frames (`parseFrame`); an older one ignores it. */
+      binary?: true
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
@@ -275,10 +279,6 @@ export type HolderMessage =
   /** The holder's own echo, proving its subscription still delivers. */
   | { t: 'ping'; conn: string }
   | { t: 'metrics'; conn: string; leaseMs: number }
-
-/** The holder → the replica that opened one stream. */
-export type StreamMessage =
-  { t: 'opened' } | { t: 'data'; d: string } | { t: 'close'; code?: number; reason?: string }
 
 export function holderChannel(userId: string, deviceId: string): string {
   return `agent:device:runtime:holder:${userId}:${deviceId}`

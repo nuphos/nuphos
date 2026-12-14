@@ -181,6 +181,56 @@ export async function settleMonidRun(teamId: string, runId: string, costMicroUsd
   return true
 }
 
+/**
+ * Charges a finished run Monid reported for a team. A run this backend holds
+ * settles against its hold; one it never recorded, such as a run the proxy
+ * stopped waiting for, is charged as it is. Each run is charged once.
+ */
+export async function chargeMonidRun(
+  teamId: string,
+  runId: string,
+  costMicroUsd: number,
+  now = new Date(),
+) {
+  if (await settleMonidRun(teamId, runId, costMicroUsd)) return
+  const period = periodOf(now)
+  const expiresAt = new Date(resetsAt(period).getTime() + KEEP_MS)
+
+  try {
+    await monidRuns().insertOne({
+      _id: runId,
+      teamId,
+      period,
+      heldMicroUsd: 0,
+      costMicroUsd,
+      settledAt: now,
+      createdAt: now,
+      expiresAt,
+    })
+  } catch (error) {
+    // Already charged, or another team's run.
+    if (error instanceof MongoServerError && error.code === 11000) return
+    throw error
+  }
+  const charge = () =>
+    monidSpend().updateOne(
+      { _id: spendId(teamId, period) },
+      {
+        $inc: { spentMicroUsd: costMicroUsd },
+        $setOnInsert: { teamId, period, heldMicroUsd: 0, expiresAt },
+      },
+      { upsert: true },
+    )
+
+  try {
+    await charge()
+  } catch (error) {
+    // The month's document was inserted concurrently; it is there now.
+    if (!(error instanceof MongoServerError && error.code === 11000)) throw error
+    await charge()
+  }
+}
+
 const UNIT_MICRO_USD: Record<string, number> = {
   MICRO_DOLLAR: 1,
   CENT: 10_000,
@@ -188,31 +238,48 @@ const UNIT_MICRO_USD: Record<string, number> = {
 }
 const FINISHED = new Set(['COMPLETED', 'FAILED', 'BLOCKED', 'STOPPED', 'TIMED_OUT'])
 
+type MonidAmount = { currency?: unknown; value?: unknown; unit?: unknown }
+type MonidRun = {
+  runId?: unknown
+  status?: unknown
+  billing?: { reportedCost?: MonidAmount }
+  cost?: MonidAmount
+}
+
 /**
  * A run Monid reports as finished, with the cost it billed in micro-USD; null
  * while it is still going or when its cost is missing.
  */
 export function finishedMonidRun(body: unknown): { runId: string; costMicroUsd: number } | null {
-  const run = body as {
-    runId?: unknown
-    status?: unknown
-    billing?: { reportedCost?: { currency?: unknown; value?: unknown; unit?: unknown } }
-  } | null
-  const cost = run?.billing?.reportedCost
-  const scale = typeof cost?.unit === 'string' ? UNIT_MICRO_USD[cost.unit] : undefined
+  const run = body as MonidRun | null
 
   if (
     typeof run?.runId !== 'string' ||
     typeof run.status !== 'string' ||
-    !FINISHED.has(run.status) ||
-    cost?.currency !== 'USD' ||
-    !scale ||
-    typeof cost.value !== 'number' ||
-    !Number.isSafeInteger(cost.value) ||
-    cost.value < 0
+    !FINISHED.has(run.status)
   ) {
     return null
   }
+  const costMicroUsd = billedMicroUsd(run)
 
-  return { runId: run.runId, costMicroUsd: cost.value * scale }
+  return Number.isSafeInteger(costMicroUsd) && costMicroUsd >= 0
+    ? { runId: run.runId, costMicroUsd }
+    : null
+}
+
+// A run's own response and its webhook carry `billing.reportedCost`, an integer
+// count of a stated unit; `GET /v1/runs/:id` carries `cost` in USD. -1 when neither.
+function billedMicroUsd(run: MonidRun): number {
+  const reported = run.billing?.reportedCost
+
+  if (reported) {
+    const scale = UNIT_MICRO_USD[String(reported.unit)]
+
+    return reported.currency === 'USD' && Number.isSafeInteger(reported.value) && scale
+      ? (reported.value as number) * scale
+      : -1
+  }
+  const { currency, value } = run.cost ?? {}
+
+  return currency === 'USD' && typeof value === 'number' ? Math.round(value * MICRO_USD) : -1
 }

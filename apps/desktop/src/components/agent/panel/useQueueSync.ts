@@ -32,15 +32,6 @@ export function useQueueSync({
 
   const runtime = activeTab?.runtimeState
   const failure = failureOf(runtime)
-  // A taken-back refusal explains only that outcome; the runtime's next one shows.
-  const stale = activeTab?.withdrawnFailure !== undefined && activeTab.withdrawnFailure !== failure
-
-  useEffect(() => {
-    if (stale)
-      setTabs((tabs) =>
-        tabs.map((t) => (t.id === tabId ? { ...t, withdrawnFailure: undefined } : t)),
-      )
-  }, [stale, tabId, setTabs])
 
   useEffect(() => {
     if (!tabId || !sessionId || busy) return

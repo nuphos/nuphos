@@ -3,7 +3,6 @@ import { z } from 'zod'
 
 import {
   deviceAccess,
-  deviceOwner,
   listAccessibleDevices,
   losingUse,
   memberAccess,
@@ -11,6 +10,7 @@ import {
   requireDeviceAccess,
 } from '@/lib/agent/devices/box-access'
 import { AppError } from '@/lib/errors'
+import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
 import { deviceView } from './device-view'
@@ -111,32 +111,35 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     })
   })
 
-  // A Box: a cloud machine made for this user, joined with its own one-time token. With
-  // `instaboxAccountId` it is on that team account, which instabox bills, not the deployment's.
-  routes.post('/devices/boxes', zv('json', boxCreateSchema), async (c) => {
-    const box = requireBoxes()
-    const { label, teamId: requestedTeamId, vcpus, access: requested } = c.req.valid('json')
-    const teamId = readTeamIdCandidate(c, requestedTeamId)
+  // A computer from Nuphos: a cloud machine made for this user, joined with its own one-time
+  // token. With `instaboxAccountId` it is on that team account, which instabox bills, not the
+  // deployment's. Older clients ask under `/devices/boxes`.
+  for (const path of ['/devices', '/devices/boxes']) {
+    routes.post(path, zv('json', boxCreateSchema), async (c) => {
+      const box = requireBoxes()
+      const { label, teamId: requestedTeamId, vcpus, access: requested } = c.req.valid('json')
+      const teamId = readTeamIdCandidate(c, requestedTeamId)
 
-    if (!teamId)
-      throw new AppError(400, 'team_required', 'A computer from Nuphos is made in a team')
-    if ((await deps.access.role(c.get('userId'), teamId)) !== 'ADMINISTRATOR')
-      throw new AppError(
-        403,
-        'forbidden',
-        'Only team administrators can create a computer from Nuphos',
+      if (!teamId)
+        throw new AppError(400, 'team_required', 'A computer from Nuphos is made in a team')
+      if ((await deps.access.role(c.get('userId'), teamId)) !== 'ADMINISTRATOR')
+        throw new AppError(
+          403,
+          'forbidden',
+          'Only team administrators can create a computer from Nuphos',
+        )
+      // Stored with the machine itself, so it is never made without the access asked for.
+      const shared = requested && memberAccess(await deps.teamMembers(teamId), requested)
+      const device = await box.create(
+        c.get('userId'),
+        teamId,
+        label ?? nextBoxLabel((await deps.listDevices(c.get('userId'))).map((d) => d.label)),
+        { vcpus, shared, accountId: c.req.valid('json').instaboxAccountId },
       )
-    // Stored with the Box itself, so a Box is never made without the access asked for.
-    const shared = requested && memberAccess(await deps.teamMembers(teamId), requested)
-    const device = await box.create(
-      c.get('userId'),
-      teamId,
-      label ?? nextBoxLabel((await deps.listDevices(c.get('userId'))).map((d) => d.label)),
-      { vcpus, shared, accountId: c.req.valid('json').instaboxAccountId },
-    )
 
-    return c.json(await viewOrGone(device), 201)
-  })
+      return c.json(await viewOrGone(device), 201)
+    })
+  }
 
   // Desktop 0.130 and older ask here for an instabox link to a Box's desktop, which instabox
   // no longer gives a workspace key (#4100). Whoever manages it now opens it through its host,
@@ -177,31 +180,40 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     },
   )
 
-  routes.post('/devices/:deviceId/box/pause', zv('param', deviceParam), async (c) => {
-    const target = await requireDeviceAccess(
-      c.get('userId'),
-      readTeamIdCandidate(c),
-      c.req.valid('param').deviceId,
-      'manage',
-      deps.access,
-    )
-    const device = await requireBoxes().pause(target.userId, target.deviceId)
+  // Only a machine Nuphos made pauses and wakes; any other computer hears so on every deployment,
+  // with or without the provider. Older clients ask under `/box`.
+  const pausable = async (userId: string, teamId: string | undefined, deviceId: string) => {
+    const device = await requireDeviceAccess(userId, teamId, deviceId, 'manage', deps.access)
 
-    return c.json(await viewOrGone(device, false))
-  })
+    if (!device.box)
+      throw new AppError(409, 'not_pausable', 'Only a computer from Nuphos pauses and wakes')
 
-  routes.post('/devices/:deviceId/box/resume', zv('param', deviceParam), async (c) => {
-    const target = await requireDeviceAccess(
-      c.get('userId'),
-      readTeamIdCandidate(c),
-      c.req.valid('param').deviceId,
-      'manage',
-      deps.access,
-    )
-    const device = await requireBoxes().resume(target.userId, target.deviceId)
+    return device
+  }
 
-    return c.json(await viewOrGone(device))
-  })
+  for (const prefix of ['/devices/:deviceId', '/devices/:deviceId/box']) {
+    routes.post(`${prefix}/pause`, zv('param', deviceParam), async (c) => {
+      const target = await pausable(
+        c.get('userId'),
+        readTeamIdCandidate(c),
+        c.req.valid('param').deviceId,
+      )
+      const device = await requireBoxes().pause(target.userId, target.deviceId)
+
+      return c.json(await viewOrGone(device, false))
+    })
+
+    routes.post(`${prefix}/resume`, zv('param', deviceParam), async (c) => {
+      const target = await pausable(
+        c.get('userId'),
+        readTeamIdCandidate(c),
+        c.req.valid('param').deviceId,
+      )
+      const device = await requireBoxes().resume(target.userId, target.deviceId)
+
+      return c.json(await viewOrGone(device))
+    })
+  }
 
   // Who may use a Box: its owner and managers decide. Whoever loses access has their open
   // terminal, CUA and chat streams on it closed; a one-shot exec already sent finishes.
@@ -233,21 +245,44 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     },
   )
 
-  routes.delete('/devices/:deviceId/box', zv('param', deviceParam), async (c) => {
-    const { deviceId } = c.req.valid('param')
-    const { userId } = await requireBoxDeletion(
-      c.get('userId'),
-      readTeamIdCandidate(c),
-      deviceId,
-      deps.access,
-    )
+  // Removes a computer, online or not, credential and agents with it. A machine Nuphos made goes
+  // with it; any other registers again when Nuphos opens there, with who signed its agents in
+  // kept (store). Older clients remove a machine Nuphos made at `/box`.
+  for (const path of ['/devices/:deviceId', '/devices/:deviceId/box'])
+    routes.delete(path, zv('param', deviceParam), async (c) => {
+      const { deviceId } = c.req.valid('param')
+      const { userId, box } = await requireBoxDeletion(
+        c.get('userId'),
+        readTeamIdCandidate(c),
+        deviceId,
+        deps.access,
+      )
 
-    // A Box whose machine is still pausing throws here and stays usable, credential and all.
-    const killed = await requireBoxes().delete(userId, deviceId)
+      if (box) {
+        // A machine still pausing throws here and stays usable, credential and all.
+        const killed = await requireBoxes().delete(userId, deviceId)
 
-    // Deleted either way; the owner hears when its machine may still run at the provider.
-    return c.json({ ok: true, ...(killed ? {} : { machineLeft: true }) })
-  })
+        // After the row is gone, a failure here leaves these rows to the startup orphan sweep.
+        await deps.forgetDeviceShares(userId, deviceId)
+
+        // Removed either way; the caller hears when its machine may still run at the provider.
+        return c.json({ ok: true, ...(killed ? {} : { machineLeft: true }) })
+      }
+      // Forgotten before the delete, so a failure here leaves the computer registered and
+      // deletable again, rather than leaving these rows behind with nothing left to match.
+      await deps.forgetDeviceShares(userId, deviceId)
+      await deps.deleteDevice(userId, deviceId)
+      // An online computer is told it was removed and stops, rather than registering again. The
+      // record is gone either way, so a failure here is logged, never the removal's.
+      await Promise.all([
+        deps.revokeCredential(userId, deviceId),
+        deps.disconnect(userId, deviceId),
+      ]).catch((error) =>
+        logError('agent.device.disconnect_failed', error, { user_id: userId, device_id: deviceId }),
+      )
+
+      return c.json({ ok: true })
+    })
 
   return routes
 }

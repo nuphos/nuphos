@@ -75,8 +75,6 @@ class LaunchWithoutNetworkDeviceTest {
     @Suppress("UNCHECKED_CAST")
     private fun accessState() = AiAccess::class.java.getDeclaredField("state").also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
     private val consentPrefs get() = app.getSharedPreferences("nuphos.launch-consent", Context.MODE_PRIVATE)
-    private val homePrefs get() = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
-    private var hadChatsBefore: Boolean? = null
 
     @Before fun setUp() {
         inst.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -85,9 +83,6 @@ class LaunchWithoutNetworkDeviceTest {
         AiAccess.onRevoked = {}
         inst.runOnMainSync { AiAccess.revoke() }
         consentBefore = consentPrefs.getString("accepted", null)
-        // Each launch starts on the Tasks page, whatever an earlier test's chats left behind.
-        hadChatsBefore = homePrefs.takeIf { it.contains(HAS_CHATS) }?.getBoolean(HAS_CHATS, false)
-        homePrefs.edit().remove(HAS_CHATS).commit()
         consent = LaunchConsent.preferences(app)
         val context = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
@@ -158,7 +153,6 @@ class LaunchWithoutNetworkDeviceTest {
         tokens.accounts = emptyList()
         tokens.clear()
         consentPrefs.edit().apply { consentBefore?.let { putString("accepted", it) } ?: remove("accepted") }.commit()
-        homePrefs.edit().apply { hadChatsBefore?.let { putBoolean(HAS_CHATS, it) } ?: remove(HAS_CHATS) }.commit()
         AiAccess.onRevoked = revokedBefore
         inst.runOnMainSync { accessState().value = accessBefore }
     }
@@ -367,10 +361,6 @@ class LaunchWithoutNetworkDeviceTest {
         compose.waitUntil(10_000) { auth.state is AuthSession.State.SignedOut }
         compose.waitForIdle()
         assertNull(lists.read(token))
-    }
-
-    private companion object {
-        const val HAS_CHATS = "nuphos.home.hasChats"
     }
 
     private fun capture(name: String) {

@@ -65,6 +65,7 @@ import type { WindowSessionAccessApi } from './api/window-session-access.ts'
 import type { WindowShellApi } from './api/window-shell.ts'
 import type { WindowTeamApi } from './api/window-team.ts'
 import type { WindowVaultApi } from './api/window-vault.ts'
+import type { WindowVoiceCallApi } from './api/window-voice-call.ts'
 import type { WindowWebhooksApi } from './api/window-webhooks.ts'
 
 export * from './api/agent-audit-types.ts'
@@ -110,7 +111,8 @@ declare global {
       WindowMcpServersApi &
       WindowDeviceApi &
       WindowBrowserExtensionsApi &
-      WindowVaultApi
+      WindowVaultApi &
+      WindowVoiceCallApi
   }
 }
 

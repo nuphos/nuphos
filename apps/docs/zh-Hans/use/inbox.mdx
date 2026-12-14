@@ -1,0 +1,100 @@
+---
+title: "收件箱"
+description: "找到并答复你的 Bot 和任务正在等你处理的每个问题，把可以晚点处理的先搁置，并审批操作。"
+---
+
+这一页会教你如何用收件箱答复你的 Bot 和任务，让它们的工作能继续进行。
+
+**收件箱**汇总所有在等你处理的事项。**Bot** 是属于你的 AI 队友，**任务**则是有自己聊天的一项工作。其他名词请见[术语表](/zh-Hans/concepts)。
+
+## 收件箱里会有什么
+
+打开侧边栏的 **收件箱（Inbox）**。旁边的数字表示有多少事项在等你。
+
+| 项目 | 说明 |
+| --- | --- |
+| 问题 | Bot 或任务需要你做的决定，以决策卡片呈现 |
+| 审批 | 要求执行某个操作（例如命令）的请求，按你的设置需要你先同意 |
+| **提及（Mentions）** | 队友在聊天中提及你的消息 |
+| **已推迟（Snoozed）** | 你先搁置、晚点再处理的问题 |
+
+来自同一个 Bot 或其任务的问题会归在一起，最新的问题排在最前面。
+
+你只会收到自己 Bot 和任务的问题。当你共享一个任务时，它的问题仍然会发给身为所有者的你。
+
+## 答复决策卡片
+
+**决策卡片**是附上决定所需一切信息的问题：谁问的、什么时候问的，以及 Bot 发现了什么。它在收件箱和聊天中的样子相同，在聊天中则会放在 **需要你的回复（Needs your input）** 下面等你。
+
+<Steps>
+  <Step title="打开问题">
+    在收件箱中选择该问题。
+  </Step>
+  <Step title="阅读详细内容">
+    阅读问题和 Bot 写下的说明，并打开所有附件。
+  </Step>
+  <Step title="答复">
+    选择其中一个选项。如果想用自己的话回答，请选择 **其他…（Other…）**，输入答案后选择 **发送（Send）**。
+  </Step>
+</Steps>
+
+卡片从收件箱消失、Bot 继续工作时，就说明成功了。
+
+<Frame caption="在收件箱中查看 Bot 的问题，并选择选项、写下其他答案、搁置或忽略。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/inbox-decision-light.avif" alt="收件箱中的决策卡片，标题为“今天要发布新的定价页面吗？”，有 Publish now、Wait for Ben's review、“其他…”、“稍后提醒”、“关闭”，以及键盘快捷键" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/inbox-decision-dark.avif" alt="收件箱中的决策卡片，标题为“今天要发布新的定价页面吗？”，有 Publish now、Wait for Ben's review、“其他…”、“稍后提醒”、“关闭”，以及键盘快捷键" />
+</Frame>
+
+<Tip>
+  按 **1**–**9** 可以用键盘选择选项。
+</Tip>
+
+有些卡片要的不是选择：
+
+- **机密信息**，例如 API 密钥。你把它输入到隐藏字段中，它会直接发送到 Bot 运行所在的电脑，不会出现在聊天里。
+- **需要连接的连接器**。卡片会显示 **连接（Connect）** 按钮。**连接器**把 Nuphos 与其他服务（例如 GitHub 或 AWS）连起来。
+
+## 搁置问题
+
+还没准备好决定吗？先搁置问题，它稍后会再回来。
+
+<Steps>
+  <Step title="打开“稍后提醒”菜单">
+    在卡片上选择 **稍后提醒（Snooze）**。
+  </Step>
+  <Step title="选择它何时回来">
+    选择 **1 小时（1 hour）**、**明天 9:00（Tomorrow, 9:00）** 或 **下周一 9:00（Next Monday, 9:00）**。
+  </Step>
+</Steps>
+
+问题移到列表底部的 **已推迟** 时，就说明成功了。
+
+想提前把它找回来，请在 **已推迟** 下面选择它，再选择 **取消推迟（Unsnooze）**。
+
+<Frame caption="把收件箱的问题搁置到今天晚些时候、明天早上或下周。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/inbox-snooze-menu-light.avif" alt="收件箱决策卡片，“稍后提醒”菜单已展开，列出“1 小时”、“明天 9:00”和“下周一 9:00”" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/inbox-snooze-menu-dark.avif" alt="收件箱决策卡片，“稍后提醒”菜单已展开，列出“1 小时”、“明天 9:00”和“下周一 9:00”" />
+</Frame>
+
+## 忽略问题
+
+如果问题已经不重要了，请选择 **关闭（Dismiss）**。你可以附上原因，Bot 会读到。
+想一次清除很多问题，请选择侧边栏的 **全部忽略（Dismiss all）**，它只会忽略当前列表中的问题。
+
+## 审批
+
+有些操作要等你同意才会执行：
+
+- **操作审批**来自你的 Bot 的权限模式。当运行环境想运行命令或使用工具时，你会看到一张带有 **批准一次（Approve once）** 和 **拒绝（Deny）** 的卡片。这类审批无法搁置。请见[自动模式与完全访问](/security/auto-mode)。
+- **具破坏性或高风险的云端变更**，例如删除云数据库，会以决策卡片呈现。Bot 会列出步骤、费用、风险和恢复方式。请见[审批](/zh-Hans/use/approvals)。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="Bot" icon="robot" href="/zh-Hans/use/bots">
+    创建 Bot，并选择谁可以使用它。
+  </Card>
+  <Card title="审批" icon="circle-check" href="/zh-Hans/use/approvals">
+    了解 Bot 在进行具破坏性或高风险的云端变更之前会问你什么。
+  </Card>
+</CardGroup>
