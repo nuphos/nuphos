@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto'
 
-import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 
 import * as configActual from '@/config'
 
@@ -66,7 +66,8 @@ afterAll(async () => {
 
 const { gcpWifAudience, gcpWifConfigured, gcpWifPrincipalForTeam, resetGcpWifClientsForTest } =
   await import('@/lib/byos/gcp-wif')
-const { impersonateSa } = await import('@/lib/byos/gcp')
+const { IMPERSONATED_CLIENT_CACHE_SIZE, impersonateSa, resetImpersonatedClientsForTest } =
+  await import('@/lib/byos/gcp')
 
 function enableWif(): void {
   wifOverrides.projectNumber = PROJECT_NUMBER
@@ -81,6 +82,7 @@ beforeEach(() => {
   delete wifOverrides.providerId
   oidcKey = undefined
   resetGcpWifClientsForTest()
+  resetImpersonatedClientsForTest()
 })
 
 describe('gcpWifConfigured', () => {
@@ -156,5 +158,69 @@ describe('impersonateSa', () => {
     // Sharing one source client across teams would hand every team whichever
     // team's token happened to be minted first.
     expect(sourceClientOf(mine)).not.toBe(sourceClientOf(theirs))
+  })
+})
+
+const sa = (index: number) => `sa-${String(index)}@customer-project.iam.gserviceaccount.com`
+
+describe('impersonateSa client cache', () => {
+  test('reuses the client for the same team and service account', async () => {
+    enableWif()
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+
+    try {
+      const first = await impersonateSa(CUSTOMER_SA, TEAM_ID)
+
+      expect(await impersonateSa(CUSTOMER_SA, TEAM_ID)).toBe(first)
+      // google-auth-library warns on every Impersonated it builds.
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  test('never shares a client across teams or service accounts', async () => {
+    enableWif()
+    const mine = await impersonateSa(CUSTOMER_SA, TEAM_ID)
+    const otherTeam = await impersonateSa(CUSTOMER_SA, OTHER_TEAM_ID)
+    const otherSa = await impersonateSa('other@customer-project.iam.gserviceaccount.com', TEAM_ID)
+
+    expect(otherTeam).not.toBe(mine)
+    expect(otherSa).not.toBe(mine)
+    expect(sourceClientOf(otherTeam)).not.toBe(sourceClientOf(mine))
+    expect(sourceClientOf(otherSa)).toBe(sourceClientOf(mine))
+  })
+
+  test('builds a new client when the team federates under a new source client', async () => {
+    enableWif()
+    const before = await impersonateSa(CUSTOMER_SA, TEAM_ID)
+
+    resetGcpWifClientsForTest()
+    const after = await impersonateSa(CUSTOMER_SA, TEAM_ID)
+
+    expect(after).not.toBe(before)
+    expect(sourceClientOf(after)).not.toBe(sourceClientOf(before))
+  })
+
+  test('drops the least recently used client once full', async () => {
+    enableWif()
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+
+    try {
+      const oldest = await impersonateSa(sa(0), TEAM_ID)
+      const used = await impersonateSa(sa(1), TEAM_ID)
+
+      for (let index = 2; index < IMPERSONATED_CLIENT_CACHE_SIZE; index++) {
+        await impersonateSa(sa(index), TEAM_ID)
+      }
+      // Using sa(1) again makes sa(0) the least recently used.
+      expect(await impersonateSa(sa(1), TEAM_ID)).toBe(used)
+      await impersonateSa(sa(IMPERSONATED_CLIENT_CACHE_SIZE), TEAM_ID)
+
+      expect(await impersonateSa(sa(1), TEAM_ID)).toBe(used)
+      expect(await impersonateSa(sa(0), TEAM_ID)).not.toBe(oldest)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

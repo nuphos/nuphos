@@ -8,7 +8,7 @@ import http from 'node:http'
 import { InstancesClient } from '@google-cloud/compute'
 import { ClusterManagerClient } from '@google-cloud/container'
 import { OsLoginServiceClient } from '@google-cloud/os-login'
-import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, setSystemTime, test } from 'bun:test'
 import { Impersonated, OAuth2Client } from 'google-auth-library'
 
 import { clientOptionsFor } from './gcp-compute-shared'
@@ -61,7 +61,11 @@ afterAll(() => {
 function impersonated(): Impersonated {
   const sourceClient = new OAuth2Client()
 
-  sourceClient.setCredentials({ access_token: 'source-token', expiry_date: Date.now() + 3_600_000 })
+  // Valid for a day, so a test can let the impersonated token expire first.
+  sourceClient.setCredentials({
+    access_token: 'source-token',
+    expiry_date: Date.now() + 86_400_000,
+  })
 
   return new Impersonated({
     sourceClient,
@@ -108,4 +112,27 @@ test('container sends the impersonated service account token', async () => {
 test('os-login sends the impersonated service account token', async () => {
   await new OsLoginServiceClient(options()).getLoginProfile({ name: 'users/u' })
   expectImpersonatedCall('/users/u/loginProfile')
+})
+
+function exchanges(): number {
+  return requests.filter((r) => r.url.endsWith(':generateAccessToken')).length
+}
+
+test('a reused client keeps its token until it is about to expire, then mints a new one', async () => {
+  const client = impersonated()
+  const before = exchanges()
+
+  expect((await client.getAccessToken()).token).toBe('impersonated-900s')
+  expect((await client.getAccessToken()).token).toBe('impersonated-900s')
+  expect(exchanges()).toBe(before + 1)
+
+  // The local server issues one-hour tokens; the client refreshes within five
+  // minutes of expiry.
+  setSystemTime(new Date(Date.now() + 56 * 60_000))
+  try {
+    expect((await client.getAccessToken()).token).toBe('impersonated-900s')
+  } finally {
+    setSystemTime()
+  }
+  expect(exchanges()).toBe(before + 2)
 })

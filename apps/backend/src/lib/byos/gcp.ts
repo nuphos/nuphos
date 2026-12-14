@@ -24,8 +24,23 @@ export const GKE_SERVICE = 'container.googleapis.com'
 export const GKE_SERVICE_TITLE = 'Kubernetes Engine API'
 const LIST_CLUSTERS_OPERATION = 'container.clusters.list'
 
+type CachedImpersonated = {
+  client: Impersonated
+  sourceClient: ReturnType<typeof gcpWifSourceClient>
+  lifetime: number
+}
+
+/** How many (team, service account) clients stay cached; the least recently used goes first. */
+export const IMPERSONATED_CLIENT_CACHE_SIZE = 500
+
+// One client per team and service account, so its access token is reused until
+// it expires and then refreshed by the client. A client is never shared across
+// teams or service accounts: its token is that service account's, minted with
+// that team's federated identity.
+const impersonatedClients = new Map<string, CachedImpersonated>()
+
 /**
- * Mint an impersonated client for a customer's service account.
+ * The impersonated client for a customer's service account.
  *
  * Workload identity federation holds no long-lived key: we federate as this team
  * and impersonate the customer's service account directly. There is deliberately
@@ -42,15 +57,35 @@ export function impersonateSa(serviceAccountEmail: string, teamId: string): Prom
     )
   }
   const lifetime = config.byos.gcp.tokenLifetimeSec
+  const sourceClient = gcpWifSourceClient(teamId)
+  const key = `${teamId}\u0000${serviceAccountEmail}`
+  const cached = impersonatedClients.get(key)
 
-  return Promise.resolve(
-    new Impersonated({
-      sourceClient: gcpWifSourceClient(teamId),
-      targetPrincipal: serviceAccountEmail,
-      targetScopes: GCP_SCOPES,
-      lifetime,
-    }),
-  )
+  impersonatedClients.delete(key)
+  if (cached?.sourceClient === sourceClient && cached.lifetime === lifetime) {
+    impersonatedClients.set(key, cached)
+
+    return Promise.resolve(cached.client)
+  }
+  const client = new Impersonated({
+    sourceClient,
+    targetPrincipal: serviceAccountEmail,
+    targetScopes: GCP_SCOPES,
+    lifetime,
+  })
+
+  impersonatedClients.set(key, { client, sourceClient, lifetime })
+  for (const oldest of impersonatedClients.keys()) {
+    if (impersonatedClients.size <= IMPERSONATED_CLIENT_CACHE_SIZE) break
+    impersonatedClients.delete(oldest)
+  }
+
+  return Promise.resolve(client)
+}
+
+/** Test seam — cached clients outlive config changes otherwise. */
+export function resetImpersonatedClientsForTest(): void {
+  impersonatedClients.clear()
 }
 
 /**
