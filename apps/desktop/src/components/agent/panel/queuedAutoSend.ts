@@ -122,12 +122,12 @@ export function syncQueued(
 // (#7095). Until then it waits for the next outcome after the held read: a refusal is it,
 // and a turn that ended well means it never came. A revision moves with any field, so
 // the outcome itself says whether a new one came.
-function heldFailure(was: Tab['heldFailure'], held: unknown, runtime?: RuntimeExecution) {
+function heldFailure(was: string | undefined, held: unknown, runtime?: RuntimeExecution) {
   const failure = failureOf(runtime)
-  const at = `${runtime?.epoch}:${JSON.stringify(runtime?.lastOutcome ?? null)}`
+  const waits = `waits ${runtime?.epoch ?? ''}:${JSON.stringify(runtime?.lastOutcome ?? null)}`
 
-  if (held) return failure ?? { after: at }
-  if (typeof was !== 'object' || at === was.after || (!failure && runtime?.lastOutcome == null))
+  if (held) return failure ?? waits
+  if (!was?.startsWith('waits ') || was === waits || (!failure && runtime?.lastOutcome == null))
     return was
 
   return failure
