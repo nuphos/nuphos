@@ -80,6 +80,9 @@ export function bannerCopy(
   fixes: BannerFixes,
   onSwitchAgent?: () => void,
 ): BannerCopy {
+  // Its words and fix come with the notice (#7045).
+  if (reachability === 'failed')
+    return { text: control.offlineAgent?.text ?? '', action: control.offlineAgent?.action ?? null }
   if (reachability === 'gone')
     return {
       text: runtimeGoneText(control),
