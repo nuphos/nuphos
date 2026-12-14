@@ -465,6 +465,7 @@ test('a viewer that asks for binary gets the host’s bytes as binary messages',
   await Bun.sleep(20)
   // The bus is shared, so an earlier test's host may answer the open too.
   expect(toClient[0]).toEqual(Buffer.concat([Buffer.from('RFB 003.008\n'), Buffer.from([1, 1])]))
+  events.onClose(new CloseEvent('close'), ws)
 })
 
 test('a dock browser tab opens the Desktop’s browserView stream, naming the tab and page size', async () => {
