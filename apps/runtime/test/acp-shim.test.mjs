@@ -606,6 +606,46 @@ test('antigravity takes refreshed instructions after a load or resume', async ()
   })
 })
 
+// Reports the context size a prompt names ("used:N"), as an agent does after each turn.
+const USAGE_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  const used = /used:(\\d+)/.exec(JSON.stringify(m.params?.prompt ?? ''))?.[1]
+  if (used) send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'usage_update', used: Number(used), size: 1000000 } } })
+  send({ jsonrpc: '2.0', id: m.id, result: { seen: { params: m.params } } })
+})
+`
+
+test('instructions lead the next prompt again after the agent compacts its context', async () => {
+  const block = { type: 'text', text: '<nuphos-instructions>\nBe Nuphos.\n</nuphos-instructions>' }
+  const leads = (reply) =>
+    reply.result.seen.params.prompt[0].text.startsWith('<nuphos-instructions>')
+
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+
+      assert.ok(leads(await prompt('used:50000')))
+      // The context grows: nothing to repeat.
+      assert.ok(!leads(await prompt('used:90000')))
+      assert.ok(!leads(await prompt('used:120000')))
+      // The agent summarized its history down to a fraction of it.
+      assert.ok(!leads(await prompt('used:8000')))
+      assert.deepEqual((await prompt('used:9000')).result.seen.params.prompt[0], block)
+      assert.ok(!leads(await prompt('used:10000')))
+    },
+    USAGE_AGENT,
+  )
+})
+
 test('a session without Nuphos context keeps the first agent', async () => {
   await withShim('grok', async ({ call, children }) => {
     await call('initialize', { protocolVersion: 1 })

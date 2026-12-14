@@ -386,7 +386,12 @@ export function runShim({
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
   const write = (message) => output.write(`${JSON.stringify(message)}\n`)
+  // The instructions an agent without a system prompt slot was given, by session, and the
+  // context size it last reported: a sharp drop is a compaction, which may have summarized
+  // the block away, so it leads the next prompt again.
   const pendingInstructions = new Map()
+  const givenInstructions = new Map()
+  const contextUsed = new Map()
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
@@ -596,6 +601,13 @@ export function runShim({
       params: { sessionId, prompt: next.prompt },
     })
   }
+  const noteContextSize = (sessionId, used) => {
+    if (typeof used !== 'number') return
+    const before = contextUsed.get(sessionId)
+    contextUsed.set(sessionId, used)
+    if (before !== undefined && used < before / 2 && givenInstructions.has(sessionId))
+      pendingInstructions.set(sessionId, givenInstructions.get(sessionId))
+  }
   const fromAgent = (message) => {
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
@@ -604,6 +616,7 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    if (kind === 'usage_update') noteContextSize(sessionId, message.params.update.used)
     if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
     if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
       if (message.params.connected < message.params.total) mcpWait(sessionId)
@@ -872,7 +885,10 @@ export function runShim({
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
       if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)
-      if (text && !spec.instruct) pendingInstructions.set(sessionId, text)
+      if (text && !spec.instruct) {
+        pendingInstructions.set(sessionId, text)
+        givenInstructions.set(sessionId, text)
+      }
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
       }
