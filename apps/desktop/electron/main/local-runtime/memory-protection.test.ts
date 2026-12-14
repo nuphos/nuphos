@@ -82,7 +82,7 @@ test('askReclaimIdle sends initialize then _openab/runtime/reclaim_idle with min
   const socket: SocketLike = {
     readyState: 1,
     send(data) {
-      const msg = JSON.parse(data) as Record<string, unknown>
+      const msg = JSON.parse(String(data)) as Record<string, unknown>
 
       sent.push(msg)
       const fire = (payload: unknown) => {

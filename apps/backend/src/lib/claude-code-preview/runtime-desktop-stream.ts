@@ -90,10 +90,16 @@ export function runtimeDesktopEvents(
         )
       })
       stream.addEventListener('message', ({ data }) => {
-        if (typeof data !== 'string') return
-        // The filter keeps only the handshake, so a frame's start is all it needs decoded.
-        input.server(Buffer.from(data.slice(0, HANDSHAKE_CHARS), 'base64'))
-        ws.send(binary ? Buffer.from(data, 'base64') : data)
+        // Bytes from a tunnel held on this replica; base64 from the bus or an older computer.
+        if (Buffer.isBuffer(data)) {
+          input.server(data)
+          // The tunnel route reads each binary frame into a Buffer of its own ArrayBuffer.
+          ws.send(binary ? (data as Buffer<ArrayBuffer>) : data.toString('base64'))
+        } else if (typeof data === 'string') {
+          // The filter keeps only the handshake, so a frame's start is all it needs decoded.
+          input.server(Buffer.from(data.slice(0, HANDSHAKE_CHARS), 'base64'))
+          ws.send(binary ? Buffer.from(data, 'base64') : data)
+        }
       })
       stream.addEventListener('close', () => {
         ws.close(1011, 'The desktop is gone')
