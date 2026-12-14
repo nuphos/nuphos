@@ -28,7 +28,8 @@ enum NubieOnboardingImport {
         connectors picks: [String]
     ) async throws -> PushTarget {
         let connectors = OnboardingConnectors.connectable(picks, connectKeys: CredentialCatalog.connectKeys)
-        let archive = try makeBundle(locale: locale, connectors: connectors)
+        // Named before preview: apply starts the Bot's first turn, which introduces it by this name (#7009).
+        let archive = try zipManifest(manifest(name: title, locale: locale, connectors: connectors))
         let query = [
             URLQueryItem(name: "teamId", value: teamId),
             URLQueryItem(name: "runtimeId", value: runtime.id),
@@ -76,7 +77,7 @@ enum NubieOnboardingImport {
     private struct Manifest: Codable {
         struct Bot: Codable {
             let key: String
-            let name: String
+            var name: String
             var instructions: String
             var greeting: String?
             let schedules: [Schedule]
@@ -102,7 +103,9 @@ enum NubieOnboardingImport {
         var bots: [Bot]
     }
 
-    private static func makeBundle(locale: Locale, connectors: [OnboardingConnectors.Tool]) throws -> Data {
+    /// The template's manifest with the picked name, the greeting, and the language and onboarding notes added
+    /// to its instructions, keys sorted.
+    static func manifest(name: String, locale: Locale, connectors: [OnboardingConnectors.Tool]) throws -> Data {
         guard let url = Bundle.main.url(forResource: "NubieOnboarding", withExtension: "json") else {
             throw NuphosAPI.Failure.invalidResponse
         }
@@ -111,6 +114,7 @@ enum NubieOnboardingImport {
             throw NuphosAPI.Failure.invalidResponse
         }
 
+        manifest.bots[index].name = name
         let traditionalChinese = locale.identifier == "zh-Hant"
         manifest.bots[index].greeting = OnboardingConnectors.greeting(traditionalChinese: traditionalChinese, connectors: connectors)
         let language = traditionalChinese
@@ -122,7 +126,7 @@ enum NubieOnboardingImport {
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return zipManifest(try encoder.encode(manifest))
+        return try encoder.encode(manifest)
     }
 
     /// The import API expects a ZIP. A single stored manifest needs no compression.

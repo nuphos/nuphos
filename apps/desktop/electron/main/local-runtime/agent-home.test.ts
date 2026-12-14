@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -15,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { deleteAgentCredentials } from './agent-credentials.ts'
 import {
   claudeHomeSettings,
   prepareAgentHome,
@@ -336,4 +338,95 @@ test('the computer’s own Antigravity finds the account’s login Keychain; an 
 
   assert.ok(plain)
   assert.equal(existsSync(path.join(plain, 'Library')), false)
+})
+
+const OWNER_LOGINS = {
+  grok: ['.grok/auth.json'],
+  dsh: ['.dsh/.credentials.yaml'],
+  hermes: ['.hermes/auth.json'],
+  minimax: [
+    '.minimax/auth/prod/en/mcode-public/auth-state.json',
+    '.minimax/auth/prod/en/mcode-public/auth.json',
+  ],
+} as const
+
+function ownerLogins(t: { after: (fn: () => void) => void }, files: readonly string[]) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'owner-login-'))
+
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const owner = path.join(dir, 'owner')
+
+  for (const file of files) {
+    mkdirSync(path.dirname(path.join(owner, file)), { recursive: true })
+    writeFileSync(path.join(owner, file), '{"token":"terminal"}')
+  }
+
+  return { dir, owner, env: { HOME: owner } }
+}
+
+for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
+  test(`the computer’s own ${provider} starts signed in with the terminal’s login, and an added or Box one does not`, (t) => {
+    const f = ownerLogins(t, files)
+    const home = prepareAgentHome(provider as 'grok', path.join(f.dir, 'own'), f.dir, f.env)
+
+    assert.ok(home)
+    for (const file of files) {
+      assert.equal(readFileSync(path.join(home, file), 'utf8'), '{"token":"terminal"}')
+      assert.equal(readlinkSync(path.join(home, file)), path.join(f.owner, file))
+    }
+    const box = prepareAgentHome(provider as 'grok', path.join(f.dir, 'box'), f.dir, f.env, false)
+    const added = prepareIsolatedAgentHome(provider as 'grok', path.join(f.dir, 'added'), f.dir)
+
+    for (const file of files) {
+      assert.equal(existsSync(path.join(box ?? '', file)), false)
+      assert.equal(existsSync(path.join(added ?? '', file)), false)
+    }
+  })
+}
+
+test('a terminal login made later is linked, and one removed later drops the link', (t) => {
+  const f = ownerLogins(t, [])
+  const dir = path.join(f.dir, 'own')
+  const file = '.grok/auth.json'
+
+  assert.ok(prepareAgentHome('grok', dir, f.dir, f.env))
+  assert.equal(existsSync(path.join(dir, 'grok-home', file)), false)
+  mkdirSync(path.join(f.owner, '.grok'), { recursive: true })
+  writeFileSync(path.join(f.owner, file), '{"token":"terminal"}')
+  prepareAgentHome('grok', dir, f.dir, f.env)
+  assert.equal(statSync(path.join(dir, 'grok-home', file)).isFile(), true)
+  rmSync(path.join(f.owner, file))
+  prepareAgentHome('grok', dir, f.dir, f.env)
+  assert.equal(lstatSync(path.join(dir, 'grok-home', file), { throwIfNoEntry: false }), undefined)
+})
+
+test('a login already in the agent’s home is kept over the terminal’s', (t) => {
+  const f = ownerLogins(t, ['.grok/auth.json'])
+  const own = path.join(f.dir, 'own', 'grok-home', '.grok')
+
+  mkdirSync(own, { recursive: true })
+  writeFileSync(path.join(own, 'auth.json'), '{"token":"nuphos"}')
+  prepareAgentHome('grok', path.join(f.dir, 'own'), f.dir, f.env)
+  assert.equal(readFileSync(path.join(own, 'auth.json'), 'utf8'), '{"token":"nuphos"}')
+})
+
+test('a sign-out from Nuphos stays: the terminal’s login is not linked back, and stays in the terminal', (t) => {
+  const f = ownerLogins(t, ['.grok/auth.json'])
+  const dir = path.join(f.dir, 'own')
+  const home = prepareAgentHome('grok', dir, f.dir, f.env)
+
+  assert.ok(home)
+  deleteAgentCredentials('grok', home)
+  prepareAgentHome('grok', dir, f.dir, f.env)
+  assert.equal(lstatSync(path.join(home, '.grok/auth.json'), { throwIfNoEntry: false }), undefined)
+  assert.equal(readFileSync(path.join(f.owner, '.grok/auth.json'), 'utf8'), '{"token":"terminal"}')
+})
+
+test('Pi keeps its own login: each conversation copies it, which would spend the terminal’s refresh token', (t) => {
+  const f = ownerLogins(t, ['.pi/agent/auth.json'])
+  const home = prepareAgentHome('pi', path.join(f.dir, 'own'), f.dir, f.env)
+
+  assert.equal(existsSync(path.join(home ?? f.dir, '.pi/agent/auth.json')), false)
 })

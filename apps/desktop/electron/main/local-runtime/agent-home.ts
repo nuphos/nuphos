@@ -1,13 +1,9 @@
 import {
   appendFileSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
-  readlinkSync,
   renameSync,
-  symlinkSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -17,7 +13,8 @@ import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
-import { linkOwnerFile } from './owner-file-link.ts'
+import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
+import { linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -41,25 +38,6 @@ export const CUA_CLIENT = path.join(
   'MacOS',
   'SkyComputerUseClient',
 )
-
-/** False when something other than a link already sits at `file`. */
-function linkFrom(ownerHome: string, home: string, file: string): boolean {
-  const link = path.join(home, file)
-  const existing = lstatSync(link, { throwIfNoEntry: false })
-
-  if (existing) {
-    if (!existing.isSymbolicLink()) return false
-    const target = path.resolve(path.dirname(link), readlinkSync(link))
-
-    if (path.toNamespacedPath(target) === path.toNamespacedPath(path.join(ownerHome, file)))
-      return true
-    unlinkSync(link)
-  }
-  mkdirSync(path.dirname(link), { recursive: true })
-  symlinkSync(path.join(ownerHome, file), link, 'junction')
-
-  return true
-}
 
 /** The computer user's own Codex home, whose login the default Codex agent links to. */
 export function codexOwnerHome(env: NodeJS.ProcessEnv = process.env): string {
@@ -221,6 +199,8 @@ export function prepareAgentHome(
   userDir: string,
   workspace: string,
   env: NodeJS.ProcessEnv = process.env,
+  /** False on a Box, whose agents sign in apart from the machine's own users. */
+  shareLogin = true,
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
@@ -228,6 +208,8 @@ export function prepareAgentHome(
 
   if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
   if (home && provider === 'antigravity') linkKeychains(home, env)
+  if (home && shareLogin && OWNER_LOGIN_PROVIDERS.includes(provider))
+    linkOwnerLogin(provider, home, env)
 
   return home
 }
