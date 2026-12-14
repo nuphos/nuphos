@@ -1,3 +1,4 @@
+import { sendHere } from './bus'
 import { streamChannel } from './protocol'
 
 import type { TunnelBus } from './bus'
@@ -5,7 +6,8 @@ import type { TunnelConnection } from './holder-types'
 import type { StreamMessage } from './protocol'
 
 /**
- * Stream frames cross Redis pub/sub, which keeps nothing for a side that is not
+ * Stream frames go straight to a stream on this replica, and otherwise cross Redis
+ * pub/sub, which keeps nothing for a side that is not
  * listening. A frame that reached nobody is lost, so its stream ends on both
  * sides: the runtime sees its connection close and resends what still waits for
  * an answer, instead of waiting on a reply that will never come.
@@ -17,8 +19,10 @@ export function streamRelay(
   streams: Map<string, { purpose: string }>,
   connection: Pick<TunnelConnection, 'send'>,
 ) {
-  const publish = (s: string, message: StreamMessage) =>
-    bus.publish(streamChannel(s), JSON.stringify(message)).catch(() => 0)
+  const publish = async (s: string, message: StreamMessage) =>
+    sendHere(bus, s, message)
+      ? 1
+      : bus.publish(streamChannel(s), JSON.stringify(message)).catch(() => 0)
   let usedAt = Date.now()
   const use = (s: string) => {
     const purpose = streams.get(s)?.purpose

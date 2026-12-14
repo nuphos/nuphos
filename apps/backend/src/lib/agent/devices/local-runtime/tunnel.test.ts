@@ -145,13 +145,40 @@ describe('local runtime tunnel', () => {
     const presence = createMemoryPresenceStore()
 
     await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
-    const { socket, events } = openStream(bus, presence, 't1')
+    // Another replica has a bus of its own, over the same pub/sub.
+    const { socket, events } = openStream({ ...bus }, presence, 't1')
 
     await eventually(() => events.some((event) => event.type === 'open'))
     socket.send('{"jsonrpc":"2.0"}')
     await eventually(() => events.some((event) => event.type === 'message'))
 
     expect(events.find((event) => event.type === 'message')?.data).toBe('echo:{"jsonrpc":"2.0"}')
+  })
+
+  test('a stream and the tunnel on one replica pass data without the bus', async () => {
+    const local = createLocalTunnelBus()
+    const published: string[] = []
+    const bus: TunnelBus = {
+      ...local,
+      publish(channel, message) {
+        published.push(message)
+
+        return local.publish(channel, message)
+      },
+    }
+    const presence = createMemoryPresenceStore()
+
+    await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
+    const { socket, events } = openStream(bus, presence, 't1')
+
+    await eventually(() => events.some((event) => event.type === 'open'))
+    socket.send('hello')
+    await eventually(() => events.some((event) => event.type === 'message'))
+
+    expect(events.find((event) => event.type === 'message')?.data).toBe('echo:hello')
+    // The open still crosses the bus, which every replica hears; the data does not.
+    expect(published.some((message) => message.includes('"open"'))).toBe(true)
+    expect(published.filter((message) => message.includes('"data"'))).toEqual([])
   })
 
   test('a team its owner is not in is refused by the holder', async () => {
@@ -976,15 +1003,16 @@ function gappyBus() {
       deaf.has(channel) ? Promise.resolve(0) : inner.publish(channel, message),
   }
 
-  return { bus, deaf }
+  // The stream is on another replica, which has a bus of its own, so its frames cross this one.
+  return { bus, deaf, elsewhere: { ...bus } }
 }
 
 describe('a frame nobody receives', () => {
   test('from the backend: the stream ends, and the computer still hears the close', async () => {
-    const { bus, deaf } = gappyBus()
+    const { bus, deaf, elsewhere } = gappyBus()
     const presence = createMemoryPresenceStore()
     const desktop = await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
-    const { socket, events } = openStream(bus, presence, 't1')
+    const { socket, events } = openStream(elsewhere, presence, 't1')
 
     await eventually(() => events.some((event) => event.type === 'open'))
     const s = desktop.frames.find((frame) => frame.t === 'open')!.s
@@ -999,10 +1027,10 @@ describe('a frame nobody receives', () => {
   })
 
   test('from the computer: it ends there, and the backend learns on its next frame', async () => {
-    const { bus, deaf } = gappyBus()
+    const { bus, deaf, elsewhere } = gappyBus()
     const presence = createMemoryPresenceStore()
     const desktop = await connectDesktop(bus, presence, new Set(['t1']))
-    const { socket, events } = openStream(bus, presence, 't1')
+    const { socket, events } = openStream(elsewhere, presence, 't1')
 
     await eventually(() => desktop.frames.some((frame) => frame.t === 'open'))
     const s = desktop.frames.find((frame) => frame.t === 'open')!.s
