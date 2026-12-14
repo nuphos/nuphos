@@ -47,19 +47,28 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var live: LiveTarget?
     @Published private(set) var checking = true
     @Published private(set) var problem: LiveProblem?
-    @Published private(set) var items: [LiveTarget] = []
-    @Published private(set) var more: UUID?
-    @Published var position = 0
-    @Published private(set) var history = PickerHistory()
-    var section: PickerSection { history.section }
+    @Published private(set) var rosters: [PickerSection: Roster] = [:]
+    @Published var page: PickerSection = .bots
+    // The phone honours handles from the section it served last, so only that
+    // one is fresh. A stale page keeps its portraits and positions on screen.
+    private(set) var fresh: PickerSection?
     var canSwitch: Bool { GroupPolicy.access != .off }
+    var sections: [PickerSection] { canSwitch ? [.bots, .groups] : [.bots] }
 
-    func changeSection() {
-        guard canSwitch, !checking, live == nil else { return }
-        let restore = history.change(position: position, count: items.count)
-        items = []
-        more = nil
-        position = restore
+    struct Roster {
+        var items: [LiveTarget] = []
+        var more: UUID?
+        var position = 0
+    }
+
+    func position(_ section: PickerSection) -> Binding<Int> {
+        Binding(get: { self.rosters[section]?.position ?? 0 },
+                set: { self.rosters[section, default: Roster()].position = $0 })
+    }
+
+    /// Called when the page settles on a section that is not fresh yet.
+    func showPage() {
+        guard live == nil, !selecting, !checking, fresh != page else { return }
         load()
     }
     private var ticket = UUID()
@@ -91,10 +100,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     private func reset() {
         ticket = UUID()
         live = nil
-        items = []
-        position = 0
-        history = PickerHistory()
-        more = nil
+        rosters = [:]
+        page = .bots
+        fresh = nil
         selecting = false
         checking = false
     }
@@ -125,6 +133,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     func load(more next: UUID? = nil) {
         guard !selecting else { return }
+        let section = page
+        guard next == nil || fresh == section else { return }
         checking = true
         problem = nil
         let token = UUID()
@@ -142,10 +152,15 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                     problem = .changed
                     return
                 }
-                if next == nil { items = [] }
-                items += choices
-                position = min(position, max(items.count - 1, 0))
-                more = continuation
+                var roster = rosters[section] ?? Roster()
+                if next == nil { roster.items = [] }
+                roster.items += choices
+                roster.position = min(roster.position, max(roster.items.count - 1, 0))
+                roster.more = continuation
+                rosters[section] = roster
+                fresh = section
+                // The page changed while this one was loading.
+                if page != section { load() }
             case .failure(let error):
                 reset()
                 problem = error
@@ -157,7 +172,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func choose(_ item: LiveTarget) {
-        guard !checking, live == nil, items.indices.contains(position), items[position] == item else { return }
+        let roster = rosters[page] ?? Roster()
+        guard !checking, live == nil, fresh == page, roster.items.indices.contains(roster.position),
+              roster.items[roster.position] == item else { return }
         let token = UUID()
         ticket = token
         checking = true
@@ -216,17 +233,23 @@ private struct LiveDirectory: View {
     }
 
     private var showingSetup: Bool {
-        link.items.isEmpty && link.more == nil && (link.checking || !link.canSwitch || link.problem != nil)
+        let bots = link.rosters[.bots] ?? .init()
+        return bots.items.isEmpty && bots.more == nil
+            && ((link.fresh == nil && link.checking) || !link.canSwitch || link.problem != nil)
     }
 
     private var picker: some View {
-        let change: (() -> Void)? = link.canSwitch ? { link.changeSection() } : nil
-        return BotPicker(items: link.items, more: link.more, position: $link.position,
-                         reduceMotion: reduceMotion, checking: link.checking,
-                         choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
-                         section: link.section, switchMenu: change)
-            .id(link.section)
-            .ignoresSafeArea(.container)
+        PickerPages(sections: link.sections, selection: $link.page) { section in
+            let roster = link.rosters[section] ?? .init()
+            BotPicker(items: roster.items, more: roster.more, position: link.position(section),
+                      reduceMotion: reduceMotion, checking: link.checking && link.page == section,
+                      choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
+                      section: section)
+                // Neighbouring pages are for looking at. Only the settled page takes taps.
+                .allowsHitTesting(link.page == section)
+        }
+        .onChange(of: link.page) { _, _ in link.showPage() }
+        .ignoresSafeArea(.container)
     }
 
     private var instructions: String {
@@ -243,7 +266,7 @@ private struct LiveDirectory: View {
             Text(verbatim: WatchAppName.display).font(.system(size: 13, weight: .medium))
                 .padding(.leading, 8).frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
             if link.checking {
-                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: "讀取" + link.section.title))
+                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: "讀取" + link.page.title))
             } else {
                 VStack(spacing: 5) {
                     Image(systemName: "iphone").font(.system(size: 22))

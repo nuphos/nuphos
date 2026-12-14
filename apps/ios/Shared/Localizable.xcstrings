@@ -48860,58 +48860,6 @@
         }
       }
     },
-    "Switch between Bots and group chats on the last page of the watch menu. Messages load when you open a chat. Leaving clears your draft." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambia entre Bots y chats de grupo en la última página del menú del reloj. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passez des Bots aux discussions de groupe et inversement depuis la dernière page du menu de la montre. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beralih antara Bot dan obrolan grup di halaman terakhir menu jam. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Watchのメニューの最終ページで、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시계 메뉴의 마지막 페이지에서 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สลับระหว่างบอทกับแชทกลุ่มได้ที่หน้าสุดท้ายของเมนูบนนาฬิกา ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在手表菜单的最后一页切换 Bot 和群组聊天。打开对话时才会加载消息，离开时会清除草稿。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在手錶選單末頁切換 Bot 和群組聊天。點進對話才會讀取文字，離開時會清除草稿。"
-          }
-        }
-      }
-    },
     "Switch page" : {
       "localizations" : {
         "es" : {
@@ -66222,6 +66170,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 則團隊邀請"
+          }
+        }
+      }
+    },
+    "Swipe left or right on the watch menu to switch between Bots and group chats. Messages load when you open a chat. Leaving clears your draft." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza a izquierda o derecha en el menú del reloj para cambiar entre Bots y chats de grupo. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser le menu de la montre vers la gauche ou la droite pour passer des Bots aux discussions de groupe. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geser ke kiri atau kanan di menu jam untuk beralih antara Bot dan obrolan grup. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchのメニューを左右にスワイプして、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시계 메뉴에서 좌우로 살짝 밀어 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปัดซ้ายหรือขวาบนเมนูของนาฬิกาเพื่อสลับระหว่างบอทกับแชทกลุ่ม ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手表菜单上左右轻扫，即可在 Bot 和群组聊天之间切换。打开对话时才会加载消息，离开时会清除草稿。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手錶選單上左右滑動，即可在 Bot 和群組聊天之間切換。點進對話才會讀取文字，離開時會清除草稿。"
           }
         }
       }

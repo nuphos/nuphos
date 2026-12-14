@@ -12,10 +12,10 @@ struct BotPicker: View {
     let loadMore: (UUID) -> Void
 
     var section: PickerSection = .bots
-    var switchMenu: (() -> Void)? = nil
 
     private var contentCount: Int { items.count + (more == nil ? 0 : 1) }
-    private var pageCount: Int { contentCount + (switchMenu == nil ? 0 : 1) }
+    // An empty roster still shows one page, so the message has somewhere to live.
+    private var pageCount: Int { max(contentCount, 1) }
 
     private var currentPage: Binding<Int?> {
         Binding(get: { position }, set: { value in
@@ -61,8 +61,7 @@ struct BotPicker: View {
             }
             .overlay(alignment: .leading) {
                 if pageCount > 1 {
-                    BotPageDots(count: pageCount, position: position, hasMore: more != nil,
-                                canSwitch: switchMenu != nil)
+                    BotPageDots(count: pageCount, position: position, hasMore: more != nil)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: position)
                         .padding(.leading, 6)
                         .allowsHitTesting(false).accessibilityHidden(true)
@@ -74,32 +73,15 @@ struct BotPicker: View {
     @ViewBuilder private func page(at index: Int, size: CGSize) -> some View {
         if items.indices.contains(index) {
             portrait(items[index], index: index, size: size)
-        } else if let switchMenu, index == contentCount {
-            Button {
-                guard !checking, position == index else { return }
-                switchMenu()
-            } label: {
-                VStack(spacing: 10) {
-                    if contentCount == 0 {
-                        Text(section == .groups ? "目前沒有群組聊天" : "目前沒有 Bot 私聊")
-                            .font(.system(size: 13)).foregroundStyle(Ink.secondary)
-                    }
-                    Image(systemName: section.alternate.icon)
-                        .font(.system(size: 43, weight: .medium))
-                    HStack(spacing: 5) {
-                        Text(verbatim: section.alternate.title)
-                        if checking { WristProgress() } else {
-                            Image(systemName: "arrow.left.arrow.right").font(.system(size: 13))
-                        }
-                    }.font(.system(size: 17, weight: .semibold))
-                }
-                .padding(.top, 14)
-                .frame(maxWidth: .infinity, minHeight: 80)
-                .contentShape(Rectangle())
+        } else if contentCount == 0 {
+            VStack(spacing: 10) {
+                Image(systemName: section.icon).font(.system(size: 43, weight: .medium))
+                Text(verbatim: section == .groups ? "目前沒有群組聊天" : "目前沒有 Bot 私聊")
+                    .font(.system(size: 13)).foregroundStyle(Ink.secondary)
             }
-            .padding(.horizontal, 11)
-            .accessibilityLabel(Text(verbatim: section == .bots ? "切換到群組聊天" : "切換到 Bot"))
-            .accessibilityHint(contentCount == 0 ? "目前沒有可用對話" : "")
+            .padding(.top, 14).padding(.horizontal, 11)
+            .frame(maxWidth: .infinity, minHeight: 80)
+            .accessibilityElement(children: .combine)
         } else if let cursor = more {
             Button { if !checking && index == position { loadMore(cursor) } } label: {
                 HStack(spacing: 4) {
@@ -154,7 +136,7 @@ struct BotPicker: View {
 
 private struct BotPageDots: View {
     let count, position: Int
-    let hasMore, canSwitch: Bool
+    let hasMore: Bool
 
     var body: some View {
         // Keep the current page visible for larger rosters. Small end dots
@@ -168,9 +150,7 @@ private struct BotPageDots: View {
                 let edge = (slot == 0 && start > 0) || (slot == visible - 1 && page < count - 1)
                 let diameter: CGFloat = active ? 6 : (edge ? 2.5 : 4)
                 Group {
-                    if canSwitch && page == count - 1 {
-                        Image(systemName: "arrow.left.arrow.right").font(.system(size: 8, weight: .bold))
-                    } else if hasMore && page == count - (canSwitch ? 2 : 1) {
+                    if hasMore && page == count - 1 {
                         Image(systemName: "ellipsis").font(.system(size: 7, weight: .bold))
                     } else {
                         Circle().frame(width: diameter, height: diameter)
@@ -198,5 +178,36 @@ private struct RealFace: View {
             }
         }
         .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+/// The outer horizontal pages. Each page keeps its own vertical portraits, so
+/// a later Inbox page is one more entry in `sections`.
+struct PickerPages<Page: View>: View {
+    let sections: [PickerSection]
+    @Binding var selection: PickerSection
+    @ViewBuilder let content: (PickerSection) -> Page
+
+    var body: some View {
+        // With group chats off there is nothing to swipe to, so skip the pager.
+        if sections.count == 1, let only = sections.first {
+            content(only)
+        } else {
+            pager
+        }
+    }
+
+    private var pager: some View {
+        TabView(selection: $selection) {
+            ForEach(Array(sections.enumerated()), id: \.element) { index, section in
+                content(section)
+                    .tag(section)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text(verbatim: section.title))
+                    .accessibilityValue(Text(verbatim: "第 \(index + 1) 頁，共 \(sections.count) 頁"))
+                    .accessibilityIdentifier("page-" + section.rawValue)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .automatic))
     }
 }

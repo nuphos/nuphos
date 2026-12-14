@@ -2,28 +2,35 @@
 import SwiftUI
 @main struct Host: App {
     @State var result: String?
-    @State var position = ProcessInfo.processInfo.arguments.contains("many") ? 7 : 0
+    @State var positions: [PickerSection: Int] = [.bots: ProcessInfo.processInfo.arguments.contains("many") ? 7 : 0]
     @State var count = 0
-    @State var history = PickerHistory()
+    @State var page = PickerSection.bots
     @State var left = Set<Int>()
     @State var right = Set<Int>()
     @State var answeredSecond = false
     let args = ProcessInfo.processInfo.arguments
     var body: some Scene {
         WindowGroup {
-            if let result { Text(verbatim: result + "-calls-" + String(count)) }
+            if let result {
+                VStack {
+                    Text(verbatim: result + "-calls-" + String(count))
+                    // Leaving a chat returns to the page that opened it.
+                    Button("返回") { self.result = nil }.accessibilityIdentifier("return")
+                }
+            }
             else if args.contains("picker") {
                 let switching = args.contains("switch") || args.contains("empty")
                 let bots = Array(faces.prefix(switching ? 2 : args.contains("one") ? 1 : args.contains("many") ? 9 : 6))
-                let roster = history.section == .bots ? bots : (args.contains("empty") ? [] : groups)
-                BotPicker(items: roster, more: nil, position: $position, reduceMotion: args.contains("reduced"),
-                          checking: args.contains("loading"), choose: { item in
-                    count += 1
-                    result = item.id == roster[position].id ? item.name : "incorrect"
-                }, loadMore: { _ in result = "unexpected" }, section: history.section, switchMenu: switching ? {
-                    position = history.change(position: position, count: roster.count)
-                } : nil)
-                .id(history.section)
+                let rosters: [PickerSection: [LiveTarget]] = [.bots: bots, .groups: args.contains("empty") ? [] : groups]
+                PickerPages(sections: switching ? [.bots, .groups] : [.bots], selection: $page) { section in
+                    let roster = rosters[section] ?? []
+                    let position = Binding(get: { positions[section] ?? 0 }, set: { positions[section] = $0 })
+                    BotPicker(items: roster, more: nil, position: position, reduceMotion: args.contains("reduced"),
+                              checking: args.contains("loading"), choose: { item in
+                        count += 1
+                        result = item.id == roster[position.wrappedValue].id ? item.name : "incorrect"
+                    }, loadMore: { _ in result = "unexpected" }, section: section)
+                }
                 .frame(width: 162, height: 197)
                 .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
                 .accessibilityElement(children: .contain).accessibilityIdentifier("picker")

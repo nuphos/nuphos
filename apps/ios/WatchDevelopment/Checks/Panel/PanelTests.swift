@@ -36,46 +36,72 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["音樂家-calls-1"].waitForExistence(timeout: 3))
     }
 
-    @MainActor func testSwitchMenus() {
+    @MainActor private func page(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "page-" + name).firstMatch
+    }
+
+    @MainActor func testSwipePages() {
         let app = XCUIApplication()
         let box = picker(app, mode: "switch")
+        XCTAssertEqual(page(app, "bots").value as? String, "第 1 頁，共 2 頁")
+        XCTAssertTrue(app.buttons["畫家"].isHittable)
+        // The last portrait is a portrait, not a switch button.
         box.swipeUp(velocity: .slow)
         XCTAssertTrue(app.buttons["音樂家"].isHittable)
         capture(box, "11-LastBot")
-        box.swipeUp(velocity: .slow)
-        XCTAssertTrue(app.buttons["切換到群組聊天"].isHittable)
-        capture(box, "12-ToGroup")
-        app.buttons["切換到群組聊天"].tap()
+        box.swipeLeft(velocity: .slow)
         XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["群組，設計交流"].isHittable)
+        XCTAssertEqual(page(app, "groups").value as? String, "第 2 頁，共 2 頁")
         capture(box, "13-FirstGroup")
         box.swipeUp(velocity: .slow)
         XCTAssertTrue(app.buttons["群組，產品討論"].isHittable)
-        box.swipeUp(velocity: .slow)
-        XCTAssertTrue(app.buttons["切換到 Bot"].isHittable)
-        capture(box, "14-ToBot")
-        app.buttons["切換到 Bot"].tap()
+        box.swipeRight(velocity: .slow)
         XCTAssertTrue(app.buttons["音樂家"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["音樂家"].isHittable)
+        capture(box, "12-BackToBots")
+    }
+
+    @MainActor func testReturnToSamePage() {
+        let app = XCUIApplication()
+        let box = picker(app, mode: "switch")
+        box.swipeLeft(velocity: .slow)
         box.swipeUp(velocity: .slow)
-        app.buttons["切換到群組聊天"].tap()
-        XCTAssertTrue(app.buttons["群組，產品討論"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["群組，產品討論"].isHittable)
         app.buttons["群組，產品討論"].tap()
         XCTAssertTrue(app.staticTexts["產品討論-calls-1"].waitForExistence(timeout: 3))
+        app.buttons["return"].tap()
+        // Same page, same portrait.
+        XCTAssertTrue(app.buttons["群組，產品討論"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["群組，產品討論"].isHittable)
+        box.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        app.buttons["畫家"].tap()
+        XCTAssertTrue(app.staticTexts["畫家-calls-2"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testNoGroupsPageWhenOff() {
+        let app = XCUIApplication()
+        let box = picker(app)
+        XCTAssertFalse(page(app, "groups").exists)
+        box.swipeLeft(velocity: .slow)
+        // Nothing to swipe to: no pager appears and the Bots portraits stay.
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label != ''")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["目前沒有群組聊天"].exists)
+        XCTAssertFalse(page(app, "bots").exists)
+        XCTAssertFalse(page(app, "groups").exists)
     }
 
     @MainActor func testEmptyGroups() {
         let app = XCUIApplication()
         let box = picker(app, mode: "empty")
-        for _ in 0..<2 { box.swipeUp(velocity: .slow) }
-        app.buttons["切換到群組聊天"].tap()
-        XCTAssertTrue(app.buttons["切換到 Bot"].waitForExistence(timeout: 3))
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.staticTexts["目前沒有群組聊天"].waitForExistence(timeout: 3))
         capture(box, "15-Empty")
-        app.buttons["切換到 Bot"].tap()
-        XCTAssertTrue(app.buttons["音樂家"].waitForExistence(timeout: 3))
-        app.buttons["音樂家"].tap()
-        XCTAssertTrue(app.staticTexts["音樂家-calls-1"].waitForExistence(timeout: 3))
+        box.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.buttons["音樂家"].isHittable || app.buttons["畫家"].isHittable)
+        app.buttons["畫家"].tap()
+        XCTAssertTrue(app.staticTexts["畫家-calls-1"].waitForExistence(timeout: 3))
     }
 
     @MainActor func testLoadingKeepsPortrait() {

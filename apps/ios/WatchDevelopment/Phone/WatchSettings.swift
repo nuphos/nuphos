@@ -53,7 +53,7 @@ struct WatchSettings: View {
                 if GroupPolicy.access == .off {
                     Text("Your watch only lists names and portraits of Bots you already chat with. Tap a portrait to load the chat. Sending a message or answering a question can start work.")
                 } else {
-                    Text("Switch between Bots and group chats on the last page of the watch menu. Messages load when you open a chat. Leaving clears your draft.")
+                    Text("Swipe left or right on the watch menu to switch between Bots and group chats. Messages load when you open a chat. Leaving clears your draft.")
                     Text(GroupPolicy.access == .read
                         ? "Group chats are read-only."
                         : "Everyone in the group can see messages you send there. A message may prompt a Bot to start work.")

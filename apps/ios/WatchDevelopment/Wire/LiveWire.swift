@@ -2,7 +2,6 @@ import Foundation
 
 enum PickerSection: String, Equatable {
     case bots, groups
-    var alternate: Self { self == .bots ? .groups : .bots }
     var title: String { self == .bots ? "Bot" : "群組聊天" }
     var icon: String { self == .bots ? "person.crop.circle" : "person.3.fill" }
 }
@@ -11,18 +10,6 @@ enum PickerSection: String, Equatable {
 enum GroupPolicy {
     enum Access { case off, read, send }
     static let access: Access = .send
-}
-
-struct PickerHistory {
-    private(set) var section: PickerSection = .bots
-    private var slots: [PickerSection: Int] = [:]
-
-    // Remember only offsets in memory, not destinations, drafts or names.
-    mutating func change(position: Int, count: Int) -> Int {
-        slots[section] = max(0, min(position, count - 1))
-        section = section.alternate
-        return slots[section] ?? 0
-    }
 }
 
 // Shares only display data and a revocable, random selection handle with the
