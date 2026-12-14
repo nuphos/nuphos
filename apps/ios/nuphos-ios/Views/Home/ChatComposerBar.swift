@@ -336,7 +336,7 @@ struct ChatComposerBar<Controls: View>: View {
         } message: {
             Text(dictationError ?? "")
         }
-        .sheet(isPresented: $needsSubscription) { VoiceSubscriptionSheet() }
+        .subscriptionPaywall(isPresented: $needsSubscription, teamId: voiceTeamId ?? "")
     }
 
     // MARK: Mentions
