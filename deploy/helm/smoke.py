@@ -33,6 +33,9 @@ def kubectl(*args):
 values = json.loads(run('helm', 'get', 'values', release, '-n', namespace, '--all', '-o', 'json'))
 base = values['backend']['url'].rstrip('/')
 redis = values['redis']['enabled'] or bool(values['redis']['external']['sentinels'])
+# A runtime keeps the credential of its first join over a new token, so only a
+# release that was never given one can join this run's team.
+runtime = values['runtime']['enabled'] and not values['secrets'].get('runtimeJoinToken')
 # Ignore host proxy settings: every request in this test goes straight to the release.
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 token = None
@@ -47,7 +50,7 @@ def forward():
     forwards.clear()
     for service, url, target in (('backend', base, 3000), ('rustfs', values['storage']['url'], 9000)):
         parsed = urlsplit(url)
-        if parsed.hostname not in ('127.0.0.1', 'localhost'):
+        if parsed.hostname not in ('127.0.0.1', 'localhost') or service == 'rustfs' and not values['storage']['enabled']:
             continue
         forwards.append(subprocess.Popen(
             ['kubectl', '-n', namespace, 'port-forward', f'svc/{fullname}-{service}',
@@ -86,10 +89,25 @@ def admin(*args):
 
 
 def wait_rollouts():
-    for workload in ('statefulset/' + fullname + '-mongo', 'statefulset/' + fullname + '-rustfs',
-                     *(['statefulset/' + fullname + '-redis'] if values['redis']['enabled'] else []),
-                     'deployment/' + fullname + '-backend', 'statefulset/' + fullname + '-runtime'):
-        kubectl('rollout', 'status', workload, '--timeout=300s')
+    for kind, component, enabled in (('statefulset', 'mongo', values['mongo']['enabled']),
+                                     ('statefulset', 'rustfs', values['storage']['enabled']),
+                                     ('statefulset', 'redis', values['redis']['enabled']),
+                                     ('deployment', 'backend', True),
+                                     ('statefulset', 'runtime', values['runtime']['enabled'])):
+        if enabled:
+            kubectl('rollout', 'status', f'{kind}/{fullname}-{component}', '--timeout=300s')
+
+
+def wait_for_computer(what):
+    for _ in range(60):
+        # One computer lists an agent per provider, and which providers show depends
+        # on its latest report, so compare computers by device.
+        found = {r['local']['deviceId'] for r in api(f'/teams/{team_id}/agent-runtimes')['runtimes']
+                 if r.get('local', {}).get('online')}
+        if found:
+            return found
+        time.sleep(5)
+    raise AssertionError(f'The runtime did not join as a computer {what}')
 
 
 def check_redis():
@@ -113,26 +131,19 @@ try:
     print(f"PASS: nuphos-admin bootstrap signs in to its team; cron is {'on' if redis else 'off'}",
           flush=True)
 
-    join = admin('join-token', '--team', team_id, '--label', 'helm-smoke')
-    join_token = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
-    run('helm', 'upgrade', release, chart, '-n', namespace, '--reuse-values',
-        '--set', f'secrets.runtimeJoinToken={join_token}')
-    kubectl('rollout', 'status', f'statefulset/{fullname}-runtime', '--timeout=300s')
+    joined = None
+    if runtime:
+        join = admin('join-token', '--team', team_id, '--label', 'helm-smoke')
+        join_token = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
+        run('helm', 'upgrade', release, chart, '-n', namespace, '--reuse-values',
+            '--set', f'secrets.runtimeJoinToken={join_token}')
+        kubectl('rollout', 'status', f'statefulset/{fullname}-runtime', '--timeout=300s')
 
-    def wait_for_computer(what):
-        for _ in range(60):
-            # One computer lists an agent per provider, and which providers show depends
-            # on its latest report, so compare computers by device.
-            found = {r['local']['deviceId'] for r in api(root + '/agent-runtimes')['runtimes']
-                     if r.get('local', {}).get('online')}
-            if found:
-                return found
-            time.sleep(5)
-        raise AssertionError(f'The runtime did not join as a computer {what}')
-
-    joined = wait_for_computer('after the token was set')
-    assert len(joined) == 1, joined
-    print('PASS: the runtime joined the team as an online computer', flush=True)
+        joined = wait_for_computer('after the token was set')
+        assert len(joined) == 1, joined
+        print('PASS: the runtime joined the team as an online computer', flush=True)
+    elif values['runtime']['enabled']:
+        print('SKIP: the runtime joined in an earlier run; reinstall to test joining', flush=True)
 
     payload = b'Helm storage round trip\n'
     group = api(root + '/file-transfers', {
@@ -152,7 +163,8 @@ try:
     wait_rollouts()
     forward()
     check_redis()
-    assert wait_for_computer('again after restart') == joined, 'The runtime rejoined as a new computer'
+    if runtime:
+        assert wait_for_computer('again after restart') == joined, 'The runtime rejoined as a new computer'
     download = api(root + f"/file-transfers/{group['groupId']}/download")
     assert transfer(download['files'][0]['downloadUrl']) == payload
     print('PASS: sign-in, team, joined computer and stored file survive restart', flush=True)

@@ -8,8 +8,8 @@ Order matters: $(VAR) references only see variables listed before them.
 {{- $sentinels := include "nuphos.redisSentinels" . -}}
 {{- $backendUrl := include "nuphos.backendUrl" . -}}
 {{- $storageUrl := include "nuphos.storageUrl" . -}}
-{{- /* The backend reaches RustFS inside the cluster; clients get URLs signed for storage.url. */}}
-{{- $storageEndpoint := printf "http://%s-rustfs:9000" (include "nuphos.fullname" .) -}}
+{{- /* The backend reaches storage at its in-cluster address; clients get URLs signed for storage.url. */}}
+{{- $storageEndpoint := .Values.storage.endpoint | default (ternary (printf "http://%s-rustfs:9000" (include "nuphos.fullname" .)) $storageUrl .Values.storage.enabled) -}}
 - name: NODE_ENV
   value: production
 - name: PORT
@@ -24,6 +24,7 @@ Order matters: $(VAR) references only see variables listed before them.
   valueFrom:
     fieldRef:
       fieldPath: spec.nodeName
+{{- if .Values.mongo.enabled }}
 - name: MONGO_PASSWORD
   valueFrom:
     secretKeyRef:
@@ -31,8 +32,15 @@ Order matters: $(VAR) references only see variables listed before them.
       key: MONGO_PASSWORD
 - name: MONGODB_URI
   value: mongodb://nuphos:$(MONGO_PASSWORD)@{{ include "nuphos.mongoHost" . }}:27017/nuphos?authSource=admin&replicaSet=rs0&directConnection=true
+{{- else if .Values.mongo.external.uriSecret.name }}
+- name: MONGODB_URI
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.mongo.external.uriSecret.name }}
+      key: {{ .Values.mongo.external.uriSecret.key }}
+{{- end }}
 - name: MONGODB_DB
-  value: nuphos
+  value: {{ .Values.mongo.database | quote }}
 - name: CLIENT_IP_SOURCE
   value: {{ .Values.backend.clientIpSource | quote }}
 - name: NUPHOS_JWT_SECRET
@@ -99,37 +107,29 @@ Order matters: $(VAR) references only see variables listed before them.
     secretKeyRef:
       name: {{ $secret }}
       key: STORAGE_SECRET_KEY
-- name: NUPHOS_FILE_TRANSFER_S3_BUCKET
-  value: nuphos-file-transfers
-- name: NUPHOS_FILE_TRANSFER_S3_REGION
-  value: us-east-1
-- name: NUPHOS_FILE_TRANSFER_S3_ENDPOINT
-  value: {{ $storageEndpoint }}
+{{- $buckets := .Values.storage.buckets }}
+{{- /* The three consumers name their settings a little differently. */}}
+{{- range list
+  (dict "bucketVar" "NUPHOS_FILE_TRANSFER_S3_BUCKET" "s3" "NUPHOS_FILE_TRANSFER_S3" "keys" "NUPHOS_FILE_TRANSFER_S3" "bucket" $buckets.fileTransfers)
+  (dict "bucketVar" "ATLAS_SKILLS_BUCKET" "s3" "ATLAS_SKILLS_S3" "keys" "ATLAS_SKILLS_S3" "bucket" $buckets.skills)
+  (dict "bucketVar" "JOURNAL_S3_BUCKET" "s3" "JOURNAL_S3" "keys" "JOURNAL_AWS" "bucket" $buckets.journal) }}
+{{- $s3 := .s3 }}
+{{- $keys := .keys }}
+- name: {{ .bucketVar }}
+  value: {{ .bucket | quote }}
+- name: {{ $s3 }}_REGION
+  value: {{ $.Values.storage.region | quote }}
+{{- with $storageEndpoint }}
+- name: {{ $s3 }}_ENDPOINT
+  value: {{ . }}
+{{- end }}
+{{- if eq $s3 "NUPHOS_FILE_TRANSFER_S3" }}
 - name: NUPHOS_FILE_TRANSFER_S3_PUBLIC_ENDPOINT
   value: {{ $storageUrl }}
-- name: NUPHOS_FILE_TRANSFER_S3_ACCESS_KEY_ID
-  value: {{ .Values.storage.accessKey | quote }}
-- name: NUPHOS_FILE_TRANSFER_S3_SECRET_ACCESS_KEY
+{{- end }}
+- name: {{ $keys }}_ACCESS_KEY_ID
+  value: {{ $.Values.storage.accessKey | quote }}
+- name: {{ $keys }}_SECRET_ACCESS_KEY
   value: $(STORAGE_SECRET_KEY)
-- name: ATLAS_SKILLS_BUCKET
-  value: nuphos-skills
-- name: ATLAS_SKILLS_S3_REGION
-  value: us-east-1
-- name: ATLAS_SKILLS_S3_ENDPOINT
-  value: {{ $storageEndpoint }}
-- name: ATLAS_SKILLS_S3_ACCESS_KEY_ID
-  value: {{ .Values.storage.accessKey | quote }}
-- name: ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
-  value: $(STORAGE_SECRET_KEY)
-# Sealed audit journal segments; sealing runs on the Redis scheduler.
-- name: JOURNAL_S3_BUCKET
-  value: nuphos-journal
-- name: JOURNAL_S3_REGION
-  value: us-east-1
-- name: JOURNAL_S3_ENDPOINT
-  value: {{ $storageEndpoint }}
-- name: JOURNAL_AWS_ACCESS_KEY_ID
-  value: {{ .Values.storage.accessKey | quote }}
-- name: JOURNAL_AWS_SECRET_ACCESS_KEY
-  value: $(STORAGE_SECRET_KEY)
+{{- end }}
 {{- end -}}
