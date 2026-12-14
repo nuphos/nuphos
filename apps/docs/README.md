@@ -1,7 +1,7 @@
 # Nuphos Docs
 
 Source for the Nuphos documentation site at [docs.nuphos.ai](https://docs.nuphos.ai),
-built with [Mintlify](https://mintlify.com). Configuration lives in `mint.json`;
+built with [Mintlify](https://mintlify.com). Configuration lives in `docs.json`;
 content lives in the `.mdx` files. Run every command below from `apps/docs`.
 
 ## Local preview
@@ -12,7 +12,7 @@ Install the Mintlify CLI:
 npm i -g mintlify
 ```
 
-Run it from `apps/docs` (where `mint.json` lives):
+Run it from `apps/docs` (where `docs.json` lives):
 
 ```bash
 mintlify dev
@@ -26,7 +26,7 @@ through the Mintlify GitHub App.
 ## Troubleshooting
 
 - `mintlify dev` not running — run `mintlify install` to re-install dependencies.
-- Page loads as a 404 — make sure you are running in the folder containing `mint.json`.
+- Page loads as a 404 — make sure you are running in the folder containing `docs.json`.
 
 ## Validate a change
 

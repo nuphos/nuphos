@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rand::Rng;
+use rand::RngExt;
 use tokio::sync::{Mutex, Semaphore};
 use tracing::{debug, info, warn};
 
@@ -503,7 +503,7 @@ async fn ambient_consumer_loop(
         let base_secs = config.flush_interval_seconds.max(1);
         let base = Duration::from_secs(base_secs);
         let jitter_range = base.as_millis() as f64 * 0.2;
-        let jitter_ms = rand::thread_rng().gen_range(-jitter_range..jitter_range) as i64;
+        let jitter_ms = rand::rng().random_range(-jitter_range..jitter_range) as i64;
         let interval = Duration::from_millis((base.as_millis() as i64 + jitter_ms).max(1000) as u64);
         let deadline = tokio::time::Instant::now() + interval;
 

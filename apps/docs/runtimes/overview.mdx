@@ -30,7 +30,10 @@ All three appear together in **Settings → Computers**. Open it with
 on Windows and Linux). Each computer has a card that lists its runtimes and
 their status.
 
-{/* shot: computers-overview */}
+<Frame caption="Settings → Computers lists each computer, its status, and its installed runtimes.">
+  <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and Studio Box (Running)" />
+  <img className="hidden dark:block" src="/images/shots/computers-overview-dark.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and Studio Box (Running)" />
+</Frame>
 
 - To use your laptop, see [Use your laptop](/runtimes/your-laptop).
 - To run a computer around the clock on your own hardware, see
@@ -144,10 +147,11 @@ they start a Task.
 </Warning>
 
 In **Settings → Computers**, you see only the computers you own or that are
-shared with you, and **Delete** appears only for the computer's owner. An Admin
-cannot run work on a teammate's computer or Box unless it is shared with them
-(the backend API allows an Admin to delete a team Box, while personal laptops
-and servers can only be removed by their owner).
+shared with you. **Remove computer** (for a personal laptop or server) and
+**Delete** (confirming **Delete computer**, for a Box) appear only for the
+computer's owner. An Admin cannot run work on a teammate's computer or Box
+unless it is shared with them (the backend API allows an Admin to delete a team
+Box, while personal laptops and servers can only be removed by their owner).
 
 ## When a runtime runs out
 
@@ -195,7 +199,7 @@ computer until the new one has everything the Task needs.
 - A self-hosted Nuphos rents Boxes only if `INSTABOX_API_KEY` is set on the
   server or an Admin connects the team's own instabox account (see
   [Bring your own instabox account](/connectors/instabox)). Otherwise use your
-  own servers instead — see [Self-host Nuphos](/self-host).
+  own servers instead — see [Self-host Nuphos](/developers/self-host).
 - The transcript is not a backup of a computer's disk. Deleting a Box deletes
   its files.
 

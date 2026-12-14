@@ -81,7 +81,7 @@ runs as a service, its log moves to the place listed in
 You'll know it worked when the server appears under **Settings → Computers**.
 
 The server keeps its own sign-in after the first run, so it never needs the
-token again. See the [CLI reference](/cli#run-this-computer-as-a-runtime).
+token again. See the [CLI reference](/developers/cli#run-this-computer-as-a-runtime).
 
 ## How Nuphos keeps running
 
@@ -117,7 +117,7 @@ Computers** shows its runtimes as **Online** after a restart.
 
 The `ghcr.io/nuphos/runtime` image joins your team the same way. Each image tag
 carries one coding tool, named at the end of the tag, such as
-`0.1.106-claude-code`. The
+`0.1.107-claude-code`. The
 [Docker Compose guide](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)
 lists the current tag. Inside the container, Nuphos runs in the foreground, and
 Docker's restart policy keeps it running.
@@ -137,7 +137,7 @@ Docker's restart policy keeps it running.
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.106-claude-code
+      ghcr.io/nuphos/runtime:0.1.107-claude-code
     ```
 
     The container saves its own sign-in in the `nuphos-runtime-home` volume, so
@@ -162,7 +162,7 @@ Computers** and its runtime shows **Online**. If it does not appear, run
 `docker logs nuphos-runtime`.
 
 If your team uses a self-hosted Nuphos, also set `NUPHOS_API_URL` in
-`nuphos.env` to your backend's address. See [Self-host Nuphos](/self-host).
+`nuphos.env` to your backend's address. See [Self-host Nuphos](/developers/self-host).
 
 ## Share the server with your team
 
@@ -192,10 +192,10 @@ open its card's **⋯** menu and choose **Manage access…**. See
   <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
     Add more runtimes and set a fallback.
   </Card>
-  <Card title="CLI" icon="terminal" href="/cli">
+  <Card title="CLI" icon="terminal" href="/developers/cli">
     Every `nuphos` command, including `nuphos agent`.
   </Card>
-  <Card title="Self-host Nuphos" icon="server" href="/self-host">
+  <Card title="Self-host Nuphos" icon="server" href="/developers/self-host">
     Run the whole Nuphos service on your own servers.
   </Card>
 </CardGroup>
