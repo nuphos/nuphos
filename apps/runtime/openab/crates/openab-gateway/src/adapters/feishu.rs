@@ -3247,7 +3247,7 @@ fn verify_signature(
     hasher.update(nonce.as_bytes());
     hasher.update(encrypt_key.as_bytes());
     hasher.update(body);
-    let result = format!("{:x}", hasher.finalize());
+    let result = super::runtime_credentials::hex(&hasher.finalize());
     constant_time_eq(&result, expected_sig)
 }
 
@@ -3271,7 +3271,7 @@ fn decrypt_event(encrypt_key: &str, encrypted: &str) -> anyhow::Result<String> {
     let ciphertext = &cipher_bytes[16..];
 
     // AES-256-CBC decrypt
-    use aes::cipher::{BlockDecryptMut, KeyIvInit};
+    use aes::cipher::{BlockModeDecrypt, KeyIvInit};
     type Aes256CbcDec = cbc::Decryptor<aes::Aes256>;
 
     let decryptor = Aes256CbcDec::new_from_slices(&key, iv)
@@ -3279,7 +3279,7 @@ fn decrypt_event(encrypt_key: &str, encrypted: &str) -> anyhow::Result<String> {
 
     let mut buf = ciphertext.to_vec();
     let plaintext = decryptor
-        .decrypt_padded_mut::<aes::cipher::block_padding::Pkcs7>(&mut buf)
+        .decrypt_padded::<aes::cipher::block_padding::Pkcs7>(&mut buf)
         .map_err(|e| anyhow::anyhow!("aes decrypt failed: {e}"))?;
 
     String::from_utf8(plaintext.to_vec())
@@ -3940,8 +3940,23 @@ mod tests {
         hasher.update(nonce.as_bytes());
         hasher.update(key.as_bytes());
         hasher.update(body);
-        let expected = format!("{:x}", hasher.finalize());
+        let expected = super::super::runtime_credentials::hex(&hasher.finalize());
         assert!(verify_signature(ts, nonce, key, body, &expected));
+    }
+
+    /// SHA-256 of timestamp + nonce + encrypt key + body, computed outside this crate.
+    #[test]
+    fn verify_signature_matches_a_known_digest() {
+        let expected = "97056e7c75bf2d84166c0c19eb88391bac03f2ef4dee2818cdd07d6857e9cef2";
+        assert!(verify_signature("1234567890", "abc", "mykey", b"hello", expected));
+    }
+
+    /// The example in Feishu's event subscription docs: encrypt key `test key`.
+    #[test]
+    fn decrypt_event_opens_the_feishu_docs_example() {
+        let plain = decrypt_event("test key", "P37w+VZImNgPEO1RBhJ6RtKl7n6zymIbEG1pReEzghk=").unwrap();
+        assert_eq!(plain, "hello world");
+        assert!(decrypt_event("other key", "P37w+VZImNgPEO1RBhJ6RtKl7n6zymIbEG1pReEzghk=").is_err());
     }
 
     #[test]

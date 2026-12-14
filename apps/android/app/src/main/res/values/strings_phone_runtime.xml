@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">Use this phone</string>
     <string name="phone_runtime_use_body">Run agents on this phone. It joins your computers until you stop it.</string>
     <string name="phone_runtime_stop">Stop</string>
+    <string name="phone_dl_check">Checking download…</string>
+    <string name="phone_dl_wait">Waiting for a network…</string>
+    <string name="phone_dl_metered">Use a metered connection? Download size is not available yet.</string>
+    <string name="phone_dl_install">Installing…</string>
+    <string name="phone_dl_play_size">Confirm the %1$s download in Google Play.</string>
+    <string name="phone_dl_play">Confirm the download in Google Play.</string>
+    <string name="phone_dl_progress">Downloading · %1$d%% · %2$s of %3$s</string>
+    <string name="phone_dl_unknown">Downloading · %1$s received, total unknown</string>
+    <string name="phone_dl_network">Download failed. Check your connection and try again.</string>
+    <string name="phone_dl_storage">Free up space and try downloading again.</string>
+    <string name="phone_dl_unsupported">The runtime is unavailable on this device.</string>
+    <string name="phone_dl_failed">Download failed. Try again.</string>
+    <string name="phone_dl_cancel">Cancel download</string>
 </resources>

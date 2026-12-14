@@ -52,3 +52,24 @@ test('a client first used inside an agent-token request does not carry its team 
     Object.assign(config.redis, saved)
   }
 })
+
+test('the shared client keeps the ioredis 5 wire defaults', async () => {
+  const saved = { ...config.redis }
+
+  config.redis.enabled = true
+  config.redis.sentinels = ['127.0.0.1:1']
+
+  try {
+    const { options } = getRedis()
+
+    // ioredis 5 had no protocol option and always spoke RESP2.
+    expect(options.protocol ?? 2).toBe(2)
+    expect(options.keepAlive).toBe(0)
+    expect(options.retryStrategy?.(1)).toBe(200)
+    expect(options.retryStrategy?.(20)).toBe(2_000)
+  } finally {
+    getRedis().disconnect()
+    await closeRedis()
+    Object.assign(config.redis, saved)
+  }
+})

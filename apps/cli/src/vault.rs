@@ -15,8 +15,8 @@ use hpke::aead::AesGcm256;
 use hpke::kdf::HkdfSha256;
 use hpke::kem::X25519HkdfSha256;
 use hpke::{Deserializable, Kem, OpModeR, OpModeS, Serializable};
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::rngs::SysRng;
+use rand::TryRng;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -99,13 +99,12 @@ fn public_key_of(device: &Value) -> Result<PublicKey> {
 
 /// Wraps an item key for one device; the item name is bound as associated data.
 pub(crate) fn wrap(item_key: &[u8], name: &str, to: &PublicKey) -> Result<String> {
-    let (encapped, sealed) = hpke::single_shot_seal::<AesGcm256, HkdfSha256, X25519HkdfSha256, _>(
+    let (encapped, sealed) = hpke::single_shot_seal::<AesGcm256, HkdfSha256, X25519HkdfSha256>(
         &OpModeS::Base,
         to,
         WRAP_INFO,
         item_key,
         name.as_bytes(),
-        &mut OsRng,
     )
     .map_err(|e| anyhow!("wrapping the item key: {e}"))?;
     Ok(B64.encode([encapped.to_bytes().as_slice(), &sealed].concat()))
@@ -132,10 +131,10 @@ pub(crate) fn unwrap(wrapped: &str, name: &str, key: &PrivateKey) -> Result<Vec<
 
 pub(crate) fn seal(item_key: &[u8], name: &str, value: &[u8]) -> Result<String> {
     let mut nonce = [0u8; 12];
-    OsRng.fill_bytes(&mut nonce);
+    SysRng.try_fill_bytes(&mut nonce)?;
     let aad = format!("{ITEM_AAD}{name}");
     let sealed = Aes256Gcm::new_from_slice(item_key)?
-        .encrypt(Nonce::from_slice(&nonce), Payload { msg: value, aad: aad.as_bytes() })
+        .encrypt(&Nonce::from(nonce), Payload { msg: value, aad: aad.as_bytes() })
         .map_err(|_| anyhow!("encrypting {}", clean(name)))?;
     Ok(B64.encode([nonce.as_slice(), &sealed].concat()))
 }
@@ -147,7 +146,7 @@ pub(crate) fn open(item_key: &[u8], name: &str, ciphertext: &str) -> Result<Vec<
     }
     let aad = format!("{ITEM_AAD}{name}");
     Aes256Gcm::new_from_slice(item_key)?
-        .decrypt(Nonce::from_slice(&bytes[..12]), Payload { msg: &bytes[12..], aad: aad.as_bytes() })
+        .decrypt(&Nonce::try_from(&bytes[..12])?, Payload { msg: &bytes[12..], aad: aad.as_bytes() })
         .map_err(|_| anyhow!("{} does not decrypt: it was changed or sealed for another name", clean(name)))
 }
 
@@ -191,7 +190,7 @@ pub async fn enroll(ctx: &Ctx, name: Option<String>) -> Result<()> {
         // Removed from the vault elsewhere: start over with a new key.
         forget_device(&ctx.me_id)?;
     }
-    let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+    let (key, public) = X25519HkdfSha256::gen_keypair();
     let added = ctx.api.vault_add_device(&name.unwrap_or_else(hostname), &B64.encode(public.to_bytes())).await?;
     let id = added["id"].as_str().ok_or_else(|| anyhow!("Nuphos did not return a device id"))?.to_string();
     save_device(&ctx.me_id, &Device { id, key })?;
@@ -320,7 +319,7 @@ pub async fn set(ctx: &Ctx, name: &str) -> Result<()> {
         bail!("a vault item holds at most {} KiB", MAX_VALUE / 1024);
     }
     let mut item_key = [0u8; 32];
-    OsRng.fill_bytes(&mut item_key);
+    SysRng.try_fill_bytes(&mut item_key)?;
     let devices = ctx.api.vault_devices().await?;
     let listed = ctx.api.vault_items().await?;
     let existing = listed.iter().find(|i| i["name"].as_str() == Some(name));
@@ -366,7 +365,7 @@ fn computer_key(saved: Option<Device>) -> Result<(PrivateKey, bool)> {
     match saved {
         Some(device) if !device.id.is_empty() => bail!("this computer is already in that vault"),
         Some(device) => Ok((device.key, false)),
-        None => Ok((X25519HkdfSha256::gen_keypair(&mut OsRng).0, true)),
+        None => Ok((X25519HkdfSha256::gen_keypair().0, true)),
     }
 }
 
@@ -429,7 +428,7 @@ mod tests {
 
     #[test]
     fn an_item_round_trips_through_a_wrapped_key() {
-        let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (key, public) = X25519HkdfSha256::gen_keypair();
         let item_key = [7u8; 32];
         let wrapped = wrap(&item_key, "github-token", &public).unwrap();
         assert_eq!(unwrap(&wrapped, "github-token", &key).unwrap(), item_key);
@@ -449,9 +448,30 @@ mod tests {
         assert_eq!(open(&item_key, "github-token", sealed).unwrap(), b"ghp_example");
     }
 
+    /// Made by CLI 0.39.2 (hpke 0.12, aes-gcm 0.10) for the private key 0x33 x 32
+    /// and the item key 0x44 x 32: what devices already hold must still open.
+    #[test]
+    fn opens_what_an_earlier_cli_wrapped_and_sealed() {
+        let key = PrivateKey::from_bytes(&[0x33u8; 32]).unwrap();
+        let wrapped = "+RoRtxszWAc2wo9N5ETpZZNM94s8mnW9OjePz+pLs0KurWyDQ95fdptSkkL/+1sVetoe07PdnKfJ3fnb3JGZrAjKQsTlwGOVxo1ifuPmIr4=";
+        let item_key = unwrap(wrapped, "deploy-key", &key).unwrap();
+        assert_eq!(item_key, [0x44u8; 32]);
+        let sealed = "RrKVC/arZTj6vfniiAhrPWTwm4xLGKTD4ZaJM4CJ64PgHlxODxZtTQ==";
+        assert_eq!(open(&item_key, "deploy-key", sealed).unwrap(), b"s3cr3t value");
+    }
+
+    /// A saved private key keeps the public key and fingerprint other devices know it by.
+    #[test]
+    fn a_saved_key_keeps_its_public_key_and_fingerprint() {
+        let public = X25519HkdfSha256::sk_to_pk(&PrivateKey::from_bytes(&[0x33u8; 32]).unwrap());
+        assert_eq!(B64.encode(public.to_bytes()), "ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxQ=");
+        assert_eq!(fingerprint(&public.to_bytes()), "19BD-195F-8FA9-ECB9-5FDA");
+        assert_eq!(fingerprint(&[0u8; 32]), "6668-7AAD-F862-BD77-6C8F");
+    }
+
     #[test]
     fn a_key_or_ciphertext_moved_to_another_name_does_not_open() {
-        let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (key, public) = X25519HkdfSha256::gen_keypair();
         let item_key = [7u8; 32];
         assert!(unwrap(&wrap(&item_key, "a", &public).unwrap(), "b", &key).is_err());
         assert!(open(&item_key, "b", &seal(&item_key, "a", b"v").unwrap()).is_err());
@@ -459,8 +479,8 @@ mod tests {
 
     #[test]
     fn another_device_cannot_unwrap() {
-        let (_, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
-        let (other, _) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (_, public) = X25519HkdfSha256::gen_keypair();
+        let (other, _) = X25519HkdfSha256::gen_keypair();
         assert!(unwrap(&wrap(&[1u8; 32], "a", &public).unwrap(), "a", &other).is_err());
     }
 
@@ -483,7 +503,7 @@ mod tests {
 
     #[test]
     fn a_computer_opens_only_the_key_wrapped_for_its_own_device() {
-        let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (key, public) = X25519HkdfSha256::gen_keypair();
         let item_key = [9u8; 32];
         let found = |device: &str| {
             json!({
@@ -496,7 +516,7 @@ mod tests {
         };
         assert_eq!(open_computer_item(&found("d1"), "deploy", key.clone()).unwrap(), b"value");
         assert!(open_computer_item(&found("d2"), "deploy", key).is_err());
-        let (other, _) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (other, _) = X25519HkdfSha256::gen_keypair();
         assert!(open_computer_item(&found("d1"), "deploy", other).is_err());
     }
 

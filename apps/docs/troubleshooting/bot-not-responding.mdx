@@ -34,8 +34,6 @@ Bots read the posts they missed once their computer is back.
 Each Bot in a Group Chat's member list shows a colored dot and a status tag.
 The tag tells you where to look.
 
-{/* shot: bot-offline — A Group Chat member list with one Bot tagged Offline */}
-
 | Tag | Color | What it means | Who can fix it |
 |---|---|---|---|
 | **Online** | Green | The Bot can answer now. | — |
@@ -77,6 +75,11 @@ Work through these from the top. Stop at the first one that matches.
 
     Your messages are not lost. The Bot reads the posts it missed once its
     computer is back.
+
+    <Frame caption="A direct chat with a Bot whose computer is offline, showing the offline banner and Retry button.">
+      <img className="block dark:hidden" src="/images/shots/bot-offline-light.avif" alt="The direct chat composer for Laptop helper with a red banner reading Ada's MacBook is offline. and a Retry button" />
+      <img className="hidden dark:block" src="/images/shots/bot-offline-dark.avif" alt="The direct chat composer for Laptop helper with a red banner reading Ada's MacBook is offline. and a Retry button" />
+    </Frame>
   </Step>
   <Step title="A Box is paused or over the vCPU limit">
     If the Bot runs on a Box, a paused Box is fine: it resumes when someone
@@ -141,7 +144,7 @@ Work through these from the top. Stop at the first one that matches.
     [Inbox](/use/inbox) as a card.
 
     Ask the owner to answer the card. Risky actions always wait for an
-    answer — see [Approvals](/agent/approvals).
+    answer — see [Approvals](/use/approvals).
   </Step>
 </Steps>
 
@@ -160,7 +163,7 @@ checks you tried.
   <Card title="Runtimes and computers" icon="server" href="/runtimes/overview">
     Learn where a Bot runs and how to add a computer.
   </Card>
-  <Card title="Approvals" icon="circle-check" href="/agent/approvals">
+  <Card title="Approvals" icon="circle-check" href="/use/approvals">
     See what a Bot asks before it acts.
   </Card>
   <Card title="Members and roles" icon="users" href="/team/members-and-roles">

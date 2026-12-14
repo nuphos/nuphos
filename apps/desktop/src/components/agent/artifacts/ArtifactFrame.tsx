@@ -63,6 +63,8 @@ export function ArtifactFrame({
       else if (message) report(message.message)
     }
 
+    // The page has an opaque origin, so `receive` checks the sender's window instead.
+    // eslint-disable-next-line sonarjs/post-message
     window.addEventListener('message', receive)
 
     return () => window.removeEventListener('message', receive)

@@ -6,6 +6,7 @@
 // the turn like any other decision, so a cloud runtime gets the same consent as
 // a local Codex turn.
 import { createDeviceToolHandler } from './device-tool'
+import { approvedFirst } from './local-cua-approval'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 import type { DeviceTool, DeviceToolDeps } from './device-tool'
@@ -99,7 +100,10 @@ export function createLocalCuaHandler(ctx: PreviewToolContext, deps?: LocalCuaDe
   return createDeviceToolHandler(ctx, cuaTool, deps)
 }
 
-export const localCuaToolModule: PreviewToolModule = {
-  definitions: [definition],
-  handlers: (ctx) => ({ local_cua: createLocalCuaHandler(ctx) }),
-}
+export const localCuaToolModule: PreviewToolModule = approvedFirst(
+  {
+    definitions: [definition],
+    handlers: (ctx) => ({ local_cua: createLocalCuaHandler(ctx) }),
+  },
+  ['local_cua'],
+)
