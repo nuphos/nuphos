@@ -85,6 +85,7 @@ import { tencentAccountsRoutes } from '@/routes/tencent-accounts'
 import { trelloIntegrationsRoutes } from '@/routes/trello-integrations'
 import { uptimeKumaInstancesRoutes } from '@/routes/uptime-kuma-instances'
 import { vantaIntegrationsRoutes } from '@/routes/vanta-integrations'
+import { voiceCallsRoutes, voiceUsageRoutes } from '@/routes/voice-calls'
 import { voiceTranscriptionsRoutes } from '@/routes/voice-transcriptions'
 import { volcengineAccountsRoutes } from '@/routes/volcengine-accounts'
 import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
@@ -231,6 +232,8 @@ teamScoped.route('/home-layout', homeLayoutRoutes)
 teamScoped.route('/runtime-fallbacks', runtimeFallbackRoutes)
 teamScoped.route('/instructions', instructionsRoutes)
 teamScoped.route('/voice-transcriptions', voiceTranscriptionsRoutes)
+teamScoped.route('/voice-calls', voiceCallsRoutes)
+teamScoped.route('/voice-usage', voiceUsageRoutes)
 
 teamScoped.route('/clusters', teamClusters)
 teamScoped.route('/aws-accounts', awsAccountsRoutes)
