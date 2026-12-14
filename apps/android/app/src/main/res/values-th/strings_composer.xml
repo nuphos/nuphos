@@ -60,7 +60,7 @@
     <string name="composer_runtime_wait">รอให้ข้อความที่กำลังส่งหรือการอัปโหลดเสร็จก่อน แล้วจึงสลับรันไทม์</string>
     <string name="composer_loading_runtimes">กำลังโหลดรันไทม์…</string>
     <string name="composer_no_runtimes">ไม่มีรันไทม์ที่ใช้ได้</string>
-    <string name="composer_no_runtimes_body">เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเพิ่ม Box หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง</string>
+    <string name="composer_no_runtimes_body">เปิด Nuphos บนคอมพิวเตอร์ของคุณเพื่อเช่าคอมพิวเตอร์จาก Nuphos หรือเชื่อมต่อคอมพิวเตอร์ของคุณเอง</string>
     <string name="composer_manage_runtimes">จัดการคอมพิวเตอร์และรันไทม์</string>
     <string name="composer_refresh_runtimes">รีเฟรชรันไทม์</string>
     <string name="composer_move_to">ย้ายไปยัง %1$s ใช่ไหม</string>

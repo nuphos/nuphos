@@ -60,7 +60,7 @@
     <string name="composer_runtime_wait">Tunggu pesan yang sedang dikirim atau unggahan selesai, lalu ganti runtime.</string>
     <string name="composer_loading_runtimes">Memuat runtime…</string>
     <string name="composer_no_runtimes">Tidak ada runtime yang tersedia.</string>
-    <string name="composer_no_runtimes_body">Buka Nuphos di komputer Anda untuk menambahkan Box atau menghubungkan komputer Anda sendiri.</string>
+    <string name="composer_no_runtimes_body">Buka Nuphos di komputer Anda untuk menyewa komputer dari Nuphos atau menghubungkan komputer Anda sendiri.</string>
     <string name="composer_manage_runtimes">Kelola komputer dan runtime</string>
     <string name="composer_refresh_runtimes">Muat ulang runtime</string>
     <string name="composer_move_to">Pindahkan ke %1$s?</string>

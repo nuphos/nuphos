@@ -1,6 +1,5 @@
-import yaml from 'js-yaml'
-
 import { t } from '../../i18n/index.ts'
+import { loadYaml } from '../../lib/yaml.ts'
 
 import type { OverviewChip } from './shared'
 import type { DetailTarget } from './target'
@@ -235,7 +234,7 @@ export function parseWorkloadSummary(yamlText: string, target: DetailTarget) {
   let doc: unknown
 
   try {
-    doc = yaml.load(yamlText)
+    doc = loadYaml(yamlText)
   } catch {
     doc = null
   }

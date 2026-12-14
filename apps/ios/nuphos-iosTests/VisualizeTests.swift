@@ -8,6 +8,7 @@ enum VisualizeTests {
         clampsHeight()
         acceptsOnlyShortPromptsAndWebLinks()
         putsTheCspFirstInEveryShapeOfDocument()
+        artifactRunsUnderThePolicyWithoutResourceHints()
         gatesActionsOnRealTaps()
         splitsFinishedPagesOutOfAReply()
         keepsUnfinishedOrOtherFencesAsCode()
@@ -66,6 +67,22 @@ enum VisualizeTests {
             #expect(head.components(separatedBy: "Content-Security-Policy").count == 2, Comment(rawValue: page))
         }
         #expect(Visualize.document("<p>x</p>", dark: true).contains("x-dns-prefetch-control"))
+    }
+
+    private static func artifactRunsUnderThePolicyWithoutResourceHints() {
+        let page = "<link rel=\"preconnect\" href=\"https://x.test\"><link rel=stylesheet href=\"a.css\"><LINK REL='dns-prefetch' href='//y.test'><p>MARK</p>"
+        let document = Visualize.artifactDocument(page)
+        #expect(document.hasPrefix("<!doctype html><html><head>"))
+        #expect(document.components(separatedBy: "Content-Security-Policy").count == 2)
+        #expect(document.range(of: "Content-Security-Policy")!.lowerBound < document.range(of: "MARK")!.lowerBound)
+        #expect(document.contains("x-dns-prefetch-control"))
+        #expect(!document.contains("preconnect") && !document.contains("//y.test"))
+        #expect(document.contains("<link rel=stylesheet href=\"a.css\">"))
+        #expect(document.contains("name=\"viewport\""))
+        let kept = "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/preload.css\"><link rel=stylesheet href=/preload.css><link data-rel=preload href=a.css>"
+        #expect(Visualize.stripResourceHints(kept) == kept)
+        #expect(Visualize.stripResourceHints("<link rel=preload href=a.css><link rel='stylesheet preload' href=b.css><p>x</p>") == "<p>x</p>")
+        #expect(Visualize.artifactDocument("<meta name=viewport content=x><p>a</p>").components(separatedBy: "viewport").count == 2)
     }
 
     private final class Clock { var ms = 0 }

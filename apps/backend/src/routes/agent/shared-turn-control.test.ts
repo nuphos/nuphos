@@ -14,6 +14,7 @@ import * as pendingDecision from '@/lib/agent/db/pending-decision'
 import { listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
+import * as grants from '@/lib/byos/connector-grants'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
@@ -282,6 +283,66 @@ test("a value saved for a form's field is kept with the site its open request na
   } finally {
     conversation.userId = 'owner'
     delete asking.inputRequests
+    record.mockRestore()
+  }
+})
+
+// A value asked for manage_connector never reaches the runtime: it is sealed and
+// only a handle comes back, bound to this team, conversation and owner.
+test('a value asked for a connector is sealed instead of written to the runtime', async () => {
+  const sealed: unknown[][] = []
+  const recorded: unknown[] = []
+  const seal = spyOn(grants, 'sealConnectorSecret').mockImplementation(async (...args) => {
+    sealed.push(args)
+
+    return `nuphos-sealed:${'h'.repeat(32)}`
+  })
+  const record = spyOn(pendingDecision, 'recordSecretSite').mockImplementation(async (...args) => {
+    recorded.push(args)
+  })
+  const asking = conversation as typeof conversation & { inputRequests?: unknown[] }
+  const save = (name: string) =>
+    app.request(`/agent/conversations/shared-control/secrets?teamId=${teamId}`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ name, value: 'a synthetic token' }),
+    })
+
+  conversation.userId = me
+  asking.inputRequests = [
+    {
+      id: 'req-1',
+      category: 'credential',
+      question: 'The token for the MCP server.',
+      secretName: 'MCP_TOKEN',
+      forConnector: true,
+      site: 'www.ignored.example',
+      askedAt: new Date(),
+      status: 'open',
+    },
+  ]
+  secretsSaved = 0
+  try {
+    expect(await (await save('MCP_TOKEN')).json()).toEqual({
+      ok: true,
+      path: `nuphos-sealed:${'h'.repeat(32)}`,
+    })
+    expect(sealed).toEqual([
+      [{ teamId, sessionId: 'shared-control', userId: me }, 'a synthetic token'],
+    ])
+    expect(secretsSaved).toBe(0)
+    expect(recorded).toEqual([])
+    // Any other name still goes to the runtime as before.
+    expect(await (await save('OTHER_KEY')).json()).toEqual({
+      ok: true,
+      path: '/runtime/nuphos-secret-x/0/KEY',
+    })
+    expect(sealed).toHaveLength(1)
+    expect(secretsSaved).toBe(1)
+  } finally {
+    conversation.userId = 'owner'
+    delete asking.inputRequests
+    seal.mockRestore()
     record.mockRestore()
   }
 })

@@ -75,6 +75,9 @@ const connectors: Record<OnboardingConnectorName, ConnectorFlow> = {
   Gmail: personal('gmail'),
   'Google Drive': personal('google-drive'),
   'Google Calendar': personal('google-calendar'),
+  'Google Sheets': personal('google-sheets'),
+  'Google Docs': personal('google-docs'),
+  'Google Slides': personal('google-slides'),
   Linear: {
     dialog: BindLinearDialog,
     field: 'linearWorkspaceIds',

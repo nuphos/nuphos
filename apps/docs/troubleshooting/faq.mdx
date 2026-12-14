@@ -5,7 +5,7 @@ description: "Quick answers to the questions new teams ask most: roles, offline 
 
 This page answers the questions new teams ask most often. Each answer is short and links to a page with the full steps.
 
-A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **Group Chat** is a chat where several teammates and Bots talk together. A **computer** is the machine a Bot works on — your laptop, a server, or a **Box** (a cloud computer). See the [Glossary](/concepts#glossary) for the rest.
+A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **Group Chat** is a chat where several teammates and Bots talk together. A **computer** is the machine a Bot works on — your laptop, a server, or a computer you rent from Nuphos. See the [Glossary](/concepts#glossary) for the rest.
 
 ## Teams and access
 
@@ -13,7 +13,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
   <Accordion title="What can Admins, Editors, and Viewers do?">
     Every member has one team role (Admin is shown as **Administrator** in **Settings → Members**).
 
-    - **Admin:** manages members, roles, and invitations, sets up or removes team connections, webhooks and MCP servers, and creates Boxes. Only the **team owner** can delete the team.
+    - **Admin:** manages members, roles, and invitations, sets up or removes team connections, webhooks and MCP servers, and rents computers from Nuphos. Only the **team owner** can delete the team.
     - **Editor:** changes the team name and picture, uses shared cloud credentials and kubeconfigs, manages database changes and uptime monitors, edits Boards, writes team memory and Instructions, and creates team Skills and Triggers. New members are Editors by default.
     - **Viewer:** views shared pages and chats with Bots, but can’t change connections, dashboards or settings, and can’t receive cloud credentials or kubeconfigs (even on a private connection). Viewers can still use other non-cloud connections that are private to them alone (except GitHub and GitLab), as well as their own personal accounts.
 
@@ -22,7 +22,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
   <Accordion title="I’m an Admin. Why can’t I use my teammate’s computer?">
     Team roles don’t give access to computers. A computer belongs to the person who connected it: only the owner can grant or revoke **Manage** access, while the owner or a manager can share **Use** access with others.
 
-    In **Settings → Computers**, you see only the computers you own or that are shared with you. An Admin can remove any of the team’s **Boxes**, whereas personal laptops and servers can only be removed by their owner, and no team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner or a manager to share it with you. See [Share a computer](/team/share-a-computer).
+    In **Settings → Computers**, you see only the computers you own or that are shared with you. An Admin can remove any computer the team rents from Nuphos, whereas laptops and servers can only be removed by their owner, and no team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner or a manager to share it with you. See [Share a computer](/team/share-a-computer).
   </Accordion>
   <Accordion title="I want two private projects with different people. Isn’t two Group Chats enough?">
     No. Use **two separate Bots**, one for each project.
@@ -51,7 +51,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
   <Accordion title="Does my Bot keep working when my laptop sleeps or shuts down?">
     No. A Bot on your laptop stops when the laptop sleeps, shuts down, or loses its connection. It shows **Offline** until the laptop is back.
 
-    For work that should keep going around the clock, use a **Box** — a cloud computer that stays on after you close your laptop. See [Choose where it runs](/get-started/choose-where-it-runs) and [Box (cloud computer)](/runtimes/cloud-computer).
+    For work that should keep going around the clock, use a server or a computer from Nuphos, which stays on after you close your laptop. See [Choose where it runs](/get-started/choose-where-it-runs) and [A computer from Nuphos](/runtimes/cloud-computer).
   </Accordion>
   <Accordion title="I already signed in to Antigravity (agy) in my terminal. Why does Nuphos ask me to sign in again?">
     This is expected. Nuphos runs `agy` with its own separate settings, so it can’t reuse the sign-in from your terminal.

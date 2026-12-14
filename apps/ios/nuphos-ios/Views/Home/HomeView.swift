@@ -27,11 +27,6 @@ struct HomeView: View {
     var firstBotChat: PushTarget? = nil
 
     @State private var page: HomePage = Self.initialPage
-    /// The viewer picked a page, so the default tab no longer applies. A
-    /// DEBUG `-page` launch argument is a pick too.
-    @State private var pageChosen = CommandLine.arguments.contains("-page")
-    /// The next page change is the default tab, not the viewer's pick.
-    @State private var autoPage = false
     @State private var showTeamPicker = false
     @State private var sideTabBar = false
     @State private var showProfile = false
@@ -53,7 +48,6 @@ struct HomeView: View {
         self.firstBotChat = firstBotChat
         if firstBotChat != nil {
             _page = State(initialValue: .chats)
-            _pageChosen = State(initialValue: true)
         }
     }
     @State private var botTask: ChatSession?
@@ -350,7 +344,6 @@ struct HomeView: View {
         .onChange(of: page) { oldPage, newPage in
             showBotTask = false
             botTask = nil
-            if autoPage { autoPage = false } else { pageChosen = true }
             inbox?.selected = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)
@@ -387,13 +380,6 @@ struct HomeView: View {
         .onChange(of: PushNotifications.shared.pendingTarget, initial: true) { _, target in
             guard let target, !page.isHomeList else { return }
             page = store?.listedConversations.contains { $0.sessionId == target.sessionId } == true ? .agent : .chats
-        }
-        // The default tab, once the chats are known: Chats when there is one.
-        // Never after the viewer picked a page, nor under a chat already open.
-        .onChange(of: store?.channelsLoaded) { _, loaded in
-            guard loaded == true, let store, !pageChosen, openChat == nil, page.isHomeList else { return }
-            let tab: HomePage = store.botsList.isEmpty ? .agent : .chats
-            if tab != page { autoPage = true; page = tab }
         }
         .onChange(of: PushNotifications.shared.pendingConversations, initial: true) { _, show in
             guard show else { return }
@@ -494,7 +480,7 @@ struct HomeView: View {
         min(180, UIScreen.main.bounds.width - 234)
     }
 
-    /// DEBUG: `-page runtimes` opens that page directly, for UI checks.
+    /// DEBUG: allow UI checks to open a specific tab.
     private static var initialPage: HomePage {
         #if DEBUG
         let args = CommandLine.arguments
@@ -503,7 +489,7 @@ struct HomeView: View {
             return page
         }
         #endif
-        return HomePage.hasChats ? .chats : .agent
+        return .chats
     }
 
     @ViewBuilder

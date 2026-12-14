@@ -546,7 +546,47 @@ jobs:
             exit 1
           fi
 
-          asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm
+          # App Store Connect records the checksum before it has finished
+          # processing an upload, so wait until every screenshot is COMPLETE.
+          # The localizations are listed because the placement check names one
+          # by id and only en-US is uploaded to.
+          asc localizations list --version "$VERSION_ID" --output json \
+            | jq -r '(.data // .)[] | "localization \(.id) \(.attributes.locale)"' || true
+          for _ in $(seq 1 30); do
+            asc screenshots list --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US --output json \
+              > "$RUNNER_TEMP/shots.json"
+            jq -r '.sets[] | .set.attributes.screenshotDisplayType as $t | .screenshots[]
+                | "\($t) \(.attributes.fileName) \(.attributes.assetDeliveryState.state // "?")"' \
+              "$RUNNER_TEMP/shots.json"
+            if jq -e '[.sets[].screenshots[].attributes.assetDeliveryState.state] | any(. == "FAILED")' \
+              "$RUNNER_TEMP/shots.json" >/dev/null; then
+              jq '[.sets[].screenshots[] | select(.attributes.assetDeliveryState.state == "FAILED")
+                  | {fileName: .attributes.fileName, errors: .attributes.assetDeliveryState.errors}]' "$RUNNER_TEMP/shots.json"
+              echo '::error::App Store Connect failed to process a screenshot; nothing was submitted.'
+              exit 1
+            fi
+            if jq -e '[.sets[].screenshots[].attributes.assetDeliveryState.state] | all(. == "COMPLETE")' \
+              "$RUNNER_TEMP/shots.json" >/dev/null; then break; fi
+            sleep 20
+          done
+          if ! jq -e '[.sets[].screenshots[].attributes.assetDeliveryState.state] | all(. == "COMPLETE")' \
+            "$RUNNER_TEMP/shots.json" >/dev/null; then
+            echo '::error::The screenshots are still processing after ten minutes; nothing was submitted.'
+            exit 1
+          fi
+
+          # Each rejected submit can leave a draft submission behind, so the
+          # attempts are few.
+          for TRY in 1 2 3; do
+            STATUS=0
+            asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm || STATUS=$?
+            if [[ "$STATUS" == 0 ]]; then break; fi
+            if [[ "$TRY" == 3 ]]; then
+              echo "::error::App Store Connect rejected the review submission three times (asc exit code $STATUS)."
+              exit "$STATUS"
+            fi
+            sleep 60
+          done
           echo "Version $VERSION submitted for App Store review." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release

@@ -83,7 +83,7 @@ export function instrumentRedis(
         'db.operation.name': name,
         'db.query.text': statementFor(name, command.args ?? []),
         'atlas.redis.role': opts.role ?? 'client',
-        'atlas.redis.db': config.redis.db,
+        'atlas.redis.db': client.options.db ?? 0,
       },
     })
 

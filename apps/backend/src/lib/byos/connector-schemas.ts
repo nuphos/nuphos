@@ -100,3 +100,23 @@ export const huaweiConnectorSchema = z.object({
     .trim()
     .regex(/^[\w.-]{1,64}$/, 'Invalid Huawei Cloud trust agency name'),
 })
+
+/** A cloud connector as create_connector and manage_connector take it: its non-secret identifiers. */
+export const cloudConnectorSchema = z.discriminatedUnion('provider', [
+  awsConnectorSchema
+    .omit({ purpose: true })
+    .extend({ provider: z.literal('aws') })
+    .strict(),
+  gcpConnectorSchema
+    .omit({ purpose: true })
+    .extend({ provider: z.literal('gcp') })
+    .strict(),
+  azureConnectorSchema
+    .omit({ purpose: true })
+    .extend({ provider: z.literal('azure') })
+    .strict(),
+  tencentConnectorSchema.extend({ provider: z.literal('tencent') }).strict(),
+  aliyunConnectorSchema.extend({ provider: z.literal('aliyun') }).strict(),
+  volcengineConnectorSchema.extend({ provider: z.literal('volcengine') }).strict(),
+  huaweiConnectorSchema.extend({ provider: z.literal('huawei') }).strict(),
+])

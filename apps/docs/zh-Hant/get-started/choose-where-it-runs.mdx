@@ -1,23 +1,23 @@
 ---
 title: "選擇 Bot 執行的位置"
-description: "比較你的筆電、Box（雲端電腦）與你自己的伺服器，並決定讓 Bot 在哪裡工作。"
+description: "比較你的筆電、Nuphos 提供的電腦與你自己的伺服器，並決定讓 Bot 在哪裡工作。"
 ---
 
 每個 Bot 都在一台**電腦**上工作。這台電腦會執行 Bot 的**執行環境**，也就是它背後的 AI 工具，例如 Claude Code、Codex 或 OpenCode。你可以從三種電腦中選擇：
 
 - **你的筆電**：你安裝 Nuphos Desktop 的那台電腦。
-- **Box（雲端電腦）**：Nuphos 在雲端為你的團隊執行的電腦。
+- **Nuphos 提供的電腦**：Nuphos 在雲端為你的團隊執行的電腦。
 - **你自己的伺服器**：由你自己維護的機器，可以放在家裡、辦公室，或你自己的雲端。
 
 關於 Bot、執行環境與電腦的更多說明，請見[核心概念](/zh-Hant/concepts)。
 
 ## 比較各種選項
 
-| | 你的筆電 | Box（雲端電腦） | 你自己的伺服器 |
+| | 你的筆電 | Nuphos 提供的電腦 | 你自己的伺服器 |
 | --- | --- | --- | --- |
 | **合上筆電後是否持續運作** | 否 | 是 | 是，只要伺服器開機 |
 | **設定方式** | 不需額外設定，Nuphos 會找到你已安裝的 AI 工具 | 一鍵完成，新帳號可免費獲得一台 | 安裝 Nuphos 命令列工具並連線 |
-| **能否存取筆電上的檔案** | 可以 | 不行，請把程式碼複製（clone）到 Box 上 | 只能存取該伺服器上的檔案 |
+| **能否存取筆電上的檔案** | 可以 | 不行，請把程式碼複製（clone）到這台電腦上 | 只能存取該伺服器上的檔案 |
 | **誰負擔機器費用** | 你已經擁有它 | 你團隊的[電腦方案](/zh-Hant/billing)，或在免費額度內免費 | 你自己 |
 | **誰可以新增** | 任何成員 | 團隊管理員 | 任何成員 |
 | **最適合** | 試用 Nuphos、處理本機檔案 | 需要執行數小時的工作、團隊共用的 Bot | 私有網路、特殊硬體、你自己的雲端帳號 |
@@ -31,8 +31,8 @@ description: "比較你的筆電、Box（雲端電腦）與你自己的伺服器
 ### 這台電腦的執行環境
 
 <Frame caption="在這台電腦上安裝執行環境，或選擇「下一步（Next）」繼續。">
-  <img className="block dark:hidden" src="/images/shots/onboarding-runtimes-light.avif" alt="「你的 Bot 透過執行環境工作」畫面，顯示「這台電腦」與「未安裝」執行環境清單，並提供「安裝」按鈕與「下一步」" />
-  <img className="hidden dark:block" src="/images/shots/onboarding-runtimes-dark.avif" alt="「你的 Bot 透過執行環境工作」畫面，顯示「這台電腦」與「未安裝」執行環境清單，並提供「安裝」按鈕與「下一步」" />
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/onboarding-runtimes-light.avif" alt="「你的 Bot 透過執行環境工作」畫面，顯示「這台電腦」與「未安裝」執行環境清單，並提供「安裝」按鈕與「下一步」" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/onboarding-runtimes-dark.avif" alt="「你的 Bot 透過執行環境工作」畫面，顯示「這台電腦」與「未安裝」執行環境清單，並提供「安裝」按鈕與「下一步」" />
 </Frame>
 
 **你的 Bot 透過執行環境工作（Your Bots work with runtimes）** 畫面會顯示一張 **這台電腦（This computer）**（macOS 上為 **這台 Mac（This Mac）**）卡片，列出這台電腦上已安裝的執行環境。卡片下方有一份清單，依狀態分組列出所有執行環境：
@@ -43,13 +43,13 @@ description: "比較你的筆電、Box（雲端電腦）與你自己的伺服器
 
 當執行環境出現在卡片中並移到清單上方，就表示安裝成功了。
 
-如果清單很長，請捲動瀏覽，**下一步（Next）** 會固定在視窗底部。如果你看到 **尚無執行環境。（No runtimes yet.）**，沒有關係，你的免費 Box 已備有一個可用的執行環境。
+如果清單很長，請捲動瀏覽，**下一步（Next）** 會固定在視窗底部。如果你看到 **尚無執行環境。（No runtimes yet.）**，沒有關係，你的免費電腦已備有一個可用的執行環境。
 
-### 免費的 Box
+### 免費電腦
 
-<Frame caption="在設定過程中領取你的免費雲端電腦（Box）。">
-  <img className="block dark:hidden" src="/images/shots/onboarding-box-gift-light.avif" alt="由 InstaBox 提供的「Nuphos 也送你一台電腦」對話框，顯示「領取電腦」按鈕" />
-  <img className="hidden dark:block" src="/images/shots/onboarding-box-gift-dark.avif" alt="由 InstaBox 提供的「Nuphos 也送你一台電腦」對話框，顯示「領取電腦」按鈕" />
+<Frame caption="在設定過程中領取你的免費電腦。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/onboarding-box-gift-light.avif" alt="「Nuphos 也送你一台電腦」對話框，顯示「領取電腦」按鈕" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/onboarding-box-gift-dark.avif" alt="「Nuphos 也送你一台電腦」對話框，顯示「領取電腦」按鈕" />
 </Frame>
 
 在 Nuphos Cloud 上，當你在該畫面選擇 **下一步（Next）**，會開啟一個視窗：**Nuphos 也送你一台電腦**。它說明除了這台電腦之外，你的 Bot 也能在這台電腦上工作。
@@ -62,43 +62,43 @@ description: "比較你的筆電、Box（雲端電腦）與你自己的伺服器
   </Step>
 </Steps>
 
-<Frame caption="你的免費 Box 已上線，就在這台電腦旁邊。">
-  <img className="block dark:hidden" src="/images/shots/onboarding-claim-computer-light.avif" alt="「你的 Bot 有自己的電腦」畫面，顯示「這台電腦」與已上線的 InstaBox 卡片並排，以及「下一步」" />
-  <img className="hidden dark:block" src="/images/shots/onboarding-claim-computer-dark.avif" alt="「你的 Bot 有自己的電腦」畫面，顯示「這台電腦」與已上線的 InstaBox 卡片並排，以及「下一步」" />
+<Frame caption="你的免費電腦已上線，就在這台電腦旁邊。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/onboarding-claim-computer-light.avif" alt="「你的 Bot 有自己的電腦」畫面，顯示「這台電腦」與已上線的免費電腦卡片並排，以及「下一步」" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/onboarding-claim-computer-dark.avif" alt="「你的 Bot 有自己的電腦」畫面，顯示「這台電腦」與已上線的免費電腦卡片並排，以及「下一步」" />
 </Frame>
 
-標題會變成 **你的 Bot 有自己的電腦**。Bot 切換到 Box 的簡短動畫只是示範，你真正的 Box 會在導覽結束、Nuphos 設定你的團隊時才啟動。
+標題會變成 **你的 Bot 有自己的電腦**。Bot 切換到新電腦的簡短動畫只是示範，你真正的電腦會在導覽結束、Nuphos 設定你的團隊時才啟動。
 
-在導覽結束時，你會為第一個 Bot 選擇執行環境，可以是這台電腦上已登入的執行環境，也可以是免費 Box 上的 **OpenCode**，這會決定它在哪一台電腦上執行。請見[你的第一個 Bot 在哪裡執行](/zh-Hant/get-started/first-bot#你的第一個-bot-在哪裡執行)。
+在導覽結束時，你會為第一個 Bot 選擇執行環境，可以是這台電腦上已登入的執行環境，也可以是免費電腦上的 **OpenCode**，這會決定它在哪一台電腦上執行。請見[你的第一個 Bot 在哪裡執行](/zh-Hant/get-started/first-bot#你的第一個-bot-在哪裡執行)。
 
-免費 Box 有以下限制：
+免費電腦有以下限制：
 
-- 每個團隊一台免費 Box，規格為最小。
+- 每個團隊一台免費電腦，規格為最小。
 - 每月有執行時數上限。
 - 閒置 30 分鐘後會暫停，再次使用時會恢復。
 
-更多資訊請見 [Box（雲端電腦）](/runtimes/cloud-computer)。
+更多資訊請見 [Nuphos 提供的電腦](/runtimes/cloud-computer)。
 
 ## 之後再更改選擇
 
 從團隊選單開啟**電腦與執行環境**（macOS 上為 ⌘⇧E），然後選擇 **新增電腦（Add computer）**：
 
-- **向 Nuphos 租一台電腦（Rent a computer from Nuphos）** 會再新增一台 Box。請見 [Box（雲端電腦）](/runtimes/cloud-computer)。
+- **向 Nuphos 租一台電腦（Rent a computer from Nuphos）** 會再新增一台由 Nuphos 執行的電腦。請見 [Nuphos 提供的電腦](/runtimes/cloud-computer)。
 - **你自己的電腦（Your own computer）** 可連接你自己維護的筆電或伺服器。請見[執行環境與電腦](/runtimes/overview)。
 
 若要搬移 Bot，請開啟 Bot 的詳細資料並更改 **執行環境（Runtime）**。
 
 ## 目前還無法做到的事
 
-- **從 Box 存取你筆電上的檔案。** Box 是一台獨立的電腦。請把你的程式碼庫複製到 Box 上，或讓 Bot 繼續留在你的筆電上。
-- **筆電進入睡眠時讓筆電上的 Bot 繼續運作。** 請把 Bot 搬到 Box 或你自己的伺服器。
-- **取得第二台免費 Box。** 每個團隊只有一台。需要更多時，由管理員選擇[電腦方案](/zh-Hant/billing)。
+- **從 Nuphos 提供的電腦存取你筆電上的檔案。** 它是一台獨立的電腦。請把你的程式碼庫複製到它上面，或讓 Bot 繼續留在你的筆電上。
+- **筆電進入睡眠時讓筆電上的 Bot 繼續運作。** 請把 Bot 搬到 Nuphos 提供的電腦或你自己的伺服器。
+- **取得第二台免費電腦。** 每個團隊只有一台。需要更多時，由管理員選擇[電腦方案](/zh-Hant/billing)。
 
 ## 後續步驟
 
 <CardGroup cols={3}>
-  <Card title="Box（雲端電腦）" icon="cloud" href="/runtimes/cloud-computer">
-    建立、暫停與恢復 Box，並了解 vCPU 上限。
+  <Card title="Nuphos 提供的電腦" icon="cloud" href="/runtimes/cloud-computer">
+    租用、暫停與恢復電腦，並了解 vCPU 上限。
   </Card>
   <Card title="執行環境與電腦" icon="server" href="/runtimes/overview">
     新增執行環境，並連接你自己的電腦或伺服器。

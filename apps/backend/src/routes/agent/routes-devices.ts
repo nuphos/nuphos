@@ -45,7 +45,6 @@ import {
 import { boxDesktops, ownComputer } from '@/lib/claude-code-preview/session-desktops'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
-import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
 import { agent } from './router'
@@ -207,36 +206,6 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
       if (!(await deps.revokeCredential(userId, deviceId)))
         throw new AppError(404, 'credential_not_found', 'This device has no credential to revoke')
       await deps.disconnect(userId, deviceId)
-
-      return c.json({ ok: true })
-    },
-  )
-
-  // Forgets a computer, online or not, credential and agents with it; opening Nuphos there again
-  // registers it again, with who signed its agents in kept (store). A Box has its own delete.
-  routes.delete(
-    '/devices/:deviceId',
-    zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
-    async (c) => {
-      const userId = c.get('userId')
-      const { deviceId } = c.req.valid('param')
-      const device = await deps.getAgentDevice(userId, deviceId)
-
-      if (!device) throw new AppError(404, 'device_not_found', 'Device is not registered')
-      if (device.box)
-        throw new AppError(400, 'device_is_box', 'Use Delete for a computer from Nuphos')
-      // Forgotten before the delete, so a failure here leaves the computer registered and
-      // deletable again, rather than leaving these rows behind with nothing left to match.
-      await deps.forgetDeviceShares(userId, deviceId)
-      await deps.deleteDevice(userId, deviceId)
-      // An online computer is told it was removed and stops, rather than registering again. The
-      // record is gone either way, so a failure here is logged, never the removal's.
-      await Promise.all([
-        deps.revokeCredential(userId, deviceId),
-        deps.disconnect(userId, deviceId),
-      ]).catch((error) =>
-        logError('agent.device.disconnect_failed', error, { user_id: userId, device_id: deviceId }),
-      )
 
       return c.json({ ok: true })
     },

@@ -52,7 +52,7 @@ export default defineRailway(() => {
     },
   })
   const backend = service('backend', {
-    source: image('ghcr.io/nuphos/backend:v0.189.0'),
+    source: image('ghcr.io/nuphos/backend:v0.190.0'),
     replicas: { 'us-west2': 1 },
     deploy: { restartPolicyType: 'ALWAYS' },
     healthcheck: '/health/ready',
@@ -76,6 +76,11 @@ export default defineRailway(() => {
       ...(optional('RESEND_API_KEY') && {
         RESEND_API_KEY: required('RESEND_API_KEY'),
         NUPHOS_EMAIL_FROM: required('NUPHOS_EMAIL_FROM'),
+      }),
+      // Optional: without a key, live voice calls in Desktop are off.
+      ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
+      ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
+        VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
       }),
       ATLAS_REDIS_ENABLED: 'false',
       NUPHOS_FILE_TRANSFER_S3_BUCKET: 'nuphos-file-transfers',

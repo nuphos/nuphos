@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { newBindingAccess } from '@/lib/byos/initial-access'
+import { urlForReader } from '@/lib/byos/redact-url'
 import { encryptGrafanaSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch, blockedUrlReason } from '@/lib/net/safe-outbound'
@@ -20,6 +21,7 @@ import {
 import { teamByosBindings } from '@/models'
 
 import type { TeamAuthVariables, GrafanaInstanceVariables } from '@/middleware/auth'
+import type { Context } from 'hono'
 
 export const grafanaInstancesRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
@@ -38,11 +40,15 @@ const bindSchema = z.object({
   saToken: z.string().min(1).transform(encryptGrafanaSecret),
 })
 
-export function publicView(b: { id: ObjectId; name: string; grafanaUrl: string; createdAt: Date }) {
+/** An instance as a list shows it; an agent conversation reads `grafanaUrl` without its secrets. */
+export function publicView(
+  b: { id: ObjectId; name: string; grafanaUrl: string; createdAt: Date },
+  c?: Context,
+) {
   return {
     id: b.id.toHexString(),
     name: b.name,
-    grafanaUrl: b.grafanaUrl,
+    grafanaUrl: urlForReader(c, b.grafanaUrl),
     createdAt: b.createdAt,
   }
 }
@@ -55,7 +61,7 @@ grafanaInstancesRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    instances: (doc?.grafanaInstances ?? []).map(publicView),
+    instances: (doc?.grafanaInstances ?? []).map((b) => publicView(b, c)),
   })
 })
 
@@ -100,7 +106,7 @@ instanceScoped.get('/', (c) => {
   return c.json({
     id: c.get('grafanaInstanceId'),
     name: c.get('grafanaName'),
-    grafanaUrl: c.get('grafanaUrl'),
+    grafanaUrl: urlForReader(c, c.get('grafanaUrl')),
   })
 })
 
