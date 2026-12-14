@@ -44,7 +44,6 @@ import { instructionsRoutes } from '@/routes/instructions'
 import { jiraSitesRoutes } from '@/routes/jira-sites'
 import { knowledgeRoutes } from '@/routes/knowledge'
 import { larkInstallationsRoutes } from '@/routes/lark-installations'
-import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
 import { monidRoutes } from '@/routes/monid'
@@ -69,18 +68,20 @@ import { teamConnectorsRoutes } from '@/routes/team-connectors'
 import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
+import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
+import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import {
   dispatchConversationTeamApi,
   requireUserOrConversationAuth,
 } from '@/routes/teams/conversation-auth'
-import { registerTeamComputerRoutes } from '@/routes/teams/computers'
+import { registerTeamEncryptionRoutes } from '@/routes/teams/encryption'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
-import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
-import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
+import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamsRootRoutes } from '@/routes/teams/root'
 import { registerTokenConnectorRoutes } from '@/routes/teams/token-connector-routes'
+import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { tencentAccountsRoutes } from '@/routes/tencent-accounts'
 import { trelloIntegrationsRoutes } from '@/routes/trello-integrations'
 import { uptimeKumaInstancesRoutes } from '@/routes/uptime-kuma-instances'
@@ -149,6 +150,7 @@ registerAgentRuntimeRoutes(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
 registerVaultTeamKeyRoutes(teamScoped)
+registerTeamEncryptionRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(
