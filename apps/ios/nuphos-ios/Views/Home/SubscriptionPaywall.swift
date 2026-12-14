@@ -29,10 +29,12 @@ private struct PaywallPresentation: ViewModifier {
 struct SubscriptionPaywall: View {
     let teamId: String
 
-    private enum Notice: Equatable { case failed, cancelled, nothingToRestore, restored, other(String) }
+    private enum Notice: Equatable {
+        case failed, cancelled, waiting, unconfirmed, nothingToRestore, restored, otherTeam, notConfirmed, other(String)
+    }
 
     private static let featureList: [LocalizedStringKey] = [
-        "24/7 cloud computers", "Parallel Bots and Tasks", "Voice input included", "Shared with your team",
+        "Computers that run 24/7", "Parallel Bots and Tasks", "Voice input included", "Shared with your team",
     ]
 
     @Environment(AuthSession.self) private var auth
@@ -43,11 +45,10 @@ struct SubscriptionPaywall: View {
     @State private var team: Team?
     @State private var admin: TeamMember?
     @State private var selected = TeamPlan.recommended.id
-    /// The plan a restore found, which the team now has.
+    /// The plan bought or restored here, which the team now has.
     @State private var current: String?
     /// The vCPUs of the plan the team pays for on the web, which only the web changes.
     @State private var webVcpus: Int?
-    @State private var billing: URL?
     @State private var purchasing = false
     @State private var restoring = false
     @State private var notice: Notice?
@@ -304,11 +305,11 @@ struct SubscriptionPaywall: View {
     private func noticeRow(_ notice: Notice) -> some View {
         let tint: Color? = switch notice {
         case .failed: Theme.attention
-        case .restored: Theme.success
+        case .restored, .unconfirmed: Theme.success
         default: nil
         }
         return HStack(spacing: Theme.Space.small) {
-            LucideIcon(notice == .restored ? "check" : "circle-alert", size: 16)
+            LucideIcon(notice == .restored || notice == .unconfirmed ? "check" : "circle-alert", size: 16)
                 .foregroundStyle(tint ?? Theme.body)
             text(notice)
                 .font(.footnote)
@@ -327,7 +328,11 @@ struct SubscriptionPaywall: View {
         switch notice {
         case .failed: return Text("Purchase failed. You weren’t charged.")
         case .cancelled: return Text("Purchase canceled. You weren’t charged.")
+        case .waiting: return Text("Waiting for approval…")
+        case .unconfirmed: return Text("Purchase complete. Your plan will apply within a few minutes.")
         case .nothingToRestore: return Text("No subscription found for this Apple ID.")
+        case .otherTeam: return Text("This subscription belongs to another team.")
+        case .notConfirmed: return Text("Couldn’t confirm the plan. Try again.")
         case .restored:
             let plan = TeamPlan.all.first { $0.id == current }?.name ?? ""
             return Text("\(plan) restored. \(team?.name ?? "") is all set.")
@@ -382,7 +387,8 @@ struct SubscriptionPaywall: View {
                     throw URLError(.fileDoesNotExist)
                 }
                 let plan = try await usage
-                billing = plan.billingUrl.flatMap(URL.init(string:))
+                // Without billing, nothing bought here could reach the team.
+                guard plan.billingUrl != nil else { throw URLError(.resourceUnavailable) }
                 if plan.planSource == "stripe" {
                     webVcpus = plan.limitVcpus ?? 0
                     team = found
@@ -409,9 +415,9 @@ struct SubscriptionPaywall: View {
         let billingUrl: String?
     }
 
-    private func report(_ transaction: UInt64?) async {
-        guard let transaction, let billing, let token = auth.token else { return }
-        await PlanShop.report(transaction, billing: billing, teamId: teamId, token: token)
+    private func deliver(_ transaction: UInt64) async -> PlanShop.Delivery {
+        guard let token = auth.token else { return .unconfirmed }
+        return await PlanShop.deliver(transaction, teamId: teamId, token: token)
     }
 
     private func subscribe() {
@@ -422,10 +428,13 @@ struct SubscriptionPaywall: View {
             do {
                 switch try await shop.purchase(selected, for: teamId) {
                 case .purchased(let transaction):
-                    await report(transaction)
-                    dismiss()
+                    // Billing also learns of it from the App Store, so a purchase it can't
+                    // confirm yet still applies.
+                    if await deliver(transaction) == .applied { return dismiss() }
+                    current = selected
+                    notice = .unconfirmed
                 case .cancelled: notice = .cancelled
-                case .pending: break
+                case .pending: notice = .waiting
                 }
             } catch {
                 notice = .failed
@@ -440,9 +449,13 @@ struct SubscriptionPaywall: View {
             defer { restoring = false }
             do {
                 if let found = try await shop.restore() {
-                    await report(found.transaction)
-                    current = found.plan
-                    notice = .restored
+                    switch await deliver(found.transaction) {
+                    case .applied:
+                        current = found.plan
+                        notice = .restored
+                    case .otherTeam: notice = .otherTeam
+                    case .unconfirmed: notice = .notConfirmed
+                    }
                 } else {
                     notice = .nothingToRestore
                 }

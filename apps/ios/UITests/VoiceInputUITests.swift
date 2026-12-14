@@ -130,6 +130,36 @@ final class VoiceInputUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 5), "Continue did not close the paywall")
     }
 
+    func testPaywallWhenARestoredPlanIsAnotherTeams() throws {
+        let app = try openPaywall(store: ["prices": Self.prices, "restore": "ai.nuphos.ios.plan.pro.monthly"], billing: 409)
+        waitUntilEnabled(app.buttons["paywall-restore"]).tap()
+        expectNotice(app, "This subscription belongs to another team.")
+        XCTAssertTrue(app.buttons["paywall-subscribe"].label.contains("Subscribe"), "Another team's plan is taken as this team's")
+        snap(app, "paywall-10-another-teams-plan")
+    }
+
+    func testPaywallWhenBillingConfirmsAPurchase() throws {
+        let app = try openPaywall()
+        waitUntilEnabled(app.buttons["paywall-subscribe"]).tap()
+        XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 10), "A confirmed purchase did not close the paywall")
+    }
+
+    func testPaywallBeforeBillingConfirmsAPurchase() throws {
+        let app = try openPaywall(billing: 503)
+        let subscribe = waitUntilEnabled(app.buttons["paywall-subscribe"])
+        subscribe.tap()
+        expectNotice(app, "Purchase complete. Your plan will apply within a few minutes.")
+        XCTAssertTrue(subscribe.label.contains("Continue"), "A purchase billing has yet to confirm is offered again: \(subscribe.label)")
+        snap(app, "paywall-11-purchase-unconfirmed")
+    }
+
+    func testPaywallWhileAPurchaseAwaitsApproval() throws {
+        let app = try openPaywall(store: ["prices": Self.prices, "purchase": "pending"])
+        waitUntilEnabled(app.buttons["paywall-subscribe"]).tap()
+        expectNotice(app, "Waiting for approval…")
+        snap(app, "paywall-12-awaiting-approval")
+    }
+
     func testPaywallWhenATakeIsRefused() throws {
         let refused: [String: Any] = ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]]
         // The check is not answered (404, as from a backend without the route), so the take goes ahead.
@@ -150,12 +180,17 @@ final class VoiceInputUITests: XCTestCase {
 
     /// Opens a chat of a team and taps the microphone. `store` stands in for the App Store; a
     /// member who is not an `admin` has Jordan Lee as the team's admin; `planSource` is where
-    /// the team's Pro plan is billed, none by default.
-    private func openPaywall(store: [String: Any] = ["prices": prices], admin: Bool = true, planSource: String? = nil) throws -> XCUIApplication {
+    /// the team's Pro plan is billed, none by default; `billing` is how billing answers an App
+    /// Store transaction.
+    private func openPaywall(
+        store: [String: Any] = ["prices": prices], admin: Bool = true, planSource: String? = nil, billing: Int = 200
+    ) throws -> XCUIApplication {
         let team = "64b5f1c2e4b0a1d2c3e4f5a6"
-        let usage: [String: Any] = planSource.map { ["planSource": $0, "limitVcpus": 12, "subscribed": true] } ?? ["subscribed": false]
+        var usage: [String: Any] = planSource.map { ["planSource": $0, "limitVcpus": 12, "subscribed": true] } ?? ["subscribed": false]
+        usage["billingUrl"] = "https://api.preview.invalid/billing"
         var responses: [String: Any] = [
             "GET /teams/\(team)/box-usage": ["status": 200, "body": usage],
+            "POST /billing/teams/\(team)/apple/transactions": ["status": billing, "body": ["source": "apple", "vcpus": 12]],
             "GET /teams/\(team)/voice-transcriptions/access": ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]],
             "GET /teams": ["status": 200, "body": ["teams": [["id": team, "name": "Acme Inc.", "isOwner": admin, "role": admin ? "ADMINISTRATOR" : "EDITOR"]]]],
         ]
