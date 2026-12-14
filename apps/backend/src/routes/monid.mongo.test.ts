@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
-import { ObjectId } from 'mongodb'
+import { Collection, ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { closeDb, connectDb } from '@/lib/db'
@@ -319,13 +319,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     for (const maxCost of [0, 0.0000004]) {
       const res = await run({ ...READ_ONLY, input: {}, maxCost })
 
-      expect(res.status).toBe(400)
-      expect(await code(res)).toBe('invalid_input')
+      expect(res.status).toBe(402)
+      expect(await code(res)).toBe('monid_max_cost_too_low')
     }
     config.monid = { ...config.monid, maxRunCostUsd: 0 }
-    expect((await run({ ...READ_ONLY, input: {} })).status).toBe(400)
+    expect((await run({ ...READ_ONLY, input: {} })).status).toBe(402)
     expect(upstreamRuns()).toHaveLength(0)
     expect((await usage()).heldUsd).toBe(0)
+  })
+
+  test('charges the whole hold of a run it could not record', async () => {
+    onRun = () => Response.json({ runId: runIds(5), status: 'RUNNING' }, { status: 202 })
+    const insert = spyOn(Collection.prototype, 'insertOne').mockRejectedValueOnce(
+      new Error('write failed'),
+    )
+    const res = await run({ ...READ_ONLY, input: {}, maxCost: 0.4 })
+
+    insert.mockRestore()
+    expect(res.status).toBe(202)
+    expect(await usage()).toMatchObject({ spentUsd: 0.4, heldUsd: 0 })
+    expect(logged.some((line) => line.includes('monid.run_untracked'))).toBe(true)
   })
 
   test('keeps an asynchronous run held until it reports a cost, and charges it once', async () => {

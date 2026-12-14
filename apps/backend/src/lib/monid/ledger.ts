@@ -3,6 +3,7 @@ import { MongoServerError, ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
+import { logEvent } from '@/lib/observability'
 import { monidRuns, monidSpend } from '@/models/monid'
 
 export const MICRO_USD = 1_000_000
@@ -60,7 +61,11 @@ export async function reserveMonidBudget(
 ): Promise<MonidHold> {
   // A maxCost of 0 would not stop a run; it would only leave it unpaid for.
   if (wantMicroUsd < 1) {
-    throw new AppError(400, 'invalid_input', 'A run needs a maxCost of at least $0.000001.')
+    throw new AppError(
+      402,
+      'monid_max_cost_too_low',
+      'A run needs a maxCost of at least $0.000001.',
+    )
   }
   const budget = await monidMonthlyBudget(teamId)
 
@@ -139,8 +144,21 @@ export async function trackMonidRun(runId: string, hold: MonidHold, now = new Da
       expiresAt: new Date(now.getTime() + KEEP_MS),
     })
   } catch (error) {
-    if (!(error instanceof MongoServerError && error.code === 11000)) throw error
-    await releaseMonidHold(hold)
+    if (error instanceof MongoServerError && error.code === 11000) {
+      await releaseMonidHold(hold)
+
+      return
+    }
+    // The run exists but nothing can settle it now, so its hold is charged in full.
+    logEvent('error', 'monid.run_untracked', {
+      runId,
+      teamId: hold.teamId,
+      message: error instanceof Error ? error.message : String(error),
+    })
+    await monidSpend().updateOne(
+      { _id: spendId(hold.teamId, hold.period), heldMicroUsd: { $gte: hold.microUsd } },
+      { $inc: { heldMicroUsd: -hold.microUsd, spentMicroUsd: hold.microUsd } },
+    )
   }
 }
 
