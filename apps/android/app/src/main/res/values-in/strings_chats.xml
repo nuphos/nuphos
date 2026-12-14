@@ -78,7 +78,7 @@
     <string name="chats_presence_next_new_owner">Bot ini memerlukan pemilik baru sebelum bisa membalas.</string>
     <string name="chats_presence_next_usage_in">Bot ini dapat membalas lagi dalam %1$s.</string>
     <string name="chats_presence_next_usage">Bot ini dapat membalas lagi setelah kuotanya diatur ulang.</string>
-    <string name="chats_presence_next_wake">Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke Box atau runtime lain.</string>
+    <string name="chats_presence_next_wake">Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke runtime lain.</string>
     <string name="chats_presence_next_sign_in">Masuk lagi di komputernya, atau ganti Bot ini ke runtime lain.</string>
     <string name="chats_presence_next_switch">Ganti Bot ini ke runtime lain.</string>
     <string name="chats_presence_next_ask_owner">Minta pemilik Bot untuk memperbaikinya.</string>

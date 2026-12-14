@@ -1,6 +1,8 @@
 // The team key routes' gates through Hono against a real MongoDB: roles, team binding and the
 // request limits. The key's own rules are in `lib/vault-team.mongo.test.ts`.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
+import { generateKeyPairSync, sign } from 'node:crypto'
+
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
@@ -136,5 +138,51 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key routes on MongoDB', () 
         })
       ).status,
     ).toBe(400)
+  })
+
+  test('only an administrator reaches the recovery code, and only with its signature', async () => {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+    const signingKey = Buffer.from(publicKey.export({ format: 'jwk' }).x ?? '', 'base64url')
+    const set = {
+      publicKey: Buffer.alloc(32, 3).toString('base64'),
+      signingKey: signingKey.toString('base64'),
+      wraps: [{ version: 1, wrapped: WRAPPED }],
+    }
+    const verifyAs = (actor: ObjectId, signature: string) =>
+      call('POST', at(TEAM, '/recovery/verify'), actor, { signature })
+
+    expect((await call('GET', at(TEAM, '/recovery'), EDITOR)).status).toBe(403)
+    expect((await call('PUT', at(TEAM, '/recovery'), EDITOR, set)).status).toBe(403)
+    for (const key of [KEY.slice(0, 40), Buffer.alloc(33).toString('base64'), 'x'.repeat(44)])
+      for (const body of [
+        { ...set, publicKey: key },
+        { ...set, signingKey: key },
+      ])
+        expect((await call('PUT', at(TEAM, '/recovery'), ADMIN, body)).status).toBe(400)
+    expect((await call('PUT', at(TEAM, '/recovery'), ADMIN, set)).status).toBe(200)
+    const id = (
+      (await (await call('GET', at(TEAM, '/recovery'), ADMIN)).json()) as {
+        recovery: { id: string }
+      }
+    ).recovery.id
+    const signature = sign(
+      null,
+      Buffer.from(`nuphos-e2e/v1 recovery|verify|${TEAM.toHexString()}|${id}`),
+      privateKey,
+    ).toString('base64')
+
+    expect((await verifyAs(EDITOR, signature)).status).toBe(403)
+    expect((await verifyAs(ADMIN, set.publicKey)).status).toBe(400)
+    expect((await verifyAs(ADMIN, Buffer.alloc(64).toString('base64'))).status).toBe(409)
+    const verified = await verifyAs(ADMIN, signature)
+
+    expect(((await verified.json()) as { backup: { satisfied: boolean } }).backup.satisfied).toBe(
+      true,
+    )
+    const view = (await (await call('GET', at(TEAM), EDITOR)).json()) as {
+      backup: { satisfied: boolean }
+    }
+
+    expect(view.backup.satisfied).toBe(true)
   })
 })

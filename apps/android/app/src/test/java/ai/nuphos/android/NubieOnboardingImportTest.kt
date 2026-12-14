@@ -47,8 +47,8 @@ class NubieOnboardingImportTest {
         val bot = bot(manifest)
         assertEquals("Nubie", bot["name"]!!.jsonPrimitive.content)
         assertEquals(
-            "Welcome! This is your first Box, a cloud computer from Nuphos. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do.\n\n" +
-                "This Box is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer.\n\n" +
+            "Welcome! This is your first computer from Nuphos, running in the cloud. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do.\n\n" +
+                "This computer is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer.\n\n" +
                 "What would you like to try first?",
             bot["greeting"]!!.jsonPrimitive.content,
         )

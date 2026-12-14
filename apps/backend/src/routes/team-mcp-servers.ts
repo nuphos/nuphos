@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { withoutUrlSecrets } from '@/lib/byos/redact-url'
+import { urlForReader } from '@/lib/byos/redact-url'
 import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import {
@@ -150,12 +150,9 @@ teamMcpServersRoutes.get('/', async (c) => {
     .sort({ createdAt: 1 })
     .toArray()
 
-  // An agent conversation lists them without the user info or query a URL may carry a token in.
-  const shown = c.get('conversationAgent')
-    ? servers.map((server) => ({ ...view(server), url: withoutUrlSecrets(server.url) }))
-    : servers.map(view)
-
-  return c.json({ mcpServers: shown })
+  return c.json({
+    mcpServers: servers.map((server) => ({ ...view(server), url: urlForReader(c, server.url) })),
+  })
 })
 
 teamMcpServersRoutes.post('/', zv('json', createSchema), async (c) => {
