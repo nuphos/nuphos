@@ -22,13 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
-import {
-  openCodeEndpoint,
-  openCodeEvents,
-  openCodePermissions,
-  openCodeRefusal,
-  openCodeTurnEvent,
-} from './opencode-session.mjs'
+import { openCodeEndpoint, openCodePermissions, openCodeRefusal } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
@@ -305,59 +299,6 @@ function ungroup(configOptions) {
       option.options = option.options.flatMap((choice) => choice?.options ?? [choice])
 }
 
-function currentModel(configOptions) {
-  if (!Array.isArray(configOptions)) return undefined
-  const model = configOptions.find(
-    (option) => option?.category === 'model' || option?.id === 'model',
-  )
-  return typeof model?.currentValue === 'string' ? model.currentValue : undefined
-}
-
-// Updates that describe the session rather than a turn's progress.
-const SESSION_UPDATES = new Set([
-  'available_commands_update',
-  'config_option_update',
-  'current_mode_update',
-  'session_info_update',
-])
-
-/**
- * Where a prompt's time went, as milliseconds from the prompt reaching the agent: its first
- * update, the first tool call, that tool running and its result. `first` is sent just before
- * the agent's first update reaches the client, `end` just before the prompt's answer.
- */
-export function turnTiming(sessionId, phase, timing, now = Date.now()) {
-  const since = (at) => (at === undefined ? undefined : at - timing.sentAt)
-  const fields = {
-    phase,
-    model: timing.model,
-    firstEventKind: timing.firstEventKind,
-    promptToFirstEventMs: since(timing.firstEventAt),
-    promptToFirstToolCallMs: since(timing.firstToolCallAt),
-    promptToFirstToolRunningMs: since(timing.firstToolRunningAt),
-    promptToFirstToolResultMs: since(timing.firstToolResultAt),
-    turnMs: phase === 'end' ? now - timing.sentAt : undefined,
-    retries: timing.retries,
-    retryMessage: timing.retryMessage,
-    error: timing.error,
-  }
-  return {
-    jsonrpc: '2.0',
-    method: 'session/update',
-    params: {
-      sessionId,
-      update: {
-        sessionUpdate: 'session_info_update',
-        _meta: {
-          'ai.nuphos/turnTiming': Object.fromEntries(
-            Object.entries(fields).filter(([, value]) => value !== undefined),
-          ),
-        },
-      },
-    },
-  }
-}
-
 function toolUpdate(sessionId, toolCallId, status, meta) {
   return {
     jsonrpc: '2.0',
@@ -434,8 +375,6 @@ export function runShim({
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
   readOpenCodeRefusal = openCodeRefusal,
-  // OpenCode's event stream, for the retries and errors of a turn's model requests.
-  watchOpenCodeEvents = openCodeEvents,
   // How long a prompt waits for its session's MCP servers (spec.mcpReady).
   mcpReadyMs = 20_000,
   // Where a turn the agent has gone quiet in is described, and after how long (#4521).
@@ -474,48 +413,6 @@ export function runShim({
   const heard = new Map()
   const activityVersion = new Map()
   const sessionDirectories = new Map()
-  // Each session's model, as its settings last reported it.
-  const models = new Map()
-  const rememberModel = (sessionId, configOptions) => {
-    const model = currentModel(configOptions)
-    if (sessionId && model) models.set(sessionId, model)
-  }
-  // Where each session's open prompt spent its time (turnTiming), and OpenCode's event
-  // streams, by directory, that report its model requests' retries and errors.
-  const timings = new Map()
-  const eventStreams = new Map()
-  const followEvents = (sessionId) => {
-    const directory = sessionDirectories.get(sessionId)
-    if (!agentEndpoint || !directory || eventStreams.has(directory)) return
-    // A stream that ends or never connects is dropped, so the directory's next prompt follows
-    // it again.
-    const follower = {}
-    follower.stop = watchOpenCodeEvents(
-      agentEndpoint,
-      directory,
-      (event) => {
-        for (const [session, timing] of timings) {
-          const seen = openCodeTurnEvent(event, session)
-          if (!seen) continue
-          // OpenCode numbers attempts per model request and announces each retry once, so a
-          // turn's retries are the announcements, not the highest attempt.
-          if (seen.retry) {
-            timing.retries = (timing.retries ?? 0) + 1
-            if (seen.retry.message) timing.retryMessage = seen.retry.message
-          }
-          if (seen.error) timing.error = seen.error
-          log(
-            `model request ${seen.retry ? 'retry' : 'error'}: ${JSON.stringify({ session, model: timing.model, ...seen })}`,
-          )
-        }
-      },
-      () => {
-        follower.ended = true
-        if (eventStreams.get(directory) === follower) eventStreams.delete(directory)
-      },
-    )
-    if (!follower.ended) eventStreams.set(directory, follower)
-  }
   // Prompts held, by session, while the agent connects the session's MCP servers.
   const mcpWaiting = new Map()
   const mcpWait = (sessionId) => {
@@ -570,8 +467,6 @@ export function runShim({
 
     agent = undefined
     previous?.kill('SIGTERM')
-    for (const { stop } of eventStreams.values()) stop()
-    eventStreams.clear()
     let endpoint
     if (provider === 'opencode' && !withoutStatus) {
       try {
@@ -716,27 +611,6 @@ export function runShim({
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
-    if (kind === 'config_option_update')
-      rememberModel(sessionId, message.params.update.configOptions)
-    const timing = message.method === 'session/update' && timings.get(sessionId)
-    if (timing && kind && !SESSION_UPDATES.has(kind)) {
-      const now = Date.now()
-      const status = message.params.update.status
-      if (kind === 'tool_call' && timing.firstToolCallAt === undefined) timing.firstToolCallAt = now
-      if (
-        (kind === 'tool_call' || kind === 'tool_call_update') &&
-        status === 'in_progress' &&
-        timing.firstToolRunningAt === undefined
-      )
-        timing.firstToolRunningAt = now
-      if ((status === 'completed' || status === 'failed') && timing.firstToolResultAt === undefined)
-        timing.firstToolResultAt = now
-      if (timing.firstEventAt === undefined) {
-        timing.firstEventAt = now
-        timing.firstEventKind = kind
-        write(turnTiming(sessionId, 'first', timing, now))
-      }
-    }
     if (message.method === undefined && superseded.delete(message.id)) return
     if (message.method === undefined && turns.size > 0) {
       for (const [turnSession, turn] of turns) {
@@ -789,14 +663,6 @@ export function runShim({
         refused.get(message.id) ??
         (message.result && spec.turnError?.(agentEnvironment, promptSession))
       refused.delete(message.id)
-      const timing = timings.get(promptSession)
-      timings.delete(promptSession)
-      if (timing) {
-        if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
-        else if (message.error && !timing.error)
-          timing.error = { message: String(message.error.message ?? '').slice(0, 300) }
-        write(turnTiming(promptSession, 'end', timing))
-      }
       const next = queued.get(promptSession)?.shift()
       if (!next) {
         queued.delete(promptSession)
@@ -1010,13 +876,10 @@ export function runShim({
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
       }
-      const result = await nuphosApplyRuntimeDefaults(
-        agentApi,
-        { ...params, sessionId },
-        reply.result,
-      )
-      rememberModel(sessionId, result?.configOptions)
-      return { ...reply, result }
+      return {
+        ...reply,
+        result: await nuphosApplyRuntimeDefaults(agentApi, { ...params, sessionId }, reply.result),
+      }
     })
     send({ ...message, params })
   }
@@ -1114,11 +977,6 @@ export function runShim({
             result: { outcome: 'promptRequired', reason: 'noRunningTurn' },
           })
     }
-    if (message.method === 'session/set_config_option' && !transforms.has(message.id))
-      transforms.set(message.id, async (reply) => {
-        rememberModel(sessionId, reply.result?.configOptions)
-        return reply
-      })
     if (message.method !== 'session/prompt') return send(message)
     if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
     if (spec.serialPrompts && prompting(sessionId)) {
@@ -1139,11 +997,7 @@ export function runShim({
         queuedSteers: [],
       })
     heard.set(sessionId, Date.now())
-    timings.set(sessionId, { sentAt: Date.now(), model: models.get(sessionId) })
-    if (spec.refusal) {
-      watchRefusal(message.id, sessionId)
-      followEvents(sessionId)
-    }
+    if (spec.refusal) watchRefusal(message.id, sessionId)
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
