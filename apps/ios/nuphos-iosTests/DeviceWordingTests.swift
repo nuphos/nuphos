@@ -15,29 +15,11 @@ enum DeviceWordingTests {
     ]
     static let languages = ["en", "es", "fr", "id", "ja", "ko", "th", "zh-Hans", "zh-Hant"]
 
-    /// Every language carries an iPad wording and keeps the iPhone one as the default.
-    @Test static func everyLanguageHasAnIPadVariant() throws {
-        for language in languages {
-            let path = try #require(Bundle.main.path(forResource: "Localizable", ofType: "stringsdict", inDirectory: nil, forLocalization: language),
-                                    "No compiled stringsdict for \(language)")
-            let table = try #require(NSDictionary(contentsOfFile: path) as? [String: Any])
-            // Xcode compiles the `other` wording into Localizable.strings and only the overrides here.
-            let stringsPath = try #require(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language))
-            let strings = try #require(NSDictionary(contentsOfFile: stringsPath) as? [String: String])
-            for key in keys {
-                let entry = try #require(table[key] as? [String: Any], "\(key) has no device variants in \(language)")
-                let devices = try #require(entry["NSStringDeviceSpecificRuleType"] as? [String: String], "\(key) in \(language)")
-                let iPad = try #require(devices["ipad"]), other = try #require(strings[key], "\(key) has no default wording in \(language)")
-                #expect(iPad.contains("iPad") && !iPad.contains("iPhone"), "\(language): \(iPad)")
-                #expect(other.contains("iPhone"), "\(language): \(other)")
-            }
-        }
-    }
+    static var expected: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
+    static var unexpected: String { expected == "iPad" ? "iPhone" : "iPad" }
 
-    /// The running device picks its own wording.
+    /// The running device picks its own wording through the same lookups the app uses.
     @Test static func theCurrentDeviceReadsItsOwnName() {
-        let expected = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        let unexpected = expected == "iPad" ? "iPhone" : "iPad"
         let resolved = [
             String(localized: "Add this iPhone to your Vault"),
             String(localized: "Set a passcode on this iPhone to keep Vault keys on it."),
@@ -48,6 +30,17 @@ enum DeviceWordingTests {
         ]
         for text in resolved {
             #expect(text.contains(expected) && !text.contains(unexpected), "\(text)")
+        }
+    }
+
+    /// Every shipped language names the running device, not the other one.
+    @Test(arguments: languages) static func everyLanguageNamesTheCurrentDevice(_ language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "No \(language).lproj")
+        let bundle = try #require(Bundle(path: path))
+        for key in keys {
+            let text = bundle.localizedString(forKey: key, value: nil, table: "Localizable")
+            #expect(text != key || language == "en", "\(language): \(key) is untranslated")
+            #expect(text.contains(expected) && !text.contains(unexpected), "\(language): \(text)")
         }
     }
 }
