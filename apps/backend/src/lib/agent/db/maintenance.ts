@@ -24,15 +24,16 @@ const botChanged = (...change: Parameters<typeof botChange>) =>
 
 // Refuses to blank a title. The conversation already carries a usable one from
 // insert (`fallbackTitle`); overwriting it with '' leaves every reader falling
-// back to the raw first message.
+// back to the raw first message. An end-to-end encrypted team keeps no plaintext one.
 export async function updateConversationTitle(
   sessionId: string,
   userId: string,
+  teamId: string | undefined,
   title: string,
 ): Promise<boolean> {
   const next = title.trim()
 
-  if (!next) return false
+  if (!next || (!isEnvelope(next) && !(await teamCapabilities(teamId)).serverTitles)) return false
   const result = await agentConversations().updateOne(
     { sessionId, userId, titleManuallySet: { $ne: true } },
     { $set: { title: next } },
