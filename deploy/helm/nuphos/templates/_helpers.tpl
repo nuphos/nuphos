@@ -30,6 +30,20 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- printf "%s-0.%s.%s.svc" $name $name .Release.Namespace -}}
 {{- end -}}
 
+{{/* Stable pod DNS name of the bundled Redis; Sentinel reports it as the master. */}}
+{{- define "nuphos.redisHost" -}}
+{{- $name := printf "%s-redis" (include "nuphos.fullname" .) -}}
+{{- printf "%s-0.%s.%s.svc" $name $name .Release.Namespace -}}
+{{- end -}}
+
+{{/* Comma-separated Sentinel addresses, empty when the backend runs without Redis. */}}
+{{- define "nuphos.redisSentinels" -}}
+{{- if .Values.redis.enabled -}}
+{{- printf "%s:26379" (include "nuphos.redisHost" .) -}}
+{{- else -}}
+{{- join "," .Values.redis.external.sentinels -}}
+{{- end -}}
+{{- end -}}
 
 {{- define "nuphos.backendUrl" -}}
 {{- required "backend.url is required" .Values.backend.url | trimSuffix "/" -}}
