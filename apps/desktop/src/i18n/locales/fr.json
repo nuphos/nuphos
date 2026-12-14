@@ -6480,5 +6480,6 @@
   "•••• saved": "•••• enregistrée",
   "≥ at least": "≥ au moins",
   "≥ {pct}% of Limit": "≥ {pct} % de la limite",
-  "✓ used": "✓ utilisée"
+  "✓ used": "✓ utilisée",
+  "Couldn’t reply: {reason}": "Impossible de répondre : {reason}"
 }

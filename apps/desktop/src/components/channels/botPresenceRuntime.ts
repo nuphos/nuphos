@@ -1,8 +1,10 @@
 import { t } from '../../i18n'
+import { chatRowIndicator, runtimeStateLabel } from '../../lib/runtimeExecution'
 import { joinNames } from '../agent/joinNames'
 import { presenceLook, presenceNote, presenceViewer } from '../agent/presenceReason'
 
 import type { ChannelAgent } from '../../api/agent-types'
+import type { RuntimeExecution } from '../../lib/runtimeExecution'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 import type { OfflinePresence } from '../agent/presenceReason'
 
@@ -67,4 +69,32 @@ function ownerFix({ reason }: OfflinePresence): string | undefined {
   if (reason === 'sign_in_required') return t('Sign in again')
 
   return t('Switch runtime')
+}
+
+/** What the runtime said when the turn failed, or its state's label when it said nothing. */
+function failureReason(state: RuntimeExecution): string {
+  const error = (state.lastOutcome as { error?: { message?: unknown } } | null | undefined)?.error
+  const message = typeof error?.message === 'string' ? error.message.replace(/\s+/g, ' ').trim() : ''
+
+  return message || runtimeStateLabel(state)
+}
+
+/**
+ * Why a Bot's own chat got no reply (#7045): its last turn failed, which the sidebar's alert mark
+ * says only in its tooltip. A lost or outdated connection is the reachability banner's to say.
+ * The owner moves the Bot to another runtime in its details.
+ */
+export function failedReplyNotice(
+  state: RuntimeExecution | undefined,
+  owned: boolean,
+  openDetails?: () => void,
+): RuntimeControl['offlineAgent'] {
+  if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
+  if (chatRowIndicator(state, false) !== 'error') return undefined
+
+  return {
+    kind: 'failed',
+    text: t('Couldn’t reply: {reason}', { reason: failureReason(state) }),
+    action: owned && openDetails ? { label: t('Switch runtime'), run: openDetails } : null,
+  }
 }

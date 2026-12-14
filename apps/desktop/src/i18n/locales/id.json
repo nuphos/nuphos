@@ -6480,5 +6480,6 @@
   "•••• saved": "•••• tersimpan",
   "≥ at least": "≥ minimal",
   "≥ {pct}% of Limit": "≥ {pct}% dari batas",
-  "✓ used": "✓ dipakai"
+  "✓ used": "✓ dipakai",
+  "Couldn’t reply: {reason}": "Tidak bisa membalas: {reason}"
 }

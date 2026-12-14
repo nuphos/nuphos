@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 
 import { memberPresenceNote, nameFrom } from '../agent/presenceReason'
 
-import { offlineMembers, offlineNotice } from './botPresenceRuntime'
+import { failedReplyNotice, offlineMembers, offlineNotice } from './botPresenceRuntime'
 
 import type { ChannelAgent } from '../../api/agent-types'
 
@@ -113,4 +113,47 @@ test('the composer and the Share card name the owner by one rule: only from the 
 
   assert.equal(offlineNotice(agents, 'viewer', nameFrom(withOwner), noop)?.text, `Scribe: ${named}`)
   assert.equal(memberPresenceNote(agents, 'viewer', withOwner)({ id: 'scribe' }), named)
+})
+
+// #7045: a Bot's own chat said nothing when its reply failed; only the sidebar's mark did.
+const failed = (message: string | undefined, extra: object = {}) => ({
+  schemaVersion: 2,
+  state: 'idle' as const,
+  phase: 'failed',
+  label: 'Request failed',
+  lastOutcome: { result: null, error: message === undefined ? null : { message } },
+  ...extra,
+})
+
+test("a Bot's own chat says why its last reply failed, in the runtime's words", () => {
+  const notice = failedReplyNotice(
+    failed("You've hit your 5-hour limit\n · resets 3pm"),
+    false,
+    noop,
+  )
+
+  assert.equal(notice?.kind, 'failed')
+  assert.equal(notice?.text, "Couldn’t reply: You've hit your 5-hour limit · resets 3pm")
+  assert.equal(notice?.action, null)
+  assert.equal(
+    failedReplyNotice(failed(undefined), false)?.text,
+    'Couldn’t reply: Request failed',
+  )
+})
+
+test("the Bot's owner can switch its runtime from the notice", () => {
+  let opened = 0
+  const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
+
+  assert.equal(notice?.action?.label, 'Switch runtime')
+  notice?.action?.run()
+  assert.equal(opened, 1)
+})
+
+test('a resting, working or unreachable Bot gets no failure notice', () => {
+  assert.equal(failedReplyNotice(undefined, true), undefined)
+  assert.equal(failedReplyNotice(failed('x', { phase: 'idle' }), true), undefined)
+  assert.equal(failedReplyNotice(failed('x', { state: 'active', phase: 'thinking' }), true), undefined)
+  assert.equal(failedReplyNotice(failed('x', { state: 'disconnected' }), true), undefined)
+  assert.equal(failedReplyNotice(failed('x', { state: 'unsupported' }), true), undefined)
 })
