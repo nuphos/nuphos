@@ -8,7 +8,7 @@ import { publicKeyFromPrivate, unwrap, wrap } from './crypto.ts'
 
 /** What `GET /vault/team-key` returns, as far as wrapping and rotating need it. */
 export type TeamKeyState = {
-  recipients: { id: string; publicKey: string; state: 'pending' | 'approved' }[]
+  recipients: { id: string; userId: string; publicKey: string; state: 'pending' | 'approved' }[]
   versions: { version: number; wraps: { recipientId: string; wrapped: string }[] }[]
   rotationRequired: boolean
 }
@@ -22,12 +22,15 @@ export const wrapTeamKey = (key: Buffer, teamId: string, version: number, to: Bu
 export const unwrapTeamKey = (wrapped: string, teamId: string, version: number, own: Buffer) =>
   unwrap(wrapped, bound(teamId, version), own)
 
-/** The next version: a new key wrapped for exactly the approved recipients, the recovery key among them. */
-export function nextVersion(teamId: string, state: TeamKeyState) {
+/**
+ * The next version: a new key wrapped for exactly the approved recipients, the recovery key among
+ * them. The first is wrapped for the creating administrator's own recipients, which it approves.
+ */
+export function nextVersion(teamId: string, userId: string, state: TeamKeyState) {
   const version = (state.versions.at(-1)?.version ?? 0) + 1
   const key = randomBytes(32)
   const wraps = state.recipients
-    .filter((r) => r.state === 'approved')
+    .filter((r) => (version === 1 ? r.userId === userId : r.state === 'approved'))
     .map((r) => ({
       recipientId: r.id,
       wrapped: wrapTeamKey(key, teamId, version, Buffer.from(r.publicKey, 'base64')),

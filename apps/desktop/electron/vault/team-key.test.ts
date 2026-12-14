@@ -17,8 +17,14 @@ const BYTES = Buffer.from(Array.from({ length: 20 }, (_, i) => i + 1))
 // The code for the bytes 0x01..0x14; JDK 21's HKDF, X25519 and Ed25519 give the same keys and signature.
 const CODE = '0410-6105-0R3G-G28A-1C60-T3GF-208H-44RM'
 
-const recipient = (id: string, publicKey: Buffer, state: 'pending' | 'approved' = 'approved') => ({
+const recipient = (
+  id: string,
+  publicKey: Buffer,
+  state: 'pending' | 'approved' = 'approved',
+  userId = 'u1',
+) => ({
   id,
+  userId,
   publicKey: publicKey.toString('base64'),
   state,
 })
@@ -72,12 +78,12 @@ test('a team key opens only for its team and version, never as a Vault item key'
 test('the next version is wrapped for exactly the approved recipients', () => {
   const [mine, other, pending] = [generateDeviceKey(), generateDeviceKey(), generateDeviceKey()]
   const recovery = recoveryKeys(CODE, TEAM)
-  const next = nextVersion(TEAM, {
+  const next = nextVersion(TEAM, 'u1', {
     recipients: [
       recipient('a', mine.publicKey),
-      recipient('b', other.publicKey),
+      recipient('b', other.publicKey, 'approved', 'u2'),
       recipient('c', pending.publicKey, 'pending'),
-      recipient('r', recovery.publicKey),
+      recipient('r', recovery.publicKey, 'approved', ''),
     ],
     versions: [{ version: 3, wraps: [] }],
     rotationRequired: true,
@@ -90,8 +96,27 @@ test('the next version is wrapped for exactly the approved recipients', () => {
   )
   for (const [i, own] of [mine.privateKey, other.privateKey, recovery.privateKey].entries())
     assert.deepEqual(unwrapTeamKey(next.wraps[i]?.wrapped ?? '', TEAM, 4, own), next.key)
-  assert.equal(
-    nextVersion(TEAM, { recipients: [], versions: [], rotationRequired: true }).version,
-    1,
+})
+
+test("the first version is wrapped for the creating administrator's own recipients", () => {
+  const [mine, computer, other] = [generateDeviceKey(), generateDeviceKey(), generateDeviceKey()]
+  const first = nextVersion(TEAM, 'u1', {
+    recipients: [
+      recipient('a', mine.publicKey, 'pending'),
+      recipient('k', computer.publicKey, 'pending'),
+      recipient('b', other.publicKey, 'pending', 'u2'),
+    ],
+    versions: [],
+    rotationRequired: false,
+  })
+
+  assert.equal(first.version, 1)
+  assert.deepEqual(
+    first.wraps.map((w) => w.recipientId),
+    ['a', 'k'],
+  )
+  assert.deepEqual(
+    unwrapTeamKey(first.wraps[1]?.wrapped ?? '', TEAM, 1, computer.privateKey),
+    first.key,
   )
 })
