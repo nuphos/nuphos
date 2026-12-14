@@ -1,4 +1,4 @@
-// One project per set, locale and theme, named <set>/<locale>/<theme>, running that set's tests.
+// One project per set, locale and theme, named <set>/<locale>/<theme>, running <set>(-*).ts.
 // The app is the real Desktop over CDP (fixtures.ts), so the locale, theme and scale travel in
 // the project's metadata rather than in `use`, which only a browser Playwright launches reads.
 import { mkdtempSync } from 'node:fs'
@@ -26,7 +26,7 @@ export default defineConfig({
     locales.flatMap((locale) =>
       themes.map((theme) => ({
         name: `${set}/${locale}/${theme}`,
-        testMatch: `${set}.ts`,
+        testMatch: [`${set}.ts`, `${set}-*.ts`],
         metadata: { set, locale, theme, scale },
       })),
     ),

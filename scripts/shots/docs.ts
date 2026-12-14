@@ -2,39 +2,10 @@
 import { pickInRow } from '../e2e/ui.ts'
 
 import { expect, test } from './fixtures.ts'
+import { computer, conversation, openChat, openComputers, openTeamSettings } from './nav.ts'
 import { scene } from './seed.ts'
 
-import type { Page } from 'playwright-core'
-
 const [ben, chen] = scene.members
-
-async function openTeamSettings(app: Page, section: string) {
-  await app.getByRole('button', { name: new RegExp(scene.team) }).click()
-  await app.getByRole('menuitem', { name: /Team settings/ }).click()
-  await app.getByRole('button', { name: section, exact: true }).click()
-}
-
-async function openComputers(app: Page) {
-  await app.getByRole('button', { name: new RegExp(scene.team) }).click()
-  await app.getByRole('menuitem', { name: /Computers/ }).click()
-}
-
-const computer = (app: Page, label: string) =>
-  app
-    .getByRole('list', { name: 'Computers' })
-    .getByRole('listitem')
-    .filter({
-      has: app.getByRole('button', { name: label, exact: true }),
-    })
-
-/** The conversation open in the window, from its header to its composer. */
-const conversation = (app: Page) =>
-  app.getByRole('main').filter({ has: app.getByRole('textbox', { name: 'Message' }) })
-
-async function openChat(app: Page, tab: 'Bots' | 'Tasks', title: string) {
-  await app.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
-  await app.locator('[data-sidebar-row]').filter({ hasText: title }).first().click()
-}
 
 // docs: team/members-and-roles, inviting a teammate as an Editor.
 test('members-invite-roles', async ({ app, shot }) => {

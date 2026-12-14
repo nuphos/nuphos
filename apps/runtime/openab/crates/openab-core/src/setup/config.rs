@@ -154,4 +154,56 @@ mod tests {
         assert!(config.contains("acp"));
         assert!(config.contains("--trust-all-tools"));
     }
+
+    #[test]
+    fn generate_config_output_is_stable() {
+        // Pinned from the toml 0.8 serializer, so a toml upgrade cannot quietly
+        // change the layout of config files the setup wizard writes.
+        let config = generate_config(
+            "my_token",
+            "claude",
+            vec!["123".to_string(), "456".to_string()],
+            "/home/agent",
+            10,
+            24,
+        );
+        assert_eq!(config, EXPECTED_CONFIG);
+    }
+
+    const EXPECTED_CONFIG: &str = r#"[discord]
+bot_token = "my_token"
+allowed_channels = [
+    "123",
+    "456",
+]
+
+[agent]
+command = "claude-agent-acp"
+args = []
+working_dir = "/home/agent"
+
+[pool]
+max_sessions = 10
+session_ttl_hours = 24
+
+[reactions]
+enabled = true
+remove_after_reply = false
+
+[reactions.emojis]
+queued = "👀"
+thinking = "🤔"
+tool = "🔥"
+coding = "👨💻"
+web = "⚡"
+done = "🆗"
+error = "😱"
+
+[reactions.timing]
+debounce_ms = 700
+stall_soft_ms = 10000
+stall_hard_ms = 30000
+done_hold_ms = 1500
+error_hold_ms = 2500
+"#;
 }

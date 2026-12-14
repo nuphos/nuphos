@@ -1,0 +1,172 @@
+---
+title: "Desktop app tour"
+description: "A tour of the Nuphos desktop app: the sidebar, the Inbox, the side panel, browser tabs, remote desktops, updates and language."
+---
+
+The Nuphos desktop app runs on macOS, Windows and Linux. It's where you'll do
+most of your work. Download it from
+[nuphos.ai/download](https://nuphos.ai/download). This page shows you around.
+
+## The sidebar
+
+The sidebar on the left has three tabs:
+
+- **Bots** lists your [Bots](/concepts#bot) and the
+  [Group Chats](/concepts#group-chat) you're in. A Bot is a teammate that
+  remembers your work.
+- **Tasks** lists your [Tasks](/concepts#task). A Task is a one-off job you
+  hand to an AI tool like Claude Code or Codex. Click **New task** to start one.
+- **Inbox** collects everything that needs your answer. See [Inbox](#inbox)
+  below.
+
+Click **New** to create a **New Bot** or a **New Group Chat**. The team name at
+the top of the sidebar opens the team menu, where you switch teams. The
+**Connectors** button at the bottom lets your Bots reach your tools.
+
+<Frame caption="The desktop sidebar with team menu, Bots list, navigation tabs, and Connectors.">
+  <img className="block dark:hidden" src="/images/shots/sidebar-overview-light.avif" alt="The Nuphos desktop sidebar showing the Acme Studio team menu, Bots list, bottom Bots, Tasks, and Inbox tabs, and the Connectors button" />
+  <img className="hidden dark:block" src="/images/shots/sidebar-overview-dark.avif" alt="The Nuphos desktop sidebar showing the Acme Studio team menu, Bots list, bottom Bots, Tasks, and Inbox tabs, and the Connectors button" />
+</Frame>
+
+## Inbox
+
+The **Inbox** collects everything waiting on you:
+
+- questions and choices from your Bots and Tasks
+- tool calls a Bot is waiting for you to allow
+- teammates' requests to use a
+  [computer you shared](/team/share-a-computer)
+
+Questions are grouped by the Bot or Task that asked them, and the Inbox shows
+one at a time. To answer:
+
+<Steps>
+  <Step title="Open the Inbox tab">
+    Click **Inbox** in the sidebar.
+  </Step>
+  <Step title="Answer the question">
+    Pick an option, or choose **Other…** to type your own answer.
+  </Step>
+</Steps>
+
+You'll know it worked when the next question opens. Your answer is sent right
+away.
+
+Not ready to answer? **Snooze** sets a question aside for an hour, until
+tomorrow at 9:00, or until next Monday at 9:00. It comes back to the Inbox then.
+**Dismiss** closes it without an answer. You can add a reason, and the Bot sees
+it. To jump to the chat a question came from, click the Bot's or Task's name.
+
+Inside a chat, press **⌘I** to open the summary panel. Its **Needs your input**
+list shows the open questions from that chat and its sub-tasks.
+
+## The side panel
+
+Press **⌘J** to open the side panel next to a chat. It holds that chat's
+browser tabs, its remote desktop, artifacts and terminals.
+
+### Browser tabs
+
+Open web pages in a **Browser** tab next to the chat, instead of switching
+windows. When a Bot needs a website or a sign-in page, it opens the page here.
+You watch what it does, and you type any password yourself.
+
+- **Each chat sees only its own tabs.** Tabs you open by hand are not visible
+  to your Bots. Sign-ins are shared across tabs.
+- **Network recordings stay on your computer.** A Bot can record a tab's
+  network traffic to debug a page. The file is readable only by your user and
+  is deleted after a day. It holds live cookies, so treat it as a secret.
+- **Open links in Nuphos (macOS).** Nuphos appears in the macOS list of default
+  web browsers. If you choose it, web links open in a Nuphos tab.
+
+### Remote desktops
+
+Every [Box (cloud computer)](/concepts#box-cloud-computer) has its own desktop.
+Open it from a chat's side panel to watch your Bot work.
+
+Your own computer can show a desktop too:
+
+- **Windows:** hands over its own screen while Nuphos Desktop is running.
+- **Linux:** runs a desktop when TigerVNC (`Xvnc`), the Xfce desktop and
+  `open-computer-use` are installed. With TigerVNC's `x0vncserver` on an X11
+  desktop, it can hand over its own screen instead. Wayland is not supported
+  yet.
+
+You can also watch and control a desktop from another computer running Nuphos
+Desktop or from the [mobile app](/use/mobile), including your Mac's own screen
+while Nuphos is open on it.
+
+### Artifacts and terminals
+
+- **Artifacts.** A Bot can show a document, a one-page HTML app, an SVG diagram
+  or a code file as an artifact instead of pasting its source. It opens in the
+  side panel with its versions, a preview and the code. You can copy it,
+  download it, or share it with a teammate as a link.
+- **Terminals.** Open a terminal for a development server or a shell that you
+  and your Bot both use. Closing its tab ends the shell. For short commands, see
+  [local command execution](/agent/local-commands).
+
+## Dashboards and designs
+
+- **Dashboards.** A team's **Dashboards** page holds panels a Bot builds from
+  your connected accounts. Each panel's menu has **Ask in a task**, which starts
+  a chat about that panel.
+- **Designs.** A team's **Designs** page is a canvas of live HTML screens for
+  desktop, tablet or phone. Ask a Bot to "design a booking flow" and it builds
+  the screens while you watch. Press **Play** to click through the flow. Edits
+  from you, teammates and Bots appear within seconds.
+
+## Keyboard shortcuts
+
+Press **⌘/** to see every shortcut. A few to start with:
+
+| Shortcut | What it does |
+|---|---|
+| **⌘K** | Search Bots, Tasks and people |
+| **⌘B** | Show or hide the sidebar |
+| **⌘J** | Show or hide the side panel |
+| **⌘I** | Show the Task summary or Bot details |
+| **⌘,** | Open your settings |
+
+These use macOS keys. On Windows and Linux, use **Ctrl** instead of **⌘**.
+
+## Updates
+
+**Settings** → **Updates** shows the update status and download progress.
+
+- **Nuphos Cloud:** The app downloads updates in the background. When
+  **Install updates automatically** is turned on (you can turn it off in
+  **Settings** → **Updates**), it restarts to install a ready update after
+  10 minutes without keyboard or mouse input while no Task is running.
+- **Self-hosted backend:** The app checks for updates only when you ask — open
+  **Settings** → **Updates** and choose **Check for updates**.
+
+When an update is ready, you can install it immediately by choosing **Restart**
+in **Settings** → **Updates** (or opening **Help** and choosing **Restart to
+update to *version***).
+
+## Language
+
+Choose the app's language in **Settings** → **Appearance** → **Language**:
+English, Traditional Chinese (Taiwan), Simplified Chinese, Japanese, Korean,
+Thai, Indonesian, Spanish or French. If you don't choose one, the app follows
+your system language when it's on this list, and uses English otherwise.
+Messages to and from your Bots are not translated.
+
+## Move a chat to another computer
+
+A chat's runtime picker moves its future work to a different computer or
+runtime. Read the confirmation first. The chat history moves with it, but files
+on your laptop and browser sign-ins do not, so prepare the files on the new
+computer. See [Choose where work runs](/runtimes/overview).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Mobile app" icon="mobile" href="/use/mobile">
+    Follow your Bots and answer your Inbox from your phone.
+  </Card>
+  <Card title="Core concepts" icon="book-open" href="/concepts">
+    Learn the words you'll see in Nuphos.
+  </Card>
+</CardGroup>
