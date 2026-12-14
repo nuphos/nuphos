@@ -10,7 +10,7 @@ import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
 import { lockOf } from '@/lib/vault-team'
 import { backupStatus } from '@/lib/vault-team-recovery'
-import { teamByosBindings } from '@/models'
+import { teamByosBindings } from '@/models/team'
 
 import type { TeamCapabilities } from '@/lib/identity/encryption'
 import type { NuphosTeam } from '@/lib/identity/types'
